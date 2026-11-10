@@ -1,0 +1,156 @@
+# DAG Resolver
+
+## Overview
+
+The DAG (Directed Acyclic Graph) is the core data structure of the engine. Each engine instance owns one DAG. Nodes are resolvable values. Edges are effects (modifiers) that flow into nodes. Resolution walks the graph in topological order, computing each node's final value from its base + all incoming modifiers after stacking rules are applied.
+
+## Concepts
+
+### Node
+
+A named value in the graph. Has a type, a default/base value, and zero or more incoming modifiers.
+
+```javascript
+{
+  name: "ac",
+  type: "number",          // number, string, list, set, boolean
+  base: 10,                // default value before modifiers
+  modifiers: [],           // incoming effects
+  dependents: [],          // nodes that depend on this one (outgoing edges)
+  dependencies: [],        // nodes this depends on (for compute functions)
+  resolved: null,          // cached resolved value (invalidated on change)
+  owner: "pf2e:ancestry:elf"  // game object that created this node
+}
+```
+
+### Slot
+
+A slot is a node that explicitly advertises extensibility. Structurally identical to a node, but semantically it signals "other game objects should attach here."
+
+Example: a character's `attack_modifier` node is a slot. A weapon, a feat, and a spell can all attach modifiers to it without knowing about each other.
+
+Slots can also be **created dynamically** by game objects. A class feature might create a `ki_pool` slot that monk feats then target.
+
+### Edge (Modifier)
+
+An edge flows from a source game object into a target node.
+
+```javascript
+{
+  source_id: "pf2e:spells:heroism",   // game object providing this modifier
+  target: "attack_modifier",           // node being modified
+  value: null,                         // static value (if no compute)
+  compute: fn,                         // live function (if dynamic)
+  bonus_type: "status",                // stacking type
+  condition: fn,                       // guard function (may be null)
+  active: true                         // resolved condition result (cached)
+}
+```
+
+## Resolution Algorithm
+
+### 1. Topological Sort
+
+Before resolution, sort all nodes so that dependencies are resolved before dependents. Detect cycles and throw — a cycle is always a bug in the game data, never valid.
+
+### 2. Node Resolution
+
+For each node in topological order:
+
+```
+resolve(node):
+  1. Collect all incoming modifiers where condition is met (active = true)
+  2. For each active modifier:
+     - If it has a compute function, evaluate it to get the value
+     - Otherwise use the static value
+  3. Apply stacking rules to the collected (value, bonus_type) pairs
+  4. Combine with the node's base value
+  5. Cache the result
+  6. Return
+```
+
+### 3. Stacking Rules
+
+Stacking rules are themselves game objects (type: "rule"). The engine ships with no built-in stacking logic. A PF2e ruleset would load:
+
+```
+- Status bonuses: highest wins
+- Circumstance bonuses: highest wins
+- Item bonuses: highest wins
+- Status penalties: lowest (most negative) wins
+- Circumstance penalties: lowest wins
+- Untyped bonuses: all stack (sum)
+- Untyped penalties: all stack (sum)
+```
+
+The resolver looks up the stacking rule for each bonus_type and applies it:
+
+```
+stack(modifiers):
+  group by bonus_type
+  for each group:
+    if stacking_rule[bonus_type] == "highest":
+      keep max(group) for positives
+      keep min(group) for negatives
+    if stacking_rule[bonus_type] == "sum":
+      keep sum(group)
+    if no rule defined:
+      default to "sum" (all stack)
+  return sum of all kept values
+```
+
+### 4. Invalidation
+
+When a game object is added or removed from an engine instance, the entire DAG is re-resolved. No incremental invalidation in v1 — the graph should be small enough (hundreds of nodes, not thousands) that full recomputation is fast.
+
+Future optimization: dirty-flag nodes whose inputs changed and only re-resolve the affected subgraph.
+
+## Wildcard Targeting
+
+Effects can target `"saving_throws.*"` or `"skill_checks.*"`. On application:
+
+1. Find all nodes matching the pattern
+2. Create one modifier edge per matched node
+3. Pattern is re-evaluated when the DAG changes (new nodes added may match)
+
+## Dynamic Graph Modification
+
+Game objects can:
+- **Add nodes** — introduce new values to the graph
+- **Add slots** — advertise extension points
+- **Add edges** — apply modifiers to existing nodes
+- **Add nodes that depend on other nodes** — compute functions reference other node values
+
+When a game object is removed, all nodes and edges it owns are removed, and the graph is re-resolved.
+
+## API
+
+```javascript
+class DAG {
+  // Node management
+  addNode(name, { type, base, owner })
+  removeNode(name)
+  hasNode(name)
+  getNode(name)
+  findNodes(pattern)          // glob matching for wildcards
+
+  // Edge management
+  addModifier(modifier)
+  removeModifiersBySource(sourceId)
+
+  // Resolution
+  resolve(name)               // resolve a single node, returning its value
+  resolveAll()                // resolve the entire graph
+  getResolved()               // return all resolved values as a plain object
+
+  // Stacking rules
+  registerStackingRule(bonusType, strategy)
+
+  // Introspection
+  getDependencies(name)       // what does this node depend on?
+  getDependents(name)         // what depends on this node?
+  getModifiers(name)          // what modifiers target this node?
+  topologicalOrder()          // current sort order
+  validate()                  // check for cycles, missing dependencies
+}
+```
