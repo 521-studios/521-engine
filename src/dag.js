@@ -13,9 +13,10 @@ export class DAG {
   #modifiers = [];
   #rules = new Map();
 
-  addNode(name, { base = 0 } = {}) {
+  // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
+  addNode(name, { base = 0, pointer } = {}) {
     if (!Number.isFinite(base)) throw new Error(`node ${name} needs a finite number base`);
-    this.#nodes.set(name, { base });
+    this.#nodes.set(name, { base, pointer });
   }
 
   removeNode(name) {
@@ -56,6 +57,21 @@ export class DAG {
     return Object.fromEntries([...this.#nodes.keys()].map((n) => [n, this.#explain(n, memo, []).resolved]));
   }
 
+  // Copy of doc with every pointered node's resolved value written in place.
+  applyTo(doc) {
+    const out = structuredClone(doc);
+    const values = this.resolveAll();
+    for (const [name, { pointer }] of this.#nodes) {
+      if (pointer === undefined) continue;
+      const keys = pointer.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
+      const last = keys.pop();
+      const parent = keys.reduce((o, k) => (o != null && typeof o === 'object' ? o[k] : undefined), out);
+      if (parent == null || typeof parent !== 'object' || !(last in parent)) throw new Error(`pointer not found: ${pointer}`);
+      parent[last] = values[name];
+    }
+    return out;
+  }
+
   explain(name) {
     return this.#explain(name, new Map(), []);
   }
@@ -80,6 +96,7 @@ export class DAG {
 
     const resolved = modifiers.reduce((sum, m) => (m.kept ? sum + m.value : sum), node.base);
     const result = { node: name, base: node.base, modifiers, resolved };
+    if (node.pointer !== undefined) result.pointer = node.pointer;
     memo.set(name, result);
     return result;
   }
