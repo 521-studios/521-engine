@@ -1,0 +1,98 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DAG } from '../src/dag.js';
+
+test('a node with no modifiers resolves to its base', () => {
+  const dag = new DAG();
+  dag.addNode('ac', { base: 16 });
+  assert.equal(dag.resolve('ac'), 16);
+});
+
+test('a modifier changes the resolved value', () => {
+  const dag = new DAG();
+  dag.addNode('ac', { base: 16 });
+  dag.addModifier({ source: 'gm', target: 'ac', value: 2 });
+  assert.equal(dag.resolve('ac'), 18);
+});
+
+test('a modifier can read another node, which resolves first', () => {
+  const dag = new DAG();
+  dag.addNode('dex_mod', { base: 3 });
+  dag.addNode('ac', { base: 10 });
+  dag.addModifier({ source: 'rules', target: 'ac', from: 'dex_mod', bonus_type: 'ability' });
+  dag.addModifier({ source: 'gm', target: 'dex_mod', value: -1 });
+  assert.equal(dag.resolve('ac'), 12);
+});
+
+test('circular dependencies throw', () => {
+  const dag = new DAG();
+  dag.addNode('a', { base: 0 });
+  dag.addNode('b', { base: 0 });
+  dag.addModifier({ source: 'x', target: 'a', from: 'b' });
+  dag.addModifier({ source: 'x', target: 'b', from: 'a' });
+  assert.throws(() => dag.resolve('a'), /cycle: a -> b -> a/);
+});
+
+test('resolving a missing node throws', () => {
+  const dag = new DAG();
+  assert.throws(() => dag.resolve('nope'), /unknown node: nope/);
+});
+
+test('a modifier reading a missing node throws', () => {
+  const dag = new DAG();
+  dag.addNode('ac', { base: 10 });
+  dag.addModifier({ source: 'x', target: 'ac', from: 'nope' });
+  assert.throws(() => dag.resolve('ac'), /unknown node: nope/);
+});
+
+test('removing a node removes the modifiers that target it', () => {
+  const dag = new DAG();
+  dag.addNode('ac', { base: 10 });
+  dag.addModifier({ source: 'gm', target: 'ac', value: 2 });
+  dag.removeNode('ac');
+  dag.addNode('ac', { base: 10 });
+  assert.equal(dag.resolve('ac'), 10);
+});
+
+test('removing modifiers by source restores the original value', () => {
+  const dag = new DAG();
+  dag.addNode('ac', { base: 10 });
+  dag.addModifier({ source: 'frightened', target: 'ac', value: -2, bonus_type: 'status' });
+  assert.equal(dag.resolve('ac'), 8);
+  dag.removeModifiersBySource('frightened');
+  assert.equal(dag.resolve('ac'), 10);
+});
+
+test('resolveAll returns every node', () => {
+  const dag = new DAG();
+  dag.addNode('dex_mod', { base: 3 });
+  dag.addNode('ac', { base: 10 });
+  dag.addModifier({ source: 'rules', target: 'ac', from: 'dex_mod' });
+  assert.deepEqual(dag.resolveAll(), { dex_mod: 3, ac: 13 });
+});
+
+test('explain on a flat node shows base and resolved only', () => {
+  const dag = new DAG();
+  dag.addNode('ac', { base: 42 });
+  assert.deepEqual(dag.explain('ac'), { node: 'ac', base: 42, modifiers: [], resolved: 42 });
+});
+
+test('explain shows each modifier with source, type, value and kept', () => {
+  const dag = new DAG();
+  dag.registerStackingRule('item', 'highest');
+  dag.addNode('dex_mod', { base: 3 });
+  dag.addNode('ac', { base: 10 });
+  dag.addModifier({ source: 'rules', target: 'ac', from: 'dex_mod', bonus_type: 'ability' });
+  dag.addModifier({ source: 'chain-mail', target: 'ac', value: 6, bonus_type: 'item' });
+  dag.addModifier({ source: 'ring', target: 'ac', value: 1, bonus_type: 'item' });
+  assert.deepEqual(dag.explain('ac'), {
+    node: 'ac',
+    base: 10,
+    modifiers: [
+      { source: 'rules', bonus_type: 'ability', value: 3, from: 'dex_mod', kept: true },
+      { source: 'chain-mail', bonus_type: 'item', value: 6, kept: true },
+      { source: 'ring', bonus_type: 'item', value: 1, kept: false, reason: 'item bonus: chain-mail is higher' },
+    ],
+    resolved: 19,
+  });
+});
