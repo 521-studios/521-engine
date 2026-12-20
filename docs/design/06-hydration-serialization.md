@@ -2,181 +2,119 @@
 
 ## Overview
 
-Game objects contain JavaScript functions stored as strings in JSON. Hydration compiles those strings into callable functions. Serialization reverses the process. This document covers both, plus the standalone export format.
+Game objects are plain JSON. Rule logic is never stored in them as code: an effect is either declarative (`value`, `from`, `op`) or names a vetted compute module by its content-hashed id. Hydration looks those ids up; serialization writes the JSON back out unchanged. This document covers both, the stored application format, diffs against the host document, and the standalone export.
 
-## JSON Round-Trip
+## Security model (Devon, 2026-11-10)
 
-### Stored Format (JSON)
+- **No runtime code compilation.** The engine never calls `eval`, `new Function` or `vm.RunString` on a string from game data. The SPAs can run under a CSP without `unsafe-eval`.
+- **GM-authored content is declarative only:** `target`, `value`, `bonus_type` and the simple ops in [doc 02](02-game-objects.md#effects). No string a GM types is ever run.
+- **Vetted rule logic is compiled at build time.** Registry compute bodies are reviewed, built into ES modules, and referenced by a content-hashed id (the same convention as pfsrd2's `game_id`). A changed body gets a new id, so a stored effect can never pick up new behaviour. Build output is append-only and old hashes stay loadable.
+- **Compute must be pure:** no `Date`, `Math.random` or I/O; same inputs, same output. Client (browser) and server (goja, Phase 6) load the same built modules and must agree, or replay isn't exact.
+- A Web Worker or goja interrupt is timeout insurance against a runaway compute, not the security control.
 
-Function bodies are stored as strings:
+The cross-service contract is ContentRef: `docs/architecture/content-ref.md` in the 521-architect repo (accepted). Where this doc and that spec disagree, the spec wins.
+
+## Stored Format (JSON)
 
 ```json
 {
-  "compute": "({ graph, self, source }) => self.rank >= 6 ? 2 : 1",
-  "condition": "({ graph }) => graph.resolve('heroism_active') > 0"
+  "target": "attack_modifier",
+  "compute": "cmp:9f2c41d07a3b",
+  "bonus_type": "status"
 }
 ```
 
-### Hydrated Format (Runtime)
+`cmp:<hash>` is the content hash of the built compute module. The module exports a pure function of `({ graph, self, source })`.
 
-After hydration, those strings become callable:
-
-```javascript
-{
-  compute: ({ graph, self, source }) => self.rank >= 6 ? 2 : 1,
-  condition: ({ graph }) => graph.resolve('heroism_active') > 0
-}
-```
-
-### Hydration Process
+## Hydration
 
 ```javascript
-function hydrate(gameObjectJSON) {
-  const obj = JSON.parse(gameObjectJSON);
-
+function hydrate(obj, computeModules) {
   for (const effect of obj.effects ?? []) {
-    if (typeof effect.compute === 'string') {
-      effect.compute = compileFunction(effect.compute);
-      effect._computeSource = effect.compute;  // preserve original string
-    }
-    if (typeof effect.condition === 'string') {
-      effect.condition = compileFunction(effect.condition);
-      effect._conditionSource = effect.condition;  // preserve original string
+    for (const key of ['compute', 'condition']) {
+      const id = effect[key];
+      if (id !== undefined && !computeModules.has(id)) throw new Error(`unknown compute: ${id}`);
     }
   }
-
-  return obj;
+  return obj;  // ids stay ids; the resolver calls computeModules.get(id) when it needs one
 }
 ```
 
-### compileFunction
+The hydrated object is still plain JSON, so there is nothing to undo on save and `JSON.parse(JSON.stringify(obj))` is a valid deep copy on every host (goja has no `structuredClone`). The earlier compile/decompile samples in this doc are gone: they stored the compiled function as the "source" and cloned objects holding functions, and neither problem exists without runtime compilation.
 
-The function compiler takes a string and returns a callable. The implementation varies by host:
+Examples elsewhere in these docs (03, 07, 08) still show compute bodies as inline strings. Read them as the source of a registry module, not as stored data.
 
-- **Browser**: `new Function('return ' + source)()`
-- **Go (goja)**: `vm.RunString('(' + source + ')')`
-- **Go (v8go)**: Compile and run in V8 isolate
+## Applied entries (`modifications[]`)
 
-The compile step is where sandboxing happens. The host controls what globals are available to the function. At minimum, functions get:
-- `graph` — the DAG instance (read-only resolve access)
-- `self` — the effect's own metadata
-- `source` — the parent game object
+What has been applied to a base object is a list of `Mod` entries, the shape ContentRef defines:
 
-Functions do NOT get:
-- `window`, `document`, `process`, `require`
-- Network access
-- File system access
-- Mutation access to the graph (resolve only, no writes)
-
-## Dehydration (Serialization)
-
-```javascript
-function dehydrate(gameObject) {
-  const obj = structuredClone(gameObject);
-
-  for (const effect of obj.effects ?? []) {
-    if (typeof effect.compute === 'function') {
-      effect.compute = effect._computeSource ?? effect.compute.toString();
-    }
-    if (typeof effect.condition === 'function') {
-      effect.condition = effect._conditionSource ?? effect.condition.toString();
-    }
-    delete effect._computeSource;
-    delete effect._conditionSource;
-  }
-
-  return JSON.stringify(obj);
-}
+```json
+{ "kind": "template", "id": "01JD3Q8Z5X7Y2W9V4T6R0P1M3K", "params": { "game_id": "…", "version": "1.3" }, "v": 1, "engine_version": "0.1" }
 ```
+
+- `kind` decides how `params` is read. `id` is a ULID, unique per application, so the same template applied twice is two entries. `v` is the element's own shape version.
+- **Unknown keys are preserved.** Elements are open; a reader that doesn't understand a key round-trips it.
+- **Order is semantic.** Numeric stacking doesn't depend on order (stacking rules are data per bonus type), but `set`, list and string ops apply in array order, last wins.
+- **Pins.** Every game object referenced from `params` carries its version, and a pristine base pins through its own `version`. Replay never refreshes pins; "refresh to latest" is an explicit user action.
+- **Legacy elements** without `kind` are classified by key: `template_game_id` is a legacy `template`, `effect_game_id` a legacy `item_effect`. Anything else is an error.
+- **`MonsterEntry.adjustment`** (`none|elite|weak`, encounter-builder's legacy field) maps to the Elite or Weak template id. It is honoured only on a pristine ref; a derived ref's template Mods win.
+
+## Truth and cache
+
+`modifications` is the truth; the stored `json` is a cache of the **full** resolution, GM overrides included, so overrides reach a released item. Overrides also stay in `modifications` as provenance. Anything computed from the creature (encounter budget, for instance) reads the resolved level, not the base level, so an Elite template moves the budget.
+
+Conditions are not modifications. They are play-time state, owned by lets-roll (`encounter_monsters.combat_mods`, same `Mod` shape), resolved in the same pass as `content_ref.modifications`, and never baked into released `json`. See [doc 05](05-session.md#play-time-state).
+
+## Diffs and pointers
+
+A node can carry a `pointer`: the RFC 6901 path of its value in the host document (e.g. `/stat_block/defense/ac/value` in pfsrd2 JSON). That gives the engine two outputs consumers can use without knowing the DAG:
+
+- `applyTo(doc)` returns a copy of the host document with every pointered node's resolved value written in place. A renderer for the base schema (lets-roll's 1.3 stat block) keeps working unchanged.
+- `diff(before, after)` returns RFC 6902 operations `{op, path, value}`. Arrays compare by index, matching wI2L/jsondiff in pfsrd2-data-api, so consumers highlight engine changes and template changes the same way. Grouping operations (pfsrd2-data-api's `PatchGroup`) is the caller's job.
+
+`explain()` results carry the node's `pointer`, so a display can join the breakdown onto the field it describes.
 
 ## Standalone JS Export
 
 A standalone export bundles a game object with ALL its transitive dependencies into a single runnable JS file. Use case: share a character build, archive a monster, portable offline use.
 
-### Format
-
 ```javascript
 // 521-engine standalone export
-// Generated: 2026-03-23T00:00:00Z
 // Entity: Valeros (Fighter 10)
+import cmp_9f2c41d07a3b from './compute/9f2c41d07a3b.js';  // built modules, by hash
 
-const registry = new GameObjectRegistry();
+const computeModules = new Map([['cmp:9f2c41d07a3b', cmp_9f2c41d07a3b]]);
+const registry = new GameObjectRegistry(computeModules);
 
-// === Dependencies (rules, conditions, etc.) ===
-registry.register({
-  id: "pf2e:rules:status-bonus-stacking",
-  name: "Status Bonus Stacking",
-  type: "rule",
-  // ... full rule definition
-});
+registry.register({ id: "pf2e:rules:status-bonus-stacking", /* … */ });
+registry.register({ id: "pf2e:conditions:frightened", /* … */ });
 
-registry.register({
-  id: "pf2e:conditions:frightened",
-  name: "Frightened",
-  type: "condition",
-  // ... full condition definition with live functions
-});
+const base = { id: "character:valeros", name: "Valeros", type: "character", nodes: { /* … */ } };
+const modifications = [ /* Mod entries */ ];
 
-// ... all other transitive dependencies
-
-// === Base Entity ===
-const base = {
-  id: "character:valeros",
-  name: "Valeros",
-  type: "character",
-  nodes: { /* ... */ },
-  // ...
-};
-
-// === Applied Game Objects ===
-const applied = [
-  { id: "pf2e:equipment:longsword-plus-1", /* ... */ },
-  { id: "pf2e:feats:power-attack", /* ... */ },
-  // ...
-];
-
-// === Instantiate ===
 export function create(EngineInstance) {
   const instance = new EngineInstance(registry);
   instance.loadBase(base);
-  for (const obj of applied) {
-    instance.apply(obj);
-  }
+  for (const mod of modifications) instance.apply(mod);
   return instance;
 }
 ```
 
-This file can be loaded in a browser with a `<script>` tag, imported as an ES module, or run in any JS runtime that provides the `EngineInstance` class.
+The export carries no generation timestamp, so the same inputs produce the same file.
 
 ## Character Save Format (JSON)
 
-When saving a character's current state (not standalone):
-
 ```json
 {
-  "engine_version": "0.x",
-  "saved_at": "2026-03-23T00:00:00Z",
-  "base": {
-    "id": "character:valeros",
-    "name": "Valeros",
-    "type": "character",
-    "nodes": {}
-  },
-  "applied": [
-    "pf2e:equipment:longsword-plus-1",
-    "pf2e:feats:power-attack",
-    "pf2e:class:fighter:10"
+  "engine_version": "0.1",
+  "base": { "id": "character:valeros", "name": "Valeros", "type": "character", "version": "1.3", "nodes": {} },
+  "modifications": [
+    { "kind": "template", "id": "01JD3R…", "params": { "game_id": "…", "version": "1.3" }, "v": 1 },
+    { "kind": "gm_override", "id": "01JD3S…", "params": { "target": "ac", "value": 2, "bonus_type": "untyped" }, "v": 1 }
   ],
-  "state": {
-    "frightened_value": 2,
-    "heroism_active": 1
-  },
-  "resolved": {
-    "ac": 25,
-    "attack_modifier": 18,
-    "hp_max": 108
-  }
+  "state": { "heroism_active": 1 },
+  "resolved": { "ac": 29, "attack_modifier": 18, "hp_max": 108 }
 }
 ```
 
-`applied` is a list of game object IDs — the registry provides the full definitions. `state` captures mutable node values (condition values, toggles). `resolved` is a snapshot for display without re-resolution (stale if applied changes).
+The `gm_override` kind name is provisional: ContentRef lists GM overrides as planned (beads hzg8/kdv8). `state` holds mutable node values (toggles). `resolved` is the cache described above: stale if `modifications` changes, and recomputable because every input is pinned and `engine_version` says which stacking rules produced it.

@@ -89,3 +89,11 @@ Open questions:
 - How do we validate correctness at scale? Reconverting and comparing against published values catches math errors, but doesn't catch misattributed ability mods or wrong skill-to-ability mappings.
 - Some creatures have intentionally "wrong" stats (they break the normal creature building guidelines). The converter shouldn't flag these as errors.
 - Bestiary errata may change published values. The converter needs to handle schema 1.3 and 1.4 creatures, which may have different values for the same creature.
+
+## 8. Registry Loading
+
+`requires` is transitive. Loading everything a monster pulls in up front is simple but may be slow in the SPA. Open: whether the registry lazy-loads transitive requires (and built compute modules) on first use, and how that stays deterministic when the same set must load on the server.
+
+## 9. Encounters of 20–40 Creatures
+
+`resolveAll()` memoises within one resolution, but each instance resolves from scratch. Open: whether an encounter view needs memoisation across instances (shared registry rules, identical stat blocks resolved once) or whether plain recomputation is fast enough. Profile with a real 40-creature encounter before adding anything (see #6).

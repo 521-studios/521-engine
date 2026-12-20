@@ -59,6 +59,8 @@ This is how you answer:
 
 GMs need to be able to override anything, at any time, with no ceremony. The engine supports this by treating GM overrides as game objects — they participate in the same system as everything else.
 
+A GM override has a fixed, declarative schema: each effect is `{target, value, bonus_type}`, optionally with one of the simple ops from [doc 02](02-game-objects.md#ops). Nothing a GM types is ever run as code (doc 06). Stored as a `Mod`, an override gets its own `id` (a ULID) every time it's applied, so two "+2 AC" overrides on the same creature are two entries that can be removed separately. The `gm_override` kind name below is provisional until ContentRef defines it (hzg8/kdv8).
+
 ### Simple Override
 
 "You get +3 to Stealth from the shadow cloak":
@@ -113,8 +115,9 @@ GM overrides are game objects, so they:
 - Participate in stacking — the GM can choose whether their bonus is typed (respects stacking) or untyped (always stacks)
 - Can be added, modified, or removed at any time
 - Can target any node, including ones created by other game objects
-- Can use compute functions if the GM (or the tool building the override) wants level-scaling or conditional logic
-- Persist in the character save like any other applied game object
+- Can't carry compute or condition logic. A GM who wants level scaling picks a vetted registry object that already does it
+- Persist in `modifications` like any other applied object, as provenance
+- Are included in the cached `json`, so an override reaches a released item or stat block
 
 ### The GM Never Fights the System
 
