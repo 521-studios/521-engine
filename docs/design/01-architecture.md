@@ -2,7 +2,7 @@
 
 ## What This Is
 
-A portable, DAG-based game engine for tabletop RPGs. Game objects (characters, monsters, equipment, spells, conditions) are JSON data with embedded JavaScript functions. The engine resolves the DAG to produce computed state.
+A portable, DAG-based game engine for tabletop RPGs. Game objects (characters, monsters, equipment, spells, conditions) are JSON data. Declarative effects cover most rules; the rest reference vetted compute modules built at build time (doc 06). The engine resolves the DAG to produce computed state.
 
 ## Design Principles
 

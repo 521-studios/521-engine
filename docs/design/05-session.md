@@ -4,6 +4,8 @@
 
 A session is a container for multiple engine instances that need to interact. An encounter with 4 PCs and 3 monsters is a session with 7 engine instances. The session mediates cross-instance effects.
 
+**A Session is optional.** A consumer that only needs one creature's numbers uses a single engine instance and never creates a Session. Encounter Builder works this way.
+
 ## Why Sessions Exist
 
 Engine instances are deliberately isolated — they don't know about each other. But game mechanics require interaction:
@@ -65,6 +67,16 @@ The buff is the same game object applied to multiple instances. Each instance re
 | "Track initiative order" | No | Yes |
 | "Resolve my frightened condition" | Yes | No |
 | "End of round: reduce all frightened values by 1" | No | Yes (orchestration) |
+
+## Play-time state
+
+Conditions, HP and initiative are play-time state, not content. lets-roll runs live combat (Devon, 2026-11-10) and stores a creature's conditions in `encounter_monsters.combat_mods`, a list in the ContentRef `Mod` shape:
+
+```json
+{ "kind": "condition", "id": "01JD…", "params": { "game_id": "…", "version": "1.3", "value": 2 }, "v": 1 }
+```
+
+The engine resolves `[...content_ref.modifications, ...combat_mods]` in one pass, so explain() shows the condition next to the template and item effects. Conditions never enter `content_ref.modifications`, so a released snapshot never carries them. A condition at value 0 is removed, not stored.
 
 ## Future: Spatial Awareness
 
