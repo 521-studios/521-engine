@@ -128,7 +128,7 @@ When a game object is removed, all nodes and edges it owns are removed, and the 
 ```javascript
 class DAG {
   // Node management
-  addNode(name, { type, base, owner })
+  addNode(name, { type, base, owner, data })  // data: facts a modifier's where selects on, e.g. { attribute: 'str' }
   addDamage(name, { pointer, components })  // damage components; count, die and flat become number nodes (doc 13)
   removeNode(name)            // a damage node goes with its count, die and flat nodes; one of those alone throws
   hasNode(name)
@@ -137,7 +137,8 @@ class DAG {
   // Edge management
   addModifier(modifier)       // exactly one of value, from (a node name) or compute (a function of { graph });
                               // explain() lists the nodes a compute read. op 'set' replaces the base:
-                              // the last set added wins, and add modifiers stack on top of it
+                              // the last set added wins, and add modifiers stack on top of it.
+                              // where: { key: value } applies it only to target nodes whose data matches
   removeModifiersBySource(sourceId)
 
   // Game objects

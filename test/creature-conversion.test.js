@@ -119,3 +119,22 @@ test('Ancient Red Dragon: damage is a stored remainder plus Str, and an Str chan
   const formulas = diff(dragon, dag.applyTo(dragon)).filter((op) => op.path.endsWith('/formula')).map((op) => op.value);
   assert.deepEqual(formulas, ['4d10+15', '4d8+15', '4d10+13', '3d8+13']);
 });
+
+test('Ancient Red Dragon: an enfeebled-style selector reaches Str-based attacks, damage and Athletics, and nothing else', () => {
+  const dragon = fixture('ancient_red_dragon');
+  const dag = load(dragon);
+  const str = { where: { attribute: 'str' }, value: -2, bonus_type: 'status' };
+  dag.load({ id: 'enfeebled', effects: ['attacks.*.bonus', 'attacks.*.damage.*.flat', 'skills.*'].map((target) => ({ target, ...str })) });
+  const changed = diff(dragon, dag.applyTo(dragon)).map((op) => [op.path.replace('/stat_block/', ''), op.value]);
+  const before = (path) => path.split('/').reduce((o, k) => o[k], dragon.stat_block);
+  const athletics = dragon.stat_block.statistics.skills.findIndex((s) => s.name === 'Athletics');
+  assert.ok(changed.some(([p]) => p === `statistics/skills/${athletics}/value`), 'Athletics');
+  for (const [path, value] of changed) {
+    assert.ok(/^offense\/offensive_actions\/\d+\/attack\/(bonus\/bonuses\/\d|damage\/0\/formula)$|^statistics\/skills\/\d+\/value$/.test(path), path);
+    if (path.startsWith('statistics')) assert.equal(value, before(path) - 2, path);
+  }
+  assert.ok(!changed.some(([p]) => p.endsWith('damage/1/formula')), 'the added fire damage is not Str-based');
+  assert.deepEqual(changed.filter(([p]) => p.endsWith('damage/0/formula')).map(([, v]) => v), ['4d10+15', '4d8+15', '4d10+13', '3d8+13']);
+  assert.equal(changed.filter(([p]) => p.includes('/bonus/bonuses/')).length, 12, 'four Strikes, three attack bonuses each');
+  assert.deepEqual(changed.filter(([p]) => p.startsWith('statistics')).map(([p]) => p), [`statistics/skills/${athletics}/value`]);
+});
