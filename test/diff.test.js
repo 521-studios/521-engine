@@ -58,7 +58,8 @@ test('several trailing array elements are removed last first', () => {
   ]);
 });
 
-// Minimal RFC 6902 applier (add/remove/replace only), so the patch is checked by what it does.
+// Minimal strict RFC 6902 applier (add/remove/replace only): replace and remove need an
+// existing target, and an array add must land at or before the end, as the RFC requires.
 function apply(doc, ops) {
   let root = JSON.parse(JSON.stringify(doc));
   for (const { op, path, value } of ops) {
@@ -66,9 +67,12 @@ function apply(doc, ops) {
     const keys = path.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
     const last = keys.pop();
     const parent = keys.reduce((o, k) => o[k], root);
-    if (Array.isArray(parent) && op !== 'replace') {
-      if (op === 'add') parent.splice(Number(last), 0, value);
-      else parent.splice(Number(last), 1);
+    const i = Number(last);
+    const exists = Array.isArray(parent) ? i < parent.length : Object.hasOwn(parent, last);
+    if (op !== 'add' && !exists) throw new Error(`${op} ${path}: no such target`);
+    if (Array.isArray(parent)) {
+      if (op === 'add' && i > parent.length) throw new Error(`add ${path}: past the end`);
+      parent.splice(i, op === 'add' ? 0 : 1, ...(op === 'remove' ? [] : [value]));
     } else if (op === 'remove') delete parent[last];
     else parent[last] = value;
   }

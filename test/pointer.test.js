@@ -67,11 +67,13 @@ test('applyTo follows only keys the document owns', () => {
   const leaf = new DAG();
   leaf.addNode('x', { pointer: '/a/missing' });
   assert.throws(() => leaf.applyTo({ a: {} }), /pointer not found: \/a\/missing/);
+  assert.throws(() => leaf.applyTo({ a: null }), /pointer not found: \/a\/missing/);
 });
 
 test('applyTo unescapes ~1 and ~0 and indexes arrays', () => {
   const dag = new DAG();
   dag.addNode('x', { base: 1, pointer: '/a~1b/c~0d/0' });
   dag.addNode('y', { base: 2, pointer: '/a/a' });
-  assert.deepEqual(dag.applyTo({ 'a/b': { 'c~d': [0, 9] }, a: { a: 0 } }), { 'a/b': { 'c~d': [1, 9] }, a: { a: 2 } });
+  dag.addNode('z', { base: 3, pointer: '/~01' });
+  assert.deepEqual(dag.applyTo({ 'a/b': { 'c~d': [0, 9] }, a: { a: 0 }, '~1': 0 }), { 'a/b': { 'c~d': [1, 9] }, a: { a: 2 }, '~1': 3 });
 });
