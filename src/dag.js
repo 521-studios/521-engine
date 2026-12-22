@@ -95,8 +95,26 @@ export class DAG {
 
   // A game object: its nodes, its stacking rules, and its effects (op add only, for now).
   // Effects take the object's id as source; a compute names a module in the registry.
+  // All or nothing: if any part throws, the DAG is left as it was.
   load(obj, registry) {
-    for (const [type, strategy] of Object.entries(obj.stacking ?? {})) this.registerStackingRule(type, strategy);
+    const saved = [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules)];
+    try {
+      this.#load(obj, registry);
+    } catch (err) {
+      [this.#nodes, this.#modifiers, this.#rules] = saved;
+      throw err;
+    }
+  }
+
+  #load(obj, registry) {
+    for (const [type, strategy] of Object.entries(obj.stacking ?? {})) {
+      const had = this.#rules.get(type);
+      this.registerStackingRule(type, strategy);
+      // A second, different rule for a type would make the result depend on load order.
+      if (had && (had.bonus !== this.#rules.get(type).bonus || had.penalty !== this.#rules.get(type).penalty)) {
+        throw new Error(`${obj.id}: stacking rule for ${type} conflicts with one already registered`);
+      }
+    }
     for (const [name, node] of Object.entries(obj.nodes ?? {})) this.addNode(name, node);
     for (const e of obj.effects ?? []) {
       if ((e.op ?? 'add') !== 'add') throw new Error(`${obj.id}: op ${e.op} is not supported yet`);

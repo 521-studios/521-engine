@@ -67,7 +67,7 @@ For **creatures specifically**, PF2e defines how stats are built:
 - **Attack bonus** = ability modifier + proficiency bonus + item bonus (weapon potency)
 - **Perception** = Wisdom modifier + proficiency bonus + item bonuses
 
-So the engine format for a creature looks like:
+So the engine format for a creature looks like this (a sketch: the names and the remainder differ in what was built, see [As built](#as-built-phase-3-2026-12-22)):
 
 ```javascript
 {
