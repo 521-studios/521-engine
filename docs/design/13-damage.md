@@ -6,6 +6,8 @@ Damage is not one number. "4d10+17 piercing plus 3d6 fire" is a list of componen
 
 The design adds no new kind of arithmetic. A damage node is a list of components, and each component's count, die and flat are ordinary number nodes. Modifiers on those number nodes stack by `bonus_type` and appear in `explain()` exactly as they do for AC or a save.
 
+**Built so far** (bd 3ws6.2): damage nodes, the `set` op and Strike damage in the converter. The `append` op and the selector for decision 1 come next.
+
 Re-levelling is out of scope. Level is calculated from the stat block, not an input to it (Devon, 2026-12-22); see [Level](#level) below.
 
 ## What the data looks like
@@ -33,11 +35,11 @@ Components line up with host entries by index:
 | has a `formula` | `{ count, die, flat, type, attribute?, persistent?, splash? }`, where count, die and flat are number nodes named `attacks.jaws.damage.0.count` and so on |
 | has no `formula` (a rider) | `{ passthrough: true }`; the engine never touches it |
 
-A formula parses as `count d die ± flat`. A bare number is `count 0, flat N`. All 8,694 formulas in pfsrd2-data's creature files parse, and render back to the same string (checked 2026-12-22). If a future formula doesn't, the converter keeps the component as a passthrough and logs it, so the stat block still shows the printed text.
+A formula parses as `count d die ± flat`. A bare number is `count 0, flat N`. All 8,694 formulas in pfsrd2-data's creature files parse, and render back to the same string (checked 2026-12-22). If a future formula doesn't, or an entry has no `damage_type`, the converter keeps the component as a passthrough, so the stat block still shows the printed text.
 
 The flat is decomposed the same way as other stats (Devon's model: live ability mod plus a stored remainder):
 
-- **Melee and thrown Strikes:** the component records `attribute: 'str'`. Its flat has the stored remainder as its base and an effect `{ from: 'attributes.str', bonus_type: 'ability' }`. 4d10+17 for a Str +7 creature stores a remainder of 10.
+- **Melee and thrown Strikes:** the main damage, the first entry with a formula, records `attribute: 'str'`. Its flat has the stored remainder as its base and an effect `{ from: 'attributes.str', bonus_type: 'ability' }`. 4d10+17 for a Str +7 creature stores a remainder of 10.
 - **Other Strikes and abilities:** no `attribute`; the whole printed flat is the remainder.
 
 Every stat works this way: AC, saves, skills and attack bonuses already read their attribute the same way (`pf2e/convert.js`). The converter decides which flats read which attribute; the engine only sees `from`. Added damage (the 3d6 fire) gets no ability modifier: damage bonuses go to the Strike's main damage, which the converter puts first.
@@ -56,7 +58,7 @@ There is no `dice` op (it is removed from [doc 02](02-game-objects.md#ops)). Eac
 
 An appended component's count, die and flat become number nodes too, so later effects can target them. `explain()` names the source that appended it.
 
-Elite gives +4 instead of +2 to abilities with limited uses (spells, breath weapons). The converter records `limited: true` on those damage nodes, so the template can target them separately.
+Elite gives +4 instead of +2 to abilities with limited uses (spells, breath weapons). The converter will record `limited: true` on those damage nodes, so the template can target them separately; it converts only Strike damage so far.
 
 ## explain()
 

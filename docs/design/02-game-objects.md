@@ -114,7 +114,7 @@ Templates such as Elite and Weak change more than numbers: the name, strike dama
 | `prefix` / `suffix` | string | Prepend or append text (e.g. `"Elite "`). |
 | `append` / `remove` | array | Add or remove list members (traits, immunities). |
 
-Numeric `add` stacking is order-independent. `set`, string, list and dice ops apply in the order the objects were applied, and the last `set` wins. `explain()` lists every op, including overwritten ones, with its source. Ops other than `add` are designed but not built yet. Damage uses these same ops on its component nodes ([doc 13](13-damage.md)).
+Numeric `add` stacking is order-independent. `set`, string, list and dice ops apply in the order the objects were applied, and the last `set` wins. `explain()` lists every op, including overwritten ones, with its source. `add` and `set` are built; the other ops are designed but not built yet. Damage uses these same ops on its component nodes ([doc 13](13-damage.md)).
 
 ### Dependencies
 

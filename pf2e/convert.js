@@ -12,6 +12,7 @@ const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(
 export function convertCreature(doc) {
   const sb = doc.stat_block ?? {};
   const nodes = {};
+  const damage = {};
   const effects = [];
   const attrs = sb.statistics ?? {};
 
@@ -75,7 +76,32 @@ export function convertCreature(doc) {
       node(n, b - first, `${pointer}/${j + 1}`);
       effects.push({ target: n, from: `${name}.bonus` });
     });
+    if (Array.isArray(at.damage)) {
+      const thrown = (at.traits ?? []).some((t) => slug(t?.name).startsWith('thrown'));
+      strikeDamage(`${name}.damage`, at.damage, (at.attack_type === 'melee' || thrown) && isInt(attrs.str),
+        `/stat_block/offense/offensive_actions/${i}/attack/damage`);
+    }
   });
+
+  // NdN, NdN+N, NdN-N or N; any other formula, or one with no damage type, stays a passthrough.
+  function strikeDamage(name, list, readsStr, pointer) {
+    const main = list.findIndex((c) => typeof c.formula === 'string');
+    const components = list.map((c, j) => {
+      if (typeof c.formula !== 'string' || typeof c.damage_type !== 'string') return { passthrough: true };
+      const dice = c.formula.match(/^(\d+)d(\d+)([+-]\d+)?$/);
+      if (!dice && !/^\d+$/.test(c.formula)) return { passthrough: true };
+      const out = dice ? { count: +dice[1], die: +dice[2], flat: +(dice[3] ?? 0) } : { count: 0, die: 0, flat: +c.formula };
+      out.type = c.damage_type;
+      // Str goes to the Strike's main damage, its first formula; added damage gets none.
+      if (j === main && readsStr) {
+        Object.assign(out, { flat: out.flat - attrs.str, attribute: 'str' });
+        effects.push({ target: `${name}.${j}.flat`, from: 'attributes.str', bonus_type: 'ability' });
+      }
+      for (const k of ['persistent', 'splash']) if (c[k] === true) out[k] = true;
+      return out;
+    });
+    damage[name] = { pointer, components };
+  }
 
   return {
     id: `pf2e:creature:${doc['game-id']}`,
@@ -83,6 +109,7 @@ export function convertCreature(doc) {
     type: 'creature',
     source: { game_id: doc['game-id'], aonid: doc.aonid },
     nodes,
+    damage,
     effects,
   };
 }

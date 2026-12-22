@@ -1,4 +1,4 @@
-// Number nodes, typed modifiers, data-driven stacking, explain().
+// Number nodes, damage nodes, typed modifiers, data-driven stacking, explain().
 // Modifier values are static (`value`), read another node (`from`), or come from a vetted
 // compute module (`compute`: a function of { graph }, where graph.resolve(name) reads a node).
 
@@ -6,6 +6,10 @@ const STRATEGIES = {
   highest: { bonus: 'highest', penalty: 'lowest' },
   sum: { bonus: 'sum', penalty: 'sum' },
 };
+
+// count d die, then the signed flat; a zero flat is omitted, a count of 0 leaves the flat alone.
+const render = (count, die, flat) => (count === 0 ? String(flat) : `${count}d${die}${flat === 0 ? '' : flat > 0 ? `+${flat}` : flat}`);
+const overlaps = (p, q) => p === q || p.startsWith(`${q}/`) || q.startsWith(`${p}/`);
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -20,23 +24,56 @@ export class DAG {
   #nodes = new Map();
   #modifiers = [];
   #rules = new Map();
+  #damage = new Map();
 
   // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
   addNode(name, { base = 0, pointer } = {}) {
     if (!Number.isFinite(base)) throw new Error(`node ${name} needs a finite number base`);
-    if (pointer !== undefined) {
-      if (typeof pointer !== 'string' || !pointer.startsWith('/')) throw new Error(`node ${name} pointer must start with /, got ${pointer}`);
-      for (const [other, n] of this.#nodes) {
-        const q = n.pointer;
-        if (other !== name && q !== undefined && (q === pointer || q.startsWith(`${pointer}/`) || pointer.startsWith(`${q}/`))) {
-          throw new Error(`node ${name} pointer ${pointer} overlaps node ${other} pointer ${q}`);
-        }
-      }
-    }
+    if (pointer !== undefined) this.#checkPointer(`node ${name}`, pointer);
     this.#nodes.set(name, { base, pointer });
   }
 
+  // A list of damage components at pointer (the host's list). A component is
+  // { count, die, flat, type, ...data }: count, die and flat become the number nodes
+  // <name>.<i>.count, .die and .flat; data is kept as is. { passthrough: true } is a host entry left alone.
+  addDamage(name, { pointer, components }) {
+    if (this.#damage.has(name) || this.#nodes.has(name)) throw new Error(`damage ${name} already exists`);
+    this.#checkPointer(`damage ${name}`, pointer);
+    const saved = new Map(this.#nodes);
+    const nodes = [];
+    try {
+      const parts = components.map((c, i) => {
+        if (c.passthrough) return { passthrough: true };
+        const { count, die, flat, ...data } = c;
+        if (typeof data.type !== 'string') throw new Error(`damage ${name} component ${i} needs a type`);
+        Object.entries({ count, die, flat }).forEach(([k, base]) => {
+          this.addNode(`${name}.${i}.${k}`, { base });
+          nodes.push(`${name}.${i}.${k}`);
+        });
+        return JSON.parse(JSON.stringify(data));
+      });
+      this.#damage.set(name, { pointer, components: parts, nodes });
+    } catch (err) {
+      this.#nodes = saved;
+      throw err;
+    }
+  }
+
+  #checkPointer(label, pointer) {
+    if (typeof pointer !== 'string' || !pointer.startsWith('/')) throw new Error(`${label} pointer must start with /, got ${pointer}`);
+    const taken = [...this.#nodes].map(([n, v]) => [`node ${n}`, v.pointer]).concat([...this.#damage].map(([n, v]) => [`damage ${n}`, v.pointer]));
+    for (const [other, q] of taken) {
+      if (other !== label && q !== undefined && overlaps(pointer, q)) throw new Error(`${label} pointer ${pointer} overlaps ${other} pointer ${q}`);
+    }
+  }
+
   removeNode(name) {
+    const damage = this.#damage.get(name);
+    if (damage) {
+      this.#damage.delete(name);
+      return damage.nodes.forEach((n) => this.removeNode(n));
+    }
+    for (const [d, { nodes }] of this.#damage) if (nodes.includes(name)) throw new Error(`node ${name} belongs to damage ${d}; remove the damage`);
     this.#nodes.delete(name);
     this.#modifiers = this.#modifiers.filter((m) => m.target !== name);
   }
@@ -45,15 +82,16 @@ export class DAG {
     return this.#nodes.has(name);
   }
 
-  addModifier({ source, target, value, from, compute, module, bonus_type }) {
+  addModifier({ source, target, op = 'add', value, from, compute, module, bonus_type }) {
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
+    if (op !== 'add' && op !== 'set') throw new Error(`modifier ${source} on ${target}: op ${op} is not supported`);
     const kinds = [Number.isFinite(value), typeof from === 'string', typeof compute === 'function'];
     const given = [value, from, compute].filter((v) => v !== undefined).length;
     if (given !== 1 || !kinds.some(Boolean)) {
       throw new Error(`modifier ${source} on ${target} needs a finite number value, a from node or a compute function (exactly one)`);
     }
-    this.#modifiers.push({ source, target, value, from, compute, module, bonus_type });
+    this.#modifiers.push({ source, target, op, value, from, compute, module, bonus_type });
   }
 
   removeModifiersBySource(source) {
@@ -69,6 +107,7 @@ export class DAG {
   }
 
   resolve(name) {
+    if (this.#damage.has(name)) throw new Error(`${name} is damage, not a number`);
     return this.explain(name).resolved;
   }
 
@@ -79,29 +118,33 @@ export class DAG {
 
   applyTo(doc) {
     const out = JSON.parse(JSON.stringify(doc));
-    const values = this.resolveAll();
-    for (const [name, { pointer }] of this.#nodes) {
-      if (pointer === undefined) continue;
+    const write = (pointer, value) => {
       const keys = pointer.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
       let parent = out;
       keys.forEach((k, i) => {
         if (parent === null || typeof parent !== 'object' || !Object.hasOwn(parent, k)) throw new Error(`pointer not found: ${pointer}`);
         if (i < keys.length - 1) parent = parent[k];
-        else parent[k] = values[name];
+        else parent[k] = value;
       });
+    };
+    const memo = new Map();
+    for (const [name, { pointer }] of this.#nodes) if (pointer !== undefined) write(pointer, this.#explain(name, memo, []).resolved);
+    for (const name of this.#damage.keys()) {
+      const { pointer, components } = this.#explainDamage(name, memo);
+      components.forEach((c, i) => c.passthrough || write(`${pointer}/${i}/formula`, c.formula));
     }
     return out;
   }
 
-  // A game object: its nodes, its stacking rules, and its effects (op add only, for now).
+  // A game object: its stacking rules, nodes, damage nodes and effects (ops add and set).
   // Effects take the object's id as source; a compute names a module in the registry.
   // All or nothing: if any part throws, the DAG is left as it was.
   load(obj, registry) {
-    const saved = [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules)];
+    const saved = [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules), new Map(this.#damage)];
     try {
       this.#load(obj, registry);
     } catch (err) {
-      [this.#nodes, this.#modifiers, this.#rules] = saved;
+      [this.#nodes, this.#modifiers, this.#rules, this.#damage] = saved;
       throw err;
     }
   }
@@ -119,10 +162,11 @@ export class DAG {
       if (this.#nodes.has(name)) throw new Error(`${obj.id}: node ${name} already exists`);
       this.addNode(name, node);
     }
+    for (const [name, damage] of Object.entries(obj.damage ?? {})) this.addDamage(name, damage);
     for (const e of obj.effects ?? []) {
-      if ((e.op ?? 'add') !== 'add') throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
+      if (!['add', 'set'].includes(e.op ?? 'add')) throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
       if (e.condition !== undefined) throw new Error(`${obj.id}: conditions are not supported yet`);
-      const m = { source: obj.id, target: e.target, value: e.value, from: e.from, bonus_type: e.bonus_type };
+      const m = { source: obj.id, target: e.target, op: e.op, value: e.value, from: e.from, bonus_type: e.bonus_type };
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
         Object.assign(m, { compute: registry.module(e.compute), module: e.compute });
@@ -132,7 +176,18 @@ export class DAG {
   }
 
   explain(name) {
-    return this.#explain(name, new Map(), []);
+    return this.#damage.has(name) ? this.#explainDamage(name, new Map()) : this.#explain(name, new Map(), []);
+  }
+
+  #explainDamage(name, memo) {
+    const { pointer, components } = this.#damage.get(name);
+    const parts = components.map((c, i) => {
+      if (c.passthrough) return { passthrough: true };
+      const [count, die, flat] = ['count', 'die', 'flat'].map((k) => this.#explain(`${name}.${i}.${k}`, memo, []));
+      return { ...JSON.parse(JSON.stringify(c)), formula: render(count.resolved, die.resolved, flat.resolved), count, die, flat };
+    });
+    const formula = parts.filter((p) => !p.passthrough).map((p) => `${p.formula} ${p.type}`).join(' plus ');
+    return { node: name, pointer, formula, components: parts };
   }
 
   #explain(name, memo, path) {
@@ -141,10 +196,12 @@ export class DAG {
     const node = this.#nodes.get(name);
     if (!node) throw new Error(`unknown node: ${name}`);
 
+    let lastSet;
     const modifiers = this.#modifiers
       .filter((m) => matches(m.target, name))
       .map((m) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
+        if (m.op === 'set') lastSet = Object.assign(entry, { op: 'set' });
         const read = (n) => this.#explain(n, memo, [...path, name]).resolved;
         if (m.from !== undefined) Object.assign(entry, { value: read(m.from), from: m.from });
         else if (m.compute === undefined) entry.value = m.value;
@@ -155,13 +212,17 @@ export class DAG {
           Object.assign(entry, { value }, m.module === undefined ? {} : { module: m.module }, { reads });
         }
         if (m.target !== name) entry.target = m.target;
-        return { ...entry, kept: true };
+        return Object.assign(entry, { kept: true });
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
-      .sort((a, b) => cmp(a.source, b.source) || cmp(a.from ?? '', b.from ?? '') || cmp(a.module ?? '', b.module ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? ''));
-    this.#stack(modifiers);
+      .sort((a, b) => cmp(a.source, b.source) || cmp(a.op ?? '', b.op ?? '') || cmp(a.from ?? '', b.from ?? '') || cmp(a.module ?? '', b.module ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? ''));
+    for (const m of modifiers) {
+      if (m.op === 'set' && m !== lastSet) Object.assign(m, { kept: false, reason: `set: ${lastSet.source} was set later` });
+    }
+    this.#stack(modifiers.filter((m) => m.op !== 'set'));
 
-    const resolved = modifiers.reduce((sum, m) => (m.kept ? sum + m.value : sum), node.base);
+    const start = lastSet ? lastSet.value : node.base;
+    const resolved = modifiers.reduce((sum, m) => (m.kept && m.op !== 'set' ? sum + m.value : sum), start);
     const result = { node: name, base: node.base, modifiers, resolved };
     if (node.pointer !== undefined) result.pointer = node.pointer;
     memo.set(name, result);

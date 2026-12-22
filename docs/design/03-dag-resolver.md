@@ -129,21 +129,24 @@ When a game object is removed, all nodes and edges it owns are removed, and the 
 class DAG {
   // Node management
   addNode(name, { type, base, owner })
-  removeNode(name)
+  addDamage(name, { pointer, components })  // damage components; count, die and flat become number nodes (doc 13)
+  removeNode(name)            // a damage node goes with its count, die and flat nodes; one of those alone throws
   hasNode(name)
   getNode(name)
 
   // Edge management
   addModifier(modifier)       // exactly one of value, from (a node name) or compute (a function of { graph });
-                              // explain() lists the nodes a compute read
+                              // explain() lists the nodes a compute read. op 'set' replaces the base:
+                              // the last set added wins, and add modifiers stack on top of it
   removeModifiersBySource(sourceId)
 
   // Game objects
-  load(gameObject, registry)  // its stacking rules, nodes and add effects; compute ids resolve via the registry.
+  load(gameObject, registry)  // its stacking rules, nodes, damage nodes and add/set effects; compute ids resolve via the registry.
                               // All or nothing; throws on a node that exists or a conflicting stacking rule
 
   // Resolution
-  resolve(name)               // resolve a single node, returning its value
+  resolve(name)               // resolve a single node, returning its value; throws for a damage node
+  explain(name)               // a node's base, modifiers and resolved value; a damage node's formula and components
   resolveAll()                // resolve the entire graph
   getResolved()               // return all resolved values as a plain object
 

@@ -93,10 +93,29 @@ test('the converted Ancient Red Dragon resolves to its published stat block', ()
 const corpus = new URL('../../pfsrd2-data/monsters/', import.meta.url);
 test('every creature in pfsrd2-data resolves to its published stat block', { skip: !existsSync(corpus) && 'pfsrd2-data not checked out beside 521-engine' }, () => {
   let n = 0;
+  let formulas = 0;
   for (const file of readdirSync(corpus, { recursive: true }).filter((f) => f.endsWith('.json'))) {
     const doc = JSON.parse(readFileSync(new URL(file, corpus), 'utf8'));
     assert.deepEqual(diff(doc, load(doc).applyTo(doc)), [], file);
+    for (const { pointer, components } of Object.values(convertCreature(doc).damage)) {
+      const host = pointer.split('/').slice(1).reduce((o, k) => o[k], doc);
+      components.forEach((c, i) => assert.ok(!c.passthrough || host[i].formula === undefined, `${file} ${pointer}/${i}: formula not parsed`));
+      formulas += components.filter((c) => !c.passthrough).length;
+    }
     n += 1;
   }
   assert.ok(n > 3000, `only ${n} creatures`);
+  assert.ok(formulas > 8000, `only ${formulas} damage formulas parsed`);
+});
+
+test('Ancient Red Dragon: damage is a stored remainder plus Str, and an Str change reaches every Strike', () => {
+  const dragon = fixture('ancient_red_dragon');
+  const dag = load(dragon);
+  const jaws = dag.explain('attacks.jaws.damage');
+  assert.equal(jaws.formula, '4d10+17 piercing plus 3d6 fire');
+  assert.deepEqual([jaws.components[0].flat.base, kept(jaws.components[0].flat)], [8, [['ability', 'attributes.str', 9]]]);
+  assert.deepEqual(kept(jaws.components[1].flat), [], 'added damage gets no ability modifier');
+  dag.addModifier({ source: 'enfeebled', target: 'attributes.str', value: -2, bonus_type: 'status' });
+  const formulas = diff(dragon, dag.applyTo(dragon)).filter((op) => op.path.endsWith('/formula')).map((op) => op.value);
+  assert.deepEqual(formulas, ['4d10+15', '4d8+15', '4d10+13', '3d8+13']);
 });
