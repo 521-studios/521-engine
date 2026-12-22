@@ -8,6 +8,13 @@ const STRATEGIES = {
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
+// `*` matches exactly one non-empty dot-separated segment: attacks.*.bonus matches attacks.jaws.bonus.
+const matches = (target, name) => {
+  const t = target.split('.');
+  const n = name.split('.');
+  return t.length === n.length && t.every((seg, i) => (seg === '*' ? n[i] !== '' : seg === n[i]));
+};
+
 export class DAG {
   #nodes = new Map();
   #modifiers = [];
@@ -93,11 +100,12 @@ export class DAG {
     if (!node) throw new Error(`unknown node: ${name}`);
 
     const modifiers = this.#modifiers
-      .filter((m) => m.target === name)
+      .filter((m) => matches(m.target, name))
       .map((m) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
         if (m.from === undefined) entry.value = m.value;
         else Object.assign(entry, { value: this.#explain(m.from, memo, [...path, name]).resolved, from: m.from });
+        if (m.target !== name) entry.target = m.target;
         return { ...entry, kept: true };
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.

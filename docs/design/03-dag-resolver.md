@@ -113,6 +113,8 @@ Effects can target `"saving_throws.*"` or `"skill_checks.*"`. On application:
 2. Create one modifier edge per matched node
 3. Pattern is re-evaluated when the DAG changes (new nodes added may match)
 
+`*` matches exactly one non-empty dot-separated segment: `attacks.*.bonus` matches `attacks.jaws.bonus` but not `attacks.jaws.damage.0.flat`. Nothing else in a target is special. A pattern that matches no node adds nothing. `explain()` gives a wildcard modifier a `target` field holding the pattern, so a breakdown shows where it came from.
+
 ## Dynamic Graph Modification
 
 Game objects can:
