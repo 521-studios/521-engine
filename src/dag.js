@@ -59,7 +59,7 @@ export class DAG {
 
   // Copy of doc with every pointered node's resolved value written in place.
   applyTo(doc) {
-    const out = structuredClone(doc);
+    const out = JSON.parse(JSON.stringify(doc));
     const values = this.resolveAll();
     for (const [name, { pointer }] of this.#nodes) {
       if (pointer === undefined) continue;
