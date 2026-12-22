@@ -26,6 +26,7 @@ test('averageDamage reads dice, flats and several terms', () => {
   assert.equal(averageDamage('1d4-1'), 1.5);
   assert.equal(averageDamage('6'), 6);
   assert.equal(averageDamage('1d6+1d4−1'), 5);
+  assert.equal(averageDamage('1d4–1'), 1.5, 'en dash');
 });
 
 test('impliedLevel: exact at a reference value, linear between, extrapolated past the ends', () => {
@@ -44,6 +45,8 @@ test('rate picks the nearest column at the level; missing cells are skipped', ()
   assert.equal(rate('attribute', -1, 9), 'high');
   assert.equal(rate('attribute', -1, -5), 'low', 'no Extreme at level -1');
   assert.equal(rate('ac', 30, 51), 'high');
+  assert.equal(rate('ac', -5, 18), 'extreme', 'below -1 reads the -1 row');
+  assert.equal(rate('ac', 4.6, 23), 'high', 'a fractional level rounds to the nearest row');
 });
 
 const strike = (bonuses, damage) => ({ attack: { bonus: { bonuses }, damage } });
@@ -61,6 +64,11 @@ test('levelInputs: mean save, best Strike, damage without persistent components,
   assert.deepEqual(inputs, { ac: 20, hp: 60, save: 10, perception: 11, strike_attack: 14, strike_damage: 14, spell_dc: 25 });
   const riderOnly = levelInputs({ stat_block: { offense: { offensive_actions: [strike([5], [{ effect: 'Grab' }])] } } });
   assert.equal(riderOnly.strike_damage, undefined, 'a Strike with no damage formula is not damage 0');
+  const odd = levelInputs({ stat_block: { offense: { offensive_actions: [
+    strike([5]), strike([6], [{ formula: null }, { formula: '1d4' }]), strike([7], [{ formula: '2d6' }]), { spells: { saving_throw: { dc: 0 } } },
+  ] } } });
+  assert.deepEqual([odd.strike_damage, odd.spell_dc], [7, undefined], 'best Strike, not the first; a DC of 0 is no DC');
+  assert.deepEqual(Object.values(levelInputs({})).filter((v) => v !== undefined), [], 'no stat block, no inputs');
 });
 
 test('calculatedLevel: weighted implied levels plus the constant; a missing stat counts as the mean', () => {
@@ -75,6 +83,9 @@ test('calculatedLevel: weighted implied levels plus the constant; a missing stat
   assert.deepEqual(Object.keys(r.inputs), ['ac', 'save']);
   assert.deepEqual(r.inputs.ac, { value: 22, implied_level: ac, weight: LEVEL_WEIGHTS.ac });
   assert.throws(() => calculatedLevel({ name: 'empty', stat_block: {} }), /empty: no stats to calculate a level from/);
+  const zero = Object.fromEntries(Object.keys(LEVEL_WEIGHTS).map((k) => [k, 0]));
+  const custom = calculatedLevel(doc, { ...zero, const: 2.6 });
+  assert.deepEqual([custom.level, custom.exact, custom.inputs.ac.weight], [3, 2.6, 0], 'custom weights; the level rounds');
 });
 
 test('calculatedLevel reads an edited creature through applyTo()', () => {
