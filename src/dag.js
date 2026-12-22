@@ -16,6 +16,15 @@ export class DAG {
   // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
   addNode(name, { base = 0, pointer } = {}) {
     if (!Number.isFinite(base)) throw new Error(`node ${name} needs a finite number base`);
+    if (pointer !== undefined) {
+      if (typeof pointer !== 'string' || !pointer.startsWith('/')) throw new Error(`node ${name} pointer must start with /, got ${pointer}`);
+      for (const [other, n] of this.#nodes) {
+        const q = n.pointer;
+        if (other !== name && q !== undefined && (q === pointer || q.startsWith(`${pointer}/`) || pointer.startsWith(`${q}/`))) {
+          throw new Error(`node ${name} pointer ${pointer} overlaps node ${other} pointer ${q}`);
+        }
+      }
+    }
     this.#nodes.set(name, { base, pointer });
   }
 
@@ -57,17 +66,18 @@ export class DAG {
     return Object.fromEntries([...this.#nodes.keys()].map((n) => [n, this.#explain(n, memo, []).resolved]));
   }
 
-  // Copy of doc with every pointered node's resolved value written in place.
   applyTo(doc) {
     const out = JSON.parse(JSON.stringify(doc));
     const values = this.resolveAll();
     for (const [name, { pointer }] of this.#nodes) {
       if (pointer === undefined) continue;
       const keys = pointer.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
-      const last = keys.pop();
-      const parent = keys.reduce((o, k) => (o != null && typeof o === 'object' ? o[k] : undefined), out);
-      if (parent == null || typeof parent !== 'object' || !(last in parent)) throw new Error(`pointer not found: ${pointer}`);
-      parent[last] = values[name];
+      let parent = out;
+      keys.forEach((k, i) => {
+        if (parent === null || typeof parent !== 'object' || !Object.hasOwn(parent, k)) throw new Error(`pointer not found: ${pointer}`);
+        if (i < keys.length - 1) parent = parent[k];
+        else parent[k] = values[name];
+      });
     }
     return out;
   }

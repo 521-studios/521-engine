@@ -37,3 +37,54 @@ test('keys are escaped per RFC 6901', () => {
     { op: 'replace', path: '/c~0d', value: 2 },
   ]);
 });
+
+test('keys named like Object.prototype members are ordinary keys', () => {
+  assert.deepEqual(diff({ toString: 1 }, {}), [{ op: 'remove', path: '/toString' }]);
+  assert.deepEqual(diff({}, { constructor: 1 }), [{ op: 'add', path: '/constructor', value: 1 }]);
+});
+
+test('null is a scalar: null against an object or a missing key', () => {
+  assert.deepEqual(diff({ a: null }, { a: {} }), [{ op: 'replace', path: '/a', value: {} }]);
+  assert.deepEqual(diff({ a: {} }, { a: null }), [{ op: 'replace', path: '/a', value: null }]);
+  assert.deepEqual(diff({ a: null }, {}), [{ op: 'remove', path: '/a' }]);
+  assert.deepEqual(diff(1, 2), [{ op: 'replace', path: '', value: 2 }]);
+});
+
+test('several trailing array elements are removed last first', () => {
+  assert.deepEqual(diff([1, 2, 3, 4], [1]), [
+    { op: 'remove', path: '/3' },
+    { op: 'remove', path: '/2' },
+    { op: 'remove', path: '/1' },
+  ]);
+});
+
+// Minimal RFC 6902 applier (add/remove/replace only), so the patch is checked by what it does.
+function apply(doc, ops) {
+  let root = JSON.parse(JSON.stringify(doc));
+  for (const { op, path, value } of ops) {
+    if (path === '') { root = value; continue; }
+    const keys = path.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
+    const last = keys.pop();
+    const parent = keys.reduce((o, k) => o[k], root);
+    if (Array.isArray(parent) && op !== 'replace') {
+      if (op === 'add') parent.splice(Number(last), 0, value);
+      else parent.splice(Number(last), 1);
+    } else if (op === 'remove') delete parent[last];
+    else parent[last] = value;
+  }
+  return root;
+}
+
+test('applying the patch to before gives after', () => {
+  const cases = [
+    [{ t: ['a', 'b', 'c'] }, { t: ['x'] }],
+    [{ t: ['a'] }, { t: ['a', 'b', 'c'], u: 1 }],
+    [{ a: [[1, 2], [3]] }, { a: [[1], [3, 4], [5]] }],
+    [{ a: null, b: { c: 1 } }, { a: { x: 1 }, b: null }],
+    [{ 'a/b': 1, 'c~d': [1] }, { 'c~d': [] }],
+    [{ toString: 1 }, { constructor: 2 }],
+    [[1, 2], { a: 1 }],
+    ['x', 'y'],
+  ];
+  for (const [before, after] of cases) assert.deepEqual(apply(before, diff(before, after)), after);
+});

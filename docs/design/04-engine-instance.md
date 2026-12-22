@@ -38,7 +38,6 @@ class EngineInstance {
   // Introspection
   explain(nodeName)                   // Show base value + all modifiers + final value
   validate()                          // Check for missing dependencies, cycles, etc.
-  diff(other)                         // Compare resolved state with another instance
 
   // Serialization
   toJSON()                            // Export full state as JSON (with function strings)
