@@ -3,12 +3,29 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
-const BANNED = [/\beval\s*\(/, /\bnew\s+Function\b/, /\bFunction\s*\(/, /\bset(Timeout|Interval)\s*\(\s*['"`]/];
+const BANNED = [
+  /\beval\s*\(/,
+  /\bnew\s+Function\b/,
+  /\bFunction\s*\(/,
+  /\bset(Timeout|Interval)\s*\(\s*['"`]/,
+  /\[\s*['"`]eval['"`]\s*\]/,
+  /['"`](node:)?vm['"`]/,
+  /\bimport\s*\(/,
+];
+
+const hits = (src) => BANNED.filter((re) => re.test(src));
+
+test('the ban catches each pattern', () => {
+  for (const bad of ['eval("1")', 'new Function("x")', 'Function("x")()', 'setTimeout("x()", 0)',
+    'globalThis["eval"]("1")', "import vm from 'node:vm'", "import('./x.js')"]) {
+    assert.ok(hits(bad).length > 0, `not caught: ${bad}`);
+  }
+  assert.equal(hits('const evaluate = 1; setTimeout(fn, 0);').length, 0);
+});
 
 test('src/ never compiles code at runtime', () => {
   const dir = new URL('../src/', import.meta.url);
   for (const file of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.js'))) {
-    const src = readFileSync(new URL(file, dir), 'utf8');
-    for (const re of BANNED) assert.doesNotMatch(src, re, `${file} matches ${re}`);
+    assert.deepEqual(hits(readFileSync(new URL(file, dir), 'utf8')), [], file);
   }
 });

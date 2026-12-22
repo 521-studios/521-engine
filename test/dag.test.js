@@ -96,3 +96,56 @@ test('explain shows each modifier with source, type, value and kept', () => {
     resolved: 19,
   });
 });
+
+test('hasNode reports which nodes exist', () => {
+  const dag = new DAG();
+  dag.addNode('ac');
+  assert.equal(dag.hasNode('ac'), true);
+  assert.equal(dag.hasNode('nope'), false);
+});
+
+test('addNode defaults base to 0', () => {
+  const dag = new DAG();
+  dag.addNode('x');
+  assert.equal(dag.resolve('x'), 0);
+});
+
+test('addModifier needs exactly one of a finite number value or a from node', () => {
+  const dag = new DAG();
+  dag.addNode('ac');
+  for (const bad of [{}, { value: '3' }, { value: NaN }, { value: 1, from: 'ac' }, { from: 3 }]) {
+    assert.throws(() => dag.addModifier({ source: 's', target: 'ac', ...bad }), /modifier s on ac needs/);
+  }
+});
+
+test('resolving a modifier whose from node was removed throws', () => {
+  const dag = new DAG();
+  dag.addNode('dex');
+  dag.addNode('ac');
+  dag.addModifier({ source: 'dex', target: 'ac', from: 'dex' });
+  dag.removeNode('dex');
+  assert.throws(() => dag.resolve('ac'), /unknown node: dex/);
+});
+
+test('a node reading itself is a cycle', () => {
+  const dag = new DAG();
+  dag.addNode('a');
+  dag.addModifier({ source: 's', target: 'a', from: 'a' });
+  assert.throws(() => dag.resolve('a'), /cycle: a -> a/);
+});
+
+test('resolveAll on an empty DAG is empty', () => {
+  assert.deepEqual(new DAG().resolveAll(), {});
+});
+
+test('shared dependencies resolve once (deep diamond stays fast)', () => {
+  const dag = new DAG();
+  dag.addNode('n0', { base: 1 });
+  for (let i = 1; i <= 40; i++) {
+    dag.addNode(`n${i}`);
+    dag.addModifier({ source: 'l', target: `n${i}`, from: `n${i - 1}` });
+    dag.addModifier({ source: 'r', target: `n${i}`, from: `n${i - 1}` });
+  }
+  assert.equal(dag.resolve('n40'), 2 ** 40);
+  assert.equal(dag.resolveAll().n40, 2 ** 40);
+});

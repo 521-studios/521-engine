@@ -1,4 +1,3 @@
-// The transparency promise: removing a modifier changes resolve() only if explain() showed it kept.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DAG } from '../src/index.js';
@@ -14,10 +13,16 @@ const MODIFIERS = [
   { source: 'gm', target: 'ac', value: 1 },
 ];
 
-function build(mods) {
+// Net negative from a base of 0, so a hidden floor or clamp would show.
+const NEGATIVE = [
+  { source: 'drained', target: 'ac', value: -3, bonus_type: 'status' },
+  { source: 'cursed', target: 'ac', value: -2 },
+];
+
+function build(mods, base = 10) {
   const dag = new DAG();
   dag.addNode('dex', { base: 3 });
-  dag.addNode('ac', { base: 10 });
+  dag.addNode('ac', { base });
   dag.registerStackingRule('item', 'highest');
   dag.registerStackingRule('circumstance', 'highest');
   dag.registerStackingRule('status', 'highest');
@@ -25,10 +30,15 @@ function build(mods) {
   return dag;
 }
 
-test('resolved equals base plus kept modifiers, and suppressed ones carry a reason', () => {
-  const e = build(MODIFIERS).explain('ac');
-  assert.equal(e.resolved, e.modifiers.reduce((s, m) => (m.kept ? s + m.value : s), e.base));
-  for (const m of e.modifiers.filter((m) => !m.kept)) assert.ok(m.reason, `${m.source} suppressed without reason`);
+test('resolved equals base plus kept modifiers, and each suppressed one names its winner', () => {
+  for (const [mods, base] of [[MODIFIERS, 10], [NEGATIVE, 0]]) {
+    const e = build(mods, base).explain('ac');
+    assert.equal(e.resolved, e.modifiers.reduce((s, m) => (m.kept ? s + m.value : s), e.base));
+    const winners = e.modifiers.filter((m) => m.kept).map((m) => m.source);
+    for (const m of e.modifiers.filter((m) => !m.kept)) {
+      assert.ok(winners.some((w) => m.reason?.includes(` ${w} `)), `${m.source}: reason ${m.reason} names no kept modifier`);
+    }
+  }
 });
 
 test('removing a modifier changes resolve() only if explain() listed it as kept', () => {

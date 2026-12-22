@@ -1,6 +1,5 @@
 // Number nodes, typed modifiers, data-driven stacking, explain().
 // Modifier values are static (`value`) or read another node (`from`).
-// Compute functions arrive with hydration, pending the security decision (bead stww).
 
 const STRATEGIES = {
   highest: { bonus: 'highest', penalty: 'lowest' },
@@ -26,6 +25,9 @@ export class DAG {
   }
 
   addModifier({ source, target, value, from, bonus_type }) {
+    const isStatic = from === undefined && Number.isFinite(value);
+    const isRead = value === undefined && typeof from === 'string';
+    if (!isStatic && !isRead) throw new Error(`modifier ${source} on ${target} needs a finite number value or a from node, not both`);
     this.#modifiers.push({ source, target, value, from, bonus_type });
   }
 
@@ -38,7 +40,7 @@ export class DAG {
     const rule = typeof strategy === 'string' ? STRATEGIES[strategy] : strategy;
     const ok = rule && ['highest', 'sum'].includes(rule.bonus) && ['lowest', 'sum'].includes(rule.penalty);
     if (!ok) throw new Error(`unknown stacking strategy: ${typeof strategy === 'string' ? strategy : JSON.stringify(strategy)}`);
-    this.#rules.set(bonusType, rule);
+    this.#rules.set(bonusType, { bonus: rule.bonus, penalty: rule.penalty });
   }
 
   resolve(name) {
@@ -70,7 +72,9 @@ export class DAG {
       });
     this.#stack(modifiers);
 
-    const resolved = modifiers.reduce((sum, m) => (m.kept ? sum + m.value : sum), node.base);
+    // Sorted so fractional sums don't depend on the order modifiers were added.
+    const kept = modifiers.filter((m) => m.kept).map((m) => m.value).sort((a, b) => a - b);
+    const resolved = kept.reduce((sum, v) => sum + v, node.base);
     const result = { node: name, base: node.base, modifiers, resolved };
     memo.set(name, result);
     return result;
@@ -83,7 +87,9 @@ export class DAG {
         const group = modifiers.filter((m) => m.bonus_type === type && (m.value < 0) === (sign === 'penalty'));
         if (rule[sign] === 'sum' || group.length < 2) continue;
         const better = sign === 'bonus' ? (a, b) => a.value > b.value : (a, b) => a.value < b.value;
-        const winner = group.reduce((w, m) => (better(m, w) ? m : w));
+        // Ties go to the lowest source name, so the winner doesn't depend on insertion order.
+        const beats = (m, w) => better(m, w) || (m.value === w.value && String(m.source) < String(w.source));
+        const winner = group.reduce((w, m) => (beats(m, w) ? m : w));
         for (const m of group) {
           if (m === winner) continue;
           const how = m.value === winner.value ? 'is equal' : sign === 'bonus' ? 'is higher' : 'is worse';

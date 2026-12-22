@@ -15,10 +15,10 @@ Any of these makes resolve() differ between runs or hosts.
 ### Mutating caller input → P1
 
 ```js
-// BAD — applyTo changes the caller's document
-applyTo(doc) { doc.ac = this.resolve('ac'); return doc; }
+// BAD — writing results into the caller's document
+write(doc) { doc.ac = this.resolve('ac'); return doc; }
 // GOOD — copy first
-applyTo(doc) { const out = JSON.parse(JSON.stringify(doc)); /* … */ return out; }
+write(doc) { const out = JSON.parse(JSON.stringify(doc)); /* … */ return out; }
 ```
 
 ### Order-dependent results → P2
@@ -38,6 +38,5 @@ State outside an instance leaks between engines and between tests.
 
 **Don't flag:**
 
-- Order of `explain().modifiers` when it is documented as "order applied" and nothing numeric depends on it.
 - Integer sums (order can't change them) when values are validated as integers.
 - Test files.

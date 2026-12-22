@@ -47,3 +47,55 @@ test('explain reports suppressed penalties', () => {
     source: 'sickened', bonus_type: 'status', value: -1, kept: false, reason: 'status penalty: frightened is worse',
   });
 });
+
+test('equal bonuses: the same one wins whatever order they were added, and the reason says equal', () => {
+  const build = (order) => {
+    const dag = new DAG();
+    dag.registerStackingRule('item', 'highest');
+    dag.addNode('ac', { base: 10 });
+    order.forEach((source) => dag.addModifier({ source, target: 'ac', value: 2, bonus_type: 'item' }));
+    return dag.explain('ac').modifiers.find((m) => !m.kept);
+  };
+  assert.deepEqual(build(['amulet', 'bracers']), build(['bracers', 'amulet']));
+  assert.equal(build(['amulet', 'bracers']).reason, 'item bonus: amulet is equal');
+});
+
+test('object strategies are validated', () => {
+  const dag = new DAG();
+  dag.registerStackingRule('a', { bonus: 'sum', penalty: 'lowest' });
+  assert.throws(() => dag.registerStackingRule('b', { bonus: 'lowest', penalty: 'sum' }), /unknown stacking strategy/);
+  assert.throws(() => dag.registerStackingRule('c', { bonus: 'highest' }), /unknown stacking strategy/);
+});
+
+test('changing a strategy object after registering it does not change resolution', () => {
+  const dag = new DAG();
+  const rule = { bonus: 'highest', penalty: 'lowest' };
+  dag.registerStackingRule('item', rule);
+  dag.addNode('ac', { base: 10 });
+  dag.addModifier({ source: 'a', target: 'ac', value: 2, bonus_type: 'item' });
+  dag.addModifier({ source: 'b', target: 'ac', value: 1, bonus_type: 'item' });
+  rule.bonus = 'sum';
+  assert.equal(dag.resolve('ac'), 12);
+});
+
+test('modifiers that read a node stack like static ones', () => {
+  const dag = new DAG();
+  dag.registerStackingRule('item', 'highest');
+  dag.addNode('rune', { base: 3 });
+  dag.addNode('atk', { base: 0 });
+  dag.addModifier({ source: 'potency', target: 'atk', from: 'rune', bonus_type: 'item' });
+  dag.addModifier({ source: 'mutagen', target: 'atk', value: 1, bonus_type: 'item' });
+  const e = dag.explain('atk');
+  assert.equal(e.resolved, 3);
+  assert.equal(e.modifiers.find((m) => m.source === 'mutagen').reason, 'item bonus: potency is higher');
+});
+
+test('fractional values sum to the same result whatever order they were added', () => {
+  const build = (values) => {
+    const dag = new DAG();
+    dag.addNode('x');
+    values.forEach((value, i) => dag.addModifier({ source: `s${value}`, target: 'x', value }));
+    return dag.resolve('x');
+  };
+  assert.equal(build([0.1, 0.2, 0.3]), build([0.3, 0.2, 0.1]));
+});
