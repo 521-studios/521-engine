@@ -354,7 +354,14 @@ The converter is `pf2e/convert.js` in this repo, not a Python script: it is plai
 - **Each node's `pointer`** is the published value it came from, so `applyTo()` writes resolved values back into the stat block. Every creature in pfsrd2-data comes back unchanged (`test/creature-conversion.test.js`).
 - **HP follows Con** (Devon): `hp_max` is a remainder plus a compute module, Con × `rules_level`. Extra pools are stored whole.
 - **Attacks:** melee reads Str, finesse melee the higher of Str and Dex, ranged Dex. The 2nd and 3rd bonuses read the first, with the printed multiple attack penalty as their base.
-- **Not yet:** collections (traits, immunities, resistances, languages, senses), conditional AC/save modifiers, damage (bd 3ws6.2), ratings and `calculated_level` (bd 3ws6.1, next PR).
+- **Level** (Devon): `rules_level` is the printed level plus explicit adjustments such as elite's +1, and Con × level in HP reads it. `calculated_level` is what the stat block plays at, worked out from it (`pf2e/level.js`):
+  - Each of AC, HP, mean save, Perception, best Strike attack, best Strike damage and best spell DC is placed on its GM Core table (`pf2e/tables.js`) as an implied level. `calculated_level` is a weighted sum of those, plus a constant. A missing stat counts as the mean of the present ones. `explain`-style output lists each input's value, implied level and weight.
+  - The weights are data (`LEVEL_WEIGHTS`): a least-squares fit on 3,140 published creatures, using monster-lab's `prototype/lvl.py` definitions. It gives the printed level for 77% of them and is within 1 for 98.7%.
+  - It is a function of a stat block, run on a published creature or on `applyTo()` output, not a DAG node: nothing reads it.
+  - **Encounter budget** (Devon, "Calculated if edited"): a pristine book creature, or one with only elite or weak applied, uses `rules_level`. Anything else edited, or built in Monster Lab, uses `calculated_level`. The consumer applies this rule.
+  - `rate(stat, level, value)` gives the nearest table column (extreme, high, moderate, low, terrible).
+  - Not yet: weighted inputs from abilities (monster-lab is estimating them; they will be more weights).
+- **Not yet:** collections (traits, immunities, resistances, languages, senses), conditional AC/save modifiers, damage (bd 3ws6.2).
 
 
 ### The Decomposition Problem

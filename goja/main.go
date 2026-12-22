@@ -25,7 +25,7 @@ var (
 )
 
 // Test files that read the source tree from disk; they test the repo, not the engine.
-var nodeOnlyTests = map[string]bool{"no-eval.test.js": true, "pf2e-modules.test.js": true, "creature-conversion.test.js": true}
+var nodeOnlyTests = map[string]bool{"no-eval.test.js": true, "pf2e-modules.test.js": true, "creature-conversion.test.js": true, "pf2e-level-data.test.js": true}
 
 const shim = `
 const __tests = [];

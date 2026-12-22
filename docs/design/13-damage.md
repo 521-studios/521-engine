@@ -95,9 +95,9 @@ These happen at roll or hit time, so they belong to the consumer, not the stat b
 
 ## Level
 
-`calculated_level` (bd 3ws6.1) can use a Strike's expected damage: `count × (die + 1) / 2 + flat`, compared with the GM Core Strike damage table. The weight and the table are registry data. Nothing in this doc reads level.
+`calculated_level` (`pf2e/level.js`, see doc 08 "As built") reads the best Strike's average damage, compared with the GM Core Strike damage table. Nothing in this doc reads level.
 
 ## Decisions
 
 1. **Str-based damage (Devon, 2026-12-22).** Damage gets its bonus from an attribute, so the converter backs that attribute out of the flat and records it as the component's `attribute`. It is part of the damage's data, not a tag added for one condition. Enfeebled's status penalty targets the damage components whose `attribute` is `str`. Bd 3ws6.2 designs how an effect selects nodes by a data field like this one.
-2. **Which components count toward `calculated_level`.** Devon: decide with the rating tables (bd 3ws6.1).
+2. **Which components count toward `calculated_level`** (decided with the rating tables, bd 3ws6.1). A Strike's damage is the sum of its components' averages, persistent damage excluded, and the best Strike counts. The fitted weight of Strike damage is 0.017 of the level, the smallest of the seven inputs, so this choice barely moves the result.
