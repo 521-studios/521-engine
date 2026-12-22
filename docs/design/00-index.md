@@ -14,6 +14,7 @@
 10. **[Design Philosophy](10-design-philosophy.md)** — Opt-in complexity, GM/player freedom first, the PCGen lesson, progressive enhancement
 11. **[Open Questions](11-open-questions.md)** — Cross-instance dependencies, damage formulas, duration tracking, action economy, resource tracking, performance
 12. **[Roadmap](12-roadmap.md)** — Phased implementation plan, focused on Let's Roll encounter management first
+13. **[Damage](13-damage.md)** — Damage as a list of components with number nodes for count, die and flat; ops, explain(), applyTo()
 
 ## Key Design Decisions
 
