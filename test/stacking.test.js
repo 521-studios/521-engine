@@ -124,3 +124,19 @@ test('one source with two equal readings: the result does not depend on insertio
   };
   assert.deepEqual(build(['a', 'b']), build(['b', 'a']));
 });
+
+test('one source with several types and values: explain() is the same whatever order they were added', () => {
+  const mods = [
+    { value: 1, bonus_type: 'status' },
+    { value: 1, bonus_type: 'item' },
+    { value: 2, bonus_type: 'item' },
+    { value: -1, bonus_type: 'item' },
+  ];
+  const build = (order) => {
+    const dag = new DAG();
+    dag.addNode('ac', { base: 10 });
+    order.forEach((m) => dag.addModifier({ source: 'potion', target: 'ac', ...m }));
+    return dag.explain('ac');
+  };
+  assert.deepEqual(build(mods), build([...mods].reverse()));
+});
