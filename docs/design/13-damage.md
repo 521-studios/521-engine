@@ -1,0 +1,103 @@
+# Damage
+
+## Overview
+
+Damage is not one number. "4d10+17 piercing plus 3d6 fire" is a list of components, and different effects change different parts of it: "+2 damage" changes a flat bonus, a striking rune changes how many dice are rolled, a condition can add another damage type. This doc settles [doc 11 #2](11-open-questions.md#2-damage-formula-resolution).
+
+The design adds no new kind of arithmetic. A damage node is a list of components, and each component's count, die and flat are ordinary number nodes. Modifiers on those number nodes stack by `bonus_type` and appear in `explain()` exactly as they do for AC or a save.
+
+Re-levelling is out of scope. Level is calculated from the stat block, not an input to it (Devon, 2026-12-22); see [Level](#level) below.
+
+## What the data looks like
+
+pfsrd2 Strikes carry damage as a list (schema 1.4, `stat_block.offense.offensive_actions[].attack.damage`):
+
+```json
+"damage": [
+  { "formula": "4d10+17", "damage_type": "piercing", "type": "stat_block_section", "subtype": "attack_damage" },
+  { "formula": "3d6", "damage_type": "fire", "type": "stat_block_section", "subtype": "attack_damage" },
+  { "effect": "Grab", "type": "stat_block_section", "subtype": "attack_damage" }
+]
+```
+
+A survey of 3,000 creature files (9,200 entries) found these `formula` shapes: `NdN+N` 5,341, `NdN` 1,639, `N` 70, `NdN-N` 51. 2,099 entries have no formula; they are riders such as Grab or Pull 10 feet. Components may also carry `persistent: true`, `splash: true` or `notes`.
+
+## The damage node
+
+The converter turns each damage list into one damage node, named under its attack (`attacks.jaws.damage`, following [doc 08](08-creature-schema-migration.md#phase-2-attacks-as-sub-objects)). The node's `pointer` is the host list, e.g. `/stat_block/offense/offensive_actions/0/attack/damage`.
+
+Components line up with host entries by index:
+
+| Host entry | Component |
+|---|---|
+| has a `formula` | `{ count, die, flat, type, persistent?, splash? }`, where count, die and flat are number nodes named `attacks.jaws.damage.0.count` and so on |
+| has no `formula` (a rider) | `{ passthrough: true }`; the engine never touches it |
+
+A formula parses as `count d die ± flat`. A bare number is `count 0, flat N`. All 8,694 formulas in pfsrd2-data's creature files parse, and render back to the same string (checked 2026-12-22). If a future formula doesn't, the converter keeps the component as a passthrough and logs it, so the stat block still shows the printed text.
+
+The flat is decomposed the same way as other stats (Devon's model: live ability mod plus a stored remainder):
+
+- **Melee and thrown Strikes:** flat has the base `remainder` and a modifier `{ source: 'ability', from: 'str_mod' }`. 4d10+17 for a Str +7 creature stores a remainder of 10.
+- **Other Strikes and abilities:** the whole printed flat is the remainder.
+
+The converter decides which flats read which ability; the engine only sees `from`. Added damage (the 3d6 fire) gets no ability modifier: damage bonuses go to the Strike's main damage, which the converter puts first.
+
+## How effects change damage
+
+There is no `dice` op (it is removed from [doc 02](02-game-objects.md#ops)). Each change uses an op that already exists:
+
+| Change | Effect |
+|---|---|
+| +2 damage (Elite) | `add` 2 to `attacks.*.damage.0.flat`, untyped |
+| −2 status penalty | `add` −2 to the flat, `bonus_type: status`; stacks like any status penalty |
+| Striking (more dice) | `set` on `.count`; set replaces the base, adds stack on top |
+| Bigger die | `set` on `.die` |
+| +1d6 fire from an ability or condition | `append` a component to the damage node: `{ count: 1, die: 6, type: 'fire' }` |
+
+An appended component's count, die and flat become number nodes too, so later effects can target them. `explain()` names the source that appended it.
+
+Elite gives +4 instead of +2 to abilities with limited uses (spells, breath weapons). The converter records `limited: true` on those damage nodes, so the template can target them separately.
+
+## explain()
+
+`explain('attacks.jaws.damage')` returns:
+
+```js
+{
+  node: 'attacks.jaws.damage',
+  pointer: '/stat_block/offense/offensive_actions/0/attack/damage',
+  formula: '4d10+19 piercing plus 3d6 fire',
+  components: [
+    { type: 'piercing', formula: '4d10+19', count: <explain>, die: <explain>, flat: <explain> },
+    { type: 'fire', formula: '3d6', count: <explain>, die: <explain>, flat: <explain>, source: 'fire-aura' },
+    { passthrough: true },
+  ],
+}
+```
+
+Each `<explain>` is the ordinary number `explain()`. So the flat for 4d10+19 lists the remainder 10, `ability` +7 from `str_mod`, and `elite` +2. That gives the "2d8 (base) + 9 (Str) + 2 (elite)" breakdown doc 11 asked for. The transparency property (resolved equals base plus kept modifiers) holds per number node with no new code.
+
+## applyTo() and diff()
+
+`applyTo(doc)` writes each component's rendered formula to `${pointer}/${i}/formula`. Rendering is `${count}d${die}` followed by the signed flat. A zero flat is omitted, and a count of 0 renders the flat alone. Appended components go on the end of the host list as `{ formula, damage_type }` plus any extra fields in the effect's value (e.g. pfsrd2's `type`/`subtype`). Passthrough entries are copied unchanged.
+
+`diff()` then reports a changed formula as a `replace` on that one string, and an appended component as an `add` at the end of the list. Consumers already highlight both.
+
+Rendering an unmodified, parsed formula gives back the published string. The implementation keeps that as a test over pfsrd2-data.
+
+## Out of scope
+
+These happen at roll or hit time, so they belong to the consumer, not the stat block:
+
+- doubling on a critical hit;
+- the minimum of 1 damage;
+- weakness and resistance, which depend on the target.
+
+## Level
+
+`calculated_level` (bd 3ws6.1) can use a Strike's expected damage: `count × (die + 1) / 2 + flat`, compared with the GM Core Strike damage table. The weight and the table are registry data. Nothing in this doc reads level.
+
+## Open questions
+
+1. **"Str-based damage" as a target.** Enfeebled gives a status penalty to damage rolls that use Str. With wildcards (trimmed Phase 2), the cleanest target may be every flat with a `from: 'str_mod'` modifier, which needs a selector on modifiers, not only on node names.
+2. **Which components count toward `calculated_level`.** All of them, the first only, or everything except persistent and splash damage. Decide with the rating tables in 3ws6.1.

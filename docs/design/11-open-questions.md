@@ -45,7 +45,7 @@ Questions:
 - How do modifiers interact with formulas? "+2 damage" adds to the flat modifier. "Striking rune" changes the dice count. "Resistance 10 fire" only affects the fire component. These are different operations on different parts of the formula.
 - How does explain() work for damage? You want to see "2d8 (base) + 9 (Str) + 2 (elite template) piercing, plus 3d6 fire (dragon breath)" — that's a breakdown of a compound formula, not a single number.
 
-This likely needs its own node type or a sub-DAG for damage resolution. Not blocking v1 (damage can be stored as structured data without full resolution), but important for conditions that modify damage.
+**Resolved:** see [doc 13](13-damage.md). A damage node is a list of components whose count, die and flat are ordinary number nodes.
 
 ## 3. Duration and Turn Tracking
 
