@@ -13,6 +13,8 @@ const MODIFIERS = [
   { source: 'gm', target: 'ac', value: 1 },
   { source: 'aura', target: '*', value: 4, bonus_type: 'item' },
   { source: 'gloom', target: '*', value: -1, bonus_type: 'status' },
+  { source: 'training', target: 'ac', compute: ({ graph }) => graph.resolve('rank') * 2, module: 'cmp:01' },
+  { source: 'mentor', target: 'rank', value: 1 },
 ];
 
 // Net negative from a base of 0, so a hidden floor or clamp would show.
@@ -24,6 +26,7 @@ const NEGATIVE = [
 function build(mods, base = 10) {
   const dag = new DAG();
   dag.addNode('dex', { base: 3 });
+  dag.addNode('rank', { base: 1 });
   dag.addNode('ac', { base });
   dag.registerStackingRule('item', 'highest');
   dag.registerStackingRule('circumstance', 'highest');
@@ -47,12 +50,12 @@ test('resolved equals base plus kept modifiers, and each suppressed one names it
 test('removing a modifier changes resolve() only if explain() listed it as kept', () => {
   const full = build(MODIFIERS);
   const before = full.resolve('ac');
-  // Kept sources on ac and on every node it reads through from: a wildcard can reach ac via dex.
+  // Kept sources on ac and on every node it reads through from or a compute: a wildcard can reach ac via dex.
   const kept = new Set();
   const walk = (name) => {
     for (const m of full.explain(name).modifiers.filter((m) => m.kept && m.value !== 0)) {
       kept.add(m.source);
-      if (m.from !== undefined) walk(m.from);
+      for (const n of m.from !== undefined ? [m.from] : m.reads ?? []) walk(n);
     }
   };
   walk('ac');

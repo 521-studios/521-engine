@@ -1,0 +1,102 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { DAG, Registry, diff } from '../src/index.js';
+import { PF2E_STACKING } from '../pf2e/rules.js';
+import { MODULES } from '../pf2e/modules.js';
+import { convertCreature } from '../pf2e/convert.js';
+
+const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, import.meta.url), 'utf8'));
+
+const registry = new Registry();
+for (const [id, fn] of Object.entries(MODULES)) registry.addModule(id, fn);
+
+function load(doc) {
+  const dag = new DAG();
+  dag.load(PF2E_STACKING);
+  dag.load(convertCreature(doc), registry);
+  return dag;
+}
+
+const kept = (e) => e.modifiers.filter((m) => m.kept).map((m) => [m.bonus_type, m.from ?? m.module, m.value]);
+
+test('the converted Wolf resolves to its published stat block', () => {
+  const wolf = fixture('wolf');
+  assert.deepEqual(diff(wolf, load(wolf).applyTo(wolf)), []);
+});
+
+test('the game object carries the creature\'s identity', () => {
+  const wolf = fixture('wolf');
+  const obj = convertCreature(wolf);
+  assert.equal(obj.id, `pf2e:creature:${wolf['game-id']}`);
+  assert.equal(obj.type, 'creature');
+  assert.equal(obj.name, 'Wolf');
+  assert.deepEqual(obj.source, { game_id: wolf['game-id'], aonid: wolf.aonid });
+});
+
+test('Wolf: each stat is a stored remainder plus its live attribute modifier', () => {
+  const dag = load(fixture('wolf'));
+  const split = (node) => { const e = dag.explain(node); return [e.base, kept(e)]; };
+  assert.deepEqual(split('ac'), [11, [['ability', 'attributes.dex', 4]]]);
+  assert.deepEqual(split('saving_throws.fortitude'), [5, [['ability', 'attributes.con', 1]]]);
+  assert.deepEqual(split('saving_throws.reflex'), [5, [['ability', 'attributes.dex', 4]]]);
+  assert.deepEqual(split('saving_throws.will'), [3, [['ability', 'attributes.wis', 2]]]);
+  assert.deepEqual(split('perception'), [5, [['ability', 'attributes.wis', 2]]]);
+  assert.deepEqual(split('skills.acrobatics'), [3, [['ability', 'attributes.dex', 4]]]);
+  assert.deepEqual(split('skills.athletics'), [4, [['ability', 'attributes.str', 2]]]);
+  assert.deepEqual(split('skills.survival'), [5, [['ability', 'attributes.wis', 2]]]);
+  assert.deepEqual(split('attacks.jaws.bonus'), [7, [['ability', 'attributes.str', 2]]]);
+  assert.deepEqual(split('attacks.jaws.bonus_2nd'), [-5, [['untyped', 'attacks.jaws.bonus', 9]]]);
+  assert.deepEqual(split('attacks.jaws.bonus_3rd'), [-10, [['untyped', 'attacks.jaws.bonus', 9]]]);
+  assert.equal(dag.resolve('rules_level'), 1);
+  assert.equal(dag.resolve('speed.walk'), 35);
+});
+
+test('Wolf: HP is a remainder plus Con x rules_level', () => {
+  const dag = load(fixture('wolf'));
+  const e = dag.explain('hp_max');
+  assert.equal(e.base, 23);
+  assert.deepEqual(e.modifiers.map((m) => [m.reads, m.value]), [[['attributes.con', 'rules_level'], 1]]);
+  dag.addModifier({ source: 'elite', target: 'rules_level', value: 1 });
+  assert.equal(dag.resolve('hp_max'), 25);
+});
+
+test('Wolf: a Dex penalty reaches every Dex-based stat and nothing else', () => {
+  const wolf = fixture('wolf');
+  const dag = load(wolf);
+  dag.addModifier({ source: 'clumsy', target: 'attributes.dex', value: -2, bonus_type: 'status' });
+  const changed = diff(wolf, dag.applyTo(wolf)).map((op) => [op.path, op.value]);
+  assert.deepEqual(changed, [
+    ['/stat_block/defense/ac/value', 13],
+    ['/stat_block/defense/saves/ref/value', 7],
+    ['/stat_block/statistics/dex', 2],
+    ['/stat_block/statistics/skills/0/value', 5],
+    ['/stat_block/statistics/skills/2/value', 5],
+  ]);
+});
+
+test('Wolf: the 2nd and 3rd attack bonuses follow the first', () => {
+  const dag = load(fixture('wolf'));
+  dag.addModifier({ source: 'elite', target: 'attacks.*.bonus', value: 2 });
+  assert.deepEqual(['bonus', 'bonus_2nd', 'bonus_3rd'].map((n) => dag.resolve(`attacks.jaws.${n}`)), [11, 6, 1]);
+});
+
+test('the converted Ancient Red Dragon resolves to its published stat block', () => {
+  const dragon = fixture('ancient_red_dragon');
+  const dag = load(dragon);
+  assert.deepEqual(diff(dragon, dag.applyTo(dragon)), []);
+  assert.equal(dag.explain('hp_max').base, 425 - 8 * 19);
+  assert.deepEqual(['walk', 'fly'].map((t) => dag.resolve(`speed.${t}`)), [60, 180]);
+  assert.deepEqual(['jaws', 'claw', 'tail', 'wing'].map((a) => dag.resolve(`attacks.${a}.bonus`)), [37, 37, 35, 35]);
+});
+
+const corpus = new URL('../../pfsrd2-data/monsters/', import.meta.url);
+test('every creature in pfsrd2-data resolves to its published stat block', { skip: !existsSync(corpus) && 'pfsrd2-data not checked out beside 521-engine' }, () => {
+  let n = 0;
+  for (const file of readdirSync(corpus, { recursive: true }).filter((f) => f.endsWith('.json'))) {
+    const doc = JSON.parse(readFileSync(new URL(file, corpus), 'utf8'));
+    assert.deepEqual(diff(doc, load(doc).applyTo(doc)), [], file);
+    n += 1;
+  }
+  assert.ok(n > 3000, `only ${n} creatures`);
+});

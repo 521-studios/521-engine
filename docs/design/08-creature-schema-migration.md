@@ -67,7 +67,7 @@ For **creatures specifically**, PF2e defines how stats are built:
 - **Attack bonus** = ability modifier + proficiency bonus + item bonus (weapon potency)
 - **Perception** = Wisdom modifier + proficiency bonus + item bonuses
 
-So the engine format for a creature looks like:
+So the engine format for a creature looks like this (a sketch: the names and the remainder differ in what was built, see [As built](#as-built-phase-3-2026-12-22)):
 
 ```javascript
 {
@@ -344,6 +344,18 @@ Monster families describe progression (Young → Adult → Ancient). In the engi
 This is longer-term work. Families require understanding the transformation from base family to specific variant, which is partially manual (the stat differences aren't always formulaic).
 
 ## Converter Design
+
+### As built (Phase 3, 2026-12-22)
+
+The converter is `pf2e/convert.js` in this repo, not a Python script: it is plain JS that runs wherever the engine runs, goja included. Where it differs from the plan below:
+
+- **The remainder is the node's base**, not a `proficiency` or `inherent` modifier. `ac` has base 11 and one effect, `{ from: 'attributes.dex', bonus_type: 'ability' }`. No bonus type competes with real bonuses that way.
+- **Names:** `rules_level`, `attributes.str` … `attributes.cha`, `ac`, `saving_throws.{fortitude,reflex,will}`, `perception`, `skills.<slug>`, `hp_max` (more pools: `hp_max.1` …), `speed.<movement type>`, `attacks.<weapon>.{bonus,bonus_2nd,bonus_3rd}`. A repeated name gets `_2`, `_3`.
+- **Each node's `pointer`** is the published value it came from, so `applyTo()` writes resolved values back into the stat block. Every creature in pfsrd2-data comes back unchanged (`test/creature-conversion.test.js`).
+- **HP follows Con** (Devon): `hp_max` is a remainder plus a compute module, Con × `rules_level`. Extra pools are stored whole.
+- **Attacks:** melee reads Str, finesse melee the higher of Str and Dex, ranged Dex. The 2nd and 3rd bonuses read the first, with the printed multiple attack penalty as their base.
+- **Not yet:** collections (traits, immunities, resistances, languages, senses), conditional AC/save modifiers, damage (bd 3ws6.2), ratings and `calculated_level` (bd 3ws6.1, next PR).
+
 
 ### The Decomposition Problem
 

@@ -110,9 +110,9 @@ The reference implementation in pure JS. Zero dependencies.
 
 ## Phase 3: PF2e Foundation
 
-- Stacking rules as game objects (status, circumstance, item, untyped, inherent)
+- Stacking rules as game objects (status, circumstance and item don't stack with themselves; everything else sums)
 - Creature base object (standard PF2e node layout)
-- Converter script: pfsrd2-data schema 1.4 → engine game objects (ability mod decomposition, proficiency remainder as inherent)
+- Converter script: pfsrd2-data schema 1.4 → engine game objects (attribute modifier as a live effect, remainder as the node's base; see doc 08 "As built")
 - Validation: reconvert and compare against published values
 - Skill-to-ability mapping as data
 
@@ -130,10 +130,10 @@ The reference implementation in pure JS. Zero dependencies.
 **Creature conversion (use real pfsrd2-data creatures as fixtures):**
 - Convert a simple creature (e.g., Wolf): resolved values match published values exactly
 - Convert a complex creature (e.g., Ancient Red Dragon): all stats match
-- Ability mod decomposition: skills resolve to published value = ability mod + inherent remainder
-- AC decomposition: resolves to published value = 10 + Dex mod + inherent remainder
-- Save decomposition: resolves to published value = ability mod + inherent remainder
-- Perception decomposition: resolves to published value = Wis mod + inherent remainder
+- Ability mod decomposition: skills resolve to published value = ability mod + stored remainder
+- AC decomposition: resolves to published value = 10 + Dex mod + stored remainder
+- Save decomposition: resolves to published value = ability mod + stored remainder
+- Perception decomposition: resolves to published value = Wis mod + stored remainder
 - Attack bonus decomposition: resolves to published value
 - Collections (immunities, resistances, weaknesses, traits, languages, senses) match published data
 - Speeds match published data

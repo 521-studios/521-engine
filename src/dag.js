@@ -1,5 +1,6 @@
 // Number nodes, typed modifiers, data-driven stacking, explain().
-// Modifier values are static (`value`) or read another node (`from`).
+// Modifier values are static (`value`), read another node (`from`), or come from a vetted
+// compute module (`compute`: a function of { graph }, where graph.resolve(name) reads a node).
 
 const STRATEGIES = {
   highest: { bonus: 'highest', penalty: 'lowest' },
@@ -44,13 +45,15 @@ export class DAG {
     return this.#nodes.has(name);
   }
 
-  addModifier({ source, target, value, from, bonus_type }) {
+  addModifier({ source, target, value, from, compute, module, bonus_type }) {
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
-    const isStatic = from === undefined && Number.isFinite(value);
-    const isRead = value === undefined && typeof from === 'string';
-    if (!isStatic && !isRead) throw new Error(`modifier ${source} on ${target} needs a finite number value or a from node, not both`);
-    this.#modifiers.push({ source, target, value, from, bonus_type });
+    const kinds = [Number.isFinite(value), typeof from === 'string', typeof compute === 'function'];
+    const given = [value, from, compute].filter((v) => v !== undefined).length;
+    if (given !== 1 || !kinds.some(Boolean)) {
+      throw new Error(`modifier ${source} on ${target} needs a finite number value, a from node or a compute function (exactly one)`);
+    }
+    this.#modifiers.push({ source, target, value, from, compute, module, bonus_type });
   }
 
   removeModifiersBySource(source) {
@@ -90,6 +93,44 @@ export class DAG {
     return out;
   }
 
+  // A game object: its nodes, its stacking rules, and its effects (op add only, for now).
+  // Effects take the object's id as source; a compute names a module in the registry.
+  // All or nothing: if any part throws, the DAG is left as it was.
+  load(obj, registry) {
+    const saved = [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules)];
+    try {
+      this.#load(obj, registry);
+    } catch (err) {
+      [this.#nodes, this.#modifiers, this.#rules] = saved;
+      throw err;
+    }
+  }
+
+  #load(obj, registry) {
+    for (const [type, strategy] of Object.entries(obj.stacking ?? {})) {
+      const had = this.#rules.get(type);
+      this.registerStackingRule(type, strategy);
+      // A second, different rule for a type would make the result depend on load order.
+      if (had && (had.bonus !== this.#rules.get(type).bonus || had.penalty !== this.#rules.get(type).penalty)) {
+        throw new Error(`${obj.id}: stacking rule for ${type} conflicts with one already registered`);
+      }
+    }
+    for (const [name, node] of Object.entries(obj.nodes ?? {})) {
+      if (this.#nodes.has(name)) throw new Error(`${obj.id}: node ${name} already exists`);
+      this.addNode(name, node);
+    }
+    for (const e of obj.effects ?? []) {
+      if ((e.op ?? 'add') !== 'add') throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
+      if (e.condition !== undefined) throw new Error(`${obj.id}: conditions are not supported yet`);
+      const m = { source: obj.id, target: e.target, value: e.value, from: e.from, bonus_type: e.bonus_type };
+      if (e.compute !== undefined) {
+        if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
+        Object.assign(m, { compute: registry.module(e.compute), module: e.compute });
+      }
+      this.addModifier(m);
+    }
+  }
+
   explain(name) {
     return this.#explain(name, new Map(), []);
   }
@@ -104,13 +145,20 @@ export class DAG {
       .filter((m) => matches(m.target, name))
       .map((m) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
-        if (m.from === undefined) entry.value = m.value;
-        else Object.assign(entry, { value: this.#explain(m.from, memo, [...path, name]).resolved, from: m.from });
+        const read = (n) => this.#explain(n, memo, [...path, name]).resolved;
+        if (m.from !== undefined) Object.assign(entry, { value: read(m.from), from: m.from });
+        else if (m.compute === undefined) entry.value = m.value;
+        else {
+          const reads = [];
+          const value = m.compute({ graph: { resolve: (n) => (reads.push(n), read(n)) } });
+          if (!Number.isFinite(value)) throw new Error(`compute for ${name} from ${m.source} returned ${value}, not a finite number`);
+          Object.assign(entry, { value }, m.module === undefined ? {} : { module: m.module }, { reads });
+        }
         if (m.target !== name) entry.target = m.target;
         return { ...entry, kept: true };
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
-      .sort((a, b) => cmp(a.source, b.source) || cmp(a.from ?? '', b.from ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? ''));
+      .sort((a, b) => cmp(a.source, b.source) || cmp(a.from ?? '', b.from ?? '') || cmp(a.module ?? '', b.module ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? ''));
     this.#stack(modifiers);
 
     const resolved = modifiers.reduce((sum, m) => (m.kept ? sum + m.value : sum), node.base);

@@ -1,0 +1,96 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DAG, Registry } from '../src/index.js';
+import { MODULES } from '../pf2e/modules.js';
+import { convertCreature } from '../pf2e/convert.js';
+import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
+
+const registry = new Registry();
+for (const [id, fn] of Object.entries(MODULES)) registry.addModule(id, fn);
+
+// A small stat block: only the fields a case needs.
+const block = (statBlock) => ({ name: 'X', 'game-id': 'abc', aonid: 1, stat_block: statBlock });
+const strike = (weapon, attack_type, bonuses, traits = []) => ({
+  offensive_action_type: 'attack',
+  attack: { weapon, attack_type, bonus: { bonuses }, traits: traits.map((name) => ({ name })) },
+});
+
+test('attack names are unique: a repeated weapon gets a numbered suffix', () => {
+  const obj = convertCreature(block({ offense: { offensive_actions: [strike('Claw', 'melee', [5]), strike('claw', 'ranged', [4])] } }));
+  assert.deepEqual(Object.keys(obj.nodes).filter((n) => n.startsWith('attacks.')), ['attacks.claw.bonus', 'attacks.claw_2.bonus']);
+});
+
+test('melee reads Str, finesse melee reads the higher of Str and Dex, ranged reads Dex', () => {
+  const obj = convertCreature(block({
+    statistics: { str: 1, dex: 3 },
+    offense: { offensive_actions: [strike('fist', 'melee', [5]), strike('rapier', 'melee', [7], ['Finesse']), strike('bow', 'ranged', [6])] },
+  }));
+  const reads = (n) => obj.effects.find((e) => e.target === n).from;
+  assert.deepEqual(['fist', 'rapier', 'bow'].map((a) => reads(`attacks.${a}.bonus`)), ['attributes.str', 'attributes.dex', 'attributes.dex']);
+});
+
+test('missing sections and non-numeric values are left alone', () => {
+  const doc = block({ offense: { speed: { movement: [{ movement_type: 'walk', value: null }, { movement_type: 'fly', value: 20 }] } } });
+  const obj = convertCreature(doc);
+  assert.deepEqual(Object.keys(obj.nodes), ['speed.fly']);
+  const dag = new DAG();
+  dag.load(obj, registry);
+  assert.deepEqual(dag.applyTo(doc), doc);
+});
+
+const effectsOn = (obj, node) => obj.effects.filter((e) => e.target === node);
+
+test('a stat whose attribute is missing is stored whole, with no attribute effect', () => {
+  const obj = convertCreature(block({ statistics: { str: 1 }, defense: { ac: { value: 18 } } }));
+  assert.equal(obj.nodes.ac.base, 18);
+  assert.deepEqual(effectsOn(obj, 'ac'), []);
+});
+
+test('HP: only the main pool holds Con x level; without Con or a level, or a numeric hp, it is stored whole or skipped', () => {
+  const hp = (statBlock) => convertCreature(block(statBlock));
+  const both = hp({ creature_type: { level: 3 }, statistics: { con: 2 }, defense: { hitpoints: [{ hp: 50 }, { hp: 20 }] } });
+  assert.deepEqual([both.nodes.hp_max.base, both.nodes['hp_max.1'].base], [44, 20]);
+  assert.deepEqual([effectsOn(both, 'hp_max').length, effectsOn(both, 'hp_max.1').length], [1, 0]);
+  for (const statBlock of [
+    { creature_type: { level: 3 }, defense: { hitpoints: [{ hp: 50 }] } },
+    { statistics: { con: 2 }, defense: { hitpoints: [{ hp: 50 }] } },
+  ]) {
+    const obj = hp(statBlock);
+    assert.equal(obj.nodes.hp_max.base, 50);
+    assert.deepEqual(effectsOn(obj, 'hp_max'), []);
+  }
+  assert.equal(hp({ defense: { hitpoints: [{ hp: null }] } }).nodes.hp_max, undefined);
+});
+
+test('each skill reads its attribute; Lore reads Int; an unknown skill is stored whole', () => {
+  const names = [...Object.keys(SKILL_ATTRIBUTES), 'warfare lore', 'mystery'];
+  const skills = names.map((name, i) => ({ name: name.replace(/^./, (c) => c.toUpperCase()), value: 10 + i }));
+  const obj = convertCreature(block({ statistics: { str: 1, dex: 2, con: 3, int: 4, wis: 5, cha: 6, skills } }));
+  for (const [skill, attr] of [...Object.entries(SKILL_ATTRIBUTES), ['warfare_lore', 'int']]) {
+    assert.deepEqual(effectsOn(obj, `skills.${skill}`).map((e) => e.from), [`attributes.${attr}`], skill);
+  }
+  assert.deepEqual(effectsOn(obj, 'skills.mystery'), []);
+});
+
+test('two skills or speeds with the same name get distinct nodes', () => {
+  const obj = convertCreature(block({
+    statistics: { skills: [{ name: 'Stealth', value: 3 }, { name: 'Stealth', value: 5 }] },
+    offense: { speed: { movement: [{ movement_type: 'fly', value: 20 }, { movement_type: 'fly', value: 30 }, { value: 10 }] } },
+  }));
+  assert.deepEqual(Object.keys(obj.nodes), ['skills.stealth', 'skills.stealth_2', 'speed.fly', 'speed.fly_2', 'speed.other']);
+});
+
+test('attack bonuses past the third, and non-numeric ones, are left as printed', () => {
+  const doc = block({ statistics: { str: 2 }, offense: { offensive_actions: [strike('jaws', 'melee', [10, 5, 'x', -5])] } });
+  const obj = convertCreature(doc);
+  assert.deepEqual(Object.keys(obj.nodes), ['attributes.str', 'attacks.jaws.bonus', 'attacks.jaws.bonus_2nd']);
+  const dag = new DAG();
+  dag.load(obj, registry);
+  dag.addModifier({ source: 'elite', target: 'attacks.jaws.bonus', value: 2 });
+  assert.deepEqual(dag.applyTo(doc).stat_block.offense.offensive_actions[0].attack.bonus.bonuses, [12, 7, 'x', -5]);
+});
+
+test('finesse with equal Str and Dex reads Str', () => {
+  const obj = convertCreature(block({ statistics: { str: 3, dex: 3 }, offense: { offensive_actions: [strike('rapier', 'melee', [7], ['Finesse'])] } }));
+  assert.equal(effectsOn(obj, 'attacks.rapier.bonus')[0].from, 'attributes.str');
+});
