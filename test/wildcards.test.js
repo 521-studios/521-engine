@@ -79,3 +79,59 @@ test('removeNode keeps wildcard modifiers for the nodes that remain', () => {
   dag.removeNode('saving_throws.will');
   assert.equal(dag.resolve('saving_throws.reflex'), 11);
 });
+
+test('modifier target must be a non-empty string; a bad one is rejected, not left to break every resolve', () => {
+  const dag = saves();
+  for (const target of [undefined, null, 3, '']) {
+    assert.throws(() => dag.addModifier({ source: 'x', target, value: 1 }), /modifier x target must be a non-empty string/);
+  }
+  assert.equal(dag.resolve('saving_throws.will'), 10);
+});
+
+test('explain() lists a source\'s wildcard and direct modifiers the same whatever order they were added', () => {
+  const build = (order) => {
+    const dag = saves();
+    for (const target of order) dag.addModifier({ source: 'aura', target, value: 1, bonus_type: 'status' });
+    return dag.explain('saving_throws.will');
+  };
+  const e = build(['saving_throws.*', 'saving_throws.will']);
+  assert.deepEqual(e, build(['saving_throws.will', 'saving_throws.*']));
+  assert.deepEqual(e.modifiers.map((m) => m.target), [undefined, 'saving_throws.*']);
+});
+
+test('a suppressed modifier\'s reason names the winning pattern when the winner is a wildcard', () => {
+  const dag = saves();
+  dag.registerStackingRule('status', 'highest');
+  dag.addModifier({ source: 'aura', target: 'saving_throws.*', value: 3, bonus_type: 'status' });
+  dag.addModifier({ source: 'aura', target: 'saving_throws.will', value: 1, bonus_type: 'status' });
+  const loser = dag.explain('saving_throws.will').modifiers.find((m) => !m.kept);
+  assert.equal(loser.reason, 'status bonus: aura (saving_throws.*) is higher');
+});
+
+test('a wildcard modifier can read another node with from', () => {
+  const dag = saves();
+  dag.addNode('wis_mod', { base: 3 });
+  dag.addModifier({ source: 'ability', target: 'saving_throws.*', from: 'wis_mod' });
+  assert.equal(dag.resolve('saving_throws.will'), 13);
+  assert.deepEqual(dag.explain('saving_throws.will').modifiers, [
+    { source: 'ability', bonus_type: 'untyped', value: 3, from: 'wis_mod', target: 'saving_throws.*', kept: true },
+  ]);
+});
+
+test('a wildcard that also matches its own from node is a cycle', () => {
+  const dag = new DAG();
+  dag.addNode('a.x', { base: 1 });
+  dag.addNode('a.y', { base: 0 });
+  dag.addModifier({ source: 's', target: 'a.*', from: 'a.x' });
+  assert.throws(() => dag.resolveAll(), /cycle: a.x -> a.x/);
+});
+
+test('removeNode drops exact-target modifiers; a re-added node gets only the pattern ones', () => {
+  const dag = new DAG();
+  dag.addNode('a.b.c', { base: 0 });
+  dag.addModifier({ source: 'direct', target: 'a.b.c', value: 2 });
+  dag.addModifier({ source: 'pattern', target: 'a.*.c', value: 5 });
+  dag.removeNode('a.b.c');
+  dag.addNode('a.b.c', { base: 0 });
+  assert.equal(dag.resolve('a.b.c'), 5);
+});

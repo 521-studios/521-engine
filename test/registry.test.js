@@ -15,8 +15,8 @@ test('register and get by id; unknown id throws', () => {
 
 test('register needs string id, name and type, and a new id', () => {
   const r = new Registry();
-  for (const bad of [{}, { id: 'a', name: 'a' }, { id: 1, name: 'a', type: 'rule' }]) {
-    assert.throws(() => r.register(bad), /game object needs string id, name and type/);
+  for (const bad of [{}, null, undefined, { id: 'a', name: 'a' }, { id: 1, name: 'a', type: 'rule' }, { id: '', name: 'a', type: 'rule' }]) {
+    assert.throws(() => r.register(bad), /game object needs non-empty string id, name and type/);
   }
   r.register(obj('a'));
   assert.throws(() => r.register(obj('a')), /duplicate game object: a/);
@@ -28,7 +28,32 @@ test('the registry keeps its own copy: callers cannot change what it holds', () 
   r.register(o);
   o.tags.push('y');
   r.get('a').tags.push('z');
+  r.find({ type: 'rule' })[0].tags.push('f');
+  r.withRequires('a')[0].tags.push('w');
   assert.deepEqual(r.get('a').tags, ['x']);
+});
+
+test('register validates the copy it keeps, not the caller\'s object', () => {
+  const r = new Registry();
+  let reads = 0;
+  const tricky = { id: 'a', name: 'a', type: 'rule', get effects() { reads += 1; return reads === 1 ? [] : [{ target: 'x', compute: 'cmp:ff' }]; } };
+  r.register(tricky);
+  assert.deepEqual(r.get('a').effects, []);
+});
+
+test('tags, requires and effects must have the right shape', () => {
+  const r = new Registry();
+  for (const [extra, msg] of [
+    [{ tags: 'undead' }, /a: tags must be an array of strings/],
+    [{ requires: 'bc' }, /a: requires must be an array of strings/],
+    [{ requires: [5] }, /a: requires must be an array of strings/],
+    [{ effects: {} }, /a: effects must be an array of objects/],
+    [{ effects: [null] }, /a: effects must be an array of objects/],
+  ]) {
+    assert.throws(() => r.register(obj('a', extra)), msg);
+  }
+  assert.equal(r.has('a'), false);
+  assert.throws(() => r.find({ tags: 'ab' }), /find: tags must be an array/);
 });
 
 test('find by type, name and tags (all given tags), sorted by id', () => {
@@ -41,6 +66,8 @@ test('find by type, name and tags (all given tags), sorted by id', () => {
   assert.deepEqual(r.find({ tags: ['mental', 'fear'] }).map((o) => o.id), ['c']);
   assert.deepEqual(r.find({ name: 'a' }).map((o) => o.id), ['a']);
   assert.deepEqual(r.find({ type: 'spell' }), []);
+  assert.deepEqual(r.find().map((o) => o.id), ['a', 'b', 'c']);
+  assert.deepEqual(r.find({ type: 'condition', name: 'c' }).map((o) => o.id), ['c']);
 });
 
 test('compute and condition ids must name a registered module', () => {
@@ -48,8 +75,8 @@ test('compute and condition ids must name a registered module', () => {
   r.addModule('cmp:9f2c41d07a3b', () => 2);
   r.register(obj('a', { effects: [{ target: 'x', compute: 'cmp:9f2c41d07a3b' }] }));
   assert.equal(r.module('cmp:9f2c41d07a3b')(), 2);
-  assert.throws(() => r.module('cmp:000000000000'), /unknown compute: cmp:000000000000/);
-  assert.throws(() => r.register(obj('b', { effects: [{ target: 'x', condition: 'cmp:000000000000' }] })), /unknown compute: cmp:000000000000 in b/);
+  assert.throws(() => r.module('cmp:000000000000'), /unknown module: cmp:000000000000/);
+  assert.throws(() => r.register(obj('b', { effects: [{ target: 'x', condition: 'cmp:000000000000' }] })), /unknown module: cmp:000000000000 in b/);
   assert.equal(r.has('b'), false);
 });
 

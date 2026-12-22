@@ -8,7 +8,7 @@ const STRATEGIES = {
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-// `*` matches exactly one non-empty dot-separated segment: attacks.*.bonus matches attacks.jaws.bonus.
+// `*` matches exactly one non-empty dot-separated segment: a.*.c matches a.b.c, not a.c or a.b.x.c.
 const matches = (target, name) => {
   const t = target.split('.');
   const n = name.split('.');
@@ -46,6 +46,7 @@ export class DAG {
 
   addModifier({ source, target, value, from, bonus_type }) {
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
+    if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
     const isStatic = from === undefined && Number.isFinite(value);
     const isRead = value === undefined && typeof from === 'string';
     if (!isStatic && !isRead) throw new Error(`modifier ${source} on ${target} needs a finite number value or a from node, not both`);
@@ -109,7 +110,7 @@ export class DAG {
         return { ...entry, kept: true };
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
-      .sort((a, b) => cmp(a.source, b.source) || cmp(a.from ?? '', b.from ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value);
+      .sort((a, b) => cmp(a.source, b.source) || cmp(a.from ?? '', b.from ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? ''));
     this.#stack(modifiers);
 
     const resolved = modifiers.reduce((sum, m) => (m.kept ? sum + m.value : sum), node.base);
@@ -130,7 +131,8 @@ export class DAG {
         for (const m of group) {
           if (m === winner) continue;
           const how = m.value === winner.value ? 'is equal' : sign === 'bonus' ? 'is higher' : 'is worse';
-          Object.assign(m, { kept: false, reason: `${type} ${sign}: ${winner.source} ${how}` });
+          const by = winner.target === undefined ? winner.source : `${winner.source} (${winner.target})`;
+          Object.assign(m, { kept: false, reason: `${type} ${sign}: ${by} ${how}` });
         }
       }
     }

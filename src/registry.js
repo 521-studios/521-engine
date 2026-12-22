@@ -15,21 +15,31 @@ export class Registry {
   }
 
   module(id) {
-    if (!this.#modules.has(id)) throw new Error(`unknown compute: ${id}`);
+    if (!this.#modules.has(id)) throw new Error(`unknown module: ${id}`);
     return this.#modules.get(id);
   }
 
   register(obj) {
-    const { id, name, type } = obj ?? {};
-    if (![id, name, type].every((v) => typeof v === 'string')) throw new Error('game object needs string id, name and type');
-    if (this.#objects.has(id)) throw new Error(`duplicate game object: ${id}`);
-    for (const effect of obj.effects ?? []) {
-      for (const key of ['compute', 'condition']) {
-        const ref = effect[key];
-        if (ref !== undefined && !this.#modules.has(ref)) throw new Error(`unknown compute: ${ref} in ${id}`);
+    const o = copy(obj ?? {});
+    const { id, name, type } = o;
+    if (![id, name, type].every((v) => typeof v === 'string' && v !== '')) throw new Error('game object needs non-empty string id, name and type');
+    for (const key of ['tags', 'requires']) {
+      if (o[key] !== undefined && !(Array.isArray(o[key]) && o[key].every((v) => typeof v === 'string'))) {
+        throw new Error(`${id}: ${key} must be an array of strings`);
       }
     }
-    this.#objects.set(id, copy(obj));
+    const effects = o.effects ?? [];
+    if (!Array.isArray(effects) || !effects.every((e) => e !== null && typeof e === 'object' && !Array.isArray(e))) {
+      throw new Error(`${id}: effects must be an array of objects`);
+    }
+    if (this.#objects.has(id)) throw new Error(`duplicate game object: ${id}`);
+    for (const effect of effects) {
+      for (const key of ['compute', 'condition']) {
+        const ref = effect[key];
+        if (ref !== undefined && !this.#modules.has(ref)) throw new Error(`unknown module: ${ref} in ${id}`);
+      }
+    }
+    this.#objects.set(id, o);
   }
 
   has(id) {
@@ -42,6 +52,7 @@ export class Registry {
   }
 
   find({ type, name, tags = [] } = {}) {
+    if (!Array.isArray(tags)) throw new Error('find: tags must be an array');
     return [...this.#objects.values()]
       .filter((o) => (type === undefined || o.type === type) && (name === undefined || o.name === name))
       .filter((o) => tags.every((t) => (o.tags ?? []).includes(t)))

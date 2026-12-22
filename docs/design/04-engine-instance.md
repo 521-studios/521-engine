@@ -77,8 +77,7 @@ When `resolve()` is called:
    b. Add declared nodes to DAG
    c. Add declared slots to DAG
    d. For each effect:
-      - Resolve target (expand wildcards against current DAG nodes)
-      - Create modifier edge(s)
+      - Add one modifier; a wildcard target is matched against node names when they resolve
 3. Topologically sort the DAG
 4. Resolve each node in order
 5. Cache results
