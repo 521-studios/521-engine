@@ -109,9 +109,9 @@ Future optimization: dirty-flag nodes whose inputs changed and only re-resolve t
 
 Effects can target `"saving_throws.*"` or `"skill_checks.*"`. On application:
 
-1. Find all nodes matching the pattern
-2. Create one modifier edge per matched node
-3. Pattern is re-evaluated when the DAG changes (new nodes added may match)
+The modifier is stored once with its pattern. When a node resolves, it collects every modifier whose target equals its name or matches it as a pattern, so nodes added later are covered.
+
+`*` matches exactly one non-empty dot-separated segment: `attacks.*.bonus` matches `attacks.jaws.bonus` but not `attacks.jaws.damage.0.flat`. Nothing else in a target is special. A pattern that matches no node adds nothing. `removeNode` drops modifiers aimed at that exact name but keeps pattern modifiers, which still apply to the nodes that remain. `explain()` gives a wildcard modifier a `target` field holding the pattern, so a breakdown shows where it came from.
 
 ## Dynamic Graph Modification
 
@@ -132,7 +132,6 @@ class DAG {
   removeNode(name)
   hasNode(name)
   getNode(name)
-  findNodes(pattern)          // glob matching for wildcards
 
   // Edge management
   addModifier(modifier)

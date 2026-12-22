@@ -51,15 +51,18 @@ class EngineInstance {
 The registry is a shared catalog of available game objects. When an engine instance encounters a `requires` dependency, it looks it up in the registry.
 
 ```javascript
-class GameObjectRegistry {
-  register(gameObject)                // Add a game object to the registry
-  registerMany(gameObjects)           // Bulk register
-  get(id)                             // Retrieve by ID
-  find({ type, tags, name })          // Search
+class Registry {
+  register(gameObject)                // Add a game object (needs string id, name, type; ids are unique)
+  get(id)                             // Retrieve by ID (a copy; unknown id throws)
   has(id)                             // Check existence
-  loadFromJSON(json)                  // Parse, hydrate, and register
+  find({ type, tags, name })          // Search; all given tags must match; sorted by id
+  withRequires(id)                    // The object and its transitive requires, dependencies first
+  addModule(id, fn)                   // A vetted build-time module, id cmp:<hash> (doc 06)
+  module(id)                          // Look one up (unknown id throws)
 }
 ```
+
+`register` rejects an object whose `compute` or `condition` names a module the registry doesn't have.
 
 Multiple engine instances can share one registry. The registry is read-only during resolution — game objects in the registry are templates, not live state.
 
@@ -74,8 +77,7 @@ When `resolve()` is called:
    b. Add declared nodes to DAG
    c. Add declared slots to DAG
    d. For each effect:
-      - Resolve target (expand wildcards against current DAG nodes)
-      - Create modifier edge(s)
+      - Add one modifier; a wildcard target is matched against node names when they resolve
 3. Topologically sort the DAG
 4. Resolve each node in order
 5. Cache results

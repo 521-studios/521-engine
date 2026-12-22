@@ -8,6 +8,13 @@ const STRATEGIES = {
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
+// `*` matches exactly one non-empty dot-separated segment: a.*.c matches a.b.c, not a.c or a.b.x.c.
+const matches = (target, name) => {
+  const t = target.split('.');
+  const n = name.split('.');
+  return t.length === n.length && t.every((seg, i) => (seg === '*' ? n[i] !== '' : seg === n[i]));
+};
+
 export class DAG {
   #nodes = new Map();
   #modifiers = [];
@@ -39,6 +46,7 @@ export class DAG {
 
   addModifier({ source, target, value, from, bonus_type }) {
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
+    if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
     const isStatic = from === undefined && Number.isFinite(value);
     const isRead = value === undefined && typeof from === 'string';
     if (!isStatic && !isRead) throw new Error(`modifier ${source} on ${target} needs a finite number value or a from node, not both`);
@@ -93,15 +101,16 @@ export class DAG {
     if (!node) throw new Error(`unknown node: ${name}`);
 
     const modifiers = this.#modifiers
-      .filter((m) => m.target === name)
+      .filter((m) => matches(m.target, name))
       .map((m) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
         if (m.from === undefined) entry.value = m.value;
         else Object.assign(entry, { value: this.#explain(m.from, memo, [...path, name]).resolved, from: m.from });
+        if (m.target !== name) entry.target = m.target;
         return { ...entry, kept: true };
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
-      .sort((a, b) => cmp(a.source, b.source) || cmp(a.from ?? '', b.from ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value);
+      .sort((a, b) => cmp(a.source, b.source) || cmp(a.from ?? '', b.from ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? ''));
     this.#stack(modifiers);
 
     const resolved = modifiers.reduce((sum, m) => (m.kept ? sum + m.value : sum), node.base);
@@ -122,7 +131,8 @@ export class DAG {
         for (const m of group) {
           if (m === winner) continue;
           const how = m.value === winner.value ? 'is equal' : sign === 'bonus' ? 'is higher' : 'is worse';
-          Object.assign(m, { kept: false, reason: `${type} ${sign}: ${winner.source} ${how}` });
+          const by = winner.target === undefined ? winner.source : `${winner.source} (${winner.target})`;
+          Object.assign(m, { kept: false, reason: `${type} ${sign}: ${by} ${how}` });
         }
       }
     }

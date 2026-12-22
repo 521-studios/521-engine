@@ -11,6 +11,8 @@ const MODIFIERS = [
   { source: 'fear', target: 'ac', value: -2, bonus_type: 'status' },
   { source: 'sick', target: 'ac', value: -1, bonus_type: 'status' },
   { source: 'gm', target: 'ac', value: 1 },
+  { source: 'aura', target: '*', value: 4, bonus_type: 'item' },
+  { source: 'gloom', target: '*', value: -1, bonus_type: 'status' },
 ];
 
 // Net negative from a base of 0, so a hidden floor or clamp would show.
@@ -45,7 +47,15 @@ test('resolved equals base plus kept modifiers, and each suppressed one names it
 test('removing a modifier changes resolve() only if explain() listed it as kept', () => {
   const full = build(MODIFIERS);
   const before = full.resolve('ac');
-  const kept = new Set(full.explain('ac').modifiers.filter((m) => m.kept && m.value !== 0).map((m) => m.source));
+  // Kept sources on ac and on every node it reads through from: a wildcard can reach ac via dex.
+  const kept = new Set();
+  const walk = (name) => {
+    for (const m of full.explain(name).modifiers.filter((m) => m.kept && m.value !== 0)) {
+      kept.add(m.source);
+      if (m.from !== undefined) walk(m.from);
+    }
+  };
+  walk('ac');
   for (const m of MODIFIERS) {
     const changed = build(MODIFIERS.filter((x) => x !== m)).resolve('ac') !== before;
     if (changed) assert.ok(kept.has(m.source), `${m.source} changed resolve() but explain() didn't show it kept`);

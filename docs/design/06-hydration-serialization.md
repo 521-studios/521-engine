@@ -28,17 +28,7 @@ The cross-service contract is ContentRef: `docs/architecture/content-ref.md` in 
 
 ## Hydration
 
-```javascript
-function hydrate(obj, computeModules) {
-  for (const effect of obj.effects ?? []) {
-    for (const key of ['compute', 'condition']) {
-      const id = effect[key];
-      if (id !== undefined && !computeModules.has(id)) throw new Error(`unknown compute: ${id}`);
-    }
-  }
-  return obj;  // ids stay ids; the resolver calls computeModules.get(id) when it needs one
-}
-```
+`Registry.register` checks that every `compute` and `condition` id names a module added with `addModule`, and throws `unknown module: <id> in <object id>` otherwise. Ids stay ids; the resolver looks a module up with `registry.module(id)` when it needs one.
 
 The hydrated object is still plain JSON, so there is nothing to undo on save and `JSON.parse(JSON.stringify(obj))` is a valid deep copy on every host (goja has no `structuredClone`). The earlier compile/decompile samples in this doc are gone: they stored the compiled function as the "source" and cloned objects holding functions, and neither problem exists without runtime compilation.
 
@@ -83,8 +73,8 @@ A standalone export bundles a game object with ALL its transitive dependencies i
 // Entity: Valeros (Fighter 10)
 import cmp_9f2c41d07a3b from './compute/9f2c41d07a3b.js';  // built modules, by hash
 
-const computeModules = new Map([['cmp:9f2c41d07a3b', cmp_9f2c41d07a3b]]);
-const registry = new GameObjectRegistry(computeModules);
+const registry = new Registry();
+registry.addModule('cmp:9f2c41d07a3b', cmp_9f2c41d07a3b);
 
 registry.register({ id: "pf2e:rules:status-bonus-stacking", /* … */ });
 registry.register({ id: "pf2e:conditions:frightened", /* … */ });
