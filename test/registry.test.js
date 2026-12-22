@@ -49,6 +49,9 @@ test('tags, requires and effects must have the right shape', () => {
     [{ requires: [5] }, /a: requires must be an array of strings/],
     [{ effects: {} }, /a: effects must be an array of objects/],
     [{ effects: [null] }, /a: effects must be an array of objects/],
+    [{ effects: [[]] }, /a: effects must be an array of objects/],
+    [{ tags: null }, /a: tags must be an array of strings/],
+    [{ requires: null }, /a: requires must be an array of strings/],
   ]) {
     assert.throws(() => r.register(obj('a', extra)), msg);
   }
@@ -77,6 +80,7 @@ test('compute and condition ids must name a registered module', () => {
   assert.equal(r.module('cmp:9f2c41d07a3b')(), 2);
   assert.throws(() => r.module('cmp:000000000000'), /unknown module: cmp:000000000000/);
   assert.throws(() => r.register(obj('b', { effects: [{ target: 'x', condition: 'cmp:000000000000' }] })), /unknown module: cmp:000000000000 in b/);
+  assert.throws(() => r.register(obj('c', { effects: [{ target: 'x', compute: 'cmp:000000000000' }] })), /unknown module: cmp:000000000000 in c/);
   assert.equal(r.has('b'), false);
 });
 
