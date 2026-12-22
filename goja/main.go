@@ -1,7 +1,7 @@
 // Runs the engine's test suite inside goja (the Go JS runtime pfsrd2-data-api embeds),
 // so browser/goja parity is checked by CI, not by memory.
 //
-// goja has no ES modules, so this does a naive bundle: src/ files are concatenated with
+// goja has no ES modules, so this does a naive bundle: src/ then pf2e/ files are concatenated with
 // `export` and relative imports stripped, and node:test / node:assert are shimmed.
 // Tests that need Node-only modules are skipped only if listed in nodeOnlyTests.
 package main
@@ -21,11 +21,11 @@ var (
 	importLine = regexp.MustCompile(`(?m)^import .*$`)
 	reexport   = regexp.MustCompile(`(?m)^export \{.*\} from .*$`)
 	exportKw   = regexp.MustCompile(`(?m)^export (default )?`)
-	nodeImport = regexp.MustCompile(`from 'node:(fs|path|url|child_process|vm)`)
+	nodeImport = regexp.MustCompile(`from 'node:(fs|path|url|child_process|vm|crypto)`)
 )
 
 // Test files that read the source tree from disk; they test the repo, not the engine.
-var nodeOnlyTests = map[string]bool{"no-eval.test.js": true}
+var nodeOnlyTests = map[string]bool{"no-eval.test.js": true, "pf2e-modules.test.js": true, "creature-conversion.test.js": true}
 
 const shim = `
 const __tests = [];
@@ -94,8 +94,12 @@ func main() {
 	if len(os.Args) > 1 {
 		root = os.Args[1]
 	}
+	// pf2e/ is the first game system's data; it must run wherever the engine does.
 	srcFiles, _ := filepath.Glob(filepath.Join(root, "src", "*.js"))
+	sysFiles, _ := filepath.Glob(filepath.Join(root, "pf2e", "*.js"))
 	sort.Strings(srcFiles)
+	sort.Strings(sysFiles)
+	srcFiles = append(srcFiles, sysFiles...)
 	var bundle strings.Builder
 	for _, f := range srcFiles {
 		b, err := os.ReadFile(f)

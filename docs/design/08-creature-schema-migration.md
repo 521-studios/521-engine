@@ -345,6 +345,18 @@ This is longer-term work. Families require understanding the transformation from
 
 ## Converter Design
 
+### As built (Phase 3, 2026-12-22)
+
+The converter is `pf2e/convert.js` in this repo, not a Python script: it is plain JS that runs wherever the engine runs, goja included. Where it differs from the plan below:
+
+- **The remainder is the node's base**, not a `proficiency` or `inherent` modifier. `ac` has base 11 and one effect, `{ from: 'attributes.dex', bonus_type: 'ability' }`. No bonus type competes with real bonuses that way.
+- **Names:** `rules_level`, `attributes.str` … `attributes.cha`, `ac`, `saving_throws.{fortitude,reflex,will}`, `perception`, `skills.<slug>`, `hp_max` (more pools: `hp_max.1` …), `speed.<movement type>`, `attacks.<weapon>.{bonus,bonus_2nd,bonus_3rd}`. A repeated name gets `_2`, `_3`.
+- **Each node's `pointer`** is the published value it came from, so `applyTo()` writes resolved values back into the stat block. Every creature in pfsrd2-data comes back unchanged (`test/creature-conversion.test.js`).
+- **HP follows Con** (Devon): `hp_max` is a remainder plus a compute module, Con × `rules_level`. Extra pools are stored whole.
+- **Attacks:** melee reads Str, finesse melee the higher of Str and Dex, ranged Dex. The 2nd and 3rd bonuses read the first, with the printed multiple attack penalty as their base.
+- **Not yet:** collections (traits, immunities, resistances, languages, senses), conditional AC/save modifiers, damage (bd 3ws6.2), ratings and `calculated_level` (bd 3ws6.1, next PR).
+
+
 ### The Decomposition Problem
 
 The current pfsrd2-data stores final values. The engine needs decomposed values. The source data (Archives of Nethys HTML) also only has final values — it doesn't publish the breakdown of "AC 42 = 10 + 3 Dex + 24 proficiency + 5 natural."

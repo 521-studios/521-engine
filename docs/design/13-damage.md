@@ -30,17 +30,17 @@ Components line up with host entries by index:
 
 | Host entry | Component |
 |---|---|
-| has a `formula` | `{ count, die, flat, type, persistent?, splash? }`, where count, die and flat are number nodes named `attacks.jaws.damage.0.count` and so on |
+| has a `formula` | `{ count, die, flat, type, attribute?, persistent?, splash? }`, where count, die and flat are number nodes named `attacks.jaws.damage.0.count` and so on |
 | has no `formula` (a rider) | `{ passthrough: true }`; the engine never touches it |
 
 A formula parses as `count d die ± flat`. A bare number is `count 0, flat N`. All 8,694 formulas in pfsrd2-data's creature files parse, and render back to the same string (checked 2026-12-22). If a future formula doesn't, the converter keeps the component as a passthrough and logs it, so the stat block still shows the printed text.
 
 The flat is decomposed the same way as other stats (Devon's model: live ability mod plus a stored remainder):
 
-- **Melee and thrown Strikes:** flat has the base `remainder` and a modifier `{ source: 'ability', from: 'str_mod' }`. 4d10+17 for a Str +7 creature stores a remainder of 10.
-- **Other Strikes and abilities:** the whole printed flat is the remainder.
+- **Melee and thrown Strikes:** the component records `attribute: 'str'`. Its flat has the stored remainder as its base and an effect `{ from: 'attributes.str', bonus_type: 'ability' }`. 4d10+17 for a Str +7 creature stores a remainder of 10.
+- **Other Strikes and abilities:** no `attribute`; the whole printed flat is the remainder.
 
-The converter decides which flats read which ability; the engine only sees `from`. Added damage (the 3d6 fire) gets no ability modifier: damage bonuses go to the Strike's main damage, which the converter puts first.
+Every stat works this way: AC, saves, skills and attack bonuses already read their attribute the same way (`pf2e/convert.js`). The converter decides which flats read which attribute; the engine only sees `from`. Added damage (the 3d6 fire) gets no ability modifier: damage bonuses go to the Strike's main damage, which the converter puts first.
 
 ## How effects change damage
 
@@ -75,7 +75,7 @@ Elite gives +4 instead of +2 to abilities with limited uses (spells, breath weap
 }
 ```
 
-Each `<explain>` is the ordinary number `explain()`. So the flat for 4d10+19 lists the remainder 10, `ability` +7 from `str_mod`, and `elite` +2. That gives the "2d8 (base) + 9 (Str) + 2 (elite)" breakdown doc 11 asked for. The transparency property (resolved equals base plus kept modifiers) holds per number node with no new code.
+Each `<explain>` is the ordinary number `explain()`. So the flat for 4d10+19 lists the remainder 10, `ability` +7 from `attributes.str`, and `elite` +2. That gives the "2d8 (base) + 9 (Str) + 2 (elite)" breakdown doc 11 asked for. The transparency property (resolved equals base plus kept modifiers) holds per number node with no new code.
 
 ## applyTo() and diff()
 
@@ -97,7 +97,7 @@ These happen at roll or hit time, so they belong to the consumer, not the stat b
 
 `calculated_level` (bd 3ws6.1) can use a Strike's expected damage: `count × (die + 1) / 2 + flat`, compared with the GM Core Strike damage table. The weight and the table are registry data. Nothing in this doc reads level.
 
-## Open questions
+## Decisions
 
-1. **"Str-based damage" as a target.** Enfeebled gives a status penalty to damage rolls that use Str. With wildcards (trimmed Phase 2), the cleanest target may be every flat with a `from: 'str_mod'` modifier, which needs a selector on modifiers, not only on node names.
-2. **Which components count toward `calculated_level`.** All of them, the first only, or everything except persistent and splash damage. Decide with the rating tables in 3ws6.1.
+1. **Str-based damage (Devon, 2026-12-22).** Damage gets its bonus from an attribute, so the converter backs that attribute out of the flat and records it as the component's `attribute`. It is part of the damage's data, not a tag added for one condition. Enfeebled's status penalty targets the damage components whose `attribute` is `str`. Bd 3ws6.2 designs how an effect selects nodes by a data field like this one.
+2. **Which components count toward `calculated_level`.** Devon: decide with the rating tables (bd 3ws6.1).

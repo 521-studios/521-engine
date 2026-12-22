@@ -134,8 +134,12 @@ class DAG {
   getNode(name)
 
   // Edge management
-  addModifier(modifier)
+  addModifier(modifier)       // exactly one of value, from (a node name) or compute (a function of { graph });
+                              // explain() lists the nodes a compute read
   removeModifiersBySource(sourceId)
+
+  // Game objects
+  load(gameObject, registry)  // its stacking rules, nodes and add effects; compute ids resolve via the registry
 
   // Resolution
   resolve(name)               // resolve a single node, returning its value
