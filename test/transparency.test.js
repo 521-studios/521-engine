@@ -51,3 +51,16 @@ test('removing a modifier changes resolve() only if explain() listed it as kept'
     if (changed) assert.ok(kept.has(m.source), `${m.source} changed resolve() but explain() didn't show it kept`);
   }
 });
+
+test('applyTo writes, at the pointer explain() reports, the value explain() resolves', () => {
+  const dag = build(MODIFIERS);
+  dag.addNode('hp', { base: 20, pointer: '/hp/max' });
+  dag.addNode('ac_ptr', { base: 0, pointer: '/defense/ac' });
+  dag.addModifier({ source: 'ac', target: 'ac_ptr', from: 'ac' });
+  const out = dag.applyTo({ hp: { max: 0 }, defense: { ac: 0 } });
+  for (const name of ['hp', 'ac_ptr']) {
+    const e = dag.explain(name);
+    const at = e.pointer.split('/').slice(1).reduce((o, k) => o[k], out);
+    assert.equal(at, e.resolved, `${name} at ${e.pointer}`);
+  }
+});

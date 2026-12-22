@@ -69,7 +69,7 @@ Conditions are not modifications. They are play-time state, owned by lets-roll (
 
 A node can carry a `pointer`: the RFC 6901 path of its value in the host document (e.g. `/stat_block/defense/ac/value` in pfsrd2 JSON). That gives the engine two outputs consumers can use without knowing the DAG:
 
-- `applyTo(doc)` returns a copy of the host document with every pointered node's resolved value written in place. A renderer for the base schema (lets-roll's 1.3 stat block) keeps working unchanged.
+- `applyTo(doc)` returns a copy of the host document with every pointered node's resolved value written in place. It throws if a pointer's path is not in the document; `addNode` rejects a pointer that doesn't start with `/` or that equals or nests inside another node's. A renderer for the base schema (lets-roll's 1.3 stat block) keeps working unchanged.
 - `diff(before, after)` returns RFC 6902 operations `{op, path, value}`. Arrays compare by index, matching wI2L/jsondiff in pfsrd2-data-api, so consumers highlight engine changes and template changes the same way. Grouping operations (pfsrd2-data-api's `PatchGroup`) is the caller's job.
 
 `explain()` results carry the node's `pointer`, so a display can join the breakdown onto the field it describes.
