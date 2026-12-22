@@ -361,7 +361,7 @@ The converter is `pf2e/convert.js` in this repo, not a Python script: it is plai
   - **Encounter budget** (Devon, 2026-12-22): encounters use `rules_level`, the level on the stat block, for every creature, edited or not. Templates change it by their own rules as they are applied, and the GM can change it. `calculated_level` is advice only.
   - `rate(stat, level, value)` gives the nearest table column (extreme, high, moderate, low, terrible).
   - Not yet: weighted inputs from abilities (monster-lab is estimating them; they will be more weights).
-- **Not yet:** collections (traits, immunities, resistances, languages, senses), conditional AC/save modifiers, damage (bd 3ws6.2).
+- **Not yet:** collections (traits, immunities, resistances, languages, senses), conditional AC/save modifiers, damage outside Strikes.
 
 
 ### The Decomposition Problem

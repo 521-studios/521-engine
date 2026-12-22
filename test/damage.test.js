@@ -77,6 +77,35 @@ test('addDamage refuses a bad pointer, a bad component, a taken name or an overl
   assert.throws(() => dag.addNode('x', { pointer: '/e/0' }), /node x pointer \/e\/0 overlaps damage e pointer \/e/);
 });
 
+test('removeNode removes a damage node with its numbers, and refuses one of its numbers alone', () => {
+  const dag = new DAG();
+  dag.addDamage('jaws.damage', jaws());
+  dag.addModifier({ source: 'elite', target: 'jaws.damage.0.flat', value: 2 });
+  assert.throws(() => dag.removeNode('jaws.damage.0.flat'), /node jaws.damage.0.flat belongs to damage jaws.damage; remove the damage/);
+  dag.removeNode('jaws.damage');
+  assert.deepEqual(['jaws.damage', 'jaws.damage.0.count', 'jaws.damage.2.flat'].map((n) => dag.hasNode(n)), [false, false, false]);
+  assert.throws(() => dag.explain('jaws.damage'), /unknown node: jaws.damage/);
+  dag.addDamage('jaws.damage', jaws());
+  assert.equal(dag.resolve('jaws.damage.0.flat'), 4, 'the old modifier went with the old node');
+});
+
+test('a damage node copies its data in and out', () => {
+  const dag = new DAG();
+  const input = jaws();
+  input.components[0].notes = { text: 'barbed' };
+  dag.addDamage('jaws.damage', input);
+  input.components[0].notes.text = 'changed';
+  dag.explain('jaws.damage').components[0].notes.text = 'also changed';
+  assert.equal(dag.explain('jaws.damage').components[0].notes.text, 'barbed');
+});
+
+test('addDamage refuses a name a number node has and a pointer equal to one taken', () => {
+  const dag = new DAG();
+  dag.addNode('n', { pointer: '/p' });
+  assert.throws(() => dag.addDamage('n', { pointer: '/q', components: [] }), /damage n already exists/);
+  assert.throws(() => dag.addDamage('d', { pointer: '/p', components: [] }), /damage d pointer \/p overlaps node n pointer \/p/);
+});
+
 test('set replaces the base, the last set wins, and add modifiers stack on top', () => {
   const dag = new DAG();
   dag.addNode('dice', { base: 1 });
@@ -111,4 +140,6 @@ test('load() takes damage nodes and set effects; other ops are still refused', (
   assert.throws(() => dag.load({ id: 'beast2', damage: { 'jaws.damage': jaws() } }), /damage jaws.damage already exists/);
   assert.throws(() => dag.load({ id: 'y', nodes: { z: {} }, damage: { 'bad': { pointer: 'bad', components: [] } } }), /pointer must start/);
   assert.equal(dag.hasNode('z'), false, 'load stays all or nothing');
+  assert.throws(() => dag.load({ id: 'w', damage: { 'claw.damage': { ...jaws(), pointer: '/claw' } }, effects: [{ target: 'x', op: 'append' }] }), /op append/);
+  assert.throws(() => dag.explain('claw.damage'), /unknown node: claw\.damage$/, 'a refused load leaves no damage node');
 });

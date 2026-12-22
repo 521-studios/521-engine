@@ -40,15 +40,19 @@ export class DAG {
     if (this.#damage.has(name) || this.#nodes.has(name)) throw new Error(`damage ${name} already exists`);
     this.#checkPointer(`damage ${name}`, pointer);
     const saved = new Map(this.#nodes);
+    const nodes = [];
     try {
       const parts = components.map((c, i) => {
         if (c.passthrough) return { passthrough: true };
         const { count, die, flat, ...data } = c;
         if (typeof data.type !== 'string') throw new Error(`damage ${name} component ${i} needs a type`);
-        Object.entries({ count, die, flat }).forEach(([k, base]) => this.addNode(`${name}.${i}.${k}`, { base }));
-        return data;
+        Object.entries({ count, die, flat }).forEach(([k, base]) => {
+          this.addNode(`${name}.${i}.${k}`, { base });
+          nodes.push(`${name}.${i}.${k}`);
+        });
+        return JSON.parse(JSON.stringify(data));
       });
-      this.#damage.set(name, { pointer, components: parts });
+      this.#damage.set(name, { pointer, components: parts, nodes });
     } catch (err) {
       this.#nodes = saved;
       throw err;
@@ -63,7 +67,14 @@ export class DAG {
     }
   }
 
+  // Removing a damage node removes its count, die and flat nodes; they can't be removed alone.
   removeNode(name) {
+    const damage = this.#damage.get(name);
+    if (damage) {
+      this.#damage.delete(name);
+      return damage.nodes.forEach((n) => this.removeNode(n));
+    }
+    for (const [d, { nodes }] of this.#damage) if (nodes.includes(name)) throw new Error(`node ${name} belongs to damage ${d}; remove the damage`);
     this.#nodes.delete(name);
     this.#modifiers = this.#modifiers.filter((m) => m.target !== name);
   }
@@ -72,7 +83,6 @@ export class DAG {
     return this.#nodes.has(name);
   }
 
-  // op: 'add' (default) stacks by bonus_type; 'set' replaces the base, and the last set added wins.
   addModifier({ source, target, op = 'add', value, from, compute, module, bonus_type }) {
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
@@ -175,7 +185,7 @@ export class DAG {
     const parts = components.map((c, i) => {
       if (c.passthrough) return { passthrough: true };
       const [count, die, flat] = ['count', 'die', 'flat'].map((k) => this.#explain(`${name}.${i}.${k}`, memo, []));
-      return { ...c, formula: render(count.resolved, die.resolved, flat.resolved), count, die, flat };
+      return { ...JSON.parse(JSON.stringify(c)), formula: render(count.resolved, die.resolved, flat.resolved), count, die, flat };
     });
     const formula = parts.filter((p) => !p.passthrough).map((p) => `${p.formula} ${p.type}`).join(' plus ');
     return { node: name, pointer, formula, components: parts };

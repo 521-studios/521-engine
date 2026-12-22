@@ -145,7 +145,8 @@ class DAG {
                               // All or nothing; throws on a node that exists or a conflicting stacking rule
 
   // Resolution
-  resolve(name)               // resolve a single node, returning its value
+  resolve(name)               // resolve a single node, returning its value; throws for a damage node
+  explain(name)               // a node's base, modifiers and resolved value; a damage node's formula and components
   resolveAll()                // resolve the entire graph
   getResolved()               // return all resolved values as a plain object
 

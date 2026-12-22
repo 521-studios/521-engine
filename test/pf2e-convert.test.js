@@ -151,6 +151,21 @@ test('Strike damage: riders, bare numbers, odd formulas and missing types', () =
   assert.equal(convertCreature(block({ offense: { offensive_actions: [strike('x', 'melee', [5])] } })).damage['attacks.x.damage'], undefined);
 });
 
+test('Strike damage: Str goes to the first formula after a rider, and a negative flat parses', () => {
+  const doc = block({
+    statistics: { str: 2 },
+    offense: { offensive_actions: [withDamage('slam', 'melee', [{ effect: 'Grab' }, { formula: '1d6-1', damage_type: 'bludgeoning' }])] },
+  });
+  const obj = convertCreature(doc);
+  assert.deepEqual(obj.damage['attacks.slam.damage'].components[1], { count: 1, die: 6, flat: -3, type: 'bludgeoning', attribute: 'str' });
+  assert.deepEqual(obj.effects.filter((e) => e.target.includes('.damage.')).map((e) => e.target), ['attacks.slam.damage.1.flat']);
+  const dag = new DAG();
+  dag.load(obj, registry);
+  assert.deepEqual(dag.applyTo(doc), doc);
+  const notList = withDamage('fist', 'melee', { formula: '1d4' });
+  assert.deepEqual(convertCreature(block({ offense: { offensive_actions: [notList] } })).damage, {});
+});
+
 test('Strike damage: Str goes to the first formula even when it does not parse', () => {
   const obj = convertCreature(block({
     statistics: { str: 2 },

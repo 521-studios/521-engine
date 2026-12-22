@@ -17,6 +17,12 @@ const MODIFIERS = [
   { source: 'mentor', target: 'rank', value: 1 },
 ];
 
+// The last set added wins; adds stack on it.
+const SETS = [
+  { source: 'bracers', target: 'ac', op: 'set', value: 15 },
+  { source: 'form', target: 'ac', op: 'set', from: 'dex' },
+];
+
 // Net negative from a base of 0, so a hidden floor or clamp would show.
 const NEGATIVE = [
   { source: 'drained', target: 'ac', value: -3, bonus_type: 'status' },
@@ -35,20 +41,22 @@ function build(mods, base = 10) {
   return dag;
 }
 
-test('resolved equals base plus kept modifiers, and each suppressed one names its winner', () => {
-  for (const [mods, base] of [[MODIFIERS, 10], [NEGATIVE, 0]]) {
+test('resolved equals the kept set (or the base) plus kept modifiers, and each suppressed one names its winner', () => {
+  for (const [mods, base] of [[MODIFIERS, 10], [NEGATIVE, 0], [[...MODIFIERS, ...SETS], 10]]) {
     const e = build(mods, base).explain('ac');
-    assert.equal(e.resolved, e.modifiers.reduce((s, m) => (m.kept ? s + m.value : s), e.base));
-    const side = (m) => `${m.bonus_type}/${m.value < 0}`;
+    const set = e.modifiers.find((m) => m.op === 'set' && m.kept);
+    assert.equal(e.resolved, e.modifiers.reduce((s, m) => (m.kept && m.op !== 'set' ? s + m.value : s), set ? set.value : e.base));
+    const side = (m) => `${m.op}/${m.bonus_type}/${m.value < 0}`;
     for (const m of e.modifiers.filter((m) => !m.kept)) {
-      const winner = e.modifiers.find((k) => k.kept && side(k) === side(m));
+      const winner = m.op === 'set' ? set : e.modifiers.find((k) => k.kept && side(k) === side(m));
       assert.ok(winner && m.reason?.includes(` ${winner.source} `), `${m.source}: reason ${m.reason} doesn't name ${winner?.source}`);
     }
   }
 });
 
 test('removing a modifier changes resolve() only if explain() listed it as kept', () => {
-  const full = build(MODIFIERS);
+  const ALL = [...MODIFIERS, ...SETS];
+  const full = build(ALL);
   const before = full.resolve('ac');
   // Kept sources on ac and on every node it reads through from or a compute: a wildcard can reach ac via dex.
   const kept = new Set();
@@ -59,8 +67,8 @@ test('removing a modifier changes resolve() only if explain() listed it as kept'
     }
   };
   walk('ac');
-  for (const m of MODIFIERS) {
-    const changed = build(MODIFIERS.filter((x) => x !== m)).resolve('ac') !== before;
+  for (const m of ALL) {
+    const changed = build(ALL.filter((x) => x !== m)).resolve('ac') !== before;
     if (changed) assert.ok(kept.has(m.source), `${m.source} changed resolve() but explain() didn't show it kept`);
   }
 });
@@ -70,10 +78,15 @@ test('applyTo writes, at the pointer explain() reports, the value explain() reso
   dag.addNode('hp', { base: 20, pointer: '/hp/max' });
   dag.addNode('ac_ptr', { base: 0, pointer: '/defense/ac' });
   dag.addModifier({ source: 'ac', target: 'ac_ptr', from: 'ac' });
-  const out = dag.applyTo({ hp: { max: 0 }, defense: { ac: 0 } });
+  dag.addDamage('bite', { pointer: '/bite', components: [{ count: 1, die: 6, flat: 0, type: 'piercing' }, { passthrough: true }] });
+  dag.addModifier({ source: 'dex', target: 'bite.0.flat', from: 'dex' });
+  const out = dag.applyTo({ hp: { max: 0 }, defense: { ac: 0 }, bite: [{ formula: '' }, { effect: 'Grab' }] });
   for (const name of ['hp', 'ac_ptr']) {
     const e = dag.explain(name);
     const at = e.pointer.split('/').slice(1).reduce((o, k) => o[k], out);
     assert.equal(at, e.resolved, `${name} at ${e.pointer}`);
   }
+  const bite = dag.explain('bite');
+  assert.deepEqual(out.bite, [{ formula: bite.components[0].formula }, { effect: 'Grab' }]);
+  assert.equal(bite.components[0].formula, `1d6+${bite.components[0].flat.resolved}`);
 });
