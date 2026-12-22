@@ -67,7 +67,6 @@ export class DAG {
     }
   }
 
-  // Removing a damage node removes its count, die and flat nodes; they can't be removed alone.
   removeNode(name) {
     const damage = this.#damage.get(name);
     if (damage) {

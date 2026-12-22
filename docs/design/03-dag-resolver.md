@@ -130,7 +130,7 @@ class DAG {
   // Node management
   addNode(name, { type, base, owner })
   addDamage(name, { pointer, components })  // damage components; count, die and flat become number nodes (doc 13)
-  removeNode(name)
+  removeNode(name)            // a damage node goes with its count, die and flat nodes; one of those alone throws
   hasNode(name)
   getNode(name)
 
