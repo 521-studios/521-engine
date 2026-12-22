@@ -4,7 +4,7 @@ verification: judgement — findings quote the game-specific literal and the src
 **Spawn when:** Diff adds string literals or numeric constants under src/. Skip diffs with none of these.
 **Contents:** Banned vocabulary · Game term in src/ → P2 · Game rule as code → P2 · Don't flag
 
-521-engine is system-agnostic. PF2e is the first system, and it arrives as data: stacking rules are registered (`registerStackingRule`), and the planned conditions, templates and rating tables will be registry data too (docs/design/06, 12). The core knows about nodes, modifiers, bonus types as opaque strings, and stacking strategies (`highest` and `sum`, with `lowest` as the penalty side of `highest`).
+521-engine is system-agnostic. PF2e is the first system, and it arrives as data: stacking rules are registered (`registerStackingRule`), and the planned conditions, templates and rating tables will be registry data too (roadmap Phases 3–5, docs/design/12). The core knows about nodes, modifiers, bonus types as opaque strings, and stacking strategies (`highest` and `sum`, with `lowest` as the penalty side of `highest`).
 
 **Banned vocabulary in src/ (non-exhaustive):** bonus types `status`, `circumstance`, `item`, `proficiency`, `potency`, `inherent`; condition names `frightened`, `sickened`, `clumsy`, `enfeebled`, `drained`, `stupefied`; `elite`, `weak`; PF2e degrees (`critical success`); stat names `ac`, `fortitude`, `reflex`, `will`, `perception`; rating words `extreme`, `high`, `moderate`, `low`, `terrible`.
 

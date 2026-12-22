@@ -6,12 +6,15 @@ const STRATEGIES = {
   sum: { bonus: 'sum', penalty: 'sum' },
 };
 
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 export class DAG {
   #nodes = new Map();
   #modifiers = [];
   #rules = new Map();
 
   addNode(name, { base = 0 } = {}) {
+    if (!Number.isFinite(base)) throw new Error(`node ${name} needs a finite number base`);
     this.#nodes.set(name, { base });
   }
 
@@ -25,6 +28,7 @@ export class DAG {
   }
 
   addModifier({ source, target, value, from, bonus_type }) {
+    if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     const isStatic = from === undefined && Number.isFinite(value);
     const isRead = value === undefined && typeof from === 'string';
     if (!isStatic && !isRead) throw new Error(`modifier ${source} on ${target} needs a finite number value or a from node, not both`);
@@ -69,12 +73,12 @@ export class DAG {
         if (m.from === undefined) entry.value = m.value;
         else Object.assign(entry, { value: this.#explain(m.from, memo, [...path, name]).resolved, from: m.from });
         return { ...entry, kept: true };
-      });
+      })
+      // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
+      .sort((a, b) => cmp(a.source, b.source) || cmp(a.from ?? '', b.from ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value);
     this.#stack(modifiers);
 
-    // Sorted so fractional sums don't depend on the order modifiers were added.
-    const kept = modifiers.filter((m) => m.kept).map((m) => m.value).sort((a, b) => a - b);
-    const resolved = kept.reduce((sum, v) => sum + v, node.base);
+    const resolved = modifiers.reduce((sum, m) => (m.kept ? sum + m.value : sum), node.base);
     const result = { node: name, base: node.base, modifiers, resolved };
     memo.set(name, result);
     return result;
@@ -87,9 +91,7 @@ export class DAG {
         const group = modifiers.filter((m) => m.bonus_type === type && (m.value < 0) === (sign === 'penalty'));
         if (rule[sign] === 'sum' || group.length < 2) continue;
         const better = sign === 'bonus' ? (a, b) => a.value > b.value : (a, b) => a.value < b.value;
-        // Ties go to the lowest source name, so the winner doesn't depend on insertion order.
-        const beats = (m, w) => better(m, w) || (m.value === w.value && String(m.source) < String(w.source));
-        const winner = group.reduce((w, m) => (beats(m, w) ? m : w));
+        const winner = group.reduce((w, m) => (better(m, w) ? m : w)); // ties: first in canonical order
         for (const m of group) {
           if (m === winner) continue;
           const how = m.value === winner.value ? 'is equal' : sign === 'bonus' ? 'is higher' : 'is worse';

@@ -99,3 +99,28 @@ test('fractional values sum to the same result whatever order they were added', 
   };
   assert.equal(build([0.1, 0.2, 0.3]), build([0.3, 0.2, 0.1]));
 });
+
+test('equal penalties: the same one is kept whatever order they were added', () => {
+  const build = (order) => {
+    const dag = new DAG();
+    dag.registerStackingRule('status', 'highest');
+    dag.addNode('ac', { base: 10 });
+    order.forEach((source) => dag.addModifier({ source, target: 'ac', value: -1, bonus_type: 'status' }));
+    return dag.explain('ac').modifiers;
+  };
+  assert.deepEqual(build(['fear', 'sick']), build(['sick', 'fear']));
+  assert.equal(build(['sick', 'fear']).find((m) => !m.kept).reason, 'status penalty: fear is equal');
+});
+
+test('one source with two equal readings: the result does not depend on insertion order', () => {
+  const build = (froms) => {
+    const dag = new DAG();
+    dag.registerStackingRule('item', 'highest');
+    dag.addNode('a', { base: 2 });
+    dag.addNode('b', { base: 2 });
+    dag.addNode('atk');
+    froms.forEach((from) => dag.addModifier({ source: 'rune', target: 'atk', from, bonus_type: 'item' }));
+    return dag.explain('atk').modifiers;
+  };
+  assert.deepEqual(build(['a', 'b']), build(['b', 'a']));
+});

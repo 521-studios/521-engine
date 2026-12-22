@@ -89,9 +89,9 @@ test('explain shows each modifier with source, type, value and kept', () => {
     node: 'ac',
     base: 10,
     modifiers: [
-      { source: 'rules', bonus_type: 'ability', value: 3, from: 'dex_mod', kept: true },
       { source: 'chain-mail', bonus_type: 'item', value: 6, kept: true },
       { source: 'ring', bonus_type: 'item', value: 1, kept: false, reason: 'item bonus: chain-mail is higher' },
+      { source: 'rules', bonus_type: 'ability', value: 3, from: 'dex_mod', kept: true },
     ],
     resolved: 19,
   });
@@ -148,4 +148,35 @@ test('shared dependencies resolve once (deep diamond stays fast)', () => {
   }
   assert.equal(dag.resolve('n40'), 2 ** 40);
   assert.equal(dag.resolveAll().n40, 2 ** 40);
+});
+
+test('addNode needs a finite number base', () => {
+  const dag = new DAG();
+  for (const base of [NaN, Infinity, -Infinity, '3']) assert.throws(() => dag.addNode('x', { base }), /node x needs a finite number base/);
+});
+
+test('addModifier rejects infinite values and non-string sources', () => {
+  const dag = new DAG();
+  dag.addNode('ac');
+  for (const value of [Infinity, -Infinity]) assert.throws(() => dag.addModifier({ source: 's', target: 'ac', value }), /needs/);
+  assert.throws(() => dag.addModifier({ source: 1, target: 'ac', value: 1 }), /source must be a string/);
+});
+
+test('modifiers without a bonus type are listed as untyped', () => {
+  const dag = new DAG();
+  dag.addNode('ac');
+  dag.addModifier({ source: 'gm', target: 'ac', value: 1 });
+  assert.equal(dag.explain('ac').modifiers[0].bonus_type, 'untyped');
+});
+
+test('explain lists modifiers in the same order whatever order they were added, and resolved is their listed sum', () => {
+  const build = (values) => {
+    const dag = new DAG();
+    dag.addNode('x');
+    values.forEach((value) => dag.addModifier({ source: `s${value}`, target: 'x', value }));
+    return dag.explain('x');
+  };
+  const a = build([0.3, 0.2, 0.1]);
+  assert.deepEqual(a, build([0.1, 0.3, 0.2]));
+  assert.equal(a.resolved, a.modifiers.reduce((s, m) => s + m.value, a.base));
 });

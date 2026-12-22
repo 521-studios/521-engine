@@ -31,20 +31,27 @@ const shim = `
 const __tests = [];
 function test(name, fn) { __tests.push([name, fn]); }
 function __fail(msg) { throw new Error(msg); }
-// Strict deep equality: Object.is on primitives, same prototype, Map/Set by entries.
+// The shim matches node:assert/strict only for the shapes engine tests use, and throws
+// "unsupported" for anything else, so a gap shows up as a failure, never a false pass.
+function __unsupported(what) { throw new Error('unsupported in goja shim: ' + what); }
+const __plain = [Object.prototype, Array.prototype, Map.prototype, null];
 function __eq(a, b) {
   if (Object.is(a, b)) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  for (const v of [a, b]) {
+    if (!__plain.includes(Object.getPrototypeOf(v))) __unsupported('deepEqual on ' + Object.prototype.toString.call(v));
+    if (Object.getOwnPropertySymbols(v).length) __unsupported('deepEqual with symbol keys');
+  }
   if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
-  if (a instanceof Map || a instanceof Set) return a.size === b.size && __eq([...a], [...b]);
+  if (a instanceof Map) return a.size === b.size && [...a].every(([k, v]) => b.has(k) && __eq(v, b.get(k)));
   const ka = Object.keys(a), kb = Object.keys(b);
   return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && __eq(a[k], b[k]));
 }
 function __matches(e, expected) {
   if (expected === undefined) return true;
-  if (expected instanceof RegExp) return expected.test(e.message);
+  if (expected instanceof RegExp) return expected.test(String(e));
   if (typeof expected === 'function') return expected.prototype !== undefined && e instanceof expected ? true : expected(e) === true;
-  return Object.keys(expected).every((k) => (expected[k] instanceof RegExp ? expected[k].test(e[k]) : __eq(e[k], expected[k])));
+  __unsupported('throws matcher ' + Object.prototype.toString.call(expected));
 }
 const assert = {
   equal: (a, b, m) => Object.is(a, b) || __fail(m || JSON.stringify(a) + ' !== ' + JSON.stringify(b)),
@@ -61,10 +68,25 @@ const assert = {
 assert.strictEqual = assert.equal; assert.deepStrictEqual = assert.deepEqual;
 `
 
+var exportedName = regexp.MustCompile(`(?m)^export (?:class|function|const|let) (\w+)`)
+
 func strip(src string) string {
 	src = reexport.ReplaceAllString(src, "")
 	src = importLine.ReplaceAllString(src, "")
 	return exportKw.ReplaceAllString(src, "")
+}
+
+// module wraps a src file so only its exported names are visible, as with ES modules.
+func module(src string) string {
+	var names []string
+	for _, m := range exportedName.FindAllStringSubmatch(src, -1) {
+		names = append(names, m[1])
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	list := strings.Join(names, ", ")
+	return fmt.Sprintf("const { %s } = (() => {\n%s\nreturn { %s };\n})();\n", list, strip(src), list)
 }
 
 func main() {
@@ -80,7 +102,7 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		bundle.WriteString(strip(string(b)) + "\n")
+		bundle.WriteString(module(string(b)))
 	}
 
 	testFiles, _ := filepath.Glob(filepath.Join(root, "test", "*.test.js"))

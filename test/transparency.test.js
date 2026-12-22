@@ -34,9 +34,10 @@ test('resolved equals base plus kept modifiers, and each suppressed one names it
   for (const [mods, base] of [[MODIFIERS, 10], [NEGATIVE, 0]]) {
     const e = build(mods, base).explain('ac');
     assert.equal(e.resolved, e.modifiers.reduce((s, m) => (m.kept ? s + m.value : s), e.base));
-    const winners = e.modifiers.filter((m) => m.kept).map((m) => m.source);
+    const side = (m) => `${m.bonus_type}/${m.value < 0}`;
     for (const m of e.modifiers.filter((m) => !m.kept)) {
-      assert.ok(winners.some((w) => m.reason?.includes(` ${w} `)), `${m.source}: reason ${m.reason} names no kept modifier`);
+      const winner = e.modifiers.find((k) => k.kept && side(k) === side(m));
+      assert.ok(winner && m.reason?.includes(` ${winner.source} `), `${m.source}: reason ${m.reason} doesn't name ${winner?.source}`);
     }
   }
 });
