@@ -101,6 +101,16 @@ test('load() refuses a stacking rule that conflicts with one already registered;
   dag.addModifier({ source: 'x', target: 't', value: 1, bonus_type: 'item' });
   dag.addModifier({ source: 'y', target: 't', value: 2, bonus_type: 'item' });
   assert.equal(dag.resolve('t'), 2);
+  for (const rule of [{ bonus: 'highest', penalty: 'sum' }, { bonus: 'sum', penalty: 'lowest' }]) {
+    assert.throws(() => dag.load({ id: 'd', name: 'd', type: 'rule', stacking: { item: rule } }), /d: stacking rule for item conflicts/, JSON.stringify(rule));
+  }
+});
+
+test('load() refuses a node another object already defined', () => {
+  const dag = new DAG();
+  dag.load({ id: 'a', name: 'a', type: 't', nodes: { x: { base: 1 } } });
+  assert.throws(() => dag.load({ id: 'b', name: 'b', type: 't', nodes: { x: { base: 2 } } }), /b: node x already exists/);
+  assert.equal(dag.resolve('x'), 1);
 });
 
 test('load() is all or nothing: a bad effect leaves no nodes, modifiers or rules behind', () => {

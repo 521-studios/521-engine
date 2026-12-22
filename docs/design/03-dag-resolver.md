@@ -139,7 +139,8 @@ class DAG {
   removeModifiersBySource(sourceId)
 
   // Game objects
-  load(gameObject, registry)  // its stacking rules, nodes and add effects; compute ids resolve via the registry
+  load(gameObject, registry)  // its stacking rules, nodes and add effects; compute ids resolve via the registry.
+                              // All or nothing; throws on a node that exists or a conflicting stacking rule
 
   // Resolution
   resolve(name)               // resolve a single node, returning its value

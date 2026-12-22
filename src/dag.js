@@ -115,7 +115,10 @@ export class DAG {
         throw new Error(`${obj.id}: stacking rule for ${type} conflicts with one already registered`);
       }
     }
-    for (const [name, node] of Object.entries(obj.nodes ?? {})) this.addNode(name, node);
+    for (const [name, node] of Object.entries(obj.nodes ?? {})) {
+      if (this.#nodes.has(name)) throw new Error(`${obj.id}: node ${name} already exists`);
+      this.addNode(name, node);
+    }
     for (const e of obj.effects ?? []) {
       if ((e.op ?? 'add') !== 'add') throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
       if (e.condition !== undefined) throw new Error(`${obj.id}: conditions are not supported yet`);
