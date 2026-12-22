@@ -1,0 +1,53 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DAG } from '../src/index.js';
+
+const MODIFIERS = [
+  { source: 'plate', target: 'ac', value: 6, bonus_type: 'item' },
+  { source: 'ring', target: 'ac', value: 1, bonus_type: 'item' },
+  { source: 'shield', target: 'ac', value: 2, bonus_type: 'circumstance' },
+  { source: 'cover', target: 'ac', value: 2, bonus_type: 'circumstance' },
+  { source: 'dex', target: 'ac', from: 'dex', bonus_type: 'ability' },
+  { source: 'fear', target: 'ac', value: -2, bonus_type: 'status' },
+  { source: 'sick', target: 'ac', value: -1, bonus_type: 'status' },
+  { source: 'gm', target: 'ac', value: 1 },
+];
+
+// Net negative from a base of 0, so a hidden floor or clamp would show.
+const NEGATIVE = [
+  { source: 'drained', target: 'ac', value: -3, bonus_type: 'status' },
+  { source: 'cursed', target: 'ac', value: -2 },
+];
+
+function build(mods, base = 10) {
+  const dag = new DAG();
+  dag.addNode('dex', { base: 3 });
+  dag.addNode('ac', { base });
+  dag.registerStackingRule('item', 'highest');
+  dag.registerStackingRule('circumstance', 'highest');
+  dag.registerStackingRule('status', 'highest');
+  mods.forEach((m) => dag.addModifier(m));
+  return dag;
+}
+
+test('resolved equals base plus kept modifiers, and each suppressed one names its winner', () => {
+  for (const [mods, base] of [[MODIFIERS, 10], [NEGATIVE, 0]]) {
+    const e = build(mods, base).explain('ac');
+    assert.equal(e.resolved, e.modifiers.reduce((s, m) => (m.kept ? s + m.value : s), e.base));
+    const side = (m) => `${m.bonus_type}/${m.value < 0}`;
+    for (const m of e.modifiers.filter((m) => !m.kept)) {
+      const winner = e.modifiers.find((k) => k.kept && side(k) === side(m));
+      assert.ok(winner && m.reason?.includes(` ${winner.source} `), `${m.source}: reason ${m.reason} doesn't name ${winner?.source}`);
+    }
+  }
+});
+
+test('removing a modifier changes resolve() only if explain() listed it as kept', () => {
+  const full = build(MODIFIERS);
+  const before = full.resolve('ac');
+  const kept = new Set(full.explain('ac').modifiers.filter((m) => m.kept && m.value !== 0).map((m) => m.source));
+  for (const m of MODIFIERS) {
+    const changed = build(MODIFIERS.filter((x) => x !== m)).resolve('ac') !== before;
+    if (changed) assert.ok(kept.has(m.source), `${m.source} changed resolve() but explain() didn't show it kept`);
+  }
+});
