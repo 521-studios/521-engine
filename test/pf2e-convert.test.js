@@ -94,3 +94,68 @@ test('finesse with equal Str and Dex reads Str', () => {
   const obj = convertCreature(block({ statistics: { str: 3, dex: 3 }, offense: { offensive_actions: [strike('rapier', 'melee', [7], ['Finesse'])] } }));
   assert.equal(effectsOn(obj, 'attacks.rapier.bonus')[0].from, 'attributes.str');
 });
+
+const withDamage = (weapon, attack_type, damage, traits = []) => {
+  const s = strike(weapon, attack_type, [5], traits);
+  s.attack.damage = damage;
+  return s;
+};
+
+test('Strike damage: melee and thrown main damage read Str, other components and other ranged Strikes store the flat whole', () => {
+  const doc = block({
+    statistics: { str: 3, dex: 1 },
+    offense: { offensive_actions: [
+      withDamage('fist', 'melee', [{ formula: '1d6+5', damage_type: 'bludgeoning' }, { formula: '1d4', damage_type: 'fire', persistent: true }]),
+      withDamage('spear', 'ranged', [{ formula: '1d8+4', damage_type: 'piercing' }], ['Thrown 20 feet']),
+      withDamage('bow', 'ranged', [{ formula: '1d8+2', damage_type: 'piercing' }]),
+    ] },
+  });
+  const obj = convertCreature(doc);
+  assert.deepEqual(obj.damage['attacks.fist.damage'], {
+    pointer: '/stat_block/offense/offensive_actions/0/attack/damage',
+    components: [
+      { count: 1, die: 6, flat: 2, type: 'bludgeoning', attribute: 'str' },
+      { count: 1, die: 4, flat: 0, type: 'fire', persistent: true },
+    ],
+  });
+  assert.deepEqual(obj.damage['attacks.spear.damage'].components[0], { count: 1, die: 8, flat: 1, type: 'piercing', attribute: 'str' });
+  assert.deepEqual(obj.damage['attacks.bow.damage'].components[0], { count: 1, die: 8, flat: 2, type: 'piercing' });
+  const reads = obj.effects.filter((e) => e.target.includes('.damage.')).map((e) => [e.target, e.from, e.bonus_type]);
+  assert.deepEqual(reads, [['attacks.fist.damage.0.flat', 'attributes.str', 'ability'], ['attacks.spear.damage.0.flat', 'attributes.str', 'ability']]);
+  const dag = new DAG();
+  dag.load(obj, registry);
+  assert.deepEqual(dag.applyTo(doc), doc);
+});
+
+test('Strike damage: riders, bare numbers, odd formulas and missing types', () => {
+  const doc = block({
+    offense: { offensive_actions: [withDamage('slam', 'melee', [
+      { effect: 'Grab' },
+      { formula: '2d6+3', damage_type: 'bludgeoning' },
+      { formula: '5', damage_type: 'fire', splash: true },
+      { formula: '1d6 plus 2', damage_type: 'cold' },
+      { formula: '1d6' },
+    ])] },
+  });
+  const obj = convertCreature(doc);
+  assert.deepEqual(obj.damage['attacks.slam.damage'].components, [
+    { passthrough: true },
+    { count: 2, die: 6, flat: 3, type: 'bludgeoning' },
+    { count: 0, die: 0, flat: 5, type: 'fire', splash: true },
+    { passthrough: true },
+    { passthrough: true },
+  ], 'with no Str score the flat is stored whole');
+  const dag = new DAG();
+  dag.load(obj, registry);
+  assert.deepEqual(dag.applyTo(doc), doc);
+  assert.equal(convertCreature(block({ offense: { offensive_actions: [strike('x', 'melee', [5])] } })).damage['attacks.x.damage'], undefined);
+});
+
+test('Strike damage: Str goes to the first formula even when it does not parse', () => {
+  const obj = convertCreature(block({
+    statistics: { str: 2 },
+    offense: { offensive_actions: [withDamage('claw', 'melee', [{ formula: '1d6 plus 2', damage_type: 'slashing' }, { formula: '1d4', damage_type: 'fire' }])] },
+  }));
+  assert.deepEqual(obj.damage['attacks.claw.damage'].components[1], { count: 1, die: 4, flat: 0, type: 'fire' });
+  assert.equal(obj.effects.some((e) => e.target.includes('.damage.')), false);
+});

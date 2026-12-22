@@ -64,7 +64,7 @@ test('load() registers an object\'s stacking rules', () => {
 test('load() refuses what it cannot do yet: other ops, conditions, unknown modules', () => {
   const base = { id: 'o', name: 'o', type: 't', nodes: { t: {} } };
   for (const [effect, re] of [
-    [{ target: 't', op: 'set', value: 1 }, /o: op set is not supported yet/],
+    [{ target: 't', op: 'append', value: 1 }, /o: op append is not supported yet/],
     [{ target: 't', value: 1, condition: 'cmp:ab' }, /o: conditions are not supported yet/],
     [{ target: 't', compute: 'cmp:ab' }, /unknown module: cmp:ab/],
   ]) {
