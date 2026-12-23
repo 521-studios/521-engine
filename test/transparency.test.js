@@ -15,6 +15,8 @@ const MODIFIERS = [
   { source: 'gloom', target: '*', value: -1, bonus_type: 'status' },
   { source: 'training', target: 'ac', compute: ({ graph }) => graph.resolve('rank') * 2, module: 'cmp:01' },
   { source: 'mentor', target: 'rank', value: 1 },
+  { source: 'clumsy', target: '*', where: { attribute: 'dex' }, value: -1 },
+  { source: 'enfeebled', target: '*', where: { attribute: 'str' }, value: -2 },
 ];
 
 // The last set added wins; adds stack on it.
@@ -33,7 +35,7 @@ function build(mods, base = 10) {
   const dag = new DAG();
   dag.addNode('dex', { base: 3 });
   dag.addNode('rank', { base: 1 });
-  dag.addNode('ac', { base });
+  dag.addNode('ac', { base, data: { attribute: 'dex' } });
   dag.registerStackingRule('item', 'highest');
   dag.registerStackingRule('circumstance', 'highest');
   dag.registerStackingRule('status', 'highest');
@@ -89,4 +91,13 @@ test('applyTo writes, at the pointer explain() reports, the value explain() reso
   const bite = dag.explain('bite');
   assert.deepEqual(out.bite, [{ formula: bite.components[0].formula }, { effect: 'Grab' }]);
   assert.equal(bite.components[0].formula, `1d6+${bite.components[0].flat.resolved}`);
+});
+
+test('a where modifier shows in explain() exactly where it applies', () => {
+  const e = build(MODIFIERS).explain('ac');
+  assert.deepEqual(e.data, { attribute: 'dex' });
+  const clumsy = e.modifiers.find((m) => m.source === 'clumsy');
+  assert.deepEqual([clumsy.where, clumsy.kept], [{ attribute: 'dex' }, true]);
+  assert.equal(e.modifiers.some((m) => m.source === 'enfeebled'), false);
+  assert.equal(build(MODIFIERS).explain('dex').modifiers.some((m) => m.source === 'clumsy'), false, 'dex has no data, so clumsy skips it');
 });

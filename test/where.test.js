@@ -15,6 +15,31 @@ test('where limits a modifier to the target nodes whose data matches', () => {
   assert.equal(dag.explain('skills.untrained').data, undefined);
 });
 
+test('where matches by strict equality, numbers and booleans included', () => {
+  const dag = new DAG();
+  dag.addNode('a', { data: { rank: 2, trained: true } });
+  dag.addModifier({ source: 'two', target: 'a', where: { rank: 2 }, value: 1 });
+  dag.addModifier({ source: 'text', target: 'a', where: { rank: '2' }, value: 10 });
+  dag.addModifier({ source: 'trained', target: 'a', where: { trained: true }, value: 100 });
+  dag.addModifier({ source: 'truthy', target: 'a', where: { trained: 1 }, value: 1000 });
+  assert.equal(dag.resolve('a'), 101);
+});
+
+test('modifiers that differ only in where are listed in the same order whatever order they were added', () => {
+  const mods = [
+    { source: 's', target: 'a', where: { x: 1 }, value: 1 },
+    { source: 's', target: 'a', where: { y: 1 }, value: 1 },
+  ];
+  const order = (list) => {
+    const dag = new DAG();
+    dag.addNode('a', { data: { x: 1, y: 1 } });
+    list.forEach((m) => dag.addModifier(m));
+    return dag.explain('a').modifiers.map((m) => m.where);
+  };
+  assert.deepEqual(order(mods), [{ x: 1 }, { y: 1 }]);
+  assert.deepEqual(order([...mods].reverse()), [{ x: 1 }, { y: 1 }]);
+});
+
 test('every key in where must match', () => {
   const dag = new DAG();
   dag.addNode('a', { data: { attribute: 'str', ranged: false } });
@@ -45,8 +70,10 @@ test('node data and where are copied, and where must be an object of plain value
   dag.addModifier({ source: 's', target: 'a', where, value: 1 });
   where.attribute = 'dex';
   assert.equal(dag.resolve('a'), 1);
-  assert.throws(() => dag.addNode('b', { data: 'str' }), /node b data must be an object/);
-  for (const bad of ['str', ['str'], { attribute: { is: 'str' } }]) {
+  dag.explain('a').modifiers[0].where.attribute = 'dex';
+  assert.deepEqual(dag.explain('a').modifiers[0].where, { attribute: 'str' }, 'explain() hands out a copy of where');
+  for (const bad of ['str', null, ['str']]) assert.throws(() => dag.addNode('b', { data: bad }), /node b data must be an object/);
+  for (const bad of ['str', null, ['str'], { attribute: { is: 'str' } }]) {
     assert.throws(() => dag.addModifier({ source: 's', target: 'a', where: bad, value: 1 }), /modifier s on a: where must be an object of strings, numbers or booleans/);
   }
 });

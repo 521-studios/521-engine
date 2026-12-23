@@ -147,7 +147,7 @@ class DAG {
 
   // Resolution
   resolve(name)               // resolve a single node, returning its value; throws for a damage node
-  explain(name)               // a node's base, modifiers and resolved value; a damage node's formula and components
+  explain(name)               // a node's base, data, modifiers (with any where) and resolved value; a damage node's formula and components
   resolveAll()                // resolve the entire graph
   getResolved()               // return all resolved values as a plain object
 

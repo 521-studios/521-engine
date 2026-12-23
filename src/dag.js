@@ -28,8 +28,7 @@ export class DAG {
   #rules = new Map();
   #damage = new Map();
 
-  // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block).
-  // data: optional facts about the node (e.g. { attribute: 'str' }) that a modifier's where can select on.
+  // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
   addNode(name, { base = 0, pointer, data } = {}) {
     if (!Number.isFinite(base)) throw new Error(`node ${name} needs a finite number base`);
     if (pointer !== undefined) this.#checkPointer(`node ${name}`, pointer);
@@ -86,7 +85,6 @@ export class DAG {
     return this.#nodes.has(name);
   }
 
-  // where: { key: value, ... } applies the modifier only to target nodes whose data has every one of them.
   addModifier({ source, target, op = 'add', value, from, compute, module, bonus_type, where }) {
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
