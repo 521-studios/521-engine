@@ -2,7 +2,7 @@
 // Targets are JSON Pointers in which a list item is written @<lab_id>, never by index.
 // applyStep never changes its input and never throws for a step it can't apply.
 import { DAG, Registry } from '../src/index.js';
-import { PF2E_STACKING, PROPERTY_RUNE_DAMAGE, SKILL_ATTRIBUTES } from './rules.js';
+import { PF2E_STACKING, PROPERTY_RUNE_DAMAGE, ROAD_MAPS, SKILL_ATTRIBUTES } from './rules.js';
 import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
@@ -527,12 +527,66 @@ function levelStep(doc, { by, mode }) {
   return { doc: out, status: 'applied' };
 }
 
+const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const objectOr = (v) => (isObject(v) ? v : {});
+const section = (subtype, rest) => ({ ...rest, subtype, type: 'stat_block_section' });
+
+// A creature from scratch: the road map's columns read at the level (GM Core pp. 112-116).
+function roadmapStep(doc, { road_map, toughness, level }) {
+  const fail = (reason) => ({ status: 'failed', reason });
+  if (!Object.prototype.hasOwnProperty.call(ROAD_MAPS, road_map)) return fail(`unknown road map ${road_map}; one of ${Object.keys(ROAD_MAPS).join(', ')}`);
+  if (!Number.isSafeInteger(level) || level < -1 || level > 24) return fail(`roadmap level must be a whole number from -1 to 24, got ${level}`);
+  if (toughness !== undefined && !TABLES.hp.columns.includes(toughness)) return fail(`toughness must be one of ${TABLES.hp.columns.join(', ')}, got ${toughness}`);
+  const sb = objectOr(doc?.stat_block);
+  if (levelNumbers(sb).length || ATTRIBUTES.some((a) => sb.statistics?.[a] !== undefined)) return fail('the creature already has numbers; a road map starts one from scratch');
+  const map = { ...ROAD_MAPS[road_map], ...(toughness && { hp: toughness }) };
+  // Every column read here is whole at every level (only the skill table holds .5 midpoints).
+  const read = (table, stat) => TABLES[table].rows[level + 1][TABLES[table].columns.indexOf(map[stat] ?? 'moderate')];
+  const out = copy(objectOr(doc));
+  const s = (out.stat_block = objectOr(out.stat_block));
+  s.creature_type = { ...objectOr(s.creature_type), level };
+  s.statistics = { ...objectOr(s.statistics) };
+  for (const a of ATTRIBUTES) s.statistics[a] = read('attribute', a);
+  s.senses = { ...objectOr(s.senses), perception: section('perception', { value: read('perception', 'perception') }) };
+  const save = (k, name) => section('save', { name, value: read('save', k) });
+  s.defense = {
+    ...objectOr(s.defense),
+    ac: section('armor_class', { value: read('ac', 'ac') }),
+    saves: section('saves', { fort: save('fort', 'Fort'), ref: save('ref', 'Ref'), will: save('will', 'Will') }),
+    hitpoints: [section('hitpoints', { hp: read('hp', 'hp') })],
+  };
+  const hit = read('strike_attack', 'strike_attack');
+  const kind = map.ranged ? 'ranged' : 'melee';
+  const name = map.ranged ? 'Ranged' : 'Melee';
+  const dice = TABLES.strike_damage.formulas[level + 1][TABLES.strike_damage.columns.indexOf(map.strike_damage ?? 'moderate')];
+  const actions = [section('offensive_action', {
+    name, offensive_action_type: 'attack',
+    attack: section('attack', {
+      name, weapon: 'strike', attack_type: kind,
+      action_type: section('action_type', { name: 'One Action' }),
+      bonus: section('attack_bonus', { bonuses: [hit, hit - 5, hit - 10] }),
+      // ponytail: bludgeoning until the GM names the weapon; the road maps don't say.
+      damage: [section('attack_damage', { formula: dice, damage_type: 'bludgeoning' })],
+    }),
+  })];
+  if (map.spell_dc) {
+    const dc = read('spell_dc', 'spell_dc');
+    actions.push(section('offensive_action', {
+      name: 'Spells', offensive_action_type: 'spells',
+      spells: section('spells', { name: 'Spells', saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: read('spell_attack', 'spell_attack') }),
+    }));
+  }
+  s.offense = { ...objectOr(s.offense), offensive_actions: actions };
+  return { doc: out, status: 'applied' };
+}
+
 export function applyStep(doc, step) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(step)) return fail('a step must be an object');
   if (step.v !== 1) return fail(`step version ${step.v} is not supported`);
   if (step.kind === 'equip' || step.kind === 'unequip') return gearStep(doc, step, `lab:${step.id}`);
   if (step.kind === 'level') return levelStep(doc, isObject(step.params) ? step.params : {});
+  if (step.kind === 'roadmap') return roadmapStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind !== 'bonus' && step.kind !== 'set') return fail(`unknown step kind ${step.kind}`);
   const params = step.params ?? {};
   const out = copy(doc);
