@@ -569,3 +569,46 @@ test('property runes: each adds its printed extra damage to the Strike and its n
     assert.equal(strikes(apply(warrior(), step('equip', { item: odd })))[2][2], '1d8+6 slashing', JSON.stringify(runes));
   }
 });
+
+// Trimmed from pfsrd2-data weapons/guns__gears/axe_musket.json.
+const AXE_MUSKET = {
+  name: 'Axe Musket', aonid: 211, 'game-obj': 'Weapons',
+  stat_block: {
+    traits: [{ name: 'Uncommon', type: 'trait' }, { name: 'Combination', type: 'trait' }],
+    offense: {
+      weapon_modes: [
+        { subtype: 'melee', damage: [{ dice_count: 1, die_size: 8, formula: '1d8', damage_type: 'slashing' }], traits: [{ name: 'Critical Fusion' }, { name: 'Forceful' }, { name: 'Sweep' }] },
+        { subtype: 'ranged', damage: [{ dice_count: 1, die_size: 6, formula: '1d6', damage_type: 'piercing' }], traits: [{ name: 'Concussive' }, { name: 'Fatal', value: 'd10' }], range: { range: 50, unit: 'feet' } },
+      ],
+    },
+  },
+};
+
+test('a combination weapon adds a Strike per mode, each with its own traits; a mode with nothing to base it on is left out', () => {
+  const out = apply(warrior(), step('equip', { item: AXE_MUSKET }));
+  assert.deepEqual(strikes(out).filter((s) => s[0] === 'axe musket'), [['axe musket', [10, 5, 0], '1d8+6 slashing'], ['axe musket', [10, 5, 0], '1d6 piercing']]);
+  const [melee, ranged] = out.stat_block.offense.offensive_actions.filter((a) => a.attack.weapon === 'axe musket').map((a) => a.attack);
+  assert.deepEqual([melee.attack_type, ranged.attack_type], ['melee', 'ranged']);
+  assert.deepEqual(melee.traits.map((t) => t.name), ['Uncommon', 'Combination', 'Critical Fusion', 'Forceful', 'Sweep']);
+  assert.deepEqual(ranged.traits.map((t) => t.value ? `${t.name} ${t.value}` : t.name), ['Uncommon', 'Combination', 'Concussive', 'Fatal d10', 'Range increment 50 feet']);
+  assert.equal(out.stat_block.offense.offensive_actions.at(-1).attack.weapon, 'axe musket', 'the ranged Strike after the javelin');
+  assert.equal(gearOf(out).filter((g) => g === 'axe musket').length, 1, 'one gear entry');
+  assert.deepEqual(strikes(apply(tagItems(out, '01EQ'), step('unequip', { target: gearId(tagItems(out, '01EQ'), 'axe musket'), item: AXE_MUSKET }))).map((s) => s[0]), ['club', 'tongue', 'javelin'], 'unequip takes both');
+
+  const brawler = warrior();
+  brawler.stat_block.offense.offensive_actions.pop();
+  assert.deepEqual(strikes(apply(brawler, step('equip', { item: AXE_MUSKET }))).map((s) => [s[0], s[2]]).at(-1), ['axe musket', '1d8+6 slashing'], 'no ranged Strike: only the melee mode');
+  const neither = warrior();
+  neither.stat_block.offense.offensive_actions = [];
+  assert.match(applyStep(neither, step('equip', { item: AXE_MUSKET })).reason, /no printed melee Strike to base Axe Musket on/);
+});
+
+test('replaces with a combination weapon swaps the mode of the replaced Strike\'s kind and adds the other', () => {
+  const doc = warrior();
+  const javelin = doc.stat_block.offense.offensive_actions[2].lab_id;
+  const out = apply(doc, step('equip', { item: AXE_MUSKET, replaces: javelin }));
+  assert.deepEqual(strikes(out).map((s) => [s[0], s[2]]), [['club', '1d6+6 bludgeoning'], ['tongue', ''], ['axe musket', '1d8+6 slashing'], ['axe musket', '1d6 piercing']]);
+  assert.deepEqual(gearOf(out), ['club', 'studded leather armor', 'axe musket'], 'the javelin goes');
+  const tongue = doc.stat_block.offense.offensive_actions[1].lab_id;
+  assert.match(applyStep(doc, step('equip', { item: AXE_MUSKET, replaces: tongue })).reason, /tongue is not a melee or ranged Strike/);
+});

@@ -248,68 +248,87 @@ const weaponGear = (g) => !g.links?.length || g.links.some((l) => l?.['game-obj'
 function equipWeapon(out, item, replaces) {
   const sb = out.stat_block;
   const actions = ((sb.offense ??= {}).offensive_actions ??= []);
-  const mode = item.stat_block.offense.weapon_modes[0];
-  const kind = mode.subtype === 'ranged' ? 'ranged' : 'melee';
-  const usable = actions.filter(({ attack: a }) => a?.attack_type === kind && Number.isInteger(a.bonus?.bonuses?.[0]) && DICE.test(a.damage?.[0]?.formula ?? ''));
   const gear = (sb.gear ?? []).filter(weaponGear).map((g) => gearRunes(g.name));
   // Of two gear weapons a Strike could be ('+1 dagger', 'dagger'), the printed bonus is the better one's.
   const gearOf = (a) => gear.filter((g) => wields(a.weapon, g.base))
     .reduce((x, g) => (!x || g.potency > x.potency || (g.potency === x.potency && g.dice > x.dice) ? g : x), undefined);
+  const usableOf = (kind) => actions.filter(({ attack: a }) => a?.attack_type === kind && Number.isInteger(a.bonus?.bonuses?.[0]) && DICE.test(a.damage?.[0]?.formula ?? ''));
+  // A combination weapon has a mode per kind (melee and ranged), each with its own damage, traits and range; each
+  // becomes its own Strike, as printed creatures carry them (Ambrost Mugland's cane pistol).
+  const modes = item.stat_block.offense.weapon_modes.map((mode) => ({ mode, kind: mode.subtype === 'ranged' ? 'ranged' : 'melee' }));
   const swap = replaces === undefined ? -1 : actions.findIndex((x) => x.lab_id === replaces);
   if (replaces !== undefined && swap < 0) return { status: 'waiting', reason: `${nameOf(replaces)}: no longer on the creature` };
-  if (swap >= 0 && !usable.includes(actions[swap])) return { status: 'failed', reason: `${actions[swap].attack?.weapon ?? nameOf(replaces)} is not a ${kind} Strike with a bonus and damage dice to base ${item.name} on` };
-  const weapons = usable.filter(({ attack: a }) => gearOf(a));
-  const pool = swap >= 0 ? [actions[swap]] : weapons.length ? weapons : usable;
-  if (pool.length === 0) return { status: 'failed', reason: `no printed ${kind} Strike to base ${item.name} on` };
-  // Highest bonus, then most dice, then highest flat, then the Strike itself, so the stat block's order never decides.
-  const rank = ({ attack: a }) => {
-    const [, count, , flat = 0] = a.damage[0].formula.match(DICE);
-    return [a.bonus.bonuses[0], Number(count), Number(flat)];
-  };
-  const better = (x, y) => { const [a, b] = [rank(x), rank(y)]; const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 ? a[i] > b[i] : JSON.stringify(x.attack) < JSON.stringify(y.attack); };
-  const ref = pool.reduce((a, b) => (better(b, a) ? b : a)).attack;
-  const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
-  const die = Number.isInteger(mode.damage?.[0]?.die_size) ? mode.damage[0].die_size : (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
-  if (!die) return { status: 'failed', reason: `${item.name} has no damage dice` };
-  const traits = copy(item.stat_block.traits ?? []);
-  if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
-  const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
-  const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
-  const was = gearOf(ref) ?? { potency: 0, dice: 1 };
-  const runes = itemRunes(item);
-  const attackAttr = (t) => {
-    const dex = Number.isInteger(sb.statistics?.dex) ? sb.statistics.dex : 0;
-    return kind === 'ranged' || (hasTrait(t, 'finesse') && dex > str) ? dex : str;
-  };
-  const first = ref.bonus.bonuses[0] - attackAttr(ref.traits) + attackAttr(traits) - was.potency + runes.potency;
-  const dice = Math.max(1, Number(count) - was.dice + runes.dice);
-  const step = hasTrait(traits, 'agile') ? 4 : 5;
-  const label = kind === 'melee' ? 'Melee' : 'Ranged';
-  const strike = {
-    attack: {
-      ...(ref.action_type ? { action_type: copy(ref.action_type) } : {}),
-      attack_type: kind,
-      bonus: { bonuses: [first, first - step, first - 2 * step], subtype: 'attack_bonus', type: 'stat_block_section' },
-      damage: [
-        { damage_type: mode.damage[0].damage_type, formula: `${dice}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' },
-        ...runeDamage(propertyRunes(item)).map((d) => ({ ...d, subtype: 'attack_damage', type: 'stat_block_section' })),
-      ],
-      name: label, subtype: 'attack', traits, type: 'stat_block_section', weapon: lower(item.name),
-    },
-    name: label, offensive_action_type: 'attack', subtype: 'offensive_action', type: 'stat_block_section',
-  };
-  if (swap < 0) {
-    actions.splice(actions.findLastIndex(({ attack: a }) => a?.attack_type === kind) + 1, 0, strike);
-    return { doc: out, status: 'applied' };
+  const swapped = swap >= 0 ? modes.find(({ kind }) => usableOf(kind).includes(actions[swap])) : undefined;
+  if (swap >= 0 && !swapped) {
+    const kinds = [...new Set(modes.map((m) => m.kind))].join(' or ');
+    return { status: 'failed', reason: `${actions[swap].attack?.weapon ?? nameOf(replaces)} is not a ${kinds} Strike with a bonus and damage dice to base ${item.name} on` };
   }
-  actions.splice(swap, 1, strike);
-  // The old weapon's gear entry goes, the exact name first ('longsword' before 'silver longsword'), unless another Strike
-  // has the same weapon (a dagger's thrown Strike).
-  const norm = (n) => lower(n).trim().replace(/s$/, '');
-  if (actions.some((x, i) => i !== swap && norm(x?.attack?.weapon) === norm(ref.weapon))) return { doc: out, status: 'applied' };
-  const held = (sb.gear ?? []).map((g, i) => [g, i]).filter(([g]) => weaponGear(g) && wields(ref.weapon, gearRunes(g.name).base));
-  const [, drop] = held.find(([g]) => norm(gearRunes(g.name).base) === norm(ref.weapon)) ?? held[0] ?? [];
-  if (drop !== undefined) sb.gear.splice(drop, 1);
+  const runes = itemRunes(item);
+  const strikeFor = ({ mode, kind }) => {
+    const usable = usableOf(kind);
+    const weapons = usable.filter(({ attack: a }) => gearOf(a));
+    const pool = mode === swapped?.mode ? [actions[swap]] : weapons.length ? weapons : usable;
+    if (pool.length === 0) return { reason: `no printed ${kind} Strike to base ${item.name} on` };
+    // Highest bonus, then most dice, then highest flat, then the Strike itself, so the stat block's order never decides.
+    const rank = ({ attack: a }) => {
+      const [, count, , flat = 0] = a.damage[0].formula.match(DICE);
+      return [a.bonus.bonuses[0], Number(count), Number(flat)];
+    };
+    const better = (x, y) => { const [a, b] = [rank(x), rank(y)]; const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 ? a[i] > b[i] : JSON.stringify(x.attack) < JSON.stringify(y.attack); };
+    const ref = pool.reduce((a, b) => (better(b, a) ? b : a)).attack;
+    const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
+    const die = Number.isInteger(mode.damage?.[0]?.die_size) ? mode.damage[0].die_size : (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
+    if (!die) return { reason: `${item.name} has no damage dice` };
+    const traits = copy(item.stat_block.traits ?? []);
+    for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!hasTrait(traits, lower(t?.name))) traits.push(copy(t));
+    if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
+    const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
+    const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
+    const was = gearOf(ref) ?? { potency: 0, dice: 1 };
+    const attackAttr = (t) => {
+      const dex = Number.isInteger(sb.statistics?.dex) ? sb.statistics.dex : 0;
+      return kind === 'ranged' || (hasTrait(t, 'finesse') && dex > str) ? dex : str;
+    };
+    const first = ref.bonus.bonuses[0] - attackAttr(ref.traits) + attackAttr(traits) - was.potency + runes.potency;
+    const dice = Math.max(1, Number(count) - was.dice + runes.dice);
+    const step = hasTrait(traits, 'agile') ? 4 : 5;
+    const label = kind === 'melee' ? 'Melee' : 'Ranged';
+    return {
+      ref,
+      strike: {
+        attack: {
+          ...(ref.action_type ? { action_type: copy(ref.action_type) } : {}),
+          attack_type: kind,
+          bonus: { bonuses: [first, first - step, first - 2 * step], subtype: 'attack_bonus', type: 'stat_block_section' },
+          damage: [
+            { damage_type: mode.damage[0].damage_type, formula: `${dice}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' },
+            ...runeDamage(propertyRunes(item)).map((d) => ({ ...d, subtype: 'attack_damage', type: 'stat_block_section' })),
+          ],
+          name: label, subtype: 'attack', traits, type: 'stat_block_section', weapon: lower(item.name),
+        },
+        name: label, offensive_action_type: 'attack', subtype: 'offensive_action', type: 'stat_block_section',
+      },
+    };
+  };
+  const built = modes.map((m) => ({ ...m, ...strikeFor(m) }));
+  // A mode with no printed Strike of its kind to base it on is left out; the weapon fails only when no mode can be.
+  if (!built.some((b) => b.strike)) return { status: 'failed', reason: built[0].reason };
+  const swapping = built.find((b) => b.mode === swapped?.mode);
+  if (swapping) {
+    actions.splice(swap, 1, swapping.strike);
+    // The old weapon's gear entry goes, the exact name first ('longsword' before 'silver longsword'), unless another
+    // Strike has the same weapon (a dagger's thrown Strike).
+    const ref = swapping.ref;
+    const norm = (n) => lower(n).trim().replace(/s$/, '');
+    if (!actions.some((x, i) => i !== swap && norm(x?.attack?.weapon) === norm(ref.weapon))) {
+      const held = (sb.gear ?? []).map((g, i) => [g, i]).filter(([g]) => weaponGear(g) && wields(ref.weapon, gearRunes(g.name).base));
+      const [, drop] = held.find(([g]) => norm(gearRunes(g.name).base) === norm(ref.weapon)) ?? held[0] ?? [];
+      if (drop !== undefined) sb.gear.splice(drop, 1);
+    }
+  }
+  for (const b of built) {
+    if (b.strike && b !== swapping) actions.splice(actions.findLastIndex(({ attack: a }) => a?.attack_type === b.kind) + 1, 0, b.strike);
+  }
   return { doc: out, status: 'applied' };
 }
 
