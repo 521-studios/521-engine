@@ -312,6 +312,11 @@ test('two saves sharing a DC: the sentence is left alone whichever is changed fi
   assert.equal(ability(apply(bare, bonus(A, 2))).text, 'DC 43 Reflex.', 'a sibling with no DC does not block it');
   const odd = breather('Deals undefined damage.', [20], [null]);
   assert.equal(ability(apply(odd, set(`${BREATH}/damage/@base.spirit.0/formula`, { dice: 2 }))).text, 'Deals undefined damage.', 'no formula before or after: the prose is left');
+  // o3q0.1: only one side has a formula. follow() returns early on a type change (null -> string, string -> object), so
+  // these never reach its 'from === undefined || to === undefined' guard; they pin that the prose is left either way.
+  assert.equal(ability(apply(odd, set(`${BREATH}/damage/@base.spirit.0/formula`, '2d6'))).text, 'Deals undefined damage.', 'no formula before: the prose is left');
+  const plain = breather('Deals 2d6 damage.', [20], ['2d6']);
+  assert.equal(ability(apply(plain, set(`${BREATH}/damage/@base.spirit.0/formula`, { dice: 2 }))).text, 'Deals 2d6 damage.', 'no formula after: the prose is left');
   const apart = breather('DC 41 Reflex, DC 45 Will.', [41, 45]);
   assert.equal(ability(apply(apart, set(A, 43))).text, 'DC 43 Reflex, DC 45 Will.', 'saves with their own DCs still follow');
 });
