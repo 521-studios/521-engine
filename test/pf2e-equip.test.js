@@ -78,6 +78,28 @@ test('equip a melee weapon: a new Strike based on the best printed weapon Strike
   assert.deepEqual(out.stat_block.gear.at(-1), link('longsword', 31, 'Weapons'));
 });
 
+test('a template\'s damage entries on the base Strike carry to the new one, after its rune damage; printed riders do not', () => {
+  const elite = warrior();
+  const club = elite.stat_block.offense.offensive_actions[0].attack;
+  club.bonus.bonuses = [12, 7, 2];
+  club.damage.push({ formula: '+2', notes: 'Elite', subtype: 'attack_damage', type: 'stat_block_section' }, { effect: 'Grab' }, { formula: '1d6', damage_type: 'fire' });
+  const flaming = { ...LONGSWORD, stat_block: { ...LONGSWORD.stat_block, runes: [{ name: 'Flaming', form: 'property' }] } };
+  const sword = apply(elite, step('equip', { item: flaming })).stat_block.offense.offensive_actions.at(-2).attack;
+  assert.deepEqual([sword.weapon, sword.bonus.bonuses], ['longsword', [12, 7, 2]]);
+  assert.deepEqual(sword.damage.map(({ formula, damage_type, notes }) => [formula, damage_type, notes]),
+    [['1d8+6', 'slashing', undefined], ['1d6', 'fire', undefined], ['+2', undefined, 'Elite']]);
+  const weak = warrior();
+  weak.stat_block.offense.offensive_actions[0].attack.damage.push({ formula: '-2', notes: 'Weak' }, { formula: '+1', notes: 'Vampire' },
+    { formula: '−1', notes: 'minus sign' }, { formula: '–1', notes: 'en dash' });
+  const formulas = apply(weak, step('equip', { item: LONGSWORD })).stat_block.offense.offensive_actions[2].attack.damage.map((d) => d.formula);
+  assert.deepEqual(formulas, ['1d8+6', '-2', '+1', '−1', '–1'], 'Weak, any other template, and a typeset minus');
+  // A combination weapon: each mode inherits from the Strike of its own kind.
+  const both = warrior();
+  both.stat_block.offense.offensive_actions.forEach(({ attack: a }) => a.damage.push({ formula: '+2', notes: 'Elite' }));
+  const musket = apply(both, step('equip', { item: AXE_MUSKET })).stat_block.offense.offensive_actions.filter((a) => a.attack.weapon === 'axe musket');
+  assert.deepEqual(musket.map((a) => a.attack.damage.map((d) => d.formula)), [['1d8+6', '+2'], ['1d6', '+2']]);
+});
+
 test('the reference is the best printed Strike: a gear weapon\'s first, then bonus, dice and flat, whatever the order', () => {
   const doc = warrior();
   const acts = doc.stat_block.offense.offensive_actions;

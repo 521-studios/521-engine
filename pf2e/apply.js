@@ -242,6 +242,10 @@ function wear(out, item, runes, sign, source) {
   return { doc, status: 'applied' };
 }
 
+// A template's damage on a Strike: a bare signed number with no damage type ('+2' notes 'Elite'). No printed Strike
+// has one (pfsrd2-data, 13,778 damage entries), so the shape alone marks it.
+const templateDamage = (d) => isObject(d) && !d.damage_type && /^[+\-−–]\d+$/.test(d.formula ?? '');
+
 // A runed weapon's gear entry links its runes too ('striking', then 'warhammer'), so any Weapons link counts.
 const weaponGear = (g) => !g.links?.length || g.links.some((l) => l?.['game-obj'] === 'Weapons');
 
@@ -306,6 +310,8 @@ function equipWeapon(out, item, replaces) {
           damage: [
             { damage_type: mode.damage[0].damage_type, formula: `${dice}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' },
             ...runeDamage(propertyRunes(item), out.edition).map((d) => ({ ...d, subtype: 'attack_damage', type: 'stat_block_section' })),
+            // Templates applied before the equip (Elite's +2): the new Strike inherits them from its base, as it does the attack bonus.
+            ...ref.damage.slice(1).filter(templateDamage).map(copy),
           ],
           name: label, subtype: 'attack', traits, type: 'stat_block_section', weapon: lower(item.name),
         },
