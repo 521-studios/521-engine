@@ -196,7 +196,7 @@ function wear(out, item, runes, sign, source) {
 // A runed weapon's gear entry links its runes too ('striking', then 'warhammer'), so any Weapons link counts.
 const weaponGear = (g) => !g.links?.length || g.links.some((l) => l?.['game-obj'] === 'Weapons');
 
-// A new Strike, based on the creature's best printed Strike of the same kind (a weapon's if it has one):
+// A new Strike, based on the Strike it replaces, else the creature's best printed Strike of the same kind (a weapon's if it has one):
 // the die, damage type and traits are the item's, and its attack attribute, Strength damage and runes are re-based.
 function equipWeapon(out, item, replaces) {
   const sb = out.stat_block;
@@ -254,9 +254,13 @@ function equipWeapon(out, item, replaces) {
     return { doc: out, status: 'applied' };
   }
   actions.splice(swap, 1, strike);
-  // The old weapon leaves the gear too, once no Strike wields it.
-  const wielded = (g) => actions.some(({ attack: a }) => a && wields(a.weapon, gearRunes(g.name).base));
-  if (sb.gear) sb.gear = sb.gear.filter((g) => !weaponGear(g) || !wields(ref.weapon, gearRunes(g.name).base) || wielded(g));
+  // The old weapon's gear entry goes, the exact name first ('longsword' before 'silver longsword'), unless another Strike
+  // has the same weapon (a dagger's thrown Strike).
+  const norm = (n) => lower(n).trim().replace(/s$/, '');
+  if (actions.some((x, i) => i !== swap && norm(x?.attack?.weapon) === norm(ref.weapon))) return { doc: out, status: 'applied' };
+  const held = (sb.gear ?? []).map((g, i) => [g, i]).filter(([g]) => weaponGear(g) && wields(ref.weapon, gearRunes(g.name).base));
+  const [, drop] = held.find(([g]) => norm(gearRunes(g.name).base) === norm(ref.weapon)) ?? held[0] ?? [];
+  if (drop !== undefined) sb.gear.splice(drop, 1);
   return { doc: out, status: 'applied' };
 }
 
