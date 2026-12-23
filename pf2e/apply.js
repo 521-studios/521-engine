@@ -416,13 +416,14 @@ const swapAt = (s, hits, to) => hits.reduceRight((acc, h) => acc.slice(0, h.star
 
 // Where an ability's sentence states one of its saves' DC ('DC 41') or damage entries' formula ('13d10'), for the Lab
 // to make clickable. null unless that is said exactly once in text and effect together, and no other entry of the
-// same list shares it.
+// same list shares it. A save's DC skips an 'Escape DC n' (Engulf: 'DC 33, … Escape DC 33').
 export function proseSpan(ability, entry) {
   const needle = needleOf(entry);
   const list = Number.isFinite(entry?.dc) ? ability?.saving_throw : ability?.damage;
   if (!isObject(ability) || needle === undefined || !Array.isArray(list)) return null;
   if (list.filter((e) => needleOf(e) === needle).length > 1) return null;
-  const hits = hitsIn(ability, needle, SENTENCE);
+  const hits = hitsIn(ability, needle, SENTENCE)
+    .filter((h) => !/Escape $/i.test(valueAt(ability, h.field).slice(0, h.start)));
   return hits.length === 1 ? hits[0] : null;
 }
 

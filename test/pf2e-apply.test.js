@@ -267,6 +267,8 @@ test('proseSpan finds the one place an ability states a save\'s DC or a damage f
   assert.deepEqual(proseSpan(eff, eff.saving_throw[0]), { field: 'effect', start: 13, end: 18 });
   const said2 = ability(breather('DC 41 now, DC 41 later.'));
   assert.equal(proseSpan(said2, said2.saving_throw[0]), null, 'said twice');
+  const engulf = ability(breather('DC 33, 2d10 bludgeoning, Escape DC 33, Rupture 25', [33]));
+  assert.deepEqual(proseSpan(engulf, engulf.saving_throw[0]), { field: 'text', start: 0, end: 5 }, 'an Escape DC is not the save');
   const shared = ability(breather('DC 30 only once.', [30, 30]));
   assert.equal(proseSpan(shared, shared.saving_throw[0]), null, 'another save shares it');
   const none = ability(breather('No numbers. DC 410.'));
