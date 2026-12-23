@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DAG, diff } from '../src/index.js';
+
+const host = () => ({ attack: { damage: [{ formula: '2d8+4', damage_type: 'piercing' }, { effect: 'Grab' }] } });
+const jaws = () => ({ pointer: '/attack/damage', components: [{ count: 2, die: 8, flat: 4, type: 'piercing' }, { passthrough: true }] });
+const fire = { source: 'fire-aura', target: 'jaws.damage', op: 'append', value: { count: 1, die: 6, type: 'fire' } };
+
+test('append adds a component whose count, die and flat are number nodes; flat defaults to 0', () => {
+  const dag = new DAG();
+  dag.addDamage('jaws.damage', jaws());
+  dag.addModifier(fire);
+  const e = dag.explain('jaws.damage');
+  assert.equal(e.formula, '2d8+4 piercing plus 1d6 fire');
+  const c = e.components[2];
+  assert.deepEqual([c.type, c.formula, c.source], ['fire', '1d6', 'fire-aura']);
+  assert.deepEqual(c.flat, dag.explain('jaws.damage.2.flat'));
+  assert.deepEqual(['count', 'die', 'flat'].map((k) => dag.resolve(`jaws.damage.2.${k}`)), [1, 6, 0]);
+  assert.equal(e.components[0].source, undefined, 'a host component has no source');
+  assert.equal(dag.resolveAll()['jaws.damage.2.die'], 6);
+});
+
+test('later effects target an appended component by name or by where', () => {
+  const dag = new DAG();
+  dag.addDamage('jaws.damage', jaws());
+  dag.addModifier(fire);
+  dag.addModifier({ source: 'elite', target: 'jaws.damage.2.flat', value: 2 });
+  dag.addModifier({ source: 'cold', target: 'jaws.damage.*.count', where: { type: 'fire' }, value: -1, bonus_type: 'status' });
+  assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing plus 2 fire');
+  assert.equal(dag.resolve('jaws.damage.0.count'), 2, 'where kept the piercing count out');
+});
+
+test('applyTo() puts appended components on the end of the host list; diff() reports an add', () => {
+  const dag = new DAG();
+  dag.addDamage('jaws.damage', jaws());
+  dag.addModifier({ ...fire, value: { count: 1, die: 6, flat: 1, type: 'fire', persistent: true } });
+  const doc = host();
+  const out = dag.applyTo(doc);
+  assert.deepEqual(out.attack.damage, [...doc.attack.damage, { formula: '1d6+1', damage_type: 'fire', persistent: true }]);
+  assert.equal(doc.attack.damage.length, 2, 'the input is not changed');
+  assert.deepEqual(diff(doc, out), [{ op: 'add', path: '/attack/damage/2', value: { formula: '1d6+1', damage_type: 'fire', persistent: true } }]);
+  assert.throws(() => dag.applyTo({ attack: { damage: { 0: { formula: '2d8+4' }, 1: {} } } }), /damage jaws.damage pointer \/attack\/damage is not a list/);
+});
+
+test('appended components follow the order the effects were added', () => {
+  const build = (order) => {
+    const dag = new DAG();
+    dag.addDamage('jaws.damage', jaws());
+    const effects = { cold: { ...fire, source: 'cold', value: { count: 1, die: 4, type: 'cold' } }, fire };
+    order.forEach((k) => dag.addModifier(effects[k]));
+    return dag.explain('jaws.damage').formula;
+  };
+  assert.equal(build(['cold', 'fire']), '2d8+4 piercing plus 1d4 cold plus 1d6 fire');
+  assert.equal(build(['fire', 'cold']), '2d8+4 piercing plus 1d6 fire plus 1d4 cold');
+});
+
+test('a wildcard append reaches every matching damage node, including one added later', () => {
+  const dag = new DAG();
+  dag.addDamage('attacks.jaws.damage', jaws());
+  dag.addModifier({ ...fire, target: 'attacks.*.damage' });
+  dag.addDamage('attacks.claw.damage', { pointer: '/claw', components: [{ count: 1, die: 4, flat: 0, type: 'slashing' }] });
+  assert.equal(dag.explain('attacks.jaws.damage').formula, '2d8+4 piercing plus 1d6 fire');
+  assert.equal(dag.explain('attacks.claw.damage').formula, '1d4 slashing plus 1d6 fire');
+  assert.equal(dag.resolve('attacks.claw.damage.1.die'), 6);
+});
+
+test('removing the source removes its component; removing the damage removes appended numbers too', () => {
+  const dag = new DAG();
+  dag.addDamage('jaws.damage', jaws());
+  dag.addModifier(fire);
+  assert.throws(() => dag.removeNode('jaws.damage.2.flat'), /node jaws.damage.2.flat belongs to damage jaws.damage; remove the damage/);
+  dag.removeModifiersBySource('fire-aura');
+  assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing');
+  assert.equal(dag.hasNode('jaws.damage.2.count'), false);
+  dag.addModifier(fire);
+  dag.removeNode('jaws.damage');
+  assert.equal(dag.hasNode('jaws.damage.2.count'), false);
+});
+
+test('append refuses a value that is not one component, and from, compute, bonus_type or where', () => {
+  const dag = new DAG();
+  const bad = (value, extra = {}) => () => dag.addModifier({ ...fire, value, ...extra });
+  const msg = /modifier fire-aura on jaws.damage: append needs a value \{ count, die, flat\?, type, \.\.\.data \}/;
+  assert.throws(bad(3), msg);
+  assert.throws(bad({ count: 1, die: 6 }), msg);
+  assert.throws(bad({ count: 1, die: 'd6', type: 'fire' }), msg);
+  assert.throws(bad({ count: 1, die: 6, flat: NaN, type: 'fire' }), msg);
+  assert.throws(bad({ passthrough: true, count: 1, die: 6, type: 'fire' }), msg);
+  for (const extra of [{ bonus_type: 'status' }, { where: { type: 'fire' } }]) {
+    assert.throws(bad(fire.value, extra), /modifier fire-aura on jaws.damage: append takes only a value/);
+  }
+  assert.throws(() => dag.addModifier({ ...fire, value: undefined, from: 'x' }), /append needs a value/);
+});
+
+test('load() takes append effects and stays all or nothing', () => {
+  const dag = new DAG();
+  dag.load({ id: 'beast', damage: { 'jaws.damage': jaws() } });
+  dag.load({ id: 'fire-aura', effects: [{ target: 'jaws.damage', op: 'append', value: { count: 1, die: 6, type: 'fire' } }] });
+  assert.equal(dag.explain('jaws.damage').components[2].source, 'fire-aura');
+  assert.throws(() => dag.load({ id: 'frost', effects: [{ target: 'jaws.damage', op: 'append', value: { count: 1, die: 4, type: 'cold' } }, { target: 'x', op: 'prefix', value: 'Icy ' }] }), /frost: op prefix is not supported yet/);
+  assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing plus 1d6 fire', 'a refused load appends nothing');
+  assert.equal(dag.hasNode('jaws.damage.3.count'), false);
+});

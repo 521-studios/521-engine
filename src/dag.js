@@ -27,6 +27,7 @@ export class DAG {
   #modifiers = [];
   #rules = new Map();
   #damage = new Map();
+  #appends = [];
 
   // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
   addNode(name, { base = 0, pointer, data } = {}) {
@@ -55,10 +56,32 @@ export class DAG {
         });
         return copy(data);
       });
-      this.#damage.set(name, { pointer, components: parts, nodes });
+      this.#damage.set(name, { pointer, components: parts, nodes, appended: [], appendedNodes: [] });
     } catch (err) {
       this.#nodes = saved;
       throw err;
+    }
+    this.#syncAppends();
+  }
+
+  // Rebuilds every damage node's appended components from the append effects, after the
+  // host components, in the order the effects were added (doc 02: list ops apply in order).
+  // ponytail: rebuilds all damage on every change; index the appends by target if this shows in a profile
+  #syncAppends() {
+    for (const [name, rec] of this.#damage) {
+      rec.appendedNodes.forEach((n) => this.#nodes.delete(n));
+      const list = this.#appends.filter((a) => matches(a.target, name));
+      const appendedNodes = [];
+      const appended = list.map(({ source, value }, j) => {
+        const { count, die, flat = 0, ...data } = value;
+        Object.entries({ count, die, flat }).forEach(([k, base]) => {
+          const n = `${name}.${rec.components.length + j}.${k}`;
+          this.addNode(n, { base, data });
+          appendedNodes.push(n);
+        });
+        return { source, data: copy(data) };
+      });
+      this.#damage.set(name, { ...rec, appended, appendedNodes });
     }
   }
 
@@ -74,9 +97,9 @@ export class DAG {
     const damage = this.#damage.get(name);
     if (damage) {
       this.#damage.delete(name);
-      return damage.nodes.forEach((n) => this.removeNode(n));
+      return [...damage.nodes, ...damage.appendedNodes].forEach((n) => this.removeNode(n));
     }
-    for (const [d, { nodes }] of this.#damage) if (nodes.includes(name)) throw new Error(`node ${name} belongs to damage ${d}; remove the damage`);
+    for (const [d, { nodes, appendedNodes }] of this.#damage) if (nodes.includes(name) || appendedNodes.includes(name)) throw new Error(`node ${name} belongs to damage ${d}; remove the damage`);
     this.#nodes.delete(name);
     this.#modifiers = this.#modifiers.filter((m) => m.target !== name);
   }
@@ -88,7 +111,8 @@ export class DAG {
   addModifier({ source, target, op = 'add', value, from, compute, module, bonus_type, where }) {
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
-    if (op !== 'add' && op !== 'set') throw new Error(`modifier ${source} on ${target}: op ${op} is not supported`);
+    if (!['add', 'set', 'append'].includes(op)) throw new Error(`modifier ${source} on ${target}: op ${op} is not supported`);
+    if (op === 'append') return this.#addAppend({ source, target, value, from, compute, bonus_type, where });
     const kinds = [Number.isFinite(value), typeof from === 'string', typeof compute === 'function'];
     const given = [value, from, compute].filter((v) => v !== undefined).length;
     if (given !== 1 || !kinds.some(Boolean)) {
@@ -100,8 +124,20 @@ export class DAG {
     this.#modifiers.push({ source, target, op, value, from, compute, module, bonus_type, where: copy(where) });
   }
 
+  // An appended damage component: value is { count, die, flat?, type, ...data }, like a host component.
+  #addAppend({ source, target, value, from, compute, bonus_type, where }) {
+    const ok = isObject(value) && !value.passthrough && typeof value.type === 'string'
+      && Number.isFinite(value.count) && Number.isFinite(value.die) && (value.flat === undefined || Number.isFinite(value.flat));
+    if (!ok) throw new Error(`modifier ${source} on ${target}: append needs a value { count, die, flat?, type, ...data }`);
+    if ([from, compute, bonus_type, where].some((v) => v !== undefined)) throw new Error(`modifier ${source} on ${target}: append takes only a value`);
+    this.#appends.push({ source, target, value: copy(value) });
+    this.#syncAppends();
+  }
+
   removeModifiersBySource(source) {
     this.#modifiers = this.#modifiers.filter((m) => m.source !== source);
+    this.#appends = this.#appends.filter((a) => a.source !== source);
+    this.#syncAppends();
   }
 
   // strategy: 'highest' | 'sum' | { bonus: 'highest'|'sum', penalty: 'lowest'|'sum' }
@@ -124,33 +160,44 @@ export class DAG {
 
   applyTo(doc) {
     const out = JSON.parse(JSON.stringify(doc));
-    const write = (pointer, value) => {
+    // The parent object of pointer's target and the target's key.
+    const at = (pointer) => {
       const keys = pointer.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
       let parent = out;
       keys.forEach((k, i) => {
         if (parent === null || typeof parent !== 'object' || !Object.hasOwn(parent, k)) throw new Error(`pointer not found: ${pointer}`);
         if (i < keys.length - 1) parent = parent[k];
-        else parent[k] = value;
       });
+      return [parent, keys.at(-1)];
+    };
+    const write = (pointer, value) => {
+      const [parent, key] = at(pointer);
+      parent[key] = value;
     };
     const memo = new Map();
     for (const [name, { pointer }] of this.#nodes) if (pointer !== undefined) write(pointer, this.#explain(name, memo, []).resolved);
     for (const name of this.#damage.keys()) {
       const { pointer, components } = this.#explainDamage(name, memo);
-      components.forEach((c, i) => c.passthrough || write(`${pointer}/${i}/formula`, c.formula));
+      const hosted = this.#damage.get(name).components.length;
+      components.slice(0, hosted).forEach((c, i) => c.passthrough || write(`${pointer}/${i}/formula`, c.formula));
+      const added = components.slice(hosted);
+      if (added.length === 0) continue;
+      const [parent, key] = at(pointer);
+      if (!Array.isArray(parent[key])) throw new Error(`damage ${name} pointer ${pointer} is not a list`);
+      for (const { formula, type, source, count, die, flat, ...rest } of added) parent[key].push({ formula, damage_type: type, ...rest });
     }
     return out;
   }
 
-  // A game object: its stacking rules, nodes, damage nodes and effects (ops add and set).
+  // A game object: its stacking rules, nodes, damage nodes and effects (ops add, set and append).
   // Effects take the object's id as source; a compute names a module in the registry.
   // All or nothing: if any part throws, the DAG is left as it was.
   load(obj, registry) {
-    const saved = [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules), new Map(this.#damage)];
+    const saved = [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules), new Map(this.#damage), [...this.#appends]];
     try {
       this.#load(obj, registry);
     } catch (err) {
-      [this.#nodes, this.#modifiers, this.#rules, this.#damage] = saved;
+      [this.#nodes, this.#modifiers, this.#rules, this.#damage, this.#appends] = saved;
       throw err;
     }
   }
@@ -170,7 +217,7 @@ export class DAG {
     }
     for (const [name, damage] of Object.entries(obj.damage ?? {})) this.addDamage(name, damage);
     for (const e of obj.effects ?? []) {
-      if (!['add', 'set'].includes(e.op ?? 'add')) throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
+      if (!['add', 'set', 'append'].includes(e.op ?? 'add')) throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
       if (e.condition !== undefined) throw new Error(`${obj.id}: conditions are not supported yet`);
       const m = { source: obj.id, target: e.target, op: e.op, value: e.value, from: e.from, bonus_type: e.bonus_type, where: e.where };
       if (e.compute !== undefined) {
@@ -186,12 +233,13 @@ export class DAG {
   }
 
   #explainDamage(name, memo) {
-    const { pointer, components } = this.#damage.get(name);
-    const parts = components.map((c, i) => {
-      if (c.passthrough) return { passthrough: true };
+    const { pointer, components, appended } = this.#damage.get(name);
+    const part = (c, i) => {
       const [count, die, flat] = ['count', 'die', 'flat'].map((k) => this.#explain(`${name}.${i}.${k}`, memo, []));
       return { ...copy(c), formula: render(count.resolved, die.resolved, flat.resolved), count, die, flat };
-    });
+    };
+    const parts = components.map((c, i) => (c.passthrough ? { passthrough: true } : part(c, i)))
+      .concat(appended.map(({ source, data }, j) => ({ ...part(data, components.length + j), source })));
     const formula = parts.filter((p) => !p.passthrough).map((p) => `${p.formula} ${p.type}`).join(' plus ');
     return { node: name, pointer, formula, components: parts };
   }

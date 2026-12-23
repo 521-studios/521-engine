@@ -131,15 +131,15 @@ test('a later set wins even when it is lower; set reads from nodes too', () => {
   assert.throws(() => dag.addModifier({ source: 'c', target: 'die', op: 'double', value: 2 }), /modifier c on die: op double is not supported/);
 });
 
-test('load() takes damage nodes and set effects; other ops are still refused', () => {
+test('load() takes damage nodes and set effects; unknown ops are refused', () => {
   const dag = new DAG();
   dag.load({ id: 'beast', damage: { 'jaws.damage': jaws() } });
   dag.load({ id: 'striking', effects: [{ target: 'jaws.damage.0.count', op: 'set', value: 3 }] });
   assert.equal(dag.explain('jaws.damage').components[0].formula, '3d8+4');
-  assert.throws(() => dag.load({ id: 'x', effects: [{ target: 'jaws.damage', op: 'append', value: {} }] }), /x: op append is not supported yet/);
+  assert.throws(() => dag.load({ id: 'x', effects: [{ target: 'jaws.damage', op: 'prefix', value: 'Big ' }] }), /x: op prefix is not supported yet/);
   assert.throws(() => dag.load({ id: 'beast2', damage: { 'jaws.damage': jaws() } }), /damage jaws.damage already exists/);
   assert.throws(() => dag.load({ id: 'y', nodes: { z: {} }, damage: { 'bad': { pointer: 'bad', components: [] } } }), /pointer must start/);
   assert.equal(dag.hasNode('z'), false, 'load stays all or nothing');
-  assert.throws(() => dag.load({ id: 'w', damage: { 'claw.damage': { ...jaws(), pointer: '/claw' } }, effects: [{ target: 'x', op: 'append' }] }), /op append/);
+  assert.throws(() => dag.load({ id: 'w', damage: { 'claw.damage': { ...jaws(), pointer: '/claw' } }, effects: [{ target: 'x', op: 'prefix' }] }), /op prefix/);
   assert.throws(() => dag.explain('claw.damage'), /unknown node: claw\.damage$/, 'a refused load leaves no damage node');
 });
