@@ -315,3 +315,62 @@ test('two saves sharing a DC: the sentence is left alone whichever is changed fi
   const apart = breather('DC 41 Reflex, DC 45 Will.', [41, 45]);
   assert.equal(ability(apply(apart, set(A, 43))).text, 'DC 43 Reflex, DC 45 Will.', 'saves with their own DCs still follow');
 });
+
+const level = (by, mode) => step('level', { by, mode });
+
+test('level keep changes only the level, at any level', () => {
+  const doc = base();
+  assert.deepEqual(changed(doc, apply(doc, level(2, 'keep'))), [['replace', '/stat_block/creature_type/level', 3]]);
+  assert.equal(apply(doc, level(40, 'keep')).stat_block.creature_type.level, 41, 'a typed level is never refused');
+  assert.deepEqual(doc, base(), 'the input is unchanged');
+});
+
+test('level move moves each number by its nearest GM Core column, once', () => {
+  const doc = base();
+  const out = apply(doc, level(2, 'move'));
+  assert.deepEqual(changed(doc, out).sort(), [
+    ['replace', '/stat_block/creature_type/level', 3],
+    ['replace', '/stat_block/defense/ac/value', 18], // moderate 15 -> 18
+    ['replace', '/stat_block/defense/hitpoints/0/hp', 55], // high 25 -> 56
+    ['replace', '/stat_block/defense/saves/fort/value', 8], // moderate 7 -> 9
+    ['replace', '/stat_block/defense/saves/ref/value', 11], // high 10 -> 12
+    ['replace', '/stat_block/defense/saves/will/value', 7], // low 4 -> 6
+    ['replace', '/stat_block/offense/offensive_actions/0/attack/bonus/bonuses/0', 12], // high 9 -> 12; later attacks move with it
+    ['replace', '/stat_block/offense/offensive_actions/0/attack/bonus/bonuses/1', 7],
+    ['replace', '/stat_block/offense/offensive_actions/0/attack/bonus/bonuses/2', 2],
+    ['replace', '/stat_block/offense/offensive_actions/0/attack/damage/0/formula', '1d6+8'], // average 5.5 ties high and moderate: high, 6 -> 12
+    ['replace', '/stat_block/statistics/skills/0/value', 9], // moderate 6 -> 9
+    ['replace', '/stat_block/statistics/skills/1/value', 13], // extreme 10 -> 13
+  ].sort());
+  assert.equal(out.stat_block.statistics.str, 2, 'attributes stay');
+  assert.deepEqual(changed(out, apply(out, level(-2, 'move'))).length, 12, 'moving back changes the same numbers');
+});
+
+test('level move reads the column from a GM edit, keeps the edit, and prose follows', () => {
+  const edited = apply(base(), step('set', { target: '/stat_block/defense/ac/value', value: 19 })); // extreme at level 1
+  assert.equal(apply(edited, level(2, 'move')).stat_block.defense.ac.value, 22, 'extreme 19 -> 22, from the edited number');
+  const doc = breather('Deals 13d10 (DC 41 basic Will save).', [41]);
+  doc.stat_block.offense.offensive_actions.push({ name: 'Arcane Innate Spells', spells: { saving_throw: { dc: 17, subtype: 'save_dc', text: 'DC 17' }, spell_attack: 9 } });
+  const out = apply(doc, level(2, 'move'));
+  const breath = ability(out);
+  assert.equal(breath.saving_throw[0].dc, 44, 'an ability DC moves on the spell DC table: extreme 20 -> 23');
+  assert.equal(breath.saving_throw[0].text, 'DC 44 basic Will save');
+  assert.equal(breath.text, 'Deals 13d10 (DC 44 basic Will save).', 'ability damage does not move; its DC does');
+  assert.deepEqual(out.stat_block.offense.offensive_actions[2].spells, { saving_throw: { dc: 20, subtype: 'save_dc', text: 'DC 20' }, spell_attack: 12 });
+  assert.deepEqual(out.stat_block.offense.speed, doc.stat_block.offense.speed, 'speeds stay');
+});
+
+test('level step failures', () => {
+  const doc = base();
+  const reason = (s, d = doc) => { const r = applyStep(d, s); assert.equal(r.status, 'failed'); assert.equal(r.doc, undefined); return r.reason; };
+  for (const by of [0, 1.5, '2', undefined]) assert.match(reason(level(by, 'keep')), /whole number other than 0/);
+  assert.match(reason(level(1, 'up')), /keep or move/);
+  assert.match(reason(step('level', null)), /whole number/);
+  assert.match(reason(level(24, 'move')), /level 25 can't move/);
+  assert.match(reason(level(-3, 'move')), /level -2 can't move/);
+  const high = apply(doc, level(30, 'keep'));
+  assert.match(reason(level(-1, 'move'), high), /level 31 can't move/);
+  const none = base();
+  delete none.stat_block.creature_type.level;
+  assert.match(reason(level(1, 'keep'), none), /no level/);
+});

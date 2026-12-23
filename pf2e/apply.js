@@ -5,6 +5,8 @@ import { DAG, Registry } from '../src/index.js';
 import { PF2E_STACKING } from './rules.js';
 import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
+import { TABLES } from './tables.js';
+import { averageDamage, rate } from './level.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -293,7 +295,7 @@ function follow(doc, pointer, was) {
   const reword = (obj, hits, to) => { for (const f of ['text', 'effect', 'name']) { const h = hits.filter((x) => x.field === f); if (h.length) obj[f] = swapAt(obj[f], h, to); } };
   const own = (f, from) => wholeAt(entry[f], from).map((start) => ({ field: f, start, end: start + from.length }));
   if (field === 'value' && entry.subtype === 'speed') reword(entry, own('name', `${was} feet`), `${now} feet`);
-  if (field === 'dc' && list === 'saving_throw') reword(entry, own('text', `DC ${was}`), `DC ${now}`);
+  if (field === 'dc' && (list === 'saving_throw' || keys.at(-2) === 'saving_throw')) reword(entry, own('text', `DC ${was}`), `DC ${now}`);
   if (!isObject(ability) || ability.subtype !== 'ability' || !Array.isArray(ability[list])) return;
   const [from, to] = [needleOf({ [field]: was }), needleOf({ [field]: now })];
   if (from === undefined || to === undefined) return;
@@ -312,11 +314,73 @@ function addFlat(formula, amount) {
   return m[1] ? `${m[1]}${flat ? (flat > 0 ? '+' : '') + flat : ''}` : String(flat);
 }
 
+// The numbers a level step moves, each as [pointer, table, value the column is read from].
+function levelNumbers(sb) {
+  const out = [];
+  const add = (pointer, table, value, by = value) => { if (Number.isFinite(value)) out.push([pointer, table, by]); };
+  const d = sb.defense ?? {};
+  add('/stat_block/defense/ac/value', 'ac', d.ac?.value);
+  for (const k of ['fort', 'ref', 'will']) add(`/stat_block/defense/saves/${k}/value`, 'save', d.saves?.[k]?.value);
+  add('/stat_block/defense/hitpoints/0/hp', 'hp', d.hitpoints?.[0]?.hp);
+  add('/stat_block/senses/perception/value', 'perception', sb.senses?.perception?.value);
+  (sb.statistics?.skills ?? []).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
+  const abilityDcs = (ability, at) => (Array.isArray(ability?.saving_throw) ? ability.saving_throw : [])
+    .forEach((st, j) => add(`${at}/saving_throw/${j}/dc`, 'spell_dc', st?.dc));
+  for (const k of ['automatic_abilities', 'reactive_abilities']) (d[k] ?? []).forEach((a, i) => abilityDcs(a, `/stat_block/defense/${k}/${i}`));
+  (sb.interaction_abilities ?? []).forEach((a, i) => abilityDcs(a, `/stat_block/interaction_abilities/${i}`));
+  (sb.offense?.offensive_actions ?? []).forEach((action, i) => {
+    const at = `/stat_block/offense/offensive_actions/${i}`;
+    abilityDcs(action?.ability, `${at}/ability`);
+    add(`${at}/spells/saving_throw/dc`, 'spell_dc', action?.spells?.saving_throw?.dc);
+    add(`${at}/spells/spell_attack`, 'spell_attack', action?.spells?.spell_attack);
+    const strike = action?.attack;
+    const bonuses = strike?.bonus?.bonuses ?? [];
+    // Later attacks move with the first, so the multiple attack penalty stays as printed.
+    bonuses.forEach((b, j) => add(`${at}/attack/bonus/bonuses/${j}`, 'strike_attack', b, bonuses[0]));
+    const damage = Array.isArray(strike?.damage) ? strike.damage : [];
+    const main = damage.findIndex((c) => typeof c?.formula === 'string');
+    const average = damage.filter((c) => typeof c?.formula === 'string' && !c.persistent).reduce((t, c) => t + averageDamage(c.formula), 0);
+    if (main >= 0) add(`${at}/attack/damage/${main}/formula`, 'strike_damage', average);
+  });
+  return out;
+}
+
+// level: keep changes only the level; move also moves each number by its nearest GM Core column's difference between
+// the two levels, read from the number as it stands (docs/design/07-pf2e-integration.md).
+function levelStep(doc, { by, mode }) {
+  const fail = (reason) => ({ status: 'failed', reason });
+  if (!Number.isSafeInteger(by) || by === 0) return fail(`level by must be a whole number other than 0, got ${by}`);
+  if (mode !== 'keep' && mode !== 'move') return fail(`level mode must be keep or move, got ${mode}`);
+  const out = copy(doc);
+  const type = out.stat_block?.creature_type;
+  if (!Number.isSafeInteger(type?.level)) return fail('the creature has no level to change');
+  const [from, to] = [type.level, type.level + by];
+  type.level = to;
+  if (mode === 'keep') return { doc: out, status: 'applied' };
+  for (const l of [from, to]) if (l < -1 || l > 24) return fail(`the GM Core tables run from level -1 to 24, so level ${l} can't move its numbers; keep them instead`);
+  for (const [pointer, table, value] of levelNumbers(out.stat_block)) {
+    const t = TABLES[table];
+    const col = t.columns.indexOf(rate(table, from, value));
+    const delta = Math.round(t.rows[to + 1][col] - t.rows[from + 1][col]);
+    const keys = pointer.split('/').slice(1);
+    const parent = keys.slice(0, -1).reduce((v, k) => v[k], out);
+    const key = keys.at(-1);
+    const was = parent[key];
+    // ponytail: a formula addFlat can't read ('2d6 plus 1d4') keeps its number; say so if the Lab needs to show it.
+    const now = typeof was === 'string' ? addFlat(was, delta) : was + delta;
+    if (now === undefined || delta === 0) continue;
+    parent[key] = now;
+    follow(out, pointer, was);
+  }
+  return { doc: out, status: 'applied' };
+}
+
 export function applyStep(doc, step) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(step)) return fail('a step must be an object');
   if (step.v !== 1) return fail(`step version ${step.v} is not supported`);
   if (step.kind === 'equip' || step.kind === 'unequip') return gearStep(doc, step, `lab:${step.id}`);
+  if (step.kind === 'level') return levelStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind !== 'bonus' && step.kind !== 'set') return fail(`unknown step kind ${step.kind}`);
   const params = step.params ?? {};
   const out = copy(doc);
