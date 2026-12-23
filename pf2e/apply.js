@@ -254,12 +254,12 @@ function gearStep(doc, step, source) {
   return { doc: out, status: 'applied' };
 }
 
-// Where needle stands as a whole in s: '2d6' is not in '12d6' or '2d6+1', nor 'DC 41' in 'DC 410'.
+// Where needle stands as a whole in s: '2d6' is not in '12d6', '2d6+1' or '2d6-1', nor 'DC 41' in 'DC 410'.
 function wholeAt(s, needle) {
   const at = [];
   if (typeof s !== 'string' || needle === '') return at;
   for (let i = s.indexOf(needle); i >= 0; i = s.indexOf(needle, i + 1)) {
-    if (!/[A-Za-z0-9]/.test(s[i - 1] ?? '') && !/[A-Za-z0-9+]/.test(s[i + needle.length] ?? '')) at.push(i);
+    if (!/[A-Za-z0-9]/.test(s[i - 1] ?? '') && !/[A-Za-z0-9+-]/.test(s[i + needle.length] ?? '')) at.push(i);
   }
   return at;
 }
@@ -281,8 +281,9 @@ export function proseSpan(ability, entry) {
 }
 
 // Printed text that repeats a changed number follows it: a speed's name, a save's text, and its ability's sentence
-// unless another entry still has the old number. A DC said twice changes both; damage only where it is said once,
-// since a second '1d4' is often something else ('for 1d4 rounds').
+// unless another entry still has the old number or the sentence no longer states another entry's (it is stale, and
+// whose number a match is can't be told). A DC said twice changes both; damage only where it is said once, since a
+// second '1d4' is often something else ('for 1d4 rounds').
 function follow(doc, pointer, was) {
   const keys = pointer.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
   const up = (n) => keys.slice(0, -n).reduce((v, k) => v?.[k], doc);
@@ -295,7 +296,8 @@ function follow(doc, pointer, was) {
   if (field === 'dc' && list === 'saving_throw') reword(entry, own('text', `DC ${was}`), `DC ${now}`);
   if (!isObject(ability) || ability.subtype !== 'ability' || !Array.isArray(ability[list])) return;
   const old = { [field]: was };
-  if (ability[list].some((e) => e !== entry && needleOf(e) === needleOf(old))) return;
+  const others = ability[list].filter((e) => e !== entry && needleOf(e) !== undefined);
+  if (others.some((e) => needleOf(e) === needleOf(old) || hitsIn(ability, needleOf(e)).length === 0)) return;
   const hits = hitsIn(ability, needleOf(old));
   if (field === 'dc' && list === 'saving_throw') reword(ability, hits, `DC ${now}`);
   if (field === 'formula' && list === 'damage' && hits.length === 1) reword(ability, hits, now);
@@ -330,6 +332,7 @@ export function applyStep(doc, step) {
     if (on !== 'value' && on !== 'roll') return fail(`bonus on must be value or roll, got ${on}`);
     if (current === undefined) return { status: 'waiting', reason: `${params.target} is not on the creature` };
     if (key === 'formula' && typeof current === 'string' && on === 'value') {
+      if (!Number.isSafeInteger(amount)) return fail(`a bonus on a formula must be a whole number, got ${amount}`);
       const formula = addFlat(current, amount);
       if (formula === undefined) return fail(`${params.target}: ${current} is not dice and/or a number`);
       parent[key] = formula;

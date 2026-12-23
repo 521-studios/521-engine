@@ -275,3 +275,33 @@ test('proseSpan finds the one place an ability states a save\'s DC or a damage f
   assert.equal(proseSpan(undefined, none.saving_throw[0]), null);
   assert.equal(none.lab_id, undefined, 'nothing is stored on the creature');
 });
+
+test('formula and prose edge cases: signs, effect, longer numbers, non-abilities and bad amounts', () => {
+  const minus = breather('x', [20], ['1d6-2']);
+  const D = `${BREATH}/damage/@base.spirit.0/formula`;
+  assert.equal(ability(apply(minus, bonus(D, 1))).damage[0].formula, '1d6-1');
+  assert.equal(ability(apply(breather('x', [20], ['-3']), bonus(D, 1))).damage[0].formula, '-2');
+  for (const amount of [0.5, 1e21]) assert.deepEqual(applyStep(minus, bonus(D, amount)), { status: 'failed', reason: `a bonus on a formula must be a whole number, got ${amount}` });
+  const signs = ability(breather('Deals 2d6+1, 2d6-1, then 2d6 fire.', [20], ['2d6']));
+  assert.deepEqual(proseSpan(signs, signs.damage[0]), { field: 'text', start: 25, end: 28 });
+  assert.equal(proseSpan(signs, { formula: '' }), null);
+  const eff = breather('Breathes.', [99], ['13d10'], 'DC 99 Will; on a failure, DC 99 again.');
+  const DC = `${BREATH}/saving_throw/@base.item.0/dc`;
+  assert.equal(ability(apply(eff, bonus(DC, 1))).effect, 'DC 100 Will; on a failure, DC 100 again.', 'effect follows, and a longer number keeps both');
+  const attack = base();
+  attack.stat_block.offense.offensive_actions[0].attack.text = 'Bites for 1d6+2.';
+  const out = apply(attack, bonus(`${JAWS}/attack/damage/@base.piercing.0/formula`, 1));
+  assert.equal(out.stat_block.offense.offensive_actions[0].attack.text, 'Bites for 1d6+2.', 'only an ability\'s prose follows');
+});
+
+test('two saves sharing a DC: the sentence is left alone whichever is changed first', () => {
+  const two = breather('DC 41 Reflex, DC 41 Will.', [41, 41]);
+  const [A, B] = ['@base.item.0', '@base.item.1'].map((id) => `${BREATH}/saving_throw/${id}/dc`);
+  const set = (t, value) => step('set', { target: t, value });
+  const ab = ability(apply(apply(two, set(A, 43)), set(B, 50)));
+  const ba = ability(apply(apply(two, set(B, 50)), set(A, 43)));
+  assert.equal(ab.text, 'DC 41 Reflex, DC 41 Will.');
+  assert.deepEqual(ba, ab);
+  const apart = breather('DC 41 Reflex, DC 45 Will.', [41, 45]);
+  assert.equal(ability(apply(apart, set(A, 43))).text, 'DC 43 Reflex, DC 45 Will.', 'saves with their own DCs still follow');
+});
