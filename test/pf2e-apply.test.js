@@ -52,6 +52,9 @@ test('tagItems gives each list item <origin>.<slug>.<nth>, leaves tagged items a
   const again = tagItems(doc, '01T');
   assert.deepEqual(again.stat_block.statistics.skills.map((s) => s.lab_id), ['base.athletics.0', 'base.stealth.0', '01T.stealth.0', '01T.stealth-hunter.0']);
   assert.equal(doc.stat_block.statistics.skills[2].lab_id, undefined, 'tagItems does not change its input');
+  const odd = tagItems({ list: [{ value: 1 }, { type: 'Aura', effect: 'Fire', name: '' }, { name: '!!' }, { lab_id: 'x.item.0' }] }, 'x');
+  assert.deepEqual(odd.list.map((i) => i.lab_id), ['x.item.1', 'x.fire.0', 'x.item.2', 'x.item.0'],
+    'slug from the first string of name, damage_type, effect, type; else item; a taken id is skipped');
   assert.deepEqual(untagItems(again).stat_block.statistics.skills[0], { name: 'Athletics', value: 6 });
   assert.deepEqual(untagItems(base()), wolf(), 'an untouched creature comes back unchanged');
 });
@@ -101,6 +104,16 @@ test('set writes things that are not sums, and keeps an item\'s lab_id', () => {
   assert.deepEqual(swapped.stat_block.offense.offensive_actions[0], { name: 'Bite', lab_id: 'base.jaws.0' });
 });
 
+test('set copies its value, and a target may escape / and ~', () => {
+  const value = { name: 'Bite' };
+  const out = apply(base(), step('set', { target: JAWS, value }));
+  value.name = 'changed';
+  assert.equal(out.stat_block.offense.offensive_actions[0].name, 'Bite');
+  const doc = base();
+  doc.stat_block['a/b~c'] = { value: 1 };
+  assert.equal(apply(doc, bonus('/stat_block/a~1b~0c/value', 2)).stat_block['a/b~c'].value, 3);
+});
+
 test('set on a number the engine models moves what is built on it', () => {
   const out = apply(base(), step('set', { target: '/stat_block/statistics/con', value: 3 }));
   assert.deepEqual([out.stat_block.statistics.con, out.stat_block.defense.hitpoints[0].hp, out.stat_block.defense.saves.fort.value], [3, 26, 8]);
@@ -117,7 +130,12 @@ test('a missing target waits with a reason, and applies again when it is back', 
   const r = applyStep(gone, s);
   assert.deepEqual(r, { status: 'waiting', reason: 'Jaws: no longer on the creature' });
   assert.deepEqual(apply(doc, s).stat_block.offense.offensive_actions[0].attack.bonus.bonuses, [10, 5, 0]);
-  assert.equal(applyStep(doc, bonus('/stat_block/defense/hardness/value', 1)).status, 'waiting');
+  assert.deepEqual(applyStep(doc, bonus('/stat_block/defense/hardness/value', 1)),
+    { status: 'waiting', reason: '/stat_block/defense/hardness/value is not on the creature' });
+  assert.deepEqual(applyStep(doc, bonus(`${JAWS}/attack/bonus/bonuses/3`, 1)),
+    { status: 'waiting', reason: `${JAWS}/attack/bonus/bonuses/3 is not on the creature` });
+  assert.deepEqual(applyStep(gone, step('set', { target: '/stat_block/offense/offensive_actions/@01T.fire-aura.0/name', value: 'x' })),
+    { status: 'waiting', reason: 'Fire aura: no longer on the creature' });
 });
 
 test('a step that cannot apply fails with a reason, without throwing', () => {
@@ -131,6 +149,13 @@ test('a step that cannot apply fails with a reason, without throwing', () => {
     [bonus(STEALTH, 1, { on: 'sometimes' }), /bonus on must be value or roll/],
     [step('set', { target: '/stat_block/statistics/con', value: 'high' }), /\/stat_block\/statistics\/con is a number/],
     [{ ...bonus(STEALTH, 1), v: 2 }, /step version 2 is not supported/],
+    [bonus(`${JAWS}/attack/bonus/bonuses/@x`, 1), /names an item, but this list holds plain values/],
+    [bonus(`${JAWS}/attack/bonus/bonuses/first`, 1), /first is not a position/],
+    [step('set', { target: '/name/first', value: 'x' }), /\/name holds no fields/],
+    [step('set', { target: '/name' }), /set needs a value/],
+    [step('set', { target: JAWS, value: 'Bite' }), /is an item; set it to an object/],
+    [step('set', { target: '/__proto__', value: { polluted: true } }), /__proto__ is not a field/],
+    [step('set', { target: '/stat_block/__proto__/x', value: 1 }), /__proto__ is not a field/],
   ];
   for (const [s, re] of cases) {
     const r = applyStep(doc, s);
@@ -146,7 +171,8 @@ test('a roll bonus keeps the value and adds its note to the value\'s modifiers',
   assert.equal(out.stat_block.statistics.skills[1].value, 10);
   assert.deepEqual(out.stat_block.statistics.skills[1].modifiers, [{ name: '+1 vs. magic', type: 'stat_block_section', subtype: 'modifier' }]);
   const plain = apply(out, bonus(STEALTH, 2, { on: 'roll' }));
-  assert.deepEqual(plain.stat_block.statistics.skills[1].modifiers.map((m) => m.name), ['+1 vs. magic', '+2']);
+  const minus = apply(plain, bonus(STEALTH, -1, { on: 'roll', note: '' }));
+  assert.deepEqual(minus.stat_block.statistics.skills[1].modifiers.map((m) => m.name), ['+1 vs. magic', '+2', '-1']);
 });
 
 function structuredCloneish(v) {

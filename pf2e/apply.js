@@ -9,7 +9,7 @@ import { convertCreature } from './convert.js';
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const slugOf = (item) => {
-  const s = [item.name, item.damage_type, item.effect, item.type].find((v) => typeof v === 'string') ?? '';
+  const s = [item.name, item.damage_type, item.effect, item.type].find((v) => typeof v === 'string' && v !== '') ?? '';
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
 };
 
@@ -43,7 +43,6 @@ const nameOf = (id) => {
   return slug.charAt(0).toUpperCase() + slug.slice(1).replaceAll('-', ' ');
 };
 
-// Walks the target; returns { parent, key, pointer (RFC 6901, with indexes) } or { status, reason }.
 function locate(doc, target) {
   if (typeof target !== 'string' || !target.startsWith('/')) return { status: 'failed', reason: `target must be a JSON Pointer, got ${target}` };
   const keys = target.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
@@ -52,6 +51,7 @@ function locate(doc, target) {
   for (const [i, k] of keys.entries()) {
     const last = i === keys.length - 1;
     let key = k;
+    if (k === '__proto__') return { status: 'failed', reason: `${target}: __proto__ is not a field` };
     if (Array.isArray(parent)) {
       const items = parent.some(isObject);
       if (k.startsWith('@')) {
