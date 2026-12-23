@@ -513,3 +513,21 @@ test('shields: either marker classes one; unequip keeps other AC notes and needs
   const flat = { ...STEEL, stat_block: { ...STEEL.stat_block, defense: { ac_bonus: { bonus_type: 'shield' } } } };
   assert.deepEqual([applyStep(warrior(), step('equip', { item: flat })).status, applyStep(warrior(), step('equip', { item: flat })).reason], ['failed', 'Steel Shield has no shield bonus']);
 });
+
+test('a shield brings Shield Block, once; the last shield off takes it away', () => {
+  const blocks = (d) => (d.stat_block.defense.reactive_abilities ?? []).filter((a) => a.name === 'Shield Block').length;
+  const one = tagItems(apply(warrior(), step('equip', { item: STEEL })), '01EQ');
+  const reaction = one.stat_block.defense.reactive_abilities[0];
+  assert.deepEqual([reaction.name, reaction.ability_type, reaction.action_type.name, reaction.links[0].aonid], ['Shield Block', 'reactive', 'Reaction', 32]);
+  assert.equal(blocks(apply(one, { ...step('equip', { item: STEEL }), id: '01B' })), 1, 'a second shield adds no second Shield Block');
+
+  const printed = warrior();
+  printed.stat_block.defense.reactive_abilities = [{ name: 'Attack of Opportunity' }, { name: 'Shield Block', lab_id: 'base.sb.0' }];
+  assert.deepEqual(apply(printed, step('equip', { item: STEEL })).stat_block.defense.reactive_abilities.map((a) => a.name), ['Attack of Opportunity', 'Shield Block'], 'a printed one is kept, not doubled');
+  printed.stat_block.gear.push({ ...link('steel shield', 3, 'Shields'), lab_id: 'base.sh.0' }, { ...link('wooden shield', 4, 'Shields'), lab_id: 'base.sh.1' });
+  const unequip = (d, id) => apply(d, step('unequip', { target: `/stat_block/gear/@${id}`, item: STEEL }));
+  const left = unequip(printed, 'base.sh.0');
+  assert.equal(blocks(left), 1, 'another shield is still held');
+  assert.deepEqual(unequip(left, 'base.sh.1').stat_block.defense.reactive_abilities.map((a) => a.name), ['Attack of Opportunity']);
+  assert.equal(unequip(tagItems(one, '01EQ'), one.stat_block.gear.at(-1).lab_id).stat_block.defense.reactive_abilities, undefined, 'none left: the list goes');
+});

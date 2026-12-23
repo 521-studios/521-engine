@@ -129,7 +129,21 @@ function changeAc(out, delta, source) {
 }
 
 // A shield adds AC only while raised, which a stat block prints as an AC note ('21 with shield raised'), and its
-// Hardness, HP and BT go on its gear entry. Shield Block is the GM's to add.
+// Hardness, HP and BT go on its gear entry. A creature with a shield has Shield Block (Devon, 2026-12-23), as printed in
+// pfsrd2-data (Bestiary pg. 344).
+const REACTION = { name: 'Reaction', subtype: 'action_type', type: 'stat_block_section' };
+const SHIELD_BLOCK = {
+  ability_type: 'reactive', action_type: REACTION,
+  links: [{ alt: 'Shield Block', aonid: 32, 'game-obj': 'MonsterAbilities', name: 'Shield Block', type: 'link' }],
+  name: 'Shield Block', subtype: 'ability', type: 'stat_block_section',
+  universal_monster_ability: {
+    ability_type: 'universal_monster_ability', action_type: REACTION, aonid: 32, 'game-id': '853806d8ad49666fabbc332466cd96a2',
+    'game-obj': 'MonsterAbilities', name: 'Shield Block', type: 'ability',
+    trigger: 'The monster has its shield raised and takes damage from a physical attack.',
+    effect: 'The monster snaps its shield into place to deflect a blow. The shield prevents the monster from taking an amount of damage up to the shield\u2019s Hardness. The monster and the shield each take any remaining damage, possibly breaking or destroying the shield.',
+  },
+};
+const isShieldBlock = (a) => lower(a?.name) === 'shield block';
 const RAISED = /^(-?\d+) with shield raised$/;
 const raisedNote = (n) => ({ name: `${n} with shield raised`, subtype: 'modifier', type: 'stat_block_section' });
 function equipShield(out, item) {
@@ -138,6 +152,8 @@ function equipShield(out, item) {
   const bonus = item.stat_block.defense.ac_bonus.bonus_value;
   if (!Number.isFinite(bonus)) return { status: 'failed', reason: `${item.name} has no shield bonus` };
   ac.modifiers = [...(ac.modifiers ?? []).filter((m) => !RAISED.test(m?.name)), raisedNote(ac.value + bonus)];
+  const reactions = (out.stat_block.defense.reactive_abilities ??= []);
+  if (!reactions.some(isShieldBlock)) reactions.push(copy(SHIELD_BLOCK));
   return { doc: out, status: 'applied' };
 }
 const shieldStats = (item) => {
@@ -322,10 +338,16 @@ function gearStep(doc, step, source) {
   const runes = gearRunes(entry.name);
   if (kind === 'armor') return wear(out, item, runes, -1, source);
   if (kind === 'shield') {
-    const ac = out.stat_block.defense?.ac;
-    if (Array.isArray(ac?.modifiers) && !out.stat_block.gear.some(isShieldGear)) {
-      ac.modifiers = ac.modifiers.filter((m) => !RAISED.test(m?.name));
-      if (ac.modifiers.length === 0) delete ac.modifiers;
+    if (out.stat_block.gear.some(isShieldGear)) return { doc: out, status: 'applied' };
+    const defense = out.stat_block.defense ?? {};
+    if (Array.isArray(defense.ac?.modifiers)) {
+      defense.ac.modifiers = defense.ac.modifiers.filter((m) => !RAISED.test(m?.name));
+      if (defense.ac.modifiers.length === 0) delete defense.ac.modifiers;
+    }
+    // No shield left, so no Shield Block.
+    if (Array.isArray(defense.reactive_abilities)) {
+      defense.reactive_abilities = defense.reactive_abilities.filter((a) => !isShieldBlock(a));
+      if (defense.reactive_abilities.length === 0) delete defense.reactive_abilities;
     }
     return { doc: out, status: 'applied' };
   }
