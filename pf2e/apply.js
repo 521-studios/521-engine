@@ -187,12 +187,14 @@ function wear(out, item, runes, sign, source) {
   (doc.stat_block.statistics?.skills ?? []).forEach((skill, i) => {
     if (['str', 'dex'].includes(SKILL_ATTRIBUTES[lower(skill?.name)])) move(`/stat_block/statistics/skills/${i}/value`, sign * check);
   });
-  (doc.stat_block.offense?.speed?.movement ?? []).forEach((_, i) => move(`/stat_block/offense/speed/movement/${i}/value`, sign * speed));
+  // A penalty can't take a Speed below 5 feet. Unequip gives the whole penalty back: printed Speeds already have the floor.
+  (doc.stat_block.offense?.speed?.movement ?? []).forEach((m, i) =>
+    move(`/stat_block/offense/speed/movement/${i}/value`, sign > 0 ? Math.max(speed, Math.min(0, 5 - m?.value)) : -speed));
   return { doc, status: 'applied' };
 }
 
 // A new Strike, based on the creature's best printed Strike of the same kind (a weapon's if it has one):
-// the die, damage type and traits are the item's, and its Strength and runes are re-based.
+// the die, damage type and traits are the item's, and its attack attribute, Strength damage and runes are re-based.
 function equipWeapon(out, item) {
   const sb = out.stat_block;
   const actions = ((sb.offense ??= {}).offensive_actions ??= []);
@@ -223,7 +225,6 @@ function equipWeapon(out, item) {
   const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
   const was = gearOf(ref) ?? { potency: 0, dice: 1 };
   const runes = itemRunes(item);
-  // Attack uses Dex for ranged, and for finesse when Dex is higher; damage keeps Strength.
   const attackAttr = (t) => {
     const dex = Number.isInteger(sb.statistics?.dex) ? sb.statistics.dex : 0;
     return kind === 'ranged' || (hasTrait(t, 'finesse') && dex > str) ? dex : str;

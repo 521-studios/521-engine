@@ -348,6 +348,14 @@ test('armor check and Speed penalties: on Str and Dex skills and every Speed; me
   const worn = tagItems(weak, '01EQ');
   const off = apply(worn, step('unequip', { target: gearId(worn, 'full plate'), item: PLATE }));
   assert.deepEqual([skills(off), speeds(off)], [[8, 6, 3], [[25, '25 feet'], [20, 'swim 20 feet']]], 'unequip gives them back');
+  const slow = moving(scout());
+  slow.stat_block.offense.speed.movement.forEach((m, i) => { m.value = [10, 5][i]; m.name = ['10 feet', 'swim 5 feet'][i]; });
+  assert.deepEqual(speeds(apply(slow, step('equip', { item: PLATE }))), [[5, '5 feet'], [5, 'swim 5 feet']], 'a penalty stops at 5 feet');
+  const none = { ...PLATE, stat_block: { ...PLATE.stat_block, defense: { ...PLATE.stat_block.defense, speed_penalty: { bonus_value: 0 } } } };
+  assert.deepEqual(speeds(apply(moving(warrior()), step('equip', { item: none }))), [[25, '25 feet'], [20, 'swim 20 feet']], 'no penalty and Strength met: still no bonus');
+  const blank = moving(scout());
+  blank.stat_block.statistics.skills[1] = { name: 'Stealth', lab_id: 'base.stealth.0' };
+  assert.deepEqual(apply(blank, step('equip', { item: PLATE })).stat_block.statistics.skills[1], { name: 'Stealth', lab_id: 'base.stealth.0' }, 'a skill with no value is left');
   const light = { ...PLATE, stat_block: { ...PLATE.stat_block, defense: { ...PLATE.stat_block.defense, speed_penalty: { bonus_value: -5 } } } };
   assert.deepEqual(speeds(apply(moving(warrior()), step('equip', { item: light }))), [[25, '25 feet'], [20, 'swim 20 feet']], 'never a Speed bonus');
 });
@@ -362,4 +370,6 @@ test('finesse: a new Strike attacks with Dex when Dex is higher, damage keeps St
   assert.deepEqual(strikes(apply(fenced, step('equip', { item: LONGSWORD })))[1], ['longsword', [8, 3, -2], '1d8+3 slashing'],
     'based on a finesse Strike: its Dex comes off and Str goes on');
   assert.deepEqual(strikes(apply(nimble, step('equip', { item: SHORTBOW })))[2], ['shortbow', [7, 2, -3], '1d6 piercing'], 'ranged on ranged: Dex both ways');
+  const slinger = { ...SHORTBOW, stat_block: { ...SHORTBOW.stat_block, traits: [...SHORTBOW.stat_block.traits, { name: 'Finesse', type: 'trait' }] } };
+  assert.deepEqual(strikes(apply(nimble, step('equip', { item: slinger })))[2][1], [7, 2, -3], 'a ranged weapon is Dex already: finesse moves nothing');
 });
