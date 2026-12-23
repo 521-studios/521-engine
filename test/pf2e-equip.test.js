@@ -504,6 +504,8 @@ test('shields: either marker classes one; unequip keeps other AC notes and needs
   assert.deepEqual(names(off), ['vs. ranged'], 'only the shield note goes');
   assert.deepEqual(names(apply(printed, step('set', { target: '/stat_block/defense/ac/value', value: 20 }))), ['vs. ranged', '22 with shield raised']);
   assert.deepEqual(names(apply(printed, step('set', { target: '/stat_block/defense/ac/value', value: 15 }))), ['vs. ranged', '17 with shield raised'], 'down as well as up');
+  printed.stat_block.defense.ac.modifiers.push({ subtype: 'modifier' });
+  assert.deepEqual(ac(apply(printed, step('set', { target: '/stat_block/defense/ac/value', value: 20 }))).modifiers.at(-1), { subtype: 'modifier' }, 'a nameless note is left alone');
   const noted = warrior();
   noted.stat_block.defense.ac.modifiers = [{ name: 'vs. ranged' }];
   assert.deepEqual(names(apply(noted, step('equip', { item: STEEL }))), ['vs. ranged', '19 with shield raised'], 'equip keeps other AC notes');
