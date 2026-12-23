@@ -1,0 +1,183 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { diff } from '../src/index.js';
+import { applyStep, tagItems, untagItems } from '../pf2e/apply.js';
+
+// A small Wolf-shaped creature (pfsrd2 schema 1.4), inline so the suite also runs under goja.
+const wolf = () => ({
+  name: 'Wolf',
+  'game-id': 'wolf',
+  stat_block: {
+    name: 'Wolf',
+    creature_type: { level: 1, size: 'Medium' },
+    statistics: {
+      str: 2, dex: 4, con: 1, int: -4, wis: 1, cha: -2,
+      skills: [{ name: 'Athletics', value: 6 }, { name: 'Stealth', value: 10 }],
+    },
+    defense: {
+      ac: { value: 15 },
+      hitpoints: [{ hp: 24 }],
+      saves: { fort: { value: 6 }, ref: { value: 9 }, will: { value: 5 } },
+    },
+    offense: {
+      offensive_actions: [{
+        name: 'Jaws',
+        attack: { attack_type: 'melee', name: 'jaws', bonus: { bonuses: [9, 4, -1] }, damage: [{ formula: '1d6+2', damage_type: 'piercing' }, { effect: 'Knockdown' }] },
+      }],
+    },
+  },
+});
+const base = () => tagItems(wolf(), 'base');
+const step = (kind, params, id = '01STEP') => ({ kind, id, on: true, v: 1, params });
+const bonus = (target, amount, extra = {}) => step('bonus', { target, amount, on: 'value', ...extra });
+const STEALTH = '/stat_block/statistics/skills/@base.stealth.0/value';
+const JAWS = '/stat_block/offense/offensive_actions/@base.jaws.0';
+const apply = (doc, s) => {
+  const r = applyStep(doc, s);
+  assert.equal(r.status, 'applied', r.reason);
+  return r.doc;
+};
+const changed = (before, after) => diff(before, after).map((op) => [op.op, op.path, op.value]);
+
+test('tagItems gives each list item <origin>.<slug>.<nth>, leaves tagged items and plain arrays alone', () => {
+  const doc = base();
+  const skills = doc.stat_block.statistics.skills;
+  assert.deepEqual(skills.map((s) => s.lab_id), ['base.athletics.0', 'base.stealth.0']);
+  const jaws = doc.stat_block.offense.offensive_actions[0];
+  assert.equal(jaws.lab_id, 'base.jaws.0');
+  assert.deepEqual(jaws.attack.damage.map((c) => c.lab_id), ['base.piercing.0', 'base.knockdown.0'], 'nameless items slug their damage_type or effect');
+  assert.deepEqual(jaws.attack.bonus.bonuses, [9, 4, -1], 'an array of plain values is not an item list');
+  assert.deepEqual(tagItems(wolf(), 'base'), doc, 'the same doc and origin give the same ids');
+  skills.push({ name: 'Stealth', value: 3 }, { name: 'Stealth Hunter!', value: 1 });
+  const again = tagItems(doc, '01T');
+  assert.deepEqual(again.stat_block.statistics.skills.map((s) => s.lab_id), ['base.athletics.0', 'base.stealth.0', '01T.stealth.0', '01T.stealth-hunter.0']);
+  assert.equal(doc.stat_block.statistics.skills[2].lab_id, undefined, 'tagItems does not change its input');
+  const odd = tagItems({ list: [{ value: 1 }, { type: 'Aura', effect: 'Fire', name: '' }, { name: '!!' }, { lab_id: 'x.item.0' }] }, 'x');
+  assert.deepEqual(odd.list.map((i) => i.lab_id), ['x.item.1', 'x.fire.0', 'x.item.2', 'x.item.0'],
+    'slug from the first string of name, damage_type, effect, type; else item; a taken id is skipped');
+  assert.deepEqual(untagItems(again).stat_block.statistics.skills[0], { name: 'Athletics', value: 6 });
+  assert.deepEqual(untagItems(base()), wolf(), 'an untouched creature comes back unchanged');
+});
+
+test('a value bonus is a delta on that one number', () => {
+  const doc = base();
+  const out = apply(doc, bonus(STEALTH, 5));
+  assert.deepEqual(changed(doc, out), [['replace', '/stat_block/statistics/skills/1/value', 15]]);
+  const raised = apply(doc, bonus(STEALTH, 2));
+  assert.equal(apply(raised, bonus(STEALTH, 5)).stat_block.statistics.skills[1].value, 17);
+  assert.equal(doc.stat_block.statistics.skills[1].value, 10, 'applyStep does not change its input');
+});
+
+test('a bonus on an attribute reaches every stat built on it', () => {
+  const doc = base();
+  const out = apply(doc, bonus('/stat_block/statistics/con', 1));
+  assert.deepEqual(changed(doc, out), [
+    ['replace', '/stat_block/statistics/con', 2],
+    ['replace', '/stat_block/defense/hitpoints/0/hp', 25],
+    ['replace', '/stat_block/defense/saves/fort/value', 7],
+  ]);
+  const str = apply(doc, bonus('/stat_block/statistics/str', 1));
+  assert.deepEqual(str.stat_block.offense.offensive_actions[0].attack.bonus.bonuses, [10, 5, 0]);
+  assert.equal(str.stat_block.offense.offensive_actions[0].attack.damage[0].formula, '1d6+3');
+});
+
+test('two bonuses on one number both count: a GM edit is not a typed bonus', () => {
+  const once = apply(base(), bonus(STEALTH, 2));
+  assert.equal(apply(once, bonus(STEALTH, 3)).stat_block.statistics.skills[1].value, 15);
+});
+
+test('a bonus on a number the converter does not model still adds', () => {
+  const doc = base();
+  doc.stat_block.defense.hardness = { value: 5 };
+  assert.equal(apply(doc, bonus('/stat_block/defense/hardness/value', 2)).stat_block.defense.hardness.value, 7);
+});
+
+test('set writes things that are not sums, and keeps an item\'s lab_id', () => {
+  const doc = base();
+  const out = apply(doc, step('set', { target: `${JAWS}/attack/damage/@base.piercing.0/damage_type`, value: 'fire' }));
+  assert.equal(out.stat_block.offense.offensive_actions[0].attack.damage[0].damage_type, 'fire');
+  assert.equal(apply(doc, step('set', { target: '/name', value: 'Dire Wolf' })).name, 'Dire Wolf');
+  assert.equal(apply(doc, step('set', { target: '/stat_block/creature_type/size', value: 'Large' })).stat_block.creature_type.size, 'Large');
+  const notes = apply(doc, step('set', { target: '/stat_block/defense/ac/notes', value: ['with shield raised'] }));
+  assert.deepEqual(notes.stat_block.defense.ac.notes, ['with shield raised'], 'set may add a key to an object');
+  const swapped = apply(doc, step('set', { target: JAWS, value: { name: 'Bite' } }));
+  assert.deepEqual(swapped.stat_block.offense.offensive_actions[0], { name: 'Bite', lab_id: 'base.jaws.0' });
+});
+
+test('set copies its value, and a target may escape / and ~', () => {
+  const value = { name: 'Bite' };
+  const out = apply(base(), step('set', { target: JAWS, value }));
+  value.name = 'changed';
+  assert.equal(out.stat_block.offense.offensive_actions[0].name, 'Bite');
+  const doc = base();
+  doc.stat_block['a/b~c'] = { value: 1 };
+  assert.equal(apply(doc, bonus('/stat_block/a~1b~0c/value', 2)).stat_block['a/b~c'].value, 3);
+});
+
+test('set on a number the engine models moves what is built on it', () => {
+  const out = apply(base(), step('set', { target: '/stat_block/statistics/con', value: 3 }));
+  assert.deepEqual([out.stat_block.statistics.con, out.stat_block.defense.hitpoints[0].hp, out.stat_block.defense.saves.fort.value], [3, 26, 8]);
+  const ac = apply(base(), step('set', { target: '/stat_block/defense/ac/value', value: 20 }));
+  assert.equal(ac.stat_block.defense.ac.value, 20, 'a set lands as typed, not on top of Dex');
+  assert.equal(apply(ac, bonus('/stat_block/statistics/dex', 1)).stat_block.defense.ac.value, 21, 'and Dex still moves it');
+});
+
+test('a missing target waits with a reason, and applies again when it is back', () => {
+  const doc = base();
+  const gone = structuredCloneish(doc);
+  gone.stat_block.offense.offensive_actions = [];
+  const s = bonus(`${JAWS}/attack/bonus/bonuses/0`, 1);
+  const r = applyStep(gone, s);
+  assert.deepEqual(r, { status: 'waiting', reason: 'Jaws: no longer on the creature' });
+  assert.deepEqual(apply(doc, s).stat_block.offense.offensive_actions[0].attack.bonus.bonuses, [10, 5, 0]);
+  assert.deepEqual(applyStep(doc, bonus('/stat_block/defense/hardness/value', 1)),
+    { status: 'waiting', reason: '/stat_block/defense/hardness/value is not on the creature' });
+  assert.deepEqual(applyStep(doc, bonus('/stat_block/defense/hardness', 1)),
+    { status: 'waiting', reason: '/stat_block/defense/hardness is not on the creature' }, 'a missing last key waits too');
+  assert.deepEqual(applyStep(doc, bonus(`${JAWS}/attack/bonus/bonuses/3`, 1)),
+    { status: 'waiting', reason: `${JAWS}/attack/bonus/bonuses/3 is not on the creature` });
+  assert.deepEqual(applyStep(gone, step('set', { target: '/stat_block/offense/offensive_actions/@01T.fire-aura.0/name', value: 'x' })),
+    { status: 'waiting', reason: 'Fire aura: no longer on the creature' });
+});
+
+test('a step that cannot apply fails with a reason, without throwing', () => {
+  const doc = base();
+  const cases = [
+    [bonus('/name', 1), /\/name is not a number/],
+    [step('dance', {}), /unknown step kind dance/],
+    [bonus('/stat_block/statistics/skills/1/value', 1), /use the item's lab id/],
+    [bonus('stat_block/name', 1), /target must be a JSON Pointer/],
+    [bonus(STEALTH, '5'), /bonus amount must be a number/],
+    [bonus(STEALTH, 1, { on: 'sometimes' }), /bonus on must be value or roll/],
+    [step('set', { target: '/stat_block/statistics/con', value: 'high' }), /\/stat_block\/statistics\/con is a number/],
+    [{ ...bonus(STEALTH, 1), v: 2 }, /step version 2 is not supported/],
+    [step('bonus', undefined), /target must be a JSON Pointer, got undefined/],
+    [bonus(`${JAWS}/attack/bonus/bonuses/@x`, 1), /names an item, but this list holds plain values/],
+    [bonus(`${JAWS}/attack/bonus/bonuses/first`, 1), /first is not a position/],
+    [step('set', { target: '/name/first', value: 'x' }), /\/name holds no fields/],
+    [step('set', { target: '/name' }), /set needs a value/],
+    [step('set', { target: JAWS, value: 'Bite' }), /is an item; set it to an object/],
+    [step('set', { target: '/__proto__', value: { polluted: true } }), /__proto__ is not a field/],
+    [step('set', { target: '/stat_block/__proto__/x', value: 1 }), /__proto__ is not a field/],
+  ];
+  for (const [s, re] of cases) {
+    const r = applyStep(doc, s);
+    assert.equal(r.status, 'failed', JSON.stringify(s));
+    assert.match(r.reason, re);
+    assert.equal(r.doc, undefined);
+  }
+});
+
+test('a roll bonus keeps the value and adds its note to the value\'s modifiers', () => {
+  const doc = base();
+  const out = apply(doc, bonus(STEALTH, 1, { on: 'roll', note: '+1 vs. magic' }));
+  assert.equal(out.stat_block.statistics.skills[1].value, 10);
+  assert.deepEqual(out.stat_block.statistics.skills[1].modifiers, [{ name: '+1 vs. magic', type: 'stat_block_section', subtype: 'modifier' }]);
+  const plain = apply(out, bonus(STEALTH, 2, { on: 'roll' }));
+  const minus = apply(plain, bonus(STEALTH, -1, { on: 'roll', note: '' }));
+  assert.deepEqual(minus.stat_block.statistics.skills[1].modifiers.map((m) => m.name), ['+1 vs. magic', '+2', '-1']);
+});
+
+function structuredCloneish(v) {
+  return JSON.parse(JSON.stringify(v));
+}

@@ -165,6 +165,18 @@ pfsrd2-data template (Elite)
 
 This is a superset of what JSON Patch can do — the engine can handle conditional templates, level-scaling, and template stacking naturally.
 
+### Monster Lab steps (`pf2e/apply.js`)
+
+Monster Lab stores a creature as a base plus steps (521-architect `docs/architecture/monster-lab.md`). Two functions here run its engine steps, and the Lab's API (under goja) and its web app both call them:
+
+- `tagItems(doc, origin)` gives each object in an array a `lab_id` of `<origin>.<slug>.<nth>`, unique within its list. The slug is the first non-empty of `name`, `damage_type`, `effect` or `type`, lowercased with other characters as `-`. Items that already have a `lab_id` are left alone. `untagItems(doc)` removes them.
+- `applyStep(doc, step)` returns `{ doc, status: 'applied' }`, or `{ status: 'waiting' | 'failed', reason }` with the reason in plain words. It never changes `doc`.
+  - `target` is a JSON Pointer whose list items are written `@<lab_id>`. A position is allowed only in an array of plain values.
+  - Waiting: the target's item or field isn't there. Failed: the step can't apply where it points (an unknown kind, a bonus on a non-number, a position into a list of items).
+  - `bonus` with `on: 'value'` adds `amount` as an untyped modifier, so GM bonuses always stack. Where the converter models the number, the change flows through the DAG (Con moves HP and Fortitude); any other number is added in place.
+  - `bonus` with `on: 'roll'` leaves the value alone and appends `{ name: note, type: 'stat_block_section', subtype: 'modifier' }` to the `modifiers` of the nearest object holding it. With no note, the name is the signed amount, such as `+2`.
+  - `set` writes the value. On a number it is stored as the difference from the current value, so the value lands as typed and what it is built on still moves it. On an item it keeps the item's `lab_id`.
+
 ## Conversion Strategy
 
 Phase 1: **Creatures and templates** — prove the engine can replicate what pfsrd2-data-api's template system already does, but with richer capabilities.
