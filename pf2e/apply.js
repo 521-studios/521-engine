@@ -134,7 +134,7 @@ function gearRunes(name) {
   const potency = take(/^\+(\d+)\s+/);
   const striking = take(/^(?:(greater|major)\s+)?striking\s+/);
   const resilient = take(/^(?:(greater|major)\s+)?resilient\s+/);
-  return { base: rest, potency: potency ? Number(potency[1]) : 0, dice: striking ? 1 + TIER[striking[1] ?? ''] : 1, resilient: resilient ? TIER[resilient[1] ?? ''] : 0 };
+  return { base: rest.replace(/\s+with\s.*$/, ''), potency: potency ? Number(potency[1]) : 0, dice: striking ? 1 + TIER[striking[1] ?? ''] : 1, resilient: resilient ? TIER[resilient[1] ?? ''] : 0 };
 }
 // A Strike wields a gear weapon when one name ends with the other ('holy warhammer', 'composite shortbow'),
 // ignoring a plural ('+1 daggers').
@@ -173,19 +173,20 @@ function equipWeapon(out, item) {
   const mode = item.stat_block.offense.weapon_modes[0];
   const kind = mode.subtype === 'ranged' ? 'ranged' : 'melee';
   const usable = actions.filter(({ attack: a }) => a?.attack_type === kind && Number.isInteger(a.bonus?.bonuses?.[0]) && DICE.test(a.damage?.[0]?.formula ?? ''));
-  const gear = (sb.gear ?? []).filter((g) => (g.links?.[0]?.['game-obj'] ?? 'Weapons') === 'Weapons').map((g) => gearRunes(g.name));
+  // A runed weapon's gear entry links its runes too ('striking', then 'warhammer'), so any Weapons link counts.
+  const gear = (sb.gear ?? []).filter((g) => !g.links?.length || g.links.some((l) => l?.['game-obj'] === 'Weapons')).map((g) => gearRunes(g.name));
   // Of two gear weapons a Strike could be ('+1 dagger', 'dagger'), the printed bonus is the better one's.
   const gearOf = (a) => gear.filter((g) => wields(a.weapon, g.base))
     .reduce((x, g) => (!x || g.potency > x.potency || (g.potency === x.potency && g.dice > x.dice) ? g : x), undefined);
   const weapons = usable.filter(({ attack: a }) => gearOf(a));
   const pool = weapons.length ? weapons : usable;
   if (pool.length === 0) return { status: 'failed', reason: `no printed ${kind} Strike to base ${item.name} on` };
-  // Highest bonus, then most dice, then highest flat, then weapon name, so the stat block's order never decides.
+  // Highest bonus, then most dice, then highest flat, then the Strike itself, so the stat block's order never decides.
   const rank = ({ attack: a }) => {
     const [, count, , flat = 0] = a.damage[0].formula.match(DICE);
     return [a.bonus.bonuses[0], Number(count), Number(flat)];
   };
-  const better = (x, y) => { const [a, b] = [rank(x), rank(y)]; const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 ? a[i] > b[i] : lower(x.attack.weapon) < lower(y.attack.weapon); };
+  const better = (x, y) => { const [a, b] = [rank(x), rank(y)]; const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 ? a[i] > b[i] : JSON.stringify(x.attack) < JSON.stringify(y.attack); };
   const ref = pool.reduce((a, b) => (better(b, a) ? b : a)).attack;
   const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
   const die = Number.isInteger(mode.damage?.[0]?.die_size) ? mode.damage[0].die_size : (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];

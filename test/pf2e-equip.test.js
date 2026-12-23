@@ -220,9 +220,10 @@ const saves = (doc) => ['fort', 'ref', 'will'].map((k) => doc.stat_block.defense
 
 test('a printed runed weapon is a gear weapon: unequip removes its Strike, and equip bases on it over a natural attack', () => {
   const doc = axiomite();
+  doc.stat_block.gear[0].links.unshift({ alt: 'striking', aonid: 2829, 'game-obj': 'Equipment', name: 'striking', type: 'link' });
   const off = apply(doc, step('unequip', { target: gearId(doc, '+1 striking warhammer'), item: weapon('Warhammer', 64, 'melee', '1d8', 'bludgeoning') }));
   assert.deepEqual(strikes(off).map((s) => s[0]), ['fist']);
-  for (const [gear, weapon] of [['+1 daggers', 'dagger'], ['+1 composite shortbow', 'shortbow']]) {
+  for (const [gear, weapon] of [['+1 daggers', 'dagger'], ['+1 composite shortbow', 'shortbow'], ['+1 striking longbow with 50 arrows', 'longbow']]) {
     const raw = scout();
     raw.stat_block.gear.push(link(gear, 1, 'Weapons'));
     raw.stat_block.offense.offensive_actions.push(strike('melee', weapon, [8, 3, -2], '1d4+3', 'piercing'));
@@ -291,6 +292,23 @@ test('only weapon gear counts, the most-runed match wins whatever the order, and
   };
   assert.deepEqual(pick(['+1 dagger', 'dagger']), [9, 4, -1]);
   assert.deepEqual(pick(['dagger', '+1 dagger']), [9, 4, -1]);
+  const dice = (names) => {
+    const d = scout();
+    d.stat_block.gear = names.map((n) => link(n, 3, 'Weapons'));
+    d.stat_block.offense.offensive_actions = [strike('melee', 'dagger', [10, 5, 0], '2d4+3', 'piercing')];
+    return strikes(apply(d, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword')[2];
+  };
+  assert.equal(dice(['+1 dagger', '+1 striking dagger']), '1d8+3 slashing', 'equal potency: the striking one is the gear, so its die comes off');
+  assert.equal(dice(['+1 striking dagger', '+1 dagger']), '1d8+3 slashing');
+  const twin = scout();
+  const one = strike('melee', 'morningstar', [8, 3, -2], '1d6+3', 'bludgeoning');
+  const two = { ...strike('melee', 'morningstar', [8, 3, -2], '1d6+3', 'bludgeoning') };
+  two.attack.action_type = { name: 'Two Actions' };
+  const twinPick = (acts) => {
+    twin.stat_block.offense.offensive_actions = acts;
+    return apply(twin, step('equip', { item: LONGSWORD })).stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'longsword').attack.action_type;
+  };
+  assert.deepEqual(twinPick([one, two]), twinPick([two, one]), 'identical Strikes but for their actions: the order still does not decide');
   const blank = scout();
   blank.stat_block.gear = [link('', 1, 'Weapons')];
   blank.stat_block.offense.offensive_actions = [strike('melee', '', [6, 1, -4], '1d4+3', 'piercing'), strike('melee', 'dagger', [10, 5, 0], '1d4+3', 'piercing')];
