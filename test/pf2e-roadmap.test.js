@@ -77,3 +77,85 @@ test('every road map reads as about its own level, and a level step moves what i
   assert.equal(moved.doc.stat_block.defense.ac.value, 21); // moderate at 5
   assert.equal(strike(moved.doc.stat_block).bonus.bonuses[0], 15); // high at 5
 });
+
+// Level 5, read by hand from GM Core pp. 112-116 (moderate unless the road map names a column):
+// [str, dex, con, int, wis, cha, perception, ac, fort, ref, will, hp, attack, damage, spell DC, spell attack]
+const LEVEL_5 = {
+  brute: [5, 2, 5, 2, 2, 2, 9, 21, 15, 9, 12, 94, 15, '2d8+7'],
+  magical_striker: [4, 4, 4, 4, 4, 4, 12, 21, 12, 12, 12, 75, 15, '2d8+7', 19, 11],
+  skill_paragon: [4, 4, 4, 4, 4, 4, 12, 21, 9, 15, 12, 75, 13, '2d6+6'],
+  skirmisher: [4, 5, 4, 4, 4, 4, 12, 21, 9, 15, 12, 75, 13, '2d6+6'],
+  sniper: [4, 5, 4, 4, 4, 4, 15, 21, 9, 15, 12, 75, 15, '2d8+7'],
+  soldier: [5, 4, 4, 4, 4, 4, 12, 22, 15, 12, 12, 75, 15, '2d8+7'],
+  spellcaster: [4, 4, 4, 4, 4, 4, 12, 21, 9, 12, 15, 56, 11, '2d6+6', 22, 14],
+};
+
+test('every road map at level 5 matches the book, column by column', () => {
+  assert.deepEqual(Object.keys(LEVEL_5).sort(), Object.keys(ROAD_MAPS).sort());
+  for (const [road_map, want] of Object.entries(LEVEL_5)) {
+    const sb = roadmap({ road_map, level: 5 }).doc.stat_block;
+    const spells = sb.offense.offensive_actions.find((a) => a.offensive_action_type === 'spells')?.spells;
+    const got = [...['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => sb.statistics[a]), sb.senses.perception.value, sb.defense.ac.value,
+      ...['fort', 'ref', 'will'].map((k) => sb.defense.saves[k].value), sb.defense.hitpoints[0].hp, strike(sb).bonus.bonuses[0], strike(sb).damage[0].formula,
+      ...(spells ? [spells.saving_throw.dc, spells.spell_attack] : [])];
+    assert.deepEqual(got, want, road_map);
+  }
+});
+
+test('a book range is rounded half away from zero, so every number is whole at every level', () => {
+  // HP at level 0 high is 20-17 (18.5 -> 19); at -1 moderate 8-7 (7.5 -> 8) and low 6-5 (5.5 -> 6).
+  assert.equal(roadmap({ road_map: 'brute', level: 0 }).doc.stat_block.defense.hitpoints[0].hp, 19);
+  assert.equal(roadmap({ road_map: 'soldier', level: -1 }).doc.stat_block.defense.hitpoints[0].hp, 8);
+  assert.equal(roadmap({ road_map: 'spellcaster', level: -1 }).doc.stat_block.defense.hitpoints[0].hp, 6);
+  for (const road_map of Object.keys(ROAD_MAPS)) {
+    for (let level = -1; level <= 24; level++) {
+      JSON.stringify(roadmap({ road_map, level }).doc, (k, v) => {
+        if (typeof v === 'number') assert.ok(Number.isInteger(v), `${road_map} ${level} ${k} ${v}`);
+        return v;
+      });
+    }
+  }
+  assert.ok(Object.is(roadmap({ road_map: 'brute', level: -0 }).doc.stat_block.creature_type.level, 0));
+});
+
+test('the Strike has the shape of a published one, with the book dice at both ends of the tables', () => {
+  const sb = roadmap({ road_map: 'brute', level: -1 }).doc.stat_block;
+  const action = sb.offense.offensive_actions[0];
+  assert.equal(action.offensive_action_type, 'attack');
+  // A Goblin Warrior's Strike has these keys, and traits, which the GM adds with a weapon.
+  assert.deepEqual(Object.keys(action.attack).sort(), ['action_type', 'attack_type', 'bonus', 'damage', 'name', 'subtype', 'type', 'weapon']);
+  assert.equal(action.attack.action_type.name, 'One Action');
+  assert.deepEqual(action.attack.damage, [{ formula: '1d4+1', damage_type: 'bludgeoning', subtype: 'attack_damage', type: 'stat_block_section' }]);
+  assert.deepEqual(['fort', 'ref', 'will'].map((k) => sb.defense.saves[k].name), ['Fort', 'Ref', 'Will']);
+  assert.equal(strike(roadmap({ road_map: 'brute', level: 24 }).doc.stat_block).damage[0].formula, '4d12+26');
+  assert.equal(roadmap({ road_map: 'spellcaster', level: 1 }).doc.stat_block.offense.offensive_actions[1].name, 'Spells');
+});
+
+test('what the creature already has with no numbers stays', () => {
+  const doc = {
+    name: 'Thing',
+    stat_block: {
+      creature_type: { level: 0, size: 'Large' },
+      statistics: { languages: { languages: [] } },
+      senses: { special_senses: [{ name: 'darkvision' }] },
+      defense: { hitpoints: [{ immunities: [{ name: 'fire' }] }], resistances: [{ name: 'cold' }] },
+      offense: { speed: { name: '25 feet' }, offensive_actions: [{ name: 'Breath', offensive_action_type: 'ability' }] },
+    },
+  };
+  const sb = roadmap({ road_map: 'soldier', level: 2 }, doc).doc.stat_block;
+  assert.equal(sb.creature_type.size, 'Large');
+  assert.deepEqual(sb.statistics.languages, { languages: [] });
+  assert.equal(sb.senses.special_senses[0].name, 'darkvision');
+  assert.deepEqual(sb.defense.hitpoints[0].immunities, [{ name: 'fire' }]);
+  assert.equal(typeof sb.defense.hitpoints[0].hp, 'number');
+  assert.deepEqual(sb.defense.resistances, [{ name: 'cold' }]);
+  assert.equal(sb.offense.speed.name, '25 feet');
+  assert.deepEqual(sb.offense.offensive_actions.map((a) => a.name), ['Melee', 'Breath']);
+});
+
+test('roadmap params that are not an object fail, not throw', () => {
+  for (const params of [undefined, null, 'brute', ['brute', 3]]) {
+    const r = applyStep(scratch(), { v: 1, kind: 'roadmap', id: 'r', params });
+    assert.equal(r.status, 'failed');
+  }
+});

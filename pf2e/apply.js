@@ -540,20 +540,26 @@ function roadmapStep(doc, { road_map, toughness, level }) {
   const sb = objectOr(doc?.stat_block);
   if (levelNumbers(sb).length || ATTRIBUTES.some((a) => sb.statistics?.[a] !== undefined)) return fail('the creature already has numbers; a road map starts one from scratch');
   const map = { ...ROAD_MAPS[road_map], ...(toughness && { hp: toughness }) };
-  // Every column read here is whole at every level (only the skill table holds .5 midpoints).
-  const read = (table, stat) => TABLES[table].rows[level + 1][TABLES[table].columns.indexOf(map[stat] ?? 'moderate')];
+  // A book range ("20-17" HP) is stored as its midpoint; round it half away from zero, as the level move does.
+  const read = (table, stat) => {
+    const v = TABLES[table].rows[level + 1][TABLES[table].columns.indexOf(map[stat] ?? 'moderate')];
+    return Math.sign(v) * Math.round(Math.abs(v));
+  };
   const out = copy(objectOr(doc));
   const s = (out.stat_block = objectOr(out.stat_block));
-  s.creature_type = { ...objectOr(s.creature_type), level };
+  s.creature_type = { ...objectOr(s.creature_type), level: level + 0 }; // -0 is a whole number too
   s.statistics = { ...objectOr(s.statistics) };
   for (const a of ATTRIBUTES) s.statistics[a] = read('attribute', a);
   s.senses = { ...objectOr(s.senses), perception: section('perception', { value: read('perception', 'perception') }) };
   const save = (k, name) => section('save', { name, value: read('save', k) });
+  // Anything already there (an ability, an immunity on the pool) stays; the numbers go in beside it.
+  const listOr = (v) => (Array.isArray(v) ? v : []);
+  const pools = listOr(s.defense?.hitpoints);
   s.defense = {
     ...objectOr(s.defense),
     ac: section('armor_class', { value: read('ac', 'ac') }),
     saves: section('saves', { fort: save('fort', 'Fort'), ref: save('ref', 'Ref'), will: save('will', 'Will') }),
-    hitpoints: [section('hitpoints', { hp: read('hp', 'hp') })],
+    hitpoints: [section('hitpoints', { ...objectOr(pools[0]), hp: read('hp', 'hp') }), ...pools.slice(1)],
   };
   const hit = read('strike_attack', 'strike_attack');
   const kind = map.ranged ? 'ranged' : 'melee';
@@ -576,7 +582,7 @@ function roadmapStep(doc, { road_map, toughness, level }) {
       spells: section('spells', { name: 'Spells', saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: read('spell_attack', 'spell_attack') }),
     }));
   }
-  s.offense = { ...objectOr(s.offense), offensive_actions: actions };
+  s.offense = { ...objectOr(s.offense), offensive_actions: [...actions, ...listOr(s.offense?.offensive_actions)] };
   return { doc: out, status: 'applied' };
 }
 
