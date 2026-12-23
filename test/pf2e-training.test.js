@@ -55,6 +55,7 @@ test('an unlisted skill is added: attribute + level + proficiency, or the attrib
   assert.equal(skill(train(wolf(), { skill: 'Acrobatics', rank: 'master' }).doc, 'Acrobatics').value, 4 + 1 + 6);
   assert.equal(skill(train(wolf(), { skill: 'hunting lore', rank: 'untrained' }).doc, 'Hunting Lore').value, -4);
   assert.equal(skill(train(wolf(), { skill: 'Hunting Lore', rank: 'trained' }).doc, 'Hunting Lore').value, -4 + 1 + 2);
+  assert.ok(skill(train(wolf(), { skill: "hunter's fortune-telling lore", rank: 'trained' }).doc, "Hunter's Fortune-Telling Lore"));
   const bare = { stat_block: { creature_type: { level: 1 } } };
   const r = train(bare, { skill: 'Arcana', rank: 'trained' });
   assert.equal(r.status, 'waiting');
@@ -79,4 +80,15 @@ test('a level keep leaves a stored rank alone; only the default follows the leve
   assert.equal(skill(kept, 'Stealth').rank, 'master');
   assert.equal(skill(kept, 'Athletics').rank, undefined);
   assert.equal(defaultRank('skill', kept.stat_block.creature_type.level), 'master');
+});
+
+test('edge cases: a listed skill with no number fails; a fractional level waits; the name is trimmed; a stored rank that is no rank counts as the default', () => {
+  const doc = wolf();
+  doc.stat_block.statistics.skills.push({ name: 'Diplomacy' });
+  assert.match(train(doc, { skill: 'Diplomacy', rank: 'expert' }).reason, /no number/);
+  assert.equal(train(wolf(1.5), { skill: 'Stealth', rank: 'expert' }).status, 'waiting');
+  assert.equal(skill(train(wolf(), { skill: '  Stealth ', rank: 'expert' }).doc, 'Stealth').value, 12);
+  const odd = wolf();
+  odd.stat_block.statistics.skills[1].rank = 'grandmaster';
+  assert.equal(skill(train(odd, { skill: 'Stealth', rank: 'expert' }).doc, 'Stealth').value, 12);
 });

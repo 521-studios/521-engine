@@ -44,7 +44,7 @@ export const ROAD_MAPS = {
   spellcaster: { fort: 'low', will: 'high', hp: 'low', strike_attack: 'low', strike_damage: 'moderate', spell_dc: 'high', spell_attack: 'high' },
 };
 
-// Proficiency ranks, in order. Trained and better add level + 2 per step above untrained; untrained adds nothing.
+// Proficiency ranks, in order.
 export const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
 
 // Monster Core p. 7: the usual rank for a listed skill or Perception, from the level it is reached

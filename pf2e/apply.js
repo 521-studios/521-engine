@@ -587,8 +587,6 @@ function roadmapStep(doc, { road_map, toughness, level }) {
   return { doc: out, status: 'applied' };
 }
 
-// Sets a skill's or Perception's rank and moves its number by the proficiency between the ranks
-// (521-architect monster-lab.md §4). A skill the creature doesn't list is added.
 function trainingStep(doc, { skill, rank }) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (typeof skill !== 'string' || skill.trim() === '') return fail('training needs a skill (or perception)');
@@ -609,7 +607,7 @@ function trainingStep(doc, { skill, rank }) {
       if (!attribute) return fail(`${name} is not a skill; a Lore is named like Sailing Lore`);
       const mod = sb.statistics?.[attribute];
       if (!Number.isFinite(mod)) return { status: 'waiting', reason: `${name} needs the creature's ${attribute[0].toUpperCase()}${attribute.slice(1)} modifier` };
-      sb.statistics = { ...objectOr(sb.statistics), skills: [...listOr(sb.statistics?.skills), section('skill', { name: name.replace(/\b\w/g, (c) => c.toUpperCase()), value: mod + proficiency(rank, level), rank })] };
+      sb.statistics = { ...objectOr(sb.statistics), skills: [...listOr(sb.statistics?.skills), section('skill', { name: name.replace(/(^|[\s-])\w/g, (c) => c.toUpperCase()), value: mod + proficiency(rank, level), rank })] };
       return { doc: out, status: 'applied' };
     }
     if (!Number.isFinite(sb.statistics.skills[i]?.value)) return fail(`${name} has no number to train`);
@@ -617,7 +615,7 @@ function trainingStep(doc, { skill, rank }) {
   }
   // Written in place: nothing is built on a skill or Perception, and no prose follows them.
   const entry = pointer.split('/').slice(1).reduce((v, k) => v[k], out);
-  entry.value += proficiency(rank, level) - proficiency(entry.rank ?? defaultRank(kind, level), level);
+  entry.value += proficiency(rank, level) - proficiency(RANKS.includes(entry.rank) ? entry.rank : defaultRank(kind, level), level);
   entry.rank = rank;
   return { doc: out, status: 'applied' };
 }
