@@ -349,8 +349,8 @@ test('armor check and Speed penalties: on Str and Dex skills and every Speed; me
   const off = apply(worn, step('unequip', { target: gearId(worn, 'full plate'), item: PLATE }));
   assert.deepEqual([skills(off), speeds(off)], [[8, 6, 3], [[25, '25 feet'], [20, 'swim 20 feet']]], 'unequip gives them back');
   const slow = moving(scout());
-  slow.stat_block.offense.speed.movement.forEach((m, i) => { m.value = [10, 5][i]; m.name = ['10 feet', 'swim 5 feet'][i]; });
-  assert.deepEqual(speeds(apply(slow, step('equip', { item: PLATE }))), [[5, '5 feet'], [5, 'swim 5 feet']], 'a penalty stops at 5 feet');
+  slow.stat_block.offense.speed.movement.forEach((m, i) => { m.value = [10, 3][i]; m.name = ['10 feet', 'swim 3 feet'][i]; });
+  assert.deepEqual(speeds(apply(slow, step('equip', { item: PLATE }))), [[5, '5 feet'], [3, 'swim 3 feet']], 'a penalty stops at 5 feet, and never raises a slower Speed');
   const none = { ...PLATE, stat_block: { ...PLATE.stat_block, defense: { ...PLATE.stat_block.defense, speed_penalty: { bonus_value: 0 } } } };
   assert.deepEqual(speeds(apply(moving(warrior()), step('equip', { item: none }))), [[25, '25 feet'], [20, 'swim 20 feet']], 'no penalty and Strength met: still no bonus');
   const blank = moving(scout());
