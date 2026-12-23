@@ -610,7 +610,12 @@ function trainingStep(doc, { skill, rank }) {
       if (!attribute) return fail(`${name} is not a skill; a Lore is named like Sailing Lore`);
       const mod = sb.statistics?.[attribute];
       if (!Number.isFinite(mod)) return { status: 'waiting', reason: `${name} needs the creature's ${attribute[0].toUpperCase()}${attribute.slice(1)} modifier` };
-      sb.statistics = { ...objectOr(sb.statistics), skills: [...listOr(sb.statistics?.skills), section('skill', { name: name.replace(/(^|[\s-])\w/g, (c) => c.toUpperCase()), value: mod + proficiency(rank, level), rank })] };
+      // As the books list them: before the first skill that sorts after it, leaving the others where they are.
+      const added = section('skill', { name: name.replace(/(^|[\s-])\w/g, (c) => c.toUpperCase()), value: mod + proficiency(rank, level), rank });
+      const skills = [...listOr(sb.statistics?.skills)];
+      const at = skills.findIndex((s) => lower(s?.name) > lower(added.name));
+      skills.splice(at < 0 ? skills.length : at, 0, added);
+      sb.statistics = { ...objectOr(sb.statistics), skills };
       return { doc: out, status: 'applied' };
     }
     if (!Number.isFinite(sb.statistics.skills[i]?.value)) return fail(`${name} has no number to train`);
