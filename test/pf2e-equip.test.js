@@ -5,7 +5,7 @@ import { applyStep, tagItems } from '../pf2e/apply.js';
 // Trimmed from pfsrd2-data (schema 1.4): Boggard Warrior and Scout, and catalog items. Inline so goja runs it.
 const link = (name, aonid, obj) => ({ links: [{ alt: name, aonid, 'game-obj': obj, name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' });
 const strike = (kind, weapon, bonuses, formula, type, traits) => ({
-  attack: { attack_type: kind, bonus: { bonuses }, damage: [{ damage_type: type, formula }], name: kind === 'melee' ? 'Melee' : 'Ranged', traits, weapon },
+  attack: { action_type: { name: 'One Action' }, attack_type: kind, bonus: { bonuses }, damage: [{ damage_type: type, formula }], name: kind === 'melee' ? 'Melee' : 'Ranged', traits, weapon },
   name: kind === 'melee' ? 'Melee' : 'Ranged',
 });
 const warrior = () => tagItems({
@@ -74,7 +74,42 @@ test('equip a melee weapon: a new Strike based on the best printed weapon Strike
   const s = out.stat_block.offense.offensive_actions[2];
   assert.deepEqual(s.attack.traits.map((t) => t.name), ['Versatile']);
   assert.equal(s.name, 'Melee');
+  assert.deepEqual(s.attack.action_type, { name: 'One Action' });
   assert.deepEqual(out.stat_block.gear.at(-1), link('longsword', 31, 'Weapons'));
+});
+
+test('the reference is the best printed Strike: a gear weapon\'s first, then bonus, dice and flat, whatever the order', () => {
+  const doc = warrior();
+  const acts = doc.stat_block.offense.offensive_actions;
+  acts.unshift(strike('melee', 'claw', [14, 9, 4], '2d6+6', 'slashing'));
+  doc.stat_block.gear.push(link('greatclub', 9, 'Weapons'));
+  acts.splice(2, 0, strike('melee', 'greatclub', [10, 5, 0], '2d6+6', 'bludgeoning'));
+  const pick = (d) => strikes(apply(d, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword');
+  assert.deepEqual(pick(doc), ['longsword', [10, 5, 0], '2d8+6 slashing'], 'the claw is not a gear weapon; the greatclub beats the club on dice');
+  const flipped = JSON.parse(JSON.stringify(doc));
+  flipped.stat_block.offense.offensive_actions.reverse();
+  assert.deepEqual(pick(flipped), ['longsword', [10, 5, 0], '2d8+6 slashing'], 'and the order of the Strikes does not matter');
+});
+
+test('a negative Strength stays on the damage, with its sign', () => {
+  const doc = scout();
+  doc.stat_block.statistics.str = -2;
+  doc.stat_block.offense.offensive_actions[0].attack.damage[0].formula = '1d6-2';
+  doc.stat_block.offense.offensive_actions[1].attack.damage[0].formula = '1d6-2';
+  assert.deepEqual(strikes(apply(doc, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword')[2], '1d8-2 slashing');
+  assert.deepEqual(strikes(apply(doc, step('equip', { item: SHORTBOW }))).at(-1)[2], '1d6 piercing', 'propulsive adds a negative Str in full');
+});
+
+test('equip and unequip do not change their inputs', () => {
+  const doc = warrior();
+  const before = JSON.stringify(doc);
+  const item = JSON.parse(JSON.stringify(SHORTBOW));
+  apply(doc, step('equip', { item }));
+  apply(doc, step('equip', { item: CHAIN }));
+  apply(doc, step('unequip', { target: gearId(doc, 'club'), item: LONGSWORD }));
+  apply(doc, step('unequip', { target: gearId(doc, 'studded leather armor'), item: STUDDED }));
+  assert.equal(JSON.stringify(doc), before);
+  assert.deepEqual(item, SHORTBOW);
 });
 
 test('an agile weapon takes the agile multiple attack penalty', () => {
@@ -118,6 +153,7 @@ test('armor: unequip takes off its item bonus and gives back the Dex it capped; 
   const s = scout();
   const chain = apply(s, step('equip', { item: CHAIN }));
   assert.equal(chain.stat_block.defense.ac.value, 19, 'printed 16 + chain mail 4 - 1 Dex over its cap');
+  assert.equal(apply(s, step('equip', { item: armor('Padded Armor', 1, 1) })).stat_block.defense.ac.value, 17, 'no cap, no Dex lost');
   assert.equal(apply(chain, step('unequip', { target: gearId(chain, 'leather armor'), item: LEATHER })).stat_block.defense.ac.value, 18,
     'leather armor gave 1; its cap of 4 hid none of Dex 2');
 });
@@ -137,6 +173,10 @@ test('equip and unequip that cannot apply fail or wait with a reason', () => {
     [step('unequip', { target: '/stat_block/gear/@base.rope.0', item: LONGSWORD }), 'waiting', /Rope: no longer on the creature/],
     [step('unequip', { target: '/stat_block/defense/ac', item: STUDDED }), 'failed', /unequip targets a gear entry/],
     [step('unequip', { target: gearId(w, 'club') }), 'failed', /unequip needs the item's catalog entry/],
+    [step('equip', { item: { name: 'Buckler', stat_block: { defense: { hardness: 3 } } } }), 'failed', /Buckler is not a weapon or armor/],
+    [step('equip', { item: weapon('Net', 9, 'melee', '—', '') }), 'failed', /Net has no damage dice/],
+    [step('equip', { item: CHAIN }), 'failed', /the creature has no AC to change/, { ...w, stat_block: { ...w.stat_block, defense: {} } }],
+    [step('equip', { item: CHAIN }), 'failed', /the creature has no stat block/, { name: 'Nothing' }],
   ];
   for (const [s, status, re, doc = w] of cases) {
     const r = applyStep(doc, s);

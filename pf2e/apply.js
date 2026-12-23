@@ -120,10 +120,7 @@ const armorAc = (item, dex) => {
 function changeAc(out, delta, source) {
   const ac = out.stat_block?.defense?.ac;
   if (!Number.isFinite(ac?.value)) return { status: 'failed', reason: 'the creature has no AC to change' };
-  const moved = addToNumber(out, '/stat_block/defense/ac/value', delta, source);
-  if (moved) return { doc: moved, status: 'applied' };
-  ac.value += delta;
-  return { doc: out, status: 'applied' };
+  return { doc: addToNumber(out, '/stat_block/defense/ac/value', delta, source), status: 'applied' };
 }
 
 // A new Strike, based on the creature's best printed Strike of the same kind (a weapon's if it has one):
@@ -138,7 +135,13 @@ function equipWeapon(out, item) {
   const weapons = usable.filter(({ attack: a }) => gear.has(lower(a.weapon)));
   const pool = weapons.length ? weapons : usable;
   if (pool.length === 0) return { status: 'failed', reason: `no printed ${kind} Strike to base ${item.name} on` };
-  const ref = pool.reduce((a, b) => (b.attack.bonus.bonuses[0] > a.attack.bonus.bonuses[0] ? b : a)).attack;
+  // Highest bonus, then most dice, then highest flat, so the stat block's order never decides.
+  const rank = ({ attack: a }) => {
+    const [, count, , flat = 0] = a.damage[0].formula.match(DICE);
+    return [a.bonus.bonuses[0], Number(count), Number(flat)];
+  };
+  const better = (x, y) => { const [a, b] = [rank(x), rank(y)]; const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 && a[i] > b[i]; };
+  const ref = pool.reduce((a, b) => (better(b, a) ? b : a)).attack;
   const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
   const die = (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
   if (!die) return { status: 'failed', reason: `${item.name} has no damage dice` };

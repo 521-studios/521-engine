@@ -179,7 +179,7 @@ Monster Lab stores a creature as a base plus steps (521-architect `docs/architec
   - `equip { item }` and `unequip { target: /stat_block/gear/@<lab_id>, item }` take the item's catalog entry, which the caller resolves (521-architect `encounter-lifecycle-bridge.md`, "Gear in the stat block"). A printed block can't be split into armor, proficiency and Dex (doc 08), so both work as changes to the printed numbers:
     - A weapon adds a Strike after the last of its kind, based on the creature's best printed Strike of that kind, preferring one whose weapon is in its gear. The bonus and dice count stay; the die, damage type and traits are the item's; Strength is re-based (melee and thrown add it, propulsive half a positive one, other ranged none). Agile takes −4/−8. A ranged weapon gets a `Range` trait. Unequipping a weapon removes its gear entry and every Strike with that weapon.
     - Armor adds its item bonus less any Dex over its cap; unequip takes the same off.
-    - Not yet: runes and potency, finesse re-basing to Dex, armor speed and check penalties, shields, and `replaces` for an explicit swap. Encounter Builder runs equips before unequips, so a loadout swap bases the new weapon on the printed Strikes, the old one included.
+    - Not yet: runes and potency, the second mode of a combination weapon (only its first is used), finesse re-basing to Dex, armor speed and check penalties, shields, and `replaces` for an explicit swap. Encounter Builder runs equips before unequips, so a loadout swap bases the new weapon on the printed Strikes, the old one included.
 
 ## Conversion Strategy
 
