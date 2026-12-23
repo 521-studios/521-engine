@@ -290,7 +290,7 @@ const gearEntry = (item) => {
   return { links: [{ alt: name, aonid: item.aonid, 'game-obj': item['game-obj'], name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' };
 };
 
-// equip adds a catalog weapon or armor; unequip takes a gear entry off. Both work as changes to the printed block,
+// equip adds a catalog weapon, armor or shield; unequip takes a gear entry off. Both work as changes to the printed block,
 // which can't be split into armor, proficiency and Dex (docs/design/08-creature-schema-migration.md).
 function gearStep(doc, step, source) {
   const fail = (reason) => ({ status: 'failed', reason });

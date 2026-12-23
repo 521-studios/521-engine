@@ -489,3 +489,21 @@ test('the raised-shield note follows AC: a bonus, armor and a level move', () =>
   delete noAc.stat_block.defense.ac;
   assert.match(applyStep(noAc, step('equip', { item: STEEL })).reason, /no AC/);
 });
+
+test('shields: either marker classes one; unequip keeps other AC notes and needs none; a set AC moves the note; no bonus fails', () => {
+  const names = (d) => ac(d).modifiers?.map((m) => m.name);
+  const byType = { ...STEEL, stat_block: { defense: STEEL.stat_block.defense } };
+  const bySubtype = { ...STEEL, stat_block: { ...STEEL.stat_block, defense: { ...STEEL.stat_block.defense, ac_bonus: { bonus_value: 2 } } } };
+  for (const item of [byType, bySubtype]) assert.deepEqual(ac(apply(warrior(), step('equip', { item }))).value, 17, 'a shield, not armor');
+
+  const printed = warrior();
+  printed.stat_block.gear.push({ ...link('steel shield', 3, 'Shields'), lab_id: 'base.sh.0' });
+  assert.deepEqual(ac(apply(printed, step('unequip', { target: '/stat_block/gear/@base.sh.0', item: STEEL }))), { value: 17 }, 'no note to drop');
+  printed.stat_block.defense.ac.modifiers = [{ name: 'vs. ranged' }, { name: '19 with shield raised' }];
+  const off = apply(printed, step('unequip', { target: '/stat_block/gear/@base.sh.0', item: STEEL }));
+  assert.deepEqual(names(off), ['vs. ranged'], 'only the shield note goes');
+  assert.deepEqual(names(apply(printed, step('set', { target: '/stat_block/defense/ac/value', value: 20 }))), ['vs. ranged', '22 with shield raised']);
+
+  const flat = { ...STEEL, stat_block: { ...STEEL.stat_block, defense: { ac_bonus: { bonus_type: 'shield' } } } };
+  assert.deepEqual([applyStep(warrior(), step('equip', { item: flat })).status, applyStep(warrior(), step('equip', { item: flat })).reason], ['failed', 'Steel Shield has no shield bonus']);
+});
