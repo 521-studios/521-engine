@@ -2,7 +2,7 @@
 // Targets are JSON Pointers in which a list item is written @<lab_id>, never by index.
 // applyStep never changes its input and never throws for a step it can't apply.
 import { DAG, Registry } from '../src/index.js';
-import { PF2E_STACKING, PROPERTY_RUNE_DAMAGE, RANKS, ROAD_MAPS, SKILL_ATTRIBUTES } from './rules.js';
+import { LEGACY_PROPERTY_RUNE_DAMAGE, PF2E_STACKING, PROPERTY_RUNE_DAMAGE, RANKS, ROAD_MAPS, SKILL_ATTRIBUTES } from './rules.js';
 import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
@@ -200,8 +200,11 @@ const propertyRunes = (item) => (Array.isArray(item.stat_block.runes) ? item.sta
   .map((r) => lower(r.name).trim().replace(new RegExp(`^(.+) \\((${GRADES})\\)$`), '$2 $1'));
 const baseRune = (name) => name.replace(new RegExp(`^(?:${GRADES}) `), '');
 // Own keys only, so a rune named 'constructor' adds nothing. A rune and its greater form count once.
-const runeDamage = (runes) => [...new Set(runes.map(baseRune))]
-  .filter((r) => Object.prototype.hasOwnProperty.call(PROPERTY_RUNE_DAMAGE, r)).map((r) => PROPERTY_RUNE_DAMAGE[r]);
+// The creature's edition picks the table: a legacy creature takes legacy rune damage.
+const runeDamage = (runes, edition) => {
+  const table = edition === 'legacy' ? LEGACY_PROPERTY_RUNE_DAMAGE : PROPERTY_RUNE_DAMAGE;
+  return [...new Set(runes.map(baseRune))].filter((r) => Object.prototype.hasOwnProperty.call(table, r)).map((r) => table[r]);
+};
 const tier = (n, word) => (n > 0 ? `${['', '', 'greater ', 'major '][n] ?? ''}${word} ` : '');
 
 // Armor's check penalty (on Str and Dex skills) and Speed penalty. Meeting its Strength value drops the check penalty
@@ -303,7 +306,7 @@ function equipWeapon(out, item, replaces) {
           bonus: { bonuses: [first, first - step, first - 2 * step], subtype: 'attack_bonus', type: 'stat_block_section' },
           damage: [
             { damage_type: mode.damage[0].damage_type, formula: `${dice}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' },
-            ...runeDamage(propertyRunes(item)).map((d) => ({ ...d, subtype: 'attack_damage', type: 'stat_block_section' })),
+            ...runeDamage(propertyRunes(item), out.edition).map((d) => ({ ...d, subtype: 'attack_damage', type: 'stat_block_section' })),
           ],
           name: label, subtype: 'attack', traits, type: 'stat_block_section', weapon: lower(item.name),
         },

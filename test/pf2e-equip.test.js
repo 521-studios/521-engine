@@ -538,6 +538,16 @@ test('a shield brings Shield Block, once; the last shield off takes it away', ()
   assert.equal(unequip(bare, 'base.sh.0').stat_block.defense, undefined, 'a creature with no defense block');
 });
 
+test('a legacy creature takes legacy rune damage: holy good, unholy evil, anarchic and axiomatic; the rest as remastered', () => {
+  const etched = (...names) => ({ ...LONGSWORD, stat_block: { ...LONGSWORD.stat_block, runes: names.map((name) => ({ name, form: 'property' })) } });
+  const legacy = () => ({ ...warrior(), edition: 'legacy' });
+  const extra = (doc, ...names) => strikes(apply(doc, step('equip', { item: etched(...names) })))[2][2];
+  assert.equal(extra(legacy(), 'Holy', 'Anarchic'), '1d8+6 slashing, 1d6 good, 1d6 chaotic');
+  assert.equal(extra(legacy(), 'Unholy', 'Axiomatic', 'Flaming'), '1d8+6 slashing, 1d6 evil, 1d6 lawful, 1d6 fire');
+  assert.equal(extra(warrior(), 'Holy', 'Anarchic'), '1d8+6 slashing, 1d4 spirit', 'remastered: spirit, and no anarchic rune');
+  assert.equal(extra({ ...warrior(), edition: 'remastered' }, 'Unholy'), '1d8+6 slashing, 1d4 spirit');
+});
+
 test('property runes: each adds its printed extra damage to the Strike and its name to the gear entry', () => {
   const etched = (...runes) => ({ ...LONGSWORD, stat_block: { ...LONGSWORD.stat_block, runes } });
   const flaming = { name: 'Flaming', form: 'property', level: 8 };

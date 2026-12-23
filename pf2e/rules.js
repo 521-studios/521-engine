@@ -31,6 +31,17 @@ export const PROPERTY_RUNE_DAMAGE = {
   wounding: { formula: '1d6', damage_type: 'bleed', persistent: true },
 };
 
+// A legacy creature's runes (edition 'legacy'), from the Core Rulebook: alignment damage where the
+// remaster deals spirit, and the two runes the remaster dropped. As printed legacy creatures carry it
+// ("holy warhammer ... plus 1d6 good").
+export const LEGACY_PROPERTY_RUNE_DAMAGE = {
+  ...PROPERTY_RUNE_DAMAGE,
+  anarchic: { formula: '1d6', damage_type: 'chaotic' },
+  axiomatic: { formula: '1d6', damage_type: 'lawful' },
+  holy: { formula: '1d6', damage_type: 'good' },
+  unholy: { formula: '1d6', damage_type: 'evil' },
+};
+
 // GM Core p. 116, Base Road Maps: the column each core statistic takes. Anything not listed is moderate,
 // as the book says. Where the book offers a choice ("high or extreme", "low Reflex or Will"), this is
 // the first one it names; the GM moves numbers from there. Speed, skills and special abilities are left to the GM.
