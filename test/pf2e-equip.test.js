@@ -420,6 +420,14 @@ test('equip with replaces: the new Strike is based on the named Strike, takes it
   assert.deepEqual(gearOf(apply(pair, step('equip', { item: LONGSWORD, replaces: 'base.s.0' }))), ['silver longsword', 'longsword'], 'the same weapon again: no duplicate');
   pair.stat_block.gear[0] = { ...link('+1 striking longsword', 31, 'Weapons'), lab_id: 'base.l.0' };
   assert.deepEqual(gearOf(apply(pair, step('equip', { item: DAGGER, replaces: 'base.s.0' }))), ['silver longsword', 'dagger'], 'a runed entry goes by its base');
+  const only = warrior();
+  only.stat_block.gear = [{ ...link('silver longsword', 31, 'Weapons'), lab_id: 'base.l.1' }];
+  only.stat_block.offense.offensive_actions = [{ ...strike('melee', 'longsword', [10, 5, 0], '1d8+6', 'slashing'), lab_id: 'base.s.0' }];
+  assert.deepEqual(gearOf(apply(only, step('equip', { item: DAGGER, replaces: 'base.s.0' }))), ['dagger'], 'no exact name: the entry the Strike wields goes');
+  const plural = warrior();
+  plural.stat_block.gear = [{ ...link('parrying dagger', 3, 'Weapons'), lab_id: 'base.g.0' }, { ...link('daggers', 3, 'Weapons'), lab_id: 'base.g.1' }];
+  plural.stat_block.offense.offensive_actions = [{ ...strike('melee', 'dagger', [10, 6, 2], '1d4+6', 'piercing'), lab_id: 'base.s.0' }];
+  assert.deepEqual(gearOf(apply(plural, step('equip', { item: LONGSWORD, replaces: 'base.s.0' }))), ['parrying dagger', 'longsword'], 'daggers is the exact name');
 });
 
 test('equip with replaces that cannot apply', () => {

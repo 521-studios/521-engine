@@ -208,7 +208,6 @@ function equipWeapon(out, item, replaces) {
   // Of two gear weapons a Strike could be ('+1 dagger', 'dagger'), the printed bonus is the better one's.
   const gearOf = (a) => gear.filter((g) => wields(a.weapon, g.base))
     .reduce((x, g) => (!x || g.potency > x.potency || (g.potency === x.potency && g.dice > x.dice) ? g : x), undefined);
-  // replaces names the Strike to swap out, which is then the one the new Strike is based on.
   const swap = replaces === undefined ? -1 : actions.findIndex((x) => isObject(x) && x.lab_id === replaces);
   if (replaces !== undefined && swap < 0) return { status: 'waiting', reason: `${nameOf(replaces)}: no longer on the creature` };
   if (swap >= 0 && !usable.includes(actions[swap])) return { status: 'failed', reason: `${actions[swap].attack?.weapon ?? nameOf(replaces)} is not a ${kind} Strike with a bonus and damage dice to base ${item.name} on` };
