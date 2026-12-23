@@ -254,6 +254,61 @@ function gearStep(doc, step, source) {
   return { doc: out, status: 'applied' };
 }
 
+// Where needle stands as a whole in s: '2d6' is not in '12d6' or '2d6+1', nor 'DC 41' in 'DC 410'.
+function wholeAt(s, needle) {
+  const at = [];
+  if (typeof s !== 'string' || needle === '') return at;
+  for (let i = s.indexOf(needle); i >= 0; i = s.indexOf(needle, i + 1)) {
+    if (!/[A-Za-z0-9]/.test(s[i - 1] ?? '') && !/[A-Za-z0-9+]/.test(s[i + needle.length] ?? '')) at.push(i);
+  }
+  return at;
+}
+const needleOf = (entry) => (Number.isFinite(entry?.dc) ? `DC ${entry.dc}` : typeof entry?.formula === 'string' ? entry.formula : undefined);
+const hitsIn = (ability, needle) =>
+  ['text', 'effect'].flatMap((field) => wholeAt(ability[field], needle).map((start) => ({ field, start, end: start + needle.length })));
+const swapAt = (s, hits, to) => hits.reduceRight((acc, h) => acc.slice(0, h.start) + to + acc.slice(h.end), s);
+
+// Where an ability's sentence states one of its saves' DC ('DC 41') or damage entries' formula ('13d10'), for the Lab
+// to make clickable. null unless that is said exactly once in text and effect together, and no other entry of the
+// same list shares it.
+export function proseSpan(ability, entry) {
+  const needle = needleOf(entry);
+  const list = Number.isFinite(entry?.dc) ? ability?.saving_throw : ability?.damage;
+  if (!isObject(ability) || needle === undefined || !Array.isArray(list)) return null;
+  if (list.filter((e) => needleOf(e) === needle).length > 1) return null;
+  const hits = hitsIn(ability, needle);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+// Printed text that repeats a changed number follows it: a speed's name, a save's text, and its ability's sentence
+// unless another entry still has the old number. A DC said twice changes both; damage only where it is said once,
+// since a second '1d4' is often something else ('for 1d4 rounds').
+function follow(doc, pointer, was) {
+  const keys = pointer.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
+  const up = (n) => keys.slice(0, -n).reduce((v, k) => v?.[k], doc);
+  const [entry, field, list, ability] = [up(1), keys.at(-1), keys.at(-3), up(3)];
+  const now = entry?.[field];
+  if (!isObject(entry) || now === was || typeof now !== typeof was) return;
+  const reword = (obj, hits, to) => { for (const f of ['text', 'effect', 'name']) { const h = hits.filter((x) => x.field === f); if (h.length) obj[f] = swapAt(obj[f], h, to); } };
+  const own = (f, from) => wholeAt(entry[f], from).map((start) => ({ field: f, start, end: start + from.length }));
+  if (field === 'value' && entry.subtype === 'speed') reword(entry, own('name', `${was} feet`), `${now} feet`);
+  if (field === 'dc' && list === 'saving_throw') reword(entry, own('text', `DC ${was}`), `DC ${now}`);
+  if (!isObject(ability) || ability.subtype !== 'ability' || !Array.isArray(ability[list])) return;
+  const old = { [field]: was };
+  if (ability[list].some((e) => e !== entry && needleOf(e) === needleOf(old))) return;
+  const hits = hitsIn(ability, needleOf(old));
+  if (field === 'dc' && list === 'saving_throw') reword(ability, hits, `DC ${now}`);
+  if (field === 'formula' && list === 'damage' && hits.length === 1) reword(ability, hits, now);
+}
+
+// A formula's flat part: '1d6+2' and 2 give '1d6+4', '1d4' and 1 give '1d4+1', '3' and 1 give '4'.
+function addFlat(formula, amount) {
+  const m = formula.match(/^(?:(\d+d\d+)([+-]\d+)?|(-?\d+))$/);
+  if (!m) return undefined;
+  const flat = Number(m[2] ?? m[3] ?? 0) + amount;
+  return m[1] ? `${m[1]}${flat ? (flat > 0 ? '+' : '') + flat : ''}` : String(flat);
+}
+
 export function applyStep(doc, step) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(step)) return fail('a step must be an object');
@@ -267,12 +322,19 @@ export function applyStep(doc, step) {
   const { parent, key, pointer, holder } = at;
   const current = parent[key];
   const source = `lab:${step.id}`;
+  const done = (result) => { follow(result, pointer, current); return { doc: result, status: 'applied' }; };
 
   if (step.kind === 'bonus') {
     const { amount, on, note } = params;
     if (!Number.isFinite(amount)) return fail(`bonus amount must be a number, got ${amount}`);
     if (on !== 'value' && on !== 'roll') return fail(`bonus on must be value or roll, got ${on}`);
     if (current === undefined) return { status: 'waiting', reason: `${params.target} is not on the creature` };
+    if (key === 'formula' && typeof current === 'string' && on === 'value') {
+      const formula = addFlat(current, amount);
+      if (formula === undefined) return fail(`${params.target}: ${current} is not dice and/or a number`);
+      parent[key] = formula;
+      return done(out);
+    }
     if (typeof current !== 'number') return fail(`${params.target} is not a number`);
     if (on === 'roll') {
       const name = typeof note === 'string' && note !== '' ? note : `${amount < 0 ? '' : '+'}${amount}`;
@@ -280,9 +342,9 @@ export function applyStep(doc, step) {
       return { doc: out, status: 'applied' };
     }
     const moved = addToNumber(out, pointer, amount, source);
-    if (moved) return { doc: moved, status: 'applied' };
+    if (moved) return done(moved);
     parent[key] = current + amount;
-    return { doc: out, status: 'applied' };
+    return done(out);
   }
 
   const { value } = params;
@@ -291,7 +353,7 @@ export function applyStep(doc, step) {
     if (!Number.isFinite(value)) return fail(`${params.target} is a number; set it to a number`);
     // As a delta, so the value lands as typed and what it is built on (an attribute) still moves it later.
     const moved = addToNumber(out, pointer, value - current, source);
-    if (moved) return { doc: moved, status: 'applied' };
+    if (moved) return done(moved);
   }
   if (isObject(current) && current.lab_id !== undefined) {
     if (!isObject(value)) return fail(`${params.target} is an item; set it to an object`);
@@ -299,5 +361,5 @@ export function applyStep(doc, step) {
   } else {
     parent[key] = copy(value);
   }
-  return { doc: out, status: 'applied' };
+  return done(out);
 }
