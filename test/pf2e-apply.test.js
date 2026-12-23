@@ -109,6 +109,10 @@ test('set copies its value, and a target may escape / and ~', () => {
   const out = apply(base(), step('set', { target: JAWS, value }));
   value.name = 'changed';
   assert.equal(out.stat_block.offense.offensive_actions[0].name, 'Bite');
+  const extra = { x: 1 };
+  const plain = apply(base(), step('set', { target: '/stat_block/defense/ac/extra', value: extra }));
+  extra.x = 2;
+  assert.equal(plain.stat_block.defense.ac.extra.x, 1, 'a value set outside an item is copied too');
   const doc = base();
   doc.stat_block['a/b~c'] = { value: 1 };
   assert.equal(apply(doc, bonus('/stat_block/a~1b~0c/value', 2)).stat_block['a/b~c'].value, 3);
@@ -136,6 +140,8 @@ test('a missing target waits with a reason, and applies again when it is back', 
     { status: 'waiting', reason: '/stat_block/defense/hardness is not on the creature' }, 'a missing last key waits too');
   assert.deepEqual(applyStep(doc, bonus(`${JAWS}/attack/bonus/bonuses/3`, 1)),
     { status: 'waiting', reason: `${JAWS}/attack/bonus/bonuses/3 is not on the creature` });
+  assert.deepEqual(applyStep(doc, step('set', { target: `${JAWS}/attack/bonus/bonuses/3`, value: 1 })),
+    { status: 'waiting', reason: `${JAWS}/attack/bonus/bonuses/3 is not on the creature` }, 'a set past the end waits, it does not grow the list');
   assert.deepEqual(applyStep(gone, step('set', { target: '/stat_block/offense/offensive_actions/@01T.fire-aura.0/name', value: 'x' })),
     { status: 'waiting', reason: 'Fire aura: no longer on the creature' });
 });
