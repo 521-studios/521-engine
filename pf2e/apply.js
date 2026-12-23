@@ -465,6 +465,9 @@ function addFlat(formula, amount) {
   return m[1] ? `${m[1]}${flat ? (flat > 0 ? '+' : '') + flat : ''}` : String(flat);
 }
 
+const objectOr = (v) => (isObject(v) ? v : {});
+const listOr = (v) => (Array.isArray(v) ? v : []);
+
 // The numbers a level step moves, each as [pointer, table, value the column is read from].
 function levelNumbers(sb) {
   const out = [];
@@ -474,19 +477,19 @@ function levelNumbers(sb) {
   for (const k of ['fort', 'ref', 'will']) add(`/stat_block/defense/saves/${k}/value`, 'save', d.saves?.[k]?.value);
   add('/stat_block/defense/hitpoints/0/hp', 'hp', d.hitpoints?.[0]?.hp);
   add('/stat_block/senses/perception/value', 'perception', sb.senses?.perception?.value);
-  (sb.statistics?.skills ?? []).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
+  listOr(sb.statistics?.skills).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
   const abilityDcs = (ability, at) => (Array.isArray(ability?.saving_throw) ? ability.saving_throw : [])
     // A flat check's DC doesn't scale with level (h1hn.27); a GM can still change it by hand.
     .forEach((st, j) => st?.save_type !== 'Flat Check' && add(`${at}/saving_throw/${j}/dc`, 'spell_dc', st?.dc));
-  for (const k of ['automatic_abilities', 'reactive_abilities']) (d[k] ?? []).forEach((a, i) => abilityDcs(a, `/stat_block/defense/${k}/${i}`));
-  (sb.interaction_abilities ?? []).forEach((a, i) => abilityDcs(a, `/stat_block/interaction_abilities/${i}`));
-  (sb.offense?.offensive_actions ?? []).forEach((action, i) => {
+  for (const k of ['automatic_abilities', 'reactive_abilities']) listOr(d[k]).forEach((a, i) => abilityDcs(a, `/stat_block/defense/${k}/${i}`));
+  listOr(sb.interaction_abilities).forEach((a, i) => abilityDcs(a, `/stat_block/interaction_abilities/${i}`));
+  listOr(sb.offense?.offensive_actions).forEach((action, i) => {
     const at = `/stat_block/offense/offensive_actions/${i}`;
     abilityDcs(action?.ability, `${at}/ability`);
     add(`${at}/spells/saving_throw/dc`, 'spell_dc', action?.spells?.saving_throw?.dc);
     add(`${at}/spells/spell_attack`, 'spell_attack', action?.spells?.spell_attack);
     const strike = action?.attack;
-    const bonuses = strike?.bonus?.bonuses ?? [];
+    const bonuses = listOr(strike?.bonus?.bonuses);
     // Later attacks move with the first, so the multiple attack penalty stays as printed.
     bonuses.forEach((b, j) => add(`${at}/attack/bonus/bonuses/${j}`, 'strike_attack', b, bonuses[0]));
     const damage = Array.isArray(strike?.damage) ? strike.damage : [];
@@ -528,7 +531,6 @@ function levelStep(doc, { by, mode }) {
 }
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-const objectOr = (v) => (isObject(v) ? v : {});
 const section = (subtype, rest) => ({ ...rest, subtype, type: 'stat_block_section' });
 
 // A creature from scratch: the road map's columns read at the level (GM Core pp. 112-116).
@@ -553,7 +555,6 @@ function roadmapStep(doc, { road_map, toughness, level }) {
   s.senses = { ...objectOr(s.senses), perception: section('perception', { value: read('perception', 'perception') }) };
   const save = (k, name) => section('save', { name, value: read('save', k) });
   // Anything already there (an ability, an immunity on the pool) stays; the numbers go in beside it.
-  const listOr = (v) => (Array.isArray(v) ? v : []);
   const pools = listOr(s.defense?.hitpoints);
   s.defense = {
     ...objectOr(s.defense),

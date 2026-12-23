@@ -160,3 +160,10 @@ test('roadmap params that are not an object fail, not throw', () => {
     assert.equal(r.status, 'failed');
   }
 });
+
+test('lists that are not arrays fail or apply, never throw, for roadmap and level alike', () => {
+  const odd = { stat_block: { creature_type: { level: 1 }, statistics: { skills: {} }, interaction_abilities: 'x',
+    defense: { automatic_abilities: {} }, offense: { offensive_actions: { a: 1 } } } };
+  assert.equal(roadmap({ road_map: 'brute', level: 1 }, odd).status, 'applied');
+  assert.equal(applyStep(odd, { v: 1, kind: 'level', id: 'l', params: { by: 1, mode: 'move' } }).status, 'applied');
+});
