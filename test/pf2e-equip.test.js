@@ -322,3 +322,44 @@ test('only weapon gear counts, the most-runed match wins whatever the order, and
   sword.stat_block.offense.weapon_modes[0].modifiers = [{ bonus_type: 'status', bonus_value: 3, subtype: 'attack' }, { bonus_type: 'item', bonus_value: 'x', subtype: 'attack' }];
   assert.deepEqual(strikes(apply(scout(), step('equip', { item: sword }))).find((s) => s[0] === 'longsword')[1], [8, 3, -2], 'only a numeric item bonus is potency');
 });
+
+const PLATE = {
+  name: 'Full Plate', aonid: 9, 'game-obj': 'Armor',
+  stat_block: {
+    defense: { ac_bonus: { bonus_value: 6 }, dex_cap: { bonus_cap: 0 }, check_penalty: { bonus_value: -3 }, speed_penalty: { bonus_value: -10 } },
+    statistics: { strength_requirement: { remastered_value: 4 } },
+  },
+};
+const moving = (doc) => {
+  doc.stat_block.statistics.skills = [{ name: 'Athletics', value: 8 }, { name: 'Stealth', value: 6 }, { name: 'Diplomacy', value: 3 }];
+  doc.stat_block.offense.speed = { movement: [{ movement_type: 'walk', name: '25 feet', subtype: 'speed', value: 25 }, { movement_type: 'swim', name: 'swim 20 feet', subtype: 'speed', value: 20 }] };
+  return tagItems(doc, 'base');
+};
+const skills = (doc) => doc.stat_block.statistics.skills.map((s) => s.value);
+const speeds = (doc) => doc.stat_block.offense.speed.movement.map((m) => [m.value, m.name]);
+
+test('armor check and Speed penalties: on Str and Dex skills and every Speed; meeting its Strength drops the check and 5 feet', () => {
+  const weak = apply(moving(scout()), step('equip', { item: PLATE })); // Str 3 under 4
+  assert.deepEqual(skills(weak), [5, 3, 3], 'Athletics and Stealth take -3; Diplomacy does not');
+  assert.deepEqual(speeds(weak), [[15, '15 feet'], [10, 'swim 10 feet']], 'every Speed takes -10, and its name follows');
+  const strong = apply(moving(warrior()), step('equip', { item: PLATE })); // Str 4
+  assert.deepEqual(skills(strong), [8, 6, 3]);
+  assert.deepEqual(speeds(strong), [[20, '20 feet'], [15, 'swim 15 feet']]);
+  const worn = tagItems(weak, '01EQ');
+  const off = apply(worn, step('unequip', { target: gearId(worn, 'full plate'), item: PLATE }));
+  assert.deepEqual([skills(off), speeds(off)], [[8, 6, 3], [[25, '25 feet'], [20, 'swim 20 feet']]], 'unequip gives them back');
+  const light = { ...PLATE, stat_block: { ...PLATE.stat_block, defense: { ...PLATE.stat_block.defense, speed_penalty: { bonus_value: -5 } } } };
+  assert.deepEqual(speeds(apply(moving(warrior()), step('equip', { item: light }))), [[25, '25 feet'], [20, 'swim 20 feet']], 'never a Speed bonus');
+});
+
+test('finesse: a new Strike attacks with Dex when Dex is higher, damage keeps Strength; ranged is Dex either way', () => {
+  const nimble = scout();
+  nimble.stat_block.statistics.dex = 5; // morningstar 8 with Str 3
+  assert.deepEqual(strikes(apply(nimble, step('equip', { item: DAGGER })))[1], ['dagger', [10, 6, 2], '1d4+3 piercing'], '8 - Str 3 + Dex 5');
+  assert.deepEqual(strikes(apply(scout(), step('equip', { item: DAGGER })))[1], ['dagger', [8, 4, 0], '1d4+3 piercing'], 'Dex 2 under Str 3: Str');
+  const fenced = apply(nimble, step('equip', { item: DAGGER }));
+  fenced.stat_block.offense.offensive_actions = fenced.stat_block.offense.offensive_actions.filter(({ attack: a }) => a.weapon !== 'morningstar');
+  assert.deepEqual(strikes(apply(fenced, step('equip', { item: LONGSWORD })))[1], ['longsword', [8, 3, -2], '1d8+3 slashing'],
+    'based on a finesse Strike: its Dex comes off and Str goes on');
+  assert.deepEqual(strikes(apply(nimble, step('equip', { item: SHORTBOW })))[2], ['shortbow', [7, 2, -3], '1d6 piercing'], 'ranged on ranged: Dex both ways');
+});

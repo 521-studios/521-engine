@@ -2,7 +2,7 @@
 // Targets are JSON Pointers in which a list item is written @<lab_id>, never by index.
 // applyStep never changes its input and never throws for a step it can't apply.
 import { DAG, Registry } from '../src/index.js';
-import { PF2E_STACKING } from './rules.js';
+import { PF2E_STACKING, SKILL_ATTRIBUTES } from './rules.js';
 import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
@@ -157,13 +157,37 @@ function itemRunes(item) {
 }
 const tier = (n, word) => (n > 0 ? `${['', '', 'greater ', 'major '][n] ?? ''}${word} ` : '');
 
-function wear(out, ac, saves, source) {
-  const done = changeAc(out, ac, source);
-  if (done.status !== 'applied' || !saves) return done;
+// Armor's check penalty (on Str and Dex skills) and Speed penalty. Meeting its Strength value drops the check penalty
+// and takes 5 feet off the Speed penalty.
+function armorPenalties(item, str) {
+  const d = item.stat_block.defense;
+  const need = item.stat_block.statistics?.strength_requirement?.remastered_value;
+  const strong = Number.isInteger(need) && str >= need;
+  const check = Number.isFinite(d.check_penalty?.bonus_value) && !strong ? d.check_penalty.bonus_value : 0;
+  const speed = Number.isFinite(d.speed_penalty?.bonus_value) ? Math.min(0, d.speed_penalty.bonus_value + (strong ? 5 : 0)) : 0;
+  return { check, speed };
+}
+
+// sign 1 puts armor on, -1 takes it off.
+function wear(out, item, runes, sign, source) {
+  const sb = out.stat_block;
+  const dex = Number.isInteger(sb.statistics?.dex) ? sb.statistics.dex : 0;
+  const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
+  const done = changeAc(out, sign * (armorAc(item, dex) + runes.potency), source);
+  if (done.status !== 'applied') return done;
   let doc = done.doc;
-  for (const k of ['fort', 'ref', 'will']) {
-    if (Number.isFinite(doc.stat_block.defense.saves?.[k]?.value)) doc = addToNumber(doc, `/stat_block/defense/saves/${k}/value`, saves, source);
-  }
+  const move = (pointer, by) => {
+    const was = pointer.split('/').slice(1).reduce((v, k) => v?.[k], doc);
+    if (!Number.isFinite(was) || !by) return;
+    doc = addToNumber(doc, pointer, by, source) ?? doc;
+    follow(doc, pointer, was);
+  };
+  for (const k of ['fort', 'ref', 'will']) move(`/stat_block/defense/saves/${k}/value`, sign * runes.resilient);
+  const { check, speed } = armorPenalties(item, str);
+  (doc.stat_block.statistics?.skills ?? []).forEach((skill, i) => {
+    if (['str', 'dex'].includes(SKILL_ATTRIBUTES[lower(skill?.name)])) move(`/stat_block/statistics/skills/${i}/value`, sign * check);
+  });
+  (doc.stat_block.offense?.speed?.movement ?? []).forEach((_, i) => move(`/stat_block/offense/speed/movement/${i}/value`, sign * speed));
   return { doc, status: 'applied' };
 }
 
@@ -199,7 +223,12 @@ function equipWeapon(out, item) {
   const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
   const was = gearOf(ref) ?? { potency: 0, dice: 1 };
   const runes = itemRunes(item);
-  const first = ref.bonus.bonuses[0] - was.potency + runes.potency;
+  // Attack uses Dex for ranged, and for finesse when Dex is higher; damage keeps Strength.
+  const attackAttr = (t) => {
+    const dex = Number.isInteger(sb.statistics?.dex) ? sb.statistics.dex : 0;
+    return kind === 'ranged' || (hasTrait(t, 'finesse') && dex > str) ? dex : str;
+  };
+  const first = ref.bonus.bonuses[0] - attackAttr(ref.traits) + attackAttr(traits) - was.potency + runes.potency;
   const dice = Math.max(1, Number(count) - was.dice + runes.dice);
   const step = hasTrait(traits, 'agile') ? 4 : 5;
   const label = kind === 'melee' ? 'Melee' : 'Ranged';
@@ -235,11 +264,9 @@ function gearStep(doc, step, source) {
   if (!kind) return fail(`${item.name} is not a weapon or armor`);
   const out = copy(doc);
   if (!isObject(out.stat_block)) return fail('the creature has no stat block');
-  const dex = Number.isInteger(out.stat_block.statistics?.dex) ? out.stat_block.statistics.dex : 0;
 
   if (step.kind === 'equip') {
-    const runes = itemRunes(item);
-    const done = kind === 'weapon' ? equipWeapon(out, item) : wear(out, armorAc(item, dex) + runes.potency, runes.resilient, source);
+    const done = kind === 'weapon' ? equipWeapon(out, item) : wear(out, item, itemRunes(item), 1, source);
     if (done.status !== 'applied') return done;
     (done.doc.stat_block.gear ??= []).push(gearEntry(item));
     return done;
@@ -250,7 +277,7 @@ function gearStep(doc, step, source) {
   if (at.status) return at;
   const [entry] = at.parent.splice(at.key, 1);
   const runes = gearRunes(entry.name);
-  if (kind === 'armor') return wear(out, -(armorAc(item, dex) + runes.potency), -runes.resilient, source);
+  if (kind === 'armor') return wear(out, item, runes, -1, source);
   const actions = out.stat_block.offense?.offensive_actions;
   if (actions) out.stat_block.offense.offensive_actions = actions.filter(({ attack: a }) => !a || !wields(a.weapon, runes.base));
   return { doc: out, status: 'applied' };
