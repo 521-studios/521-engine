@@ -139,7 +139,12 @@ pfsrd2-data equipment JSON (e.g., +1 striking longsword)
 
 ### Conditions → Engine Game Objects
 
-pfsrd2-data conditions have descriptive text, so their effects are authored by hand in `pf2e/conditions.js`. `condition(key, value)` returns the game object for one value: Frightened 2 is a -2 status penalty on every check and DC (`CHECKS_AND_DCS`: `ac`, `perception`, `saving_throws.*`, `skills.*`, `attacks.*.bonus`). Effects name generic nodes, never document paths, so the same object works on a converted creature or a character. Value 0 has no effects. The value is play-time state held by the host: to change it, remove the object (`removeModifiersBySource(id)`) and load the new one. explain() names the condition as the source, and status stacking keeps only the worst penalty.
+pfsrd2-data conditions have descriptive text, so their effects are authored by hand in `pf2e/conditions.js`. `condition(key, value)` returns the game object for one value, a status penalty equal to the value on a set of checks and DCs (`CHECKS_AND_DCS`: `ac`, `perception`, `saving_throws.*`, `skills.*`, `attacks.*.bonus`):
+
+- Frightened and Sickened: all of them.
+- Clumsy (Dex), Enfeebled (Str), Stupefied (Int, Wis, Cha) and Drained (Con): those whose node says, in `data.attribute`, that it is built on that attribute. Enfeebled also lowers a Strike's Str-based damage. Drained also lowers `hp_max` by level (minimum 1) times its value, through a compute module that reads the value node `conditions.drained`.
+
+Effects name generic nodes and read the attribute from the node, never a document path or a creature-only table, so the same object works on a converted creature or a character. Value 0 has no effects. The value is play-time state held by the host: to change it, `removeCondition(dag, key)` and load the new one. explain() names the condition as the source, and status stacking keeps only the worst penalty. Losing current HP to Drained is the host's job, like durations.
 
 ### Templates → Engine Game Objects
 
