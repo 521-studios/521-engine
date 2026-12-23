@@ -168,12 +168,12 @@ test('equip and unequip that cannot apply fail or wait with a reason', () => {
   const w = warrior();
   const cases = [
     [step('equip', {}), 'failed', /equip needs the item's catalog entry/],
-    [step('equip', { item: { name: 'Rope', stat_block: {} } }), 'failed', /Rope is not a weapon or armor/],
+    [step('equip', { item: { name: 'Rope', stat_block: {} } }), 'failed', /Rope is not a weapon, armor or a shield/],
     [step('equip', { item: LONGSWORD }), 'failed', /no printed melee Strike to base Longsword on/, { ...w, stat_block: { ...w.stat_block, offense: { offensive_actions: [] } } }],
     [step('unequip', { target: '/stat_block/gear/@base.rope.0', item: LONGSWORD }), 'waiting', /Rope: no longer on the creature/],
     [step('unequip', { target: '/stat_block/defense/ac', item: STUDDED }), 'failed', /unequip targets a gear entry/],
     [step('unequip', { target: gearId(w, 'club') }), 'failed', /unequip needs the item's catalog entry/],
-    [step('equip', { item: { name: 'Buckler', stat_block: { defense: { hardness: 3 } } } }), 'failed', /Buckler is not a weapon or armor/],
+    [step('equip', { item: { name: 'Buckler', stat_block: { defense: { hardness: 3 } } } }), 'failed', /Buckler is not a weapon, armor or a shield/],
     [step('equip', { item: weapon('Net', 9, 'melee', '—', '') }), 'failed', /Net has no damage dice/],
     [step('equip', { item: CHAIN }), 'failed', /the creature has no AC to change/, { ...w, stat_block: { ...w.stat_block, defense: {} } }],
     [step('equip', { item: CHAIN }), 'failed', /the creature has no stat block/, { name: 'Nothing' }],
@@ -453,4 +453,87 @@ test('equip with replaces that cannot apply', () => {
     [step('equip', { item: LONGSWORD, replaces: 3 }), 'not a string'],
     [step('unequip', { target: gearId(w, 'club'), item: LONGSWORD, replaces: 'base.melee.0' }), 'unequip'],
   ]) assert.deepEqual(reason(w, s), ['failed', 'replaces names the lab id of a Strike, when equipping a weapon'], why);
+});
+
+const STEEL = {
+  name: 'Steel Shield', aonid: 3, 'game-obj': 'Shields',
+  stat_block: { subtype: 'shield', defense: { ac_bonus: { bonus_type: 'shield', bonus_value: 2 }, hitpoints: { hardness: 5, hp: 20, break_threshold: 10 } } },
+};
+const ac = (doc) => doc.stat_block.defense.ac;
+
+test('a shield: AC only while raised, as an AC note; its Hardness, HP and BT on its gear entry; unequip takes them off', () => {
+  const out = apply(warrior(), step('equip', { item: STEEL }));
+  assert.deepEqual(ac(out), { value: 17, modifiers: [{ name: '19 with shield raised', subtype: 'modifier', type: 'stat_block_section' }] });
+  assert.deepEqual(out.stat_block.gear.at(-1).modifiers.map((m) => m.name), ['Hardness 5', 'HP 20', 'BT 10']);
+  const held = tagItems(out, '01EQ');
+  assert.deepEqual(ac(apply(held, step('unequip', { target: gearId(held, 'steel shield'), item: STEEL }))), { value: 17 });
+
+  const two = tagItems(apply(held, { ...step('equip', { item: { ...STEEL, name: 'Tower Shield', stat_block: { ...STEEL.stat_block, defense: { ac_bonus: { bonus_type: 'shield', bonus_value: 4 } } } } }), id: '01T' }), '01T');
+  assert.deepEqual(ac(two).modifiers.map((m) => m.name), ['21 with shield raised'], 'one note: the newest shield\'s');
+  assert.equal(two.stat_block.gear.at(-1).modifiers, undefined, 'a shield with no stats gets none');
+  assert.deepEqual(ac(apply(two, step('unequip', { target: gearId(two, 'steel shield'), item: STEEL }))).modifiers.map((m) => m.name), ['21 with shield raised'],
+    'another shield is still held: the note stays');
+});
+
+test('the raised-shield note follows AC: a bonus, armor and a level move', () => {
+  const printed = warrior();
+  printed.stat_block.defense.ac.modifiers = [{ name: 'vs. ranged', subtype: 'modifier' }, { name: '19 with shield raised', subtype: 'modifier' }];
+  const names = (d) => ac(d).modifiers.map((m) => m.name);
+  assert.deepEqual(names(apply(printed, step('bonus', { target: '/stat_block/defense/ac/value', amount: 2, on: 'value' }))), ['vs. ranged', '21 with shield raised']);
+  assert.deepEqual(names(apply(printed, step('equip', { item: CHAIN }))), ['vs. ranged', '23 with shield raised'], 'chain mail adds 4 to AC, and to the note');
+  printed.stat_block.creature_type.level = 2;
+  const moved = apply(printed, step('level', { by: 1, mode: 'move' }));
+  assert.deepEqual(names(moved)[1], `${ac(moved).value + 2} with shield raised`);
+  assert.notEqual(ac(moved).value, 17, 'the level move did move AC');
+  const noAc = warrior();
+  delete noAc.stat_block.defense.ac;
+  assert.match(applyStep(noAc, step('equip', { item: STEEL })).reason, /no AC/);
+});
+
+test('shields: either marker classes one; unequip keeps other AC notes and needs none; a set AC moves the note; no bonus fails', () => {
+  const names = (d) => ac(d).modifiers?.map((m) => m.name);
+  const byType = { ...STEEL, stat_block: { defense: STEEL.stat_block.defense } };
+  const bySubtype = { ...STEEL, stat_block: { ...STEEL.stat_block, defense: { ...STEEL.stat_block.defense, ac_bonus: { bonus_value: 2 } } } };
+  for (const item of [byType, bySubtype]) assert.deepEqual(ac(apply(warrior(), step('equip', { item }))).value, 17, 'a shield, not armor');
+
+  const printed = warrior();
+  printed.stat_block.gear.push({ ...link('steel shield', 3, 'Shields'), lab_id: 'base.sh.0' });
+  assert.deepEqual(ac(apply(printed, step('unequip', { target: '/stat_block/gear/@base.sh.0', item: STEEL }))), { value: 17 }, 'no note to drop');
+  printed.stat_block.defense.ac.modifiers = [{ name: 'vs. ranged' }, { name: '19 with shield raised' }];
+  const off = apply(printed, step('unequip', { target: '/stat_block/gear/@base.sh.0', item: STEEL }));
+  assert.deepEqual(names(off), ['vs. ranged'], 'only the shield note goes');
+  assert.deepEqual(names(apply(printed, step('set', { target: '/stat_block/defense/ac/value', value: 20 }))), ['vs. ranged', '22 with shield raised']);
+  assert.deepEqual(names(apply(printed, step('set', { target: '/stat_block/defense/ac/value', value: 15 }))), ['vs. ranged', '17 with shield raised'], 'down as well as up');
+  printed.stat_block.defense.ac.modifiers.push({ subtype: 'modifier' });
+  assert.deepEqual(ac(apply(printed, step('set', { target: '/stat_block/defense/ac/value', value: 20 }))).modifiers.at(-1), { subtype: 'modifier' }, 'a nameless note is left alone');
+  const noted = warrior();
+  noted.stat_block.defense.ac.modifiers = [{ name: 'vs. ranged' }];
+  assert.deepEqual(names(apply(noted, step('equip', { item: STEEL }))), ['vs. ranged', '19 with shield raised'], 'equip keeps other AC notes');
+
+  const flat = { ...STEEL, stat_block: { ...STEEL.stat_block, defense: { ac_bonus: { bonus_type: 'shield' } } } };
+  assert.deepEqual([applyStep(warrior(), step('equip', { item: flat })).status, applyStep(warrior(), step('equip', { item: flat })).reason], ['failed', 'Steel Shield has no shield bonus']);
+});
+
+test('a shield brings Shield Block, once; the last shield off takes it away', () => {
+  const blocks = (d) => (d.stat_block.defense.reactive_abilities ?? []).filter((a) => a.name === 'Shield Block').length;
+  const one = tagItems(apply(warrior(), step('equip', { item: STEEL })), '01EQ');
+  const reaction = one.stat_block.defense.reactive_abilities[0];
+  assert.deepEqual([reaction.name, reaction.ability_type, reaction.action_type.name, reaction.links[0].aonid], ['Shield Block', 'reactive', 'Reaction', 32]);
+  assert.equal(blocks(apply(one, { ...step('equip', { item: STEEL }), id: '01B' })), 1, 'a second shield adds no second Shield Block');
+
+  const printed = warrior();
+  printed.stat_block.defense.reactive_abilities = [{ name: 'Attack of Opportunity' }, { name: 'Shield Block', lab_id: 'base.sb.0' }];
+  assert.deepEqual(apply(printed, step('equip', { item: STEEL })).stat_block.defense.reactive_abilities.map((a) => a.name), ['Attack of Opportunity', 'Shield Block'], 'a printed one is kept, not doubled');
+  printed.stat_block.gear.push({ ...link('steel shield', 3, 'Shields'), lab_id: 'base.sh.0' }, { ...link('wooden shield', 4, 'Shields'), lab_id: 'base.sh.1' });
+  const unequip = (d, id) => apply(d, step('unequip', { target: `/stat_block/gear/@${id}`, item: STEEL }));
+  const left = unequip(printed, 'base.sh.0');
+  assert.equal(blocks(left), 1, 'another shield is still held');
+  assert.deepEqual(unequip(left, 'base.sh.1').stat_block.defense.reactive_abilities.map((a) => a.name), ['Attack of Opportunity']);
+  assert.equal(unequip(tagItems(one, '01EQ'), one.stat_block.gear.at(-1).lab_id).stat_block.defense.reactive_abilities, undefined, 'none left: the list goes');
+  apply(warrior(), step('equip', { item: STEEL })).stat_block.defense.reactive_abilities[0].universal_monster_ability.trigger = 'changed';
+  assert.notEqual(apply(warrior(), step('equip', { item: STEEL })).stat_block.defense.reactive_abilities[0].universal_monster_ability.trigger, 'changed', 'each creature gets its own copy');
+  const bare = warrior();
+  delete bare.stat_block.defense;
+  bare.stat_block.gear.push({ ...link('steel shield', 3, 'Shields'), lab_id: 'base.sh.0' });
+  assert.equal(unequip(bare, 'base.sh.0').stat_block.defense, undefined, 'a creature with no defense block');
 });
