@@ -20,12 +20,48 @@ const VALUED = {
   drained: { name: 'Drained', targets: basedOn('con') },
 };
 
-const idOf = (key) => `pf2e:condition:${key}`;
+// Player Core pp. 442-445: conditions without a value. Each is the node conditions.<key> (base 1) plus its
+// penalties. The node's data.note gives the rules that change no number: explain() reports them, nothing applies them.
+const OFF_GUARD_AC = { target: 'ac', value: -2, bonus_type: 'circumstance' };
+const BINARY = {
+  'off-guard': {
+    name: 'Off-Guard', effects: [OFF_GUARD_AC],
+    note: 'Applies against everything. Off-guard only to certain creatures or attacks is the GM\'s call.',
+  },
+  prone: {
+    name: 'Prone', effects: [OFF_GUARD_AC, { target: 'attacks.*.bonus', value: -2, bonus_type: 'circumstance' }],
+    note: 'Off-guard. Can move only by Crawl and Stand. Can Take Cover for greater cover against ranged attacks (+4 circumstance to AC against them).',
+  },
+  fatigued: {
+    name: 'Fatigued', effects: [{ target: 'ac', value: -1, bonus_type: 'status' }, { target: 'saving_throws.*', value: -1, bonus_type: 'status' }],
+    note: 'Can\'t use exploration activities performed while traveling.',
+  },
+  // The -4 assumes vision is the only precise sense; the engine doesn't know a creature's senses.
+  blinded: {
+    name: 'Blinded', effects: [{ target: 'perception', value: -4, bonus_type: 'status' }],
+    note: 'The -4 to Perception applies only if vision is the only precise sense. Critically fails Perception checks that need sight. '
+      + 'All normal terrain is difficult terrain. Immune to visual effects. Overrides dazzled.',
+  },
+  dazzled: {
+    name: 'Dazzled', effects: [],
+    note: 'If vision is the only precise sense, everything is concealed from it: a DC 5 flat check to target a creature with an attack, spell or other effect (not an area).',
+  },
+};
+const ALIASES = { 'flat-footed': 'off-guard' };
 
-// The condition as a game object, for DAG.load() with the pf2e registry. Value 0 is no condition: the object
-// has no effects. Drained also lowers max HP by its value times the level, so it carries its value as the node
+const idOf = (key) => `pf2e:condition:${key}`;
+const keyOf = (key) => ALIASES[key] ?? key;
+
+// The condition as a game object, for DAG.load() with the pf2e registry. A binary condition takes no value.
+// For a valued one, value 0 is no condition: the object has no effects. Drained also lowers max HP by its value times the level, so it carries its value as the node
 // conditions.drained. To change a value, removeCondition() and load the new one.
-export function condition(key, value) {
+export function condition(name, value) {
+  const key = keyOf(name);
+  if (BINARY[key]) {
+    const { name: label, effects, note } = BINARY[key];
+    if (value !== undefined) throw new Error(`${label} takes no value, got ${value}`);
+    return { id: idOf(key), name: label, type: 'condition', nodes: { [`conditions.${key}`]: { base: 1, data: { note } } }, effects: effects.map((e) => ({ ...e })) };
+  }
   const def = VALUED[key];
   if (!def) throw new Error(`unknown condition: ${key}`);
   if (!Number.isInteger(value) || value < 0) throw new Error(`${def.name} needs a whole number value of 0 or more, got ${value}`);
@@ -40,8 +76,9 @@ export function condition(key, value) {
 }
 
 // Takes the condition's effects, and its value node if it has one, out of the DAG.
-export function removeCondition(dag, key) {
-  if (!VALUED[key]) throw new Error(`unknown condition: ${key}`);
+export function removeCondition(dag, name) {
+  const key = keyOf(name);
+  if (!VALUED[key] && !BINARY[key]) throw new Error(`unknown condition: ${key}`);
   dag.removeModifiersBySource(idOf(key));
   if (dag.hasNode(`conditions.${key}`)) dag.removeNode(`conditions.${key}`);
 }
