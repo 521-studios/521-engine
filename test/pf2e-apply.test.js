@@ -328,6 +328,7 @@ test('level keep changes only the level, at any level', () => {
 test('level move moves each number by its nearest GM Core column, once', () => {
   const doc = base();
   const out = apply(doc, level(2, 'move'));
+  // Each comment: the number's column, and that column's table cells at levels 1 and 3.
   assert.deepEqual(changed(doc, out).sort(), [
     ['replace', '/stat_block/creature_type/level', 3],
     ['replace', '/stat_block/defense/ac/value', 18], // moderate 15 -> 18
@@ -373,4 +374,38 @@ test('level step failures', () => {
   const none = base();
   delete none.stat_block.creature_type.level;
   assert.match(reason(level(1, 'keep'), none), /no level/);
+});
+
+test('level move: every ability DC, Perception, a Strike\'s columns, an unreadable formula, the table edges', () => {
+  const doc = wolf();
+  const sb = doc.stat_block;
+  const dc = (n) => ({ name: 'Aura', subtype: 'ability', saving_throw: [{ dc: n, subtype: 'save_dc', text: `DC ${n}` }] });
+  sb.defense.automatic_abilities = [dc(17)]; // high 17 -> 20
+  sb.defense.reactive_abilities = [dc(14)]; // moderate 14 -> 17
+  sb.interaction_abilities = [dc(20)]; // extreme 20 -> 23
+  sb.senses = { perception: { value: 7 } }; // moderate 7 -> 9
+  // Persistent damage is left out of the average (5.5: high 6 -> 12, not 9: extreme 8 -> 15), and the main formula is the first one.
+  sb.offense.offensive_actions[0].attack.damage = [{ effect: 'Grab' }, { formula: '1d6+2', damage_type: 'piercing' }, { formula: '1d6', damage_type: 'bleed', persistent: true }];
+  sb.offense.offensive_actions.push({ name: 'Odd', attack: { attack_type: 'melee', name: 'odd', bonus: { bonuses: [9] }, damage: [{ formula: '2d6 plus 1d4', damage_type: 'fire' }] } });
+  const out = apply(tagItems(doc, 'base'), level(2, 'move')).stat_block;
+  assert.deepEqual([out.defense.automatic_abilities, out.defense.reactive_abilities, out.interaction_abilities].map(([a]) => a.saving_throw[0].text), ['DC 20', 'DC 17', 'DC 23']);
+  assert.equal(out.senses.perception.value, 9);
+  assert.deepEqual(out.offense.offensive_actions[0].attack.damage.map((c) => c.formula), [undefined, '1d6+8', '1d6']);
+  assert.equal(out.offense.offensive_actions[1].attack.damage[0].formula, '2d6 plus 1d4', 'a formula addFlat can\'t read keeps its number');
+
+  const four = wolf();
+  four.stat_block.creature_type.level = 4;
+  four.stat_block.offense.offensive_actions[0].attack.bonus.bonuses = [16, 9];
+  assert.deepEqual(apply(four, level(1, 'move')).stat_block.offense.offensive_actions[0].attack.bonus.bonuses, [17, 10],
+    'a later attack takes the first\'s column (extreme +1), not its own (low +2)');
+  const edge = (from, by) => { const d = wolf(); d.stat_block.creature_type.level = from; return apply(d, level(by, 'move')).stat_block.creature_type.level; };
+  assert.equal(edge(0, -1), -1);
+  assert.equal(edge(23, 1), 24);
+  assert.equal(edge(-1, 25), 24);
+  const three = wolf();
+  three.stat_block.creature_type.level = 3;
+  three.stat_block.statistics.skills[0].value = 4; // low: 6 -> 7.5 -> 6
+  const up = apply(three, level(1, 'move'));
+  assert.equal(up.stat_block.statistics.skills[0].value, 6, 'a half delta rounds away from zero');
+  assert.equal(apply(up, level(-1, 'move')).stat_block.statistics.skills[0].value, 4, 'and back down');
 });

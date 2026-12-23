@@ -317,7 +317,7 @@ function addFlat(formula, amount) {
 // The numbers a level step moves, each as [pointer, table, value the column is read from].
 function levelNumbers(sb) {
   const out = [];
-  const add = (pointer, table, value, by = value) => { if (Number.isFinite(value)) out.push([pointer, table, by]); };
+  const add = (pointer, table, value, by = value) => { if (Number.isFinite(value) && Number.isFinite(by)) out.push([pointer, table, by]); };
   const d = sb.defense ?? {};
   add('/stat_block/defense/ac/value', 'ac', d.ac?.value);
   for (const k of ['fort', 'ref', 'will']) add(`/stat_block/defense/saves/${k}/value`, 'save', d.saves?.[k]?.value);
@@ -345,8 +345,6 @@ function levelNumbers(sb) {
   return out;
 }
 
-// level: keep changes only the level; move also moves each number by its nearest GM Core column's difference between
-// the two levels, read from the number as it stands (docs/design/07-pf2e-integration.md).
 function levelStep(doc, { by, mode }) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!Number.isSafeInteger(by) || by === 0) return fail(`level by must be a whole number other than 0, got ${by}`);
@@ -361,7 +359,9 @@ function levelStep(doc, { by, mode }) {
   for (const [pointer, table, value] of levelNumbers(out.stat_block)) {
     const t = TABLES[table];
     const col = t.columns.indexOf(rate(table, from, value));
-    const delta = Math.round(t.rows[to + 1][col] - t.rows[from + 1][col]);
+    const diff = t.rows[to + 1][col] - t.rows[from + 1][col];
+    // Half away from zero (tables hold .5 midpoints), so a move up then back down returns the number.
+    const delta = Math.sign(diff) * Math.round(Math.abs(diff));
     const keys = pointer.split('/').slice(1);
     const parent = keys.slice(0, -1).reduce((v, k) => v[k], out);
     const key = keys.at(-1);
