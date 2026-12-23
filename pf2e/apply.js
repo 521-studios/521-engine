@@ -69,7 +69,8 @@ function locate(doc, target) {
     } else if (!isObject(parent)) {
       return { status: 'failed', reason: `${target}: /${real.join('/')} holds no fields` };
     } else if (!Object.hasOwn(parent, k) && !last) {
-      return { status: 'waiting', reason: `${target} is not on the creature` };
+      const item = keys.slice(i + 1).find((x) => x.startsWith('@'));
+      return { status: 'waiting', reason: item ? `${nameOf(item.slice(1))}: no longer on the creature` : `${target} is not on the creature` };
     }
     real.push(String(key).replaceAll('~', '~0').replaceAll('/', '~1'));
     if (last) return { parent, key, pointer: `/${real.join('/')}`, holder: holderOf(doc, real) };
