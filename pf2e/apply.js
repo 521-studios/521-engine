@@ -127,14 +127,14 @@ function changeAc(out, delta, source) {
 // Runes. A printed gear entry names them ('+2 greater striking warhammer'); its Strike names only the base
 // weapon, maybe after a property rune's word ('holy warhammer'). A composed item (data API /items/apply) carries
 // potency and resilient as item bonuses, and striking as dice_count.
-const TIER = { undefined: 1, greater: 2, major: 3 };
+const TIER = { '': 1, greater: 2, major: 3 };
 function gearRunes(name) {
   let rest = lower(name).trim();
   const take = (re) => { const m = rest.match(re); if (m) rest = rest.slice(m[0].length); return m; };
   const potency = take(/^\+(\d+)\s+/);
   const striking = take(/^(?:(greater|major)\s+)?striking\s+/);
   const resilient = take(/^(?:(greater|major)\s+)?resilient\s+/);
-  return { base: rest, potency: potency ? Number(potency[1]) : 0, dice: striking ? 1 + TIER[striking[1]] : 1, resilient: resilient ? TIER[resilient[1]] : 0 };
+  return { base: rest, potency: potency ? Number(potency[1]) : 0, dice: striking ? 1 + TIER[striking[1] ?? ''] : 1, resilient: resilient ? TIER[resilient[1] ?? ''] : 0 };
 }
 // A Strike wields a gear weapon when one name ends with the other ('holy warhammer', 'composite shortbow'),
 // ignoring a plural ('+1 daggers').
@@ -146,7 +146,7 @@ const itemBonus = (mods, subtype) =>
   Math.max(0, ...(Array.isArray(mods) ? mods : []).filter((m) => m?.bonus_type === 'item' && m.subtype === subtype && Number.isFinite(m.bonus_value)).map((m) => m.bonus_value));
 function itemRunes(item) {
   const sb = item.stat_block;
-  if (sb.offense?.weapon_modes) {
+  if (sb.offense?.weapon_modes?.length) {
     const mode = sb.offense.weapon_modes[0];
     const dice = mode.damage?.[0]?.dice_count;
     return { potency: itemBonus(mode.modifiers, 'attack'), dice: Number.isInteger(dice) && dice > 0 ? dice : 1, resilient: 0 };
@@ -155,7 +155,6 @@ function itemRunes(item) {
 }
 const tier = (n, word) => (n > 0 ? `${['', '', 'greater ', 'major '][n] ?? ''}${word} ` : '');
 
-// Armor changes AC, and a resilient rune every save.
 function wear(out, ac, saves, source) {
   const done = changeAc(out, ac, source);
   if (done.status !== 'applied' || !saves) return done;
@@ -167,24 +166,26 @@ function wear(out, ac, saves, source) {
 }
 
 // A new Strike, based on the creature's best printed Strike of the same kind (a weapon's if it has one):
-// its bonus and dice count stay, the die, damage type and traits are the item's, and Strength is re-based.
+// the die, damage type and traits are the item's, and its Strength and runes are re-based.
 function equipWeapon(out, item) {
   const sb = out.stat_block;
   const actions = ((sb.offense ??= {}).offensive_actions ??= []);
   const mode = item.stat_block.offense.weapon_modes[0];
   const kind = mode.subtype === 'ranged' ? 'ranged' : 'melee';
   const usable = actions.filter(({ attack: a }) => a?.attack_type === kind && Number.isInteger(a.bonus?.bonuses?.[0]) && DICE.test(a.damage?.[0]?.formula ?? ''));
-  const gear = (sb.gear ?? []).map((g) => gearRunes(g.name));
-  const gearOf = (a) => gear.find((g) => wields(a.weapon, g.base));
+  const gear = (sb.gear ?? []).filter((g) => (g.links?.[0]?.['game-obj'] ?? 'Weapons') === 'Weapons').map((g) => gearRunes(g.name));
+  // Of two gear weapons a Strike could be ('+1 dagger', 'dagger'), the printed bonus is the better one's.
+  const gearOf = (a) => gear.filter((g) => wields(a.weapon, g.base))
+    .reduce((x, g) => (!x || g.potency > x.potency || (g.potency === x.potency && g.dice > x.dice) ? g : x), undefined);
   const weapons = usable.filter(({ attack: a }) => gearOf(a));
   const pool = weapons.length ? weapons : usable;
   if (pool.length === 0) return { status: 'failed', reason: `no printed ${kind} Strike to base ${item.name} on` };
-  // Highest bonus, then most dice, then highest flat, so the stat block's order never decides.
+  // Highest bonus, then most dice, then highest flat, then weapon name, so the stat block's order never decides.
   const rank = ({ attack: a }) => {
     const [, count, , flat = 0] = a.damage[0].formula.match(DICE);
     return [a.bonus.bonuses[0], Number(count), Number(flat)];
   };
-  const better = (x, y) => { const [a, b] = [rank(x), rank(y)]; const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 && a[i] > b[i]; };
+  const better = (x, y) => { const [a, b] = [rank(x), rank(y)]; const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 ? a[i] > b[i] : lower(x.attack.weapon) < lower(y.attack.weapon); };
   const ref = pool.reduce((a, b) => (better(b, a) ? b : a)).attack;
   const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
   const die = Number.isInteger(mode.damage?.[0]?.die_size) ? mode.damage[0].die_size : (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
@@ -193,7 +194,6 @@ function equipWeapon(out, item) {
   if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
   const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
   const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
-  // The reference's own runes come off and the item's go on.
   const was = gearOf(ref) ?? { potency: 0, dice: 1 };
   const runes = itemRunes(item);
   const first = ref.bonus.bonuses[0] - was.potency + runes.potency;

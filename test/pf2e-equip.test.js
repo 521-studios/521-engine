@@ -185,9 +185,6 @@ test('equip and unequip that cannot apply fail or wait with a reason', () => {
   }
 });
 
-// Runes. A printed gear entry names its runes ('+1 striking warhammer'); its Strike names the base weapon,
-// sometimes with a property rune's word ('holy warhammer'). A composed item from /items/apply carries them as
-// an item bonus in weapon_modes[].modifiers or defense.modifiers, and striking as damage[].dice_count.
 const axiomite = () => tagItems({
   name: 'Axiomite',
   stat_block: {
@@ -258,4 +255,52 @@ test('armor runes: potency on AC and resilient on every save, taken off a printe
   assert.equal(back.stat_block.defense.ac.value, 25, '21 + chain mail 4 + potency 1 - 1 Dex over its cap');
   assert.deepEqual(saves(back), [14, 17, 19]);
   assert.equal(back.stat_block.gear.at(-1).name, '+1 greater resilient chain mail');
+});
+
+test('major runes, die_size over a stale formula, and the dice count never below one', () => {
+  const doc = axiomite();
+  doc.stat_block.gear[0] = { ...link('+3 major striking warhammer', 64, 'Weapons'), lab_id: 'base.w.0' };
+  doc.stat_block.gear[1] = { ...link('+2 major resilient breastplate', 8, 'Armor'), lab_id: 'base.b.0' };
+  doc.stat_block.offense.offensive_actions[0].attack.damage[0].formula = '4d8+11';
+  assert.deepEqual(strikes(apply(doc, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword'), ['longsword', [17, 12, 7], '1d8+11 slashing']);
+  assert.deepEqual(saves(apply(doc, step('unequip', { target: '/stat_block/gear/@base.b.0', item: BREASTPLATE }))), [10, 13, 15]);
+  const plate = apply(axiomite(), step('equip', { item: runed(CHAIN, { resilient: 3 }) }));
+  assert.equal(plate.stat_block.gear.at(-1).name, 'major resilient chain mail');
+  const sword = runed(LONGSWORD, { dice: 4 });
+  sword.stat_block.offense.weapon_modes[0].damage[0].die_size = 10;
+  const big = apply(axiomite(), step('equip', { item: sword }));
+  assert.deepEqual(strikes(big).find((s) => s[0] === 'longsword'), ['longsword', [19, 14, 9], '4d10+11 slashing'], 'die_size 10 wins over the formula');
+  assert.equal(big.stat_block.gear.at(-1).name, 'major striking longsword');
+  const odd = scout();
+  odd.stat_block.gear[1].name = '+1 greater striking morningstar';
+  assert.deepEqual(strikes(apply(odd, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword')[2], '1d8+3 slashing',
+    'a printed 1d6 under a greater striking name still gives one die');
+});
+
+test('only weapon gear counts, the most-runed match wins whatever the order, and odd names match nothing', () => {
+  const doc = scout();
+  doc.stat_block.gear.push(link('hunting horn', 1, 'Equipment'));
+  doc.stat_block.offense.offensive_actions.unshift(strike('melee', 'horns', [12, 7, 2], '1d10+3', 'piercing'));
+  assert.deepEqual(strikes(apply(doc, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword')[1], [8, 3, -2],
+    'the horns Strike is not the hunting horn, so the morningstar is the reference');
+  const pick = (names) => {
+    const d = scout();
+    d.stat_block.gear = names.map((n) => link(n, 3, 'Weapons'));
+    d.stat_block.offense.offensive_actions = [strike('melee', ' Dagger ', [10, 5, 0], '1d4+3', 'piercing')];
+    return strikes(apply(d, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword')[1];
+  };
+  assert.deepEqual(pick(['+1 dagger', 'dagger']), [9, 4, -1]);
+  assert.deepEqual(pick(['dagger', '+1 dagger']), [9, 4, -1]);
+  const blank = scout();
+  blank.stat_block.gear = [link('', 1, 'Weapons')];
+  blank.stat_block.offense.offensive_actions = [strike('melee', '', [6, 1, -4], '1d4+3', 'piercing'), strike('melee', 'dagger', [10, 5, 0], '1d4+3', 'piercing')];
+  assert.deepEqual(strikes(apply(blank, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword')[1], [10, 5, 0], 'an empty name wields nothing');
+  const odd = runed(CHAIN, { potency: 1 });
+  odd.stat_block.offense = { weapon_modes: [] };
+  assert.equal(apply(scout(), step('equip', { item: odd })).stat_block.defense.ac.value, 20, 'armor with an empty weapon_modes is still armor');
+  const noSaves = scout();
+  assert.equal(apply(noSaves, step('equip', { item: runed(CHAIN, { resilient: 1 }) })).stat_block.defense.ac.value, 19, 'resilient with no saves to raise');
+  const sword = runed(LONGSWORD, {});
+  sword.stat_block.offense.weapon_modes[0].modifiers = [{ bonus_type: 'status', bonus_value: 3, subtype: 'attack' }, { bonus_type: 'item', bonus_value: 'x', subtype: 'attack' }];
+  assert.deepEqual(strikes(apply(scout(), step('equip', { item: sword }))).find((s) => s[0] === 'longsword')[1], [8, 3, -2], 'only a numeric item bonus is potency');
 });
