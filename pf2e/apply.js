@@ -294,8 +294,15 @@ function wholeAt(s, needle) {
   return at;
 }
 const needleOf = (entry) => (Number.isFinite(entry?.dc) ? `DC ${entry.dc}` : typeof entry?.formula === 'string' ? entry.formula : undefined);
-const hitsIn = (ability, needle) =>
-  ['text', 'effect'].flatMap((field) => wholeAt(ability[field], needle).map((start) => ({ field, start, end: start + needle.length })));
+// An ability's prose: its sentence, its degrees of success and its affliction stages. proseSpan reads only the sentence.
+const SENTENCE = ['text', 'effect'];
+const prose = (ability) => [
+  ...[...SENTENCE, 'critical_success', 'success', 'failure', 'critical_failure'],
+  ...(Array.isArray(ability.stages) ? ability.stages.map((_, i) => `stages/${i}/text`) : []),
+];
+const valueAt = (obj, field) => field.split('/').reduce((v, k) => v?.[k], obj);
+const hitsIn = (ability, needle, fields = prose(ability)) =>
+  fields.flatMap((field) => wholeAt(valueAt(ability, field), needle).map((start) => ({ field, start, end: start + needle.length })));
 const swapAt = (s, hits, to) => hits.reduceRight((acc, h) => acc.slice(0, h.start) + to + acc.slice(h.end), s);
 
 // Where an ability's sentence states one of its saves' DC ('DC 41') or damage entries' formula ('13d10'), for the Lab
@@ -306,12 +313,12 @@ export function proseSpan(ability, entry) {
   const list = Number.isFinite(entry?.dc) ? ability?.saving_throw : ability?.damage;
   if (!isObject(ability) || needle === undefined || !Array.isArray(list)) return null;
   if (list.filter((e) => needleOf(e) === needle).length > 1) return null;
-  const hits = hitsIn(ability, needle);
+  const hits = hitsIn(ability, needle, SENTENCE);
   return hits.length === 1 ? hits[0] : null;
 }
 
-// Printed text that repeats a changed number follows it: a speed's name, a save's text, and its ability's sentence
-// unless another entry has the old or the new number, or the sentence no longer states another entry's (it is stale,
+// Printed text that repeats a changed number follows it: a speed's name, a save's text, and its ability's prose
+// unless another entry has the old or the new number, or the prose no longer states another entry's (it is stale,
 // and whose number a match is can't be told). A DC said twice changes both; damage only where it is said once, since a
 // second '1d4' is often something else ('for 1d4 rounds').
 function follow(doc, pointer, was) {
@@ -320,7 +327,13 @@ function follow(doc, pointer, was) {
   const [entry, field, list, ability] = [up(1), keys.at(-1), keys.at(-3), up(3)];
   const now = entry?.[field];
   if (!isObject(entry) || now === was || typeof now !== typeof was) return;
-  const reword = (obj, hits, to) => { for (const f of ['text', 'effect', 'name']) { const h = hits.filter((x) => x.field === f); if (h.length) obj[f] = swapAt(obj[f], h, to); } };
+  const reword = (obj, hits, to) => {
+    for (const f of new Set(hits.map((h) => h.field))) {
+      const path = f.split('/');
+      const holder = path.length > 1 ? valueAt(obj, path.slice(0, -1).join('/')) : obj;
+      holder[path.at(-1)] = swapAt(holder[path.at(-1)], hits.filter((h) => h.field === f), to);
+    }
+  };
   const own = (f, from) => wholeAt(entry[f], from).map((start) => ({ field: f, start, end: start + from.length }));
   if (field === 'value' && entry.subtype === 'speed') reword(entry, own('name', `${was} feet`), `${now} feet`);
   if (field === 'dc' && (list === 'saving_throw' || keys.at(-2) === 'saving_throw')) reword(entry, own('text', `DC ${was}`), `DC ${now}`);
