@@ -5,24 +5,29 @@ import { DAG, Registry, diff } from '../src/index.js';
 import { PF2E_STACKING } from '../pf2e/rules.js';
 import { MODULES } from '../pf2e/modules.js';
 import { convertCreature } from '../pf2e/convert.js';
-import { condition } from '../pf2e/conditions.js';
+import { condition, removeCondition } from '../pf2e/conditions.js';
+import { DRAINED_HP } from '../pf2e/modules.js';
 
 const registry = new Registry();
 for (const [id, fn] of Object.entries(MODULES)) registry.addModule(id, fn);
 const wolfDoc = JSON.parse(readFileSync(new URL('fixtures/wolf.json', import.meta.url), 'utf8'));
 
-// A character-shaped object: attributes, level and stats, no stat_block.
-const minimal = {
+// A character-shaped object: attributes, level and stats, each check saying the attribute it is built on; no stat_block.
+const minimal = (level = 1) => ({
   id: 'test:minimal', name: 'Minimal', type: 'character',
   nodes: {
-    rules_level: { base: 1 }, 'attributes.str': { base: 3 }, 'attributes.dex': { base: 2 },
-    ac: { base: 16 }, perception: { base: 5 }, 'saving_throws.will': { base: 4 }, 'skills.athletics': { base: 7 },
-    'attacks.fist.bonus': { base: 9 }, 'attacks.fist.bonus_2nd': { base: -5 }, hp_max: { base: 20 }, 'speed.walk': { base: 25 },
+    rules_level: { base: level }, 'attributes.str': { base: 3 }, 'attributes.dex': { base: 2 },
+    ac: { base: 16, data: { attribute: 'dex' } }, perception: { base: 5, data: { attribute: 'wis' } },
+    'saving_throws.fortitude': { base: 6, data: { attribute: 'con' } }, 'saving_throws.reflex': { base: 5, data: { attribute: 'dex' } },
+    'saving_throws.will': { base: 4, data: { attribute: 'wis' } }, 'skills.athletics': { base: 7, data: { attribute: 'str' } },
+    'skills.arcana': { base: 3, data: { attribute: 'int' } }, 'skills.diplomacy': { base: 2, data: { attribute: 'cha' } },
+    'attacks.fist.bonus': { base: 9, data: { attribute: 'str' } }, 'attacks.fist.bonus_2nd': { base: -5 }, hp_max: { base: 20 }, 'speed.walk': { base: 25 },
   },
+  damage: { 'attacks.fist.damage': { pointer: '/fist', components: [{ count: 1, die: 4, flat: 3, type: 'bludgeoning', attribute: 'str' }] } },
   effects: [{ target: 'attacks.fist.bonus_2nd', from: 'attacks.fist.bonus' }],
-};
+});
 
-const subjects = { wolf: () => convertCreature(wolfDoc), minimal: () => minimal };
+const subjects = { wolf: () => convertCreature(wolfDoc), minimal: () => minimal() };
 // Every check and DC, and the attacks that follow a Strike's first.
 const isCheckOrDC = (n) => /^(ac|perception|saving_throws\.[^.]+|skills\.[^.]+|attacks\.[^.]+\.bonus(_2nd|_3rd)?)$/.test(n);
 
@@ -30,7 +35,7 @@ function load(obj, ...more) {
   const dag = new DAG();
   dag.load(PF2E_STACKING);
   dag.load(obj, registry);
-  for (const m of more) dag.load(m);
+  for (const m of more) dag.load(m, registry);
   return dag;
 }
 const changes = (before, after) => Object.keys(before).filter((n) => after[n] !== before[n]).map((n) => [n, after[n] - before[n]]);
@@ -60,11 +65,33 @@ for (const [label, make] of Object.entries(subjects)) {
     assert.equal(ac.modifiers.find((m) => m.source === 'pf2e:condition:sickened').reason, 'status penalty: pf2e:condition:frightened is worse');
   });
 
+  test(`${label}: Clumsy, Enfeebled, Stupefied and Drained lower the checks and DCs built on their attributes, and nothing else`, () => {
+    const base = load(make());
+    const before = base.resolveAll();
+    // A Strike's 2nd and 3rd attacks are built on what its first is.
+    const attributeOf = (n) => base.explain(n.replace(/_(2nd|3rd)$/, '')).data?.attribute;
+    const cases = [['clumsy', ['dex']], ['enfeebled', ['str']], ['stupefied', ['int', 'wis', 'cha']], ['drained', ['con']]];
+    for (const [key, attributes] of cases) {
+      const after = load(make(), condition(key, 2)).resolveAll();
+      const expected = Object.keys(before).filter((n) => (isCheckOrDC(n) && attributes.includes(attributeOf(n)))
+        || (key === 'enfeebled' && /^attacks\.[^.]+\.damage\.[^.]+\.flat$/.test(n) && attributeOf(n) === 'str'));
+      assert.ok(expected.length >= 1, `${key} has something to change`);
+      const level = Math.max(1, before.rules_level);
+      assert.deepEqual(changes(before, after), [...expected.map((n) => [n, -2]), ...(key === 'drained' ? [['hp_max', -2 * level]] : [])]
+        .sort(([a], [b]) => Object.keys(before).indexOf(a) - Object.keys(before).indexOf(b)), key);
+    }
+    const clumsy = load(make(), condition('clumsy', 2)).resolveAll();
+    for (const n of ['ac', 'saving_throws.reflex', 'skills.acrobatics', 'skills.stealth']) if (n in before) assert.equal(clumsy[n], before[n] - 2, n);
+    assert.equal(clumsy['skills.athletics'], before['skills.athletics'], 'Athletics is Str: Clumsy leaves it alone');
+  });
+
   test(`${label}: removing the condition restores every value`, () => {
     const before = load(make()).resolveAll();
-    const dag = load(make(), condition('frightened', 2));
-    dag.removeModifiersBySource('pf2e:condition:frightened');
-    assert.deepEqual(dag.resolveAll(), before);
+    for (const key of ['frightened', 'drained']) {
+      const dag = load(make(), condition(key, 2));
+      removeCondition(dag, key);
+      assert.deepEqual(dag.resolveAll(), before, key);
+    }
   });
 }
 
@@ -72,7 +99,7 @@ test('the Wolf\'s stat block shows the penalty and returns to print when it is r
   const dag = load(convertCreature(wolfDoc), condition('sickened', 1));
   const shown = dag.applyTo(wolfDoc);
   assert.equal(shown.stat_block.defense.ac.value, wolfDoc.stat_block.defense.ac.value - 1);
-  dag.removeModifiersBySource('pf2e:condition:sickened');
+  removeCondition(dag, 'sickened');
   assert.deepEqual(diff(wolfDoc, dag.applyTo(wolfDoc)), []);
 });
 
@@ -80,4 +107,22 @@ test('a condition needs a known name and a whole value of 0 or more', () => {
   assert.throws(() => condition('dazed', 1), /unknown condition: dazed/);
   for (const bad of [-1, 1.5, '2', undefined]) assert.throws(() => condition('frightened', bad), /Frightened needs a whole number value/);
   assert.equal(condition('frightened', 3).name, 'Frightened 3');
+});
+
+test('Drained lowers max HP by level times value, level at least 1, and explain() names it', () => {
+  for (const [level, value, loss] of [[3, 3, 9], [1, 2, 2], [0, 2, 2], [-1, 1, 1]]) {
+    const dag = load(minimal(level), condition('drained', value));
+    assert.equal(dag.resolve('hp_max'), 20 - loss, `level ${level}, drained ${value}`);
+  }
+  const hp = load(minimal(3), condition('drained', 1)).explain('hp_max').modifiers;
+  assert.deepEqual(hp.map(({ source, module, value }) => [source, module, value]), [['pf2e:condition:drained', DRAINED_HP, -3]]);
+  assert.equal(load(minimal(3), condition('drained', 0)).hasNode('conditions.drained'), false, 'Drained 0 adds nothing');
+});
+
+test('removeCondition needs a known condition, and does nothing to one that is not there', () => {
+  const dag = load(minimal());
+  assert.throws(() => removeCondition(dag, 'dazed'), /unknown condition: dazed/);
+  const before = dag.resolveAll();
+  removeCondition(dag, 'drained');
+  assert.deepEqual(dag.resolveAll(), before);
 });

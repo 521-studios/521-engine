@@ -4,5 +4,9 @@
 // HP follows Con: a creature's HP holds Con x level.
 const conTimesLevel = ({ graph }) => graph.resolve('attributes.con') * graph.resolve('rules_level');
 
-export const MODULES = { 'cmp:082031233884': conTimesLevel };
+// Drained (Player Core p. 443): max HP down by level (minimum 1) times the drained value.
+const drainedHp = ({ graph }) => -Math.max(1, graph.resolve('rules_level')) * graph.resolve('conditions.drained');
+
+export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp };
 export const HP_CON_SHARE = 'cmp:082031233884';
+export const DRAINED_HP = 'cmp:fa8096a61188';
