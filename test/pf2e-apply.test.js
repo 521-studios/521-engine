@@ -412,3 +412,21 @@ test('level move: every ability DC, Perception, a Strike\'s columns, an unreadab
   assert.equal(up.stat_block.statistics.skills[0].value, 6, 'a half delta rounds away from zero');
   assert.equal(apply(up, level(-1, 'move')).stat_block.statistics.skills[0].value, 4, 'and back down');
 });
+
+test('a changed DC follows into every prose field of its ability: degrees of success and affliction stages', () => {
+  const doc = wolf();
+  doc.stat_block.offense.offensive_actions.push({ name: 'Rotting Curse', ability: {
+    name: 'Rotting Curse', subtype: 'ability', ability_type: 'affliction', text: 'Saving Throw DC 32 Fortitude.',
+    failure: 'The target must attempt a DC 32 save again.',
+    saving_throw: [{ dc: 32, save_type: 'Fort', subtype: 'save_dc', text: 'DC 32 Fortitude' }],
+    stages: [{ name: 'Stage 1', text: 'drained 1 (1 day)' }, { name: 'Stage 2', text: 'creatures within 30 feet must succeed at a DC 32 Fortitude save or become sickened 1' }],
+  } });
+  const cursed = tagItems(doc, 'base');
+  const CURSE = '/stat_block/offense/offensive_actions/@base.rotting-curse.0/ability';
+  const out = apply(cursed, bonus(`${CURSE}/saving_throw/@base.item.0/dc`, 1)).stat_block.offense.offensive_actions[1].ability;
+  assert.equal(out.text, 'Saving Throw DC 33 Fortitude.');
+  assert.equal(out.failure, 'The target must attempt a DC 33 save again.');
+  assert.deepEqual(out.stages.map((s) => s.text), ['drained 1 (1 day)', 'creatures within 30 feet must succeed at a DC 33 Fortitude save or become sickened 1']);
+  const ability = cursed.stat_block.offense.offensive_actions[1].ability;
+  assert.deepEqual(proseSpan(ability, ability.saving_throw[0]), { field: 'text', start: 13, end: 18 }, 'proseSpan still reads only the sentence');
+});
