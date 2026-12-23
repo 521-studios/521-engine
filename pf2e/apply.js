@@ -441,7 +441,8 @@ function levelNumbers(sb) {
   add('/stat_block/senses/perception/value', 'perception', sb.senses?.perception?.value);
   (sb.statistics?.skills ?? []).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
   const abilityDcs = (ability, at) => (Array.isArray(ability?.saving_throw) ? ability.saving_throw : [])
-    .forEach((st, j) => add(`${at}/saving_throw/${j}/dc`, 'spell_dc', st?.dc));
+    // A flat check's DC doesn't scale with level (h1hn.27); a GM can still change it by hand.
+    .forEach((st, j) => st?.save_type !== 'Flat Check' && add(`${at}/saving_throw/${j}/dc`, 'spell_dc', st?.dc));
   for (const k of ['automatic_abilities', 'reactive_abilities']) (d[k] ?? []).forEach((a, i) => abilityDcs(a, `/stat_block/defense/${k}/${i}`));
   (sb.interaction_abilities ?? []).forEach((a, i) => abilityDcs(a, `/stat_block/interaction_abilities/${i}`));
   (sb.offense?.offensive_actions ?? []).forEach((action, i) => {
