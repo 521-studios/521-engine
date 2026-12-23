@@ -123,8 +123,29 @@ const armorAc = (item, dex) => {
 function changeAc(out, delta, source) {
   const ac = out.stat_block?.defense?.ac;
   if (!Number.isFinite(ac?.value)) return { status: 'failed', reason: 'the creature has no AC to change' };
-  return { doc: addToNumber(out, '/stat_block/defense/ac/value', delta, source), status: 'applied' };
+  const doc = addToNumber(out, '/stat_block/defense/ac/value', delta, source);
+  follow(doc, '/stat_block/defense/ac/value', ac.value);
+  return { doc, status: 'applied' };
 }
+
+// A shield adds AC only while raised, which a stat block prints as an AC note ('21 with shield raised'), and its
+// Hardness, HP and BT go on its gear entry. Shield Block is the GM's to add.
+const RAISED = /^(-?\d+) with shield raised$/;
+const raisedNote = (n) => ({ name: `${n} with shield raised`, subtype: 'modifier', type: 'stat_block_section' });
+function equipShield(out, item) {
+  const ac = out.stat_block.defense?.ac;
+  if (!Number.isFinite(ac?.value)) return { status: 'failed', reason: 'the creature has no AC to change' };
+  const bonus = item.stat_block.defense.ac_bonus.bonus_value;
+  if (!Number.isFinite(bonus)) return { status: 'failed', reason: `${item.name} has no shield bonus` };
+  ac.modifiers = [...(ac.modifiers ?? []).filter((m) => !RAISED.test(m?.name)), raisedNote(ac.value + bonus)];
+  return { doc: out, status: 'applied' };
+}
+const shieldStats = (item) => {
+  const hp = item.stat_block.defense.hitpoints ?? {};
+  return [['Hardness', hp.hardness], ['HP', hp.hp], ['BT', hp.break_threshold]].filter(([, v]) => Number.isFinite(v))
+    .map(([k, v]) => ({ name: `${k} ${v}`, subtype: 'modifier', type: 'stat_block_section' }));
+};
+const isShieldGear = (g) => (g.links ?? []).some((l) => l?.['game-obj'] === 'Shields');
 
 // Runes. A printed gear entry names them ('+2 greater striking warhammer'); its Strike names only the base
 // weapon, maybe after a property rune's word ('holy warhammer'). A composed item (data API /items/apply) carries
@@ -275,9 +296,10 @@ function gearStep(doc, step, source) {
   const fail = (reason) => ({ status: 'failed', reason });
   const { item, target, replaces } = step.params ?? {};
   if (!isObject(item) || !isObject(item.stat_block)) return fail(`${step.kind} needs the item's catalog entry`);
+  const bonus = item.stat_block.defense?.ac_bonus;
   const kind = Array.isArray(item.stat_block.offense?.weapon_modes) && item.stat_block.offense.weapon_modes.length ? 'weapon'
-    : isObject(item.stat_block.defense?.ac_bonus) ? 'armor' : undefined;
-  if (!kind) return fail(`${item.name} is not a weapon or armor`);
+    : !isObject(bonus) ? undefined : bonus.bonus_type === 'shield' || item.stat_block.subtype === 'shield' ? 'shield' : 'armor';
+  if (!kind) return fail(`${item.name} is not a weapon, armor or a shield`);
   if (replaces !== undefined && (step.kind !== 'equip' || kind !== 'weapon' || typeof replaces !== 'string' || replaces === '')) {
     return fail('replaces names the lab id of a Strike, when equipping a weapon');
   }
@@ -285,9 +307,11 @@ function gearStep(doc, step, source) {
   if (!isObject(out.stat_block)) return fail('the creature has no stat block');
 
   if (step.kind === 'equip') {
-    const done = kind === 'weapon' ? equipWeapon(out, item, replaces) : wear(out, item, itemRunes(item), 1, source);
+    const done = kind === 'weapon' ? equipWeapon(out, item, replaces) : kind === 'shield' ? equipShield(out, item) : wear(out, item, itemRunes(item), 1, source);
     if (done.status !== 'applied') return done;
-    (done.doc.stat_block.gear ??= []).push(gearEntry(item));
+    const entry = gearEntry(item);
+    if (kind === 'shield' && shieldStats(item).length) entry.modifiers = shieldStats(item);
+    (done.doc.stat_block.gear ??= []).push(entry);
     return done;
   }
 
@@ -297,6 +321,14 @@ function gearStep(doc, step, source) {
   const [entry] = at.parent.splice(at.key, 1);
   const runes = gearRunes(entry.name);
   if (kind === 'armor') return wear(out, item, runes, -1, source);
+  if (kind === 'shield') {
+    const ac = out.stat_block.defense?.ac;
+    if (Array.isArray(ac?.modifiers) && !out.stat_block.gear.some(isShieldGear)) {
+      ac.modifiers = ac.modifiers.filter((m) => !RAISED.test(m?.name));
+      if (ac.modifiers.length === 0) delete ac.modifiers;
+    }
+    return { doc: out, status: 'applied' };
+  }
   const actions = out.stat_block.offense?.offensive_actions;
   if (actions) out.stat_block.offense.offensive_actions = actions.filter(({ attack: a }) => !a || !wields(a.weapon, runes.base));
   return { doc: out, status: 'applied' };
@@ -354,6 +386,9 @@ function follow(doc, pointer, was) {
   };
   const own = (f, from) => wholeAt(entry[f], from).map((start) => ({ field: f, start, end: start + from.length }));
   if (field === 'value' && entry.subtype === 'speed') reword(entry, own('name', `${was} feet`), `${now} feet`);
+  if (pointer === '/stat_block/defense/ac/value' && Array.isArray(entry.modifiers)) {
+    entry.modifiers = entry.modifiers.map((m) => { const r = typeof m?.name === 'string' && m.name.match(RAISED); return r ? { ...m, name: `${Number(r[1]) + now - was} with shield raised` } : m; });
+  }
   if (field === 'dc' && (list === 'saving_throw' || keys.at(-2) === 'saving_throw')) reword(entry, own('text', `DC ${was}`), `DC ${now}`);
   if (!isObject(ability) || ability.subtype !== 'ability' || !Array.isArray(ability[list])) return;
   const [from, to] = [needleOf({ [field]: was }), needleOf({ [field]: now })];
