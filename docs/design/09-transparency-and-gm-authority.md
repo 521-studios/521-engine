@@ -12,9 +12,8 @@ Every resolved node supports `explain()`, which returns the full breakdown:
 
 ```
 Armor Class: 40
-  base:                         10
-  + ability (dex_mod):           3   ← Ancient Red Dragon
-  + inherent:                   29   ← Ancient Red Dragon
+  base:                         39   ← Ancient Red Dragon (printed AC less Dex)
+  + ability (attributes.dex):    3   ← Ancient Red Dragon
   - status (frightened):        -2   ← Frightened 2 (from Bard's Dirge of Doom)
   ─────────────────────────────────
   = 40
@@ -22,9 +21,8 @@ Armor Class: 40
 
 ```
 Acrobatics: +28
-  base:                          0
-  + ability (dex_mod):           3   ← Ancient Red Dragon
-  + inherent:                   27   ← Ancient Red Dragon
+  base:                         27   ← Ancient Red Dragon (printed bonus less Dex)
+  + ability (attributes.dex):    3   ← Ancient Red Dragon
   - status (frightened):        -2   ← Frightened 2 (from Bard's Dirge of Doom)
   ─────────────────────────────────
   = +28
@@ -40,11 +38,10 @@ When a typed bonus is suppressed (e.g., a +1 item bonus doesn't stack with an ex
 
 ```
 Attack Bonus: +39
-  base:                          0
-  + ability (str_mod):           9   ← Ancient Red Dragon
-  + inherent:                   28   ← Ancient Red Dragon
-  + item:                        2   ← +2 Striking Rune
-  + item:                        1   ← Bracelet of Strikes  [SUPPRESSED: lower item bonus]
+  base:                         28   ← Ancient Red Dragon (printed bonus less Str)
+  + ability (attributes.str):    9   ← Ancient Red Dragon
+  + item:                        2   ← +2 Weapon Potency Rune
+  + item:                        1   ← Bracelet of Strikes  [not kept: item bonus: +2 Weapon Potency Rune is higher]
   ─────────────────────────────────
   = +39
 ```

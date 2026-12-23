@@ -33,6 +33,7 @@ export class DAG {
   addNode(name, opts) {
     const owner = this.#owner(name);
     if (owner) throw new Error(`node ${name} belongs to damage ${owner}`);
+    if (this.#damage.has(name)) throw new Error(`node ${name} already exists as damage`);
     this.#setNode(name, opts);
   }
 
