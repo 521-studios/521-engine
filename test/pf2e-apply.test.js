@@ -132,6 +132,8 @@ test('a missing target waits with a reason, and applies again when it is back', 
   assert.deepEqual(apply(doc, s).stat_block.offense.offensive_actions[0].attack.bonus.bonuses, [10, 5, 0]);
   assert.deepEqual(applyStep(doc, bonus('/stat_block/defense/hardness/value', 1)),
     { status: 'waiting', reason: '/stat_block/defense/hardness/value is not on the creature' });
+  assert.deepEqual(applyStep(doc, bonus('/stat_block/defense/hardness', 1)),
+    { status: 'waiting', reason: '/stat_block/defense/hardness is not on the creature' }, 'a missing last key waits too');
   assert.deepEqual(applyStep(doc, bonus(`${JAWS}/attack/bonus/bonuses/3`, 1)),
     { status: 'waiting', reason: `${JAWS}/attack/bonus/bonuses/3 is not on the creature` });
   assert.deepEqual(applyStep(gone, step('set', { target: '/stat_block/offense/offensive_actions/@01T.fire-aura.0/name', value: 'x' })),
@@ -149,6 +151,7 @@ test('a step that cannot apply fails with a reason, without throwing', () => {
     [bonus(STEALTH, 1, { on: 'sometimes' }), /bonus on must be value or roll/],
     [step('set', { target: '/stat_block/statistics/con', value: 'high' }), /\/stat_block\/statistics\/con is a number/],
     [{ ...bonus(STEALTH, 1), v: 2 }, /step version 2 is not supported/],
+    [step('bonus', undefined), /target must be a JSON Pointer, got undefined/],
     [bonus(`${JAWS}/attack/bonus/bonuses/@x`, 1), /names an item, but this list holds plain values/],
     [bonus(`${JAWS}/attack/bonus/bonuses/first`, 1), /first is not a position/],
     [step('set', { target: '/name/first', value: 'x' }), /\/name holds no fields/],
