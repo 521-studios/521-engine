@@ -92,3 +92,58 @@ test('applying the patch to before gives after', () => {
   ];
   for (const [before, after] of cases) assert.deepEqual(apply(before, diff(before, after)), after);
 });
+
+// Applies RFC 6902 add, remove and replace in order, to check a diff is a valid patch.
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const patch = (doc, ops) => {
+  const root = { v: clone(doc) };
+  for (const { op, path, value } of ops) {
+    const keys = ['v', ...path.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'))];
+    const parent = keys.slice(0, -1).reduce((o, k) => o[k], root);
+    const key = keys.at(-1);
+    if (Array.isArray(parent) && op === 'add') parent.splice(Number(key), 0, clone(value));
+    else if (Array.isArray(parent) && op === 'remove') parent.splice(Number(key), 1);
+    else if (op === 'remove') delete parent[key];
+    else parent[key] = clone(value);
+  }
+  return root.v;
+};
+
+test('an item list tagged with lab_ids pairs by lab_id: an insert and a removal are one op each', () => {
+  const s = (id, bonus) => ({ lab_id: id, weapon: id, bonus });
+  const before = { actions: [s('jaws', 9), s('claw', 7), s('tail', 5), s('horn', 4)] };
+  const after = { actions: [s('jaws', 9), { weapon: 'longsword', bonus: 8 }, s('claw', 7), s('horn', 6)] };
+  assert.deepEqual(diff(before, after), [
+    { op: 'remove', path: '/actions/2' },
+    { op: 'add', path: '/actions/1', value: { weapon: 'longsword', bonus: 8 } },
+    { op: 'replace', path: '/actions/3/bonus', value: 6 },
+  ]);
+  assert.deepEqual(patch(before, diff(before, after)), after);
+});
+
+test('lists go by index when not every item is tagged, ids repeat, or kept items are reordered', () => {
+  const cases = [
+    [{ t: [{ lab_id: 'a', v: 1 }, { v: 2 }] }, { t: [{ v: 0 }, { lab_id: 'a', v: 1 }, { v: 2 }] }],
+    [{ t: [{ lab_id: 'a', v: 1 }, { lab_id: 'a', v: 2 }] }, { t: [{ lab_id: 'b' }, { lab_id: 'a', v: 1 }, { lab_id: 'a', v: 2 }] }],
+    [{ t: [{ lab_id: 'a', v: 1 }, { lab_id: 'b', v: 2 }] }, { t: [{ lab_id: 'b', v: 2 }, { lab_id: 'a', v: 1 }] }],
+    // A repeated id in before alone: pairing would lose the second item's change.
+    [{ t: [{ lab_id: 'a', v: 1 }, { lab_id: 'a', v: 2 }] }, { t: [{ lab_id: 'a', v: 2 }] }],
+  ];
+  for (const [before, after] of cases) {
+    assert.match(diff(before, after)[0].path, /^\/t\/0(\/|$)/, JSON.stringify(after));
+    assert.deepEqual(patch(before, diff(before, after)), after);
+  }
+});
+
+test('diffs are valid patches: tagged lists with inserts, removals, nesting and an all-new list', () => {
+  const tag = (id, extra = {}) => ({ lab_id: id, ...extra });
+  const cases = [
+    [[tag('a'), tag('b'), tag('c')], [tag('x'), tag('y')]],
+    [[tag('a'), tag('b')], [tag('n1'), tag('a', { d: [tag('d1', { f: 1 })] }), tag('n2'), tag('b'), 'plain']],
+    [[tag('a', { d: [tag('d1', { f: 1 }), tag('d2')] })], [tag('a', { d: [tag('d0'), tag('d2', { g: 2 })] })]],
+    [[], [tag('a')]],
+    [[1, 2, 3], [2, 3]],
+    [[tag('a')], [null, tag('a'), 7, 'x']],
+  ];
+  for (const [before, after] of cases) assert.deepEqual(patch({ l: before }, diff({ l: before }, { l: after })), { l: after }, JSON.stringify(after));
+});
