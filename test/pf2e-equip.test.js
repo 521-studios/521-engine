@@ -432,6 +432,11 @@ test('equip with replaces: the new Strike is based on the named Strike, takes it
   charm.stat_block.gear = [{ ...link('longsword', 900, 'Equipment'), lab_id: 'base.c.0' }, { ...link('longsword', 31, 'Weapons'), lab_id: 'base.l.0' }];
   const kept = apply(charm, step('equip', { item: DAGGER, replaces: 'base.s.0' })).stat_block.gear;
   assert.deepEqual(kept.map((g) => g.links[0]['game-obj']), ['Equipment', 'Weapons'], 'gear that is not a weapon stays; the weapon goes');
+  const caster = warrior();
+  caster.stat_block.gear = [{ name: 'club', subtype: 'item', lab_id: 'base.c.1' }, ...caster.stat_block.gear.slice(1)];
+  caster.stat_block.offense.offensive_actions.push({ name: 'Innate Spells', spells: { saving_throw: { dc: 17 } }, lab_id: 'base.sp.0' });
+  assert.deepEqual(gearOf(apply(caster, step('equip', { item: LONGSWORD, replaces: 'base.melee.0' }))), ['javelin', 'studded leather armor', 'longsword'],
+    'a spell entry among the actions is no Strike, and gear with no links counts as a weapon');
 });
 
 test('equip with replaces that cannot apply', () => {
