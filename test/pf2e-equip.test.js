@@ -437,6 +437,9 @@ test('equip with replaces: the new Strike is based on the named Strike, takes it
   caster.stat_block.offense.offensive_actions.push({ name: 'Innate Spells', spells: { saving_throw: { dc: 17 } }, lab_id: 'base.sp.0' });
   assert.deepEqual(gearOf(apply(caster, step('equip', { item: LONGSWORD, replaces: 'base.melee.0' }))), ['javelin', 'studded leather armor', 'longsword'],
     'a spell entry among the actions is no Strike, and gear with no links counts as a weapon');
+  const bare = warrior();
+  delete bare.stat_block.gear;
+  assert.deepEqual(gearOf(apply(bare, step('equip', { item: LONGSWORD, replaces: 'base.melee.0' }))), ['longsword'], 'a creature with no gear');
 });
 
 test('equip with replaces that cannot apply', () => {
