@@ -373,3 +373,16 @@ test('finesse: a new Strike attacks with Dex when Dex is higher, damage keeps St
   const slinger = { ...SHORTBOW, stat_block: { ...SHORTBOW.stat_block, traits: [...SHORTBOW.stat_block.traits, { name: 'Finesse', type: 'trait' }] } };
   assert.deepEqual(strikes(apply(nimble, step('equip', { item: slinger })))[2][1], [7, 2, -3], 'a ranged weapon is Dex already: finesse moves nothing');
 });
+
+test('a missing Str or Dex counts as 0', () => {
+  const blank = moving(scout());
+  delete blank.stat_block.statistics.str;
+  delete blank.stat_block.statistics.dex;
+  const plated = apply(blank, step('equip', { item: PLATE }));
+  assert.equal(plated.stat_block.defense.ac.value, 22, 'Dex 0 under a cap of 0: all 6 of plate');
+  assert.deepEqual(skills(plated), [5, 3, 3], 'Str 0 under 4: the check penalty applies');
+  const weak = scout();
+  weak.stat_block.statistics.str = -1;
+  delete weak.stat_block.statistics.dex;
+  assert.deepEqual(strikes(apply(weak, step('equip', { item: DAGGER })))[1][1], [9, 5, 1], 'finesse: Dex 0 beats Str -1');
+});
