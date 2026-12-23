@@ -624,6 +624,14 @@ test('replaces with a combination weapon swaps the mode of the replaced Strike\'
   for (const replaces of [club, javelin, undefined]) {
     assert.deepEqual(applyStep(doc, step('equip', { item: dull, replaces })), { status: 'failed', reason: 'Axe Musket has no damage dice' }, `a mode with no dice fails the weapon (replaces ${replaces})`);
   }
+  const magic = runed(AXE_MUSKET, { potency: 1, dice: 2 });
+  magic.stat_block.offense.weapon_modes[1].modifiers = [];
+  magic.stat_block.offense.weapon_modes[1].damage[0].dice_count = 1;
+  magic.stat_block.runes = [{ name: 'Flaming', form: 'property' }];
+  const both = apply(warrior(), step('equip', { item: magic }));
+  assert.deepEqual(strikes(both).filter((s) => s[0] === 'axe musket'), [['axe musket', [11, 6, 1], '2d8+6 slashing, 1d6 fire'], ['axe musket', [11, 6, 1], '2d6 piercing, 1d6 fire']],
+    'runes are the item\'s: both modes take the first mode\'s potency and striking, and every property rune');
+  assert.equal(gearOf(both).at(-1), '+1 striking flaming axe musket');
   const holed = JSON.parse(JSON.stringify(AXE_MUSKET));
   holed.stat_block.offense.weapon_modes.splice(1, 0, null, 'ranged');
   assert.equal(strikes(apply(warrior(), step('equip', { item: holed }))).filter((s) => s[0] === 'axe musket').length, 2, 'a mode that is not an object is skipped');
