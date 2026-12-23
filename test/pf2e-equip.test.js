@@ -89,9 +89,15 @@ test('a template\'s damage entries on the base Strike carry to the new one, afte
   assert.deepEqual(sword.damage.map(({ formula, damage_type, notes }) => [formula, damage_type, notes]),
     [['1d8+6', 'slashing', undefined], ['1d6', 'fire', undefined], ['+2', undefined, 'Elite']]);
   const weak = warrior();
-  weak.stat_block.offense.offensive_actions[0].attack.damage.push({ formula: '-2', notes: 'Weak' }, { formula: '+1', notes: 'Vampire' });
+  weak.stat_block.offense.offensive_actions[0].attack.damage.push({ formula: '-2', notes: 'Weak' }, { formula: '+1', notes: 'Vampire' },
+    { formula: '−1', notes: 'minus sign' }, { formula: '–1', notes: 'en dash' });
   const formulas = apply(weak, step('equip', { item: LONGSWORD })).stat_block.offense.offensive_actions[2].attack.damage.map((d) => d.formula);
-  assert.deepEqual(formulas, ['1d8+6', '-2', '+1'], 'Weak and any other template');
+  assert.deepEqual(formulas, ['1d8+6', '-2', '+1', '−1', '–1'], 'Weak, any other template, and a typeset minus');
+  // A combination weapon: each mode inherits from the Strike of its own kind.
+  const both = warrior();
+  both.stat_block.offense.offensive_actions.forEach(({ attack: a }) => a.damage.push({ formula: '+2', notes: 'Elite' }));
+  const musket = apply(both, step('equip', { item: AXE_MUSKET })).stat_block.offense.offensive_actions.filter((a) => a.attack.weapon === 'axe musket');
+  assert.deepEqual(musket.map((a) => a.attack.damage.map((d) => d.formula)), [['1d8+6', '+2'], ['1d6', '+2']]);
 });
 
 test('the reference is the best printed Strike: a gear weapon\'s first, then bonus, dice and flat, whatever the order', () => {
