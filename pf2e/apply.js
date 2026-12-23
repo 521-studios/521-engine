@@ -281,8 +281,8 @@ export function proseSpan(ability, entry) {
 }
 
 // Printed text that repeats a changed number follows it: a speed's name, a save's text, and its ability's sentence
-// unless another entry still has the old number or the sentence no longer states another entry's (it is stale, and
-// whose number a match is can't be told). A DC said twice changes both; damage only where it is said once, since a
+// unless another entry has the old or the new number, or the sentence no longer states another entry's (it is stale,
+// and whose number a match is can't be told). A DC said twice changes both; damage only where it is said once, since a
 // second '1d4' is often something else ('for 1d4 rounds').
 function follow(doc, pointer, was) {
   const keys = pointer.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
@@ -295,10 +295,11 @@ function follow(doc, pointer, was) {
   if (field === 'value' && entry.subtype === 'speed') reword(entry, own('name', `${was} feet`), `${now} feet`);
   if (field === 'dc' && list === 'saving_throw') reword(entry, own('text', `DC ${was}`), `DC ${now}`);
   if (!isObject(ability) || ability.subtype !== 'ability' || !Array.isArray(ability[list])) return;
-  const old = { [field]: was };
+  const [from, to] = [needleOf({ [field]: was }), needleOf({ [field]: now })];
+  if (from === undefined || to === undefined) return;
   const others = ability[list].filter((e) => e !== entry && needleOf(e) !== undefined);
-  if (others.some((e) => needleOf(e) === needleOf(old) || hitsIn(ability, needleOf(e)).length === 0)) return;
-  const hits = hitsIn(ability, needleOf(old));
+  if (others.some((e) => needleOf(e) === from || needleOf(e) === to || hitsIn(ability, needleOf(e)).length === 0)) return;
+  const hits = hitsIn(ability, from);
   if (field === 'dc' && list === 'saving_throw') reword(ability, hits, `DC ${now}`);
   if (field === 'formula' && list === 'damage' && hits.length === 1) reword(ability, hits, now);
 }

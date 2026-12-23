@@ -302,6 +302,16 @@ test('two saves sharing a DC: the sentence is left alone whichever is changed fi
   const ba = ability(apply(apply(two, set(B, 50)), set(A, 43)));
   assert.equal(ab.text, 'DC 41 Reflex, DC 41 Will.');
   assert.deepEqual(ba, ab);
+  const near = breather('DC 41 Reflex, DC 43 Will.', [41, 43]);
+  const rw = ability(apply(apply(near, set(A, 43)), set(B, 50)));
+  const wr = ability(apply(apply(near, set(B, 50)), set(A, 43)));
+  assert.equal(rw.text, 'DC 41 Reflex, DC 43 Will.', 'Reflex onto Will\'s DC is left alone, and then so is Will: stale, never wrong');
+  assert.equal(wr.text, 'DC 43 Reflex, DC 50 Will.');
+  const bare = breather('DC 41 Reflex.', [41]);
+  ability(bare).saving_throw.push({ lab_id: 'base.item.9', save_type: 'Will', text: 'see below' });
+  assert.equal(ability(apply(bare, bonus(A, 2))).text, 'DC 43 Reflex.', 'a sibling with no DC does not block it');
+  const odd = breather('Deals undefined damage.', [20], [null]);
+  assert.equal(ability(apply(odd, set(`${BREATH}/damage/@base.spirit.0/formula`, { dice: 2 }))).text, 'Deals undefined damage.', 'no formula before or after: the prose is left');
   const apart = breather('DC 41 Reflex, DC 45 Will.', [41, 45]);
   assert.equal(ability(apply(apart, set(A, 43))).text, 'DC 43 Reflex, DC 45 Will.', 'saves with their own DCs still follow');
 });
