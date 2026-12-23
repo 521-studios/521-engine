@@ -1,0 +1,186 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { applyStep, tagItems } from '../pf2e/apply.js';
+
+// Trimmed from pfsrd2-data (schema 1.4): Boggard Warrior and Scout, and catalog items. Inline so goja runs it.
+const link = (name, aonid, obj) => ({ links: [{ alt: name, aonid, 'game-obj': obj, name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' });
+const strike = (kind, weapon, bonuses, formula, type, traits) => ({
+  attack: { action_type: { name: 'One Action' }, attack_type: kind, bonus: { bonuses }, damage: [{ damage_type: type, formula }], name: kind === 'melee' ? 'Melee' : 'Ranged', traits, weapon },
+  name: kind === 'melee' ? 'Melee' : 'Ranged',
+});
+const warrior = () => tagItems({
+  name: 'Boggard Warrior',
+  stat_block: {
+    creature_type: { level: 2 },
+    statistics: { str: 4, dex: 0, con: 3 },
+    defense: { ac: { value: 17 } },
+    gear: [link('club', 2, 'Weapons'), link('javelin', 71, 'Weapons'), link('studded leather armor', 5, 'Armor')],
+    offense: {
+      offensive_actions: [
+        strike('melee', 'club', [10, 5, 0], '1d6+6', 'bludgeoning'),
+        strike('melee', 'tongue', [10, 5, 0], ' ', '', [{ name: 'Reach', value: '10 feet' }]),
+        strike('ranged', 'javelin', [10, 5, 0], '1d6+4', 'piercing', [{ name: 'Thrown' }, { name: 'Range', value: 'increment 30 feet' }]),
+      ],
+    },
+  },
+}, 'base');
+const scout = () => tagItems({
+  name: 'Boggard Scout',
+  stat_block: {
+    statistics: { str: 3, dex: 2 },
+    defense: { ac: { value: 16 } },
+    gear: [link('leather armor', 4, 'Armor'), link('morningstar', 10, 'Weapons'), link('sling', 75, 'Weapons')],
+    offense: {
+      offensive_actions: [
+        strike('melee', 'morningstar', [8, 3, -2], '1d6+3', 'bludgeoning'),
+        strike('ranged', 'sling', [7, 2, -3], '1d6+1', 'bludgeoning', [{ name: 'Propulsive' }, { name: 'Range', value: 'increment 50 feet' }]),
+      ],
+    },
+  },
+}, 'base');
+
+const weapon = (name, aonid, kind, formula, type, traits = [], range) => ({
+  name, aonid, 'game-obj': 'Weapons',
+  stat_block: {
+    traits: traits.map((t) => ({ name: t, type: 'trait' })),
+    offense: { weapon_modes: [{ subtype: kind, damage: [{ formula, damage_type: type }], ...(range ? { range: { range, unit: 'feet' } } : {}) }] },
+  },
+});
+const armor = (name, aonid, bonus, cap) => ({
+  name, aonid, 'game-obj': 'Armor',
+  stat_block: { defense: { ac_bonus: { bonus_value: bonus }, dex_cap: { bonus_cap: cap } } },
+});
+const LONGSWORD = weapon('Longsword', 31, 'melee', '1d8', 'slashing', ['Versatile']);
+const DAGGER = weapon('Dagger', 3, 'melee', '1d4', 'piercing', ['Agile', 'Finesse']);
+const SHORTBOW = weapon('Shortbow', 77, 'ranged', '1d6', 'piercing', ['Deadly'], 60);
+const LEATHER = armor('Leather Armor', 4, 1, 4);
+const STUDDED = armor('Studded Leather Armor', 5, 2, 3);
+const CHAIN = armor('Chain Mail', 6, 4, 1);
+
+const step = (kind, params) => ({ kind, id: '01EQ', on: true, v: 1, params });
+const apply = (doc, s) => {
+  const r = applyStep(doc, s);
+  assert.equal(r.status, 'applied', r.reason);
+  return r.doc;
+};
+const gearOf = (doc) => doc.stat_block.gear.map((g) => g.name);
+const strikes = (doc) => doc.stat_block.offense.offensive_actions.map(({ attack: a }) =>
+  [a.weapon, a.bonus.bonuses, a.damage.map((d) => `${d.formula} ${d.damage_type}`.trim()).join(', ')]);
+const gearId = (doc, name) => `/stat_block/gear/@${doc.stat_block.gear.find((g) => g.name === name).lab_id}`;
+
+test('equip a melee weapon: a new Strike based on the best printed weapon Strike, and a gear entry', () => {
+  const out = apply(warrior(), step('equip', { item: LONGSWORD }));
+  assert.deepEqual(strikes(out)[2], ['longsword', [10, 5, 0], '1d8+6 slashing'], 'after the last melee Strike; dice count and flat from the club');
+  const s = out.stat_block.offense.offensive_actions[2];
+  assert.deepEqual(s.attack.traits.map((t) => t.name), ['Versatile']);
+  assert.equal(s.name, 'Melee');
+  assert.deepEqual(s.attack.action_type, { name: 'One Action' });
+  assert.deepEqual(out.stat_block.gear.at(-1), link('longsword', 31, 'Weapons'));
+});
+
+test('the reference is the best printed Strike: a gear weapon\'s first, then bonus, dice and flat, whatever the order', () => {
+  const doc = warrior();
+  const acts = doc.stat_block.offense.offensive_actions;
+  acts.unshift(strike('melee', 'claw', [14, 9, 4], '2d6+6', 'slashing'));
+  doc.stat_block.gear.push(link('greatclub', 9, 'Weapons'));
+  acts.splice(2, 0, strike('melee', 'greatclub', [10, 5, 0], '2d6+6', 'bludgeoning'));
+  const pick = (d) => strikes(apply(d, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword');
+  assert.deepEqual(pick(doc), ['longsword', [10, 5, 0], '2d8+6 slashing'], 'the claw is not a gear weapon; the greatclub beats the club on dice');
+  const flipped = JSON.parse(JSON.stringify(doc));
+  flipped.stat_block.offense.offensive_actions.reverse();
+  assert.deepEqual(pick(flipped), ['longsword', [10, 5, 0], '2d8+6 slashing'], 'and the order of the Strikes does not matter');
+});
+
+test('a negative Strength stays on the damage, with its sign', () => {
+  const doc = scout();
+  doc.stat_block.statistics.str = -2;
+  doc.stat_block.offense.offensive_actions[0].attack.damage[0].formula = '1d6-2';
+  doc.stat_block.offense.offensive_actions[1].attack.damage[0].formula = '1d6-2';
+  assert.deepEqual(strikes(apply(doc, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword')[2], '1d8-2 slashing');
+  assert.deepEqual(strikes(apply(doc, step('equip', { item: SHORTBOW }))).at(-1)[2], '1d6 piercing', 'propulsive adds a negative Str in full');
+});
+
+test('equip and unequip do not change their inputs', () => {
+  const doc = warrior();
+  const before = JSON.stringify(doc);
+  const item = JSON.parse(JSON.stringify(SHORTBOW));
+  apply(doc, step('equip', { item }));
+  apply(doc, step('equip', { item: CHAIN }));
+  apply(doc, step('unequip', { target: gearId(doc, 'club'), item: LONGSWORD }));
+  apply(doc, step('unequip', { target: gearId(doc, 'studded leather armor'), item: STUDDED }));
+  assert.equal(JSON.stringify(doc), before);
+  assert.deepEqual(item, SHORTBOW);
+});
+
+test('an agile weapon takes the agile multiple attack penalty', () => {
+  assert.deepEqual(strikes(apply(warrior(), step('equip', { item: DAGGER })))[2], ['dagger', [10, 6, 2], '1d4+6 piercing']);
+});
+
+test('a ranged weapon adds no Strength; it is based on a printed ranged Strike and gets its range', () => {
+  const out = apply(warrior(), step('equip', { item: SHORTBOW }));
+  assert.deepEqual(strikes(out).at(-1), ['shortbow', [10, 5, 0], '1d6 piercing'], 'the thrown javelin added Str 4; a bow does not');
+  assert.deepEqual(out.stat_block.offense.offensive_actions.at(-1).attack.traits.map((t) => [t.name, t.value]),
+    [['Deadly', undefined], ['Range', 'increment 60 feet']]);
+  const scoutBow = apply(scout(), step('equip', { item: SHORTBOW }));
+  assert.deepEqual(strikes(scoutBow).at(-1), ['shortbow', [7, 2, -3], '1d6 piercing'], 'the propulsive sling added half Str (1)');
+});
+
+test('unequip a weapon removes its gear entry and its Strikes, and nothing else', () => {
+  const doc = warrior();
+  const out = apply(doc, step('unequip', { target: gearId(doc, 'club'), item: weapon('Club', 2, 'melee', '1d6', 'bludgeoning') }));
+  assert.deepEqual(gearOf(out), ['javelin', 'studded leather armor']);
+  assert.deepEqual(strikes(out).map((s) => s[0]), ['tongue', 'javelin']);
+});
+
+test('a loadout swap is equip then unequip: the new weapon is based on the printed Strikes, including the old one', () => {
+  const doc = warrior();
+  const club = gearId(doc, 'club');
+  const out = apply(apply(doc, step('equip', { item: LONGSWORD })), step('unequip', { target: club, item: weapon('Club', 2, 'melee', '1d6', 'bludgeoning') }));
+  assert.deepEqual(strikes(out), [
+    ['tongue', [10, 5, 0], ''],
+    ['longsword', [10, 5, 0], '1d8+6 slashing'],
+    ['javelin', [10, 5, 0], '1d6+4 piercing'],
+  ]);
+});
+
+test('armor: unequip takes off its item bonus and gives back the Dex it capped; equip adds its bonus and caps Dex', () => {
+  const w = warrior();
+  const bare = apply(w, step('unequip', { target: gearId(w, 'studded leather armor'), item: STUDDED }));
+  assert.equal(bare.stat_block.defense.ac.value, 15);
+  assert.deepEqual(gearOf(bare), ['club', 'javelin']);
+  assert.equal(apply(bare, step('equip', { item: CHAIN })).stat_block.defense.ac.value, 19);
+
+  const s = scout();
+  const chain = apply(s, step('equip', { item: CHAIN }));
+  assert.equal(chain.stat_block.defense.ac.value, 19, 'printed 16 + chain mail 4 - 1 Dex over its cap');
+  assert.equal(apply(s, step('equip', { item: armor('Padded Armor', 1, 1) })).stat_block.defense.ac.value, 17, 'no cap, no Dex lost');
+  assert.equal(apply(chain, step('unequip', { target: gearId(chain, 'leather armor'), item: LEATHER })).stat_block.defense.ac.value, 18,
+    'leather armor gave 1; its cap of 4 hid none of Dex 2');
+});
+
+test('a later bonus on AC still adds on top of the armor', () => {
+  const w = warrior();
+  const out = apply(apply(w, step('equip', { item: CHAIN })), { ...step('bonus', { target: '/stat_block/defense/ac/value', amount: 1, on: 'value' }), id: '01B' });
+  assert.equal(out.stat_block.defense.ac.value, 22);
+});
+
+test('equip and unequip that cannot apply fail or wait with a reason', () => {
+  const w = warrior();
+  const cases = [
+    [step('equip', {}), 'failed', /equip needs the item's catalog entry/],
+    [step('equip', { item: { name: 'Rope', stat_block: {} } }), 'failed', /Rope is not a weapon or armor/],
+    [step('equip', { item: LONGSWORD }), 'failed', /no printed melee Strike to base Longsword on/, { ...w, stat_block: { ...w.stat_block, offense: { offensive_actions: [] } } }],
+    [step('unequip', { target: '/stat_block/gear/@base.rope.0', item: LONGSWORD }), 'waiting', /Rope: no longer on the creature/],
+    [step('unequip', { target: '/stat_block/defense/ac', item: STUDDED }), 'failed', /unequip targets a gear entry/],
+    [step('unequip', { target: gearId(w, 'club') }), 'failed', /unequip needs the item's catalog entry/],
+    [step('equip', { item: { name: 'Buckler', stat_block: { defense: { hardness: 3 } } } }), 'failed', /Buckler is not a weapon or armor/],
+    [step('equip', { item: weapon('Net', 9, 'melee', '—', '') }), 'failed', /Net has no damage dice/],
+    [step('equip', { item: CHAIN }), 'failed', /the creature has no AC to change/, { ...w, stat_block: { ...w.stat_block, defense: {} } }],
+    [step('equip', { item: CHAIN }), 'failed', /the creature has no stat block/, { name: 'Nothing' }],
+  ];
+  for (const [s, status, re, doc = w] of cases) {
+    const r = applyStep(doc, s);
+    assert.equal(r.status, status, `${JSON.stringify(s.params)}: ${r.reason}`);
+    assert.match(r.reason, re);
+  }
+});
