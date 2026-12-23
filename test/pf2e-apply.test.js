@@ -136,6 +136,8 @@ test('a missing target waits with a reason, and applies again when it is back', 
   assert.deepEqual(apply(doc, s).stat_block.offense.offensive_actions[0].attack.bonus.bonuses, [10, 5, 0]);
   assert.deepEqual(applyStep(doc, bonus('/stat_block/defense/hardness/value', 1)),
     { status: 'waiting', reason: '/stat_block/defense/hardness/value is not on the creature' });
+  assert.deepEqual(applyStep(doc, bonus('/stat_block/extra/@01ABC.fire-aura.0/value', 1)),
+    { status: 'waiting', reason: 'Fire aura: no longer on the creature' }, 'a whole missing section still names the item');
   assert.deepEqual(applyStep(doc, bonus('/stat_block/defense/hardness', 1)),
     { status: 'waiting', reason: '/stat_block/defense/hardness is not on the creature' }, 'a missing last key waits too');
   assert.deepEqual(applyStep(doc, bonus(`${JAWS}/attack/bonus/bonuses/3`, 1)),
