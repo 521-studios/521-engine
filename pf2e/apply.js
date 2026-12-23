@@ -124,6 +124,48 @@ function changeAc(out, delta, source) {
   return { doc: addToNumber(out, '/stat_block/defense/ac/value', delta, source), status: 'applied' };
 }
 
+// Runes. A printed gear entry names them ('+2 greater striking warhammer'); its Strike names only the base
+// weapon, maybe after a property rune's word ('holy warhammer'). A composed item (data API /items/apply) carries
+// potency and resilient as item bonuses, and striking as dice_count.
+const TIER = { undefined: 1, greater: 2, major: 3 };
+function gearRunes(name) {
+  let rest = lower(name).trim();
+  const take = (re) => { const m = rest.match(re); if (m) rest = rest.slice(m[0].length); return m; };
+  const potency = take(/^\+(\d+)\s+/);
+  const striking = take(/^(?:(greater|major)\s+)?striking\s+/);
+  const resilient = take(/^(?:(greater|major)\s+)?resilient\s+/);
+  return { base: rest, potency: potency ? Number(potency[1]) : 0, dice: striking ? 1 + TIER[striking[1]] : 1, resilient: resilient ? TIER[resilient[1]] : 0 };
+}
+// A Strike wields a gear weapon when one name ends with the other ('holy warhammer', 'composite shortbow'),
+// ignoring a plural ('+1 daggers').
+const wields = (weapon, base) => {
+  const [w, b] = [lower(weapon), base].map((n) => n.trim().replace(/s$/, ''));
+  return w !== '' && b !== '' && (w === b || w.endsWith(` ${b}`) || b.endsWith(` ${w}`));
+};
+const itemBonus = (mods, subtype) =>
+  Math.max(0, ...(Array.isArray(mods) ? mods : []).filter((m) => m?.bonus_type === 'item' && m.subtype === subtype && Number.isFinite(m.bonus_value)).map((m) => m.bonus_value));
+function itemRunes(item) {
+  const sb = item.stat_block;
+  if (sb.offense?.weapon_modes) {
+    const mode = sb.offense.weapon_modes[0];
+    const dice = mode.damage?.[0]?.dice_count;
+    return { potency: itemBonus(mode.modifiers, 'attack'), dice: Number.isInteger(dice) && dice > 0 ? dice : 1, resilient: 0 };
+  }
+  return { potency: itemBonus(sb.defense.modifiers, 'ac'), dice: 1, resilient: itemBonus(sb.defense.modifiers, 'save') };
+}
+const tier = (n, word) => (n > 0 ? `${['', '', 'greater ', 'major '][n] ?? ''}${word} ` : '');
+
+// Armor changes AC, and a resilient rune every save.
+function wear(out, ac, saves, source) {
+  const done = changeAc(out, ac, source);
+  if (done.status !== 'applied' || !saves) return done;
+  let doc = done.doc;
+  for (const k of ['fort', 'ref', 'will']) {
+    if (Number.isFinite(doc.stat_block.defense.saves?.[k]?.value)) doc = addToNumber(doc, `/stat_block/defense/saves/${k}/value`, saves, source);
+  }
+  return { doc, status: 'applied' };
+}
+
 // A new Strike, based on the creature's best printed Strike of the same kind (a weapon's if it has one):
 // its bonus and dice count stay, the die, damage type and traits are the item's, and Strength is re-based.
 function equipWeapon(out, item) {
@@ -132,8 +174,9 @@ function equipWeapon(out, item) {
   const mode = item.stat_block.offense.weapon_modes[0];
   const kind = mode.subtype === 'ranged' ? 'ranged' : 'melee';
   const usable = actions.filter(({ attack: a }) => a?.attack_type === kind && Number.isInteger(a.bonus?.bonuses?.[0]) && DICE.test(a.damage?.[0]?.formula ?? ''));
-  const gear = new Set((sb.gear ?? []).map((g) => lower(g.name)));
-  const weapons = usable.filter(({ attack: a }) => gear.has(lower(a.weapon)));
+  const gear = (sb.gear ?? []).map((g) => gearRunes(g.name));
+  const gearOf = (a) => gear.find((g) => wields(a.weapon, g.base));
+  const weapons = usable.filter(({ attack: a }) => gearOf(a));
   const pool = weapons.length ? weapons : usable;
   if (pool.length === 0) return { status: 'failed', reason: `no printed ${kind} Strike to base ${item.name} on` };
   // Highest bonus, then most dice, then highest flat, so the stat block's order never decides.
@@ -144,13 +187,17 @@ function equipWeapon(out, item) {
   const better = (x, y) => { const [a, b] = [rank(x), rank(y)]; const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 && a[i] > b[i]; };
   const ref = pool.reduce((a, b) => (better(b, a) ? b : a)).attack;
   const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
-  const die = (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
+  const die = Number.isInteger(mode.damage?.[0]?.die_size) ? mode.damage[0].die_size : (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
   if (!die) return { status: 'failed', reason: `${item.name} has no damage dice` };
   const traits = copy(item.stat_block.traits ?? []);
   if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
   const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
   const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
-  const first = ref.bonus.bonuses[0];
+  // The reference's own runes come off and the item's go on.
+  const was = gearOf(ref) ?? { potency: 0, dice: 1 };
+  const runes = itemRunes(item);
+  const first = ref.bonus.bonuses[0] - was.potency + runes.potency;
+  const dice = Math.max(1, Number(count) - was.dice + runes.dice);
   const step = hasTrait(traits, 'agile') ? 4 : 5;
   const label = kind === 'melee' ? 'Melee' : 'Ranged';
   const strike = {
@@ -158,7 +205,7 @@ function equipWeapon(out, item) {
       ...(ref.action_type ? { action_type: copy(ref.action_type) } : {}),
       attack_type: kind,
       bonus: { bonuses: [first, first - step, first - 2 * step], subtype: 'attack_bonus', type: 'stat_block_section' },
-      damage: [{ damage_type: mode.damage[0].damage_type, formula: `${count}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' }],
+      damage: [{ damage_type: mode.damage[0].damage_type, formula: `${dice}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' }],
       name: label, subtype: 'attack', traits, type: 'stat_block_section', weapon: lower(item.name),
     },
     name: label, offensive_action_type: 'attack', subtype: 'offensive_action', type: 'stat_block_section',
@@ -169,7 +216,8 @@ function equipWeapon(out, item) {
 }
 
 const gearEntry = (item) => {
-  const name = lower(item.name);
+  const { potency, dice, resilient } = itemRunes(item);
+  const name = `${potency ? `+${potency} ` : ''}${tier(dice - 1, 'striking')}${tier(resilient, 'resilient')}${lower(item.name)}`;
   return { links: [{ alt: name, aonid: item.aonid, 'game-obj': item['game-obj'], name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' };
 };
 
@@ -187,7 +235,8 @@ function gearStep(doc, step, source) {
   const dex = Number.isInteger(out.stat_block.statistics?.dex) ? out.stat_block.statistics.dex : 0;
 
   if (step.kind === 'equip') {
-    const done = kind === 'weapon' ? equipWeapon(out, item) : changeAc(out, armorAc(item, dex), source);
+    const runes = itemRunes(item);
+    const done = kind === 'weapon' ? equipWeapon(out, item) : wear(out, armorAc(item, dex) + runes.potency, runes.resilient, source);
     if (done.status !== 'applied') return done;
     (done.doc.stat_block.gear ??= []).push(gearEntry(item));
     return done;
@@ -197,9 +246,10 @@ function gearStep(doc, step, source) {
   const at = locate(out, target);
   if (at.status) return at;
   const [entry] = at.parent.splice(at.key, 1);
-  if (kind === 'armor') return changeAc(out, -armorAc(item, dex), source);
+  const runes = gearRunes(entry.name);
+  if (kind === 'armor') return wear(out, -(armorAc(item, dex) + runes.potency), -runes.resilient, source);
   const actions = out.stat_block.offense?.offensive_actions;
-  if (actions) out.stat_block.offense.offensive_actions = actions.filter(({ attack: a }) => !a || lower(a.weapon) !== lower(entry.name));
+  if (actions) out.stat_block.offense.offensive_actions = actions.filter(({ attack: a }) => !a || !wields(a.weapon, runes.base));
   return { doc: out, status: 'applied' };
 }
 

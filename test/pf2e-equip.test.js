@@ -184,3 +184,78 @@ test('equip and unequip that cannot apply fail or wait with a reason', () => {
     assert.match(r.reason, re);
   }
 });
+
+// Runes. A printed gear entry names its runes ('+1 striking warhammer'); its Strike names the base weapon,
+// sometimes with a property rune's word ('holy warhammer'). A composed item from /items/apply carries them as
+// an item bonus in weapon_modes[].modifiers or defense.modifiers, and striking as damage[].dice_count.
+const axiomite = () => tagItems({
+  name: 'Axiomite',
+  stat_block: {
+    statistics: { str: 5, dex: 2 },
+    defense: { ac: { value: 26 }, saves: { fort: { value: 13 }, ref: { value: 16 }, will: { value: 18 } } },
+    gear: [link('+1 striking warhammer', 64, 'Weapons'), link('+2 resilient breastplate', 8, 'Armor')],
+    offense: {
+      offensive_actions: [
+        strike('melee', 'holy warhammer', [20, 15, 10], '2d8+11', 'bludgeoning'),
+        strike('melee', 'fist', [22, 17, 12], '2d8+5', 'bludgeoning'),
+      ],
+    },
+  },
+}, 'base');
+const runed = (base, { potency = 0, dice, resilient = 0 }) => {
+  const item = JSON.parse(JSON.stringify(base));
+  const sb = item.stat_block;
+  if (sb.offense) {
+    for (const m of sb.offense.weapon_modes) {
+      if (potency) m.modifiers = [{ bonus_type: 'item', bonus_value: potency, subtype: 'attack', type: 'bonus' }];
+      if (dice) for (const d of m.damage) d.dice_count = dice;
+    }
+  } else {
+    sb.defense.modifiers = [
+      ...(potency ? [{ bonus_type: 'item', bonus_value: potency, subtype: 'ac', type: 'bonus' }] : []),
+      ...(resilient ? [{ bonus_type: 'item', bonus_value: resilient, subtype: 'save', type: 'bonus' }] : []),
+    ];
+  }
+  return item;
+};
+const BREASTPLATE = armor('Breastplate', 8, 4, 1);
+const saves = (doc) => ['fort', 'ref', 'will'].map((k) => doc.stat_block.defense.saves[k].value);
+
+test('a printed runed weapon is a gear weapon: unequip removes its Strike, and equip bases on it over a natural attack', () => {
+  const doc = axiomite();
+  const off = apply(doc, step('unequip', { target: gearId(doc, '+1 striking warhammer'), item: weapon('Warhammer', 64, 'melee', '1d8', 'bludgeoning') }));
+  assert.deepEqual(strikes(off).map((s) => s[0]), ['fist']);
+  for (const [gear, weapon] of [['+1 daggers', 'dagger'], ['+1 composite shortbow', 'shortbow']]) {
+    const raw = scout();
+    raw.stat_block.gear.push(link(gear, 1, 'Weapons'));
+    raw.stat_block.offense.offensive_actions.push(strike('melee', weapon, [8, 3, -2], '1d4+3', 'piercing'));
+    const d = tagItems(raw, 't');
+    const left = apply(d, step('unequip', { target: gearId(d, gear), item: DAGGER }));
+    assert.deepEqual(strikes(left).map((s) => s[0]), ['morningstar', 'sling'], `${gear} wields ${weapon}`);
+  }
+  const on = apply(doc, step('equip', { item: LONGSWORD }));
+  assert.deepEqual(strikes(on).find((s) => s[0] === 'longsword'), ['longsword', [19, 14, 9], '1d8+11 slashing'],
+    'the warhammer, not the higher fist; its +1 and its striking die come off');
+});
+
+test('a composed weapon brings its potency and striking', () => {
+  const sword = runed(LONGSWORD, { potency: 2, dice: 3 });
+  sword.stat_block.offense.weapon_modes[0].damage[0].formula = '1d8';
+  const out = apply(axiomite(), step('equip', { item: sword }));
+  assert.deepEqual(strikes(out).find((s) => s[0] === 'longsword'), ['longsword', [21, 16, 11], '3d8+11 slashing'], 'dice_count wins over a stale formula');
+  assert.equal(out.stat_block.gear.at(-1).name, '+2 greater striking longsword');
+  const plain = apply(warrior(), step('equip', { item: runed(DAGGER, { potency: 1, dice: 2 }) }));
+  assert.deepEqual(strikes(plain).find((s) => s[0] === 'dagger'), ['dagger', [11, 7, 3], '2d4+6 piercing'], 'a reference with no runes adds them on top');
+  assert.equal(plain.stat_block.gear.at(-1).name, '+1 striking dagger');
+});
+
+test('armor runes: potency on AC and resilient on every save, taken off a printed name and added from a composed item', () => {
+  const doc = axiomite();
+  const bare = apply(doc, step('unequip', { target: gearId(doc, '+2 resilient breastplate'), item: BREASTPLATE }));
+  assert.equal(bare.stat_block.defense.ac.value, 21, 'printed 26 - breastplate 4 - potency 2 + 1 Dex its cap hid');
+  assert.deepEqual(saves(bare), [12, 15, 17], 'resilient +1 off each save');
+  const back = apply(bare, step('equip', { item: runed(CHAIN, { potency: 1, resilient: 2 }) }));
+  assert.equal(back.stat_block.defense.ac.value, 25, '21 + chain mail 4 + potency 1 - 1 Dex over its cap');
+  assert.deepEqual(saves(back), [14, 17, 19]);
+  assert.equal(back.stat_block.gear.at(-1).name, '+1 greater resilient chain mail');
+});
