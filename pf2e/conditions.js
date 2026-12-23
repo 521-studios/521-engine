@@ -52,9 +52,9 @@ const ALIASES = { 'flat-footed': 'off-guard' };
 const idOf = (key) => `pf2e:condition:${key}`;
 const keyOf = (key) => ALIASES[key] ?? key;
 
-// The condition as a game object, for DAG.load() with the pf2e registry. A binary condition takes no value.
-// For a valued one, value 0 is no condition: the object has no effects. Drained also lowers max HP by its value times the level, so it carries its value as the node
-// conditions.drained. To change a value, removeCondition() and load the new one.
+// The condition as a game object, for DAG.load() with the pf2e registry. `name` may be an alias (flat-footed).
+// Binary: no value. Valued: value 0 is no condition (no effects); to change a value, removeCondition() and load
+// the new one. Drained carries its value as the node conditions.drained, for its max HP loss.
 export function condition(name, value) {
   const key = keyOf(name);
   if (BINARY[key]) {
@@ -75,7 +75,7 @@ export function condition(name, value) {
   return obj;
 }
 
-// Takes the condition's effects, and its value node if it has one, out of the DAG.
+// Takes the condition's effects, and its conditions.<key> node if it has one, out of the DAG. Takes an alias too.
 export function removeCondition(dag, name) {
   const key = keyOf(name);
   if (!VALUED[key] && !BINARY[key]) throw new Error(`unknown condition: ${key}`);
