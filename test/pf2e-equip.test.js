@@ -428,6 +428,10 @@ test('equip with replaces: the new Strike is based on the named Strike, takes it
   plural.stat_block.gear = [{ ...link('parrying dagger', 3, 'Weapons'), lab_id: 'base.g.0' }, { ...link('daggers', 3, 'Weapons'), lab_id: 'base.g.1' }];
   plural.stat_block.offense.offensive_actions = [{ ...strike('melee', 'dagger', [10, 6, 2], '1d4+6', 'piercing'), lab_id: 'base.s.0' }];
   assert.deepEqual(gearOf(apply(plural, step('equip', { item: LONGSWORD, replaces: 'base.s.0' }))), ['parrying dagger', 'longsword'], 'daggers is the exact name');
+  const charm = only;
+  charm.stat_block.gear = [{ ...link('longsword', 900, 'Equipment'), lab_id: 'base.c.0' }, { ...link('longsword', 31, 'Weapons'), lab_id: 'base.l.0' }];
+  const kept = apply(charm, step('equip', { item: DAGGER, replaces: 'base.s.0' })).stat_block.gear;
+  assert.deepEqual(kept.map((g) => g.links[0]['game-obj']), ['Equipment', 'Weapons'], 'gear that is not a weapon stays; the weapon goes');
 });
 
 test('equip with replaces that cannot apply', () => {
