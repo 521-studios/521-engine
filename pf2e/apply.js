@@ -134,7 +134,7 @@ function gearRunes(name) {
   const potency = take(/^\+(\d+)\s+/);
   const striking = take(/^(?:(greater|major)\s+)?striking\s+/);
   const resilient = take(/^(?:(greater|major)\s+)?resilient\s+/);
-  return { base: rest.replace(/\s+with\s.*$/, ''), potency: potency ? Number(potency[1]) : 0, dice: striking ? 1 + TIER[striking[1] ?? ''] : 1, resilient: resilient ? TIER[resilient[1] ?? ''] : 0 };
+  return { base: rest.replace(/\s+with\s+\d+\s+\S+$/, ''), potency: potency ? Number(potency[1]) : 0, dice: striking ? 1 + TIER[striking[1] ?? ''] : 1, resilient: resilient ? TIER[resilient[1] ?? ''] : 0 };
 }
 // A Strike wields a gear weapon when one name ends with the other ('holy warhammer', 'composite shortbow'),
 // ignoring a plural ('+1 daggers').
