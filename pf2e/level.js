@@ -1,6 +1,7 @@
 // calculated_level: the level a stat block plays at, read off the GM Core tables.
 // Run it on a published creature or on dag.applyTo() output. Nothing in the DAG reads it.
 import { TABLES, LEVEL_WEIGHTS } from './tables.js';
+import { DEFAULT_RANKS, RANKS } from './rules.js';
 
 // Average of a damage formula such as "2d8+9" or "1d6+1d4-1".
 export function averageDamage(formula) {
@@ -73,3 +74,12 @@ export function calculatedLevel(doc, weights = LEVEL_WEIGHTS) {
   for (const stat of Object.keys(levelInputs(doc))) exact += weights[stat] * (inputs[stat]?.implied_level ?? mean);
   return { level: Math.round(exact), exact, inputs };
 }
+
+// The rank Monster Core p. 7 calls usual for a listed skill or Perception at a level. Computed, never stored.
+export function defaultRank(kind, level) {
+  const steps = DEFAULT_RANKS[kind];
+  return steps.filter(([from]) => level >= from).at(-1)?.[1] ?? steps[0][1];
+}
+
+// What a rank adds to a skill or Perception at a level: level + 2 per step above untrained, or nothing untrained.
+export const proficiency = (rank, level) => (rank === 'untrained' ? 0 : level + 2 * RANKS.indexOf(rank));

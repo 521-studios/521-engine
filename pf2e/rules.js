@@ -43,3 +43,13 @@ export const ROAD_MAPS = {
   soldier: { str: 'high', ac: 'high', fort: 'high', strike_attack: 'high', strike_damage: 'high' },
   spellcaster: { fort: 'low', will: 'high', hp: 'low', strike_attack: 'low', strike_damage: 'moderate', spell_dc: 'high', spell_attack: 'high' },
 };
+
+// Proficiency ranks, in order.
+export const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
+
+// Monster Core p. 7: the usual rank for a listed skill or Perception, from the level it is reached
+// ("around 5th level"). An unlisted skill is untrained.
+export const DEFAULT_RANKS = {
+  skill: [[-1, 'trained'], [5, 'expert'], [9, 'master'], [17, 'legendary']],
+  perception: [[-1, 'expert'], [7, 'master'], [13, 'legendary']],
+};
