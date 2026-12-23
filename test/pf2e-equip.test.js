@@ -386,3 +386,71 @@ test('a missing Str or Dex counts as 0', () => {
   delete weak.stat_block.statistics.dex;
   assert.deepEqual(strikes(apply(weak, step('equip', { item: DAGGER })))[1][1], [9, 5, 1], 'finesse: Dex 0 beats Str -1');
 });
+
+const ids = (doc) => doc.stat_block.offense.offensive_actions.map((a) => a.lab_id);
+const reason = (doc, s) => { const r = applyStep(doc, s); return [r.status, r.reason]; };
+
+test('equip with replaces: the new Strike is based on the named Strike, takes its place, and its gear goes', () => {
+  const w = warrior();
+  assert.deepEqual(ids(w), ['base.melee.0', 'base.melee.1', 'base.ranged.0']);
+  const out = apply(w, step('equip', { item: LONGSWORD, replaces: 'base.melee.0' }));
+  assert.deepEqual(strikes(out).map((s) => s[0]), ['longsword', 'tongue', 'javelin'], 'in the club\'s place');
+  assert.deepEqual(strikes(out)[0], ['longsword', [10, 5, 0], '1d8+6 slashing']);
+  assert.deepEqual(gearOf(out), ['javelin', 'studded leather armor', 'longsword'], 'the club leaves the gear');
+
+  const clawed = warrior();
+  clawed.stat_block.offense.offensive_actions.splice(1, 0, { ...strike('melee', 'claw', [12, 7, 2], '1d8+6', 'slashing'), lab_id: 'base.claw.0' });
+  const swapped = apply(clawed, step('equip', { item: DAGGER, replaces: 'base.claw.0' }));
+  assert.deepEqual(strikes(swapped)[1], ['dagger', [12, 8, 4], '1d4+6 piercing'], 'based on the claw, not the club the creature would pick');
+  assert.deepEqual(gearOf(swapped), ['club', 'javelin', 'studded leather armor', 'dagger'], 'a natural attack has no gear to drop');
+
+  const both = warrior();
+  both.stat_block.gear.push({ ...link('dagger', 3, 'Weapons'), lab_id: 'base.dagger.0' });
+  both.stat_block.offense.offensive_actions.push(
+    { ...strike('melee', 'dagger', [10, 6, 2], '1d4+6', 'piercing', [{ name: 'Agile' }]), lab_id: 'base.d.0' },
+    { ...strike('ranged', 'dagger', [10, 6, 2], '1d4+6', 'piercing', [{ name: 'Thrown' }]), lab_id: 'base.d.1' });
+  assert.ok(gearOf(apply(both, step('equip', { item: LONGSWORD, replaces: 'base.d.0' }))).includes('dagger'), 'gear stays while another Strike wields it');
+
+  const pair = warrior();
+  pair.stat_block.gear = [{ ...link('longsword', 31, 'Weapons'), lab_id: 'base.l.0' }, { ...link('silver longsword', 31, 'Weapons'), lab_id: 'base.l.1' }];
+  pair.stat_block.offense.offensive_actions = [
+    { ...strike('melee', 'longsword', [10, 5, 0], '1d8+6', 'slashing'), lab_id: 'base.s.0' },
+    { ...strike('melee', 'silver longsword', [10, 5, 0], '1d8+6', 'slashing'), lab_id: 'base.s.1' }];
+  assert.deepEqual(gearOf(apply(pair, step('equip', { item: DAGGER, replaces: 'base.s.0' }))), ['silver longsword', 'dagger'], 'the exact name goes, not the longer one');
+  assert.deepEqual(gearOf(apply(pair, step('equip', { item: LONGSWORD, replaces: 'base.s.0' }))), ['silver longsword', 'longsword'], 'the same weapon again: no duplicate');
+  pair.stat_block.gear[0] = { ...link('+1 striking longsword', 31, 'Weapons'), lab_id: 'base.l.0' };
+  assert.deepEqual(gearOf(apply(pair, step('equip', { item: DAGGER, replaces: 'base.s.0' }))), ['silver longsword', 'dagger'], 'a runed entry goes by its base');
+  const only = warrior();
+  only.stat_block.gear = [{ ...link('silver longsword', 31, 'Weapons'), lab_id: 'base.l.1' }];
+  only.stat_block.offense.offensive_actions = [{ ...strike('melee', 'longsword', [10, 5, 0], '1d8+6', 'slashing'), lab_id: 'base.s.0' }];
+  assert.deepEqual(gearOf(apply(only, step('equip', { item: DAGGER, replaces: 'base.s.0' }))), ['dagger'], 'no exact name: the entry the Strike wields goes');
+  const plural = warrior();
+  plural.stat_block.gear = [{ ...link('parrying dagger', 3, 'Weapons'), lab_id: 'base.g.0' }, { ...link('daggers', 3, 'Weapons'), lab_id: 'base.g.1' }];
+  plural.stat_block.offense.offensive_actions = [{ ...strike('melee', 'dagger', [10, 6, 2], '1d4+6', 'piercing'), lab_id: 'base.s.0' }];
+  assert.deepEqual(gearOf(apply(plural, step('equip', { item: LONGSWORD, replaces: 'base.s.0' }))), ['parrying dagger', 'longsword'], 'daggers is the exact name');
+  const charm = only;
+  charm.stat_block.gear = [{ ...link('longsword', 900, 'Equipment'), lab_id: 'base.c.0' }, { ...link('longsword', 31, 'Weapons'), lab_id: 'base.l.0' }];
+  const kept = apply(charm, step('equip', { item: DAGGER, replaces: 'base.s.0' })).stat_block.gear;
+  assert.deepEqual(kept.map((g) => g.links[0]['game-obj']), ['Equipment', 'Weapons'], 'gear that is not a weapon stays; the weapon goes');
+  const caster = warrior();
+  caster.stat_block.gear = [{ name: 'club', subtype: 'item', lab_id: 'base.c.1' }, ...caster.stat_block.gear.slice(1)];
+  caster.stat_block.offense.offensive_actions.push({ name: 'Innate Spells', spells: { saving_throw: { dc: 17 } }, lab_id: 'base.sp.0' });
+  assert.deepEqual(gearOf(apply(caster, step('equip', { item: LONGSWORD, replaces: 'base.melee.0' }))), ['javelin', 'studded leather armor', 'longsword'],
+    'a spell entry among the actions is no Strike, and gear with no links counts as a weapon');
+  const bare = warrior();
+  delete bare.stat_block.gear;
+  assert.deepEqual(gearOf(apply(bare, step('equip', { item: LONGSWORD, replaces: 'base.melee.0' }))), ['longsword'], 'a creature with no gear');
+});
+
+test('equip with replaces that cannot apply', () => {
+  const w = warrior();
+  assert.deepEqual(reason(w, step('equip', { item: LONGSWORD, replaces: 'base.bite.0' })), ['waiting', 'Bite: no longer on the creature']);
+  assert.deepEqual(reason(w, step('equip', { item: LONGSWORD, replaces: 'base.melee.1' })), ['failed', 'tongue is not a melee Strike with a bonus and damage dice to base Longsword on'], 'the tongue has no dice');
+  assert.deepEqual(reason(w, step('equip', { item: LONGSWORD, replaces: 'base.ranged.0' }))[0], 'failed', 'a melee weapon cannot replace a ranged Strike');
+  for (const [s, why] of [
+    [step('equip', { item: CHAIN, replaces: 'base.melee.0' }), 'armor'],
+    [step('equip', { item: LONGSWORD, replaces: '' }), 'empty'],
+    [step('equip', { item: LONGSWORD, replaces: 3 }), 'not a string'],
+    [step('unequip', { target: gearId(w, 'club'), item: LONGSWORD, replaces: 'base.melee.0' }), 'unequip'],
+  ]) assert.deepEqual(reason(w, s), ['failed', 'replaces names the lab id of a Strike, when equipping a weapon'], why);
+});

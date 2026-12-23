@@ -193,21 +193,26 @@ function wear(out, item, runes, sign, source) {
   return { doc, status: 'applied' };
 }
 
-// A new Strike, based on the creature's best printed Strike of the same kind (a weapon's if it has one):
+// A runed weapon's gear entry links its runes too ('striking', then 'warhammer'), so any Weapons link counts.
+const weaponGear = (g) => !g.links?.length || g.links.some((l) => l?.['game-obj'] === 'Weapons');
+
+// A new Strike, based on the Strike it replaces, else the creature's best printed Strike of the same kind (a weapon's if it has one):
 // the die, damage type and traits are the item's, and its attack attribute, Strength damage and runes are re-based.
-function equipWeapon(out, item) {
+function equipWeapon(out, item, replaces) {
   const sb = out.stat_block;
   const actions = ((sb.offense ??= {}).offensive_actions ??= []);
   const mode = item.stat_block.offense.weapon_modes[0];
   const kind = mode.subtype === 'ranged' ? 'ranged' : 'melee';
   const usable = actions.filter(({ attack: a }) => a?.attack_type === kind && Number.isInteger(a.bonus?.bonuses?.[0]) && DICE.test(a.damage?.[0]?.formula ?? ''));
-  // A runed weapon's gear entry links its runes too ('striking', then 'warhammer'), so any Weapons link counts.
-  const gear = (sb.gear ?? []).filter((g) => !g.links?.length || g.links.some((l) => l?.['game-obj'] === 'Weapons')).map((g) => gearRunes(g.name));
+  const gear = (sb.gear ?? []).filter(weaponGear).map((g) => gearRunes(g.name));
   // Of two gear weapons a Strike could be ('+1 dagger', 'dagger'), the printed bonus is the better one's.
   const gearOf = (a) => gear.filter((g) => wields(a.weapon, g.base))
     .reduce((x, g) => (!x || g.potency > x.potency || (g.potency === x.potency && g.dice > x.dice) ? g : x), undefined);
+  const swap = replaces === undefined ? -1 : actions.findIndex((x) => x.lab_id === replaces);
+  if (replaces !== undefined && swap < 0) return { status: 'waiting', reason: `${nameOf(replaces)}: no longer on the creature` };
+  if (swap >= 0 && !usable.includes(actions[swap])) return { status: 'failed', reason: `${actions[swap].attack?.weapon ?? nameOf(replaces)} is not a ${kind} Strike with a bonus and damage dice to base ${item.name} on` };
   const weapons = usable.filter(({ attack: a }) => gearOf(a));
-  const pool = weapons.length ? weapons : usable;
+  const pool = swap >= 0 ? [actions[swap]] : weapons.length ? weapons : usable;
   if (pool.length === 0) return { status: 'failed', reason: `no printed ${kind} Strike to base ${item.name} on` };
   // Highest bonus, then most dice, then highest flat, then the Strike itself, so the stat block's order never decides.
   const rank = ({ attack: a }) => {
@@ -243,8 +248,18 @@ function equipWeapon(out, item) {
     },
     name: label, offensive_action_type: 'attack', subtype: 'offensive_action', type: 'stat_block_section',
   };
-  const last = actions.findLastIndex(({ attack: a }) => a?.attack_type === kind);
-  actions.splice(last + 1, 0, strike);
+  if (swap < 0) {
+    actions.splice(actions.findLastIndex(({ attack: a }) => a?.attack_type === kind) + 1, 0, strike);
+    return { doc: out, status: 'applied' };
+  }
+  actions.splice(swap, 1, strike);
+  // The old weapon's gear entry goes, the exact name first ('longsword' before 'silver longsword'), unless another Strike
+  // has the same weapon (a dagger's thrown Strike).
+  const norm = (n) => lower(n).trim().replace(/s$/, '');
+  if (actions.some((x, i) => i !== swap && norm(x?.attack?.weapon) === norm(ref.weapon))) return { doc: out, status: 'applied' };
+  const held = (sb.gear ?? []).map((g, i) => [g, i]).filter(([g]) => weaponGear(g) && wields(ref.weapon, gearRunes(g.name).base));
+  const [, drop] = held.find(([g]) => norm(gearRunes(g.name).base) === norm(ref.weapon)) ?? held[0] ?? [];
+  if (drop !== undefined) sb.gear.splice(drop, 1);
   return { doc: out, status: 'applied' };
 }
 
@@ -258,16 +273,19 @@ const gearEntry = (item) => {
 // which can't be split into armor, proficiency and Dex (docs/design/08-creature-schema-migration.md).
 function gearStep(doc, step, source) {
   const fail = (reason) => ({ status: 'failed', reason });
-  const { item, target } = step.params ?? {};
+  const { item, target, replaces } = step.params ?? {};
   if (!isObject(item) || !isObject(item.stat_block)) return fail(`${step.kind} needs the item's catalog entry`);
   const kind = Array.isArray(item.stat_block.offense?.weapon_modes) && item.stat_block.offense.weapon_modes.length ? 'weapon'
     : isObject(item.stat_block.defense?.ac_bonus) ? 'armor' : undefined;
   if (!kind) return fail(`${item.name} is not a weapon or armor`);
+  if (replaces !== undefined && (step.kind !== 'equip' || kind !== 'weapon' || typeof replaces !== 'string' || replaces === '')) {
+    return fail('replaces names the lab id of a Strike, when equipping a weapon');
+  }
   const out = copy(doc);
   if (!isObject(out.stat_block)) return fail('the creature has no stat block');
 
   if (step.kind === 'equip') {
-    const done = kind === 'weapon' ? equipWeapon(out, item) : wear(out, item, itemRunes(item), 1, source);
+    const done = kind === 'weapon' ? equipWeapon(out, item, replaces) : wear(out, item, itemRunes(item), 1, source);
     if (done.status !== 'applied') return done;
     (done.doc.stat_block.gear ??= []).push(gearEntry(item));
     return done;
