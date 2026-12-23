@@ -165,7 +165,7 @@ const isShieldGear = (g) => (g.links ?? []).some((l) => l?.['game-obj'] === 'Shi
 
 // Runes. A printed gear entry names them ('+2 greater striking warhammer'); its Strike names only the base
 // weapon, maybe after a property rune's word ('holy warhammer'). A composed item (data API /items/apply) carries
-// potency and resilient as item bonuses, and striking as dice_count.
+// potency and resilient as item bonuses, striking as dice_count, and property runes in stat_block.runes.
 const TIER = { '': 1, greater: 2, major: 3 };
 function gearRunes(name) {
   let rest = lower(name).trim();
@@ -192,10 +192,16 @@ function itemRunes(item) {
   }
   return { potency: itemBonus(sb.defense.modifiers, 'ac'), dice: 1, resilient: itemBonus(sb.defense.modifiers, 'save') };
 }
+const GRADES = 'lesser|moderate|greater|major|true';
 // A composed item's property runes (data API /items/apply records them in stat_block.runes), lowercased.
 const propertyRunes = (item) => (Array.isArray(item.stat_block.runes) ? item.stat_block.runes : [])
-  .filter((r) => r?.form === 'property' && typeof r.name === 'string').map((r) => lower(r.name));
-const runeDamage = (name) => PROPERTY_RUNE_DAMAGE[name.replace(/^(?:greater|major|true) /, '')];
+  .filter((r) => r?.form === 'property' && typeof r.name === 'string')
+  // The catalog names a grade after the rune ('Flaming (Greater)'); printed gear puts it first ('greater flaming').
+  .map((r) => lower(r.name).trim().replace(new RegExp(`^(.+) \\((${GRADES})\\)$`), '$2 $1'));
+const baseRune = (name) => name.replace(new RegExp(`^(?:${GRADES}) `), '');
+// Own keys only, so a rune named 'constructor' adds nothing. A rune and its greater form count once.
+const runeDamage = (runes) => [...new Set(runes.map(baseRune))]
+  .filter((r) => Object.prototype.hasOwnProperty.call(PROPERTY_RUNE_DAMAGE, r)).map((r) => PROPERTY_RUNE_DAMAGE[r]);
 const tier = (n, word) => (n > 0 ? `${['', '', 'greater ', 'major '][n] ?? ''}${word} ` : '');
 
 // Armor's check penalty (on Str and Dex skills) and Speed penalty. Meeting its Strength value drops the check penalty
@@ -286,7 +292,7 @@ function equipWeapon(out, item, replaces) {
       bonus: { bonuses: [first, first - step, first - 2 * step], subtype: 'attack_bonus', type: 'stat_block_section' },
       damage: [
         { damage_type: mode.damage[0].damage_type, formula: `${dice}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' },
-        ...propertyRunes(item).map(runeDamage).filter(Boolean).map((d) => ({ ...d, subtype: 'attack_damage', type: 'stat_block_section' })),
+        ...runeDamage(propertyRunes(item)).map((d) => ({ ...d, subtype: 'attack_damage', type: 'stat_block_section' })),
       ],
       name: label, subtype: 'attack', traits, type: 'stat_block_section', weapon: lower(item.name),
     },
