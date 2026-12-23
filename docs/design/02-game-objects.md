@@ -174,35 +174,26 @@ Nothing is compiled, so saving is just serializing the object. A standalone expo
 
 ### Condition with Value
 
+`condition('frightened', 2)` in `pf2e/conditions.js` returns this object. Each value has its own object with literal penalties, so no compute module is needed:
+
 ```javascript
 {
-  "id": "pf2e:conditions:frightened",
-  "name": "Frightened",
+  "id": "pf2e:condition:frightened",
+  "name": "Frightened 2",
   "type": "condition",
-  "nodes": {
-    "frightened_value": {
-      "type": "number",
-      "default": 0,
-      "min": 0,
-      "max": 4
-    }
-  },
   "effects": [
-    {
-      "target": "check_modifier.*",
-      "compute": "cmp:61d0a8f3e2c7",      // -frightened_value
-      "bonus_type": "status"
-    },
-    {
-      "target": "dc_modifier.*",
-      "compute": "cmp:61d0a8f3e2c7",
-      "bonus_type": "status"
-    }
+    { "target": "ac", "value": -2, "bonus_type": "status" },
+    { "target": "perception", "value": -2, "bonus_type": "status" },
+    { "target": "saving_throws.*", "value": -2, "bonus_type": "status" },
+    { "target": "skills.*", "value": -2, "bonus_type": "status" },
+    { "target": "attacks.*.bonus", "value": -2, "bonus_type": "status" }
   ]
 }
 ```
 
-This is the registry definition. Which creature is frightened, and at what value, is play-time state held by the host (lets-roll's `combat_mods`), not part of the creature's game object; see [doc 05](05-session.md#play-time-state).
+Clumsy, Enfeebled, Stupefied and Drained add `where: { attribute }` to each effect, so it reaches only the checks built on that attribute. Only Drained has a value node (`conditions.drained`), which its max-HP compute module reads. Binary conditions (Off-Guard, Prone and others) add a `conditions.<key>` node whose `data.note` gives the rules that change no number. The full list is in [doc 07](07-pf2e-integration.md).
+
+Which creature is frightened, and at what value, is play-time state held by the host (lets-roll's `combat_mods`), not part of the creature's game object; see [doc 05](05-session.md#play-time-state).
 
 ### Rule (System Mechanic)
 

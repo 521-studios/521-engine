@@ -142,9 +142,12 @@ The reference implementation in pure JS. Zero dependencies.
 
 ## Phase 4: Conditions
 
-- Core value-based conditions as game objects: Frightened, Sickened, Clumsy, Enfeebled, Stupefied, Drained
-- Binary conditions that affect stats: Blinded, Flat-Footed, Prone, etc.
-- Conditions that cascade through ability mods (Clumsy reduces Dex → AC, Reflex, Dex-based skills all update)
+**Built (2026-12-23, PRs #34, #36 and #37; [doc 07](07-pf2e-integration.md)):**
+
+- Valued conditions as game objects: Frightened and Sickened on every check and DC; Clumsy, Enfeebled, Stupefied and Drained on the checks whose node's `data.attribute` is theirs; Enfeebled on Str damage; Drained on max HP.
+- Binary conditions: Off-Guard (alias Flat-Footed), Prone, Fatigued, Blinded and Dazzled. Rules that change no number go in a note.
+- Not built as planned: conditions don't lower the attribute itself and cascade from it. The remastered rules put a status penalty on the checks built on the attribute, and that's what the code does. The plan below is kept as written.
+- Left out: durations, conditions that imply others, losing current HP, and wiring into Let's Roll and the Lab (lane work elsewhere).
 
 ### Tests first (`test/conditions.test.js`)
 
