@@ -398,13 +398,16 @@ test('level move: every ability DC, Perception, a Strike\'s columns, an unreadab
   four.stat_block.offense.offensive_actions[0].attack.bonus.bonuses = [16, 9];
   assert.deepEqual(apply(four, level(1, 'move')).stat_block.offense.offensive_actions[0].attack.bonus.bonuses, [17, 10],
     'a later attack takes the first\'s column (extreme +1), not its own (low +2)');
+  four.stat_block.offense.offensive_actions[0].attack.bonus.bonuses = ['+16', 9];
+  assert.deepEqual(apply(four, level(1, 'move')).stat_block.offense.offensive_actions[0].attack.bonus.bonuses, ['+16', 9],
+    'a non-number first bonus leaves the later attacks alone');
   const edge = (from, by) => { const d = wolf(); d.stat_block.creature_type.level = from; return apply(d, level(by, 'move')).stat_block.creature_type.level; };
   assert.equal(edge(0, -1), -1);
   assert.equal(edge(23, 1), 24);
   assert.equal(edge(-1, 25), 24);
   const three = wolf();
   three.stat_block.creature_type.level = 3;
-  three.stat_block.statistics.skills[0].value = 4; // low: 6 -> 7.5 -> 6
+  three.stat_block.statistics.skills[0].value = 4; // low column, table cells 6 at level 3 and 7.5 at level 4: +1.5
   const up = apply(three, level(1, 'move'));
   assert.equal(up.stat_block.statistics.skills[0].value, 6, 'a half delta rounds away from zero');
   assert.equal(apply(up, level(-1, 'move')).stat_block.statistics.skills[0].value, 4, 'and back down');
