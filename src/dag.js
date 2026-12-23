@@ -30,7 +30,13 @@ export class DAG {
   #appends = [];
 
   // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
-  addNode(name, { base = 0, pointer, data } = {}) {
+  addNode(name, opts) {
+    const owner = this.#owner(name);
+    if (owner) throw new Error(`node ${name} belongs to damage ${owner}`);
+    this.#setNode(name, opts);
+  }
+
+  #setNode(name, { base = 0, pointer, data } = {}) {
     if (!Number.isFinite(base)) throw new Error(`node ${name} needs a finite number base`);
     if (pointer !== undefined) this.#checkPointer(`node ${name}`, pointer);
     if (data !== undefined && !isObject(data)) throw new Error(`node ${name} data must be an object, got ${JSON.stringify(data)}`);
@@ -51,7 +57,7 @@ export class DAG {
         const { count, die, flat, ...data } = c;
         if (typeof data.type !== 'string') throw new Error(`damage ${name} component ${i} needs a type`);
         Object.entries({ count, die, flat }).forEach(([k, base]) => {
-          this.addNode(`${name}.${i}.${k}`, { base, data });
+          this.#setNode(`${name}.${i}.${k}`, { base, data });
           nodes.push(`${name}.${i}.${k}`);
         });
         return copy(data);
@@ -90,7 +96,7 @@ export class DAG {
       const appendedNodes = [];
       for (const { source, data, bases } of appended) {
         for (const [k, base] of Object.entries(bases)) {
-          this.addNode(`${name}.${source}.${k}`, { base, data });
+          this.#setNode(`${name}.${source}.${k}`, { base, data });
           appendedNodes.push(`${name}.${source}.${k}`);
         }
       }
@@ -106,13 +112,19 @@ export class DAG {
     }
   }
 
+  #owner(name) {
+    for (const [d, { nodes, appendedNodes }] of this.#damage) if (nodes.includes(name) || appendedNodes.includes(name)) return d;
+  }
+
   removeNode(name) {
     const damage = this.#damage.get(name);
     if (damage) {
       this.#damage.delete(name);
+      this.#appends = this.#appends.filter((a) => a.target !== name);
       return [...damage.nodes, ...damage.appendedNodes].forEach((n) => this.removeNode(n));
     }
-    for (const [d, { nodes, appendedNodes }] of this.#damage) if (nodes.includes(name) || appendedNodes.includes(name)) throw new Error(`node ${name} belongs to damage ${d}; remove the damage`);
+    const owner = this.#owner(name);
+    if (owner) throw new Error(`node ${name} belongs to damage ${owner}; remove the damage`);
     this.#nodes.delete(name);
     this.#modifiers = this.#modifiers.filter((m) => m.target !== name);
   }
@@ -137,7 +149,6 @@ export class DAG {
     this.#modifiers.push({ source, target, op, value, from, compute, module, bonus_type, where: copy(where) });
   }
 
-  // An appended damage component: value is { count, die, flat?, type, ...data }, like a host component.
   #addAppend({ source, target, value, from, compute, bonus_type, where }) {
     const ok = isObject(value) && !value.passthrough && typeof value.type === 'string'
       && Number.isFinite(value.count) && Number.isFinite(value.die) && (value.flat === undefined || Number.isFinite(value.flat));
@@ -179,7 +190,6 @@ export class DAG {
 
   applyTo(doc) {
     const out = JSON.parse(JSON.stringify(doc));
-    // The parent object of pointer's target and the target's key.
     const at = (pointer) => {
       const keys = pointer.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
       let parent = out;

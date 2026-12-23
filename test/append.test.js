@@ -46,6 +46,7 @@ test('a modifier aimed at an appended component stays with it as others are appe
 test('append refuses a source with dots, a second append from one source, and a name already taken', () => {
   const dag = new DAG();
   dag.addDamage('jaws.damage', jaws());
+  assert.throws(() => dag.addModifier({ ...fire, source: '' }), /modifier  on jaws.damage: an append's source names its numbers/);
   assert.throws(() => dag.addModifier({ ...fire, source: 'fire.aura' }), /modifier fire\.aura on jaws.damage: an append's source names its numbers, so it must be one name segment, without dots/);
   assert.throws(() => dag.addModifier({ ...fire, source: '0' }), /damage jaws.damage: node jaws.damage.0.count already exists/);
   dag.addNode('jaws.damage.x.die');
@@ -54,6 +55,10 @@ test('append refuses a source with dots, a second append from one source, and a 
   assert.throws(() => dag.addModifier({ ...fire, value: { count: 1, die: 4, type: 'cold' } }), /damage jaws.damage: fire-aura appends to it twice/);
   assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing plus 1d6 fire', 'a refused append leaves nothing behind');
   dag.removeModifiersBySource('none'); // throws if the refused effect was kept and fails the rebuild
+  for (const n of ['jaws.damage.fire-aura.flat', 'jaws.damage.0.count']) {
+    assert.throws(() => dag.addNode(n), new RegExp(`node ${n.replaceAll('.', '\\.')} belongs to damage jaws\\.damage$`));
+  }
+  assert.equal(dag.resolve('jaws.damage.fire-aura.die'), 6);
   dag.addModifier({ ...fire, source: 'aura', target: '*.damage' });
   dag.addModifier({ ...fire, source: 'aura', target: 'claw.*' });
   assert.throws(() => dag.addDamage('claw.damage', { pointer: '/claw', components: [] }), /damage claw.damage: aura appends to it twice/);
@@ -106,8 +111,12 @@ test('removing the source removes its component; removing the damage removes app
   assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing');
   assert.equal(dag.hasNode('jaws.damage.fire-aura.count'), false);
   dag.addModifier(fire);
+  dag.addModifier({ ...fire, source: 'storm', target: '*.damage', value: { count: 1, die: 8, type: 'electricity' } });
+  dag.addModifier({ source: 'elite', target: 'jaws.damage.storm.flat', value: 2 });
   dag.removeNode('jaws.damage');
   assert.equal(dag.hasNode('jaws.damage.fire-aura.count'), false);
+  dag.addDamage('jaws.damage', jaws());
+  assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing plus 1d8 electricity', 'like modifiers: the append aimed at the removed name went, the wildcard one stays, and so did the +2 aimed at a removed number');
 });
 
 test('append refuses a value that is not one component, and from, compute, bonus_type or where', () => {
@@ -132,5 +141,7 @@ test('load() takes append effects and stays all or nothing', () => {
   assert.equal(dag.explain('jaws.damage').components[2].source, 'fire-aura');
   assert.throws(() => dag.load({ id: 'frost', effects: [{ target: 'jaws.damage', op: 'append', value: { count: 1, die: 4, type: 'cold' } }, { target: 'x', op: 'prefix', value: 'Icy ' }] }), /frost: op prefix is not supported yet/);
   assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing plus 1d6 fire', 'a refused load appends nothing');
+  dag.removeModifiersBySource('none');
+  assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing plus 1d6 fire', 'nor keeps the effect for the next rebuild');
   assert.equal(dag.hasNode('jaws.damage.frost.count'), false);
 });
