@@ -105,6 +105,6 @@ instance.explain("ac")
 // }
 ```
 
-Modifiers come in a fixed order (by source, then the other fields), so the output doesn't depend on load order. `from` names the node a value was read from, `target` appears when the modifier was a pattern, and `kept: false` carries a `reason` naming the modifier that won. A `set` modifier shows `op: "set"`; a compute shows its `module` and the nodes it `reads`.
+Modifiers come in a fixed order (by source, then the other fields), so the output doesn't depend on load order. `from` names the node a value was read from, `target` appears when the modifier was a pattern, `where` when it selects by node data, and `kept: false` carries a `reason` naming the modifier that won. A compute shows its `module` and the nodes it `reads`. A `set` modifier shows `op: "set"`, and the kept one replaces `base`: `resolved` is the kept set's value (or `base`, with none) plus every kept add. A node with a `pointer` carries it. A damage node explains differently: a `formula` and a `components` list, each with its own count, die and flat explains ([doc 13](13-damage.md#explain)).
 
 This makes it trivial to answer "why is my AC 15?" — the exact question that motivated PSRD-Engine in the first place.
