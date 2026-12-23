@@ -64,7 +64,7 @@ test('an unlisted skill is added: attribute + level + proficiency, or the attrib
 });
 
 test('training fails on a bad skill or rank, and waits for a level', () => {
-  for (const params of [{ skill: 'Swim', rank: 'trained' }, { skill: '', rank: 'trained' }, { rank: 'trained' }, { skill: 'Stealth', rank: 'grandmaster' },
+  for (const params of [{ skill: 'Swim', rank: 'trained' }, { skill: 'Folklore', rank: 'trained' }, { skill: 'Lore', rank: 'trained' }, { skill: '', rank: 'trained' }, { rank: 'trained' }, { skill: 'Stealth', rank: 'grandmaster' },
     { skill: 'Stealth' }, { skill: 'constructor', rank: 'trained' }]) {
     const r = train(wolf(), params);
     assert.equal(r.status, 'failed', JSON.stringify(params));
