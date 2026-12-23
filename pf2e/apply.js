@@ -200,7 +200,6 @@ const propertyRunes = (item) => (Array.isArray(item.stat_block.runes) ? item.sta
   .map((r) => lower(r.name).trim().replace(new RegExp(`^(.+) \\((${GRADES})\\)$`), '$2 $1'));
 const baseRune = (name) => name.replace(new RegExp(`^(?:${GRADES}) `), '');
 // Own keys only, so a rune named 'constructor' adds nothing. A rune and its greater form count once.
-// The creature's edition picks the table: a legacy creature takes legacy rune damage.
 const runeDamage = (runes, edition) => {
   const table = edition === 'legacy' ? LEGACY_PROPERTY_RUNE_DAMAGE : PROPERTY_RUNE_DAMAGE;
   return [...new Set(runes.map(baseRune))].filter((r) => Object.prototype.hasOwnProperty.call(table, r)).map((r) => table[r]);
