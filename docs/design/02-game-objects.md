@@ -174,7 +174,7 @@ Nothing is compiled, so saving is just serializing the object. A standalone expo
 
 ### Condition with Value
 
-`condition('frightened', 2)` in `pf2e/conditions.js` returns this object. Each value has its own object with literal penalties, so no compute module is needed:
+`condition('frightened', 2)` in `pf2e/conditions.js` returns this object. Each value has its own object with literal penalties, so the penalties need no compute module. Drained's max-HP loss is the one compute (below):
 
 ```javascript
 {
