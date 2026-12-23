@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { diff } from '../src/index.js';
-import { applyStep, tagItems, untagItems } from '../pf2e/apply.js';
+import { applyStep, proseSpan, tagItems, untagItems } from '../pf2e/apply.js';
 
 // A small Wolf-shaped creature (pfsrd2 schema 1.4), inline so the suite also runs under goja.
 const wolf = () => ({
@@ -191,3 +191,127 @@ test('a roll bonus keeps the value and adds its note to the value\'s modifiers',
 function structuredCloneish(v) {
   return JSON.parse(JSON.stringify(v));
 }
+
+// The wolf with speeds and a breath ability whose sentence repeats its numbers.
+const breather = (text, saves = [41], damage = ['13d10'], effect) => {
+  const doc = wolf();
+  doc.stat_block.offense.speed = { movement: [{ movement_type: 'walk', name: '35 feet', subtype: 'speed', value: 35 }, { movement_type: 'fly', name: 'fly 125 feet', subtype: 'speed', value: 125 }] };
+  doc.stat_block.offense.offensive_actions.push({ name: 'Breath', ability: {
+    name: 'Breath', subtype: 'ability', text, ...(effect ? { effect } : {}),
+    saving_throw: saves.map((dc) => ({ basic: true, dc, save_type: 'Will', subtype: 'save_dc', text: `DC ${dc} basic Will save` })),
+    damage: damage.map((formula) => ({ damage_type: 'spirit', formula, subtype: 'attack_damage' })),
+  } });
+  return tagItems(doc, 'base');
+};
+const BREATH = '/stat_block/offense/offensive_actions/@base.breath.0/ability';
+const ability = (doc) => doc.stat_block.offense.offensive_actions[1].ability;
+
+test('a value bonus on a damage formula adds to its flat part, and stacks with Strength', () => {
+  const doc = base();
+  const F = `${JAWS}/attack/damage/@base.piercing.0/formula`;
+  const formula = (d) => d.stat_block.offense.offensive_actions[0].attack.damage[0].formula;
+  assert.equal(formula(apply(doc, bonus(F, 2))), '1d6+4');
+  assert.equal(formula(apply(doc, bonus(F, -2))), '1d6', 'a flat of 0 drops its sign part');
+  assert.equal(formula(apply(doc, bonus(F, -3))), '1d6-1');
+  assert.equal(formula(apply(apply(doc, bonus(F, 2)), bonus('/stat_block/statistics/str', 1))), '1d6+5', 'Strength still moves it');
+  const plain = breather('It deals 1d4 damage.', [20], ['1d4']);
+  const D = `${BREATH}/damage/@base.spirit.0/formula`;
+  assert.equal(ability(apply(plain, bonus(D, 1))).damage[0].formula, '1d4+1');
+  const flat = breather('It deals 3 damage.', [20], ['3']);
+  assert.equal(ability(apply(flat, bonus(D, 1))).damage[0].formula, '4');
+  const odd = breather('x', [20], ['1d6 plus 1d4']);
+  assert.deepEqual(applyStep(odd, bonus(D, 1)), { status: 'failed', reason: `${D}: 1d6 plus 1d4 is not dice and/or a number` });
+  assert.equal(applyStep(doc, bonus(F, 1, { on: 'roll' })).status, 'failed', 'a roll note still needs a number');
+});
+
+test('a speed\'s name follows its value', () => {
+  const doc = breather('x');
+  const speed = (d) => d.stat_block.offense.speed.movement.map((m) => [m.name, m.value]);
+  assert.deepEqual(speed(apply(doc, bonus('/stat_block/offense/speed/movement/@base.fly-125-feet.0/value', 10))), [['35 feet', 35], ['fly 135 feet', 135]]);
+  assert.deepEqual(speed(apply(doc, step('set', { target: '/stat_block/offense/speed/movement/@base.35-feet.0/value', value: 5 }))), [['5 feet', 5], ['fly 125 feet', 125]]);
+});
+
+test('a DC or damage change follows into the save\'s text and the ability\'s sentence', () => {
+  const doc = breather('It deals 13d10 spirit damage (DC 41 basic Will save); DC 410 and 113d10 are not it. Again DC 41.', [41], ['13d10'], 'Recharge 1d4 rounds.');
+  const DC = `${BREATH}/saving_throw/@base.item.0/dc`;
+  const D = `${BREATH}/damage/@base.spirit.0/formula`;
+  const up = ability(apply(doc, bonus(DC, 2)));
+  assert.equal(up.saving_throw[0].dc, 43);
+  assert.equal(up.saving_throw[0].text, 'DC 43 basic Will save');
+  assert.equal(up.text, 'It deals 13d10 spirit damage (DC 43 basic Will save); DC 410 and 113d10 are not it. Again DC 43.', 'every whole DC 41');
+  const big = ability(apply(doc, step('set', { target: D, value: '14d10' })));
+  assert.equal(big.text, 'It deals 14d10 spirit damage (DC 41 basic Will save); DC 410 and 113d10 are not it. Again DC 41.');
+  assert.equal(big.effect, 'Recharge 1d4 rounds.');
+  assert.equal(ability(apply(doc, bonus(D, 5))).text.slice(0, 22), 'It deals 13d10+5 spiri');
+});
+
+test('ability prose is left alone where the old number is ambiguous', () => {
+  const two = breather('DC 30 Reflex, then DC 30 Will.', [30, 30]);
+  const DC = `${BREATH}/saving_throw/@base.item.0/dc`;
+  const out = ability(apply(two, bonus(DC, 1)));
+  assert.equal(out.text, 'DC 30 Reflex, then DC 30 Will.', 'another save still has DC 30');
+  assert.equal(out.saving_throw[0].text, 'DC 31 basic Will save', 'the save\'s own text still follows');
+  const twice = breather('Deals 1d4 damage, then again 1d4 damage.', [20], ['1d4']);
+  const D = `${BREATH}/damage/@base.spirit.0/formula`;
+  assert.equal(ability(apply(twice, bonus(D, 1))).text, 'Deals 1d4 damage, then again 1d4 damage.', 'damage said twice is left alone');
+  const shared = breather('Deals 2d6 and 2d6.', [20], ['2d6', '2d6']);
+  assert.equal(ability(apply(shared, bonus(D, 1))).text, 'Deals 2d6 and 2d6.');
+});
+
+test('proseSpan finds the one place an ability states a save\'s DC or a damage formula', () => {
+  const a = ability(breather('Deals 13d10 spirit damage (DC 41 basic Will save).', [41], ['13d10'], 'Then DC 9.'));
+  assert.deepEqual(proseSpan(a, a.saving_throw[0]), { field: 'text', start: 27, end: 32 });
+  assert.equal(a.text.slice(27, 32), 'DC 41');
+  assert.deepEqual(proseSpan(a, a.damage[0]), { field: 'text', start: 6, end: 11 });
+  const eff = ability(breather('Breathes.', [41], ['13d10'], 'Deals 13d10 (DC 41).'));
+  assert.deepEqual(proseSpan(eff, eff.saving_throw[0]), { field: 'effect', start: 13, end: 18 });
+  const said2 = ability(breather('DC 41 now, DC 41 later.'));
+  assert.equal(proseSpan(said2, said2.saving_throw[0]), null, 'said twice');
+  const shared = ability(breather('DC 30 only once.', [30, 30]));
+  assert.equal(proseSpan(shared, shared.saving_throw[0]), null, 'another save shares it');
+  const none = ability(breather('No numbers. DC 410.'));
+  assert.equal(proseSpan(none, none.saving_throw[0]), null);
+  assert.equal(proseSpan(none, { effect: 'Knockdown' }), null);
+  assert.equal(proseSpan(undefined, none.saving_throw[0]), null);
+  assert.equal(none.lab_id, undefined, 'nothing is stored on the creature');
+});
+
+test('formula and prose edge cases: signs, effect, longer numbers, non-abilities and bad amounts', () => {
+  const minus = breather('x', [20], ['1d6-2']);
+  const D = `${BREATH}/damage/@base.spirit.0/formula`;
+  assert.equal(ability(apply(minus, bonus(D, 1))).damage[0].formula, '1d6-1');
+  assert.equal(ability(apply(breather('x', [20], ['-3']), bonus(D, 1))).damage[0].formula, '-2');
+  for (const amount of [0.5, 1e21]) assert.deepEqual(applyStep(minus, bonus(D, amount)), { status: 'failed', reason: `a bonus on a formula must be a whole number, got ${amount}` });
+  const signs = ability(breather('Deals 2d6+1, 2d6-1, then 2d6 fire.', [20], ['2d6']));
+  assert.deepEqual(proseSpan(signs, signs.damage[0]), { field: 'text', start: 25, end: 28 });
+  assert.equal(proseSpan(signs, { formula: '' }), null);
+  const eff = breather('Breathes.', [99], ['13d10'], 'DC 99 Will; on a failure, DC 99 again.');
+  const DC = `${BREATH}/saving_throw/@base.item.0/dc`;
+  assert.equal(ability(apply(eff, bonus(DC, 1))).effect, 'DC 100 Will; on a failure, DC 100 again.', 'effect follows, and a longer number keeps both');
+  const attack = base();
+  attack.stat_block.offense.offensive_actions[0].attack.text = 'Bites for 1d6+2.';
+  const out = apply(attack, bonus(`${JAWS}/attack/damage/@base.piercing.0/formula`, 1));
+  assert.equal(out.stat_block.offense.offensive_actions[0].attack.text, 'Bites for 1d6+2.', 'only an ability\'s prose follows');
+});
+
+test('two saves sharing a DC: the sentence is left alone whichever is changed first', () => {
+  const two = breather('DC 41 Reflex, DC 41 Will.', [41, 41]);
+  const [A, B] = ['@base.item.0', '@base.item.1'].map((id) => `${BREATH}/saving_throw/${id}/dc`);
+  const set = (t, value) => step('set', { target: t, value });
+  const ab = ability(apply(apply(two, set(A, 43)), set(B, 50)));
+  const ba = ability(apply(apply(two, set(B, 50)), set(A, 43)));
+  assert.equal(ab.text, 'DC 41 Reflex, DC 41 Will.');
+  assert.deepEqual(ba, ab);
+  const near = breather('DC 41 Reflex, DC 43 Will.', [41, 43]);
+  const rw = ability(apply(apply(near, set(A, 43)), set(B, 50)));
+  const wr = ability(apply(apply(near, set(B, 50)), set(A, 43)));
+  assert.equal(rw.text, 'DC 41 Reflex, DC 43 Will.', 'Reflex onto Will\'s DC is left alone, and then so is Will: stale, never wrong');
+  assert.equal(wr.text, 'DC 43 Reflex, DC 50 Will.');
+  const bare = breather('DC 41 Reflex.', [41]);
+  ability(bare).saving_throw.push({ lab_id: 'base.item.9', save_type: 'Will', text: 'see below' });
+  assert.equal(ability(apply(bare, bonus(A, 2))).text, 'DC 43 Reflex.', 'a sibling with no DC does not block it');
+  const odd = breather('Deals undefined damage.', [20], [null]);
+  assert.equal(ability(apply(odd, set(`${BREATH}/damage/@base.spirit.0/formula`, { dice: 2 }))).text, 'Deals undefined damage.', 'no formula before or after: the prose is left');
+  const apart = breather('DC 41 Reflex, DC 45 Will.', [41, 45]);
+  assert.equal(ability(apply(apart, set(A, 43))).text, 'DC 43 Reflex, DC 45 Will.', 'saves with their own DCs still follow');
+});
