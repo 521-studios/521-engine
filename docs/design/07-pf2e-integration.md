@@ -144,7 +144,15 @@ pfsrd2-data conditions have descriptive text, so their effects are authored by h
 - Frightened and Sickened: all of them.
 - Clumsy (Dex), Enfeebled (Str), Stupefied (Int, Wis, Cha) and Drained (Con): those whose node says, in `data.attribute`, that it is built on that attribute. Enfeebled also lowers a Strike's Str-based damage. Drained also lowers `hp_max` by level (minimum 1) times its value, through a compute module that reads the value node `conditions.drained`.
 
-Effects name generic nodes and read the attribute from the node, never a document path or a creature-only table, so the same object works on a converted creature or a character. Value 0 has no effects. The value is play-time state held by the host: to change it, `removeCondition(dag, key)` and load the new one. explain() names the condition as the source, and status stacking keeps only the worst penalty. Losing current HP to Drained is the host's job, like durations.
+Binary conditions take no value: `condition(key)`. Each adds the node `conditions.<key>` (base 1), whose `data.note` gives the rules that change no number. explain() reports the note, but nothing applies those rules.
+
+- Off-Guard (alias `flat-footed`): -2 circumstance to AC, against everything. Off-guard only to some attackers is the GM's call.
+- Prone: Off-Guard's -2 circumstance to AC plus -2 circumstance to each Strike's attack bonus. With Off-Guard, circumstance stacking takes the -2 from AC once. Movement and Take Cover are in the note.
+- Fatigued: -1 status to AC and saves.
+- Blinded: -4 status to Perception. The rule gives this only if vision is the creature's only precise sense, and the engine doesn't know a creature's senses, so the penalty always applies and the note states the condition. Auto-critical failures on sight checks, difficult terrain and overriding Dazzled are in the note too.
+- Dazzled: no numbers. The note gives the DC 5 flat check for targeting, which a host reports and doesn't roll.
+
+Effects name generic nodes and read the attribute from the node, never a document path or a creature-only table, so the same object works on a converted creature or a character. For a valued condition, value 0 has no effects, and the value is play-time state held by the host: to change it, `removeCondition(dag, key)` and load the new one. `removeCondition` takes any condition, and an alias such as `flat-footed`. explain() names the condition as the source, and status stacking keeps only the worst penalty. Losing current HP to Drained is the host's job, like durations.
 
 ### Templates → Engine Game Objects
 

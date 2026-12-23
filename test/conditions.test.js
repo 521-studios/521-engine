@@ -85,10 +85,40 @@ for (const [label, make] of Object.entries(subjects)) {
     assert.equal(clumsy['skills.athletics'], before['skills.athletics'], 'Athletics is Str: Clumsy leaves it alone');
   });
 
+  test(`${label}: Off-Guard, Prone, Fatigued, Blinded and Dazzled change only their numbers, and note the rest`, () => {
+    const before = load(make()).resolveAll();
+    const isAttack = (n) => /^attacks\.[^.]+\.bonus(_2nd|_3rd)?$/.test(n);
+    const cases = {
+      'off-guard': (n) => (n === 'ac' ? -2 : 0),
+      prone: (n) => (n === 'ac' || isAttack(n) ? -2 : 0),
+      fatigued: (n) => (n === 'ac' || n.startsWith('saving_throws.') ? -1 : 0),
+      blinded: (n) => (n === 'perception' ? -4 : 0),
+      dazzled: () => 0,
+    };
+    for (const [key, delta] of Object.entries(cases)) {
+      const dag = load(make(), condition(key));
+      const expected = Object.keys(before).map((n) => [n, delta(n)]).filter(([, d]) => d !== 0);
+      assert.deepEqual(changes(before, dag.resolveAll()), expected, key);
+      const node = dag.explain(`conditions.${key}`);
+      assert.equal(node.resolved, 1, key);
+      assert.match(node.data.note, /\w/, key);
+    }
+  });
+
+  test(`${label}: Prone and Off-Guard take -2 from AC once, and add to Frightened and Fatigued`, () => {
+    const ac = load(make()).resolve('ac');
+    const dag = load(make(), condition('prone'), condition('off-guard'), condition('frightened', 2), condition('fatigued'));
+    const kept = dag.explain('ac').modifiers.filter((m) => m.kept && m.source.startsWith('pf2e:condition:'));
+    // Prone and Off-Guard tie at -2 circumstance: one of them counts.
+    assert.deepEqual(kept.map(({ bonus_type, value }) => [bonus_type, value]), [['status', -2], ['circumstance', -2]]);
+    assert.equal(kept[0].source, 'pf2e:condition:frightened');
+    assert.equal(dag.resolve('ac'), ac - 4);
+  });
+
   test(`${label}: removing the condition restores every value`, () => {
     const before = load(make()).resolveAll();
-    for (const key of ['frightened', 'drained']) {
-      const dag = load(make(), condition(key, 2));
+    for (const [key, value] of [['frightened', 2], ['drained', 2], ['prone'], ['blinded'], ['flat-footed']]) {
+      const dag = load(make(), condition(key, value));
       removeCondition(dag, key);
       assert.deepEqual(dag.resolveAll(), before, key);
     }
@@ -107,6 +137,14 @@ test('a condition needs a known name and a whole value of 0 or more', () => {
   assert.throws(() => condition('dazed', 1), /unknown condition: dazed/);
   for (const bad of [-1, 1.5, '2', undefined]) assert.throws(() => condition('frightened', bad), /Frightened needs a whole number value/);
   assert.equal(condition('frightened', 3).name, 'Frightened 3');
+});
+
+test('Flat-Footed is Off-Guard, and a binary condition takes no value', () => {
+  assert.deepEqual(condition('flat-footed'), condition('off-guard'));
+  const dag = load(minimal(), condition('off-guard'));
+  removeCondition(dag, 'flat-footed');
+  assert.deepEqual(dag.resolveAll(), load(minimal()).resolveAll());
+  for (const bad of [0, 1]) assert.throws(() => condition('prone', bad), /Prone takes no value/);
 });
 
 test('Drained lowers max HP by level times value, level at least 1, and explain() names it', () => {
