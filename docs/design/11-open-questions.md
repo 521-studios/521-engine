@@ -53,10 +53,10 @@ Conditions and spell effects have durations: "Frightened decreases by 1 at the e
 
 Questions:
 - Does the engine have a concept of turns/rounds, or is that entirely the session layer's job?
-- When Frightened decreases by 1, is that a session event that modifies the `frightened_value` node? Or does the engine internally model turn-based decay?
+- When Frightened decreases by 1, is that a session event, or does the engine model turn-based decay?
 - Concentration/sustain: a spell effect exists only while the caster sustains it. Is "sustained" a condition on the effect, or a session-level concern?
 
-Current leaning: the engine is stateless with respect to time. The session (or host application) manages turn order and triggers state changes ("end of turn: reduce frightened by 1" is the session calling `instance.get('frightened_value')` and setting a new value). The engine just resolves the current state.
+Current leaning: the engine is stateless with respect to time. The session (or host application) manages turn order and triggers state changes ("end of turn: reduce frightened by 1" is the session removing Frightened 2 and loading Frightened 1; see `pf2e/conditions.js`). The engine just resolves the current state.
 
 ## 4. Action Economy and Activation
 

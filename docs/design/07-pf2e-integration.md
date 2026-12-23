@@ -139,17 +139,7 @@ pfsrd2-data equipment JSON (e.g., +1 striking longsword)
 
 ### Conditions → Engine Game Objects
 
-pfsrd2-data conditions have descriptive text. The engine game object adds the mechanical effects:
-
-```
-pfsrd2-data condition JSON (e.g., Frightened)
-    ↓ (converter + manual rules authoring)
-521-engine game object:
-  - nodes: { frightened_value: { type: "number", min: 0, max: 4 } }
-  - effects: penalties to checks and DCs based on frightened_value
-```
-
-Note: conditions require manual rules authoring because pfsrd2-data stores descriptive text, not mechanical effects. The converter can scaffold the game object, but the compute functions need to be written.
+pfsrd2-data conditions have descriptive text, so their effects are authored by hand in `pf2e/conditions.js`. `condition(key, value)` returns the game object for one value: Frightened 2 is a -2 status penalty on every check and DC (`CHECKS_AND_DCS`: `ac`, `perception`, `saving_throws.*`, `skills.*`, `attacks.*.bonus`). Effects name generic nodes, never document paths, so the same object works on a converted creature or a character. Value 0 has no effects. The value is play-time state held by the host: to change it, remove the object (`removeModifiersBySource(id)`) and load the new one. explain() names the condition as the source, and status stacking keeps only the worst penalty.
 
 ### Templates → Engine Game Objects
 
