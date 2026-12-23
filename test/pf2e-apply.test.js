@@ -457,3 +457,19 @@ test('every degree of success follows, an Escape DC too; siblings and damage are
   const twice = cold(apply(make({ text: 'Deals 2d6.', failure: 'Takes 2d6 again.' }), set(F, '3d6')));
   assert.deepEqual([twice.text, twice.failure], ['Deals 2d6.', 'Takes 2d6 again.'], 'said twice across the prose: left alone');
 });
+
+test('level move leaves a flat check DC alone; a GM can still change it (h1hn.27)', () => {
+  const doc = wolf();
+  // Trimmed from the Lich's Steady Spellcasting.
+  doc.stat_block.defense.reactive_abilities = [{
+    name: 'Steady Spellcasting', subtype: 'ability', text: 'If a reaction would disrupt its spellcasting action, it attempts a DC 15 flat check.',
+    saving_throw: [{ dc: 15, save_type: 'Flat Check', subtype: 'save_dc', text: 'DC 15 flat check' }, { dc: 14, save_type: 'Will', subtype: 'save_dc', text: 'DC 14 Will' }],
+  }];
+  const tagged = tagItems(doc, 'base');
+  const ability = (d) => d.stat_block.defense.reactive_abilities[0];
+  const moved = ability(apply(tagged, level(2, 'move')));
+  assert.deepEqual(moved.saving_throw.map((s) => s.dc), [15, 17], 'the flat check stays; a real save beside it still moves');
+  assert.match(moved.text, /DC 15 flat check/);
+  const id = ability(tagged).saving_throw[0].lab_id;
+  assert.equal(ability(apply(tagged, step('set', { target: `/stat_block/defense/reactive_abilities/@${ability(tagged).lab_id}/saving_throw/@${id}/dc`, value: 11 }))).saving_throw[0].dc, 11);
+});
