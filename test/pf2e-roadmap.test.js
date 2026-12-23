@@ -138,7 +138,7 @@ test('what the creature already has with no numbers stays', () => {
       creature_type: { level: 0, size: 'Large' },
       statistics: { languages: { languages: [] } },
       senses: { special_senses: [{ name: 'darkvision' }] },
-      defense: { hitpoints: [{ immunities: [{ name: 'fire' }] }], resistances: [{ name: 'cold' }] },
+      defense: { hitpoints: [{ immunities: [{ name: 'fire' }] }, { name: 'head' }], resistances: [{ name: 'cold' }] },
       offense: { speed: { name: '25 feet' }, offensive_actions: [{ name: 'Breath', offensive_action_type: 'ability' }] },
     },
   };
@@ -148,6 +148,7 @@ test('what the creature already has with no numbers stays', () => {
   assert.equal(sb.senses.special_senses[0].name, 'darkvision');
   assert.deepEqual(sb.defense.hitpoints[0].immunities, [{ name: 'fire' }]);
   assert.equal(typeof sb.defense.hitpoints[0].hp, 'number');
+  assert.deepEqual(sb.defense.hitpoints[1], { name: 'head' });
   assert.deepEqual(sb.defense.resistances, [{ name: 'cold' }]);
   assert.equal(sb.offense.speed.name, '25 feet');
   assert.deepEqual(sb.offense.offensive_actions.map((a) => a.name), ['Melee', 'Breath']);

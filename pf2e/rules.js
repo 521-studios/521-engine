@@ -33,7 +33,7 @@ export const PROPERTY_RUNE_DAMAGE = {
 
 // GM Core p. 116, Base Road Maps: the column each core statistic takes. Anything not listed is moderate,
 // as the book says. Where the book offers a choice ("high or extreme", "low Reflex or Will"), this is
-// the first one it names; the GM moves numbers from there. Speed, skills and abilities are left to the GM.
+// the first one it names; the GM moves numbers from there. Speed, skills and special abilities are left to the GM.
 export const ROAD_MAPS = {
   brute: { perception: 'low', str: 'high', con: 'high', dex: 'low', int: 'low', wis: 'low', cha: 'low', ac: 'moderate', fort: 'high', ref: 'low', hp: 'high', strike_attack: 'high', strike_damage: 'high' },
   magical_striker: { strike_attack: 'high', strike_damage: 'high', spell_dc: 'moderate', spell_attack: 'moderate' },
