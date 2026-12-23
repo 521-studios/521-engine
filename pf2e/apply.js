@@ -2,7 +2,7 @@
 // Targets are JSON Pointers in which a list item is written @<lab_id>, never by index.
 // applyStep never changes its input and never throws for a step it can't apply.
 import { DAG, Registry } from '../src/index.js';
-import { PF2E_STACKING, SKILL_ATTRIBUTES } from './rules.js';
+import { PF2E_STACKING, PROPERTY_RUNE_DAMAGE, SKILL_ATTRIBUTES } from './rules.js';
 import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
@@ -192,6 +192,10 @@ function itemRunes(item) {
   }
   return { potency: itemBonus(sb.defense.modifiers, 'ac'), dice: 1, resilient: itemBonus(sb.defense.modifiers, 'save') };
 }
+// A composed item's property runes (data API /items/apply records them in stat_block.runes), lowercased.
+const propertyRunes = (item) => (Array.isArray(item.stat_block.runes) ? item.stat_block.runes : [])
+  .filter((r) => r?.form === 'property' && typeof r.name === 'string').map((r) => lower(r.name));
+const runeDamage = (name) => PROPERTY_RUNE_DAMAGE[name.replace(/^(?:greater|major|true) /, '')];
 const tier = (n, word) => (n > 0 ? `${['', '', 'greater ', 'major '][n] ?? ''}${word} ` : '');
 
 // Armor's check penalty (on Str and Dex skills) and Speed penalty. Meeting its Strength value drops the check penalty
@@ -280,7 +284,10 @@ function equipWeapon(out, item, replaces) {
       ...(ref.action_type ? { action_type: copy(ref.action_type) } : {}),
       attack_type: kind,
       bonus: { bonuses: [first, first - step, first - 2 * step], subtype: 'attack_bonus', type: 'stat_block_section' },
-      damage: [{ damage_type: mode.damage[0].damage_type, formula: `${dice}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' }],
+      damage: [
+        { damage_type: mode.damage[0].damage_type, formula: `${dice}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' },
+        ...propertyRunes(item).map(runeDamage).filter(Boolean).map((d) => ({ ...d, subtype: 'attack_damage', type: 'stat_block_section' })),
+      ],
       name: label, subtype: 'attack', traits, type: 'stat_block_section', weapon: lower(item.name),
     },
     name: label, offensive_action_type: 'attack', subtype: 'offensive_action', type: 'stat_block_section',
@@ -302,7 +309,8 @@ function equipWeapon(out, item, replaces) {
 
 const gearEntry = (item) => {
   const { potency, dice, resilient } = itemRunes(item);
-  const name = `${potency ? `+${potency} ` : ''}${tier(dice - 1, 'striking')}${tier(resilient, 'resilient')}${lower(item.name)}`;
+  const name = [potency ? `+${potency}` : '', tier(dice - 1, 'striking').trim(), tier(resilient, 'resilient').trim(), ...propertyRunes(item), lower(item.name)]
+    .filter(Boolean).join(' ');
   return { links: [{ alt: name, aonid: item.aonid, 'game-obj': item['game-obj'], name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' };
 };
 

@@ -537,3 +537,14 @@ test('a shield brings Shield Block, once; the last shield off takes it away', ()
   bare.stat_block.gear.push({ ...link('steel shield', 3, 'Shields'), lab_id: 'base.sh.0' });
   assert.equal(unequip(bare, 'base.sh.0').stat_block.defense, undefined, 'a creature with no defense block');
 });
+
+test('property runes: each adds its printed extra damage to the Strike and its name to the gear entry', () => {
+  const runed = (...runes) => ({ ...LONGSWORD, stat_block: { ...LONGSWORD.stat_block, runes } });
+  const flaming = { name: 'Flaming', form: 'property', level: 8 };
+  const out = apply(warrior(), step('equip', { item: runed(flaming, { name: 'Greater Frost', form: 'property' }, { name: 'Ghost Touch', form: 'property' }) }));
+  assert.deepEqual(strikes(out)[2], ['longsword', [10, 5, 0], '1d8+6 slashing, 1d6 fire, 1d6 cold'], 'greater deals the same; ghost touch adds no damage');
+  assert.equal(out.stat_block.gear.at(-1).name, 'flaming greater frost ghost touch longsword');
+  const wounding = apply(warrior(), step('equip', { item: runed({ name: 'Wounding', form: 'property' }) })).stat_block.offense.offensive_actions[2].attack.damage[1];
+  assert.deepEqual(wounding, { formula: '1d6', damage_type: 'bleed', persistent: true, subtype: 'attack_damage', type: 'stat_block_section' });
+  assert.deepEqual(strikes(apply(warrior(), step('equip', { item: runed({ name: 'Flaming', form: 'fundamental' }, 'flaming', null) })))[2][2], '1d8+6 slashing', 'only property records count');
+});
