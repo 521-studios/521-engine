@@ -43,6 +43,7 @@ test('a spellcaster gets a spells entry with high DC and attack; its Strike is l
   assert.equal(spells.saving_throw.dc, 25); // high at 7
   assert.equal(spells.spell_attack, 17);
   assert.equal(spells.saving_throw.text, 'DC 25');
+  assert.deepEqual(spells.spell_list, [], 'pfsrd2-display maps spell_list unguarded');
   assert.equal(strike(sb).bonus.bonuses[0], 13); // low at 7
   assert.equal(sb.defense.hitpoints[0].hp, 86); // low 90-82
 });

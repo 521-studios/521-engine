@@ -580,7 +580,7 @@ function roadmapStep(doc, { road_map, toughness, level }) {
     const dc = read('spell_dc', 'spell_dc');
     actions.push(section('offensive_action', {
       name: 'Spells', offensive_action_type: 'spells',
-      spells: section('spells', { name: 'Spells', saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: read('spell_attack', 'spell_attack') }),
+      spells: section('spells', { name: 'Spells', saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: read('spell_attack', 'spell_attack'), spell_list: [] }),
     }));
   }
   s.offense = { ...objectOr(s.offense), offensive_actions: [...actions, ...listOr(s.offense?.offensive_actions)] };
