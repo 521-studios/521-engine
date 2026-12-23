@@ -186,7 +186,7 @@ const itemBonus = (mods, subtype) =>
 function itemRunes(item) {
   const sb = item.stat_block;
   if (sb.offense?.weapon_modes?.length) {
-    const mode = sb.offense.weapon_modes[0];
+    const mode = sb.offense.weapon_modes.find(isObject) ?? {};
     const dice = mode.damage?.[0]?.dice_count;
     return { potency: itemBonus(mode.modifiers, 'attack'), dice: Number.isInteger(dice) && dice > 0 ? dice : 1, resilient: 0 };
   }
@@ -255,7 +255,8 @@ function equipWeapon(out, item, replaces) {
   const usableOf = (kind) => actions.filter(({ attack: a }) => a?.attack_type === kind && Number.isInteger(a.bonus?.bonuses?.[0]) && DICE.test(a.damage?.[0]?.formula ?? ''));
   // A combination weapon has a mode per kind (melee and ranged), each with its own damage, traits and range; each
   // becomes its own Strike, as printed creatures carry them (Ambrost Mugland's cane pistol).
-  const modes = item.stat_block.offense.weapon_modes.map((mode) => ({ mode, kind: mode.subtype === 'ranged' ? 'ranged' : 'melee' }));
+  const modes = item.stat_block.offense.weapon_modes.filter(isObject).map((mode) => ({ mode, kind: mode.subtype === 'ranged' ? 'ranged' : 'melee' }));
+  if (modes.length === 0) return { status: 'failed', reason: `${item.name} has no weapon modes` };
   const swap = replaces === undefined ? -1 : actions.findIndex((x) => x.lab_id === replaces);
   if (replaces !== undefined && swap < 0) return { status: 'waiting', reason: `${nameOf(replaces)}: no longer on the creature` };
   const swapped = swap >= 0 ? modes.find(({ kind }) => usableOf(kind).includes(actions[swap])) : undefined;
@@ -278,9 +279,9 @@ function equipWeapon(out, item, replaces) {
     const ref = pool.reduce((a, b) => (better(b, a) ? b : a)).attack;
     const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
     const die = Number.isInteger(mode.damage?.[0]?.die_size) ? mode.damage[0].die_size : (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
-    if (!die) return { reason: `${item.name} has no damage dice` };
+    if (!die) return { reason: `${item.name} has no damage dice`, broken: true };
     const traits = copy(item.stat_block.traits ?? []);
-    for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!hasTrait(traits, lower(t?.name))) traits.push(copy(t));
+    for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!traits.some((x) => lower(x?.name) === lower(t?.name))) traits.push(copy(t));
     if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
     const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
     const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
@@ -311,8 +312,9 @@ function equipWeapon(out, item, replaces) {
     };
   };
   const built = modes.map((m) => ({ ...m, ...strikeFor(m) }));
-  // A mode with no printed Strike of its kind to base it on is left out; the weapon fails only when no mode can be.
-  if (!built.some((b) => b.strike)) return { status: 'failed', reason: built[0].reason };
+  // Only a mode with no printed Strike of its kind is left out; a mode the catalog gives no dice fails the weapon.
+  const fault = built.find((b) => b.broken) ?? (built.some((b) => b.strike) ? undefined : built[0]);
+  if (fault) return { status: 'failed', reason: fault.reason };
   const swapping = built.find((b) => b.mode === swapped?.mode);
   if (swapping) {
     actions.splice(swap, 1, swapping.strike);

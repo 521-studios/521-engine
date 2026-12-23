@@ -611,4 +611,27 @@ test('replaces with a combination weapon swaps the mode of the replaced Strike\'
   assert.deepEqual(gearOf(out), ['club', 'studded leather armor', 'axe musket'], 'the javelin goes');
   const tongue = doc.stat_block.offense.offensive_actions[1].lab_id;
   assert.match(applyStep(doc, step('equip', { item: AXE_MUSKET, replaces: tongue })).reason, /tongue is not a melee or ranged Strike/);
+  const byClub = apply(doc, step('equip', { item: AXE_MUSKET, replaces: doc.stat_block.offense.offensive_actions[0].lab_id }));
+  assert.deepEqual(strikes(byClub).map((s) => [s[0], s[2]]), [['axe musket', '1d8+6 slashing'], ['tongue', ''], ['javelin', '1d6+4 piercing'], ['axe musket', '1d6 piercing']], 'a melee Strike swapped; the ranged one added after the javelin');
+  assert.deepEqual(gearOf(byClub), ['javelin', 'studded leather armor', 'axe musket'], 'the club goes');
+  const brawler = warrior();
+  brawler.stat_block.offense.offensive_actions.pop();
+  const lone = apply(brawler, step('equip', { item: AXE_MUSKET, replaces: brawler.stat_block.offense.offensive_actions[0].lab_id }));
+  assert.deepEqual(strikes(lone).map((s) => s[0]), ['axe musket', 'tongue'], 'no ranged Strike to base the other mode on: only the swap');
+  const dull = JSON.parse(JSON.stringify(AXE_MUSKET));
+  dull.stat_block.offense.weapon_modes[0].damage = [{ formula: '', damage_type: 'slashing' }];
+  const club = doc.stat_block.offense.offensive_actions[0].lab_id;
+  for (const replaces of [club, javelin, undefined]) {
+    assert.deepEqual(applyStep(doc, step('equip', { item: dull, replaces })), { status: 'failed', reason: 'Axe Musket has no damage dice' }, `a mode with no dice fails the weapon (replaces ${replaces})`);
+  }
+  const holed = JSON.parse(JSON.stringify(AXE_MUSKET));
+  holed.stat_block.offense.weapon_modes.splice(1, 0, null, 'ranged');
+  assert.equal(strikes(apply(warrior(), step('equip', { item: holed }))).filter((s) => s[0] === 'axe musket').length, 2, 'a mode that is not an object is skipped');
+  holed.stat_block.offense.weapon_modes = [null];
+  assert.deepEqual(applyStep(warrior(), step('equip', { item: holed })), { status: 'failed', reason: 'Axe Musket has no weapon modes' });
+  const twin = JSON.parse(JSON.stringify(AXE_MUSKET));
+  twin.stat_block.traits.push({ name: 'Fatal', value: 'd12' }, { name: 'Sweep' });
+  twin.stat_block.offense.weapon_modes[0].traits.push({ name: 'Sweeping Strike' });
+  const melee = apply(warrior(), step('equip', { item: twin })).stat_block.offense.offensive_actions[2].attack;
+  assert.deepEqual(melee.traits.map((t) => t.name), ['Uncommon', 'Combination', 'Fatal', 'Sweep', 'Critical Fusion', 'Forceful', 'Sweeping Strike'], 'a trait both carry once; a longer name is its own trait');
 });
