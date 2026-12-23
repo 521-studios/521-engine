@@ -56,6 +56,16 @@ test('an unlisted skill is added: attribute + level + proficiency, or the attrib
   assert.equal(skill(train(wolf(), { skill: 'hunting lore', rank: 'untrained' }).doc, 'Hunting Lore').value, -4);
   assert.equal(skill(train(wolf(), { skill: 'Hunting Lore', rank: 'trained' }).doc, 'Hunting Lore').value, -4 + 1 + 2);
   assert.ok(skill(train(wolf(), { skill: "hunter's fortune-telling lore", rank: 'trained' }).doc, "Hunter's Fortune-Telling Lore"));
+  const names = (doc) => doc.stat_block.statistics.skills.map((s) => s.name);
+  assert.deepEqual(names(train(wolf(), { skill: 'sailing lore', rank: 'trained' }).doc), ['Athletics', 'Sailing Lore', 'Stealth'], 'in alphabetical place');
+  assert.deepEqual(names(train(wolf(), { skill: 'acrobatics', rank: 'trained' }).doc), ['Acrobatics', 'Athletics', 'Stealth']);
+  assert.deepEqual(names(train(wolf(), { skill: 'thievery', rank: 'trained' }).doc), ['Athletics', 'Stealth', 'Thievery']);
+  const unsorted = wolf();
+  unsorted.stat_block.statistics.skills.reverse();
+  assert.deepEqual(names(train(unsorted, { skill: 'acrobatics', rank: 'trained' }).doc), ['Acrobatics', 'Stealth', 'Athletics'], 'skills already there keep their order');
+  const lowerCase = wolf();
+  lowerCase.stat_block.statistics.skills.forEach((s) => { s.name = s.name.toLowerCase(); });
+  assert.deepEqual(names(train(lowerCase, { skill: 'sailing lore', rank: 'trained' }).doc), ['athletics', 'Sailing Lore', 'stealth'], 'case is ignored');
   const bare = { stat_block: { creature_type: { level: 1 } } };
   const r = train(bare, { skill: 'Arcana', rank: 'trained' });
   assert.equal(r.status, 'waiting');
