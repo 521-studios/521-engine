@@ -552,6 +552,12 @@ test('property runes: each adds its printed extra damage to the Strike and its n
   const api = apply(warrior(), step('equip', { item: etched({ name: 'Flaming (Greater)', form: 'property' }, { name: 'Shock (Major)', form: 'property' }) }));
   assert.deepEqual(strikes(api)[2][2], '1d8+6 slashing, 1d6 fire, 1d6 electricity', "the catalog's 'Flaming (Greater)' form");
   assert.equal(api.stat_block.gear.at(-1).name, 'greater flaming major shock longsword', 'named the way printed gear is');
+  const minor = apply(warrior(), step('equip', { item: etched({ name: ' Corrosive (Lesser) ', form: 'property' }, { name: 'Ghost Touch (Moderate)', form: 'property' }) }));
+  assert.equal(minor.stat_block.gear.at(-1).name, 'lesser corrosive moderate ghost touch longsword', 'padding trimmed; lesser and moderate grades too');
+  assert.equal(strikes(minor)[2][2], '1d8+6 slashing, 1d6 acid');
+  const mail = runed(CHAIN, { potency: 1, resilient: 1 });
+  mail.stat_block.runes = [{ name: 'Slick', form: 'property' }];
+  assert.equal(apply(warrior(), step('equip', { item: mail })).stat_block.gear.at(-1).name, '+1 resilient slick chain mail', 'armor names its property runes too');
   const strong = runed(DAGGER, { potency: 1, dice: 2 });
   strong.stat_block.runes = [{ name: 'Thundering', form: 'property' }];
   assert.equal(apply(warrior(), step('equip', { item: strong })).stat_block.gear.at(-1).name, '+1 striking thundering dagger', 'fundamental runes first');
