@@ -9,6 +9,8 @@ const STRATEGIES = {
 
 // count d die, then the signed flat; a zero flat is omitted, a count of 0 leaves the flat alone.
 const render = (count, die, flat) => (count === 0 ? String(flat) : `${count}d${die}${flat === 0 ? '' : flat > 0 ? `+${flat}` : flat}`);
+const copy = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const overlaps = (p, q) => p === q || p.startsWith(`${q}/`) || q.startsWith(`${p}/`);
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -27,10 +29,11 @@ export class DAG {
   #damage = new Map();
 
   // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
-  addNode(name, { base = 0, pointer } = {}) {
+  addNode(name, { base = 0, pointer, data } = {}) {
     if (!Number.isFinite(base)) throw new Error(`node ${name} needs a finite number base`);
     if (pointer !== undefined) this.#checkPointer(`node ${name}`, pointer);
-    this.#nodes.set(name, { base, pointer });
+    if (data !== undefined && !isObject(data)) throw new Error(`node ${name} data must be an object, got ${JSON.stringify(data)}`);
+    this.#nodes.set(name, { base, pointer, data: copy(data) });
   }
 
   // A list of damage components at pointer (the host's list). A component is
@@ -47,10 +50,10 @@ export class DAG {
         const { count, die, flat, ...data } = c;
         if (typeof data.type !== 'string') throw new Error(`damage ${name} component ${i} needs a type`);
         Object.entries({ count, die, flat }).forEach(([k, base]) => {
-          this.addNode(`${name}.${i}.${k}`, { base });
+          this.addNode(`${name}.${i}.${k}`, { base, data });
           nodes.push(`${name}.${i}.${k}`);
         });
-        return JSON.parse(JSON.stringify(data));
+        return copy(data);
       });
       this.#damage.set(name, { pointer, components: parts, nodes });
     } catch (err) {
@@ -82,7 +85,7 @@ export class DAG {
     return this.#nodes.has(name);
   }
 
-  addModifier({ source, target, op = 'add', value, from, compute, module, bonus_type }) {
+  addModifier({ source, target, op = 'add', value, from, compute, module, bonus_type, where }) {
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
     if (op !== 'add' && op !== 'set') throw new Error(`modifier ${source} on ${target}: op ${op} is not supported`);
@@ -91,7 +94,10 @@ export class DAG {
     if (given !== 1 || !kinds.some(Boolean)) {
       throw new Error(`modifier ${source} on ${target} needs a finite number value, a from node or a compute function (exactly one)`);
     }
-    this.#modifiers.push({ source, target, op, value, from, compute, module, bonus_type });
+    if (where !== undefined && !(isObject(where) && Object.values(where).every((v) => ['string', 'number', 'boolean'].includes(typeof v)))) {
+      throw new Error(`modifier ${source} on ${target}: where must be an object of strings, numbers or booleans`);
+    }
+    this.#modifiers.push({ source, target, op, value, from, compute, module, bonus_type, where: copy(where) });
   }
 
   removeModifiersBySource(source) {
@@ -166,7 +172,7 @@ export class DAG {
     for (const e of obj.effects ?? []) {
       if (!['add', 'set'].includes(e.op ?? 'add')) throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
       if (e.condition !== undefined) throw new Error(`${obj.id}: conditions are not supported yet`);
-      const m = { source: obj.id, target: e.target, op: e.op, value: e.value, from: e.from, bonus_type: e.bonus_type };
+      const m = { source: obj.id, target: e.target, op: e.op, value: e.value, from: e.from, bonus_type: e.bonus_type, where: e.where };
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
         Object.assign(m, { compute: registry.module(e.compute), module: e.compute });
@@ -184,7 +190,7 @@ export class DAG {
     const parts = components.map((c, i) => {
       if (c.passthrough) return { passthrough: true };
       const [count, die, flat] = ['count', 'die', 'flat'].map((k) => this.#explain(`${name}.${i}.${k}`, memo, []));
-      return { ...JSON.parse(JSON.stringify(c)), formula: render(count.resolved, die.resolved, flat.resolved), count, die, flat };
+      return { ...copy(c), formula: render(count.resolved, die.resolved, flat.resolved), count, die, flat };
     });
     const formula = parts.filter((p) => !p.passthrough).map((p) => `${p.formula} ${p.type}`).join(' plus ');
     return { node: name, pointer, formula, components: parts };
@@ -198,7 +204,7 @@ export class DAG {
 
     let lastSet;
     const modifiers = this.#modifiers
-      .filter((m) => matches(m.target, name))
+      .filter((m) => matches(m.target, name) && Object.entries(m.where ?? {}).every(([k, v]) => node.data?.[k] === v))
       .map((m) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
         if (m.op === 'set') lastSet = Object.assign(entry, { op: 'set' });
@@ -212,10 +218,11 @@ export class DAG {
           Object.assign(entry, { value }, m.module === undefined ? {} : { module: m.module }, { reads });
         }
         if (m.target !== name) entry.target = m.target;
+        if (m.where !== undefined) entry.where = copy(m.where);
         return Object.assign(entry, { kept: true });
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
-      .sort((a, b) => cmp(a.source, b.source) || cmp(a.op ?? '', b.op ?? '') || cmp(a.from ?? '', b.from ?? '') || cmp(a.module ?? '', b.module ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? ''));
+      .sort((a, b) => cmp(a.source, b.source) || cmp(a.op ?? '', b.op ?? '') || cmp(a.from ?? '', b.from ?? '') || cmp(a.module ?? '', b.module ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? '') || cmp(JSON.stringify(a.where ?? {}), JSON.stringify(b.where ?? {})));
     for (const m of modifiers) {
       if (m.op === 'set' && m !== lastSet) Object.assign(m, { kept: false, reason: `set: ${lastSet.source} was set later` });
     }
@@ -225,6 +232,7 @@ export class DAG {
     const resolved = modifiers.reduce((sum, m) => (m.kept && m.op !== 'set' ? sum + m.value : sum), start);
     const result = { node: name, base: node.base, modifiers, resolved };
     if (node.pointer !== undefined) result.pointer = node.pointer;
+    if (node.data !== undefined) result.data = copy(node.data);
     memo.set(name, result);
     return result;
   }

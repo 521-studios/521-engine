@@ -6,7 +6,7 @@ Damage is not one number. "4d10+17 piercing plus 3d6 fire" is a list of componen
 
 The design adds no new kind of arithmetic. A damage node is a list of components, and each component's count, die and flat are ordinary number nodes. Modifiers on those number nodes stack by `bonus_type` and appear in `explain()` exactly as they do for AC or a save.
 
-**Built so far** (bd 3ws6.2): damage nodes, the `set` op and Strike damage in the converter. The `append` op and the selector for decision 1 come next.
+**Built so far** (bd 3ws6.2): damage nodes, the `set` op, Strike damage in the converter, and the selector for decision 1. The `append` op comes next.
 
 Re-levelling is out of scope. Level is calculated from the stat block, not an input to it (Devon, 2026-12-22); see [Level](#level) below.
 
@@ -39,7 +39,7 @@ A formula parses as `count d die ± flat`. A bare number is `count 0, flat N`. A
 
 The flat is decomposed the same way as other stats (Devon's model: live ability mod plus a stored remainder):
 
-- **Melee and thrown Strikes:** the main damage, the first entry with a formula, records `attribute: 'str'`. Its flat has the stored remainder as its base and an effect `{ from: 'attributes.str', bonus_type: 'ability' }`. 4d10+17 for a Str +7 creature stores a remainder of 10.
+- **Melee and thrown Strikes:** the main damage, the first entry with a formula, records `attribute: 'str'`. When the creature has a Str score, its flat has the stored remainder as its base and an effect `{ from: 'attributes.str', bonus_type: 'ability' }`: 4d10+17 for a Str +7 creature stores a remainder of 10. Without a score the flat is stored whole, and `attribute` is still recorded.
 - **Other Strikes and abilities:** no `attribute`; the whole printed flat is the remainder.
 
 Every stat works this way: AC, saves, skills and attack bonuses already read their attribute the same way (`pf2e/convert.js`). The converter decides which flats read which attribute; the engine only sees `from`. Added damage (the 3d6 fire) gets no ability modifier: damage bonuses go to the Strike's main damage, which the converter puts first.
@@ -101,5 +101,5 @@ These happen at roll or hit time, so they belong to the consumer, not the stat b
 
 ## Decisions
 
-1. **Str-based damage (Devon, 2026-12-22).** Damage gets its bonus from an attribute, so the converter backs that attribute out of the flat and records it as the component's `attribute`. It is part of the damage's data, not a tag added for one condition. Enfeebled's status penalty targets the damage components whose `attribute` is `str`. Bd 3ws6.2 designs how an effect selects nodes by a data field like this one.
+1. **Str-based damage (Devon, 2026-12-22).** Damage gets its bonus from an attribute, so the converter records it as the component's `attribute` and, when the creature has that score, backs it out of the flat. It is part of the damage's data, not a tag added for one condition. Enfeebled's status penalty targets the damage components whose `attribute` is `str`. The selector is general (bd 3ws6.2): a node can carry `data`, a damage component's count, die and flat carry the component's data, and an effect's `where` limits it to target nodes whose data matches. The converter records `attribute` on every stat built on one, so enfeebled is three effects with `where: { attribute: 'str' }`, on `attacks.*.bonus`, `attacks.*.damage.*.flat` and `skills.*`.
 2. **Which components count toward `calculated_level`** (decided with the rating tables, bd 3ws6.1). A Strike's damage is the sum of its components' averages, persistent damage excluded, and the best Strike counts. The fitted weight of Strike damage is 0.017, second smallest of the seven inputs after Perception's 0.015, so this choice barely moves the result.

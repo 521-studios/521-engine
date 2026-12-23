@@ -16,17 +16,19 @@ export function convertCreature(doc) {
   const effects = [];
   const attrs = sb.statistics ?? {};
 
-  const node = (name, base, pointer) => { nodes[name] = { base, pointer }; };
+  const node = (name, base, pointer, data) => { nodes[name] = data ? { base, pointer, data } : { base, pointer }; };
   const unique = (prefix, s) => {
     let name = `${prefix}.${slug(s)}`;
     for (let i = 2; Object.keys(nodes).some((n) => n === name || n.startsWith(`${name}.`)); i++) name = `${prefix}.${slug(s)}_${i}`;
     return name;
   };
   // A published value split into its attribute modifier (live) and a remainder (stored).
+  // data.attribute names the attribute even without a score, so a selector such as enfeebled's still finds it.
   const split = (name, value, attr, pointer) => {
     if (!isInt(value)) return;
-    if (!isInt(attrs[attr])) return node(name, value, pointer);
-    node(name, value - attrs[attr], pointer);
+    const data = attr ? { attribute: attr } : undefined;
+    if (!isInt(attrs[attr])) return node(name, value, pointer, data);
+    node(name, value - attrs[attr], pointer, data);
     effects.push({ target: name, from: `attributes.${attr}`, bonus_type: 'ability' });
   };
 
@@ -78,7 +80,7 @@ export function convertCreature(doc) {
     });
     if (Array.isArray(at.damage)) {
       const thrown = (at.traits ?? []).some((t) => slug(t?.name).startsWith('thrown'));
-      strikeDamage(`${name}.damage`, at.damage, (at.attack_type === 'melee' || thrown) && isInt(attrs.str),
+      strikeDamage(`${name}.damage`, at.damage, at.attack_type === 'melee' || thrown,
         `/stat_block/offense/offensive_actions/${i}/attack/damage`);
     }
   });
@@ -94,8 +96,11 @@ export function convertCreature(doc) {
       out.type = c.damage_type;
       // Str goes to the Strike's main damage, its first formula; added damage gets none.
       if (j === main && readsStr) {
-        Object.assign(out, { flat: out.flat - attrs.str, attribute: 'str' });
-        effects.push({ target: `${name}.${j}.flat`, from: 'attributes.str', bonus_type: 'ability' });
+        out.attribute = 'str';
+        if (isInt(attrs.str)) {
+          out.flat -= attrs.str;
+          effects.push({ target: `${name}.${j}.flat`, from: 'attributes.str', bonus_type: 'ability' });
+        }
       }
       for (const k of ['persistent', 'splash']) if (c[k] === true) out[k] = true;
       return out;

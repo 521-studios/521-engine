@@ -140,11 +140,12 @@ test('Strike damage: riders, bare numbers, odd formulas and missing types', () =
   const obj = convertCreature(doc);
   assert.deepEqual(obj.damage['attacks.slam.damage'].components, [
     { passthrough: true },
-    { count: 2, die: 6, flat: 3, type: 'bludgeoning' },
+    { count: 2, die: 6, flat: 3, type: 'bludgeoning', attribute: 'str' },
     { count: 0, die: 0, flat: 5, type: 'fire', splash: true },
     { passthrough: true },
     { passthrough: true },
-  ], 'with no Str score the flat is stored whole');
+  ], 'with no Str score the flat is stored whole, but the damage is still Str-based');
+  assert.deepEqual(obj.effects, []);
   const dag = new DAG();
   dag.load(obj, registry);
   assert.deepEqual(dag.applyTo(doc), doc);
@@ -173,4 +174,19 @@ test('Strike damage: Str goes to the first formula even when it does not parse',
   }));
   assert.deepEqual(obj.damage['attacks.claw.damage'].components[1], { count: 1, die: 4, flat: 0, type: 'fire' });
   assert.equal(obj.effects.some((e) => e.target.includes('.damage.')), false);
+});
+
+test('each stat records its attribute as data, with or without a score', () => {
+  const obj = convertCreature(block({
+    statistics: { dex: 2, skills: [{ name: 'Athletics', value: 6 }, { name: 'Sailing Lore', value: 4 }, { name: 'Juggling', value: 3 }] },
+    defense: { ac: { value: 18 } },
+    offense: { offensive_actions: [strike('fist', 'melee', [7]), strike('fist', 'melee', [7, 2, -3])] },
+  }));
+  const data = (n) => obj.nodes[n].data;
+  assert.deepEqual(
+    ['ac', 'skills.athletics', 'skills.sailing_lore', 'attacks.fist.bonus', 'attacks.fist_2.bonus'].map(data),
+    [{ attribute: 'dex' }, { attribute: 'str' }, { attribute: 'int' }, { attribute: 'str' }, { attribute: 'str' }],
+  );
+  assert.equal(data('skills.juggling'), undefined, 'an unknown skill names no attribute');
+  assert.equal(data('attacks.fist_2.bonus_2nd'), undefined, 'the 2nd attack follows the first, so it is not selected twice');
 });

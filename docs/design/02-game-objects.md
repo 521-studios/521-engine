@@ -96,6 +96,7 @@ An effect is a modifier applied to a target node. Effects are the edges of the D
 | Field | Type | Description |
 |-------|------|-------------|
 | `target` | string | Node path to modify. Supports `*` wildcards. |
+| `where` | object | Optional. Applies the effect only to target nodes whose `data` has every one of these key/value pairs, e.g. `{ "attribute": "str" }`. A node's `data` holds facts about it, such as the attribute it is built on. |
 | `op` | string | What the effect does to the target. Defaults to `add`. See below. |
 | `value` | number/string/array | Static value. Exactly one of `value`, `from` and `compute`. |
 | `from` | string | Read another node's resolved value as this effect's value. |
