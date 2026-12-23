@@ -2,7 +2,7 @@
 // Targets are JSON Pointers in which a list item is written @<lab_id>, never by index.
 // applyStep never changes its input and never throws for a step it can't apply.
 import { DAG, Registry } from '../src/index.js';
-import { PF2E_STACKING, PROPERTY_RUNE_DAMAGE, SKILL_ATTRIBUTES } from './rules.js';
+import { PF2E_STACKING, PROPERTY_RUNE_DAMAGE, ROAD_MAPS, SKILL_ATTRIBUTES } from './rules.js';
 import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
@@ -465,6 +465,9 @@ function addFlat(formula, amount) {
   return m[1] ? `${m[1]}${flat ? (flat > 0 ? '+' : '') + flat : ''}` : String(flat);
 }
 
+const objectOr = (v) => (isObject(v) ? v : {});
+const listOr = (v) => (Array.isArray(v) ? v : []);
+
 // The numbers a level step moves, each as [pointer, table, value the column is read from].
 function levelNumbers(sb) {
   const out = [];
@@ -474,19 +477,19 @@ function levelNumbers(sb) {
   for (const k of ['fort', 'ref', 'will']) add(`/stat_block/defense/saves/${k}/value`, 'save', d.saves?.[k]?.value);
   add('/stat_block/defense/hitpoints/0/hp', 'hp', d.hitpoints?.[0]?.hp);
   add('/stat_block/senses/perception/value', 'perception', sb.senses?.perception?.value);
-  (sb.statistics?.skills ?? []).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
+  listOr(sb.statistics?.skills).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
   const abilityDcs = (ability, at) => (Array.isArray(ability?.saving_throw) ? ability.saving_throw : [])
     // A flat check's DC doesn't scale with level (h1hn.27); a GM can still change it by hand.
     .forEach((st, j) => st?.save_type !== 'Flat Check' && add(`${at}/saving_throw/${j}/dc`, 'spell_dc', st?.dc));
-  for (const k of ['automatic_abilities', 'reactive_abilities']) (d[k] ?? []).forEach((a, i) => abilityDcs(a, `/stat_block/defense/${k}/${i}`));
-  (sb.interaction_abilities ?? []).forEach((a, i) => abilityDcs(a, `/stat_block/interaction_abilities/${i}`));
-  (sb.offense?.offensive_actions ?? []).forEach((action, i) => {
+  for (const k of ['automatic_abilities', 'reactive_abilities']) listOr(d[k]).forEach((a, i) => abilityDcs(a, `/stat_block/defense/${k}/${i}`));
+  listOr(sb.interaction_abilities).forEach((a, i) => abilityDcs(a, `/stat_block/interaction_abilities/${i}`));
+  listOr(sb.offense?.offensive_actions).forEach((action, i) => {
     const at = `/stat_block/offense/offensive_actions/${i}`;
     abilityDcs(action?.ability, `${at}/ability`);
     add(`${at}/spells/saving_throw/dc`, 'spell_dc', action?.spells?.saving_throw?.dc);
     add(`${at}/spells/spell_attack`, 'spell_attack', action?.spells?.spell_attack);
     const strike = action?.attack;
-    const bonuses = strike?.bonus?.bonuses ?? [];
+    const bonuses = listOr(strike?.bonus?.bonuses);
     // Later attacks move with the first, so the multiple attack penalty stays as printed.
     bonuses.forEach((b, j) => add(`${at}/attack/bonus/bonuses/${j}`, 'strike_attack', b, bonuses[0]));
     const damage = Array.isArray(strike?.damage) ? strike.damage : [];
@@ -527,12 +530,70 @@ function levelStep(doc, { by, mode }) {
   return { doc: out, status: 'applied' };
 }
 
+const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const section = (subtype, rest) => ({ ...rest, subtype, type: 'stat_block_section' });
+
+// A creature from scratch: the road map's columns read at the level (GM Core pp. 112-116).
+function roadmapStep(doc, { road_map, toughness, level }) {
+  const fail = (reason) => ({ status: 'failed', reason });
+  if (!Object.prototype.hasOwnProperty.call(ROAD_MAPS, road_map)) return fail(`unknown road map ${road_map}; one of ${Object.keys(ROAD_MAPS).join(', ')}`);
+  if (!Number.isSafeInteger(level) || level < -1 || level > 24) return fail(`roadmap level must be a whole number from -1 to 24, got ${level}`);
+  if (toughness !== undefined && !TABLES.hp.columns.includes(toughness)) return fail(`toughness must be one of ${TABLES.hp.columns.join(', ')}, got ${toughness}`);
+  const sb = objectOr(doc?.stat_block);
+  if (levelNumbers(sb).length || ATTRIBUTES.some((a) => sb.statistics?.[a] !== undefined)) return fail('the creature already has numbers; a road map starts one from scratch');
+  const map = { ...ROAD_MAPS[road_map], ...(toughness && { hp: toughness }) };
+  // A book range ("20-17" HP) is stored as its midpoint; round it half away from zero, as the level move does.
+  const read = (table, stat) => {
+    const v = TABLES[table].rows[level + 1][TABLES[table].columns.indexOf(map[stat] ?? 'moderate')];
+    return Math.sign(v) * Math.round(Math.abs(v));
+  };
+  const out = copy(objectOr(doc));
+  const s = (out.stat_block = objectOr(out.stat_block));
+  s.creature_type = { ...objectOr(s.creature_type), level: level + 0 }; // -0 is a whole number too
+  s.statistics = { ...objectOr(s.statistics) };
+  for (const a of ATTRIBUTES) s.statistics[a] = read('attribute', a);
+  s.senses = { ...objectOr(s.senses), perception: section('perception', { value: read('perception', 'perception') }) };
+  const save = (k, name) => section('save', { name, value: read('save', k) });
+  // Anything already there (an ability, an immunity on the pool) stays; the numbers go in beside it.
+  const pools = listOr(s.defense?.hitpoints);
+  s.defense = {
+    ...objectOr(s.defense),
+    ac: section('armor_class', { value: read('ac', 'ac') }),
+    saves: section('saves', { fort: save('fort', 'Fort'), ref: save('ref', 'Ref'), will: save('will', 'Will') }),
+    hitpoints: [section('hitpoints', { ...objectOr(pools[0]), hp: read('hp', 'hp') }), ...pools.slice(1)],
+  };
+  const hit = read('strike_attack', 'strike_attack');
+  const kind = map.ranged ? 'ranged' : 'melee';
+  const name = map.ranged ? 'Ranged' : 'Melee';
+  const dice = TABLES.strike_damage.formulas[level + 1][TABLES.strike_damage.columns.indexOf(map.strike_damage ?? 'moderate')];
+  const actions = [section('offensive_action', {
+    name, offensive_action_type: 'attack',
+    attack: section('attack', {
+      name, weapon: 'strike', attack_type: kind,
+      action_type: section('action_type', { name: 'One Action' }),
+      bonus: section('attack_bonus', { bonuses: [hit, hit - 5, hit - 10] }),
+      // ponytail: bludgeoning until the GM names the weapon; the road maps don't say.
+      damage: [section('attack_damage', { formula: dice, damage_type: 'bludgeoning' })],
+    }),
+  })];
+  if (map.spell_dc) {
+    const dc = read('spell_dc', 'spell_dc');
+    actions.push(section('offensive_action', {
+      name: 'Spells', offensive_action_type: 'spells',
+      spells: section('spells', { name: 'Spells', saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: read('spell_attack', 'spell_attack'), spell_list: [] }),
+    }));
+  }
+  s.offense = { ...objectOr(s.offense), offensive_actions: [...actions, ...listOr(s.offense?.offensive_actions)] };
+  return { doc: out, status: 'applied' };
+}
+
 export function applyStep(doc, step) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(step)) return fail('a step must be an object');
   if (step.v !== 1) return fail(`step version ${step.v} is not supported`);
   if (step.kind === 'equip' || step.kind === 'unequip') return gearStep(doc, step, `lab:${step.id}`);
   if (step.kind === 'level') return levelStep(doc, isObject(step.params) ? step.params : {});
+  if (step.kind === 'roadmap') return roadmapStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind !== 'bonus' && step.kind !== 'set') return fail(`unknown step kind ${step.kind}`);
   const params = step.params ?? {};
   const out = copy(doc);
