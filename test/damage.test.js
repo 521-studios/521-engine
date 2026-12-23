@@ -99,8 +99,12 @@ test('a damage node copies its data in and out', () => {
   assert.equal(dag.explain('jaws.damage').components[0].notes.text, 'barbed');
 });
 
-test('addDamage refuses a name a number node has and a pointer equal to one taken', () => {
+test('addDamage refuses a name a number node has and a pointer equal to one taken; addNode refuses a damage name', () => {
   const dag = new DAG();
+  dag.addDamage('e', { pointer: '/e', components: [] });
+  assert.throws(() => dag.addNode('e'), /node e already exists as damage/);
+  assert.equal(dag.explain('e').node, 'e', 'the damage node is untouched');
+  assert.equal(dag.hasNode('e'), false, 'and no number node was written');
   dag.addNode('n', { pointer: '/p' });
   assert.throws(() => dag.addDamage('n', { pointer: '/q', components: [] }), /damage n already exists/);
   assert.throws(() => dag.addDamage('d', { pointer: '/p', components: [] }), /damage d pointer \/p overlaps node n pointer \/p/);

@@ -12,15 +12,14 @@ Let's Roll is a die roller. It has incredible depth — variables, damage type b
 {
   "id": "creature:ancient-red-dragon",
   "nodes": {
-    "ac": { "type": "number", "base": 10 },
-    "abilities.dex_mod": { "type": "number", "base": 3 }
+    "ac": { "base": 39, "data": { "attribute": "dex" } },
+    "attributes.dex": { "base": 3 }
   },
   "effects": [
-    { "target": "ac", "compute": "({ graph }) => graph.resolve('abilities.dex_mod')", "bonus_type": "ability" },
-    { "target": "ac", "value": 29, "bonus_type": "inherent" }
+    { "target": "ac", "from": "attributes.dex", "bonus_type": "ability" }
   ]
 }
-// AC resolves to 42 with full explain() breakdown
+// AC resolves to 42 with full explain() breakdown: the printed AC less Dex as the base, plus Dex
 ```
 
 ### Also Valid: Flat Number
@@ -95,7 +94,7 @@ Being rules-correct and being permissive aren't opposites. The engine should sup
 ```
 Intimidation: +23
   base:                          0
-  + ability (cha_mod):           4   ← Ancestry + Boosts
+  + ability (attributes.cha):    4   ← Ancestry + Boosts
   + proficiency:                14   ← Level 10 + Expert
   + item:                        1   ← +1 Skill item
   + gm_override:                 5   ← Amulet of Being Scary (GM)

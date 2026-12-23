@@ -34,20 +34,14 @@ A PF2e character's base is a game object declaring all the standard nodes and sl
   name: "PF2e Character Base",
   type: "base",
   nodes: {
-    // Ability scores
-    "abilities.strength":     { type: "number", base: 10 },
-    "abilities.dexterity":    { type: "number", base: 10 },
-    "abilities.constitution": { type: "number", base: 10 },
-    "abilities.intelligence": { type: "number", base: 10 },
-    "abilities.wisdom":       { type: "number", base: 10 },
-    "abilities.charisma":     { type: "number", base: 10 },
-
-    // Derived ability modifiers
-    "abilities.str_mod": {
-      type: "number",
-      compute: "({ graph }) => Math.floor((graph.resolve('abilities.strength') - 10) / 2)"
-    },
-    // ... other ability mods
+    // Attribute modifiers (named as the creature converter builds them, doc 08 "As built");
+    // boosts and flaws arrive as effects from ancestry, background and class
+    "attributes.str": { type: "number", base: 0 },
+    "attributes.dex": { type: "number", base: 0 },
+    "attributes.con": { type: "number", base: 0 },
+    "attributes.int": { type: "number", base: 0 },
+    "attributes.wis": { type: "number", base: 0 },
+    "attributes.cha": { type: "number", base: 0 },
 
     // Defenses
     "ac":             { type: "number", base: 10 },

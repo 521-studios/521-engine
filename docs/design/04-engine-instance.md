@@ -93,18 +93,18 @@ instance.explain("ac")
 //   node: "ac",
 //   base: 10,
 //   modifiers: [
-//     { source: "pf2e:equipment:chain-mail", value: 6, bonus_type: "item", active: true, kept: true },
-//     { source: "pf2e:equipment:ring-of-protection", value: 1, bonus_type: "item", active: true, kept: false, reason: "lower than chain-mail item bonus" },
-//     { source: "pf2e:spells:shield", value: 1, bonus_type: "circumstance", active: true, kept: true },
-//     { source: "pf2e:conditions:frightened", value: -2, bonus_type: "status", active: true, kept: true }
+//     { source: "dex", bonus_type: "ability", value: 2, from: "attributes.dex", kept: true },
+//     { source: "pf2e:conditions:frightened", bonus_type: "status", value: -2, target: "*", kept: true },
+//     { source: "pf2e:equipment:chain-mail", bonus_type: "item", value: 4, kept: true },
+//     { source: "pf2e:equipment:ring-of-protection", bonus_type: "item", value: 1, kept: false,
+//       reason: "item bonus: pf2e:equipment:chain-mail is higher" },
+//     { source: "pf2e:spells:shield", bonus_type: "circumstance", value: 1, kept: true }
 //   ],
-//   stacking: {
-//     item: { kept: 6, candidates: [6, 1] },
-//     circumstance: { kept: 1, candidates: [1] },
-//     status: { kept: -2, candidates: [-2] }
-//   },
-//   resolved: 15
+//   resolved: 15,
+//   data: { attribute: "dex" }
 // }
 ```
+
+Modifiers come in a fixed order (by source, then the other fields), so the output doesn't depend on load order. `from` names the node a value was read from, `target` appears when the modifier was a pattern, `where` when it selects by node data, and `kept: false` carries a `reason` naming the modifier that won. A compute shows its `module` and the nodes it `reads`. A `set` modifier shows `op: "set"`, and the kept one replaces `base`: `resolved` is the kept set's value (or `base`, with none) plus every kept add. A node with a `pointer` carries it. A damage node explains differently: a `formula` and a `components` list, each with its own count, die and flat explains ([doc 13](13-damage.md#explain)).
 
 This makes it trivial to answer "why is my AC 15?" — the exact question that motivated PSRD-Engine in the first place.
