@@ -430,3 +430,30 @@ test('a changed DC follows into every prose field of its ability: degrees of suc
   const ability = cursed.stat_block.offense.offensive_actions[1].ability;
   assert.deepEqual(proseSpan(ability, ability.saving_throw[0]), { field: 'text', start: 13, end: 18 }, 'proseSpan still reads only the sentence');
 });
+
+test('every degree of success follows, an Escape DC too; siblings and damage are read across all the prose', () => {
+  const make = (extra) => {
+    const doc = wolf();
+    doc.stat_block.offense.offensive_actions.push({ name: 'Cold', ability: {
+      name: 'Cold', subtype: 'ability', saving_throw: [{ dc: 32, subtype: 'save_dc', text: 'DC 32' }], damage: [{ damage_type: 'cold', formula: '2d6' }], ...extra,
+    } });
+    return tagItems(doc, 'base');
+  };
+  const COLD = '/stat_block/offense/offensive_actions/@base.cold.0/ability';
+  const cold = (d) => d.stat_block.offense.offensive_actions[1].ability;
+  const DC = `${COLD}/saving_throw/@base.item.0/dc`;
+  const degrees = { critical_success: 'Unaffected by DC 32.', success: 'Half; DC 32.', failure: 'Full.', critical_failure: 'It\'s immobilized (Escape DC 32).' };
+  assert.deepEqual(
+    (({ critical_success, success, failure, critical_failure }) => ({ critical_success, success, failure, critical_failure }))(cold(apply(make(degrees), bonus(DC, 1)))),
+    { critical_success: 'Unaffected by DC 33.', success: 'Half; DC 33.', failure: 'Full.', critical_failure: 'It\'s immobilized (Escape DC 33).' });
+
+  const two = make({ text: 'DC 32 Reflex.', stages: [{ text: 'then a DC 25 Will save' }] });
+  cold(two).saving_throw.push({ dc: 25, subtype: 'save_dc', text: 'DC 25', lab_id: 'base.item.9' });
+  assert.equal(cold(apply(two, bonus(DC, 1))).text, 'DC 33 Reflex.', 'a sibling stated only in a stage is still stated');
+
+  const F = `${COLD}/damage/@base.cold.0/formula`;
+  const set = (t, value) => step('set', { target: t, value });
+  assert.equal(cold(apply(make({ stages: [{ text: 'takes 2d6 cold' }] }), set(F, '3d6'))).stages[0].text, 'takes 3d6 cold', 'damage follows into a stage');
+  const twice = cold(apply(make({ text: 'Deals 2d6.', failure: 'Takes 2d6 again.' }), set(F, '3d6')));
+  assert.deepEqual([twice.text, twice.failure], ['Deals 2d6.', 'Takes 2d6 again.'], 'said twice across the prose: left alone');
+});
