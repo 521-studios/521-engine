@@ -103,10 +103,107 @@ function addToNumber(doc, pointer, value, source) {
   return dag.applyTo(doc);
 }
 
+const lower = (s) => String(s ?? '').toLowerCase();
+const DICE = /^(\d+)d(\d+)([+-]\d+)?$/;
+const hasTrait = (traits, word) => (traits ?? []).some((t) => lower(t?.name).startsWith(word));
+const strDamage = (kind, traits, str) => {
+  if (kind === 'melee' || hasTrait(traits, 'thrown')) return str;
+  if (hasTrait(traits, 'propulsive')) return str > 0 ? Math.floor(str / 2) : str;
+  return 0;
+};
+// What armor adds to AC: its item bonus, less any Dex over its cap.
+const armorAc = (item, dex) => {
+  const { ac_bonus: bonus, dex_cap: cap } = item.stat_block.defense;
+  return (bonus.bonus_value ?? 0) + (Number.isInteger(cap?.bonus_cap) && dex > cap.bonus_cap ? cap.bonus_cap - dex : 0);
+};
+
+function changeAc(out, delta, source) {
+  const ac = out.stat_block?.defense?.ac;
+  if (!Number.isFinite(ac?.value)) return { status: 'failed', reason: 'the creature has no AC to change' };
+  const moved = addToNumber(out, '/stat_block/defense/ac/value', delta, source);
+  if (moved) return { doc: moved, status: 'applied' };
+  ac.value += delta;
+  return { doc: out, status: 'applied' };
+}
+
+// A new Strike, based on the creature's best printed Strike of the same kind (a weapon's if it has one):
+// its bonus and dice count stay, the die, damage type and traits are the item's, and Strength is re-based.
+function equipWeapon(out, item) {
+  const sb = out.stat_block;
+  const actions = ((sb.offense ??= {}).offensive_actions ??= []);
+  const mode = item.stat_block.offense.weapon_modes[0];
+  const kind = mode.subtype === 'ranged' ? 'ranged' : 'melee';
+  const usable = actions.filter(({ attack: a }) => a?.attack_type === kind && Number.isInteger(a.bonus?.bonuses?.[0]) && DICE.test(a.damage?.[0]?.formula ?? ''));
+  const gear = new Set((sb.gear ?? []).map((g) => lower(g.name)));
+  const weapons = usable.filter(({ attack: a }) => gear.has(lower(a.weapon)));
+  const pool = weapons.length ? weapons : usable;
+  if (pool.length === 0) return { status: 'failed', reason: `no printed ${kind} Strike to base ${item.name} on` };
+  const ref = pool.reduce((a, b) => (b.attack.bonus.bonuses[0] > a.attack.bonus.bonuses[0] ? b : a)).attack;
+  const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
+  const die = (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
+  if (!die) return { status: 'failed', reason: `${item.name} has no damage dice` };
+  const traits = copy(item.stat_block.traits ?? []);
+  if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
+  const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
+  const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
+  const first = ref.bonus.bonuses[0];
+  const step = hasTrait(traits, 'agile') ? 4 : 5;
+  const label = kind === 'melee' ? 'Melee' : 'Ranged';
+  const strike = {
+    attack: {
+      ...(ref.action_type ? { action_type: copy(ref.action_type) } : {}),
+      attack_type: kind,
+      bonus: { bonuses: [first, first - step, first - 2 * step], subtype: 'attack_bonus', type: 'stat_block_section' },
+      damage: [{ damage_type: mode.damage[0].damage_type, formula: `${count}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' }],
+      name: label, subtype: 'attack', traits, type: 'stat_block_section', weapon: lower(item.name),
+    },
+    name: label, offensive_action_type: 'attack', subtype: 'offensive_action', type: 'stat_block_section',
+  };
+  const last = actions.findLastIndex(({ attack: a }) => a?.attack_type === kind);
+  actions.splice(last + 1, 0, strike);
+  return { doc: out, status: 'applied' };
+}
+
+const gearEntry = (item) => {
+  const name = lower(item.name);
+  return { links: [{ alt: name, aonid: item.aonid, 'game-obj': item['game-obj'], name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' };
+};
+
+// equip adds a catalog weapon or armor; unequip takes a gear entry off. Both work as changes to the printed block,
+// which can't be split into armor, proficiency and Dex (docs/design/08-creature-schema-migration.md).
+function gearStep(doc, step, source) {
+  const fail = (reason) => ({ status: 'failed', reason });
+  const { item, target } = step.params ?? {};
+  if (!isObject(item) || !isObject(item.stat_block)) return fail(`${step.kind} needs the item's catalog entry`);
+  const kind = Array.isArray(item.stat_block.offense?.weapon_modes) && item.stat_block.offense.weapon_modes.length ? 'weapon'
+    : isObject(item.stat_block.defense?.ac_bonus) ? 'armor' : undefined;
+  if (!kind) return fail(`${item.name} is not a weapon or armor`);
+  const out = copy(doc);
+  if (!isObject(out.stat_block)) return fail('the creature has no stat block');
+  const dex = Number.isInteger(out.stat_block.statistics?.dex) ? out.stat_block.statistics.dex : 0;
+
+  if (step.kind === 'equip') {
+    const done = kind === 'weapon' ? equipWeapon(out, item) : changeAc(out, armorAc(item, dex), source);
+    if (done.status !== 'applied') return done;
+    (done.doc.stat_block.gear ??= []).push(gearEntry(item));
+    return done;
+  }
+
+  if (typeof target !== 'string' || !/^\/stat_block\/gear\/@[^/]+$/.test(target)) return fail('unequip targets a gear entry (/stat_block/gear/@<lab id>)');
+  const at = locate(out, target);
+  if (at.status) return at;
+  const [entry] = at.parent.splice(at.key, 1);
+  if (kind === 'armor') return changeAc(out, -armorAc(item, dex), source);
+  const actions = out.stat_block.offense?.offensive_actions;
+  if (actions) out.stat_block.offense.offensive_actions = actions.filter(({ attack: a }) => !a || lower(a.weapon) !== lower(entry.name));
+  return { doc: out, status: 'applied' };
+}
+
 export function applyStep(doc, step) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(step)) return fail('a step must be an object');
   if (step.v !== 1) return fail(`step version ${step.v} is not supported`);
+  if (step.kind === 'equip' || step.kind === 'unequip') return gearStep(doc, step, `lab:${step.id}`);
   if (step.kind !== 'bonus' && step.kind !== 'set') return fail(`unknown step kind ${step.kind}`);
   const params = step.params ?? {};
   const out = copy(doc);
