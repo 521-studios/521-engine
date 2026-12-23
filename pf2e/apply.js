@@ -2,11 +2,11 @@
 // Targets are JSON Pointers in which a list item is written @<lab_id>, never by index.
 // applyStep never changes its input and never throws for a step it can't apply.
 import { DAG, Registry } from '../src/index.js';
-import { PF2E_STACKING, PROPERTY_RUNE_DAMAGE, ROAD_MAPS, SKILL_ATTRIBUTES } from './rules.js';
+import { PF2E_STACKING, PROPERTY_RUNE_DAMAGE, RANKS, ROAD_MAPS, SKILL_ATTRIBUTES } from './rules.js';
 import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
-import { averageDamage, rate } from './level.js';
+import { averageDamage, defaultRank, proficiency, rate } from './level.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -587,6 +587,41 @@ function roadmapStep(doc, { road_map, toughness, level }) {
   return { doc: out, status: 'applied' };
 }
 
+// Sets a skill's or Perception's rank and moves its number by the proficiency between the ranks
+// (521-architect monster-lab.md §4). A skill the creature doesn't list is added.
+function trainingStep(doc, { skill, rank }) {
+  const fail = (reason) => ({ status: 'failed', reason });
+  if (typeof skill !== 'string' || skill.trim() === '') return fail('training needs a skill (or perception)');
+  if (!RANKS.includes(rank)) return fail(`training rank must be one of ${RANKS.join(', ')}, got ${rank}`);
+  const level = doc?.stat_block?.creature_type?.level;
+  if (!Number.isSafeInteger(level)) return { status: 'waiting', reason: 'the creature has no level yet' };
+  const name = skill.trim();
+  const out = copy(doc);
+  const sb = out.stat_block;
+  let pointer, kind;
+  if (lower(name) === 'perception') {
+    if (!Number.isFinite(sb.senses?.perception?.value)) return { status: 'waiting', reason: 'the creature has no Perception yet' };
+    [pointer, kind] = ['/stat_block/senses/perception', 'perception'];
+  } else {
+    const i = listOr(sb.statistics?.skills).findIndex((s) => lower(s?.name) === lower(name));
+    if (i < 0) {
+      const attribute = Object.prototype.hasOwnProperty.call(SKILL_ATTRIBUTES, lower(name)) ? SKILL_ATTRIBUTES[lower(name)] : / lore$/i.test(name) ? 'int' : undefined;
+      if (!attribute) return fail(`${name} is not a skill; a Lore is named like Sailing Lore`);
+      const mod = sb.statistics?.[attribute];
+      if (!Number.isFinite(mod)) return { status: 'waiting', reason: `${name} needs the creature's ${attribute[0].toUpperCase()}${attribute.slice(1)} modifier` };
+      sb.statistics = { ...objectOr(sb.statistics), skills: [...listOr(sb.statistics?.skills), section('skill', { name: name.replace(/\b\w/g, (c) => c.toUpperCase()), value: mod + proficiency(rank, level), rank })] };
+      return { doc: out, status: 'applied' };
+    }
+    if (!Number.isFinite(sb.statistics.skills[i]?.value)) return fail(`${name} has no number to train`);
+    [pointer, kind] = [`/stat_block/statistics/skills/${i}`, 'skill'];
+  }
+  // Written in place: nothing is built on a skill or Perception, and no prose follows them.
+  const entry = pointer.split('/').slice(1).reduce((v, k) => v[k], out);
+  entry.value += proficiency(rank, level) - proficiency(entry.rank ?? defaultRank(kind, level), level);
+  entry.rank = rank;
+  return { doc: out, status: 'applied' };
+}
+
 export function applyStep(doc, step) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(step)) return fail('a step must be an object');
@@ -594,6 +629,7 @@ export function applyStep(doc, step) {
   if (step.kind === 'equip' || step.kind === 'unequip') return gearStep(doc, step, `lab:${step.id}`);
   if (step.kind === 'level') return levelStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind === 'roadmap') return roadmapStep(doc, isObject(step.params) ? step.params : {});
+  if (step.kind === 'training') return trainingStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind !== 'bonus' && step.kind !== 'set') return fail(`unknown step kind ${step.kind}`);
   const params = step.params ?? {};
   const out = copy(doc);
