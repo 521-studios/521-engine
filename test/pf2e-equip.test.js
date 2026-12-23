@@ -530,4 +530,10 @@ test('a shield brings Shield Block, once; the last shield off takes it away', ()
   assert.equal(blocks(left), 1, 'another shield is still held');
   assert.deepEqual(unequip(left, 'base.sh.1').stat_block.defense.reactive_abilities.map((a) => a.name), ['Attack of Opportunity']);
   assert.equal(unequip(tagItems(one, '01EQ'), one.stat_block.gear.at(-1).lab_id).stat_block.defense.reactive_abilities, undefined, 'none left: the list goes');
+  apply(warrior(), step('equip', { item: STEEL })).stat_block.defense.reactive_abilities[0].universal_monster_ability.trigger = 'changed';
+  assert.notEqual(apply(warrior(), step('equip', { item: STEEL })).stat_block.defense.reactive_abilities[0].universal_monster_ability.trigger, 'changed', 'each creature gets its own copy');
+  const bare = warrior();
+  delete bare.stat_block.defense;
+  bare.stat_block.gear.push({ ...link('steel shield', 3, 'Shields'), lab_id: 'base.sh.0' });
+  assert.equal(unequip(bare, 'base.sh.0').stat_block.defense, undefined, 'a creature with no defense block');
 });
