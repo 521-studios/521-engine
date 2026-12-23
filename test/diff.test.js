@@ -126,6 +126,8 @@ test('lists go by index when not every item is tagged, ids repeat, or kept items
     [{ t: [{ lab_id: 'a', v: 1 }, { v: 2 }] }, { t: [{ v: 0 }, { lab_id: 'a', v: 1 }, { v: 2 }] }],
     [{ t: [{ lab_id: 'a', v: 1 }, { lab_id: 'a', v: 2 }] }, { t: [{ lab_id: 'b' }, { lab_id: 'a', v: 1 }, { lab_id: 'a', v: 2 }] }],
     [{ t: [{ lab_id: 'a', v: 1 }, { lab_id: 'b', v: 2 }] }, { t: [{ lab_id: 'b', v: 2 }, { lab_id: 'a', v: 1 }] }],
+    // A repeated id in before alone: pairing would lose the second item's change.
+    [{ t: [{ lab_id: 'a', v: 1 }, { lab_id: 'a', v: 2 }] }, { t: [{ lab_id: 'a', v: 2 }] }],
   ];
   for (const [before, after] of cases) {
     assert.match(diff(before, after)[0].path, /^\/t\/0(\/|$)/, JSON.stringify(after));
@@ -141,6 +143,7 @@ test('diffs are valid patches: tagged lists with inserts, removals, nesting and 
     [[tag('a', { d: [tag('d1', { f: 1 }), tag('d2')] })], [tag('a', { d: [tag('d0'), tag('d2', { g: 2 })] })]],
     [[], [tag('a')]],
     [[1, 2, 3], [2, 3]],
+    [[tag('a')], [null, tag('a'), 7, 'x']],
   ];
   for (const [before, after] of cases) assert.deepEqual(patch({ l: before }, diff({ l: before }, { l: after })), { l: after }, JSON.stringify(after));
 });
