@@ -644,33 +644,38 @@ test('replaces with a combination weapon swaps the mode of the replaced Strike\'
   assert.deepEqual(melee.traits.map((t) => t.name), ['Uncommon', 'Combination', 'Fatal', 'Sweep', 'Critical Fusion', 'Forceful', 'Sweeping Strike'], 'a trait both carry once; a longer name is its own trait');
 });
 
-test('o3q0.1: rank by bonus then flat; armor unequip gives back capped Dex; a rangeless bow; gear name edge cases', () => {
-  // No gear weapons, so every usable Strike is in the pool.
-  const pick = (acts, gear = []) => {
-    const doc = warrior();
-    doc.stat_block.gear = gear;
-    doc.stat_block.offense.offensive_actions = acts;
-    return strikes(apply(doc, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword');
-  };
-  assert.deepEqual(pick([strike('melee', 'bite', [12, 7, 2], '1d6+6', 'piercing'), strike('melee', 'claw', [14, 9, 4], '1d6+6', 'slashing')]),
+// No gear weapons unless given, so every usable Strike is in the pool.
+const pickBase = (acts, gear = []) => {
+  const doc = warrior();
+  doc.stat_block.gear = gear;
+  doc.stat_block.offense.offensive_actions = acts;
+  return strikes(apply(doc, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword');
+};
+
+test('with no gear weapon, the base is the higher bonus, then the higher flat', () => {
+  assert.deepEqual(pickBase([strike('melee', 'bite', [12, 7, 2], '1d6+6', 'piercing'), strike('melee', 'claw', [14, 9, 4], '1d6+6', 'slashing')]),
     ['longsword', [14, 9, 4], '1d8+6 slashing'], 'the higher bonus wins');
-  assert.deepEqual(pick([strike('melee', 'claw', [12, 7, 2], '1d6+8', 'slashing'), strike('melee', 'bite', [12, 7, 2], '1d6+4', 'piercing')]),
+  assert.deepEqual(pickBase([strike('melee', 'claw', [12, 7, 2], '1d6+8', 'slashing'), strike('melee', 'bite', [12, 7, 2], '1d6+4', 'piercing')]),
     ['longsword', [12, 7, 2], '1d8+8 slashing'], 'same bonus and dice: the higher flat wins');
-  // Gear name edges (PR #18): 'with spikes' is part of a name, not ammunition; a linkless '+1 dagger' is a gear weapon.
+});
+
+test('gear names: "with spikes" is part of a name, not ammunition; a linkless +1 dagger is a gear weapon', () => {
   const claw = strike('melee', 'claw', [14, 9, 4], '1d6+6', 'slashing');
-  assert.deepEqual(pick([claw, strike('melee', 'shield with spikes', [8, 3, -2], '1d6+4', 'piercing')], [link('shield with spikes', 1, 'Weapons')])[1],
+  assert.deepEqual(pickBase([claw, strike('melee', 'shield with spikes', [8, 3, -2], '1d6+4', 'piercing')], [link('shield with spikes', 1, 'Weapons')])[1],
     [8, 3, -2], 'the shield is a gear weapon, so it is the base over the claw');
-  assert.deepEqual(pick([claw, strike('melee', 'dagger', [11, 6, 1], '1d4+4', 'piercing')], [{ name: '+1 dagger', subtype: 'item', type: 'stat_block_section' }])[1],
+  assert.deepEqual(pickBase([claw, strike('melee', 'dagger', [11, 6, 1], '1d4+4', 'piercing')], [{ name: '+1 dagger', subtype: 'item', type: 'stat_block_section' }])[1],
     [10, 5, 0], 'linkless +1 dagger: the base, its +1 taken off');
+});
 
-  const s = scout();
-  const chain = apply(s, step('equip', { item: CHAIN }));
+test('unequipping armor gives back the Dex its cap hid', () => {
+  const chain = tagItems(apply(scout(), step('equip', { item: CHAIN })), '01EQ');
   assert.equal(chain.stat_block.defense.ac.value, 19);
-  const tagged = tagItems(chain, '01EQ');
-  assert.equal(apply(tagged, step('unequip', { target: gearId(tagged, 'chain mail'), item: CHAIN })).stat_block.defense.ac.value, 16,
+  assert.equal(apply(chain, step('unequip', { target: gearId(chain, 'chain mail'), item: CHAIN })).stat_block.defense.ac.value, 16,
     'chain mail off: its 4 goes, and the 1 Dex its cap hid comes back');
+});
 
+test('a ranged weapon with no range gets no Range trait', () => {
   const bow = JSON.parse(JSON.stringify(SHORTBOW));
   delete bow.stat_block.offense.weapon_modes[0].range;
-  assert.deepEqual(apply(warrior(), step('equip', { item: bow })).stat_block.offense.offensive_actions.at(-1).attack.traits.map((t) => t.name), ['Deadly'], 'no range, no Range trait');
+  assert.deepEqual(apply(warrior(), step('equip', { item: bow })).stat_block.offense.offensive_actions.at(-1).attack.traits.map((t) => t.name), ['Deadly']);
 });
