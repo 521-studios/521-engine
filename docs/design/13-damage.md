@@ -6,7 +6,7 @@ Damage is not one number. "4d10+17 piercing plus 3d6 fire" is a list of componen
 
 The design adds no new kind of arithmetic. A damage node is a list of components, and each component's count, die and flat are ordinary number nodes. Modifiers on those number nodes stack by `bonus_type` and appear in `explain()` exactly as they do for AC or a save.
 
-**Built so far** (bd 3ws6.2): damage nodes, the `set` op, Strike damage in the converter, and the selector for decision 1. The `append` op comes next.
+**Built so far** (bd 3ws6.2): damage nodes, the `set` and `append` ops, Strike damage in the converter, and the selector for decision 1.
 
 Re-levelling is out of scope. Level is calculated from the stat block, not an input to it (Devon, 2026-12-22); see [Level](#level) below.
 
@@ -56,7 +56,7 @@ There is no `dice` op (it is removed from [doc 02](02-game-objects.md#ops)). Eac
 | Bigger die | `set` on `.die` |
 | +1d6 fire from an ability or condition | `append` a component to the damage node: `{ count: 1, die: 6, type: 'fire' }` |
 
-An appended component's count, die and flat become number nodes too, so later effects can target them. `explain()` names the source that appended it.
+An appended component's count, die and flat become number nodes too, named after the effect's source (`attacks.jaws.damage.fire-aura.flat`), so later effects can target them by name or with `where: { type: 'fire' }`, and a modifier aimed at one stays with it whatever else is appended or removed. So a source appends at most one component to a damage node, its id has no dots, and the name must be free (a source called `0` would collide with the host's first component). `flat` defaults to 0. Appends go on in the order their effects were added, like the other list ops ([doc 02](02-game-objects.md#ops)), and a wildcard target such as `attacks.*.damage` reaches damage nodes added later. Removing the damage node drops the appends aimed at its exact name and the modifiers on its numbers, as `removeNode` does for modifiers; wildcard appends stay. An append takes only a `value`: no `from`, `compute`, `bonus_type` or `where`. `explain()` names the source that appended it.
 
 Elite gives +4 instead of +2 to abilities with limited uses (spells, breath weapons). The converter will record `limited: true` on those damage nodes, so the template can target them separately; it converts only Strike damage so far.
 
@@ -81,7 +81,7 @@ Each `<explain>` is the ordinary number `explain()`. So the flat for 4d10+19 lis
 
 ## applyTo() and diff()
 
-`applyTo(doc)` writes each component's rendered formula to `${pointer}/${i}/formula`. Rendering is `${count}d${die}` followed by the signed flat. A zero flat is omitted, and a count of 0 renders the flat alone. Appended components go on the end of the host list as `{ formula, damage_type }` plus any extra fields in the effect's value (e.g. pfsrd2's `type`/`subtype`). Passthrough entries are copied unchanged.
+`applyTo(doc)` writes each component's rendered formula to `${pointer}/${i}/formula`. Rendering is `${count}d${die}` followed by the signed flat. A zero flat is omitted, and a count of 0 renders the flat alone. Appended components go on the end of the host list as `{ formula, damage_type }` plus the value's other fields (e.g. `persistent`); the value's `type` is written as `damage_type`. Passthrough entries are copied unchanged.
 
 `diff()` then reports a changed formula as a `replace` on that one string, and an appended component as an `add` at the end of the list. Consumers already highlight both.
 

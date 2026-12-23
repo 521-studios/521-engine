@@ -82,6 +82,8 @@ test('applyTo writes, at the pointer explain() reports, the value explain() reso
   dag.addModifier({ source: 'ac', target: 'ac_ptr', from: 'ac' });
   dag.addDamage('bite', { pointer: '/bite', components: [{ count: 1, die: 6, flat: 0, type: 'piercing' }, { passthrough: true }] });
   dag.addModifier({ source: 'dex', target: 'bite.0.flat', from: 'dex' });
+  dag.addModifier({ source: 'venom', target: 'bite', op: 'append', value: { count: 1, die: 4, type: 'poison' } });
+  dag.addModifier({ source: 'gm', target: 'bite.venom.flat', value: 1 });
   const out = dag.applyTo({ hp: { max: 0 }, defense: { ac: 0 }, bite: [{ formula: '' }, { effect: 'Grab' }] });
   for (const name of ['hp', 'ac_ptr']) {
     const e = dag.explain(name);
@@ -89,8 +91,10 @@ test('applyTo writes, at the pointer explain() reports, the value explain() reso
     assert.equal(at, e.resolved, `${name} at ${e.pointer}`);
   }
   const bite = dag.explain('bite');
-  assert.deepEqual(out.bite, [{ formula: bite.components[0].formula }, { effect: 'Grab' }]);
+  const venom = bite.components[2];
+  assert.deepEqual(out.bite, [{ formula: bite.components[0].formula }, { effect: 'Grab' }, { formula: venom.formula, damage_type: venom.type }]);
   assert.equal(bite.components[0].formula, `1d6+${bite.components[0].flat.resolved}`);
+  assert.deepEqual([venom.source, venom.formula, venom.flat.modifiers.map((m) => m.source)], ['venom', '1d4+1', ['gm']], 'explain() names what appended the component and what changed it');
 });
 
 test('a where modifier shows in explain() exactly where it applies', () => {
