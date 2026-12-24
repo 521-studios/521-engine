@@ -1,1 +1,8 @@
-{}
+{
+  "monster_templates/rage_of_elements/metal.json": [
+    { "creature": "monsters/monsters_of_myth/melfesh_monster.json", "path": "/stat_block/offense/offensive_actions/0/attack/traits", "reason": "Go drops a Strike's empty traits list when the versatile P/S choice is left unanswered; the engine keeps the printed [] (bd 481v)" },
+    { "creature": "npcs/npc_core/arms_dealer.json", "path": "/stat_block/offense/offensive_actions/3/attack/traits", "reason": "as melfesh_monster" },
+    { "creature": "npcs/npc_core/goblin_scavenger.json", "path": "/stat_block/offense/offensive_actions/2/attack/traits", "reason": "as melfesh_monster" },
+    { "creature": "npcs/pathfinder_215_to_blot_out_the_sun/deg.json", "path": "/stat_block/offense/offensive_actions/1/attack/traits", "reason": "as melfesh_monster" }
+  ]
+}
