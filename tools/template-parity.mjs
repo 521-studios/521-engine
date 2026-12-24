@@ -1,0 +1,231 @@
+#!/usr/bin/env node
+// Template parity harness (Phase 5, hgv6.1): runs creature × template through 521-engine and through
+// pfsrd2-data-api's Go template engine (the oracle, frozen for Phase 5), and reports a structured diff per pair.
+//
+//   node tools/template-parity.mjs check                       every recorded pair (what CI runs)
+//   node tools/template-parity.mjs check --pair <id>           one recorded pair, with its full diff
+//   node tools/template-parity.mjs check --live --template <path> [--creatures all]
+//                                                              one template across the corpus, Go run live
+//   node tools/template-parity.mjs check --live --all          every template × every creature (slow)
+//   node tools/template-parity.mjs record [--golden] [--template <path>]...
+//                                                              record Go's output as fixtures
+//
+// Paths are relative to pfsrd2-data (PFSRD2_DATA, default ../pfsrd2-data), e.g.
+// monster_templates/monster_core/elite.json. Recording and --live need Go and a pfsrd2-data-api checkout
+// (PFSRD2_DATA_API, default ../pfsrd2-data-api): its service/ is copied at HEAD into ~/.cache/template-parity
+// with tools/template-parity/recorder.go as cmd/parity, so nothing needs S3, a DB or a running server.
+//
+// Fixtures (test/fixtures/template-parity): index.json lists the pairs and the Go commit; data/ holds the
+// creatures and templates they use, at their pfsrd2-data paths; go/ holds Go's result for each pair as RFC 6902
+// ops from the base creature. known.json lists diffs that are Go bugs (expected), by template.
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { diff } from '../src/diff.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = join(HERE, '..');
+export const FIXTURES = join(REPO, 'test/fixtures/template-parity');
+const DATA = process.env.PFSRD2_DATA ?? join(REPO, '../pfsrd2-data');
+const API = process.env.PFSRD2_DATA_API ?? join(REPO, '../pfsrd2-data-api');
+const CACHE = join(homedir(), '.cache/template-parity');
+// The sweep's sample creatures (pfsrd2-data-api corpus_sweep_test.go).
+const SAMPLE = ['goblin_warrior', 'adult_red_dragon', 'skeleton_guard', 'lich', 'grizzly_bear'].map((n) => `monsters/bestiary/${n}.json`);
+
+const readJSON = (path) => JSON.parse(readFileSync(path, 'utf8'));
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const fileOf = (id) => `${id.replaceAll('/', '~').replaceAll('@', '+')}.json`;
+
+// Applies RFC 6902 add/remove/replace ops (all diff() makes) to doc, in place.
+export function applyOps(doc, ops) {
+  const unescape = (k) => k.replaceAll('~1', '/').replaceAll('~0', '~');
+  for (const { op, path, value } of ops) {
+    if (path === '') { doc = clone(value); continue; }
+    const keys = path.slice(1).split('/').map(unescape);
+    const last = keys.pop();
+    const parent = keys.reduce((node, k) => node[Array.isArray(node) ? Number(k) : k], doc);
+    if (Array.isArray(parent)) {
+      const i = last === '-' ? parent.length : Number(last);
+      if (op === 'add') parent.splice(i, 0, clone(value));
+      else if (op === 'remove') parent.splice(i, 1);
+      else parent[i] = clone(value);
+    } else if (op === 'remove') delete parent[last];
+    else parent[last] = clone(value);
+  }
+  return doc;
+}
+
+// One pair's verdict. go and engine are each { creature } or { error }; known is the template's entries from
+// known.json ({ path, creature?, reason }): a diff op at or under a known path, for that creature or any, is expected.
+export function compare(go, engine, known = [], creature = '') {
+  if (go.error || engine.error) {
+    if (go.error && engine.error) return { status: 'both-error', go: go.error, engine: engine.error };
+    return { status: go.error ? 'go-error' : 'engine-error', go: go.error, engine: engine.error };
+  }
+  const expected = (op) => known.some((k) => (k.creature === undefined || k.creature === creature)
+    && (op.path === k.path || op.path.startsWith(`${k.path}/`)));
+  const ops = diff(go.creature, engine.creature);
+  const unexpected = ops.filter((op) => !expected(op));
+  if (unexpected.length) return { status: 'differs', ops: unexpected, known: ops.length - unexpected.length };
+  return { status: ops.length ? 'known-only' : 'match', known: ops.length };
+}
+
+// The engine side. Phase 5 builds pf2e/templates.js (hgv6.2); until then every pair is an engine error.
+async function engineApply() {
+  const mod = await import('../pf2e/templates.js').catch(() => null);
+  if (!mod?.applyTemplate) return () => ({ error: 'pf2e/templates.js has no applyTemplate yet' });
+  return (creature, template, selections) => {
+    try {
+      return { creature: mod.applyTemplate(clone(creature), template, selections) };
+    } catch (e) {
+      return { error: e.message };
+    }
+  };
+}
+
+// Builds the Go recorder from pfsrd2-data-api's HEAD; returns [run, commit]. run takes pairs
+// [{ id, creature, template, selections }] and resolves to Map id → { creature } | { error }.
+function goRecorder() {
+  const commit = execFileSync('git', ['-C', API, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const bin = join(CACHE, `recorder-${commit.slice(0, 12)}`);
+  if (!existsSync(bin)) {
+    const src = join(CACHE, 'api');
+    rmSync(src, { recursive: true, force: true });
+    mkdirSync(src, { recursive: true });
+    execFileSync('bash', ['-c', 'git -C "$0" archive "$1" service | tar -x -C "$2"', API, commit, src]);
+    mkdirSync(join(src, 'service/cmd/parity'), { recursive: true });
+    writeFileSync(join(src, 'service/cmd/parity/main.go'), readFileSync(join(HERE, 'template-parity/recorder.go')));
+    execFileSync('go', ['build', '-o', bin, './cmd/parity'], { cwd: join(src, 'service'), stdio: 'inherit' });
+    rmSync(src, { recursive: true, force: true });
+  }
+  const run = (pairs) => new Promise((resolve, reject) => {
+    const child = spawn(bin, [], { env: { ...process.env, PFSRD2_DATA: DATA }, stdio: ['pipe', 'pipe', 'inherit'] });
+    const out = new Map();
+    let buf = '';
+    child.stdout.on('data', (chunk) => {
+      buf += chunk;
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const { id, ...r } = JSON.parse(buf.slice(0, nl));
+        out.set(id, r);
+        buf = buf.slice(nl + 1);
+      }
+    });
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`recorder exited ${code}`))));
+    for (const p of pairs) child.stdin.write(`${JSON.stringify(p)}\n`);
+    child.stdin.end();
+  });
+  return [run, commit];
+}
+
+// The data-api's golden cases: a base creature, a template and selections, by pfsrd2-data path.
+function goldenPairs() {
+  const dir = join(API, 'service/internal/template/testdata/golden');
+  return readdirSync(dir).sort().map((name) => {
+    const c = readJSON(join(dir, name, 'case.json'));
+    return { id: `golden/${name}`, creature: c.source.base, template: c.source.template, selections: c.selections ?? [] };
+  });
+}
+
+const pairId = (template, creature) => `${template.replace(/\.json$/, '')}@${creature.replace(/\.json$/, '')}`;
+const listJSON = (dir) => readdirSync(join(DATA, dir), { recursive: true }).filter((f) => f.endsWith('.json')).map((f) => join(dir, f)).sort();
+const allCreatures = () => [...listJSON('monsters'), ...listJSON('npcs')];
+const allTemplates = () => [...listJSON('monster_templates'), ...listJSON('monster_families')];
+
+// Go's result for each pair, as recorded or run now. Recorded pairs read their creature and template from data/.
+function load(root, p) {
+  return { creature: readJSON(join(root, p.creature)), template: readJSON(join(root, p.template)), selections: p.selections ?? [] };
+}
+
+async function record(args) {
+  const index = existsSync(join(FIXTURES, 'index.json')) ? readJSON(join(FIXTURES, 'index.json')) : { pairs: [] };
+  const fresh = [
+    ...(args.golden ? goldenPairs() : []),
+    ...args.template.flatMap((t) => SAMPLE.map((c) => ({ id: pairId(t, c), creature: c, template: t, selections: [] }))),
+  ];
+  if (!fresh.length) throw new Error('record needs --golden or --template <path>');
+  const [run, commit] = goRecorder();
+  const results = await run(fresh.map((p) => ({ id: p.id, ...load(DATA, p) })));
+  for (const p of fresh) {
+    for (const path of [p.creature, p.template]) {
+      mkdirSync(dirname(join(FIXTURES, 'data', path)), { recursive: true });
+      writeFileSync(join(FIXTURES, 'data', path), readFileSync(join(DATA, path)));
+    }
+    const r = results.get(p.id);
+    const go = r.error ? { error: r.error } : { ops: diff(readJSON(join(DATA, p.creature)), r.creature) };
+    mkdirSync(join(FIXTURES, 'go'), { recursive: true });
+    writeFileSync(join(FIXTURES, 'go', fileOf(p.id)), `${JSON.stringify(go)}\n`);
+  }
+  const ids = new Set(fresh.map((p) => p.id));
+  index.go_commit = commit;
+  index.pairs = [...index.pairs.filter((p) => !ids.has(p.id)), ...fresh].sort((a, b) => a.id.localeCompare(b.id));
+  writeFileSync(join(FIXTURES, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
+  console.log(`recorded ${fresh.length} pairs at pfsrd2-data-api ${commit.slice(0, 12)}`);
+}
+
+// Runs the recorded pairs (or, with live, the given ones through Go now) and returns [{ id, template, ...verdict }].
+// Live runs one template at a time, so Go's results for the whole corpus are never held at once.
+export async function check({ pair, live = false, template = [], all = false, creatures = 'sample' } = {}) {
+  const known = readJSON(join(FIXTURES, 'known.json'));
+  const engine = await engineApply();
+  const verdict = (root, p, go) => {
+    const { creature, template: tmpl, selections } = load(root, p);
+    return { id: p.id, template: p.template, ...compare(go, engine(creature, tmpl, selections), known[p.template], p.creature) };
+  };
+  if (live) {
+    const bases = all || creatures === 'all' ? allCreatures() : SAMPLE;
+    const [run] = goRecorder();
+    const verdicts = [];
+    for (const t of all ? allTemplates() : template) {
+      const pairs = bases.map((c) => ({ id: pairId(t, c), creature: c, template: t, selections: [] }));
+      const go = await run(pairs.map((p) => ({ id: p.id, ...load(DATA, p) })));
+      for (const p of pairs) verdicts.push(verdict(DATA, p, go.get(p.id)));
+    }
+    return verdicts;
+  }
+  const root = join(FIXTURES, 'data');
+  const pairs = readJSON(join(FIXTURES, 'index.json')).pairs.filter((p) => pair === undefined || p.id === pair);
+  if (pair !== undefined && !pairs.length) throw new Error(`no recorded pair ${pair}`);
+  return pairs.map((p) => {
+    const r = readJSON(join(FIXTURES, 'go', fileOf(p.id)));
+    return verdict(root, p, r.error ? r : { creature: applyOps(readJSON(join(root, p.creature)), r.ops) });
+  });
+}
+
+function parseArgs(argv) {
+  const args = { template: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--template') args.template.push(argv[++i]);
+    else if (a === '--pair') args.pair = argv[++i];
+    else if (a === '--creatures') args.creatures = argv[++i];
+    else if (a === '--live' || a === '--all' || a === '--golden') args[a.slice(2)] = true;
+    else throw new Error(`unknown argument ${a}`);
+  }
+  return args;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [command, ...rest] = process.argv.slice(2);
+  const args = parseArgs(rest);
+  if (command === 'record') await record(args);
+  else if (command === 'check') {
+    const verdicts = await check(args);
+    const counts = {};
+    for (const v of verdicts) {
+      counts[v.status] = (counts[v.status] ?? 0) + 1;
+      if (v.status !== 'match' && v.status !== 'known-only') {
+        const detail = v.ops ? (args.pair ? JSON.stringify(v.ops, null, 2) : `${v.ops.length} ops, first ${v.ops[0].op} ${v.ops[0].path}`) : (v.engine ?? v.go);
+        console.log(`${v.status.padEnd(12)} ${v.id}: ${detail}`);
+      }
+    }
+    console.log(Object.entries(counts).map(([s, n]) => `${s} ${n}`).join(', '));
+  } else {
+    console.error('usage: template-parity.mjs check|record [options]; see the header comment');
+    process.exit(2);
+  }
+}
+
