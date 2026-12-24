@@ -621,8 +621,8 @@ test('a combination weapon adds a Strike per mode, each with its own traits; a m
   assert.deepEqual(strikes(out).filter((s) => s[0] === 'axe musket'), [['axe musket', [10, 5, 0], '1d8+6 slashing'], ['axe musket', [10, 5, 0], '1d6 piercing']]);
   const [melee, ranged] = out.stat_block.offense.offensive_actions.filter((a) => a.attack.weapon === 'axe musket').map((a) => a.attack);
   assert.deepEqual([melee.attack_type, ranged.attack_type], ['melee', 'ranged']);
-  assert.deepEqual(melee.traits.map((t) => t.name), ['Uncommon', 'Combination', 'Critical Fusion', 'Forceful', 'Sweep']);
-  assert.deepEqual(ranged.traits.map((t) => t.value ? `${t.name} ${t.value}` : t.name), ['Uncommon', 'Combination', 'Concussive', 'Fatal d10', 'Range increment 50 feet']);
+  assert.deepEqual(melee.traits.map((t) => t.name), ['Combination', 'Critical Fusion', 'Forceful', 'Sweep']);
+  assert.deepEqual(ranged.traits.map((t) => t.value ? `${t.name} ${t.value}` : t.name), ['Combination', 'Concussive', 'Fatal d10', 'Range increment 50 feet']);
   assert.equal(out.stat_block.offense.offensive_actions.at(-1).attack.weapon, 'axe musket', 'the ranged Strike after the javelin');
   assert.equal(gearOf(out).filter((g) => g === 'axe musket').length, 1, 'one gear entry');
   assert.deepEqual(strikes(apply(tagItems(out, '01EQ'), step('unequip', { target: gearId(tagItems(out, '01EQ'), 'axe musket'), item: AXE_MUSKET }))).map((s) => s[0]), ['club', 'tongue', 'javelin'], 'unequip takes both');
@@ -673,7 +673,7 @@ test('replaces with a combination weapon swaps the mode of the replaced Strike\'
   twin.stat_block.traits.push({ name: 'Fatal', value: 'd12' }, { name: 'Sweep' });
   twin.stat_block.offense.weapon_modes[0].traits.push({ name: 'Sweeping Strike' });
   const melee = apply(warrior(), step('equip', { item: twin })).stat_block.offense.offensive_actions[2].attack;
-  assert.deepEqual(melee.traits.map((t) => t.name), ['Uncommon', 'Combination', 'Fatal', 'Sweep', 'Critical Fusion', 'Forceful', 'Sweeping Strike'], 'a trait both carry once; a longer name is its own trait');
+  assert.deepEqual(melee.traits.map((t) => t.name), ['Combination', 'Fatal', 'Sweep', 'Critical Fusion', 'Forceful', 'Sweeping Strike'], 'a trait both carry once; a longer name is its own trait');
 });
 
 // No gear weapons unless given, so every usable Strike is in the pool.
@@ -710,4 +710,14 @@ test('a ranged weapon with no range gets no Range trait', () => {
   const bow = JSON.parse(JSON.stringify(SHORTBOW));
   delete bow.stat_block.offense.weapon_modes[0].range;
   assert.deepEqual(apply(warrior(), step('equip', { item: bow })).stat_block.offense.offensive_actions.at(-1).attack.traits.map((t) => t.name), ['Deadly']);
+});
+
+test('an equipped weapon\'s rarity stays off its Strike, as on every printed Strike', () => {
+  const rare = weapon('Gun Sword', 2000, 'melee', '1d8', 'slashing', ['Uncommon', 'Combination', 'Versatile P']);
+  const sword = apply(warrior(), step('equip', { item: rare })).stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'gun sword').attack;
+  assert.deepEqual(sword.traits.map((t) => t.name), ['Combination', 'Versatile P']);
+  for (const r of ['Rare', 'unique']) {
+    const t = apply(warrior(), step('equip', { item: weapon('Odd', 2001, 'melee', '1d6', 'slashing', [r, 'Agile']) })).stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'odd').attack.traits;
+    assert.deepEqual(t.map((x) => x.name), ['Agile'], r);
+  }
 });

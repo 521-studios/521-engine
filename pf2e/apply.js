@@ -110,6 +110,7 @@ function addToNumber(doc, pointer, value, source) {
 
 const lower = (s) => String(s ?? '').toLowerCase();
 const DICE = /^(\d+)d(\d+)([+-]\d+)?$/;
+const RARITIES = ['uncommon', 'rare', 'unique'];
 const hasTrait = (traits, word) => (traits ?? []).some((t) => lower(t?.name).startsWith(word));
 const strDamage = (kind, traits, str) => {
   if (kind === 'melee' || hasTrait(traits, 'thrown')) return str;
@@ -252,7 +253,7 @@ const templateDamage = (d) => isObject(d) && !d.damage_type && /^[+\-−–]\d+$
 const weaponGear = (g) => !g.links?.length || g.links.some((l) => l?.['game-obj'] === 'Weapons');
 
 // A new Strike, based on the Strike it replaces, else the creature's best printed Strike of the same kind (a weapon's if it has one):
-// the die, damage type and traits are the item's, and its attack attribute, Strength damage and runes are re-based.
+// the die, damage type and traits are the item's (less its rarity), and its attack attribute, Strength damage and runes are re-based.
 function equipWeapon(out, item, replaces) {
   const sb = out.stat_block;
   const actions = ((sb.offense ??= {}).offensive_actions ??= []);
@@ -288,7 +289,8 @@ function equipWeapon(out, item, replaces) {
     const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
     const die = Number.isInteger(mode.damage?.[0]?.die_size) ? mode.damage[0].die_size : (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
     if (!die) return { reason: `${item.name} has no damage dice`, broken: true };
-    const traits = copy(item.stat_block.traits ?? []);
+    // A printed Strike never lists its weapon's rarity (none of the 9,140 in pfsrd2-data does).
+    const traits = copy(item.stat_block.traits ?? []).filter((t) => !RARITIES.includes(lower(t?.name)));
     for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!traits.some((x) => lower(x?.name) === lower(t?.name))) traits.push(copy(t));
     if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
     const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
@@ -689,8 +691,6 @@ function removeStep(doc, { target }) {
   return { doc: out, status: 'applied' };
 }
 
-// add: appends a hand-written item to the list at section, creating the list on an existing parent. The item and
-// anything nested in it get lab_ids with the step's id as origin, so every replay gives the same ids.
 // Where a new Strike goes, in book order (melee Strikes, then ranged): after the last Strike of its kind; a ranged
 // Strike with none before it goes after the last melee one; otherwise first.
 const STRIKE_ORDER = ['melee', 'ranged'];
@@ -703,6 +703,8 @@ function strikeSlot(actions, kind) {
   return 0;
 }
 
+// add: appends a hand-written item to the list at section, creating the list on an existing parent. The item and
+// anything nested in it get lab_ids with the step's id as origin, so every replay gives the same ids.
 function addStep(doc, { section, item }, id) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(item)) return fail('add needs an item, an object');
