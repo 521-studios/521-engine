@@ -541,6 +541,13 @@ test('size, rarity and alignment follow the traits, and removing a creature type
   assert.equal('alignment' in none.stat_block.creature_type, false, 'no alignment traits, no alignment');
   const living = apply(doc, step('remove', { target: `${TRAITS}/@base.undead.0` }));
   assert.deepEqual(ct(living).creature_types, []);
+  // creature_types matches by name in any case and keeps what isn't a name; a malformed trait is skipped.
+  const odd = typed();
+  odd.stat_block.creature_type.creature_types = ['UNDEAD', 7, 'Beast'];
+  odd.stat_block.creature_type.traits.unshift(null, { classes: ['size'], type: 'trait', lab_id: 'base.nameless.0' });
+  const cleared = apply(odd, step('remove', { target: `${TRAITS}/@base.undead.0` }));
+  assert.deepEqual(ct(cleared).creature_types, [7, 'Beast']);
+  assert.equal(ct(cleared).size, 'Medium', 'a size trait with no name is skipped');
   const sizeless = apply(doc, step('remove', { target: `${TRAITS}/@base.medium.0` }));
   assert.equal(ct(sizeless).size, 'Medium', 'no size trait left: size stays');
   assert.deepEqual(ct(apply(doc, bonus(STEALTH, 1))), ct(doc), 'a step off the traits leaves them');

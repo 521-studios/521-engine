@@ -661,8 +661,8 @@ function removeStep(doc, { target }) {
   }
   const [gone] = parent.splice(key, 1);
   const ct = out.stat_block?.creature_type;
-  if (/^\/stat_block\/creature_type\/traits\/\d+$/.test(pointer) && Array.isArray(ct?.creature_types) && typeof gone.name === 'string') {
-    ct.creature_types = ct.creature_types.filter((n) => typeof n !== 'string' || lower(n) !== lower(gone.name));
+  if (/^\/stat_block\/creature_type\/traits\/\d+$/.test(pointer) && Array.isArray(ct?.creature_types)) {
+    ct.creature_types = ct.creature_types.filter((n) => lower(n) !== lower(gone.name));
   }
   if (TRAITS.test(pointer)) syncCreatureType(out);
   return { doc: out, status: 'applied' };
