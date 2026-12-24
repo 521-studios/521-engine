@@ -339,7 +339,7 @@ function equipWeapon(out, item, replaces) {
     }
   }
   for (const b of built) {
-    if (b.strike && b !== swapping) actions.splice(actions.findLastIndex(({ attack: a }) => a?.attack_type === b.kind) + 1, 0, b.strike);
+    if (b.strike && b !== swapping) actions.splice(strikeSlot(actions, b.kind), 0, b.strike);
   }
   return { doc: out, status: 'applied' };
 }
@@ -691,6 +691,18 @@ function removeStep(doc, { target }) {
 
 // add: appends a hand-written item to the list at section, creating the list on an existing parent. The item and
 // anything nested in it get lab_ids with the step's id as origin, so every replay gives the same ids.
+// Where a new Strike goes, in book order (melee Strikes, then ranged): after the last Strike of its kind; a ranged
+// Strike with none before it goes after the last melee one; otherwise first.
+const STRIKE_ORDER = ['melee', 'ranged'];
+function strikeSlot(actions, kind) {
+  const upTo = STRIKE_ORDER.slice(0, STRIKE_ORDER.indexOf(kind) + 1);
+  for (const k of upTo.reverse()) {
+    const last = actions.findLastIndex((x) => x?.attack?.attack_type === k);
+    if (last >= 0) return last + 1;
+  }
+  return 0;
+}
+
 function addStep(doc, { section, item }, id) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(item)) return fail('add needs an item, an object');
@@ -703,7 +715,11 @@ function addStep(doc, { section, item }, id) {
   const list = parent[key];
   if (!Array.isArray(list)) return fail(`${section} is not a list`);
   if (list.some((x) => !isObject(x))) return fail(`${section} holds plain values, not items`);
-  list.push(tagItems([untagItems(item)], id)[0]);
+  const added = tagItems([untagItems(item)], id)[0];
+  // A Strike added to offensive_actions goes where the book puts it, as equip's do; anything else goes at the end.
+  const kind = item.offensive_action_type === 'attack' ? item.attack?.attack_type : undefined;
+  if (at.pointer === '/stat_block/offense/offensive_actions' && STRIKE_ORDER.includes(kind)) list.splice(strikeSlot(list, kind), 0, added);
+  else list.push(added);
   if (TRAITS.test(at.pointer)) syncCreatureType(out);
   return { doc: out, status: 'applied' };
 }
