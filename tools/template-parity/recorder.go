@@ -1,6 +1,7 @@
-// The Go side of the template parity harness (tools/template-parity.mjs record). The harness copies
-// pfsrd2-data-api's service/ at a pinned commit into ~/.cache and runs this file there as cmd/parity, so it
-// calls the same template.ApplyWithSelectionsResolver that POST /templates/apply calls, without S3 or a DB.
+// The Go side of the template parity harness (tools/template-parity.mjs, for record and check --live). The
+// harness copies pfsrd2-data-api's service/ at the checkout's HEAD into ~/.cache and builds this file there as
+// cmd/parity, so it calls the same template.ApplyWithSelectionsResolver that POST /templates/apply calls (the
+// handler does nothing else to the creature), without S3 or a DB.
 //
 // stdin: one JSON object per line, {id, creature, template, selections}. stdout: one per line, {id, creature}
 // or {id, error}. PFSRD2_DATA names the pfsrd2-data checkout; spell swaps resolve their spells from it.
