@@ -139,13 +139,13 @@ test('a family\'s rules are under monster_family', () => {
 
 test('what is not built yet throws, and so do bad values', () => {
   const cases = [
-    [T({ operation: 'remove_item', target: '$.offense' }), /remove_item is not supported yet/],
     [T({ operation: 'add_items', target: '$.offense' }), /add_items is not supported yet/],
     [T({ operation: 'select', target: '$.offense', selection: {} }), /selections are not supported yet/],
-    [T({ operation: 'add_item', target: '$.offense.offensive_actions', item: { name: 'Bite' } }), /named item, a name or a movement is not supported yet/],
-    [T({ operation: 'add_item', target: '$.offense.offensive_actions', name: 'Bite' }), /not supported yet/],
-    [T({ operation: 'add_item', target: '$.offense.speed', item: { movement_type: 'fly', value: 30 } }), /not supported yet/],
     [{ monster_template: { abilities: [{ name: 'Grab' }] } }, /ability-only templates are not supported yet/],
+    [T({ operation: 'set_tradition_skill', target: '$.offense.offensive_actions' }), /set_tradition_skill is not supported yet/],
+    [T({ operation: 'add_item', target: '$.languages' }), /add_item requires item or name/],
+    [T({ operation: 'remove_all_except', target: '$.offense.offensive_actions' }), /movement_type required/],
+    [T({ operation: 'add_strike', target: '$.offense.offensive_actions', item: {} }), /item.weapon is required/],
     [T({ operation: 'adjustment', target: '$.defense.ac.value', value: '2' }), /adjustment value is not numeric/],
     [T({ operation: 'adjustment', target: '$.defense.ac', value: 2 }), /cannot adjust a non-number/],
   ];
@@ -293,7 +293,9 @@ test('value_from: a path, a divisor rounded down to 5 feet, max/min, the level t
   assert.throws(() => set('$.creature_type.level | median'), /unknown value_from operator/);
   const low = { stat_block: { ...doc().stat_block, creature_type: { level: 40 } } };
   assert.equal(run(low, { operation: 'replace', target: '$.defense.ac.value', value_from: '$.creature_type.level | high_for_level' }).defense.ac.value, 45, 'past 24: the level 24 row');
-  assert.throws(() => run(doc(), { operation: 'add_item', target: '$.offense.speed.movement', value_from: '$.creature_type.level', item: {} }), /value_from into an item is not supported yet/);
+  const speed = { stat_block: { ...doc().stat_block, speed: { movement: [{ movement_type: 'walk', name: '25 feet', value: 25 }] } } };
+  assert.deepEqual(run(speed, { operation: 'add_item', target: '$.speed.movement', value_from: '$.speed.movement[*].value | max / 2', minimum: 15, item: { movement_type: 'swim' } }).speed.movement[1],
+    { movement_type: 'swim', name: 'swim 15 feet', value: 15 }, 'into an item: its value, and a speed named for it');
 });
 
 test('filters on a field: == != > < >= <=, numbers or strings, quoted with escapes', () => {
@@ -329,4 +331,62 @@ test('templateObject sets a Speed the template takes below the 5-foot penalty fl
   assert.equal(load(convertCreature(doc), templateObject(doc, slow(-10))).resolve('speed.walk'), 0);
   assert.equal(load(convertCreature(doc), templateObject(doc, slow(-10)), condition('encumbered')).resolve('speed.walk'), 0, 'a later penalty: the floor is now 0');
   assert.equal(load(convertCreature(doc), templateObject(doc, slow(-5)), condition('encumbered')).resolve('speed.walk'), 5, 'unset: still floored at 5');
+});
+
+// hgv6.4's list operations and the undead strip.
+test('add_item: a speed of a type already there only raises it; a name already there only raises its value', () => {
+  const doc = () => ({ stat_block: { speed: [{ movement_type: 'swim', name: 'swim 20 feet', value: 20 }], skills: [{ name: 'Athletics', value: 5 }], languages: ['Common'], abilities: [] } });
+  const add = (target, eff) => run(doc(), { operation: 'add_item', target, ...eff });
+  assert.deepEqual(add('$.speed', { item: { movement_type: 'Swim', value: 30 } }).speed, [{ movement_type: 'swim', name: 'swim 30 feet', value: 30 }]);
+  assert.deepEqual(add('$.speed', { item: { movement_type: 'swim', value: 10 } }).speed, doc().stat_block.speed, 'a slower one: nothing');
+  assert.equal(add('$.speed', { item: { movement_type: 'fly', value: 10, name: 'fly 10 feet' } }).speed.length, 2);
+  assert.deepEqual(add('$.skills', { item: { name: 'athletics', value: 7 } }).skills, [{ name: 'Athletics', value: 7 }]);
+  assert.deepEqual(add('$.skills', { item: { name: 'Athletics', value: 3 } }).skills, [{ name: 'Athletics', value: 5 }]);
+  assert.deepEqual(add('$.languages', { name: 'common' }).languages, ['Common'], 'a name already there: nothing');
+  assert.deepEqual(add('$.languages', { name: 'Necril' }).languages, ['Common', 'Necril'], 'a name joins a list of strings as one');
+  assert.deepEqual(add('$.skills', { name: 'Stealth' }).skills.at(-1), { name: 'Stealth' }, 'or a list of items as an item');
+  assert.deepEqual(add('$.abilities', { name: 'Grab' }).abilities, ['Grab'], 'an empty list takes a string');
+});
+
+test('remove_item, remove_all_except and add_modifier', () => {
+  const doc = () => ({ stat_block: { list: ['Grab', { name: 'Grab' }, { name: 'grab' }, 3, {}], speed: [{ movement_type: 'walk' }, { movement_type: 'Fly' }, 'x'] } });
+  assert.deepEqual(run(doc(), { operation: 'remove_item', target: '$.list', name: 'Grab' }).list, [{ name: 'grab' }, 3, {}], 'by exact name');
+  assert.deepEqual(run(doc(), { operation: 'remove_all_except', target: '$.speed', movement_type: 'fly' }).speed, [{ movement_type: 'Fly' }]);
+  assert.deepEqual(run(doc(), { operation: 'add_modifier', target: '$.mods', modifier: { name: 'x' } }).mods, undefined, 'a missing list: nothing to resolve');
+  assert.deepEqual(run(doc(), { operation: 'add_modifier', target: '$.list', modifier: { name: 'x' } }).list.at(-1), { name: 'x' });
+});
+
+test('add_strike: copies the weakest melee Strike, its first damage only, unless the weapon is already there', () => {
+  const strike = (weapon, formula, type = 'melee') => ({ attack: { attack_type: type, weapon, traits: [{ name: 'agile' }], damage: [{ formula, damage_type: 'slashing', persistent: true }, { formula: '1d6', damage_type: 'fire' }] } });
+  const doc = (...s) => ({ stat_block: { offense: { offensive_actions: s } } });
+  const add = (d, item) => run(d, { operation: 'add_strike', target: '$.offense.offensive_actions', item }).offense.offensive_actions;
+  const out = add(doc(strike('greataxe', '2d12+4'), strike('claw', '2d6+4'), strike('bow', '1d4', 'ranged')), { weapon: 'jaws', damage_type: 'piercing', traits: ['unarmed', { name: 'reach', value: '10 feet' }] });
+  assert.deepEqual(out.at(-1).attack, { attack_type: 'melee', weapon: 'jaws', traits: [{ name: 'unarmed', type: 'stat_block_section' }, { name: 'reach', value: '10 feet', type: 'stat_block_section' }],
+    damage: [{ damage_type: 'piercing', formula: '2d6+4', persistent: true, subtype: 'attack_damage', type: 'stat_block_section' }] });
+  assert.equal(add(doc(strike('snake fangs', '1d6')), { weapon: 'fangs' }).length, 1, 'fangs: already there as a word');
+  assert.equal(add(doc(strike('clan dagger', '1d6')), { weapon: 'fangs', skip_if_weapons: ['clan dagger'] }).length, 1);
+  assert.equal(add(doc(strike('fangsword', '1d6')), { weapon: 'fangs' }).length, 2, 'not part of a word');
+  assert.equal(add(doc(strike('bow', '1d6', 'ranged')), { weapon: 'fangs' }).length, 1, 'no melee Strike: nothing');
+});
+
+test('the undead strip: a living base loses its creature-type traits and living-body abilities, not what the template adds', () => {
+  const trait = (name, classes = []) => ({ name, classes });
+  const base = (traits, extra = {}) => ({ stat_block: {
+    creature_type: { traits, creature_types: traits.map((t) => t.name) },
+    defense: { automatic_abilities: [{ name: 'Stench', traits: [{ name: 'aura' }, { name: 'olfactory' }] }, { name: 'Ferocity' }] },
+    offense: { offensive_actions: [{ ability: { name: 'Swallow Whole' } }, { ability: { name: 'Putrid Plague', traits: ['disease'] } }] },
+    interaction_abilities: [{ name: 'Hold Breath' }, 'odd'],
+    ...extra } });
+  const undead = (name) => ({ operation: 'add_item', target: '$.creature_type.traits', item: { name } });
+  const human = base([trait('Humanoid', ['creature_type']), trait('Human')]);
+  const ghoul = run(human, undead('Undead'));
+  assert.deepEqual(ghoul.creature_type.traits.map((t) => t.name), ['Human', 'Undead'], 'ancestry stays');
+  assert.deepEqual(ghoul.creature_type.creature_types, ['Human']);
+  assert.deepEqual(ghoul.defense.automatic_abilities.map((a) => a.name), ['Ferocity']);
+  assert.deepEqual(ghoul.offense.offensive_actions.map((a) => a.ability.name), ['Swallow Whole'], 'only a skeleton loses Swallow Whole');
+  assert.deepEqual(ghoul.interaction_abilities, ['odd']);
+  const bones = run(human, undead('Undead'), { operation: 'add_item', target: '$.creature_type.traits', item: { name: 'Skeleton' } });
+  assert.deepEqual(bones.offense.offensive_actions, []);
+  const already = base([trait('Undead', ['creature_type']), trait('Humanoid', ['creature_type'])]);
+  assert.deepEqual(run(already, { operation: 'no_op', target: '$.x' }).creature_type.traits.length, 2, 'an undead base: no strip');
 });

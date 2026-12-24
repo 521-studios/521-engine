@@ -4,7 +4,9 @@
 // the same name, quirks included, so the output matches what the Lab and Encounter Builder read today.
 //
 // Operations so far: adjustment and add_item (hgv6.2, Elite and Weak); replace, raise_to, size_increment,
-// replace_highest_with, replace_one_die, set_reach, value_from and no_op (hgv6.3). Any other operation throws.
+// replace_highest_with, replace_one_die, set_reach, value_from and no_op (hgv6.3); add_item in full, add_modifier,
+// remove_item, remove_all_except, add_strike, value_from into an item, and the undead strip (hgv6.4). add_items,
+// select and set_tradition_skill still throw.
 // templateObject() gives the same numeric changes as a game object, so explain() names the template on each.
 // Effects are data only: targets are JSONPath-like strings, conditionals a small comparison language, and
 // nothing in a template is evaluated as code.
@@ -271,15 +273,114 @@ function applyAdjustment(statBlock, rv, eff) {
   }
 }
 
-// Appends a copy of the item to the list (made if missing). Go keeps an item already there by name, raises one
-// with a value, and raises a movement by type; Elite and Weak add only unnamed damage entries and notes, so a
-// named item, a bare name and a movement wait for the templates that use them (hgv6.4).
+const lowerOf = (v) => (typeof v === 'string' ? v.toLowerCase() : undefined);
+const nameIn = (arr, name) => arr.some((e) => lowerOf(typeof e === 'string' ? e : isObject(e) ? e.name : undefined) === name.toLowerCase());
+// A speed's name around its value: 'swim 15 feet', or bare '25 feet' for walk.
+function setMovementName(item, value) {
+  if (typeof item.movement_type !== 'string' || !isNumber(value)) return;
+  const feet = `${Math.trunc(value)} feet`;
+  item.name = item.movement_type === 'walk' ? feet : `${item.movement_type} ${feet}`;
+}
+
+// add_item: appends a copy of the item (or a string, or eff.name) to the list, made if missing. A movement of a
+// type already there raises it if faster, else nothing; a name already there (any case) raises a lower value, else
+// nothing.
 function applyAddItem(rv, eff) {
   const arr = Array.isArray(get(rv)) ? get(rv) : [];
-  if (isObject(eff.item) && eff.item.name === undefined && eff.item.movement_type === undefined) arr.push(clone(eff.item));
+  const item = isObject(eff.item) ? eff.item : undefined;
+  const addName = (typeof item?.name === 'string' && item.name) || eff.name || '';
+  if (typeof item?.movement_type === 'string' && item.movement_type !== '') {
+    const same = arr.find((e) => isObject(e) && lowerOf(e.movement_type ?? '') === item.movement_type.toLowerCase());
+    if (same) {
+      if (isNumber(item.value) && (!isNumber(same.value) || item.value > same.value)) {
+        same.value = item.value;
+        if (typeof item.name === 'string') same.name = item.name;
+        else setMovementName(same, item.value);
+      }
+      return;
+    }
+  }
+  if (addName !== '' && nameIn(arr, addName)) {
+    if (!isNumber(item?.value)) return;
+    const same = arr.find((e) => isObject(e) && lowerOf(e.name) === addName.toLowerCase());
+    if (same && isNumber(same.value) && item.value > same.value) same.value = item.value;
+    return;
+  }
+  if (item) arr.push(clone(item));
   else if (typeof eff.item === 'string' && eff.item !== '') arr.push(eff.item);
-  else throw new Error('add_item of a named item, a name or a movement is not supported yet');
+  else if (eff.name) arr.push(arr.length > 0 && typeof arr[0] !== 'string' ? { name: eff.name } : eff.name);
+  else throw new Error('add_item requires item or name');
   set(rv, arr);
+}
+
+// add_modifier: appends a copy of the modifier (no template uses it today).
+function applyAddModifier(rv, eff) {
+  set(rv, [...(Array.isArray(get(rv)) ? get(rv) : []), { ...(isObject(eff.modifier) ? eff.modifier : {}) }]);
+}
+
+// remove_item: drops the strings and items named exactly eff.name.
+function applyRemoveItem(rv, eff) {
+  const arr = get(rv);
+  if (!Array.isArray(arr)) return;
+  const name = eff.name ?? '';
+  set(rv, arr.filter((e) => (typeof e === 'string' ? e !== name : !isObject(e) || typeof e.name !== 'string' || e.name !== name)));
+}
+
+// remove_all_except: keeps only the movements of eff.movement_type (Ghost keeps fly).
+function applyRemoveAllExcept(rv, eff) {
+  const arr = get(rv);
+  if (!Array.isArray(arr)) return;
+  if (!eff.movement_type) throw new Error('remove_all_except: movement_type required');
+  set(rv, arr.filter((e) => isObject(e) && lowerOf(e.movement_type) === eff.movement_type.toLowerCase()));
+}
+
+// add_strike: a natural Strike copied from the melee Strike with the lowest average first damage, with the item's
+// weapon, traits and damage type and only that first damage; skipped if a Strike's weapon already holds the weapon
+// or one of skip_if_weapons as whole words, or there is no melee Strike.
+function averageDamage(formula) {
+  const g = typeof formula === 'string' ? formula.match(DICE) : null;
+  if (g) return (Number(g[1]) * (Number(g[2]) + 1)) / 2 + Number(g[3] ?? 0);
+  return /^[+-]?\d+$/.test(formula ?? '') ? Number(formula) : -1;
+}
+const words = (s) => String(s).toLowerCase().split(/\s+/).filter(Boolean);
+function weaponContains(wp, want) {
+  const [a, b] = [words(wp), words(want)];
+  if (b.length === 0 || a.length < b.length) return false;
+  for (let i = 0; i + b.length <= a.length; i++) if (b.every((w, j) => a[i + j] === w)) return true;
+  return false;
+}
+function applyAddStrike(rv, eff) {
+  const cfg = isObject(eff.item) ? eff.item : undefined;
+  if (!cfg) throw new Error('add_strike requires an item config');
+  const weapon = typeof cfg.weapon === 'string' ? cfg.weapon : '';
+  if (weapon === '') throw new Error('add_strike: item.weapon is required');
+  const actions = get(rv);
+  if (!Array.isArray(actions)) return;
+  const skip = [weapon, ...(Array.isArray(cfg.skip_if_weapons) ? cfg.skip_if_weapons.filter((w) => typeof w === 'string') : [])];
+  const weaponOf = (w) => (isObject(w) && isObject(w.attack) && typeof w.attack.weapon === 'string' ? w.attack.weapon : '');
+  if (actions.some((w) => isObject(w) && isObject(w.attack) && skip.some((x) => weaponContains(weaponOf(w), x)))) return;
+  let source;
+  let best = 0;
+  for (const w of actions) {
+    const atk = isObject(w) ? w.attack : undefined;
+    if (!isObject(atk) || atk.attack_type !== 'melee' || !Array.isArray(atk.damage) || atk.damage.length === 0) continue;
+    const avg = averageDamage(isObject(atk.damage[0]) && typeof atk.damage[0].formula === 'string' ? atk.damage[0].formula : '');
+    if (avg < 0) continue;
+    if (source === undefined || avg < best) [source, best] = [w, avg];
+  }
+  if (!source) return;
+  const wrapper = clone(source);
+  const first = source.attack.damage[0];
+  const entry = { damage_type: first.damage_type, formula: first.formula, subtype: 'attack_damage', type: 'stat_block_section' };
+  if (first.persistent === true) entry.persistent = true;
+  if (typeof cfg.damage_type === 'string' && cfg.damage_type !== '') entry.damage_type = cfg.damage_type;
+  Object.assign(wrapper.attack, {
+    weapon,
+    traits: (Array.isArray(cfg.traits) ? cfg.traits : []).flatMap((t) => (typeof t === 'string' ? [{ name: t, type: 'stat_block_section' }]
+      : isObject(t) ? [{ ...clone(t), type: 'stat_block_section' }] : [])),
+    damage: [entry],
+  });
+  set(rv, [...actions, wrapper]);
 }
 
 // replace: sets the value; a number is also changed in its ancestors' text.
@@ -390,6 +491,10 @@ function applySetReach(rv, eff) {
 const OPERATIONS = {
   adjustment: applyAdjustment,
   add_item: (statBlock, rv, eff) => applyAddItem(rv, eff),
+  add_modifier: (statBlock, rv, eff) => applyAddModifier(rv, eff),
+  remove_item: (statBlock, rv, eff) => applyRemoveItem(rv, eff),
+  remove_all_except: (statBlock, rv, eff) => applyRemoveAllExcept(rv, eff),
+  add_strike: (statBlock, rv, eff) => applyAddStrike(rv, eff),
   replace: applyReplace,
   raise_to: applyRaiseTo,
   size_increment: applySizeIncrement,
@@ -465,7 +570,6 @@ function evaluateValueFrom(statBlock, expr, minimum) {
 // is missing (with no minimum to fall back on) or the wrong shape.
 function withComputedValue(statBlock, eff) {
   if (!eff.value_from) return eff;
-  if (eff.item !== undefined) throw new Error('value_from into an item is not supported yet');
   let computed;
   try {
     computed = evaluateValueFrom(statBlock, eff.value_from, eff.minimum);
@@ -474,7 +578,10 @@ function withComputedValue(statBlock, eff) {
     else if (e instanceof ValueFromMissing || e instanceof ValueFromShape) return undefined;
     else throw new Error(`value_from ${eff.value_from}: ${e.message}`);
   }
-  return { ...eff, value: computed };
+  if (!isObject(eff.item)) return { ...eff, value: computed };
+  const item = { ...eff.item, value: computed };
+  setMovementName(item, computed);
+  return { ...eff, item };
 }
 function applyOperation(statBlock, rv, eff) {
   const op = OPERATIONS[eff.operation];
@@ -549,6 +656,54 @@ function applyChange(statBlock, change) {
   }
 }
 
+// ---- the undead strip (Go's undead_strip.go) ----
+
+// When a template makes a living creature undead, the base creature's creature-type traits (humanoid, animal; not
+// undead, and ancestry traits stay) go, as do its abilities that need a living body: a disease, an olfactory aura,
+// Deep Breath and Hold Breath, and on a skeleton Swallow Whole. Abilities the template granted are kept by name
+// only in that a base ability of the same name goes too, as in Go.
+const traitNameOf = (t) => (typeof t === 'string' ? t : isObject(t) && typeof t.name === 'string' ? t.name : '');
+const hasTrait = (traits, name) => (Array.isArray(traits) ? traits : []).some((t) => traitNameOf(t).toLowerCase() === name);
+const creatureTraits = (sb) => (isObject(sb.creature_type) && Array.isArray(sb.creature_type.traits) ? sb.creature_type.traits : []);
+const abilityCore = (a) => (isObject(a) ? (isObject(a.ability) ? a.ability : a) : undefined);
+const abilityNameOf = (a) => (typeof a === 'string' ? a : isObject(a) && typeof a.name === 'string' ? a.name : '');
+const BREATH = new Set(['deep breath', 'hold breath']);
+function livingBiology(a, skeleton) {
+  const m = abilityCore(a);
+  if (!m) return false;
+  const name = abilityNameOf(m).trim().toLowerCase();
+  return hasTrait(m.traits, 'disease') || (hasTrait(m.traits, 'aura') && hasTrait(m.traits, 'olfactory'))
+    || BREATH.has(name) || (skeleton && name === 'swallow whole');
+}
+// Calls fn on every ability list, writing back its result.
+function eachAbilityList(sb, fn) {
+  const rewrite = (parent, key) => { if (isObject(parent) && Array.isArray(parent[key])) parent[key] = fn(parent[key]); };
+  rewrite(sb.senses, 'special_senses');
+  rewrite(sb.defense, 'automatic_abilities');
+  rewrite(sb.defense, 'reactive_abilities');
+  rewrite(sb, 'interaction_abilities');
+  rewrite(sb.offense, 'offensive_actions');
+  for (const hp of (isObject(sb.defense) && Array.isArray(sb.defense.hitpoints) ? sb.defense.hitpoints : [])) rewrite(hp, 'automatic_abilities');
+}
+function stripUndead(base, result) {
+  if (hasTrait(creatureTraits(base), 'undead') || !hasTrait(creatureTraits(result), 'undead')) return;
+  const types = new Set(creatureTraits(base).filter((t) => isObject(t) && Array.isArray(t.classes) && t.classes.includes('creature_type'))
+    .map((t) => traitNameOf(t).toLowerCase()));
+  types.delete('undead');
+  for (const key of ['traits', 'creature_types']) {
+    if (isObject(result.creature_type) && Array.isArray(result.creature_type[key])) {
+      result.creature_type[key] = result.creature_type[key].filter((t) => !types.has(traitNameOf(t).toLowerCase()));
+    }
+  }
+  const skeleton = hasTrait(creatureTraits(result), 'skeleton');
+  const gone = new Set();
+  eachAbilityList(base, (arr) => {
+    for (const a of arr) if (livingBiology(a, skeleton)) gone.add(abilityNameOf(abilityCore(a)).toLowerCase());
+    return arr;
+  });
+  if (gone.size > 0) eachAbilityList(result, (arr) => arr.filter((a) => !gone.has(isObject(a) ? abilityNameOf(abilityCore(a)).toLowerCase() : '')));
+}
+
 // From schema 1.4, a special sense is an ability with ability_type special_sense.
 function normalizeSenseShapes(creature) {
   const [major, minor] = String(creature.schema_version ?? '').split('.').map(Number);
@@ -576,6 +731,7 @@ export function applyTemplate(creature, template, selections = []) {
     throw new Error('template selections are not supported yet');
   }
   for (const change of changes) applyChange(statBlock, change);
+  stripUndead(creature.stat_block, statBlock);
   normalizeSenseShapes(working);
   return working;
 }
