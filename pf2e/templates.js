@@ -595,19 +595,26 @@ export function templateObject(creature, template, selections = []) {
   const targets = Object.entries(base.nodes)
     .filter(([, n]) => n.pointer !== undefined && isNumber(valueAt(creature, n.pointer)) && isNumber(valueAt(after, n.pointer)))
     .map(([node, n]) => [node, valueAt(after, n.pointer)]);
+  // A template writes the printed number, as a Lab edit does, so a floor for penalties (a Speed's 5 feet) doesn't
+  // hold it up: a number it takes below its floor is set, not added to.
+  const sets = targets.filter(([node, want]) => {
+    const min = base.nodes[node].data?.min;
+    return min !== undefined && want < Math.min(min, valueAt(creature, base.nodes[node].pointer));
+  });
+  const setEffects = sets.map(([target, value]) => ({ target, op: 'set', value }));
   // Each pass adds what is still missing on every node; a node fixed only through another nets to nothing.
   const share = new Map();
   for (let pass = 0; ; pass++) {
     const dag = new DAG();
     dag.load(PF2E_STACKING);
     dag.load(base, REGISTRY);
-    dag.load({ ...obj, effects: [...share].map(([target, value]) => ({ target, value })) }, REGISTRY);
+    dag.load({ ...obj, effects: [...setEffects, ...[...share].map(([target, value]) => ({ target, value }))] }, REGISTRY);
     const missing = targets.map(([node, want]) => [node, want - dag.resolve(node)]).filter(([, gap]) => gap !== 0);
     if (missing.length === 0) break;
     if (pass === 10) throw new Error(`templateObject: ${missing.map(([n]) => n).join(', ')} won't settle`);
     for (const [node, gap] of missing) share.set(node, (share.get(node) ?? 0) + gap);
   }
-  obj.effects = [...share].filter(([, value]) => value !== 0).map(([target, value]) => ({ target, value }));
+  obj.effects = [...setEffects, ...[...share].filter(([, value]) => value !== 0).map(([target, value]) => ({ target, value }))];
   // Where the template changed the document beyond those numbers (a damage entry it added, a DC in text).
   const modeled = new Set(targets.map(([node]) => base.nodes[node].pointer));
   obj.elsewhere = [...new Set(diff(creature, after).map((op) => op.path).filter((p) => !modeled.has(p)))];

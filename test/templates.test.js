@@ -301,3 +301,15 @@ test('filters on a field: == != > < >= <=, numbers or strings, quoted with escap
   assert.deepEqual(bumped('@.value'), [9, 14, undefined], 'no operator');
   assert.deepEqual(bumped('@ == 3'), [9, 14, undefined], 'a plain value filter on maps');
 });
+
+test('templateObject sets a Speed the template takes below the 5-foot penalty floor, so explain resolves to it', () => {
+  const doc = goblin();
+  doc.stat_block.offense.speed.movement = [{ movement_type: 'walk', name: '10 feet', value: 10 }, { movement_type: 'swim', name: 'swim 40 feet', value: 40 }];
+  const slow = (value) => T({ operation: 'adjustment', target: "$.offense.speed.movement[?(@.movement_type=='walk')].value", value });
+  const speedEffects = (t) => templateObject(doc, t).effects.filter((e) => e.target.startsWith('speed.'));
+  assert.deepEqual(speedEffects(slow(-10)), [{ target: 'speed.walk', op: 'set', value: 0 }], 'as Go: 10 - 10 is 0, below the floor');
+  assert.deepEqual(speedEffects(slow(-5)), [{ target: 'speed.walk', value: -5 }], 'at the floor: an ordinary modifier');
+  assert.equal(load(convertCreature(doc), templateObject(doc, slow(-10))).resolve('speed.walk'), 0);
+  assert.equal(load(convertCreature(doc), templateObject(doc, slow(-10)), condition('encumbered')).resolve('speed.walk'), 0, 'a later penalty: the floor is now 0');
+  assert.equal(load(convertCreature(doc), templateObject(doc, slow(-5)), condition('encumbered')).resolve('speed.walk'), 5, 'unset: still floored at 5');
+});
