@@ -25,6 +25,10 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 
+// Where applyTemplate's checks go: its warn option, set for the length of one call (the engine is synchronous).
+let warn = () => {};
+const CREATES = new Set(['add_item', 'add_items', 'set_tradition_skill']);
+
 // The template's rules: monster_family for a family, else monster_template.
 const rulesOf = (t) => t.monster_family ?? t.monster_template ?? {};
 
@@ -66,6 +70,13 @@ function resolveSegments(current, segments, index) {
       if (isFilter(seg) && !matchesFilter(elem, seg)) return [];
       return rest.length === 0 ? [{ parent: current, key: i, index: i }] : resolveSegments(elem, rest, i);
     });
+  }
+  // [N]: element N (Go resolves it to nothing; brnt).
+  const n = /^\[(\d+)\]$/.exec(seg);
+  if (n) {
+    const i = Number(n[1]);
+    if (!Array.isArray(current) || i >= current.length) return [];
+    return rest.length === 0 ? [{ parent: current, key: i, index }] : resolveSegments(current[i], rest, index);
   }
   if (!isObject(current) || !Object.hasOwn(current, seg)) return [];
   return rest.length === 0 ? [{ parent: current, key: seg, index }] : resolveSegments(current[seg], rest, index);
@@ -630,6 +641,7 @@ function applySingleEffect(statBlock, effect) {
   if (eff === undefined) return;
   let resolved = resolvePath(statBlock, eff.target);
   if (resolved.length === 0 && (eff.operation === 'add_item' || eff.operation === 'set_tradition_skill')) resolved = resolveOrCreate(statBlock, eff.target);
+  if (resolved.length === 0 && !CREATES.has(eff.operation)) warn(`${eff.operation}: ${eff.target} resolves to nothing on this creature`);
   for (const rv of resolved) applyOperation(statBlock, rv, eff);
 }
 
@@ -641,6 +653,7 @@ function applyWildcardEffects(statBlock, effects) {
     const conditional = effects.some((e) => e.conditional && e.conditional !== 'default');
     resolved = conditional ? resolveOrCreateConditional(statBlock, target, effects) : resolveOrCreate(statBlock, target);
   }
+  if (resolved.length === 0 && !CREATES.has(operation)) warn(`${operation}: ${target} resolves to nothing on this creature`);
   const accumulating = ACCUMULATING.has(operation);
   for (const rv of resolved) {
     for (const eff of effects) {
@@ -982,15 +995,69 @@ function applySelections(statBlock, rules, chosen, pool, sections, resolveSpell)
   }
 }
 
+// Checks every add_items, select options' included (one effect or a bundle), before anything applies: a named
+// ability sent to a list other than its category's (mutant cryptids' Marrowlance); and pool abilities none names,
+// counting the options, which Go's warning misses (brnt). An unfiltered source takes them all; one into
+// special_senses, all senses.
+function warnUnconsumed(changes, pool) {
+  const names = new Set();
+  let all = false;
+  let senses = false;
+  const note = (eff) => {
+    if (!isObject(eff) || eff.operation !== 'add_items') return;
+    if (eff.item !== undefined && eff.item !== null) names.add(abilityNameOf(eff.item).toLowerCase());
+    else if (typeof eff.source === 'string' && eff.source !== '') {
+      const m = eff.source.match(SOURCE_NAME);
+      if (m) {
+        const name = unescapeFilter(m[1]).toLowerCase();
+        names.add(name);
+        for (const a of pool.filter((x) => isObject(x) && abilityNameOf(x).toLowerCase() === name && Object.hasOwn(CATEGORY_TARGETS, x.ability_category))) {
+          const home = CATEGORY_TARGETS[a.ability_category];
+          if (home !== eff.target) warn(`add_items: ${abilityNameOf(a)} is ${a.ability_category} but goes to ${eff.target}, not ${home}`);
+        }
+      }
+      else if (eff.source.includes('[?(')) return;
+      else if (isSenseTarget(eff.target ?? '')) senses = true;
+      else all = true;
+    }
+  };
+  for (const c of changes) {
+    for (const eff of c.effects ?? []) {
+      note(eff);
+      if (eff.operation === 'select' && isObject(eff.selection)) {
+        for (const opt of Array.isArray(eff.selection.options) ? eff.selection.options : []) {
+          (isObject(opt) && Array.isArray(opt.effects) ? opt.effects : [opt]).forEach(note);
+        }
+      }
+    }
+  }
+  for (const a of all ? [] : pool) {
+    const name = abilityNameOf(a);
+    if (name !== '' && !names.has(name.toLowerCase()) && !(senses && isSenseAbility(a))) warn(`template ability ${name} is not added by any add_items`);
+  }
+}
+
 // The creature with the template applied, as a new document. selections answer the template's choices
-// ({ id, option_indices, effects, spell_swaps, skill }); resolveSpell finds a swapped-in spell by game id.
-export function applyTemplate(creature, template, selections = [], { resolveSpell } = {}) {
+// ({ id, option_indices, effects, spell_swaps, skill }); resolveSpell finds a swapped-in spell by game id. warn
+// (message) hears what Go leaves silent: an effect whose target is not on the creature, a pool ability nothing
+// adds, a named ability sent somewhere other than its category's list.
+export function applyTemplate(creature, template, selections = [], { resolveSpell, warn: onWarn } = {}) {
+  const saved = warn;
+  warn = onWarn ?? (() => {});
+  try {
+    return applyTemplateNow(creature, template, selections, resolveSpell);
+  } finally {
+    warn = saved;
+  }
+}
+function applyTemplateNow(creature, template, selections, resolveSpell) {
   const working = clone(creature);
   const statBlock = working.stat_block;
   if (!isObject(statBlock)) throw new Error('creature has no stat_block');
   const rules = rulesOf(template);
   const pool = abilityPool(rules);
   const changes = (rules.changes ?? []).length === 0 && pool.length > 0 ? [synthesizeAbilitiesChange(rules.abilities ?? [])] : rules.changes ?? [];
+  if ((rules.changes ?? []).length > 0) warnUnconsumed(rules.changes, pool);
   for (const change of changes) applyChange(statBlock, change, pool, template.sections);
   applySelections(statBlock, rules, selections ?? [], pool, template.sections, resolveSpell);
   stripUndead(creature.stat_block, statBlock);

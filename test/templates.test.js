@@ -451,3 +451,20 @@ test('selections: options by index, a default, max, a bundle, a bare named optio
   }
   assert.throws(() => applyTemplate(doc(), swap, [{ id: 'c0/e0', spell_swaps: [{ from: 'fear', replacement_game_id: 'g-dread' }] }]), /no spell resolver/);
 });
+
+test('brnt: [N] picks one element, and warn hears what Go leaves silent', () => {
+  const doc = () => ({ stat_block: { defense: {}, offense: { offensive_actions: [{ attack: { damage: [{ formula: '1d6' }, { formula: '1d4' }] } }] } } });
+  const dmg = run(doc(), { operation: 'replace', target: '$.offense.offensive_actions[0].attack.damage[1].formula', value: '2d4' }).offense.offensive_actions[0].attack.damage;
+  assert.deepEqual(dmg.map((d) => d.formula), ['1d6', '2d4']);
+  assert.deepEqual(run(doc(), { operation: 'replace', target: '$.offense.offensive_actions[3].attack', value: 1 }), doc().stat_block, 'past the end: nothing');
+  const warnings = (tpl) => { const out = []; applyTemplate(doc(), tpl, [], { warn: (m) => out.push(m) }); return out; };
+  assert.deepEqual(warnings(T({ operation: 'adjustment', target: '$.defense.ac.value', value: 1 }, { operation: 'add_item', target: '$.defense.notes', item: 'x' })),
+    ['adjustment: $.defense.ac.value resolves to nothing on this creature'], 'an add makes its list, so only the adjustment');
+  const pool = [{ name: 'Marrowlance', ability_category: 'offensive' }, { name: 'Spare' }, { name: 'Picked' }];
+  const tpl = { name: 'P', monster_template: { changes: [{ abilities: pool, effects: [{ operation: 'select', target: '$.x', selection: { options: [
+    { operation: 'add_items', target: '$.defense.automatic_abilities', source: "$.changes[*].abilities[?(@.name=='Marrowlance')]" },
+    { effects: [{ operation: 'add_items', target: '$.defense.automatic_abilities', source: "$.changes[*].abilities[?(@.name=='Picked')]" }] }] } }] }] } };
+  assert.deepEqual(warnings(tpl), ['add_items: Marrowlance is offensive but goes to $.defense.automatic_abilities, not $.offense.offensive_actions',
+    'template ability Spare is not added by any add_items'], 'options count as adding, single or bundled; unchosen ones are still checked');
+  assert.doesNotThrow(() => applyTemplate(doc(), tpl), 'no warn option: silent');
+});
