@@ -137,10 +137,8 @@ test('a family\'s rules are under monster_family', () => {
   assert.equal(applyTemplate(tiny(), family).stat_block.defense.ac.value, 18);
 });
 
-test('what is not built yet throws, and so do bad values', () => {
+test('bad values throw', () => {
   const cases = [
-    [T({ operation: 'select', target: '$.offense', selection: {} }), /selections are not supported yet/],
-    [T({ operation: 'set_tradition_skill', target: '$.offense.offensive_actions' }), /set_tradition_skill is not supported yet/],
     [T({ operation: 'add_item', target: '$.languages' }), /add_item requires item or name/],
     [T({ operation: 'add_items', target: '$.defense.automatic_abilities' }), /neither item nor source/],
     [T({ operation: 'add_items', target: '$.defense.automatic_abilities', source: "$.abilities[?(@.name=='Nope')]" }), /add_items \(\$.abilities.*no template ability matches filter "Nope"/],
@@ -151,7 +149,7 @@ test('what is not built yet throws, and so do bad values', () => {
     [T({ operation: 'adjustment', target: '$.defense.ac', value: 2 }), /cannot adjust a non-number/],
   ];
   for (const [template, error] of cases) assert.throws(() => applyTemplate(tiny(), template), error, String(error));
-  assert.throws(() => applyTemplate(tiny(), T(), [{ id: 'c0/e0' }]), /selections are not supported yet/);
+  assert.throws(() => applyTemplate(tiny(), T(), [{ id: 'c0/e0' }]), /bad selection: selection "c0\/e0" does not exist/);
   assert.throws(() => applyTemplate({ name: 'x' }, ELITE), /no stat_block/);
 });
 
@@ -416,4 +414,40 @@ test('add_items: by name, the whole pool (senses to special_senses), a section, 
   assert.notEqual(only.defense.hitpoints[0].automatic_abilities[0], only.defense.hitpoints[1].automatic_abilities[0], 'each place its own copy');
   assert.deepEqual(only.senses.special_senses.map((a) => a.name), ['Scent']);
   assert.deepEqual(only.defense.automatic_abilities.map((a) => a.name), ['Odd'], 'an unknown category: automatic');
+});
+
+test('set_tradition_skill: each spell tradition\'s skill takes the value, added if missing', () => {
+  const caster = (...traditions) => ({ stat_block: { offense: { offensive_actions: traditions.map((t) => ({ spells: { spell_tradition: t } })) }, statistics: { skills: [{ name: 'arcana', value: 3 }] } } });
+  const set = (doc, target = '$.statistics.skills') => run(doc, { operation: 'set_tradition_skill', target, value: 20 }).statistics;
+  assert.deepEqual(set(caster('Arcane', 'primal', 'elemental')).skills, [{ name: 'arcana', value: 20 }, { name: 'Nature', value: 20, subtype: 'skill', type: 'stat_block_section' }]);
+  assert.deepEqual(set(caster(), '$.statistics.more'), caster().stat_block.statistics, 'no tradition: the list made for it goes');
+});
+
+test('selections: options by index, a default, max, a bundle, a bare named option, choose_skill, and spell swaps', () => {
+  const sel = (selection, target = '$.defense.automatic_abilities') => ({ operation: 'select', target, selection });
+  const tpl = (...effects) => ({ name: 'S', monster_template: { changes: [{ change_category: 'c', effects, abilities: [{ name: 'Official Bully', text: 'Gains the chosen skill.' }] }] } });
+  const doc = () => ({ stat_block: { defense: { automatic_abilities: [] }, offense: { offensive_actions: [{ spells: { spell_list: [{ level: 1, spells: [{ name: 'fear', count: 2 }] }, { level: 1, cantrips: true, spells: [{ name: 'daze' }] }] } }] } } });
+  const auto = (t, s, x) => applyTemplate(doc(), t, s, x).stat_block.defense.automatic_abilities.map((a) => a.name);
+  const opts = { options: [{ name: 'Grab' }, { effects: [{ operation: 'add_item', target: '$.defense.automatic_abilities', item: { name: 'Push' } }, { operation: 'add_item', target: '$.defense.automatic_abilities', item: { name: 'Trip' } }] }, { name: 'Knockdown', default: true }], max: 2 };
+  assert.deepEqual(auto(tpl(sel(opts)), []), ['Knockdown'], 'unanswered: the default');
+  assert.deepEqual(auto(tpl(sel(opts)), [{ id: 'c0/e0', option_indices: [1, 0] }]), ['Push', 'Trip', 'Grab']);
+  for (const [s, re] of [[[{ id: 'c0/e0', option_indices: [0, 1, 2] }], /at most 2/], [[{ id: 'c0/e0', option_indices: [0, 0] }], /chosen twice/],
+    [[{ id: 'c0/e0', option_indices: [3] }], /out of range/], [[{ id: 'c0/e0' }, { id: 'c0/e0' }], /answered twice/], [[{ id: 'c0/e0', skill: 'Lore' }], /does not take a skill/]]) {
+    assert.throws(() => applyTemplate(doc(), tpl(sel(opts)), s), re);
+  }
+  const bully = tpl(sel({ action: 'choose_skill', options: [{ operation: 'add_items', target: '$.defense.automatic_abilities', source: "$.abilities[?(@.name=='Official Bully')]" }] }));
+  const [got] = applyTemplate(doc(), bully, [{ id: 'c0/e0', skill: " O'Brien Lore " }]).stat_block.defense.automatic_abilities;
+  assert.deepEqual(got, { name: "Official Bully (O'Brien Lore)", text: "Gains O'Brien Lore." });
+  assert.throws(() => applyTemplate(doc(), bully, [{ id: 'c0/e0', skill: 'Lore; drop' }]), /invalid skill name/);
+  const swap = tpl(sel({ action: 'replace', constraint: 'mental', options: [] }, '$.offense.offensive_actions[*].spells.spell_list[*].spells'));
+  const spells = { 'g-dread': { name: 'Dread', aonid: 7, spell: { rank: 1, traits: [{ name: 'Mental' }] } }, 'g-ray': { name: 'Ray', spell: { rank: 1, traits: [{ name: 'fire' }] } } };
+  const resolveSpell = (id) => spells[id];
+  const out = applyTemplate(doc(), swap, [{ id: 'c0/e0', spell_swaps: [{ from: 'Fear', replacement_game_id: 'g-dread' }] }], { resolveSpell });
+  assert.deepEqual(out.stat_block.offense.offensive_actions[0].spells.spell_list[0].spells[0],
+    { name: 'dread', subtype: 'spell', type: 'stat_block_section', links: [{ name: 'dread', alt: 'dread', aonid: 7, 'game-obj': 'Spells', type: 'link' }], count: 2 });
+  for (const [sw, re] of [[{ from: 'fear', replacement_game_id: 'g-ray' }, /lacks the mental trait/], [{ from: 'daze', replacement_game_id: 'g-dread' }, /not a cantrip/],
+    [{ from: 'nope', replacement_game_id: 'g-dread' }, /no spell "nope"/], [{ from: 'fear', replacement_game_id: 'g-none' }, /not found/]]) {
+    assert.throws(() => applyTemplate(doc(), swap, [{ id: 'c0/e0', spell_swaps: [sw] }], { resolveSpell }), re);
+  }
+  assert.throws(() => applyTemplate(doc(), swap, [{ id: 'c0/e0', spell_swaps: [{ from: 'fear', replacement_game_id: 'g-dread' }] }]), /no spell resolver/);
 });

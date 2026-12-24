@@ -87,9 +87,31 @@ export async function engineApply() {
   const mod = await import('../pf2e/templates.js').catch(() => null);
   return mod?.applyTemplate ? wrap(mod.applyTemplate) : () => ({ error: 'pf2e/templates.js has no applyTemplate yet' });
 }
+// A swapped-in spell by game-id, from pfsrd2-data's spells, as the recorder finds it.
+let spellIndex;
+function resolveSpell(gameId) {
+  if (!spellIndex) {
+    spellIndex = new Map();
+    const walk = (dir) => {
+      for (const e of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
+        const path = join(dir, e.name);
+        if (e.isDirectory()) walk(path);
+        else if (e.name.endsWith('.json')) {
+          try {
+            const id = JSON.parse(readFileSync(path, 'utf8'))['game-id'];
+            if (id) spellIndex.set(id, path);
+          } catch { /* not a spell */ }
+        }
+      }
+    };
+    walk(join(DATA, 'spells'));
+  }
+  const path = spellIndex.get(gameId);
+  return path ? JSON.parse(readFileSync(path, 'utf8')) : undefined;
+}
 export const wrap = (applyTemplate) => (creature, template, selections) => {
   try {
-    return { creature: applyTemplate(clone(creature), template, selections) };
+    return { creature: applyTemplate(clone(creature), template, selections, { resolveSpell }) };
   } catch (e) {
     return { error: e.message };
   }
