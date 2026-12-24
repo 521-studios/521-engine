@@ -121,6 +121,13 @@ for (const [label, make] of Object.entries(subjects)) {
     const ac = load(make()).resolve('ac');
     const dag = load(make(), condition('grabbed'), condition('off-guard'));
     assert.equal(dag.resolve('ac'), ac - 2);
+    // explain() shows both: one counts, the other is set aside with the winner named.
+    const shown = dag.explain('ac').modifiers.filter((m) => m.bonus_type === 'circumstance')
+      .map(({ source, value, kept, reason }) => [source, value, kept, reason]);
+    assert.deepEqual(shown, [
+      ['pf2e:condition:grabbed', -2, true, undefined],
+      ['pf2e:condition:off-guard', -2, false, 'circumstance penalty: pf2e:condition:grabbed is equal'],
+    ]);
     removeCondition(dag, 'off-guard');
     assert.equal(dag.resolve('ac'), ac - 2, 'still grabbed');
     dag.load(condition('off-guard'));

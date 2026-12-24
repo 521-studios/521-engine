@@ -66,7 +66,8 @@ const BINARY = {
   },
   confused: {
     name: 'Confused', effects: [OFF_GUARD_AC],
-    note: 'Off-guard. Treats no one as an ally; can\'t Delay, Ready or use reactions. Strikes or casts offensive cantrips at random targets.',
+    note: 'Off-guard. Treats no one as an ally; can\'t Delay, Ready or use reactions. Strikes or casts offensive cantrips at random targets; '
+      + 'with no other target, it hits itself (no critical). Each time an attack or spell damages it, a DC 11 flat check ends the condition.',
   },
 };
 const ALIASES = { 'flat-footed': 'off-guard' };
