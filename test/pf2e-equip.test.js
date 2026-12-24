@@ -808,12 +808,15 @@ test('one armor at a time: a second waits while one is worn, clothing included; 
   assert.equal(applyStep(clothed, step('equip', { item: CHAIN })).status, 'waiting', "explorer's clothing is armor: swap it out");
   assert.equal(applyStep(unarmored(w), step('equip', { item: STEEL })).status, 'applied', 'a shield is not armor');
   assert.equal(applyStep(w, step('equip', { item: LONGSWORD })).status, 'applied', 'nor is a weapon');
+  const unlinked = tagItems({ ...unarmored(w), stat_block: { ...unarmored(w).stat_block, gear: [...unarmored(w).stat_block.gear, { name: 'hide armor', type: 'stat_block_section' }] } }, 'base');
+  assert.equal(applyStep(unlinked, step('equip', { item: CHAIN })).status, 'applied', 'a gear entry with no link to Armor is not known as armor');
 });
 
-test('a creature printed with two armors: taking one off leaves the numbers, as its AC counts only one', () => {
+test('a creature printed with two armors: each one off takes its bonus, though its AC counts one (a known limit)', () => {
   const two = tagItems({ ...warrior(), stat_block: { ...warrior().stat_block, gear: [...warrior().stat_block.gear, link('breastplate', 8, 'Armor')] } }, 'base');
+  assert.equal(applyStep(two, step('equip', { item: CHAIN })).status, 'waiting');
   const one = apply(two, step('unequip', { target: gearId(two, 'breastplate'), item: BREASTPLATE }));
-  assert.equal(one.stat_block.defense.ac.value, 17, 'the printed 17 counts one suit; the other is still worn');
-  assert.deepEqual(gearOf(one), ['club', 'javelin', 'studded leather armor']);
-  assert.equal(apply(one, step('unequip', { target: gearId(one, 'studded leather armor'), item: STUDDED })).stat_block.defense.ac.value, 15, 'the last one off takes its bonus');
+  assert.equal(one.stat_block.defense.ac.value, 13, 'printed 17, less the breastplate\'s 4: the engine can\'t tell which suit the AC counted');
+  const swapped = apply(two, step('equip', { item: CHAIN, replaces: gearId(two, 'breastplate').split('@')[1], replaced: BREASTPLATE }));
+  assert.equal(swapped.stat_block.defense.ac.value, 17, 'a swap takes the replaced suit as the worn one: breastplate 4 off, chain mail 4 on');
 });

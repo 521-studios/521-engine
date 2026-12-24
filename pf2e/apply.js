@@ -388,6 +388,8 @@ function gearStep(doc, step, source) {
     // take off: equipShield writes the new one's AC note over its own, and Shield Block stays as it was.
     // A creature wears one armor and holds one shield: a second waits until the first is gone, or swaps it in with
     // replaces. Explorer's clothing is armor too. (Otherwise an undone removal would put the old suit back on top.)
+    // Armor is known by its gear entry's link to Armor (or Shields), so an entry with no link doesn't count. A swap
+    // takes the suit it replaces as the worn one.
     const worn = kind === 'armor' ? isArmorGear : kind === 'shield' ? isShieldGear : undefined;
     const already = worn && replaces === undefined && (out.stat_block.gear ?? []).find((g) => isObject(g) && worn(g));
     if (already) return { status: 'waiting', reason: `the creature already has ${already.name}; take it off first, or swap it with replaces` };
@@ -418,9 +420,7 @@ function gearStep(doc, step, source) {
   if (at.status) return at;
   const [entry] = at.parent.splice(at.key, 1);
   const runes = gearRunes(entry.name);
-  // A creature printed with two armors (3 published, such as Commander Arsiella Dei's +1 leather armor and
-  // breastplate) has an AC that counts one of them. Taking one off while another stays leaves the numbers alone.
-  if (kind === 'armor') return (out.stat_block.gear ?? []).some((g) => isObject(g) && isArmorGear(g)) ? { doc: out, status: 'applied' } : wear(out, item, runes, -1, source);
+  if (kind === 'armor') return wear(out, item, runes, -1, source);
   if (kind === 'shield') {
     if (out.stat_block.gear.some(isShieldGear)) return { doc: out, status: 'applied' };
     const defense = out.stat_block.defense ?? {};
