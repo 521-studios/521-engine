@@ -4,7 +4,10 @@
 // the same name, quirks included, so the output matches what the Lab and Encounter Builder read today.
 //
 // Operations so far: adjustment and add_item (hgv6.2, Elite and Weak); replace, raise_to, size_increment,
-// replace_highest_with, replace_one_die, set_reach, value_from and no_op (hgv6.3). Any other operation throws.
+// replace_highest_with, replace_one_die, set_reach, value_from and no_op (hgv6.3); add_item in full, add_modifier,
+// remove_item, remove_all_except, add_strike, value_from into an item, the undead strip, and add_items from the
+// template's ability pool or sections, set_tradition_skill, and selections with spell swaps and choose_skill
+// (hgv6.4).
 // templateObject() gives the same numeric changes as a game object, so explain() names the template on each.
 // Effects are data only: targets are JSONPath-like strings, conditionals a small comparison language, and
 // nothing in a template is evaluated as code.
@@ -271,15 +274,114 @@ function applyAdjustment(statBlock, rv, eff) {
   }
 }
 
-// Appends a copy of the item to the list (made if missing). Go keeps an item already there by name, raises one
-// with a value, and raises a movement by type; Elite and Weak add only unnamed damage entries and notes, so a
-// named item, a bare name and a movement wait for the templates that use them (hgv6.4).
+const lowerOf = (v) => (typeof v === 'string' ? v.toLowerCase() : undefined);
+const nameIn = (arr, name) => arr.some((e) => lowerOf(typeof e === 'string' ? e : isObject(e) ? e.name : undefined) === name.toLowerCase());
+// A speed's name around its value: 'swim 15 feet', or bare '25 feet' for walk.
+function setMovementName(item, value) {
+  if (typeof item.movement_type !== 'string' || !isNumber(value)) return;
+  const feet = `${Math.trunc(value)} feet`;
+  item.name = item.movement_type === 'walk' ? feet : `${item.movement_type} ${feet}`;
+}
+
+// add_item: appends a copy of the item (or a string, or eff.name) to the list, made if missing. A movement of a
+// type already there raises it if faster, else nothing; a name already there (any case) raises a lower value, else
+// nothing.
 function applyAddItem(rv, eff) {
   const arr = Array.isArray(get(rv)) ? get(rv) : [];
-  if (isObject(eff.item) && eff.item.name === undefined && eff.item.movement_type === undefined) arr.push(clone(eff.item));
+  const item = isObject(eff.item) ? eff.item : undefined;
+  const addName = (typeof item?.name === 'string' && item.name) || eff.name || '';
+  if (typeof item?.movement_type === 'string' && item.movement_type !== '') {
+    const same = arr.find((e) => isObject(e) && lowerOf(e.movement_type ?? '') === item.movement_type.toLowerCase());
+    if (same) {
+      if (isNumber(item.value) && (!isNumber(same.value) || item.value > same.value)) {
+        same.value = item.value;
+        if (typeof item.name === 'string') same.name = item.name;
+        else setMovementName(same, item.value);
+      }
+      return;
+    }
+  }
+  if (addName !== '' && nameIn(arr, addName)) {
+    if (!isNumber(item?.value)) return;
+    const same = arr.find((e) => isObject(e) && lowerOf(e.name) === addName.toLowerCase());
+    if (same && isNumber(same.value) && item.value > same.value) same.value = item.value;
+    return;
+  }
+  if (item) arr.push(clone(item));
   else if (typeof eff.item === 'string' && eff.item !== '') arr.push(eff.item);
-  else throw new Error('add_item of a named item, a name or a movement is not supported yet');
+  else if (eff.name) arr.push(arr.length > 0 && typeof arr[0] !== 'string' ? { name: eff.name } : eff.name);
+  else throw new Error('add_item requires item or name');
   set(rv, arr);
+}
+
+// add_modifier: appends a copy of the modifier (no template uses it today).
+function applyAddModifier(rv, eff) {
+  set(rv, [...(Array.isArray(get(rv)) ? get(rv) : []), { ...(isObject(eff.modifier) ? eff.modifier : {}) }]);
+}
+
+// remove_item: drops the strings and items named exactly eff.name.
+function applyRemoveItem(rv, eff) {
+  const arr = get(rv);
+  if (!Array.isArray(arr)) return;
+  const name = eff.name ?? '';
+  set(rv, arr.filter((e) => (typeof e === 'string' ? e !== name : !isObject(e) || typeof e.name !== 'string' || e.name !== name)));
+}
+
+// remove_all_except: keeps only the movements of eff.movement_type (Ghost keeps fly).
+function applyRemoveAllExcept(rv, eff) {
+  const arr = get(rv);
+  if (!Array.isArray(arr)) return;
+  if (typeof eff.movement_type !== 'string' || eff.movement_type === '') throw new Error('remove_all_except: movement_type required');
+  set(rv, arr.filter((e) => isObject(e) && lowerOf(e.movement_type) === eff.movement_type.toLowerCase()));
+}
+
+// add_strike: a natural Strike copied from the melee Strike with the lowest average first damage, with the item's
+// weapon, traits and damage type and only that first damage; skipped if a Strike's weapon already holds the weapon
+// or one of skip_if_weapons as whole words, or there is no melee Strike.
+function averageDamage(formula) {
+  const g = typeof formula === 'string' ? formula.match(DICE) : null;
+  if (g) return (Number(g[1]) * (Number(g[2]) + 1)) / 2 + Number(g[3] ?? 0);
+  return /^[+-]?\d+$/.test(formula ?? '') ? Number(formula) : -1;
+}
+const words = (s) => String(s).toLowerCase().split(/\s+/).filter(Boolean);
+function weaponContains(wp, want) {
+  const [a, b] = [words(wp), words(want)];
+  if (b.length === 0 || a.length < b.length) return false;
+  for (let i = 0; i + b.length <= a.length; i++) if (b.every((w, j) => a[i + j] === w)) return true;
+  return false;
+}
+function applyAddStrike(rv, eff) {
+  const cfg = isObject(eff.item) ? eff.item : undefined;
+  if (!cfg) throw new Error('add_strike requires an item config');
+  const weapon = typeof cfg.weapon === 'string' ? cfg.weapon : '';
+  if (weapon === '') throw new Error('add_strike: item.weapon is required');
+  const actions = get(rv);
+  if (!Array.isArray(actions)) return;
+  const skip = [weapon, ...(Array.isArray(cfg.skip_if_weapons) ? cfg.skip_if_weapons.filter((w) => typeof w === 'string') : [])];
+  const weaponOf = (w) => (isObject(w) && isObject(w.attack) && typeof w.attack.weapon === 'string' ? w.attack.weapon : '');
+  if (actions.some((w) => isObject(w) && isObject(w.attack) && skip.some((x) => weaponContains(weaponOf(w), x)))) return;
+  let source;
+  let best = 0;
+  for (const w of actions) {
+    const atk = isObject(w) ? w.attack : undefined;
+    if (!isObject(atk) || atk.attack_type !== 'melee' || !Array.isArray(atk.damage) || atk.damage.length === 0) continue;
+    const avg = averageDamage(isObject(atk.damage[0]) && typeof atk.damage[0].formula === 'string' ? atk.damage[0].formula : '');
+    if (avg < 0) continue;
+    if (source === undefined || avg < best) [source, best] = [w, avg];
+  }
+  if (!source) return;
+  const wrapper = clone(source);
+  const first = source.attack.damage[0];
+  const entry = { damage_type: first.damage_type ?? null, formula: first.formula ?? null, subtype: 'attack_damage', type: 'stat_block_section' };
+  if (first.persistent === true) entry.persistent = true;
+  if (typeof cfg.damage_type === 'string' && cfg.damage_type !== '') entry.damage_type = cfg.damage_type;
+  Object.assign(wrapper.attack, {
+    weapon,
+    traits: (Array.isArray(cfg.traits) ? cfg.traits : []).flatMap((t) => (typeof t === 'string' ? [{ name: t, type: 'stat_block_section' }]
+      : isObject(t) ? [{ ...clone(t), type: 'stat_block_section' }] : [])),
+    damage: [entry],
+  });
+  set(rv, [...actions, wrapper]);
 }
 
 // replace: sets the value; a number is also changed in its ancestors' text.
@@ -387,9 +489,34 @@ function applySetReach(rv, eff) {
   if (reach && !found) attack.traits = [...(traits ?? []), { ...clone(reach), value: `${baseline} feet` }];
 }
 
+// set_tradition_skill: the skill of each of the creature's spell traditions (Arcana, Nature, Occultism, Religion)
+// takes the value, added if missing; a creature with no tradition is left alone, and the list made for it goes.
+const TRADITION_SKILLS = { arcane: 'Arcana', primal: 'Nature', occult: 'Occultism', divine: 'Religion' };
+function applySetTraditionSkill(statBlock, rv, eff) {
+  const names = resolvePath(statBlock, '$.offense.offensive_actions[*].spells.spell_tradition')
+    .map((t) => TRADITION_SKILLS[lowerOf(get(t)) ?? '']).filter(Boolean);
+  const skills = Array.isArray(get(rv)) ? get(rv) : [];
+  if (names.length === 0) {
+    if (isObject(rv.parent) && skills.length === 0) delete rv.parent[rv.key];
+    return;
+  }
+  for (const name of names) {
+    const same = skills.find((x) => isObject(x) && abilityNameOf(x).toLowerCase() === name.toLowerCase());
+    if (same) same.value = eff.value;
+    else skills.push({ name, value: eff.value, subtype: 'skill', type: 'stat_block_section' });
+  }
+  set(rv, skills);
+}
+
 const OPERATIONS = {
+  set_tradition_skill: applySetTraditionSkill,
+  select: () => {},
   adjustment: applyAdjustment,
   add_item: (statBlock, rv, eff) => applyAddItem(rv, eff),
+  add_modifier: (statBlock, rv, eff) => applyAddModifier(rv, eff),
+  remove_item: (statBlock, rv, eff) => applyRemoveItem(rv, eff),
+  remove_all_except: (statBlock, rv, eff) => applyRemoveAllExcept(rv, eff),
+  add_strike: (statBlock, rv, eff) => applyAddStrike(rv, eff),
   replace: applyReplace,
   raise_to: applyRaiseTo,
   size_increment: applySizeIncrement,
@@ -465,7 +592,6 @@ function evaluateValueFrom(statBlock, expr, minimum) {
 // is missing (with no minimum to fall back on) or the wrong shape.
 function withComputedValue(statBlock, eff) {
   if (!eff.value_from) return eff;
-  if (eff.item !== undefined) throw new Error('value_from into an item is not supported yet');
   let computed;
   try {
     computed = evaluateValueFrom(statBlock, eff.value_from, eff.minimum);
@@ -474,7 +600,10 @@ function withComputedValue(statBlock, eff) {
     else if (e instanceof ValueFromMissing || e instanceof ValueFromShape) return undefined;
     else throw new Error(`value_from ${eff.value_from}: ${e.message}`);
   }
-  return { ...eff, value: computed };
+  if (!isObject(eff.item)) return { ...eff, value: computed };
+  const item = { ...eff.item, value: computed };
+  setMovementName(item, computed);
+  return { ...eff, item };
 }
 function applyOperation(statBlock, rv, eff) {
   const op = OPERATIONS[eff.operation];
@@ -500,7 +629,7 @@ function applySingleEffect(statBlock, effect) {
   const eff = withComputedValue(statBlock, effect);
   if (eff === undefined) return;
   let resolved = resolvePath(statBlock, eff.target);
-  if (resolved.length === 0 && eff.operation === 'add_item') resolved = resolveOrCreate(statBlock, eff.target);
+  if (resolved.length === 0 && (eff.operation === 'add_item' || eff.operation === 'set_tradition_skill')) resolved = resolveOrCreate(statBlock, eff.target);
   for (const rv of resolved) applyOperation(statBlock, rv, eff);
 }
 
@@ -541,12 +670,166 @@ function applyEffectGroup(statBlock, effects) {
 }
 
 // Go's containsWildcard counts [*] only; a filter target goes through applySingleEffect.
-function applyChange(statBlock, change) {
+function applyChange(statBlock, change, pool, sections) {
   for (const effects of groupEffects(change.effects ?? [])) {
-    if (effects[0].operation === 'add_items') throw new Error('add_items is not supported yet');
+    if (effects[0].operation === 'add_items') {
+      for (const eff of effects) {
+        try {
+          applyAddItems(statBlock, eff, pool, sections);
+        } catch (e) {
+          throw new Error(`add_items (${eff.item !== undefined ? `ability ${abilityNameOf(eff.item)}` : eff.source ?? ''}, target "${eff.target}"): ${e.message}`);
+        }
+      }
+      continue;
+    }
     if (effects[0].operation === 'select') continue;
     applyEffectGroup(statBlock, effects);
   }
+}
+
+// ---- add_items: a template's abilities, from its pool or its sections ----
+
+// The pool: every change's abilities, then the template's.
+const abilityPool = (rules) => [...(rules.changes ?? []).flatMap((c) => c.abilities ?? []), ...(rules.abilities ?? [])];
+const SENSES = new Set(['darkvision', 'greater darkvision', 'low-light vision', 'scent', 'tremorsense', 'wavesense', 'lifesense',
+  'all-around vision', 'echolocation', 'thoughtsense', 'motionsense']);
+const isKnownSense = (name) => SENSES.has(name.toLowerCase());
+const CATEGORY_TARGETS = {
+  special_sense: '$.senses.special_senses',
+  hp_automatic: '$.defense.hitpoints[*].automatic_abilities',
+  automatic: '$.defense.automatic_abilities',
+  reactive: '$.defense.reactive_abilities',
+  interaction: '$.interaction_abilities',
+  offensive: '$.offense.offensive_actions',
+};
+// An ability-only template becomes one change adding each ability where its category puts it.
+function targetForAbility(a) {
+  const category = isObject(a) && typeof a.ability_category === 'string' ? a.ability_category : '';
+  if (Object.hasOwn(CATEGORY_TARGETS, category)) return CATEGORY_TARGETS[category];
+  if (category === '' && isKnownSense(abilityNameOf(a))) return CATEGORY_TARGETS.special_sense;
+  return CATEGORY_TARGETS.automatic;
+}
+const synthesizeAbilitiesChange = (abilities) => ({
+  change_category: 'abilities', text: '- Add the following abilities.', abilities,
+  effects: abilities.map((a) => ({ operation: 'add_items', item: a, target: targetForAbility(a) })),
+});
+
+const SOURCE_NAME = /\[\?\(@\.name=='((?:[^'\\]|\\.)*)'\)\]/;
+const unescapeFilter = (v) => v.replace(/\\(.)/gs, '$1');
+const isSenseTarget = (target) => target.endsWith('special_senses');
+const isSenseAbility = (a) => (isObject(a) && a.ability_category === 'special_sense') || isKnownSense(abilityNameOf(a));
+function toSpecialSense(a) {
+  if (!isObject(a)) return a;
+  const ss = { ...clone(a), subtype: 'special_sense', type: 'stat_block_section' };
+  delete ss.ability_type;
+  return ss;
+}
+// An offensive ability goes in the wrapper real creatures use; one that is already a wrapper goes as it is.
+function wrapOffensive(a) {
+  if (!isObject(a) || ['ability', 'attack', 'spells', 'mythic_ability'].some((k) => Object.hasOwn(a, k))) return clone(a);
+  return { name: abilityNameOf(a), ability: clone(a), offensive_action_type: 'ability', subtype: 'offensive_action', type: 'stat_block_section' };
+}
+const itemForTarget = (a, target) => (isSenseTarget(target) ? toSpecialSense(a) : target.endsWith('offensive_actions') ? wrapOffensive(a) : clone(a));
+
+// The abilities an add_items effect adds, by target: its own item; the pool's by name filter; the abilities of a
+// section ($.sections..., the last name filter naming it); or the whole pool, senses going to special_senses.
+function collectPoolItems(eff, pool, sections) {
+  if (eff.item !== undefined && eff.item !== null) return [[eff.target, [itemForTarget(eff.item, eff.target)]]];
+  const source = eff.source ?? '';
+  if (source === '') throw new Error('add_items effect has neither item nor source');
+  if (source.startsWith('$.sections')) return [[eff.target, sectionAbilities(sections, source, eff.target)]];
+  if (source.includes('[?(')) {
+    const m = source.match(SOURCE_NAME);
+    if (!m) throw new Error(`unparseable filter in add_items source "${source}"`);
+    const want = unescapeFilter(m[1]).toLowerCase();
+    const items = pool.filter((a) => abilityNameOf(a).toLowerCase() === want).map((a) => itemForTarget(a, eff.target));
+    if (items.length === 0) throw new Error(`no template ability matches filter "${unescapeFilter(m[1])}"`);
+    return [[eff.target, items]];
+  }
+  const senses = pool.filter(isSenseAbility).map(toSpecialSense);
+  const rest = isSenseTarget(eff.target) ? [] : pool.filter((a) => !isSenseAbility(a)).map((a) => itemForTarget(a, eff.target));
+  return [[CATEGORY_TARGETS.special_sense, senses], [eff.target, rest]].filter(([, items]) => items.length > 0);
+}
+function sectionAbilities(sections, source, target) {
+  const filters = [...source.matchAll(new RegExp(SOURCE_NAME, 'g'))];
+  if (filters.length === 0) throw new Error(`no name filter in sections source "${source}"`);
+  const want = filters.at(-1)[1].toLowerCase(); // as Go: not unescaped
+  const found = [];
+  const walk = (nodes) => {
+    for (const sec of Array.isArray(nodes) ? nodes : []) {
+      if (!isObject(sec)) continue;
+      if (String(sec.name ?? '<nil>').toLowerCase() === want && Array.isArray(sec.abilities)) found.push(...sec.abilities);
+      walk(sec.sections);
+    }
+  };
+  walk(sections);
+  if (found.length === 0) throw new Error(`sections source "${source}" matched no abilities`);
+  return found.map((a) => itemForTarget(a, target));
+}
+// Appends each item whose name isn't there yet to every list at target, made if missing; each list gets its own copy.
+function applyAddItems(statBlock, effect, pool, sections) {
+  const eff = { ...effect, target: typeof effect.target === 'string' ? effect.target : '' };
+  for (const [target, items] of collectPoolItems(eff, pool, sections)) {
+    let resolved = resolvePath(statBlock, target);
+    if (resolved.length === 0) resolved = resolveOrCreate(statBlock, target);
+    if (resolved.length === 0) throw new Error(`add_items target "${target}" does not resolve and cannot be created`);
+    resolved.forEach((rv, i) => {
+      const arr = Array.isArray(get(rv)) ? get(rv) : [];
+      for (const item of i > 0 ? items.map(clone) : items) {
+        const name = abilityNameOf(item);
+        if (name === '' || !nameIn(arr, name)) arr.push(item);
+      }
+      set(rv, arr);
+    });
+  }
+}
+
+// ---- the undead strip (Go's undead_strip.go) ----
+
+// When a template makes a living creature undead, the base creature's creature-type traits (humanoid, animal; not
+// undead, and ancestry traits stay) go, as do its abilities that need a living body: a disease, an olfactory aura,
+// Deep Breath and Hold Breath, and on a skeleton Swallow Whole. Abilities the template granted are kept by name
+// only in that a base ability of the same name goes too, as in Go.
+const traitNameOf = (t) => (typeof t === 'string' ? t : isObject(t) && typeof t.name === 'string' ? t.name : '');
+const hasTrait = (traits, name) => (Array.isArray(traits) ? traits : []).some((t) => traitNameOf(t).toLowerCase() === name);
+const creatureTraits = (sb) => (isObject(sb.creature_type) && Array.isArray(sb.creature_type.traits) ? sb.creature_type.traits : []);
+const abilityCore = (a) => (isObject(a) ? (isObject(a.ability) ? a.ability : a) : undefined);
+const abilityNameOf = (a) => (typeof a === 'string' ? a : isObject(a) && typeof a.name === 'string' ? a.name : '');
+const BREATH = new Set(['deep breath', 'hold breath']);
+function livingBiology(a, skeleton) {
+  const m = abilityCore(a);
+  if (!m) return false;
+  const name = abilityNameOf(m).trim().toLowerCase();
+  return hasTrait(m.traits, 'disease') || (hasTrait(m.traits, 'aura') && hasTrait(m.traits, 'olfactory'))
+    || BREATH.has(name) || (skeleton && name === 'swallow whole');
+}
+// Calls fn on every ability list, writing back its result.
+function eachAbilityList(sb, fn) {
+  const rewrite = (parent, key) => { if (isObject(parent) && Array.isArray(parent[key])) parent[key] = fn(parent[key]); };
+  rewrite(sb.senses, 'special_senses');
+  rewrite(sb.defense, 'automatic_abilities');
+  rewrite(sb.defense, 'reactive_abilities');
+  rewrite(sb, 'interaction_abilities');
+  rewrite(sb.offense, 'offensive_actions');
+  for (const hp of (isObject(sb.defense) && Array.isArray(sb.defense.hitpoints) ? sb.defense.hitpoints : [])) rewrite(hp, 'automatic_abilities');
+}
+function stripUndead(base, result) {
+  if (hasTrait(creatureTraits(base), 'undead') || !hasTrait(creatureTraits(result), 'undead')) return;
+  const types = new Set(creatureTraits(base).filter((t) => isObject(t) && Array.isArray(t.classes) && t.classes.includes('creature_type'))
+    .map((t) => traitNameOf(t).toLowerCase()));
+  types.delete('undead');
+  for (const key of ['traits', 'creature_types']) {
+    if (isObject(result.creature_type) && Array.isArray(result.creature_type[key])) {
+      result.creature_type[key] = result.creature_type[key].filter((t) => !types.has(traitNameOf(t).toLowerCase()));
+    }
+  }
+  const skeleton = hasTrait(creatureTraits(result), 'skeleton');
+  const gone = new Set();
+  eachAbilityList(base, (arr) => {
+    for (const a of arr) if (livingBiology(a, skeleton)) gone.add(abilityNameOf(abilityCore(a)).toLowerCase());
+    return arr;
+  });
+  if (gone.size > 0) eachAbilityList(result, (arr) => arr.filter((a) => !gone.has(isObject(a) ? abilityNameOf(abilityCore(a)).toLowerCase() : '')));
 }
 
 // From schema 1.4, a special sense is an ability with ability_type special_sense.
@@ -563,19 +846,154 @@ function normalizeSenseShapes(creature) {
   }
 }
 
-// The creature with the template applied, as a new document. selections answer a template's choices; none of
-// Elite's or Weak's has any.
-export function applyTemplate(creature, template, selections = []) {
+// ---- selections: a template's choices, answered ----
+
+const badSelection = (msg) => new Error(`bad selection: ${msg}`);
+// An option is a bundle { effects: [...] }, one effect, or a named object with no operation, added at the target.
+function effectsFromOption(opt, target) {
+  if (isObject(opt) && Array.isArray(opt.effects) && opt.effects.length > 0) return opt.effects;
+  if (!isObject(opt)) throw new Error('option has no operation and no name/target to add');
+  if (!opt.operation) {
+    if (typeof opt.name === 'string' && opt.name !== '' && target) return [{ operation: 'add_item', target, item: opt }];
+    throw new Error('option has no operation and no name/target to add');
+  }
+  return [opt];
+}
+const escapeFilterName = (name) => name.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+const SKILL_NAME = /^[A-Za-z][A-Za-z' -]{0,60}$/;
+// choose_skill: each pool ability whose text says 'the chosen skill' names the skill, in its text and its name.
+function poolWithSkill(pool, skill) {
+  const renames = new Map();
+  const out = pool.map((a) => {
+    if (!isObject(a) || typeof a.text !== 'string' || !a.text.toLowerCase().includes('the chosen skill')) return a;
+    const cp = { ...clone(a), text: a.text.replace(/the chosen skill/gi, () => skill) };
+    if (typeof cp.name === 'string' && cp.name !== '') {
+      cp.name = `${a.name} (${skill})`;
+      renames.set(a.name, cp.name);
+    }
+    return cp;
+  });
+  return [out, renames];
+}
+// Spell swaps: each { from, replacement_game_id } becomes a replace of that spell, the replacement found with
+// resolveSpell (game id → spell document) and checked against the selection's trait constraint and the slot.
+function spellSwapEffects(statBlock, sel, swaps, resolveSpell) {
+  if (sel.selection.action !== 'replace') throw badSelection(`selection does not accept spell swaps (action "${sel.selection.action ?? ''}")`);
+  const constraint = typeof sel.selection.constraint === 'string' ? sel.selection.constraint : '';
+  if (constraint === '') throw badSelection('selection has no trait constraint');
+  if (!resolveSpell) throw badSelection('spell swaps are not supported here (no spell resolver)');
+  return swaps.map((sw) => {
+    if (!sw?.from || !sw?.replacement_game_id) throw badSelection('spell swap requires from and replacement_game_id');
+    const slots = [];
+    for (const oa of (isObject(statBlock.offense) && Array.isArray(statBlock.offense.offensive_actions) ? statBlock.offense.offensive_actions : [])) {
+      for (const l of (isObject(oa?.spells) && Array.isArray(oa.spells.spell_list) ? oa.spells.spell_list : [])) {
+        for (const sp of (isObject(l) && Array.isArray(l.spells) ? l.spells : [])) {
+          if (isObject(sp) && typeof sp.name === 'string' && sp.name.toLowerCase() === sw.from.toLowerCase()) {
+            slots.push({ rank: isNumber(l.level) ? Math.trunc(l.level) : 0, cantrip: l.cantrips === true, entry: sp });
+          }
+        }
+      }
+    }
+    if (slots.length === 0) throw badSelection(`creature has no spell "${sw.from}"`);
+    if (slots.some((x) => x.rank !== slots[0].rank || x.cantrip !== slots[0].cantrip)) throw badSelection(`"${sw.from}" appears at multiple ranks on this creature; swap is ambiguous`);
+    const doc = resolveSpell(sw.replacement_game_id);
+    if (!doc) throw badSelection(`replacement spell "${sw.replacement_game_id}" not found`);
+    const spell = isObject(doc.spell) ? doc.spell : undefined;
+    if (typeof doc.name !== 'string' || doc.name === '' || !spell) throw badSelection(`entry "${sw.replacement_game_id}" is not a spell`);
+    const traits = (Array.isArray(spell.traits) ? spell.traits : []).map((t) => (isObject(t) && typeof t.name === 'string' ? t.name.toLowerCase() : ''));
+    if (!traits.includes(constraint.toLowerCase())) throw badSelection(`${doc.name} lacks the ${constraint} trait`);
+    const cantrip = traits.includes('cantrip');
+    const [slot] = slots;
+    if (slot.cantrip && !cantrip) throw badSelection(`${doc.name} is not a cantrip (cantrips replace cantrips)`);
+    if (!slot.cantrip && cantrip) throw badSelection(`${doc.name} is a cantrip; the replaced spell is rank ${slot.rank}`);
+    if (!slot.cantrip && (!isNumber(spell.rank) || Math.trunc(spell.rank) !== slot.rank)) throw badSelection(`${doc.name} is rank ${spell.rank}, the replaced spell is rank ${slot.rank} (same rank required)`);
+    const lower = doc.name.toLowerCase();
+    const value = { name: lower, subtype: 'spell', type: 'stat_block_section', links: [{ name: lower, alt: lower, aonid: doc.aonid ?? null, 'game-obj': 'Spells', type: 'link' }] };
+    for (const k of ['count', 'count_text']) if (Object.hasOwn(slot.entry, k)) value[k] = slot.entry[k];
+    return { operation: 'replace', target: `${sel.target}[?(@.name=='${escapeFilterName(sw.from.toLowerCase())}')]`, value };
+  });
+}
+// Applies each answered selection (by id, c<change>/e<effect>), each effect as its own change; an unanswered one
+// takes its default option.
+function applySelections(statBlock, rules, chosen, pool, sections, resolveSpell) {
+  const byId = new Map();
+  (rules.changes ?? []).forEach((change, ci) => (change.effects ?? []).forEach((eff, ei) => {
+    if (eff.operation === 'select' && isObject(eff.selection)) byId.set(`c${ci}/e${ei}`, { change, target: eff.target, selection: eff.selection });
+  }));
+  const answered = new Set(chosen.map((c) => c?.id));
+  const all = [...chosen];
+  for (const [id, sel] of byId) {
+    const at = answered.has(id) ? -1 : (Array.isArray(sel.selection.options) ? sel.selection.options : []).findIndex((o) => isObject(o) && o.default === true);
+    if (at >= 0) all.push({ id, option_indices: [at] });
+  }
+  const seen = new Set();
+  for (const choice of all) {
+    if (seen.has(choice.id)) throw badSelection(`selection "${choice.id}" answered twice`);
+    seen.add(choice.id);
+    const sel = byId.get(choice.id);
+    if (!sel) throw badSelection(`selection "${choice.id}" does not exist on this template`);
+    const opts = Array.isArray(sel.selection.options) ? sel.selection.options : [];
+    const effects = [...(Array.isArray(choice.effects) ? choice.effects : [])];
+    const indices = Array.isArray(choice.option_indices) ? choice.option_indices : [];
+    let choicePool = pool;
+    let renames = new Map();
+    if (choice.skill) {
+      const skill = String(choice.skill).trim();
+      if (sel.selection.action !== 'choose_skill') throw badSelection(`selection "${choice.id}" does not take a skill`);
+      if (!SKILL_NAME.test(skill)) throw badSelection(`invalid skill name "${skill}"`);
+      [choicePool, renames] = poolWithSkill(pool, skill);
+      if (indices.length === 0 && effects.length === 0) {
+        if (opts.length === 0) throw badSelection(`selection "${choice.id}" has no options to apply`);
+        if (opts.length > 1) throw badSelection(`selection "${choice.id}" has ${opts.length} options; send option_indices with the skill`);
+        effects.push(...effectsFromOption(opts[0], sel.target));
+      }
+    }
+    if (Array.isArray(choice.spell_swaps) && choice.spell_swaps.length > 0) {
+      try {
+        effects.push(...spellSwapEffects(statBlock, sel, choice.spell_swaps, resolveSpell));
+      } catch (e) {
+        throw new Error(`selection "${choice.id}": ${e.message}`);
+      }
+    }
+    if (indices.length > 0) {
+      const max = isNumber(sel.selection.max) && sel.selection.max > 0 ? Math.trunc(sel.selection.max) : undefined;
+      if (max !== undefined && indices.length > max) throw badSelection(`selection "${choice.id}" allows at most ${max} option(s), got ${indices.length}`);
+      const picked = new Set();
+      for (const idx of indices) {
+        if (picked.has(idx)) throw badSelection(`selection "${choice.id}": option ${idx} chosen twice`);
+        picked.add(idx);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= opts.length) throw badSelection(`selection "${choice.id}": option index ${idx} out of range (${opts.length} options)`);
+        effects.push(...effectsFromOption(opts[idx], sel.target));
+      }
+    }
+    for (const eff of effects) {
+      let e = eff;
+      if (renames.size > 0 && typeof e.source === 'string' && e.source !== '') {
+        let source = e.source;
+        for (const [from, to] of renames) source = source.replaceAll(`=='${from}'`, () => `=='${escapeFilterName(to)}'`);
+        e = { ...e, source };
+      }
+      try {
+        applyChange(statBlock, { change_category: sel.change.change_category, text: sel.change.text, effects: [e] }, choicePool, sections);
+      } catch (err) {
+        throw new Error(`apply selection "${choice.id}": ${err.message}`);
+      }
+    }
+  }
+}
+
+// The creature with the template applied, as a new document. selections answer the template's choices
+// ({ id, option_indices, effects, spell_swaps, skill }); resolveSpell finds a swapped-in spell by game id.
+export function applyTemplate(creature, template, selections = [], { resolveSpell } = {}) {
   const working = clone(creature);
   const statBlock = working.stat_block;
   if (!isObject(statBlock)) throw new Error('creature has no stat_block');
   const rules = rulesOf(template);
-  const changes = rules.changes ?? [];
-  if (changes.length === 0 && (rules.abilities ?? []).length > 0) throw new Error('ability-only templates are not supported yet');
-  if (changes.some((c) => (c.effects ?? []).some((e) => e.operation === 'select')) || selections.length > 0) {
-    throw new Error('template selections are not supported yet');
-  }
-  for (const change of changes) applyChange(statBlock, change);
+  const pool = abilityPool(rules);
+  const changes = (rules.changes ?? []).length === 0 && pool.length > 0 ? [synthesizeAbilitiesChange(rules.abilities ?? [])] : rules.changes ?? [];
+  for (const change of changes) applyChange(statBlock, change, pool, template.sections);
+  applySelections(statBlock, rules, selections ?? [], pool, template.sections, resolveSpell);
+  stripUndead(creature.stat_block, statBlock);
   normalizeSenseShapes(working);
   return working;
 }
