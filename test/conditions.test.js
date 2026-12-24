@@ -95,6 +95,7 @@ for (const [label, make] of Object.entries(subjects)) {
       blinded: (n) => (n === 'perception' ? -4 : 0),
       dazzled: () => 0,
       immobilized: () => 0,
+      unconscious: (n) => ({ ac: -6, perception: -4, 'saving_throws.reflex': -4 })[n] ?? 0,
       ...Object.fromEntries(['grabbed', 'restrained', 'paralyzed', 'confused'].map((k) => [k, (n) => (n === 'ac' ? -2 : 0)])),
     };
     for (const [key, delta] of Object.entries(cases)) {
@@ -136,9 +137,32 @@ for (const [label, make] of Object.entries(subjects)) {
     assert.equal(dag.hasNode('conditions.grabbed'), false);
   });
 
+  test(`${label}: Dying N is Unconscious with its value as a node; Blinded, Off-Guard and Dying with Unconscious count once`, () => {
+    const before = load(make()).resolveAll();
+    const unconscious = load(make(), condition('unconscious')).resolveAll();
+    const dying = load(make(), condition('dying', 2));
+    const { 'conditions.dying': value, ...rest } = dying.resolveAll();
+    const { 'conditions.unconscious': _, ...same } = unconscious;
+    assert.deepEqual(rest, same, 'the same numbers as Unconscious');
+    assert.equal(value, 2);
+    assert.match(dying.explain('conditions.dying').data.note, /^Unconscious\. Dies at dying 4/);
+    const all = load(make(), condition('unconscious'), condition('dying', 1), condition('blinded'), condition('off-guard')).resolveAll();
+    for (const n of ['ac', 'perception', 'saving_throws.reflex']) assert.equal(all[n], same[n], n);
+    assert.equal(all.ac, before.ac - 6);
+    assert.deepEqual(load(make(), condition('dying', 0)).resolveAll(), before, 'Dying 0 is no condition');
+    const note = load(make(), condition('unconscious')).explain('conditions.unconscious').data.note;
+    assert.match(note, /^Blinded and off-guard\. .*Prone's penalties are not applied/);
+    assert.ok(dying.explain('conditions.dying').data.note.endsWith(note), 'Dying carries the Unconscious note');
+    for (const [off, kept] of [['dying', 'unconscious'], ['unconscious', 'dying']]) {
+      const dag = load(make(), condition('unconscious'), condition('dying', 1));
+      removeCondition(dag, off);
+      for (const n of ['ac', 'perception', 'saving_throws.reflex']) assert.equal(dag.resolve(n), same[n], `${n} with ${kept} left`);
+    }
+  });
+
   test(`${label}: removing the condition restores every value`, () => {
     const before = load(make()).resolveAll();
-    for (const [key, value] of [['frightened', 2], ['drained', 2], ['prone'], ['blinded'], ['flat-footed']]) {
+    for (const [key, value] of [['frightened', 2], ['drained', 2], ['dying', 3], ['prone'], ['blinded'], ['unconscious'], ['flat-footed']]) {
       const dag = load(make(), condition(key, value));
       removeCondition(dag, key);
       assert.deepEqual(dag.resolveAll(), before, key);
