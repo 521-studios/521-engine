@@ -649,6 +649,25 @@ function syncCreatureType(doc) {
   else delete ct.alignment;
 }
 
+// set on creature_type's alignment drives its traits, the reverse of syncCreatureType: the alignment traits go and one
+// per word comes in where they were (at the front if there were none), tagged with the step's id. '' is no alignment.
+const ALIGNMENTS = ['Lawful', 'Neutral', 'Chaotic'].flatMap((a) => ['Good', 'Neutral', 'Evil'].map((b) => (a === b ? a : `${a} ${b}`)));
+function alignmentStep(doc, { value }, id) {
+  if (value !== '' && !ALIGNMENTS.includes(value)) return { status: 'failed', reason: `alignment must be one of ${ALIGNMENTS.join(', ')}, or '' for none; got ${value}` };
+  if (!isObject(doc?.stat_block?.creature_type)) return { status: 'waiting', reason: 'the creature has no creature_type yet' };
+  const out = copy(doc);
+  const ct = out.stat_block.creature_type;
+  const isAlignment = (t) => isObject(t) && (t.classes ?? []).includes('alignment');
+  const traits = listOr(ct.traits);
+  const first = traits.findIndex(isAlignment);
+  const kept = traits.filter((t) => !isAlignment(t));
+  const added = tagItems(value.split(' ').filter(Boolean).map((name) => ({ name, type: 'trait', 'game-obj': 'Traits', classes: ['alignment'] })), id);
+  kept.splice(Math.max(first, 0), 0, ...added); // nothing before `first` is an alignment trait, so it's the same index in kept
+  ct.traits = kept;
+  syncCreatureType(out);
+  return { doc: out, status: 'applied' };
+}
+
 // remove: takes out the list item at target (@<lab_id>). Taking a trait off creature_type also drops its name from
 // creature_types, the plain list of names pfsrd2-display draws badges from.
 function removeStep(doc, { target }) {
@@ -695,6 +714,7 @@ export function applyStep(doc, step) {
   if (step.kind === 'level') return levelStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind === 'roadmap') return roadmapStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind === 'training') return trainingStep(doc, isObject(step.params) ? step.params : {});
+  if (step.kind === 'set' && step.params?.target === '/stat_block/creature_type/alignment') return alignmentStep(doc, step.params, step.id);
   if (step.kind === 'remove') return removeStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind === 'add') return addStep(doc, isObject(step.params) ? step.params : {}, step.id);
   if (step.kind !== 'bonus' && step.kind !== 'set') return fail(`unknown step kind ${step.kind}`);

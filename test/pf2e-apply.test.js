@@ -552,3 +552,30 @@ test('size, rarity and alignment follow the traits, and removing a creature type
   assert.equal(ct(sizeless).size, 'Medium', 'no size trait left: size stays');
   assert.deepEqual(ct(apply(doc, bonus(STEALTH, 1))), ct(doc), 'a step off the traits leaves them');
 });
+
+test('a set on alignment replaces the alignment traits where they were, and empty means none', () => {
+  const doc = typed();
+  const ALIGN = '/stat_block/creature_type/alignment';
+  const names = (d) => d.stat_block.creature_type.traits.map((t) => t.name);
+  const ne = apply(doc, step('set', { target: ALIGN, value: 'Neutral Evil' }, '01AL'));
+  assert.deepEqual(names(ne), ['Uncommon', 'Neutral', 'Evil', 'Medium', 'Undead']);
+  assert.equal(ne.stat_block.creature_type.alignment, 'Neutral Evil');
+  assert.deepEqual(ne.stat_block.creature_type.traits[1], { name: 'Neutral', type: 'trait', 'game-obj': 'Traits', classes: ['alignment'], lab_id: '01AL.neutral.0' });
+  const n = apply(doc, step('set', { target: ALIGN, value: 'Neutral' }));
+  assert.deepEqual(names(n), ['Uncommon', 'Neutral', 'Medium', 'Undead']);
+  const none = apply(doc, step('set', { target: ALIGN, value: '' }));
+  assert.deepEqual(names(none), ['Uncommon', 'Medium', 'Undead']);
+  assert.equal('alignment' in none.stat_block.creature_type, false);
+  const lg = apply(none, step('set', { target: ALIGN, value: 'Lawful Good' }));
+  assert.deepEqual(names(lg), ['Lawful', 'Good', 'Uncommon', 'Medium', 'Undead'], 'with none before, at the front');
+  assert.equal(lg.stat_block.creature_type.alignment, 'Lawful Good');
+  for (const value of ['Evil Lawful', 'Neutral Neutral', 'CE', 7]) assert.equal(applyStep(doc, step('set', { target: ALIGN, value })).status, 'failed', String(value));
+  assert.equal(applyStep(wolf(), step('set', { target: ALIGN, value: 'Neutral' })).status, 'applied', 'no alignment field yet');
+  const split = typed();
+  const [unc, cha, evil, med] = split.stat_block.creature_type.traits;
+  split.stat_block.creature_type.traits = [unc, cha, med, evil];
+  assert.deepEqual(names(apply(split, step('set', { target: ALIGN, value: 'Lawful Good' }))), ['Uncommon', 'Lawful', 'Good', 'Medium'], 'split alignment traits: the new ones go where the first was');
+  const typeless = typed();
+  delete typeless.stat_block.creature_type;
+  assert.equal(applyStep(typeless, step('set', { target: ALIGN, value: 'Neutral' })).status, 'waiting', 'no creature_type yet');
+});
