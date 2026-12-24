@@ -583,3 +583,31 @@ test('a set on alignment replaces the alignment traits where they were, and empt
   delete typeless.stat_block.creature_type;
   assert.equal(applyStep(typeless, step('set', { target: ALIGN, value: 'Neutral' })).status, 'waiting', 'no creature_type yet');
 });
+
+test('add puts a Strike where the book does: after the last of its kind, a first ranged one after the melee ones', () => {
+  const ACTIONS = '/stat_block/offense/offensive_actions';
+  const strike = (name, attack_type) => ({ name, offensive_action_type: 'attack', attack: { attack_type, name, bonus: { bonuses: [5] } } });
+  const ability = (name) => ({ name, offensive_action_type: 'ability' });
+  const order = (actions, item) => {
+    const doc = base();
+    doc.stat_block.offense.offensive_actions = tagItems(actions, 'base');
+    return apply(doc, step('add', { section: ACTIONS, item })).stat_block.offense.offensive_actions.map((a) => a.name);
+  };
+  const book = [strike('Jaws', 'melee'), strike('Claw', 'melee'), strike('Spit', 'ranged'), ability('Pounce')];
+  assert.deepEqual(order(book, strike('Tail', 'melee')), ['Jaws', 'Claw', 'Tail', 'Spit', 'Pounce']);
+  assert.deepEqual(order(book, strike('Rock', 'ranged')), ['Jaws', 'Claw', 'Spit', 'Rock', 'Pounce']);
+  assert.deepEqual(order([strike('Jaws', 'melee'), ability('Pounce')], strike('Rock', 'ranged')), ['Jaws', 'Rock', 'Pounce'], 'no ranged yet: after the melee');
+  assert.deepEqual(order([strike('Spit', 'ranged'), ability('Pounce')], strike('Tail', 'melee')), ['Tail', 'Spit', 'Pounce'], 'no melee yet: first');
+  assert.deepEqual(order([ability('Pounce')], strike('Rock', 'ranged')), ['Rock', 'Pounce'], 'no Strikes: first');
+  assert.deepEqual(order(book, ability('Roar')), ['Jaws', 'Claw', 'Spit', 'Pounce', 'Roar'], 'an ability goes at the end');
+  assert.deepEqual(order(book, { ...strike('Odd', 'melee'), offensive_action_type: 'ability' }), ['Jaws', 'Claw', 'Spit', 'Pounce', 'Odd'], 'only an attack counts');
+  assert.deepEqual(order(book, strike('Odd', 'touch')), ['Jaws', 'Claw', 'Spit', 'Pounce', 'Odd'], 'an unknown attack_type goes at the end');
+  const tagged = base();
+  tagged.stat_block.offense.offensive_actions = tagItems(book, 'base');
+  const ids = apply(tagged, step('add', { section: ACTIONS, item: strike('Tail', 'melee') }, '01ADD')).stat_block.offense.offensive_actions.map((a) => a.lab_id);
+  assert.deepEqual(ids, ['base.jaws.0', 'base.claw.0', '01ADD.tail.0', 'base.spit.0', 'base.pounce.0'], 'mid-list, it gets its own lab_id and its neighbours keep theirs');
+  const doc = base();
+  doc.stat_block.offense.speed = { movement: [{ name: '25 feet', value: 25 }] };
+  const moved = apply(doc, step('add', { section: '/stat_block/offense/speed/movement', item: strike('Swim', 'melee') }));
+  assert.deepEqual(moved.stat_block.offense.speed.movement.map((m) => m.name), ['25 feet', 'Swim'], 'only offensive_actions orders Strikes');
+});
