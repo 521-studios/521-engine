@@ -166,6 +166,18 @@ for (const [label, make] of Object.entries(subjects)) {
     }
   });
 
+  test(`${label}: Blinded with another precise sense keeps its note but drops the -4 to Perception`, () => {
+    const before = load(make()).resolveAll();
+    const dag = load(make(), condition('blinded', undefined, { otherPreciseSense: true }));
+    const { 'conditions.blinded': on, ...rest } = dag.resolveAll();
+    assert.equal(on, 1);
+    assert.deepEqual(rest, before);
+    assert.match(dag.explain('conditions.blinded').data.note, /^Has another precise sense, so no -4 to Perception\. Critically fails/);
+    assert.equal(load(make(), condition('blinded', undefined, { otherPreciseSense: false })).resolve('perception'), before.perception - 4);
+    removeCondition(dag, 'blinded');
+    assert.deepEqual(dag.resolveAll(), before);
+  });
+
   test(`${label}: removing the condition restores every value`, () => {
     const before = load(make()).resolveAll();
     for (const [key, value] of [['frightened', 2], ['drained', 2], ['dying', 3], ['prone'], ['blinded'], ['unconscious'], ['flat-footed']]) {
@@ -175,6 +187,12 @@ for (const [label, make] of Object.entries(subjects)) {
     }
   });
 }
+
+test('only Blinded takes an option, and only otherPreciseSense', () => {
+  assert.throws(() => condition('blinded', undefined, { otherPrecise: true }), /blinded takes no option otherPrecise/);
+  assert.throws(() => condition('dazzled', undefined, { otherPreciseSense: true }), /dazzled takes no option otherPreciseSense/);
+  assert.throws(() => condition('blinded', 1, { otherPreciseSense: true }), /Blinded takes no value/);
+});
 
 test('Encumbered takes 10 feet off every Speed, but not below 5 feet, and a Speed of 0 stays 0', () => {
   const doc = clone(wolfDoc);
