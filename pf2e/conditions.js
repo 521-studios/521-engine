@@ -46,7 +46,8 @@ const BINARY = {
     name: 'Fatigued', effects: [{ target: 'ac', value: -1, bonus_type: 'status' }, { target: 'saving_throws.*', value: -1, bonus_type: 'status' }],
     note: 'Can\'t use exploration activities performed while traveling.',
   },
-  // The -4 assumes vision is the only precise sense; the engine doesn't know a creature's senses.
+  // The -4 assumes vision is the only precise sense. The engine doesn't read a creature's senses: the host (the GM,
+  // or a caller that knows them) passes { otherPreciseSense: true } to condition() to drop it.
   blinded: {
     name: 'Blinded', effects: [{ target: 'perception', value: -4, bonus_type: 'status' }],
     note: 'The -4 to Perception applies only if vision is the only precise sense. Critically fails Perception checks that need sight. '
@@ -103,8 +104,17 @@ const keyOf = (key) => ALIASES[key] ?? key;
 // The condition as a game object, for DAG.load() with the pf2e registry. `name` may be an alias (flat-footed).
 // Binary: no value. Valued: value 0 is no condition (no effects); to change a value, removeCondition() and load
 // the new one. Drained carries its value as the node conditions.drained, for its max HP loss.
-export function condition(name, value) {
+// Blinded takes { otherPreciseSense: true } for a creature with a precise sense other than vision: no -4 to Perception.
+export function condition(name, value, options = {}) {
   const key = keyOf(name);
+  const unknown = Object.keys(options).filter((o) => !(key === 'blinded' && o === 'otherPreciseSense'));
+  if (unknown.length) throw new Error(`${key} takes no option ${unknown.join(', ')}`);
+  if (key === 'blinded' && options.otherPreciseSense) {
+    const { name: label, note } = BINARY.blinded;
+    if (value !== undefined) throw new Error(`${label} takes no value, got ${value}`);
+    return { id: idOf(key), name: label, type: 'condition', effects: [],
+      nodes: { 'conditions.blinded': { base: 1, data: { note: `Has another precise sense, so no -4 to Perception. ${note.replace(/^The -4[^.]*\. /, '')}` } } } };
+  }
   if (BINARY[key]) {
     const { name: label, effects, note } = BINARY[key];
     if (value !== undefined) throw new Error(`${label} takes no value, got ${value}`);
