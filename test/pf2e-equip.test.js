@@ -50,6 +50,8 @@ const armor = (name, aonid, bonus, cap) => ({
   name, aonid, 'game-obj': 'Armor',
   stat_block: { defense: { ac_bonus: { bonus_value: bonus }, dex_cap: { bonus_cap: cap } } },
 });
+// The creature with its armor's gear entry gone, numbers left as printed: a second armor waits while one is worn.
+const unarmored = (doc) => ({ ...doc, stat_block: { ...doc.stat_block, gear: doc.stat_block.gear.filter((g) => !g.links.some((l) => l['game-obj'] === 'Armor')) } });
 const LONGSWORD = weapon('Longsword', 31, 'melee', '1d8', 'slashing', ['Versatile']);
 const DAGGER = weapon('Dagger', 3, 'melee', '1d4', 'piercing', ['Agile', 'Finesse']);
 const SHORTBOW = weapon('Shortbow', 77, 'ranged', '1d6', 'piercing', ['Deadly'], 60);
@@ -127,7 +129,7 @@ test('equip and unequip do not change their inputs', () => {
   const before = JSON.stringify(doc);
   const item = JSON.parse(JSON.stringify(SHORTBOW));
   apply(doc, step('equip', { item }));
-  apply(doc, step('equip', { item: CHAIN }));
+  apply(doc, step('equip', { item: CHAIN, replaces: gearId(doc, 'studded leather armor').split('@')[1], replaced: STUDDED }));
   apply(doc, step('unequip', { target: gearId(doc, 'club'), item: LONGSWORD }));
   apply(doc, step('unequip', { target: gearId(doc, 'studded leather armor'), item: STUDDED }));
   assert.equal(JSON.stringify(doc), before);
@@ -173,16 +175,16 @@ test('armor: unequip takes off its item bonus and gives back the Dex it capped; 
   assert.equal(apply(bare, step('equip', { item: CHAIN })).stat_block.defense.ac.value, 19);
 
   const s = scout();
-  const chain = apply(s, step('equip', { item: CHAIN }));
+  const chain = apply(unarmored(s), step('equip', { item: CHAIN }));
   assert.equal(chain.stat_block.defense.ac.value, 19, 'printed 16 + chain mail 4 - 1 Dex over its cap');
-  assert.equal(apply(s, step('equip', { item: armor('Padded Armor', 1, 1) })).stat_block.defense.ac.value, 17, 'no cap, no Dex lost');
-  assert.equal(apply(chain, step('unequip', { target: gearId(chain, 'leather armor'), item: LEATHER })).stat_block.defense.ac.value, 18,
+  assert.equal(apply(unarmored(s), step('equip', { item: armor('Padded Armor', 1, 1) })).stat_block.defense.ac.value, 17, 'no cap, no Dex lost');
+  assert.equal(apply(s, step('unequip', { target: gearId(s, 'leather armor'), item: LEATHER })).stat_block.defense.ac.value, 15,
     'leather armor gave 1; its cap of 4 hid none of Dex 2');
 });
 
 test('a later bonus on AC still adds on top of the armor', () => {
   const w = warrior();
-  const out = apply(apply(w, step('equip', { item: CHAIN })), { ...step('bonus', { target: '/stat_block/defense/ac/value', amount: 1, on: 'value' }), id: '01B' });
+  const out = apply(apply(unarmored(w), step('equip', { item: CHAIN })), { ...step('bonus', { target: '/stat_block/defense/ac/value', amount: 1, on: 'value' }), id: '01B' });
   assert.equal(out.stat_block.defense.ac.value, 22);
 });
 
@@ -197,7 +199,8 @@ test('equip and unequip that cannot apply fail or wait with a reason', () => {
     [step('unequip', { target: gearId(w, 'club') }), 'failed', /unequip needs the item's catalog entry/],
     [step('equip', { item: { name: 'Buckler', stat_block: { defense: { hardness: 3 } } } }), 'failed', /Buckler is not a weapon, armor or a shield/],
     [step('equip', { item: weapon('Net', 9, 'melee', '—', '') }), 'failed', /Net has no damage dice/],
-    [step('equip', { item: CHAIN }), 'failed', /the creature has no AC to change/, { ...w, stat_block: { ...w.stat_block, defense: {} } }],
+    [step('equip', { item: CHAIN }), 'failed', /the creature has no AC to change/, { ...w, stat_block: { ...unarmored(w).stat_block, defense: {} } }],
+    [step('equip', { item: CHAIN }), 'waiting', /the creature already has studded leather armor; take it off first, or swap it with replaces/],
     [step('equip', { item: CHAIN }), 'failed', /the creature has no stat block/, { name: 'Nothing' }],
   ];
   for (const [s, status, re, doc = w] of cases) {
@@ -287,7 +290,7 @@ test('major runes, die_size over a stale formula, and the dice count never below
   doc.stat_block.offense.offensive_actions[0].attack.damage[0].formula = '4d8+11';
   assert.deepEqual(strikes(apply(doc, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword'), ['longsword', [17, 12, 7], '1d8+11 slashing']);
   assert.deepEqual(saves(apply(doc, step('unequip', { target: '/stat_block/gear/@base.b.0', item: BREASTPLATE }))), [10, 13, 15]);
-  const plate = apply(axiomite(), step('equip', { item: runed(CHAIN, { resilient: 3 }) }));
+  const plate = apply(unarmored(axiomite()), step('equip', { item: runed(CHAIN, { resilient: 3 }) }));
   assert.equal(plate.stat_block.gear.at(-1).name, 'major resilient chain mail');
   const sword = runed(LONGSWORD, { dice: 4 });
   sword.stat_block.offense.weapon_modes[0].damage[0].die_size = 10;
@@ -337,8 +340,8 @@ test('only weapon gear counts, the most-runed match wins whatever the order, and
   assert.deepEqual(strikes(apply(blank, step('equip', { item: LONGSWORD }))).find((s) => s[0] === 'longsword')[1], [10, 5, 0], 'an empty name wields nothing');
   const odd = runed(CHAIN, { potency: 1 });
   odd.stat_block.offense = { weapon_modes: [] };
-  assert.equal(apply(scout(), step('equip', { item: odd })).stat_block.defense.ac.value, 20, 'armor with an empty weapon_modes is still armor');
-  const noSaves = scout();
+  assert.equal(apply(unarmored(scout()), step('equip', { item: odd })).stat_block.defense.ac.value, 20, 'armor with an empty weapon_modes is still armor');
+  const noSaves = unarmored(scout());
   assert.equal(apply(noSaves, step('equip', { item: runed(CHAIN, { resilient: 1 }) })).stat_block.defense.ac.value, 19, 'resilient with no saves to raise');
   const sword = runed(LONGSWORD, {});
   sword.stat_block.offense.weapon_modes[0].modifiers = [{ bonus_type: 'status', bonus_value: 3, subtype: 'attack' }, { bonus_type: 'item', bonus_value: 'x', subtype: 'attack' }];
@@ -355,7 +358,7 @@ const PLATE = {
 const moving = (doc) => {
   doc.stat_block.statistics.skills = [{ name: 'Athletics', value: 8 }, { name: 'Stealth', value: 6 }, { name: 'Diplomacy', value: 3 }];
   doc.stat_block.offense.speed = { movement: [{ movement_type: 'walk', name: '25 feet', subtype: 'speed', value: 25 }, { movement_type: 'swim', name: 'swim 20 feet', subtype: 'speed', value: 20 }] };
-  return tagItems(doc, 'base');
+  return tagItems(unarmored(doc), 'base');
 };
 const skills = (doc) => doc.stat_block.statistics.skills.map((s) => s.value);
 const speeds = (doc) => doc.stat_block.offense.speed.movement.map((m) => [m.value, m.name]);
@@ -489,11 +492,14 @@ test('a shield: AC only while raised, as an AC note; its Hardness, HP and BT on 
   const held = tagItems(out, '01EQ');
   assert.deepEqual(ac(apply(held, step('unequip', { target: gearId(held, 'steel shield'), item: STEEL }))), { value: 17 });
 
-  const two = tagItems(apply(held, { ...step('equip', { item: { ...STEEL, name: 'Tower Shield', stat_block: { ...STEEL.stat_block, defense: { ac_bonus: { bonus_type: 'shield', bonus_value: 4 } } } } }), id: '01T' }), '01T');
-  assert.deepEqual(ac(two).modifiers.map((m) => m.name), ['21 with shield raised'], 'one note: the newest shield\'s');
-  assert.equal(two.stat_block.gear.at(-1).modifiers, undefined, 'a shield with no stats gets none');
-  assert.deepEqual(ac(apply(two, step('unequip', { target: gearId(two, 'steel shield'), item: STEEL }))).modifiers.map((m) => m.name), ['21 with shield raised'],
-    'another shield is still held: the note stays');
+  const TOWER = { ...STEEL, name: 'Tower Shield', stat_block: { ...STEEL.stat_block, defense: { ac_bonus: { bonus_type: 'shield', bonus_value: 4 } } } };
+  assert.match(applyStep(held, step('equip', { item: TOWER })).reason, /already has steel shield/, 'a second shield waits');
+  const tower = apply(held, { ...step('equip', { item: TOWER, replaces: gearId(held, 'steel shield').split('@')[1], replaced: STEEL }), id: '01T' });
+  assert.deepEqual(ac(tower).modifiers.map((m) => m.name), ['21 with shield raised'], 'one note: the new shield\'s');
+  assert.equal(tower.stat_block.gear.at(-1).modifiers, undefined, 'a shield with no stats gets none');
+  const two = tagItems({ ...held, stat_block: { ...held.stat_block, gear: [...held.stat_block.gear, link('wooden shield', 4, 'Shields')] } }, 'base');
+  assert.deepEqual(ac(apply(two, step('unequip', { target: gearId(two, 'steel shield'), item: STEEL }))).modifiers.map((m) => m.name), ['19 with shield raised'],
+    'a printed second shield is still held: the note stays');
 });
 
 test('the raised-shield note follows AC: a bonus, armor and a level move', () => {
@@ -501,7 +507,7 @@ test('the raised-shield note follows AC: a bonus, armor and a level move', () =>
   printed.stat_block.defense.ac.modifiers = [{ name: 'vs. ranged', subtype: 'modifier' }, { name: '19 with shield raised', subtype: 'modifier' }];
   const names = (d) => ac(d).modifiers.map((m) => m.name);
   assert.deepEqual(names(apply(printed, step('bonus', { target: '/stat_block/defense/ac/value', amount: 2, on: 'value' }))), ['vs. ranged', '21 with shield raised']);
-  assert.deepEqual(names(apply(printed, step('equip', { item: CHAIN }))), ['vs. ranged', '23 with shield raised'], 'chain mail adds 4 to AC, and to the note');
+  assert.deepEqual(names(apply(unarmored(printed), step('equip', { item: CHAIN }))), ['vs. ranged', '23 with shield raised'], 'chain mail adds 4 to AC, and to the note');
   printed.stat_block.creature_type.level = 2;
   const moved = apply(printed, step('level', { by: 1, mode: 'move' }));
   assert.deepEqual(names(moved)[1], `${ac(moved).value + 2} with shield raised`);
@@ -540,7 +546,7 @@ test('a shield brings Shield Block, once; the last shield off takes it away', ()
   const one = tagItems(apply(warrior(), step('equip', { item: STEEL })), '01EQ');
   const reaction = one.stat_block.defense.reactive_abilities[0];
   assert.deepEqual([reaction.name, reaction.ability_type, reaction.action_type.name, reaction.links[0].aonid], ['Shield Block', 'reactive', 'Reaction', 32]);
-  assert.equal(blocks(apply(one, { ...step('equip', { item: STEEL }), id: '01B' })), 1, 'a second shield adds no second Shield Block');
+  assert.equal(blocks(apply(one, { ...step('equip', { item: STEEL, replaces: gearId(one, 'steel shield').split('@')[1], replaced: STEEL }), id: '01B' })), 1, 'a new shield adds no second Shield Block');
 
   const printed = warrior();
   printed.stat_block.defense.reactive_abilities = [{ name: 'Attack of Opportunity' }, { name: 'Shield Block', lab_id: 'base.sb.0' }];
@@ -588,7 +594,7 @@ test('property runes: each adds its printed extra damage to the Strike and its n
   assert.equal(strikes(minor)[2][2], '1d8+6 slashing, 1d6 acid');
   const mail = runed(CHAIN, { potency: 1, resilient: 1 });
   mail.stat_block.runes = [{ name: 'Slick', form: 'property' }];
-  assert.equal(apply(warrior(), step('equip', { item: mail })).stat_block.gear.at(-1).name, '+1 resilient slick chain mail', 'armor names its property runes too');
+  assert.equal(apply(unarmored(warrior()), step('equip', { item: mail })).stat_block.gear.at(-1).name, '+1 resilient slick chain mail', 'armor names its property runes too');
   const strong = runed(DAGGER, { potency: 1, dice: 2 });
   strong.stat_block.runes = [{ name: 'Thundering', form: 'property' }];
   assert.equal(apply(warrior(), step('equip', { item: strong })).stat_block.gear.at(-1).name, '+1 striking thundering dagger', 'fundamental runes first');
@@ -699,7 +705,7 @@ test('gear names: "with spikes" is part of a name, not ammunition; a linkless +1
 });
 
 test('unequipping armor gives back the Dex its cap hid', () => {
-  const chain = tagItems(apply(scout(), step('equip', { item: CHAIN })), '01EQ');
+  const chain = tagItems(apply(unarmored(scout()), step('equip', { item: CHAIN })), '01EQ');
   assert.equal(chain.stat_block.defense.ac.value, 19);
   assert.equal(apply(chain, step('unequip', { target: gearId(chain, 'chain mail'), item: CHAIN })).stat_block.defense.ac.value, 16,
     'chain mail off: its 4 goes, and the 1 Dex its cap hid comes back');
@@ -770,7 +776,7 @@ test('a swap that cannot apply fails or waits with a reason', () => {
 });
 
 test('unequip gives back the whole Speed penalty, even when equip stopped at 5 feet', () => {
-  const doc = scout();
+  const doc = unarmored(scout());
   doc.stat_block.offense.speed = { movement: [{ name: '10 feet', value: 10 }] };
   const speed = (d) => d.stat_block.offense.speed.movement[0].value;
   const on = tagItems(apply(doc, step('equip', { item: HEAVY })), '01EQ');
@@ -786,4 +792,35 @@ test('an equipped weapon\'s trait distances read as printed Strikes do: 20 feet,
   assert.deepEqual(strike.traits.map((t) => `${t.name} ${t.value}`),
     ['Volley 30 feet', 'Deadly d10', 'Odd 5 feet and 10 feet', 'Craft aft. sweep', 'Thrown 20 feet', 'Reach 10 feet', 'Range increment 100 feet']);
   assert.equal(bow.stat_block.traits[0].value, '30 ft.', 'the catalog entry is left alone');
+});
+
+test('one armor at a time: a second waits while one is worn, clothing included; a removal undone puts back only the first', () => {
+  const w = warrior();
+  const studded = gearId(w, 'studded leather armor');
+  // Monster Lab: remove studded leather, add chain mail with no replaces, then untick the removal.
+  const off = apply(w, step('unequip', { target: studded, item: STUDDED }));
+  const chain = apply(off, step('equip', { item: CHAIN }));
+  assert.equal(chain.stat_block.defense.ac.value, 19);
+  const undone = applyStep(w, step('equip', { item: CHAIN }));
+  assert.deepEqual([undone.status, undone.reason], ['waiting', 'the creature already has studded leather armor; take it off first, or swap it with replaces'],
+    'with the removal unticked, the chain mail waits instead of counting twice');
+  const clothed = tagItems({ ...unarmored(w), stat_block: { ...unarmored(w).stat_block, gear: [...unarmored(w).stat_block.gear, link("explorer's clothing", 1, 'Armor')] } }, 'base');
+  assert.equal(applyStep(clothed, step('equip', { item: CHAIN })).status, 'waiting', "explorer's clothing is armor: swap it out");
+  assert.equal(applyStep(unarmored(w), step('equip', { item: STEEL })).status, 'applied', 'a shield is not armor');
+  assert.equal(applyStep(w, step('equip', { item: LONGSWORD })).status, 'applied', 'nor is a weapon');
+  const unlinked = tagItems({ ...unarmored(w), stat_block: { ...unarmored(w).stat_block, gear: [...unarmored(w).stat_block.gear, { name: 'hide armor', type: 'stat_block_section' }] } }, 'base');
+  assert.equal(applyStep(unlinked, step('equip', { item: CHAIN })).status, 'applied', 'a gear entry with no link to Armor is not known as armor');
+  const withGear = (g) => tagItems({ ...unarmored(w), stat_block: { ...unarmored(w).stat_block, gear: [...unarmored(w).stat_block.gear, g] } }, 'base');
+  assert.equal(applyStep(withGear(link('religious symbol', 22, 'Armor')), step('equip', { item: CHAIN })).status, 'applied',
+    'bead 2cez: a religious symbol mislinked to Armor 22 (Gi) is not armor');
+  assert.equal(applyStep(withGear(link('gi', 22, 'Armor')), step('equip', { item: CHAIN })).status, 'waiting', 'a real gi still is');
+});
+
+test('a creature printed with two armors: each one off takes its bonus, though its AC counts one (a known limit)', () => {
+  const two = tagItems({ ...warrior(), stat_block: { ...warrior().stat_block, gear: [...warrior().stat_block.gear, link('breastplate', 8, 'Armor')] } }, 'base');
+  assert.equal(applyStep(two, step('equip', { item: CHAIN })).status, 'waiting');
+  const one = apply(two, step('unequip', { target: gearId(two, 'breastplate'), item: BREASTPLATE }));
+  assert.equal(one.stat_block.defense.ac.value, 13, 'printed 17, less the breastplate\'s 4: the engine can\'t tell which suit the AC counted');
+  const swapped = apply(two, step('equip', { item: CHAIN, replaces: gearId(two, 'breastplate').split('@')[1], replaced: BREASTPLATE }));
+  assert.equal(swapped.stat_block.defense.ac.value, 17, 'a swap takes the replaced suit as the worn one: breastplate 4 off, chain mail 4 on');
 });
