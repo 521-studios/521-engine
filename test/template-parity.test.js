@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { diff } from '../src/index.js';
-import { FIXTURES, applyOps, check, compare, fileOf, parseArgs, wrap } from '../tools/template-parity.mjs';
+import { FIXTURES, applyOps, check, compare, fileOf, liveGo, parseArgs, wrap } from '../tools/template-parity.mjs';
 
 const readJSON = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const index = readJSON(join(FIXTURES, 'index.json'));
@@ -104,4 +104,38 @@ test('parseArgs reads the modes and refuses what it does not know', () => {
   assert.deepEqual(parseArgs(['--golden', '--repin', '--all']), { template: [], golden: true, repin: true, all: true });
   assert.throws(() => parseArgs(['--template']), /--template needs a value/);
   assert.throws(() => parseArgs(['--nope']), /unknown argument --nope/);
+});
+
+test('liveGo caches a complete Go run whole, refuses a short one, and makes a bad cache file again', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'live-'));
+  const file = join(dir, 'c', 't.gz');
+  const pairs = [{ id: 'a' }, { id: 'b' }];
+  const baseOf = (p) => ({ name: p.id });
+  const go = (skip) => async (inputs, onResult) => {
+    for (const i of inputs) if (i.id !== skip) onResult(i.id, { creature: { ...i.creature, elite: true } });
+  };
+  try {
+    await assert.rejects(liveGo(go('b'), file, pairs, baseOf, {}), /no result for 1 of 2 pairs \(first b\)/);
+    assert.equal(existsSync(file), false, 'a short run is not cached');
+    const stored = await liveGo(go(), file, pairs, baseOf, {});
+    assert.deepEqual(stored.a, { ops: [{ op: 'add', path: '/elite', value: true }] });
+    const never = async () => { throw new Error('Go ran again'); };
+    assert.deepEqual(await liveGo(never, file, pairs, baseOf, {}), stored, 'the next run reads the cache');
+    writeFileSync(file, 'not gzip');
+    assert.deepEqual(await liveGo(go(), file, pairs, baseOf, {}), stored, 'a cache file that does not read is made again');
+    await assert.rejects(liveGo(async (inputs, onResult) => onResult('z', { creature: {} }), join(dir, 'x.gz'), pairs, baseOf, {}), /z, which was not asked for/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('every known.json entry names its creature file, a path and a reason', () => {
+  for (const [template, entries] of Object.entries(readJSON(join(FIXTURES, 'known.json')))) {
+    assert.match(template, /\.json$/);
+    for (const k of entries) {
+      assert.match(k.path, /^\/stat_block\//, template);
+      assert.ok(k.reason, `${template} ${k.path}`);
+      if (k.creature !== undefined) assert.match(k.creature, /^(monsters|npcs)\/.+\.json$/, template);
+    }
+  }
 });

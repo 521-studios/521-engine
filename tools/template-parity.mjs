@@ -26,7 +26,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -151,15 +151,22 @@ function goRecorder() {
     const child = spawn(bin, [], { env: { ...process.env, PFSRD2_DATA: DATA }, stdio: ['pipe', 'pipe', 'inherit'] });
     const out = new Map();
     let buf = '';
+    const fail = (e) => { child.kill(); reject(e); };
     child.stdout.setEncoding('utf8'); // a character split across two chunks stays whole
     child.stdout.on('data', (chunk) => {
       buf += chunk;
       let nl;
       while ((nl = buf.indexOf('\n')) >= 0) {
-        const { id, ...r } = JSON.parse(buf.slice(0, nl));
-        if (onResult) onResult(id, r);
-        else out.set(id, r);
+        const line = buf.slice(0, nl);
         buf = buf.slice(nl + 1);
+        try {
+          const { id, ...r } = JSON.parse(line);
+          if (onResult) onResult(id, r);
+          else out.set(id, r);
+        } catch (e) {
+          fail(new Error(`recorder result ${line.slice(0, 120)}: ${e.message}`));
+          return;
+        }
       }
     });
     child.stdin.on('error', reject); // the recorder died mid-input; close reports why
@@ -169,7 +176,7 @@ function goRecorder() {
     (async () => {
       for (const p of pairs) if (!child.stdin.write(`${JSON.stringify(p)}\n`)) await once(child.stdin, 'drain');
       child.stdin.end();
-    })().catch(reject);
+    })().catch(fail);
   });
   return [run, commit];
 }
@@ -213,6 +220,8 @@ async function record(args) {
   if (!fresh.length) throw new Error('record needs --golden, --template <path> or --repin');
   const [run, commit] = goRecorder();
   const results = await run(fresh.map((p) => ({ id: p.id, ...load(DATA, p) })));
+  const missing = fresh.filter((p) => !results.has(p.id));
+  if (missing.length) throw new Error(`Go gave no result for ${missing.length} pairs (first ${missing[0].id}); nothing recorded`);
   mkdirSync(join(FIXTURES, 'go'), { recursive: true });
   for (const p of fresh) {
     for (const path of [p.creature, p.template]) {
@@ -228,22 +237,27 @@ async function record(args) {
   console.log(`recorded ${fresh.length} pairs at pfsrd2-data-api ${commit.slice(0, 12)}`);
 }
 
-// Go's results for one template on these creatures in a live run, from the cache or run now and cached, each
-// stored as ops from its base creature: a whole corpus of Go documents is never held at once (hgv6.5).
-async function liveGo(run, apiCommit, template, bases, label) {
-  const dir = join(CACHE, `go-${apiCommit.slice(0, 12)}-${git(DATA, 'rev-parse', 'HEAD').slice(0, 12)}`);
-  const file = join(dir, `${fileOf(`${template}@${label}`)}.gz`);
-  const pairs = bases.map((c) => ({ id: pairId(template, c), creature: c, template, selections: [] }));
-  if (existsSync(file)) return [pairs, JSON.parse(gunzipSync(readFileSync(file)))];
+// Go's results for one template's pairs in a live run, from the cache file or run now and cached, each stored as
+// ops from its base creature (baseOf(pair)): a whole corpus of Go documents is never held at once (hgv6.5). Only a
+// run with a result for every pair is cached, written whole or not at all; a cache file that doesn't read is made
+// again.
+export async function liveGo(run, file, pairs, baseOf, template) {
+  if (existsSync(file)) {
+    try { return JSON.parse(gunzipSync(readFileSync(file))); } catch { rmSync(file); }
+  }
   const byId = new Map(pairs.map((p) => [p.id, p]));
   const stored = {};
-  const tmpl = readJSON(join(DATA, template));
-  const inputs = function* () { for (const p of pairs) yield { id: p.id, creature: readJSON(join(DATA, p.creature)), template: tmpl, selections: [] }; };
-  await run(inputs(),
-    (id, r) => { stored[id] = toStored(readJSON(join(DATA, byId.get(id).creature)), r); });
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(file, gzipSync(JSON.stringify(stored)));
-  return [pairs, stored];
+  const inputs = function* () { for (const p of pairs) yield { id: p.id, creature: baseOf(p), template, selections: [] }; };
+  await run(inputs(), (id, r) => {
+    if (!byId.has(id)) throw new Error(`Go gave a result for ${id}, which was not asked for`);
+    stored[id] = toStored(baseOf(byId.get(id)), r);
+  });
+  const missing = pairs.filter((p) => !Object.hasOwn(stored, p.id));
+  if (missing.length) throw new Error(`Go gave no result for ${missing.length} of ${pairs.length} pairs (first ${missing[0].id}); nothing cached`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(`${file}.tmp`, gzipSync(JSON.stringify(stored)));
+  renameSync(`${file}.tmp`, file);
+  return stored;
 }
 
 // Runs the recorded pairs (or, with live, the given templates through Go) and returns [{ id, template, ...verdict }].
@@ -264,7 +278,9 @@ export async function check({ pair, live = false, template = [], all = false, cr
     const [run, commit] = goRecorder();
     const verdicts = [];
     for (const t of templates) {
-      const [pairs, stored] = await liveGo(run, commit, t, bases, label);
+      const pairs = bases.map((c) => ({ id: pairId(t, c), creature: c, template: t, selections: [] }));
+      const dir = join(CACHE, `go-${commit.slice(0, 12)}-${git(DATA, 'rev-parse', 'HEAD').slice(0, 12)}`);
+      const stored = await liveGo(run, join(dir, `${fileOf(`${t}@${label}`)}.gz`), pairs, (p) => readJSON(join(DATA, p.creature)), readJSON(join(DATA, t)));
       for (const p of pairs) verdicts.push(verdict(DATA, p, fromStored(readJSON(join(DATA, p.creature)), stored[p.id])));
     }
     return verdicts;
