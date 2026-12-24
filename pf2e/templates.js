@@ -5,8 +5,8 @@
 //
 // Operations so far: adjustment and add_item (hgv6.2, Elite and Weak); replace, raise_to, size_increment,
 // replace_highest_with, replace_one_die, set_reach, value_from and no_op (hgv6.3); add_item in full, add_modifier,
-// remove_item, remove_all_except, add_strike, value_from into an item, and the undead strip (hgv6.4). add_items,
-// select and set_tradition_skill still throw.
+// remove_item, remove_all_except, add_strike, value_from into an item, the undead strip, and add_items from the
+// template's ability pool or sections (hgv6.4). select and set_tradition_skill still throw.
 // templateObject() gives the same numeric changes as a game object, so explain() names the template on each.
 // Effects are data only: targets are JSONPath-like strings, conditionals a small comparison language, and
 // nothing in a template is evaluated as code.
@@ -648,11 +648,116 @@ function applyEffectGroup(statBlock, effects) {
 }
 
 // Go's containsWildcard counts [*] only; a filter target goes through applySingleEffect.
-function applyChange(statBlock, change) {
+function applyChange(statBlock, change, pool, sections) {
   for (const effects of groupEffects(change.effects ?? [])) {
-    if (effects[0].operation === 'add_items') throw new Error('add_items is not supported yet');
+    if (effects[0].operation === 'add_items') {
+      for (const eff of effects) {
+        try {
+          applyAddItems(statBlock, eff, pool, sections);
+        } catch (e) {
+          throw new Error(`add_items (${eff.item !== undefined ? `ability ${abilityNameOf(eff.item)}` : eff.source ?? ''}, target "${eff.target}"): ${e.message}`);
+        }
+      }
+      continue;
+    }
     if (effects[0].operation === 'select') continue;
     applyEffectGroup(statBlock, effects);
+  }
+}
+
+// ---- add_items: a template's abilities, from its pool or its sections ----
+
+// The pool: every change's abilities, then the template's.
+const abilityPool = (rules) => [...(rules.changes ?? []).flatMap((c) => c.abilities ?? []), ...(rules.abilities ?? [])];
+const SENSES = new Set(['darkvision', 'greater darkvision', 'low-light vision', 'scent', 'tremorsense', 'wavesense', 'lifesense',
+  'all-around vision', 'echolocation', 'thoughtsense', 'motionsense']);
+const isKnownSense = (name) => SENSES.has(name.toLowerCase());
+const CATEGORY_TARGETS = {
+  special_sense: '$.senses.special_senses',
+  hp_automatic: '$.defense.hitpoints[*].automatic_abilities',
+  automatic: '$.defense.automatic_abilities',
+  reactive: '$.defense.reactive_abilities',
+  interaction: '$.interaction_abilities',
+  offensive: '$.offense.offensive_actions',
+};
+// An ability-only template becomes one change adding each ability where its category puts it.
+function targetForAbility(a) {
+  const category = isObject(a) && typeof a.ability_category === 'string' ? a.ability_category : '';
+  if (CATEGORY_TARGETS[category]) return CATEGORY_TARGETS[category];
+  if (category === '' && isKnownSense(abilityNameOf(a))) return CATEGORY_TARGETS.special_sense;
+  return CATEGORY_TARGETS.automatic;
+}
+const synthesizeAbilitiesChange = (abilities) => ({
+  change_category: 'abilities', text: '- Add the following abilities.', abilities,
+  effects: abilities.map((a) => ({ operation: 'add_items', item: a, target: targetForAbility(a) })),
+});
+
+const SOURCE_NAME = /\[\?\(@\.name=='((?:[^'\\]|\\.)*)'\)\]/;
+const unescapeFilter = (v) => v.replace(/\\(.)/gs, '$1');
+const isSenseTarget = (target) => target.endsWith('special_senses');
+const isSenseAbility = (a) => (isObject(a) && a.ability_category === 'special_sense') || isKnownSense(abilityNameOf(a));
+function toSpecialSense(a) {
+  if (!isObject(a)) return a;
+  const ss = { ...clone(a), subtype: 'special_sense', type: 'stat_block_section' };
+  delete ss.ability_type;
+  return ss;
+}
+// An offensive ability goes in the wrapper real creatures use; one that is already a wrapper goes as it is.
+function wrapOffensive(a) {
+  if (!isObject(a) || ['ability', 'attack', 'spells', 'mythic_ability'].some((k) => Object.hasOwn(a, k))) return clone(a);
+  return { name: abilityNameOf(a), ability: clone(a), offensive_action_type: 'ability', subtype: 'offensive_action', type: 'stat_block_section' };
+}
+const itemForTarget = (a, target) => (isSenseTarget(target) ? toSpecialSense(a) : target.endsWith('offensive_actions') ? wrapOffensive(a) : clone(a));
+
+// The abilities an add_items effect adds, by target: its own item; the pool's by name filter; the abilities of a
+// section ($.sections..., the last name filter naming it); or the whole pool, senses going to special_senses.
+function collectPoolItems(eff, pool, sections) {
+  if (eff.item !== undefined && eff.item !== null) return [[eff.target, [itemForTarget(eff.item, eff.target)]]];
+  const source = eff.source ?? '';
+  if (source === '') throw new Error('add_items effect has neither item nor source');
+  if (source.startsWith('$.sections')) return [[eff.target, sectionAbilities(sections, source, eff.target)]];
+  if (source.includes('[?(')) {
+    const m = source.match(SOURCE_NAME);
+    if (!m) throw new Error(`unparseable filter in add_items source "${source}"`);
+    const want = unescapeFilter(m[1]).toLowerCase();
+    const items = pool.filter((a) => abilityNameOf(a).toLowerCase() === want).map((a) => itemForTarget(a, eff.target));
+    if (items.length === 0) throw new Error(`no template ability matches filter "${unescapeFilter(m[1])}"`);
+    return [[eff.target, items]];
+  }
+  const senses = pool.filter(isSenseAbility).map(toSpecialSense);
+  const rest = isSenseTarget(eff.target) ? [] : pool.filter((a) => !isSenseAbility(a)).map((a) => itemForTarget(a, eff.target));
+  return [[CATEGORY_TARGETS.special_sense, senses], [eff.target, rest]].filter(([, items]) => items.length > 0);
+}
+function sectionAbilities(sections, source, target) {
+  const filters = [...source.matchAll(new RegExp(SOURCE_NAME, 'g'))];
+  if (filters.length === 0) throw new Error(`no name filter in sections source "${source}"`);
+  const want = filters.at(-1)[1].toLowerCase(); // as Go: not unescaped
+  const found = [];
+  const walk = (nodes) => {
+    for (const sec of Array.isArray(nodes) ? nodes : []) {
+      if (!isObject(sec)) continue;
+      if (String(sec.name ?? '<nil>').toLowerCase() === want && Array.isArray(sec.abilities)) found.push(...sec.abilities);
+      walk(sec.sections);
+    }
+  };
+  walk(sections);
+  if (found.length === 0) throw new Error(`sections source "${source}" matched no abilities`);
+  return found.map((a) => itemForTarget(a, target));
+}
+// Appends each item whose name isn't there yet to every list at target, made if missing; each list gets its own copy.
+function applyAddItems(statBlock, eff, pool, sections) {
+  for (const [target, items] of collectPoolItems(eff, pool, sections)) {
+    let resolved = resolvePath(statBlock, target);
+    if (resolved.length === 0) resolved = resolveOrCreate(statBlock, target);
+    if (resolved.length === 0) throw new Error(`add_items target "${target}" does not resolve and cannot be created`);
+    resolved.forEach((rv, i) => {
+      const arr = Array.isArray(get(rv)) ? get(rv) : [];
+      for (const item of i > 0 ? items.map(clone) : items) {
+        const name = abilityNameOf(item);
+        if (name === '' || !nameIn(arr, name)) arr.push(item);
+      }
+      set(rv, arr);
+    });
   }
 }
 
@@ -725,12 +830,12 @@ export function applyTemplate(creature, template, selections = []) {
   const statBlock = working.stat_block;
   if (!isObject(statBlock)) throw new Error('creature has no stat_block');
   const rules = rulesOf(template);
-  const changes = rules.changes ?? [];
-  if (changes.length === 0 && (rules.abilities ?? []).length > 0) throw new Error('ability-only templates are not supported yet');
+  const pool = abilityPool(rules);
+  const changes = (rules.changes ?? []).length === 0 && pool.length > 0 ? [synthesizeAbilitiesChange(rules.abilities ?? [])] : rules.changes ?? [];
   if (changes.some((c) => (c.effects ?? []).some((e) => e.operation === 'select')) || selections.length > 0) {
     throw new Error('template selections are not supported yet');
   }
-  for (const change of changes) applyChange(statBlock, change);
+  for (const change of changes) applyChange(statBlock, change, pool, template.sections);
   stripUndead(creature.stat_block, statBlock);
   normalizeSenseShapes(working);
   return working;

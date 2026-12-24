@@ -139,11 +139,12 @@ test('a family\'s rules are under monster_family', () => {
 
 test('what is not built yet throws, and so do bad values', () => {
   const cases = [
-    [T({ operation: 'add_items', target: '$.offense' }), /add_items is not supported yet/],
     [T({ operation: 'select', target: '$.offense', selection: {} }), /selections are not supported yet/],
-    [{ monster_template: { abilities: [{ name: 'Grab' }] } }, /ability-only templates are not supported yet/],
     [T({ operation: 'set_tradition_skill', target: '$.offense.offensive_actions' }), /set_tradition_skill is not supported yet/],
     [T({ operation: 'add_item', target: '$.languages' }), /add_item requires item or name/],
+    [T({ operation: 'add_items', target: '$.defense.automatic_abilities' }), /neither item nor source/],
+    [T({ operation: 'add_items', target: '$.defense.automatic_abilities', source: "$.abilities[?(@.name=='Nope')]" }), /add_items \(\$.abilities.*no template ability matches filter "Nope"/],
+    [T({ operation: 'add_items', target: '$.defense.automatic_abilities', source: '$.sections[*].abilities' }), /no name filter/],
     [T({ operation: 'remove_all_except', target: '$.offense.offensive_actions' }), /movement_type required/],
     [T({ operation: 'add_strike', target: '$.offense.offensive_actions', item: {} }), /item.weapon is required/],
     [T({ operation: 'adjustment', target: '$.defense.ac.value', value: '2' }), /adjustment value is not numeric/],
@@ -389,4 +390,30 @@ test('the undead strip: a living base loses its creature-type traits and living-
   assert.deepEqual(bones.offense.offensive_actions, []);
   const already = base([trait('Undead', ['creature_type']), trait('Humanoid', ['creature_type'])]);
   assert.deepEqual(run(already, { operation: 'no_op', target: '$.x' }).creature_type.traits.length, 2, 'an undead base: no strip');
+});
+
+test('add_items: by name, the whole pool (senses to special_senses), a section, or an ability-only template by category', () => {
+  const pool = [{ name: 'Darkvision' }, { name: 'Grab', ability_category: 'offensive' }, { name: 'Ferocity' }, { name: 'Spiritsense', ability_category: 'special_sense' }];
+  const tpl = (effects, extra = {}) => ({ name: 'T', monster_template: { changes: [{ effects, abilities: pool }] }, ...extra });
+  const sensed = () => ({ ...tiny(), stat_block: { ...tiny().stat_block, senses: {} } });
+  const go = (effects, extra) => sb(applyTemplate(sensed(), tpl(effects, extra)));
+  assert.throws(() => applyTemplate(tiny(), tpl([{ operation: 'add_items', target: '$.defense.automatic_abilities', source: '$.abilities' }])), /special_senses" does not resolve/, 'no senses at all: as Go, an error');
+  const auto = (source) => ({ operation: 'add_items', target: '$.defense.automatic_abilities', source });
+  assert.deepEqual(go([auto("$.abilities[?(@.name=='ferocity')]")]).defense.automatic_abilities, [{ name: 'Ferocity' }]);
+  const all = go([auto('$.abilities')]);
+  assert.deepEqual(all.defense.automatic_abilities.map((a) => a.name), ['Grab', 'Ferocity']);
+  assert.deepEqual(all.senses.special_senses.map((a) => [a.name, a.subtype, a.ability_type]), [['Darkvision', 'ability', 'special_sense'], ['Spiritsense', 'ability', 'special_sense']], 'shaped as schema 1.4 abilities at the end');
+  const twice = go([auto('$.abilities'), auto("$.abilities[?(@.name=='FEROCITY')]")]);
+  assert.equal(twice.defense.automatic_abilities.length, 2, 'a name already there is not added again');
+  const off = go([{ operation: 'add_items', target: '$.offense.offensive_actions', source: "$.abilities[?(@.name=='Grab')]" }]).offense.offensive_actions.at(-1);
+  assert.deepEqual(off, { name: 'Grab', ability: { name: 'Grab', ability_category: 'offensive' }, offensive_action_type: 'ability', subtype: 'offensive_action', type: 'stat_block_section' });
+  const sections = [{ name: 'Family', sections: [{ name: 'Basic Abilities', abilities: [{ name: 'Slow' }] }] }];
+  assert.deepEqual(go([auto("$.sections[?(@.name=='Family')].sections[?(@.name=='Basic Abilities')].abilities")], { sections }).defense.automatic_abilities, [{ name: 'Slow' }]);
+  assert.throws(() => go([auto("$.sections[?(@.name=='Other')].abilities")], { sections }), /matched no abilities/);
+  const hp = { ...tiny(), stat_block: { ...tiny().stat_block, senses: {}, defense: { hitpoints: [{ hp: 1 }, { hp: 2 }] } } };
+  const only = sb(applyTemplate(hp, { name: 'A', monster_template: { abilities: [{ name: 'Negative Healing', ability_category: 'hp_automatic' }, { name: 'Scent' }, { name: 'Odd', ability_category: 'unknown' }] } }));
+  assert.deepEqual(only.defense.hitpoints.map((h) => h.automatic_abilities), [[{ name: 'Negative Healing', ability_category: 'hp_automatic' }], [{ name: 'Negative Healing', ability_category: 'hp_automatic' }]]);
+  assert.notEqual(only.defense.hitpoints[0].automatic_abilities[0], only.defense.hitpoints[1].automatic_abilities[0], 'each place its own copy');
+  assert.deepEqual(only.senses.special_senses.map((a) => a.name), ['Scent']);
+  assert.deepEqual(only.defense.automatic_abilities.map((a) => a.name), ['Odd'], 'an unknown category: automatic');
 });

@@ -59,7 +59,10 @@ test('applyOps: add, remove and replace in objects and arrays', () => {
 // Templates the engine builds so far: each recorded pair of theirs must match Go. Every other pair must fail on an
 // operation or feature not built yet; one that starts to match fails the test until its template is added here.
 const BUILT = ['monster_templates/monster_core/elite.json', 'monster_templates/monster_core/weak.json',
-  'monster_templates/bestiary/elite.json', 'monster_templates/bestiary/weak.json'];
+  'monster_templates/bestiary/elite.json', 'monster_templates/bestiary/weak.json',
+  'monster_templates/book_of_the_dead/zombie.json', 'monster_templates/book_of_the_dead/ghost.json',
+  'monster_templates/book_of_the_dead/mummy.json', 'monster_templates/war_of_immortals/mythic_ambusher.json',
+  'monster_templates/war_of_immortals/mythic_striker.json', 'monster_templates/war_of_immortals/mythic_brute.json'];
 
 test('check runs every recorded pair: built templates match Go, the rest wait on what is not built yet', async () => {
   const verdicts = await check();
