@@ -470,11 +470,10 @@ test('equip with replaces that cannot apply', () => {
   assert.deepEqual(reason(w, step('equip', { item: LONGSWORD, replaces: 'base.melee.1' })), ['failed', 'tongue is not a melee Strike with a bonus and damage dice to base Longsword on'], 'the tongue has no dice');
   assert.deepEqual(reason(w, step('equip', { item: LONGSWORD, replaces: 'base.ranged.0' }))[0], 'failed', 'a melee weapon cannot replace a ranged Strike');
   for (const [s, why] of [
-    [step('equip', { item: CHAIN, replaces: 'base.melee.0' }), 'armor'],
     [step('equip', { item: LONGSWORD, replaces: '' }), 'empty'],
     [step('equip', { item: LONGSWORD, replaces: 3 }), 'not a string'],
     [step('unequip', { target: gearId(w, 'club'), item: LONGSWORD, replaces: 'base.melee.0' }), 'unequip'],
-  ]) assert.deepEqual(reason(w, s), ['failed', 'replaces names the lab id of a Strike, when equipping a weapon'], why);
+  ]) assert.deepEqual(reason(w, s), ['failed', 'replaces names the lab id of what an equip takes the place of'], why);
 });
 
 const STEEL = {
@@ -720,4 +719,61 @@ test('an equipped weapon\'s rarity stays off its Strike, as on every printed Str
     const t = apply(warrior(), step('equip', { item: weapon('Odd', 2001, 'melee', '1d6', 'slashing', [r, 'Agile']) })).stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'odd').attack.traits;
     assert.deepEqual(t.map((x) => x.name), ['Agile'], r);
   }
+});
+
+const names = (doc) => doc.stat_block.gear.map((g) => g.name);
+const HEAVY = armor('Full Plate', 9, 6, 0);
+HEAVY.stat_block.defense.speed_penalty = { bonus_value: -10 };
+const BUCKLER = {
+  name: 'Buckler', aonid: 1, 'game-obj': 'Shields',
+  stat_block: { subtype: 'shield', defense: { ac_bonus: { bonus_type: 'shield', bonus_value: 1 }, hitpoints: { hardness: 3, hp: 6, break_threshold: 3 } } },
+};
+
+test('armor swaps in one step, as unequip then equip would, in the old one\'s place', () => {
+  const doc = axiomite();
+  doc.stat_block.gear.push({ ...link('rope', 1, 'Equipment'), lab_id: 'rope' });
+  const before = JSON.stringify(doc);
+  const old = gearId(doc, '+2 resilient breastplate').split('@')[1];
+  const out = apply(doc, step('equip', { item: CHAIN, replaces: old, replaced: BREASTPLATE }));
+  const two = apply(apply(doc, step('unequip', { target: gearId(doc, '+2 resilient breastplate'), item: BREASTPLATE })), step('equip', { item: CHAIN }));
+  assert.deepEqual(out.stat_block.defense, two.stat_block.defense);
+  assert.equal(out.stat_block.defense.ac.value, 24); // the +2 rune went with it
+  assert.deepEqual(['fort', 'ref', 'will'].map((k) => out.stat_block.defense.saves[k].value), [12, 15, 17]);
+  assert.deepEqual(names(out), ['+1 striking warhammer', 'chain mail', 'rope']);
+  assert.equal(JSON.stringify(doc), before);
+});
+
+test('a shield swaps in one step: its AC note is replaced and Shield Block stays as it was', () => {
+  const doc = tagItems(apply(warrior(), step('equip', { item: STEEL })), '01EQ');
+  doc.stat_block.defense.reactive_abilities[0].text = 'as printed';
+  const old = gearId(doc, 'steel shield').split('@')[1];
+  const out = apply(doc, step('equip', { item: BUCKLER, replaces: old, replaced: STEEL }));
+  assert.deepEqual(out.stat_block.defense.ac.modifiers.map((m) => m.name), ['18 with shield raised']);
+  assert.deepEqual(out.stat_block.defense.reactive_abilities.map((a) => [a.name, a.text]), [['Shield Block', 'as printed']]);
+  assert.deepEqual(names(out), ['club', 'javelin', 'studded leather armor', 'buckler']);
+  assert.deepEqual(out.stat_block.gear.at(-1).modifiers.map((m) => m.name), ['Hardness 3', 'HP 6', 'BT 3']);
+});
+
+test('a swap that cannot apply fails or waits with a reason', () => {
+  const w = warrior();
+  const old = gearId(w, 'studded leather armor').split('@')[1];
+  for (const [params, status, re] of [
+    [{ item: CHAIN, replaces: 'base.gone.0', replaced: STUDDED }, 'waiting', /no longer on the creature/],
+    [{ item: CHAIN, replaces: old }, 'failed', /needs its catalog entry/],
+    [{ item: STEEL, replaces: old, replaced: STUDDED }, 'failed', /Steel Shield can't take the place of Studded Leather Armor/],
+    [{ item: CHAIN, replaces: '', replaced: STUDDED }, 'failed', /replaces names the lab id/],
+  ]) {
+    const r = applyStep(w, step('equip', params));
+    assert.equal(r.status, status, r.reason);
+    assert.match(r.reason, re);
+  }
+});
+
+test('unequip gives back the whole Speed penalty, even when equip stopped at 5 feet', () => {
+  const doc = scout();
+  doc.stat_block.offense.speed = { movement: [{ name: '10 feet', value: 10 }] };
+  const speed = (d) => d.stat_block.offense.speed.movement[0].value;
+  const on = tagItems(apply(doc, step('equip', { item: HEAVY })), '01EQ');
+  assert.equal(speed(on), 5);
+  assert.equal(speed(apply(on, step('unequip', { target: gearId(on, 'full plate'), item: HEAVY }))), 15);
 });
