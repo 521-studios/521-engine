@@ -331,7 +331,7 @@ function applyRemoveItem(rv, eff) {
 function applyRemoveAllExcept(rv, eff) {
   const arr = get(rv);
   if (!Array.isArray(arr)) return;
-  if (!eff.movement_type) throw new Error('remove_all_except: movement_type required');
+  if (typeof eff.movement_type !== 'string' || eff.movement_type === '') throw new Error('remove_all_except: movement_type required');
   set(rv, arr.filter((e) => isObject(e) && lowerOf(e.movement_type) === eff.movement_type.toLowerCase()));
 }
 
@@ -372,7 +372,7 @@ function applyAddStrike(rv, eff) {
   if (!source) return;
   const wrapper = clone(source);
   const first = source.attack.damage[0];
-  const entry = { damage_type: first.damage_type, formula: first.formula, subtype: 'attack_damage', type: 'stat_block_section' };
+  const entry = { damage_type: first.damage_type ?? null, formula: first.formula ?? null, subtype: 'attack_damage', type: 'stat_block_section' };
   if (first.persistent === true) entry.persistent = true;
   if (typeof cfg.damage_type === 'string' && cfg.damage_type !== '') entry.damage_type = cfg.damage_type;
   Object.assign(wrapper.attack, {
@@ -705,7 +705,7 @@ const CATEGORY_TARGETS = {
 // An ability-only template becomes one change adding each ability where its category puts it.
 function targetForAbility(a) {
   const category = isObject(a) && typeof a.ability_category === 'string' ? a.ability_category : '';
-  if (CATEGORY_TARGETS[category]) return CATEGORY_TARGETS[category];
+  if (Object.hasOwn(CATEGORY_TARGETS, category)) return CATEGORY_TARGETS[category];
   if (category === '' && isKnownSense(abilityNameOf(a))) return CATEGORY_TARGETS.special_sense;
   return CATEGORY_TARGETS.automatic;
 }
@@ -885,7 +885,7 @@ function spellSwapEffects(statBlock, sel, swaps, resolveSpell) {
   return swaps.map((sw) => {
     if (!sw?.from || !sw?.replacement_game_id) throw badSelection('spell swap requires from and replacement_game_id');
     const slots = [];
-    for (const oa of statBlock.offense?.offensive_actions ?? []) {
+    for (const oa of (isObject(statBlock.offense) && Array.isArray(statBlock.offense.offensive_actions) ? statBlock.offense.offensive_actions : [])) {
       for (const l of (isObject(oa?.spells) && Array.isArray(oa.spells.spell_list) ? oa.spells.spell_list : [])) {
         for (const sp of (isObject(l) && Array.isArray(l.spells) ? l.spells : [])) {
           if (isObject(sp) && typeof sp.name === 'string' && sp.name.toLowerCase() === sw.from.toLowerCase()) {
@@ -908,7 +908,7 @@ function spellSwapEffects(statBlock, sel, swaps, resolveSpell) {
     if (!slot.cantrip && cantrip) throw badSelection(`${doc.name} is a cantrip; the replaced spell is rank ${slot.rank}`);
     if (!slot.cantrip && (!isNumber(spell.rank) || Math.trunc(spell.rank) !== slot.rank)) throw badSelection(`${doc.name} is rank ${spell.rank}, the replaced spell is rank ${slot.rank} (same rank required)`);
     const lower = doc.name.toLowerCase();
-    const value = { name: lower, subtype: 'spell', type: 'stat_block_section', links: [{ name: lower, alt: lower, aonid: doc.aonid, 'game-obj': 'Spells', type: 'link' }] };
+    const value = { name: lower, subtype: 'spell', type: 'stat_block_section', links: [{ name: lower, alt: lower, aonid: doc.aonid ?? null, 'game-obj': 'Spells', type: 'link' }] };
     for (const k of ['count', 'count_text']) if (Object.hasOwn(slot.entry, k)) value[k] = slot.entry[k];
     return { operation: 'replace', target: `${sel.target}[?(@.name=='${escapeFilterName(sw.from.toLowerCase())}')]`, value };
   });
@@ -970,7 +970,7 @@ function applySelections(statBlock, rules, chosen, pool, sections, resolveSpell)
       let e = eff;
       if (renames.size > 0 && typeof e.source === 'string' && e.source !== '') {
         let source = e.source;
-        for (const [from, to] of renames) source = source.replaceAll(`=='${from}'`, `=='${escapeFilterName(to)}'`);
+        for (const [from, to] of renames) source = source.replaceAll(`=='${from}'`, () => `=='${escapeFilterName(to)}'`);
         e = { ...e, source };
       }
       try {
