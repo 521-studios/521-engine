@@ -58,8 +58,9 @@ export function convertCreature(doc) {
       `/stat_block/statistics/skills/${i}/value`);
   });
 
+  // Player Core: no penalty takes a Speed below 5 feet. A character's speed nodes will need the same data.min.
   (sb.offense?.speed?.movement ?? []).forEach((m, i) => {
-    if (isInt(m.value)) node(unique('speed', m.movement_type ?? 'other'), m.value, `/stat_block/offense/speed/movement/${i}/value`);
+    if (isInt(m.value)) node(unique('speed', m.movement_type ?? 'other'), m.value, `/stat_block/offense/speed/movement/${i}/value`, { min: 5 });
   });
 
   (sb.offense?.offensive_actions ?? []).forEach((action, i) => {

@@ -10,6 +10,7 @@ import { DRAINED_HP } from '../pf2e/modules.js';
 
 const registry = new Registry();
 for (const [id, fn] of Object.entries(MODULES)) registry.addModule(id, fn);
+const clone = (v) => JSON.parse(JSON.stringify(v));
 const wolfDoc = JSON.parse(readFileSync(new URL('fixtures/wolf.json', import.meta.url), 'utf8'));
 
 // A character-shaped object: attributes, level and stats, each check saying the attribute it is built on; no stat_block.
@@ -88,6 +89,8 @@ for (const [label, make] of Object.entries(subjects)) {
   test(`${label}: Off-Guard, Prone, Fatigued, Blinded and Dazzled change only their numbers, and note the rest`, () => {
     const before = load(make()).resolveAll();
     const isAttack = (n) => /^attacks\.[^.]+\.bonus(_2nd|_3rd)?$/.test(n);
+    // Encumbered is Clumsy 1: the same changes, under its own source.
+    const clumsy1 = Object.fromEntries(changes(before, load(make(), condition('clumsy', 1)).resolveAll()));
     const cases = {
       'off-guard': (n) => (n === 'ac' ? -2 : 0),
       prone: (n) => (n === 'ac' || isAttack(n) ? -2 : 0),
@@ -96,6 +99,9 @@ for (const [label, make] of Object.entries(subjects)) {
       dazzled: () => 0,
       immobilized: () => 0,
       unconscious: (n) => ({ ac: -6, perception: -4, 'saving_throws.reflex': -4 })[n] ?? 0,
+      encumbered: (n) => clumsy1[n] ?? (n.startsWith('speed.') ? -10 : 0),
+      fascinated: (n) => (n === 'perception' || n.startsWith('skills.') ? -2 : 0),
+      deafened: () => 0,
       ...Object.fromEntries(['grabbed', 'restrained', 'paralyzed', 'confused'].map((k) => [k, (n) => (n === 'ac' ? -2 : 0)])),
     };
     for (const [key, delta] of Object.entries(cases)) {
@@ -169,6 +175,18 @@ for (const [label, make] of Object.entries(subjects)) {
     }
   });
 }
+
+test('Encumbered takes 10 feet off every Speed, but not below 5 feet, and a Speed of 0 stays 0', () => {
+  const doc = clone(wolfDoc);
+  doc.stat_block.offense.speed.movement = [[ 'walk', 25 ], [ 'burrow', 10 ], [ 'swim', 5 ], [ 'fly', 0 ]]
+    .map(([movement_type, value]) => ({ movement_type, value }));
+  const dag = load(convertCreature(doc), condition('encumbered'));
+  assert.deepEqual(['walk', 'burrow', 'swim', 'fly'].map((m) => dag.resolve(`speed.${m}`)), [15, 5, 5, 0]);
+  assert.equal(dag.explain('speed.burrow').modifiers.at(-1).reason, "penalties can't take it below 5");
+  // Its Clumsy 1 is a status penalty, so with Clumsy 2 only the -2 counts.
+  const clumsy = load(convertCreature(doc), condition('clumsy', 2), condition('encumbered'));
+  assert.equal(clumsy.resolve('ac'), load(convertCreature(doc), condition('clumsy', 2)).resolve('ac'));
+});
 
 test('the Wolf\'s stat block shows the penalty and returns to print when it is removed', () => {
   const dag = load(convertCreature(wolfDoc), condition('sickened', 1));

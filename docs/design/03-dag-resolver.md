@@ -65,9 +65,12 @@ resolve(node):
      - Otherwise use the static value
   3. Apply stacking rules to the collected (value, bonus_type) pairs
   4. Combine with the node's base value
-  5. Cache the result
-  6. Return
+  5. If the node's data has a min, raise the result to the floor (see below)
+  6. Cache the result
+  7. Return
 ```
+
+**Floor (`data.min`).** A node whose data has a number `min` can't be taken below it by penalties: the floor is `min`, or the node's value before penalties (its base or set value plus kept bonuses) if that is lower, so a node that starts below `min` stays where it is. When the floor raises the result, explain() adds a kept line `{ source: 'data.min', op: 'floor', value, reason }` for the difference, so resolved is still the base plus the kept lines. The core knows no game's floors: PF2e sets `min: 5` on speed nodes (no penalty takes a Speed below 5 feet).
 
 ### 3. Stacking Rules
 
@@ -128,7 +131,8 @@ When a game object is removed, all nodes and edges it owns are removed, and the 
 ```javascript
 class DAG {
   // Node management
-  addNode(name, { base, pointer, data })  // data: facts a modifier's where selects on, e.g. { attribute: 'str' };
+  addNode(name, { base, pointer, data })  // data: facts a modifier's where selects on, e.g. { attribute: 'str' },
+                              // and min, a floor penalties can't take it below (Node Resolution);
                               // refuses a damage node's name or one of its numbers
   addDamage(name, { pointer, components })  // damage components; count, die and flat become number nodes (doc 13)
   removeNode(name)            // a damage node goes with its count, die and flat nodes; one of those alone throws
@@ -149,7 +153,8 @@ class DAG {
 
   // Resolution
   resolve(name)               // resolve a single node, returning its value; throws for a damage node
-  explain(name)               // a node's base, data, modifiers (with any where) and resolved value; a damage node's formula and components
+  explain(name)               // a node's base, data, modifiers (with any where; a data.min floor is a line of its own) and resolved value;
+                              // a damage node's formula and components
   resolveAll()                // resolve the entire graph
   getResolved()               // return all resolved values as a plain object
 

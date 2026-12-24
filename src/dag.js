@@ -41,6 +41,7 @@ export class DAG {
     if (!Number.isFinite(base)) throw new Error(`node ${name} needs a finite number base`);
     if (pointer !== undefined) this.#checkPointer(`node ${name}`, pointer);
     if (data !== undefined && !isObject(data)) throw new Error(`node ${name} data must be an object, got ${JSON.stringify(data)}`);
+    if (data?.min !== undefined && !Number.isFinite(data.min)) throw new Error(`node ${name} data.min must be a finite number, got ${JSON.stringify(data.min)}`);
     this.#nodes.set(name, { base, pointer, data: copy(data) });
   }
 
@@ -307,7 +308,17 @@ export class DAG {
     this.#stack(modifiers.filter((m) => m.op !== 'set'));
 
     const start = lastSet ? lastSet.value : node.base;
-    const resolved = modifiers.reduce((sum, m) => (m.kept && m.op !== 'set' ? sum + m.value : sum), start);
+    const counted = (m) => m.kept && m.op !== 'set';
+    let resolved = modifiers.reduce((sum, m) => (counted(m) ? sum + m.value : sum), start);
+    // data.min: penalties can't take the value below min, nor below its value before penalties (start plus
+    // bonuses), when that is lower. The clamp is a kept line of its own, so resolved stays base plus kept lines.
+    if (node.data?.min !== undefined) {
+      const floor = Math.min(node.data.min, modifiers.reduce((sum, m) => (counted(m) && m.value > 0 ? sum + m.value : sum), start));
+      if (resolved < floor) {
+        modifiers.push({ source: 'data.min', op: 'floor', value: floor - resolved, kept: true, reason: `penalties can't take it below ${floor}` });
+        resolved = floor;
+      }
+    }
     const result = { node: name, base: node.base, modifiers, resolved };
     if (node.pointer !== undefined) result.pointer = node.pointer;
     if (node.data !== undefined) result.data = copy(node.data);

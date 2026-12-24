@@ -156,6 +156,9 @@ Binary conditions take no value: `condition(key)`. Each adds the node `condition
   - Immobilized: no numbers, a note only. Restrained overriding Grabbed changes no number.
   - Unconscious: -4 status to AC, Perception and Reflex, and Off-Guard's -2 circumstance to AC. Blinded's -4 to Perception is the same status penalty, so it is already counted. Prone isn't carried: its attack penalty is moot, and its AC penalty ties with Off-Guard's. The note covers falling prone and dropping held items.
   - Dying N: Unconscious's effects, with the value as the node `conditions.dying` and a note (dies at dying 4, less doomed). Dying 0 is no condition. Recovery checks and wounded are the host's.
+  - Encumbered: Clumsy 1 (-1 status to Dex-based checks and DCs, under Encumbered's own source) and -10 untyped to every `speed.*` node. Converted speed nodes have `data.min: 5`, so no penalty takes a Speed below 5 feet and a Speed of 0 stays 0 (doc 03, Floor). A character's speed nodes will need the same `min`.
+- Fascinated: -2 status to Perception and every skill. The ban on unrelated concentrate actions and how it ends are in the note.
+- Deafened: no numbers. Its -2 is only to initiative and Perception checks that involve sound, and the engine has no node for either, so the note gives it with the DC 5 flat check for auditory actions.
 
 Effects name generic nodes and read the attribute from the node, never a document path or a creature-only table, so the same object works on a converted creature or a character. For a valued condition, value 0 has no effects, and the value is play-time state held by the host: to change it, `removeCondition(dag, key)` and load the new one. `removeCondition` takes any condition, and an alias such as `flat-footed`. explain() names the condition as the source, and status stacking keeps only the worst penalty. Losing current HP to Drained is the host's job, like durations.
 
