@@ -564,23 +564,77 @@ function levelStep(doc, { by, mode }) {
   type.level = to;
   if (mode === 'keep') return { doc: out, status: 'applied' };
   for (const l of [from, to]) if (l < -1 || l > 24) return fail(`the GM Core tables run from level -1 to 24, so level ${l} can't move its numbers; keep them instead`);
-  for (const [pointer, table, value] of levelNumbers(out.stat_block)) {
+  moveNumbers(out, from, to);
+  return { doc: out, status: 'applied' };
+}
+
+// Moves each number levelNumbers finds in doc from one level to another by the GM Core table difference, its
+// column read at from, and returns each one moved as { pointer, from, to }.
+function moveNumbers(doc, from, to) {
+  const moved = [];
+  for (const [pointer, table, value] of levelNumbers(doc.stat_block)) {
     const t = TABLES[table];
     const col = t.columns.indexOf(rate(table, from, value));
     const diff = t.rows[to + 1][col] - t.rows[from + 1][col];
     // Half away from zero (tables hold .5 midpoints), so a move up then back down returns the number.
     const delta = Math.sign(diff) * Math.round(Math.abs(diff));
     const keys = pointer.split('/').slice(1);
-    const parent = keys.slice(0, -1).reduce((v, k) => v[k], out);
+    const parent = keys.slice(0, -1).reduce((v, k) => v[k], doc);
     const key = keys.at(-1);
     const was = parent[key];
-    // ponytail: a formula addFlat can't read ('2d6 plus 1d4') keeps its number; say so if the Lab needs to show it.
+    // ponytail: a formula addFlat can't read ('2d6 plus 1d4') keeps its number; moveItem lists it as left.
     const now = typeof was === 'string' ? addFlat(was, delta) : was + delta;
     if (now === undefined || delta === 0) continue;
     parent[key] = now;
-    follow(out, pointer, was);
+    follow(doc, pointer, was);
+    moved.push({ pointer, from: was, to: now });
   }
-  return { doc: out, status: 'applied' };
+  return moved;
+}
+
+// One item taken from a creature of one level to one of another (Monster Lab's borrowed item, h1hn.11): its
+// numbers move as a level step moves them, the item alone in a stat block at section. Returns a new item; moved
+// lists each changed number ({ path in the item, from, to }) and left each number that stays as printed, with its
+// words ({ path, text }): a DC or dice in prose that didn't follow, a Strike's other damage, a number the tables
+// don't cover. Out of -1..24, nothing moves and every number is left; at the same level, nothing is either.
+const PROSE_NUMBERS = /\bDC \d+\b|\b\d+d\d+(?:\s*[+-]\s*\d+)?\b(?: [a-z]+)?/g;
+// Fields that hold ids or another entry, not words the stat block prints: an md5 game-id reads as dice ('41d69').
+const NOT_WORDS = new Set(['game-id', 'aonid', 'links', 'universal_monster_ability', 'lab_id', 'sources', 'image']);
+export function moveItem(section, item, fromLevel, toLevel) {
+  if (!isObject(item)) return { item, moved: [], left: [] };
+  const out = { item: untagItems(item), moved: [], left: [] };
+  if (fromLevel === toLevel) return out;
+  const keys = String(section).split('/').slice(1);
+  if (keys[0] !== 'stat_block' || keys.some((k) => k.startsWith('@') || /^\d+$/.test(k))) return out;
+  const doc = {};
+  let v = doc;
+  for (const k of keys.slice(0, -1)) v = (v[k] = {});
+  v[keys.at(-1)] = [out.item];
+  const at = `${section}/0`;
+  const inRange = [fromLevel, toLevel].every((l) => Number.isSafeInteger(l) && l >= -1 && l <= 24);
+  const moved = inRange ? moveNumbers(doc, fromLevel, toLevel).filter((m) => m.pointer.startsWith(`${at}/`)) : [];
+  out.moved = moved.map(({ pointer, from, to }) => ({ path: pointer.slice(at.length), from, to }));
+  const movedAt = new Set(out.moved.map((m) => m.path));
+  if (!inRange) {
+    for (const [pointer, , value] of levelNumbers(doc.stat_block)) {
+      if (pointer.startsWith(`${at}/`)) out.left.push({ path: pointer.slice(at.length), text: String(valueAt(doc, pointer.slice(1))) });
+    }
+  }
+  // Every other number the item states, other damage formulas and DCs and dice in its words: a span that reads the
+  // same after the move as before it stayed as printed.
+  const before = untagItems(item);
+  const walk = (node, was, path) => {
+    if (Array.isArray(node)) node.forEach((x, i) => walk(x, was?.[i], `${path}/${i}`));
+    else if (isObject(node)) for (const [k, x] of Object.entries(node)) { if (!NOT_WORDS.has(k)) walk(x, was?.[k], `${path}/${k}`); }
+    else if (typeof node === 'string' && !movedAt.has(path) && !out.left.some((l) => l.path === path)) {
+      const [now, then] = [node, typeof was === 'string' ? was : ''].map((t) => [...t.matchAll(PROSE_NUMBERS)].map((m) => m[0]));
+      const kept = now.filter((t, i) => t === then[i]);
+      if (path.endsWith('/formula') && kept.length) out.left.push({ path, text: node });
+      else for (const text of kept) out.left.push({ path, text });
+    }
+  };
+  walk(out.item, before, '');
+  return out;
 }
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -810,6 +864,9 @@ const spellEntrySlot = (actions) => {
   return last === undefined ? 0 : last + 1;
 };
 
+const ABILITY_LISTS = ['/stat_block/offense/offensive_actions', '/stat_block/defense/automatic_abilities',
+  '/stat_block/defense/reactive_abilities', '/stat_block/interaction_abilities'];
+
 // add: appends a hand-written item to the list at section, creating the list on an existing parent. The item and
 // anything nested in it get lab_ids with the step's id as origin, so every replay gives the same ids.
 function addStep(doc, { section, item, replaces }, id) {
@@ -826,7 +883,24 @@ function addStep(doc, { section, item, replaces }, id) {
   const list = parent[key];
   if (!Array.isArray(list)) return fail(`${section} is not a list`);
   if (list.some((x) => !isObject(x))) return fail(`${section} holds plain values, not items`);
-  if (replaces !== undefined && !SPELL_LIST.test(at.pointer)) return fail('replaces is only for a spell, added to a spell_list');
+  // replaces, outside a spell_list: the lab id of an item taken out in the same step (a borrowed claw for the
+  // creature's own). For offensive_actions and the three ability lists it may be in any of the four, since one
+  // creature's automatic ability is another's reactive one; for any other list, in this one. An ability put into
+  // the list it came out of takes its place; anything else goes where add puts it.
+  let slot;
+  if (replaces !== undefined && !SPELL_LIST.test(at.pointer)) {
+    if (typeof replaces !== 'string' || replaces === '') return fail('replaces names an item by its lab id');
+    const lists = ABILITY_LISTS.includes(at.pointer)
+      ? [list, ...ABILITY_LISTS.map((p) => locate(out, p)).filter((l) => !l.status && Array.isArray(l.parent[l.key])).map((l) => l.parent[l.key])]
+      : [list];
+    const from = lists.find((l) => l.some((x) => x?.lab_id === replaces));
+    if (!from) return { status: 'waiting', reason: `${nameOf(replaces)}: no longer on the creature` };
+    const i = from.findIndex((x) => x?.lab_id === replaces);
+    from.splice(i, 1);
+    const placed = at.pointer === '/stat_block/offense/offensive_actions'
+      && (item.offensive_action_type === 'spells' || (item.offensive_action_type === 'attack' && STRIKE_ORDER.includes(item.attack?.attack_type)));
+    if (from === list && !placed) slot = i;
+  }
   if (SPELL_LIST.test(at.pointer)) {
     // replaces: a spell of this entry taken out first, as remove would, so a spell moves rank in one step.
     if (replaces !== undefined) {
@@ -843,7 +917,8 @@ function addStep(doc, { section, item, replaces }, id) {
   // goes at the end.
   const kind = item.offensive_action_type === 'attack' ? item.attack?.attack_type : undefined;
   const actions = at.pointer === '/stat_block/offense/offensive_actions';
-  if (actions && STRIKE_ORDER.includes(kind)) list.splice(strikeSlot(list, kind), 0, added);
+  if (slot !== undefined) list.splice(slot, 0, added);
+  else if (actions && STRIKE_ORDER.includes(kind)) list.splice(strikeSlot(list, kind), 0, added);
   else if (actions && item.offensive_action_type === 'spells') list.splice(spellEntrySlot(list), 0, added);
   else list.push(added);
   if (TRAITS.test(at.pointer)) syncCreatureType(out);

@@ -109,5 +109,5 @@ test('replaces moves a spell to another rank, or makes it constant, in one step'
   assert.equal(add(rank(2, [sp('x')]), 'base.gone.0').status, 'waiting');
   for (const bad of ['', 3, null]) assert.equal(add(rank(2, [sp('x')]), bad).status, 'failed', String(bad));
   const elsewhere = applyStep(d, { kind: 'add', id: 'x', on: true, v: 1, params: { section: '/stat_block/offense/offensive_actions', item: { name: 'x' }, replaces: 'a' } });
-  assert.equal(elsewhere.status, 'failed');
+  assert.equal(elsewhere.status, 'waiting', 'outside a spell_list, replaces names any item; one that is gone waits');
 });
