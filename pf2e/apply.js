@@ -97,6 +97,8 @@ function addToNumber(doc, pointer, value, source) {
   const obj = convertCreature(doc);
   const node = Object.entries(obj.nodes).find(([, n]) => n.pointer === pointer)?.[0];
   if (node === undefined) return undefined;
+  // An edit sets the printed number itself, so a floor for penalties (a Speed's 5 feet) doesn't hold it up.
+  delete obj.nodes[node].data?.min;
   const registry = new Registry();
   for (const [id, fn] of Object.entries(MODULES)) registry.addModule(id, fn);
   const dag = new DAG();

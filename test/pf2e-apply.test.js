@@ -229,6 +229,10 @@ test('a speed\'s name follows its value', () => {
   const speed = (d) => d.stat_block.offense.speed.movement.map((m) => [m.name, m.value]);
   assert.deepEqual(speed(apply(doc, bonus('/stat_block/offense/speed/movement/@base.fly-125-feet.0/value', 10))), [['35 feet', 35], ['fly 135 feet', 135]]);
   assert.deepEqual(speed(apply(doc, step('set', { target: '/stat_block/offense/speed/movement/@base.35-feet.0/value', value: 5 }))), [['5 feet', 5], ['fly 125 feet', 125]]);
+  const WALK = '/stat_block/offense/speed/movement/@base.35-feet.0/value';
+  const walk = (d) => d.stat_block.offense.speed.movement[0].value;
+  // An edit sets the number: the 5-foot floor is for penalties only.
+  assert.deepEqual([bonus(WALK, -35), bonus(WALK, -32), step('set', { target: WALK, value: 0 })].map((s) => walk(apply(doc, s))), [0, 3, 0]);
 });
 
 test('a DC or damage change follows into the save\'s text and the ability\'s sentence', () => {
