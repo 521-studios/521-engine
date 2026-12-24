@@ -353,28 +353,54 @@ const gearEntry = (item) => {
   return { links: [{ alt: name, aonid: item.aonid, 'game-obj': item['game-obj'], name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' };
 };
 
+const gearKind = (item) => {
+  const { offense, defense, subtype } = item.stat_block;
+  if (Array.isArray(offense?.weapon_modes) && offense.weapon_modes.length) return 'weapon';
+  const bonus = defense?.ac_bonus;
+  if (!isObject(bonus)) return undefined;
+  return bonus.bonus_type === 'shield' || subtype === 'shield' ? 'shield' : 'armor';
+};
+
 // equip adds a catalog weapon, armor or shield; unequip takes a gear entry off. Both work as changes to the printed block,
 // which can't be split into armor, proficiency and Dex (docs/design/08-creature-schema-migration.md).
 function gearStep(doc, step, source) {
   const fail = (reason) => ({ status: 'failed', reason });
-  const { item, target, replaces } = step.params ?? {};
+  const { item, target, replaces, replaced } = step.params ?? {};
   if (!isObject(item) || !isObject(item.stat_block)) return fail(`${step.kind} needs the item's catalog entry`);
-  const bonus = item.stat_block.defense?.ac_bonus;
-  const kind = Array.isArray(item.stat_block.offense?.weapon_modes) && item.stat_block.offense.weapon_modes.length ? 'weapon'
-    : !isObject(bonus) ? undefined : bonus.bonus_type === 'shield' || item.stat_block.subtype === 'shield' ? 'shield' : 'armor';
+  const kind = gearKind(item);
   if (!kind) return fail(`${item.name} is not a weapon, armor or a shield`);
-  if (replaces !== undefined && (step.kind !== 'equip' || kind !== 'weapon' || typeof replaces !== 'string' || replaces === '')) {
-    return fail('replaces names the lab id of a Strike, when equipping a weapon');
+  if (replaces !== undefined) {
+    if (step.kind !== 'equip' || typeof replaces !== 'string' || replaces === '') return fail('replaces names the lab id of what an equip takes the place of');
+    if (kind !== 'weapon') {
+      if (!isObject(replaced) || !isObject(replaced.stat_block)) return fail(`replacing ${kind} needs its catalog entry, in replaced`);
+      if (gearKind(replaced) !== kind) return fail(`${item.name} can't take the place of ${replaced.name}: one is ${kind === 'armor' ? 'armor' : 'a shield'} and the other isn't`);
+    }
   }
   const out = copy(doc);
   if (!isObject(out.stat_block)) return fail('the creature has no stat block');
 
   if (step.kind === 'equip') {
-    const done = kind === 'weapon' ? equipWeapon(out, item, replaces) : kind === 'shield' ? equipShield(out, item) : wear(out, item, itemRunes(item), 1, source);
+    // Armor and shields are swapped in one step. The old armor's numbers come off first. An old shield leaves nothing to
+    // take off: equipShield writes the new one's AC note over its own, and Shield Block stays as it was.
+    let start = out;
+    let slot;
+    if (replaces !== undefined && kind !== 'weapon') {
+      const at = locate(out, `/stat_block/gear/@${replaces}`);
+      if (at.status) return at;
+      const [old] = at.parent.splice(at.key, 1);
+      slot = at.key;
+      if (kind === 'armor') {
+        const off = wear(out, replaced, gearRunes(old.name), -1, source);
+        if (off.status !== 'applied') return off;
+        start = off.doc;
+      }
+    }
+    const done = kind === 'weapon' ? equipWeapon(start, item, replaces) : kind === 'shield' ? equipShield(start, item) : wear(start, item, itemRunes(item), 1, source);
     if (done.status !== 'applied') return done;
     const entry = gearEntry(item);
     if (kind === 'shield' && shieldStats(item).length) entry.modifiers = shieldStats(item);
-    (done.doc.stat_block.gear ??= []).push(entry);
+    const gear = (done.doc.stat_block.gear ??= []);
+    gear.splice(slot ?? gear.length, 0, entry);
     return done;
   }
 
