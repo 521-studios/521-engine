@@ -46,6 +46,29 @@ const BINARY = {
     name: 'Dazzled', effects: [],
     note: 'If vision is the only precise sense, everything is concealed from it: a DC 5 flat check to target a creature with an attack, spell or other effect (not an area).',
   },
+  // Conditions that imply others carry the implied effects under their own source: a shared penalty still counts
+  // once (stacking), and taking either one off leaves the other's.
+  immobilized: {
+    name: 'Immobilized', effects: [],
+    note: 'Can\'t use actions with the move trait. A force moving it out of its space must beat the DC of what holds it.',
+  },
+  grabbed: {
+    name: 'Grabbed', effects: [OFF_GUARD_AC],
+    note: 'Off-guard and immobilized. A manipulate action needs a DC 5 flat check or it is lost.',
+  },
+  restrained: {
+    name: 'Restrained', effects: [OFF_GUARD_AC],
+    note: 'Off-guard and immobilized. No attack or manipulate actions except to Escape or Force Open. Overrides grabbed.',
+  },
+  paralyzed: {
+    name: 'Paralyzed', effects: [OFF_GUARD_AC],
+    note: 'Off-guard. Can\'t act except to Recall Knowledge and actions that use only the mind. Can\'t Seek.',
+  },
+  confused: {
+    name: 'Confused', effects: [OFF_GUARD_AC],
+    note: 'Off-guard. Treats no one as an ally; can\'t Delay, Ready or use reactions. Strikes or casts offensive cantrips at random targets; '
+      + 'with no other target, it hits itself (no critical). Each time an attack or spell damages it, a DC 11 flat check ends the condition.',
+  },
 };
 const ALIASES = { 'flat-footed': 'off-guard' };
 

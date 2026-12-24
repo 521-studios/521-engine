@@ -151,6 +151,9 @@ Binary conditions take no value: `condition(key)`. Each adds the node `condition
 - Fatigued: -1 status to AC and saves.
 - Blinded: -4 status to Perception. The rule gives this only if vision is the creature's only precise sense, and the engine doesn't know a creature's senses, so the penalty always applies and the note states the condition. Auto-critical failures on sight checks, difficult terrain and overriding Dazzled are in the note too.
 - Dazzled: no numbers. The note gives the DC 5 flat check for targeting, which a host reports and doesn't roll.
+- Implied conditions: a condition that gives another carries that condition's effects under its own source, as Prone does Off-Guard's. Stacking counts a shared penalty once, and taking either one off leaves the other's. No node is added for the implied condition; the note names it.
+  - Grabbed, Restrained, Paralyzed and Confused: Off-Guard's -2 circumstance to AC. Their other rules are in the note: Grabbed's DC 5 flat check on manipulate actions, Restrained's ban on attack and manipulate actions, and so on.
+  - Immobilized: no numbers, a note only. Restrained overriding Grabbed changes no number.
 
 Effects name generic nodes and read the attribute from the node, never a document path or a creature-only table, so the same object works on a converted creature or a character. For a valued condition, value 0 has no effects, and the value is play-time state held by the host: to change it, `removeCondition(dag, key)` and load the new one. `removeCondition` takes any condition, and an alias such as `flat-footed`. explain() names the condition as the source, and status stacking keeps only the worst penalty. Losing current HP to Drained is the host's job, like durations.
 
