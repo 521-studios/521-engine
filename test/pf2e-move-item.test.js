@@ -65,3 +65,10 @@ test('moveItem review: left reads the printed numbers, and a prose DC that only 
   assert.deepEqual(r.left, [{ path: '/ability/text', text: 'DC 20' }], 'the Athletics DC stays, though the save is now 20 too');
   assert.deepEqual(moveItem(OFF, undefined, 1, 2), { item: undefined, moved: [], left: [] });
 });
+
+test('moveItem: ids are not words, so an md5 that reads as dice is not left (Xulgath Warrior)', () => {
+  const c = claw();
+  c.attack.traits = [{ name: 'agile', 'game-id': '579721d526a8c6f0e2b3a4d5c6e7f801', links: [{ aonid: 41, 'game-obj': 'Traits', 'game-id': 'ab41d69ff' }] }];
+  c.attack.universal_monster_ability = { text: 'deals 2d6 damage' };
+  assert.deepEqual(moveItem(OFF, c, 1, 10).left, [{ path: '/attack/damage/1/formula', text: '1d6' }]);
+});

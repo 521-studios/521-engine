@@ -597,7 +597,9 @@ function moveNumbers(doc, from, to) {
 // lists each changed number ({ path in the item, from, to }) and left each number that stays as printed, with its
 // words ({ path, text }): a DC or dice in prose that didn't follow, a Strike's other damage, a number the tables
 // don't cover. Out of -1..24, nothing moves and every number is left; at the same level, nothing is either.
-const PROSE_NUMBERS = /DC \d+|\d+d\d+(?:\s*[+-]\s*\d+)?(?: [a-z]+)?/g;
+const PROSE_NUMBERS = /\bDC \d+\b|\b\d+d\d+(?:\s*[+-]\s*\d+)?\b(?: [a-z]+)?/g;
+// Fields that hold ids or another entry, not words the stat block prints: an md5 game-id reads as dice ('41d69').
+const NOT_WORDS = new Set(['game-id', 'aonid', 'links', 'universal_monster_ability', 'lab_id', 'sources', 'image']);
 export function moveItem(section, item, fromLevel, toLevel) {
   if (!isObject(item)) return { item, moved: [], left: [] };
   const out = { item: untagItems(item), moved: [], left: [] };
@@ -623,7 +625,7 @@ export function moveItem(section, item, fromLevel, toLevel) {
   const before = untagItems(item);
   const walk = (node, was, path) => {
     if (Array.isArray(node)) node.forEach((x, i) => walk(x, was?.[i], `${path}/${i}`));
-    else if (isObject(node)) for (const [k, x] of Object.entries(node)) walk(x, was?.[k], `${path}/${k}`);
+    else if (isObject(node)) for (const [k, x] of Object.entries(node)) { if (!NOT_WORDS.has(k)) walk(x, was?.[k], `${path}/${k}`); }
     else if (typeof node === 'string' && !movedAt.has(path) && !out.left.some((l) => l.path === path)) {
       const [now, then] = [node, typeof was === 'string' ? was : ''].map((t) => [...t.matchAll(PROSE_NUMBERS)].map((m) => m[0]));
       const kept = now.filter((t, i) => t === then[i]);
