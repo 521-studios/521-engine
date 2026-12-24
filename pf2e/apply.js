@@ -165,6 +165,7 @@ const shieldStats = (item) => {
     .map(([k, v]) => ({ name: `${k} ${v}`, subtype: 'modifier', type: 'stat_block_section' }));
 };
 const isShieldGear = (g) => (g.links ?? []).some((l) => l?.['game-obj'] === 'Shields');
+const isArmorGear = (g) => (g.links ?? []).some((l) => l?.['game-obj'] === 'Armor');
 
 // Runes. A printed gear entry names them ('+2 greater striking warhammer'); its Strike names only the base
 // weapon, maybe after a property rune's word ('holy warhammer'). A composed item (data API /items/apply) carries
@@ -385,6 +386,11 @@ function gearStep(doc, step, source) {
   if (step.kind === 'equip') {
     // Armor and shields are swapped in one step. The old armor's numbers come off first. An old shield leaves nothing to
     // take off: equipShield writes the new one's AC note over its own, and Shield Block stays as it was.
+    // A creature wears one armor and holds one shield: a second waits until the first is gone, or swaps it in with
+    // replaces. Explorer's clothing is armor too. (Otherwise an undone removal would put the old suit back on top.)
+    const worn = kind === 'armor' ? isArmorGear : kind === 'shield' ? isShieldGear : undefined;
+    const already = worn && replaces === undefined && (out.stat_block.gear ?? []).find((g) => isObject(g) && worn(g));
+    if (already) return { status: 'waiting', reason: `the creature already has ${already.name}; take it off first, or swap it with replaces` };
     let start = out;
     let slot;
     if (replaces !== undefined && kind !== 'weapon') {
@@ -412,7 +418,9 @@ function gearStep(doc, step, source) {
   if (at.status) return at;
   const [entry] = at.parent.splice(at.key, 1);
   const runes = gearRunes(entry.name);
-  if (kind === 'armor') return wear(out, item, runes, -1, source);
+  // A creature printed with two armors (3 published, such as Commander Arsiella Dei's +1 leather armor and
+  // breastplate) has an AC that counts one of them. Taking one off while another stays leaves the numbers alone.
+  if (kind === 'armor') return (out.stat_block.gear ?? []).some((g) => isObject(g) && isArmorGear(g)) ? { doc: out, status: 'applied' } : wear(out, item, runes, -1, source);
   if (kind === 'shield') {
     if (out.stat_block.gear.some(isShieldGear)) return { doc: out, status: 'applied' };
     const defense = out.stat_block.defense ?? {};
