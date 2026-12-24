@@ -191,6 +191,7 @@ for (const [label, make] of Object.entries(subjects)) {
 test('only Blinded takes an option, and only otherPreciseSense', () => {
   assert.throws(() => condition('blinded', undefined, { otherPrecise: true }), /blinded takes no option otherPrecise/);
   assert.throws(() => condition('dazzled', undefined, { otherPreciseSense: true }), /dazzled takes no option otherPreciseSense/);
+  assert.throws(() => condition('dazzled', undefined, { otherPreciseSense: false }), /dazzled takes no option/, 'even set to false');
   assert.throws(() => condition('blinded', 1, { otherPreciseSense: true }), /Blinded takes no value/);
 });
 
