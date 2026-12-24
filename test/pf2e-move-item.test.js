@@ -54,3 +54,14 @@ test('add with replaces: a borrowed item takes the old one out in one step, foun
   assert.equal(add('/stat_block/defense/resistances', { name: 'x' }, d.stat_block.defense.automatic_abilities[0].lab_id).status, 'waiting', 'outside the ability lists, only this list');
   assert.equal(add('/stat_block/defense/resistances', { name: 'x' }, '').status, 'failed');
 });
+
+test('moveItem review: left reads the printed numbers, and a prose DC that only looks like a moved one is left', () => {
+  const far = moveItem(OFF, claw(), 2, 30);
+  assert.deepEqual(far.left.map((l) => l.text), ['9', '5', '1', '1d8+4', '1d6']);
+  const two = breath();
+  two.ability.text = 'Fort DC 18 or slowed. Also a DC 20 Athletics check frees you.';
+  const r = moveItem(OFF, two, 3, 5);
+  assert.equal(r.item.ability.saving_throw[0].dc, 20);
+  assert.deepEqual(r.left, [{ path: '/ability/text', text: 'DC 20' }], 'the Athletics DC stays, though the save is now 20 too');
+  assert.deepEqual(moveItem(OFF, undefined, 1, 2), { item: undefined, moved: [], left: [] });
+});

@@ -599,10 +599,11 @@ function moveNumbers(doc, from, to) {
 // don't cover. Out of -1..24, nothing moves and every number is left; at the same level, nothing is either.
 const PROSE_NUMBERS = /DC \d+|\d+d\d+(?:\s*[+-]\s*\d+)?(?: [a-z]+)?/g;
 export function moveItem(section, item, fromLevel, toLevel) {
+  if (!isObject(item)) return { item, moved: [], left: [] };
   const out = { item: untagItems(item), moved: [], left: [] };
   if (fromLevel === toLevel) return out;
   const keys = String(section).split('/').slice(1);
-  if (keys[0] !== 'stat_block' || keys.some((k) => k.startsWith('@') || /^\d+$/.test(k)) || !isObject(item)) return out;
+  if (keys[0] !== 'stat_block' || keys.some((k) => k.startsWith('@') || /^\d+$/.test(k))) return out;
   const doc = {};
   let v = doc;
   for (const k of keys.slice(0, -1)) v = (v[k] = {});
@@ -614,21 +615,23 @@ export function moveItem(section, item, fromLevel, toLevel) {
   const movedAt = new Set(out.moved.map((m) => m.path));
   if (!inRange) {
     for (const [pointer, , value] of levelNumbers(doc.stat_block)) {
-      if (pointer.startsWith(`${at}/`)) out.left.push({ path: pointer.slice(at.length), text: String(valueAt(doc, pointer) ?? value) });
+      if (pointer.startsWith(`${at}/`)) out.left.push({ path: pointer.slice(at.length), text: String(valueAt(doc, pointer.slice(1))) });
     }
   }
-  // Every other number the item states: other damage formulas, and DCs and dice in its words.
-  const walk = (node, path) => {
-    if (Array.isArray(node)) node.forEach((x, i) => walk(x, `${path}/${i}`));
-    else if (isObject(node)) for (const [k, x] of Object.entries(node)) walk(x, `${path}/${k}`);
+  // Every other number the item states, other damage formulas and DCs and dice in its words: a span that reads the
+  // same after the move as before it stayed as printed.
+  const before = untagItems(item);
+  const walk = (node, was, path) => {
+    if (Array.isArray(node)) node.forEach((x, i) => walk(x, was?.[i], `${path}/${i}`));
+    else if (isObject(node)) for (const [k, x] of Object.entries(node)) walk(x, was?.[k], `${path}/${k}`);
     else if (typeof node === 'string' && !movedAt.has(path) && !out.left.some((l) => l.path === path)) {
-      const now = moved.map((m) => (typeof m.to === 'number' ? `DC ${m.to}` : m.to));
-      const hits = [...node.matchAll(PROSE_NUMBERS)].map((m) => m[0]).filter((t) => !now.some((n) => t.startsWith(n)));
-      if (path.endsWith('/formula') && hits.length) out.left.push({ path, text: node });
-      else for (const text of hits) out.left.push({ path, text });
+      const [now, then] = [node, typeof was === 'string' ? was : ''].map((t) => [...t.matchAll(PROSE_NUMBERS)].map((m) => m[0]));
+      const kept = now.filter((t, i) => t === then[i]);
+      if (path.endsWith('/formula') && kept.length) out.left.push({ path, text: node });
+      else for (const text of kept) out.left.push({ path, text });
     }
   };
-  walk(out.item, '');
+  walk(out.item, before, '');
   return out;
 }
 
@@ -886,13 +889,14 @@ function addStep(doc, { section, item, replaces }, id) {
   if (replaces !== undefined && !SPELL_LIST.test(at.pointer)) {
     if (typeof replaces !== 'string' || replaces === '') return fail('replaces names an item by its lab id');
     const lists = ABILITY_LISTS.includes(at.pointer)
-      ? ABILITY_LISTS.map((p) => locate(out, p)).filter((l) => !l.status && Array.isArray(l.parent[l.key])).map((l) => l.parent[l.key])
+      ? [list, ...ABILITY_LISTS.map((p) => locate(out, p)).filter((l) => !l.status && Array.isArray(l.parent[l.key])).map((l) => l.parent[l.key])]
       : [list];
     const from = lists.find((l) => l.some((x) => x?.lab_id === replaces));
     if (!from) return { status: 'waiting', reason: `${nameOf(replaces)}: no longer on the creature` };
     const i = from.findIndex((x) => x?.lab_id === replaces);
     from.splice(i, 1);
-    const placed = at.pointer === '/stat_block/offense/offensive_actions' && (item.offensive_action_type === 'spells' || item.attack !== undefined);
+    const placed = at.pointer === '/stat_block/offense/offensive_actions'
+      && (item.offensive_action_type === 'spells' || (item.offensive_action_type === 'attack' && STRIKE_ORDER.includes(item.attack?.attack_type)));
     if (from === list && !placed) slot = i;
   }
   if (SPELL_LIST.test(at.pointer)) {
