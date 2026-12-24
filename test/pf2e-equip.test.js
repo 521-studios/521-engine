@@ -810,6 +810,10 @@ test('one armor at a time: a second waits while one is worn, clothing included; 
   assert.equal(applyStep(w, step('equip', { item: LONGSWORD })).status, 'applied', 'nor is a weapon');
   const unlinked = tagItems({ ...unarmored(w), stat_block: { ...unarmored(w).stat_block, gear: [...unarmored(w).stat_block.gear, { name: 'hide armor', type: 'stat_block_section' }] } }, 'base');
   assert.equal(applyStep(unlinked, step('equip', { item: CHAIN })).status, 'applied', 'a gear entry with no link to Armor is not known as armor');
+  const withGear = (g) => tagItems({ ...unarmored(w), stat_block: { ...unarmored(w).stat_block, gear: [...unarmored(w).stat_block.gear, g] } }, 'base');
+  assert.equal(applyStep(withGear(link('religious symbol', 22, 'Armor')), step('equip', { item: CHAIN })).status, 'applied',
+    'bead 2cez: a religious symbol mislinked to Armor 22 (Gi) is not armor');
+  assert.equal(applyStep(withGear(link('gi', 22, 'Armor')), step('equip', { item: CHAIN })).status, 'waiting', 'a real gi still is');
 });
 
 test('a creature printed with two armors: each one off takes its bonus, though its AC counts one (a known limit)', () => {

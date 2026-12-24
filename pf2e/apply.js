@@ -165,7 +165,10 @@ const shieldStats = (item) => {
     .map(([k, v]) => ({ name: `${k} ${v}`, subtype: 'modifier', type: 'stat_block_section' }));
 };
 const isShieldGear = (g) => (g.links ?? []).some((l) => l?.['game-obj'] === 'Shields');
-const isArmorGear = (g) => (g.links ?? []).some((l) => l?.['game-obj'] === 'Armor');
+// ponytail: data bug 2cez links religious symbols and some poisons to Armor 22 (Gi); skip that link unless the
+// entry is a gi. Remove once 2cez is fixed in pfsrd2-data.
+const isArmorGear = (g) => (g.links ?? []).some((l) => l?.['game-obj'] === 'Armor'
+  && !(String(l.aonid) === '22' && !/\bgi\b/i.test(g.name ?? '')));
 
 // Runes. A printed gear entry names them ('+2 greater striking warhammer'); its Strike names only the base
 // weapon, maybe after a property rune's word ('holy warhammer'). A composed item (data API /items/apply) carries
