@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { applyStep, moveItem, tagItems } from '../pf2e/apply.js';
+
+const claw = () => ({ name: 'Claw', offensive_action_type: 'attack', attack: { attack_type: 'melee', name: 'claw', bonus: { bonuses: [9, 5, 1] },
+  damage: [{ formula: '1d8+4', damage_type: 'slashing' }, { formula: '1d6', damage_type: 'poison', persistent: true }] } });
+const breath = () => ({ ability: { name: 'Toxic Breath', subtype: 'ability', text: 'The creature breathes (DC 18 basic Fortitude save), dealing 4d6 poison damage.',
+  saving_throw: [{ dc: 18, save_type: 'Fort', text: 'DC 18 basic Fortitude save' }] }, name: 'Toxic Breath', offensive_action_type: 'ability' });
+const OFF = '/stat_block/offense/offensive_actions';
+
+test('moveItem: a Strike moves its attacks and main damage from one level to another, and says what stays', () => {
+  const item = claw();
+  const r = moveItem(OFF, item, 2, 10);
+  assert.deepEqual(r.item.attack.bonus.bonuses.map((b, i) => b - item.attack.bonus.bonuses[i]), [r.moved[0].to - 9, r.moved[0].to - 9, r.moved[0].to - 9], 'later attacks follow the first');
+  assert.deepEqual(r.moved.map((m) => m.path), ['/attack/bonus/bonuses/0', '/attack/bonus/bonuses/1', '/attack/bonus/bonuses/2', '/attack/damage/0/formula']);
+  assert.ok(r.moved[0].to > 9 && r.item.attack.damage[0].formula !== '1d8+4');
+  assert.deepEqual(r.left, [{ path: '/attack/damage/1/formula', text: '1d6' }], 'the persistent rider stays as printed');
+  assert.deepEqual(item, claw(), 'the input is left alone');
+  const back = moveItem(OFF, r.item, 10, 2).item;
+  assert.deepEqual(back.attack.bonus.bonuses, [9, 5, 1], 'and a move back returns the numbers');
+});
+
+test('moveItem: an ability moves its DC and the DC in its words; other dice in its words stay', () => {
+  const r = moveItem(OFF, breath(), 3, 9);
+  const dc = r.item.ability.saving_throw[0].dc;
+  assert.ok(dc > 18);
+  assert.deepEqual(r.moved, [{ path: '/ability/saving_throw/0/dc', from: 18, to: dc }]);
+  assert.match(r.item.ability.text, new RegExp(`DC ${dc} basic`));
+  assert.deepEqual(r.left, [{ path: '/ability/text', text: '4d6 poison' }]);
+});
+
+test('moveItem: the same level changes nothing; past the tables, nothing moves and every number is left', () => {
+  assert.deepEqual(moveItem(OFF, claw(), 4, 4), { item: claw(), moved: [], left: [] });
+  const far = moveItem(OFF, breath(), 3, 30);
+  assert.deepEqual(far.item, breath());
+  assert.deepEqual(far.moved, []);
+  assert.deepEqual(far.left.map((l) => l.text), ['18', 'DC 18', '4d6 poison', 'DC 18']);
+  const resist = moveItem('/stat_block/defense/resistances', { name: 'fire', value: 5 }, 1, 10);
+  assert.deepEqual(resist.moved, [], 'resistances are not in the tables; the Lab says so');
+});
+
+test('add with replaces: a borrowed item takes the old one out in one step, found across the ability lists', () => {
+  const doc = () => tagItems({ stat_block: {
+    defense: { automatic_abilities: [{ name: 'Ferocity' }, { name: 'Regen' }], resistances: [{ name: 'fire', value: 5 }, { name: 'cold', value: 5 }] },
+    offense: { offensive_actions: [claw(), { name: 'Jaws', attack: { attack_type: 'melee' } }, { name: 'Bow', attack: { attack_type: 'ranged' } }] } } }, 'base');
+  const d = doc();
+  const add = (section, item, replaces) => applyStep(d, { kind: 'add', id: '01RP', on: true, v: 1, params: { section, item, replaces } });
+  const big = add('/stat_block/defense/resistances', { name: 'fire', value: 10 }, d.stat_block.defense.resistances[0].lab_id).doc;
+  assert.deepEqual(big.stat_block.defense.resistances.map((x) => `${x.name} ${x.value}`), ['fire 10', 'cold 5'], 'in its place');
+  const strike = add(OFF, { ...claw(), name: 'Big Claw' }, d.stat_block.offense.offensive_actions[0].lab_id).doc;
+  assert.deepEqual(strike.stat_block.offense.offensive_actions.map((x) => x.name), ['Jaws', 'Big Claw', 'Bow'], 'a Strike goes in book order');
+  const moved = add('/stat_block/defense/reactive_abilities', { name: 'Ferocity' }, d.stat_block.defense.automatic_abilities[0].lab_id).doc;
+  assert.deepEqual([moved.stat_block.defense.automatic_abilities.map((x) => x.name), moved.stat_block.defense.reactive_abilities.map((x) => x.name)], [['Regen'], ['Ferocity']], 'automatic on one creature, reactive on the other');
+  assert.equal(add('/stat_block/defense/resistances', { name: 'x' }, d.stat_block.defense.automatic_abilities[0].lab_id).status, 'waiting', 'outside the ability lists, only this list');
+  assert.equal(add('/stat_block/defense/resistances', { name: 'x' }, '').status, 'failed');
+});
