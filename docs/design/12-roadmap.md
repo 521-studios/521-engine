@@ -187,6 +187,15 @@ The reference implementation in pure JS. Zero dependencies.
 - Other templates (Air, Celestial, Fiendish, etc.)
 - Template stacking (Elite + another template resolves correctly)
 
+### Parity harness (hgv6.1)
+
+`tools/template-parity.mjs` runs creature × template through the engine (`pf2e/templates.js`, from hgv6.2) and through pfsrd2-data-api's Go template engine, the oracle, which stays frozen for Phase 5. It reports one verdict per pair: match, known-only, differs (with the RFC 6902 ops from Go's creature to the engine's), or an error on either side. Go runs without a server: the harness copies the data-api's `service/` at HEAD into `~/.cache/template-parity` with `tools/template-parity/recorder.go` as `cmd/parity`, which calls the same `ApplyWithSelectionsResolver` as `POST /templates/apply`, so it needs no S3, DB or AWS login. Spell swaps read their spells from pfsrd2-data.
+
+- `check` runs the recorded pairs in `test/fixtures/template-parity` (what CI runs, in `test/template-parity.test.js`); `check --pair <id>` prints one pair's full diff.
+- `check --live --template <path> [--creatures all]` runs one template on the five sweep creatures or on the whole corpus (about 35 s and 1.4 GB a template); `check --live --all` runs every template, one at a time. Go's results for a live run are kept in `~/.cache/template-parity`, by data-api and pfsrd2-data commit, so a rerun over the same corpus only runs the engine. Full-corpus results stay out of git; the slices report their counts in the PR.
+- `record --golden --template <path>...` records Go's result as fixtures: the data-api's 25 golden cases, and each template on the sweep's five creatures. The fixtures keep the creatures and templates at their pfsrd2-data paths and Go's result as ops from the base creature, with the data-api commit (`go_commit`). If `service/internal/template` has changed since that commit, `check` warns and `record` refuses unless given `--repin`, which re-records every pair: the oracle is frozen, so a change must be noticed, not quietly re-recorded.
+- `known.json` lists, by template, diffs that are Go bugs (bead brnt lists the ones the data-api sweep found): a path, optionally a creature, and the reason. Entries are added as the slices find them.
+
 ### Tests first (`test/templates.test.js`)
 
 **Use converted creature fixtures + the actual pfsrd2-data-api template output as expected values.**

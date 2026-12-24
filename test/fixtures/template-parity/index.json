@@ -1,0 +1,345 @@
+{
+  "pairs": [
+    {
+      "id": "golden/cyclops_zombie",
+      "creature": "monsters/bestiary/cyclops.json",
+      "template": "monster_templates/book_of_the_dead/zombie.json",
+      "selections": []
+    },
+    {
+      "id": "golden/ghost_commoner",
+      "creature": "npcs/npc_core/commoner.json",
+      "template": "monster_templates/book_of_the_dead/ghost.json",
+      "selections": []
+    },
+    {
+      "id": "golden/ghostly_guard",
+      "creature": "npcs/npc_core/guard.json",
+      "template": "monster_templates/book_of_the_dead/ghost.json",
+      "selections": []
+    },
+    {
+      "id": "golden/ghoul_antipaladin",
+      "creature": "npcs/gamemastery_guide/antipaladin.json",
+      "template": "monster_templates/book_of_the_dead/ghoul.json",
+      "selections": []
+    },
+    {
+      "id": "golden/ghoul_crocodile",
+      "creature": "monsters/monster_core/crocodile.json",
+      "template": "monster_templates/book_of_the_dead/ghoul.json",
+      "selections": []
+    },
+    {
+      "id": "golden/harpy_skeleton",
+      "creature": "monsters/monster_core/harpy.json",
+      "template": "monster_templates/book_of_the_dead/skeleton.json",
+      "selections": [
+        {
+          "id": "c0/e4",
+          "option_indices": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden/hunter_wight",
+      "creature": "npcs/npc_core/hunter.json",
+      "template": "monster_templates/book_of_the_dead/wight.json",
+      "selections": []
+    },
+    {
+      "id": "golden/mythic_gogiteth",
+      "creature": "monsters/monster_core/gogiteth.json",
+      "template": "monster_templates/war_of_immortals/mythic_ambusher.json",
+      "selections": []
+    },
+    {
+      "id": "golden/mythic_griffon",
+      "creature": "monsters/monster_core/griffon.json",
+      "template": "monster_templates/war_of_immortals/mythic_striker.json",
+      "selections": []
+    },
+    {
+      "id": "golden/mythic_ogre_boss",
+      "creature": "monsters/monster_core/ogre_boss.json",
+      "template": "monster_templates/war_of_immortals/mythic_brute.json",
+      "selections": []
+    },
+    {
+      "id": "golden/ofalth_zombie",
+      "creature": "monsters/monster_core/ofalth.json",
+      "template": "monster_templates/book_of_the_dead/zombie.json",
+      "selections": []
+    },
+    {
+      "id": "golden/quoppopak_mummy",
+      "creature": "monsters/bestiary_2/quoppopak.json",
+      "template": "monster_templates/book_of_the_dead/mummy.json",
+      "selections": []
+    },
+    {
+      "id": "golden/skeletal_knight",
+      "creature": "npcs/npc_core/knight.json",
+      "template": "monster_templates/book_of_the_dead/skeleton.json",
+      "selections": [
+        {
+          "id": "c0/e4",
+          "option_indices": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden/skeletal_rat_swarm",
+      "creature": "monsters/monster_core/rat_swarm.json",
+      "template": "monster_templates/book_of_the_dead/skeleton.json",
+      "selections": [
+        {
+          "id": "c0/e4",
+          "option_indices": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden/skeletal_tiger_lord",
+      "creature": "monsters/kingmaker_adventure_path/tiger_lord.json",
+      "template": "monster_templates/book_of_the_dead/skeleton.json",
+      "selections": [
+        {
+          "id": "c0/e4",
+          "option_indices": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden/skeletal_woolly_rhinoceros",
+      "creature": "monsters/monster_core/woolly_rhinoceros.json",
+      "template": "monster_templates/book_of_the_dead/skeleton.json",
+      "selections": [
+        {
+          "id": "c0/e4",
+          "option_indices": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden/skeleton_guard",
+      "creature": "npcs/npc_core/guard.json",
+      "template": "monster_templates/book_of_the_dead/skeleton.json",
+      "selections": [
+        {
+          "id": "c0/e4",
+          "option_indices": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden/starved_staff",
+      "creature": "monsters/book_of_the_dead/gashadokuro.json",
+      "template": "monster_templates/bestiary/elite.json",
+      "selections": []
+    },
+    {
+      "id": "golden/tyrannosaurus_skeleton",
+      "creature": "monsters/monster_core/tyrannosaurus.json",
+      "template": "monster_templates/book_of_the_dead/skeleton.json",
+      "selections": [
+        {
+          "id": "c0/e4",
+          "option_indices": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden/vampire_mastermind",
+      "creature": "npcs/npc_core/mastermind.json",
+      "template": "monster_templates/book_of_the_dead/vampire.json",
+      "selections": [
+        {
+          "id": "c4/e5",
+          "option_indices": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden/vampire_servant",
+      "creature": "npcs/npc_core/servant.json",
+      "template": "monster_templates/book_of_the_dead/vampire.json",
+      "selections": [
+        {
+          "id": "c4/e5",
+          "option_indices": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden/wolf_skeleton",
+      "creature": "monsters/monster_core/wolf.json",
+      "template": "monster_templates/book_of_the_dead/skeleton.json",
+      "selections": [
+        {
+          "id": "c0/e4",
+          "option_indices": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden/zombie_chuul",
+      "creature": "monsters/bestiary/chuul.json",
+      "template": "monster_templates/book_of_the_dead/zombie.json",
+      "selections": []
+    },
+    {
+      "id": "golden/zombie_mammoth",
+      "creature": "monsters/monster_core/mammoth.json",
+      "template": "monster_templates/book_of_the_dead/zombie.json",
+      "selections": []
+    },
+    {
+      "id": "golden/zombie_owlbear",
+      "creature": "monsters/bestiary/owlbear.json",
+      "template": "monster_templates/book_of_the_dead/zombie.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/bestiary/elite@monsters/bestiary/adult_red_dragon",
+      "creature": "monsters/bestiary/adult_red_dragon.json",
+      "template": "monster_templates/bestiary/elite.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/bestiary/elite@monsters/bestiary/goblin_warrior",
+      "creature": "monsters/bestiary/goblin_warrior.json",
+      "template": "monster_templates/bestiary/elite.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/bestiary/elite@monsters/bestiary/grizzly_bear",
+      "creature": "monsters/bestiary/grizzly_bear.json",
+      "template": "monster_templates/bestiary/elite.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/bestiary/elite@monsters/bestiary/lich",
+      "creature": "monsters/bestiary/lich.json",
+      "template": "monster_templates/bestiary/elite.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/bestiary/elite@monsters/bestiary/skeleton_guard",
+      "creature": "monsters/bestiary/skeleton_guard.json",
+      "template": "monster_templates/bestiary/elite.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/bestiary/weak@monsters/bestiary/adult_red_dragon",
+      "creature": "monsters/bestiary/adult_red_dragon.json",
+      "template": "monster_templates/bestiary/weak.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/bestiary/weak@monsters/bestiary/goblin_warrior",
+      "creature": "monsters/bestiary/goblin_warrior.json",
+      "template": "monster_templates/bestiary/weak.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/bestiary/weak@monsters/bestiary/grizzly_bear",
+      "creature": "monsters/bestiary/grizzly_bear.json",
+      "template": "monster_templates/bestiary/weak.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/bestiary/weak@monsters/bestiary/lich",
+      "creature": "monsters/bestiary/lich.json",
+      "template": "monster_templates/bestiary/weak.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/bestiary/weak@monsters/bestiary/skeleton_guard",
+      "creature": "monsters/bestiary/skeleton_guard.json",
+      "template": "monster_templates/bestiary/weak.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/monster_core/elite@monsters/bestiary/adult_red_dragon",
+      "creature": "monsters/bestiary/adult_red_dragon.json",
+      "template": "monster_templates/monster_core/elite.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/monster_core/elite@monsters/bestiary/goblin_warrior",
+      "creature": "monsters/bestiary/goblin_warrior.json",
+      "template": "monster_templates/monster_core/elite.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/monster_core/elite@monsters/bestiary/grizzly_bear",
+      "creature": "monsters/bestiary/grizzly_bear.json",
+      "template": "monster_templates/monster_core/elite.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/monster_core/elite@monsters/bestiary/lich",
+      "creature": "monsters/bestiary/lich.json",
+      "template": "monster_templates/monster_core/elite.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/monster_core/elite@monsters/bestiary/skeleton_guard",
+      "creature": "monsters/bestiary/skeleton_guard.json",
+      "template": "monster_templates/monster_core/elite.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/monster_core/weak@monsters/bestiary/adult_red_dragon",
+      "creature": "monsters/bestiary/adult_red_dragon.json",
+      "template": "monster_templates/monster_core/weak.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/monster_core/weak@monsters/bestiary/goblin_warrior",
+      "creature": "monsters/bestiary/goblin_warrior.json",
+      "template": "monster_templates/monster_core/weak.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/monster_core/weak@monsters/bestiary/grizzly_bear",
+      "creature": "monsters/bestiary/grizzly_bear.json",
+      "template": "monster_templates/monster_core/weak.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/monster_core/weak@monsters/bestiary/lich",
+      "creature": "monsters/bestiary/lich.json",
+      "template": "monster_templates/monster_core/weak.json",
+      "selections": []
+    },
+    {
+      "id": "monster_templates/monster_core/weak@monsters/bestiary/skeleton_guard",
+      "creature": "monsters/bestiary/skeleton_guard.json",
+      "template": "monster_templates/monster_core/weak.json",
+      "selections": []
+    }
+  ],
+  "go_commit": "c5117802de3b4877301d697e5f7b6cc71b86bc3d"
+}
