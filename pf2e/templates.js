@@ -4,7 +4,7 @@
 // the same name, quirks included, so the output matches what the Lab and Encounter Builder read today.
 //
 // Operations so far: adjustment and add_item (hgv6.2, Elite and Weak); replace, raise_to, size_increment,
-// replace_highest_with, replace_one_die, set_reach and value_from (hgv6.3). Any other operation throws.
+// replace_highest_with, replace_one_die, set_reach, value_from and no_op (hgv6.3). Any other operation throws.
 // templateObject() gives the same numeric changes as a game object, so explain() names the template on each.
 // Effects are data only: targets are JSONPath-like strings, conditionals a small comparison language, and
 // nothing in a template is evaluated as code.
@@ -285,7 +285,7 @@ function applyAddItem(rv, eff) {
 // replace: sets the value; a number is also changed in its ancestors' text.
 function applyReplace(statBlock, rv, eff) {
   const old = get(rv);
-  set(rv, eff.value);
+  set(rv, clone(eff.value)); // the template's own object stays its own
   if (isNumber(old) && isNumber(eff.value)) updateSiblingText(statBlock, eff.target, rv, old, eff.value);
 }
 
@@ -442,7 +442,10 @@ function evaluateValueFrom(statBlock, expr, minimum) {
     const path = expr.slice(0, pipe).trim();
     const op = expr.slice(pipe + 3).trim();
     const slash = op.indexOf(' / ');
-    if (slash >= 0) return floor(toFive(aggregate(statBlock, path, op.slice(0, slash).trim()), divisorOf(op.slice(slash + 3))));
+    if (slash >= 0) {
+      const divisor = divisorOf(op.slice(slash + 3)); // as Go: a bad divisor fails before the path is looked at
+      return floor(toFive(aggregate(statBlock, path, op.slice(0, slash).trim()), divisor));
+    }
     return floor(aggregate(statBlock, path, op));
   }
   const slash = expr.lastIndexOf(' / ');
@@ -458,8 +461,8 @@ function evaluateValueFrom(statBlock, expr, minimum) {
   return isNumber(get(first)) ? floor(get(first)) : get(first);
 }
 
-// The effect with value_from worked out into its value, or undefined
-// when it has nothing to apply here: the source is missing (with no minimum to fall back on) or the wrong shape.
+// The effect with value_from worked out into its value, or undefined when it has nothing to apply here: the source
+// is missing (with no minimum to fall back on) or the wrong shape.
 function withComputedValue(statBlock, eff) {
   if (!eff.value_from) return eff;
   if (eff.item !== undefined) throw new Error('value_from into an item is not supported yet');

@@ -183,10 +183,15 @@ const run = (doc, ...effects) => sb(applyTemplate(doc, T(...effects)));
 test('replace and raise_to: replace sets the value (and a number in its text); raise_to only goes up', () => {
   assert.deepEqual(run(tiny(), { operation: 'replace', target: '$.defense.ac.value', value: 20 }).defense.ac, { value: 20, text: '20 (25 with shield)' });
   assert.equal(run(tiny(), { operation: 'replace', target: '$.creature_type.level', value: 'x' }).creature_type.level, 'x');
+  const trait = T({ operation: 'replace', target: '$.creature_type.level', value: { name: 'Uncommon' } });
+  const once = applyTemplate(tiny(), trait);
+  once.stat_block.creature_type.level.name = 'changed';
+  assert.equal(trait.monster_template.changes[0].effects[0].value.name, 'Uncommon', 'the document gets a copy, not the template\'s own object');
   assert.equal(run(tiny(), { operation: 'raise_to', target: '$.defense.ac.value', value: 18 }).defense.ac.value, 18);
   assert.equal(run(tiny(), { operation: 'raise_to', target: '$.defense.ac.value', value: 12 }).defense.ac.value, 15, 'never down');
   assert.equal(run(tiny(), { operation: 'raise_to', target: '$.defense.ac.value', value: 15 }).defense.ac.text, '15 (25 with shield)', 'equal: untouched');
   assert.throws(() => run(tiny(), { operation: 'raise_to', target: '$.defense.ac.value', value: 'x' }), /raise_to needs a numeric value/);
+  assert.deepEqual(run(tiny(), { operation: 'no_op', target: '$.defense.ac.value' }), tiny().stat_block, 'no_op changes nothing');
 });
 
 test('size_increment steps the size (clamped) and renames the size trait; bad values throw', () => {
@@ -234,6 +239,8 @@ test('replace_one_die: one die of the damage becomes the new type', () => {
   assert.deepEqual(out(dmg({ formula: '5', damage_type: 'bludgeoning' }, { formula: '1d4', damage_type: 'fire', splash: true })),
     [{ formula: '5', damage_type: 'bludgeoning' }, { formula: '1d4', damage_type: 'fire', splash: true }], 'no dice outside riders');
   assert.equal(out(dmg()), undefined, 'as Go, a wildcard target left an empty list is dropped');
+  assert.deepEqual(out(dmg({ formula: '1d6', damage_type: 'piercing' }, { formula: '1d6', damage_type: 'acid', persistent: true })),
+    [{ formula: '1d6', damage_type: 'piercing' }, { formula: '1d6', damage_type: 'acid', persistent: true }, fire('1')], 'a persistent die is not counted: one die in all');
   assert.throws(() => run(dmg({ formula: '1d6' }), { ...op, value: 3 }), /value must be a string/);
 });
 
@@ -277,7 +284,12 @@ test('value_from: a path, a divisor rounded down to 5 feet, max/min, the level t
   assert.equal(set('$.statistics.skills[?(@.value == "x")].value / 2'), 20, 'not a number: skipped');
   assert.equal(set('$.statistics.skills[*].name | max'), 20, 'no numbers: skipped');
   assert.deepEqual(set('$.creature_type'), { level: 5 }, 'a plain path to a non-number gives it as it is');
+  const each = run(doc(), { operation: 'replace', target: '$.statistics.skills[*].value', value_from: '$.creature_type.level | high_for_level' }).statistics.skills;
+  assert.deepEqual(each.map((x) => x.value), [13, 13, 13], 'on a wildcard target, every element');
+  const skipped = run(doc(), { operation: 'replace', target: '$.statistics.skills[*].value', value_from: '$.missing' }).statistics.skills;
+  assert.deepEqual(skipped.map((x) => x.value), [9, 14, 'x'], 'on a wildcard target, a missing source skips each element');
   assert.throws(() => set('$.creature_type.level / 0'), /invalid divisor/);
+  assert.throws(() => set('$.missing | max / 0'), /invalid divisor/, 'checked before the path, as Go');
   assert.throws(() => set('$.creature_type.level | median'), /unknown value_from operator/);
   const low = { stat_block: { ...doc().stat_block, creature_type: { level: 40 } } };
   assert.equal(run(low, { operation: 'replace', target: '$.defense.ac.value', value_from: '$.creature_type.level | high_for_level' }).defense.ac.value, 45, 'past 24: the level 24 row');
@@ -309,6 +321,11 @@ test('templateObject sets a Speed the template takes below the 5-foot penalty fl
   const speedEffects = (t) => templateObject(doc, t).effects.filter((e) => e.target.startsWith('speed.'));
   assert.deepEqual(speedEffects(slow(-10)), [{ target: 'speed.walk', op: 'set', value: 0 }], 'as Go: 10 - 10 is 0, below the floor');
   assert.deepEqual(speedEffects(slow(-5)), [{ target: 'speed.walk', value: -5 }], 'at the floor: an ordinary modifier');
+  const crawl = goblin();
+  crawl.stat_block.offense.speed.movement = [{ movement_type: 'walk', name: '3 feet', value: 3 }];
+  const crawlEffects = (value) => templateObject(crawl, slow(value)).effects.filter((e) => e.target.startsWith('speed.'));
+  assert.deepEqual(crawlEffects(-1), [{ target: 'speed.walk', op: 'set', value: 2 }], 'already under 5 feet: its floor is its own 3');
+  assert.deepEqual(crawlEffects(5), [{ target: 'speed.walk', value: 5 }], 'raised: an ordinary modifier');
   assert.equal(load(convertCreature(doc), templateObject(doc, slow(-10))).resolve('speed.walk'), 0);
   assert.equal(load(convertCreature(doc), templateObject(doc, slow(-10)), condition('encumbered')).resolve('speed.walk'), 0, 'a later penalty: the floor is now 0');
   assert.equal(load(convertCreature(doc), templateObject(doc, slow(-5)), condition('encumbered')).resolve('speed.walk'), 5, 'unset: still floored at 5');
