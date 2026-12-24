@@ -634,6 +634,59 @@ function trainingStep(doc, { skill, rank }) {
   return { doc: out, status: 'applied' };
 }
 
+// creature_type repeats its traits as fields; in all 4,563 published creatures (pfsrd2-data) size is the size trait,
+// rarity the uncommon, rare or unique trait (else Common) and alignment the alignment traits joined by spaces.
+// After a step changes the traits, the fields follow. With no size trait left, size stays as it was.
+const TRAITS = /^\/stat_block\/creature_type\/traits(\/|$)/;
+function syncCreatureType(doc) {
+  const ct = doc.stat_block.creature_type;
+  const named = (...classes) => listOr(ct.traits).filter((t) => isObject(t) && typeof t.name === 'string' && (t.classes ?? []).some((c) => classes.includes(c))).map((t) => t.name);
+  const [size] = named('size');
+  if (size !== undefined) ct.size = size;
+  ct.rarity = named('uncommon', 'rare', 'unique')[0] ?? 'Common';
+  const alignment = named('alignment').join(' ');
+  if (alignment) ct.alignment = alignment;
+  else delete ct.alignment;
+}
+
+// remove: takes out the list item at target (@<lab_id>). Taking a trait off creature_type also drops its name from
+// creature_types, the plain list of names pfsrd2-display draws badges from.
+function removeStep(doc, { target }) {
+  const out = copy(doc);
+  const at = locate(out, target);
+  if (at.status) return at;
+  const { parent, key, pointer } = at;
+  if (!Array.isArray(parent) || !String(target).split('/').at(-1).startsWith('@')) {
+    return { status: 'failed', reason: `${target}: remove takes a list item, written @<lab_id>` };
+  }
+  const [gone] = parent.splice(key, 1);
+  const ct = out.stat_block?.creature_type;
+  if (/^\/stat_block\/creature_type\/traits\/\d+$/.test(pointer) && Array.isArray(ct?.creature_types)) {
+    ct.creature_types = ct.creature_types.filter((n) => lower(n) !== lower(gone.name));
+  }
+  if (TRAITS.test(pointer)) syncCreatureType(out);
+  return { doc: out, status: 'applied' };
+}
+
+// add: appends a hand-written item to the list at section, creating the list on an existing parent. The item and
+// anything nested in it get lab_ids with the step's id as origin, so every replay gives the same ids.
+function addStep(doc, { section, item }, id) {
+  const fail = (reason) => ({ status: 'failed', reason });
+  if (!isObject(item)) return fail('add needs an item, an object');
+  const out = copy(doc);
+  const at = locate(out, section);
+  if (at.status) return at;
+  const { parent, key } = at;
+  if (Array.isArray(parent) || !isObject(parent)) return fail(`${section}: add takes a list, not a list item`);
+  parent[key] ??= [];
+  const list = parent[key];
+  if (!Array.isArray(list)) return fail(`${section} is not a list`);
+  if (list.some((x) => !isObject(x))) return fail(`${section} holds plain values, not items`);
+  list.push(tagItems([untagItems(item)], id)[0]);
+  if (TRAITS.test(at.pointer)) syncCreatureType(out);
+  return { doc: out, status: 'applied' };
+}
+
 export function applyStep(doc, step) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(step)) return fail('a step must be an object');
@@ -642,6 +695,8 @@ export function applyStep(doc, step) {
   if (step.kind === 'level') return levelStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind === 'roadmap') return roadmapStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind === 'training') return trainingStep(doc, isObject(step.params) ? step.params : {});
+  if (step.kind === 'remove') return removeStep(doc, isObject(step.params) ? step.params : {});
+  if (step.kind === 'add') return addStep(doc, isObject(step.params) ? step.params : {}, step.id);
   if (step.kind !== 'bonus' && step.kind !== 'set') return fail(`unknown step kind ${step.kind}`);
   const params = step.params ?? {};
   const out = copy(doc);
@@ -650,7 +705,11 @@ export function applyStep(doc, step) {
   const { parent, key, pointer, holder } = at;
   const current = parent[key];
   const source = `lab:${step.id}`;
-  const done = (result) => { follow(result, pointer, current); return { doc: result, status: 'applied' }; };
+  const done = (result) => {
+    follow(result, pointer, current);
+    if (TRAITS.test(pointer)) syncCreatureType(result);
+    return { doc: result, status: 'applied' };
+  };
 
   if (step.kind === 'bonus') {
     const { amount, on, note } = params;

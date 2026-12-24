@@ -480,3 +480,75 @@ test('level move leaves a flat check DC alone; a GM can still change it (h1hn.27
   const id = ability(tagged).saving_throw[0].lab_id;
   assert.equal(ability(apply(tagged, step('set', { target: `/stat_block/defense/reactive_abilities/@${ability(tagged).lab_id}/saving_throw/@${id}/dc`, value: 11 }))).saving_throw[0].dc, 11);
 });
+
+// A creature_type as pfsrd2 prints it: its traits again as size, rarity, alignment and creature_types.
+const typed = () => {
+  const doc = wolf();
+  const t = (name, cls) => ({ name, classes: [cls], type: 'trait' });
+  doc.stat_block.creature_type = {
+    level: 1, size: 'Medium', rarity: 'Uncommon', alignment: 'Chaotic Evil', creature_types: ['Undead'],
+    traits: [t('Uncommon', 'uncommon'), t('Chaotic', 'alignment'), t('Evil', 'alignment'), t('Medium', 'size'), t('Undead', 'creature_type')],
+  };
+  return tagItems(doc, 'base');
+};
+const TRAITS = '/stat_block/creature_type/traits';
+
+test('remove takes out a list item; one already gone waits, anything else fails', () => {
+  const doc = base();
+  const out = apply(doc, step('remove', { target: JAWS }));
+  assert.deepEqual(changed(doc, out), [['remove', '/stat_block/offense/offensive_actions/0', undefined]]);
+  assert.deepEqual(applyStep(out, step('remove', { target: JAWS })), { status: 'waiting', reason: 'Jaws: no longer on the creature' });
+  for (const target of ['/stat_block/defense/ac', `${JAWS}/name`, `${JAWS}/attack/bonus/bonuses/0`, '/stat_block/statistics/skills/0']) {
+    const r = applyStep(doc, step('remove', { target }));
+    assert.equal(r.status, 'failed', target);
+  }
+});
+
+test('add appends a copy of the item with lab_ids from the step id, the same on every replay', () => {
+  const doc = base();
+  doc.stat_block.offense.speed = {}; // no movement list yet: add makes one
+  const item = { name: 'Swim', value: 20, lab_id: 'stale', modifiers: [{ name: 'only in water' }] };
+  const s = step('add', { section: '/stat_block/offense/speed/movement', item }, '01ADD');
+  const out = apply(doc, s);
+  assert.deepEqual(out.stat_block.offense.speed.movement, [{ name: 'Swim', value: 20, lab_id: '01ADD.swim.0', modifiers: [{ name: 'only in water', lab_id: '01ADD.only-in-water.0' }] }]);
+  assert.deepEqual(applyStep(doc, s).doc, out, 'replay');
+  assert.equal(item.lab_id, 'stale', 'the step\'s item is not changed');
+  const two = apply(out, step('add', { section: '/stat_block/offense/offensive_actions', item: { name: 'Howl' } }, '01HOWL'));
+  assert.deepEqual(two.stat_block.offense.offensive_actions.map((a) => a.lab_id), ['base.jaws.0', '01HOWL.howl.0'], 'at the end');
+  assert.deepEqual(applyStep(doc, step('add', { section: '/stat_block/defense/hitpoints/@base.gone.0/resistances', item: { name: 'fire' } })),
+    { status: 'waiting', reason: 'Gone: no longer on the creature' });
+  const fails = [
+    [{ section: '/stat_block/defense/ac', item: { name: 'x' } }, /is not a list/],
+    [{ section: `${JAWS}/attack/bonus/bonuses`, item: { name: 'x' } }, /holds plain values/],
+    [{ section: JAWS, item: { name: 'x' } }, /add takes a list, not a list item/],
+    [{ section: '/stat_block/offense/offensive_actions', item: 'Howl' }, /needs an item/],
+  ];
+  for (const [params, re] of fails) assert.match(applyStep(doc, step('add', params)).reason, re);
+});
+
+test('size, rarity and alignment follow the traits, and removing a creature type drops it from creature_types', () => {
+  const doc = typed();
+  const ct = (d) => { const { size, rarity, alignment, creature_types } = d.stat_block.creature_type; return { size, rarity, alignment, creature_types }; };
+  const large = apply(doc, step('set', { target: `${TRAITS}/@base.medium.0`, value: { name: 'Large', classes: ['size'], type: 'trait' } }));
+  assert.equal(ct(large).size, 'Large');
+  const common = apply(doc, step('remove', { target: `${TRAITS}/@base.uncommon.0` }));
+  assert.equal(ct(common).rarity, 'Common');
+  const rare = apply(common, step('add', { section: TRAITS, item: { name: 'Rare', classes: ['rare'], type: 'trait' } }));
+  assert.equal(ct(rare).rarity, 'Rare');
+  const neutral = apply(doc, step('remove', { target: `${TRAITS}/@base.chaotic.0` }));
+  assert.equal(ct(neutral).alignment, 'Evil');
+  const none = apply(neutral, step('remove', { target: `${TRAITS}/@base.evil.0` }));
+  assert.equal('alignment' in none.stat_block.creature_type, false, 'no alignment traits, no alignment');
+  const living = apply(doc, step('remove', { target: `${TRAITS}/@base.undead.0` }));
+  assert.deepEqual(ct(living).creature_types, []);
+  // creature_types matches by name in any case and keeps what isn't a name; a malformed trait is skipped.
+  const odd = typed();
+  odd.stat_block.creature_type.creature_types = ['UNDEAD', 7, 'Beast'];
+  odd.stat_block.creature_type.traits.unshift(null, { classes: ['size'], type: 'trait', lab_id: 'base.nameless.0' });
+  const cleared = apply(odd, step('remove', { target: `${TRAITS}/@base.undead.0` }));
+  assert.deepEqual(ct(cleared).creature_types, [7, 'Beast']);
+  assert.equal(ct(cleared).size, 'Medium', 'a size trait with no name is skipped');
+  const sizeless = apply(doc, step('remove', { target: `${TRAITS}/@base.medium.0` }));
+  assert.equal(ct(sizeless).size, 'Medium', 'no size trait left: size stays');
+  assert.deepEqual(ct(apply(doc, bonus(STEALTH, 1))), ct(doc), 'a step off the traits leaves them');
+});
