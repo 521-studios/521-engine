@@ -150,6 +150,14 @@ for (const [label, make] of Object.entries(subjects)) {
     for (const n of ['ac', 'perception', 'saving_throws.reflex']) assert.equal(all[n], same[n], n);
     assert.equal(all.ac, before.ac - 6);
     assert.deepEqual(load(make(), condition('dying', 0)).resolveAll(), before, 'Dying 0 is no condition');
+    const note = load(make(), condition('unconscious')).explain('conditions.unconscious').data.note;
+    assert.match(note, /^Blinded and off-guard\. .*Prone's penalties are not applied/);
+    assert.ok(dying.explain('conditions.dying').data.note.endsWith(note), 'Dying carries the Unconscious note');
+    for (const [off, kept] of [['dying', 'unconscious'], ['unconscious', 'dying']]) {
+      const dag = load(make(), condition('unconscious'), condition('dying', 1));
+      removeCondition(dag, off);
+      for (const n of ['ac', 'perception', 'saving_throws.reflex']) assert.equal(dag.resolve(n), same[n], `${n} with ${kept} left`);
+    }
   });
 
   test(`${label}: removing the condition restores every value`, () => {
