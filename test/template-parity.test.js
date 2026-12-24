@@ -56,8 +56,8 @@ test('applyOps: add, remove and replace in objects and arrays', () => {
   assert.deepEqual(applyOps({ old: true }, [{ op: 'replace', path: '', value: whole }]), whole, 'path "" replaces the document');
 });
 
-// Templates the engine builds so far: each recorded pair of theirs must match Go. Every other pair may only fail
-// on an operation or feature not built yet (and must match once it is: then add it here).
+// Templates the engine builds so far: each recorded pair of theirs must match Go. Every other pair must fail on an
+// operation or feature not built yet; one that starts to match fails the test until its template is added here.
 const BUILT = ['monster_templates/monster_core/elite.json', 'monster_templates/monster_core/weak.json',
   'monster_templates/bestiary/elite.json', 'monster_templates/bestiary/weak.json'];
 
@@ -66,7 +66,7 @@ test('check runs every recorded pair: built templates match Go, the rest wait on
   assert.equal(verdicts.length, index.pairs.length);
   for (const v of verdicts) {
     if (BUILT.includes(v.template)) assert.equal(v.status, 'match', `${v.id}: ${JSON.stringify(v.ops ?? v.engine)}`);
-    else if (v.status !== 'match') assert.match(`${v.status} ${v.engine}`, /^engine-error .*not supported yet/, v.id);
+    else assert.match(`${v.status} ${v.engine}`, /^engine-error .*not supported yet/, `${v.id}: add its template to BUILT once it matches`);
   }
   assert.ok(verdicts.filter((v) => BUILT.includes(v.template)).length >= 20, 'Elite and Weak on the five sample creatures, both editions');
   const [one] = await check({ pair: index.pairs[0].id });

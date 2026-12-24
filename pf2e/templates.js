@@ -8,7 +8,7 @@
 // Effects are data only: targets are JSONPath-like strings, conditionals a small comparison language, and
 // nothing in a template is evaluated as code.
 
-import { DAG, Registry } from '../src/index.js';
+import { DAG, Registry, diff } from '../src/index.js';
 import { convertCreature } from './convert.js';
 import { MODULES } from './modules.js';
 import { PF2E_STACKING } from './rules.js';
@@ -130,8 +130,8 @@ const filterValue = (s) => s.trim().replace(/^['"]|['"]$/g, '');
 
 // ---- conditionals: "default", "$.a.b <= 1", "x != null && y == null" ----
 
-function evaluateConditional(statBlock, cond = '', index = -1) {
-  cond = cond.trim();
+function evaluateConditional(statBlock, cond, index = -1) {
+  cond = (cond ?? '').trim();
   if (cond === '' || cond === 'default') return true;
   return cond.split('&&').every((part) => evaluateSingle(statBlock, part.trim(), index));
 }
@@ -245,29 +245,14 @@ function applyAdjustment(statBlock, rv, eff) {
   }
 }
 
-const nameOf = (v) => (typeof v === 'string' ? v : isObject(v) && typeof v.name === 'string' ? v.name : '');
-const containsName = (arr, name) => arr.some((v) => nameOf(v).toLowerCase() === name.toLowerCase());
-
-// Appends to a list, but an item already there by name is kept (or, for an item with a value, raised to it);
-// a movement already there by type is raised to the new Speed.
+// Appends a copy of the item to the list (made if missing). Go keeps an item already there by name, raises one
+// with a value, and raises a movement by type; Elite and Weak add only unnamed damage entries and notes, so a
+// named item, a bare name and a movement wait for the templates that use them (hgv6.4).
 function applyAddItem(rv, eff) {
   const arr = Array.isArray(get(rv)) ? get(rv) : [];
-  const item = isObject(eff.item) ? eff.item : undefined;
-  const addName = (typeof item?.name === 'string' && item.name) || eff.name || '';
-  if (item && typeof item.movement_type === 'string' && item.movement_type !== '') {
-    throw new Error('add_item of a movement is not supported yet');
-  }
-  if (addName && containsName(arr, addName)) {
-    if (isNumber(item?.value)) {
-      const old = arr.find((v) => isObject(v) && typeof v.name === 'string' && v.name.toLowerCase() === addName.toLowerCase());
-      if (old && isNumber(old.value) && item.value > old.value) old.value = item.value;
-    }
-    return;
-  }
-  if (item) arr.push(clone(item));
+  if (isObject(eff.item) && eff.item.name === undefined && eff.item.movement_type === undefined) arr.push(clone(eff.item));
   else if (typeof eff.item === 'string' && eff.item !== '') arr.push(eff.item);
-  else if (eff.name) arr.push(arr.length > 0 && typeof arr[0] !== 'string' ? { name: eff.name } : eff.name);
-  else throw new Error('add_item requires item or name');
+  else throw new Error('add_item of a named item, a name or a movement is not supported yet');
   set(rv, arr);
 }
 
@@ -384,7 +369,7 @@ const valueAt = (doc, pointer) => pointer.split('/').slice(1)
 // applyTemplate writes, so explain() names the template. A node computed from another gets only its own share:
 // a Strike's 2nd and 3rd attack follow its 1st, and HP's Con x level part follows the level change, so the
 // template's HP line is what is left of the change after that. What has no node (a damage entry it adds, a DC
-// in an ability's text) is only in applyTemplate's document.
+// in an ability's text) is only in applyTemplate's document; the object's elsewhere lists those paths.
 export function templateObject(creature, template, selections = []) {
   const after = applyTemplate(creature, template, selections);
   const name = rulesOf(template).name ?? template.name ?? 'Template';
@@ -406,5 +391,8 @@ export function templateObject(creature, template, selections = []) {
     for (const [node, gap] of missing) share.set(node, (share.get(node) ?? 0) + gap);
   }
   obj.effects = [...share].filter(([, value]) => value !== 0).map(([target, value]) => ({ target, value }));
+  // Where the template changed the document beyond those numbers (a damage entry it added, a DC in text).
+  const modeled = new Set(targets.map(([node]) => base.nodes[node].pointer));
+  obj.elsewhere = [...new Set(diff(creature, after).map((op) => op.path).filter((p) => !modeled.has(p)))];
   return obj;
 }

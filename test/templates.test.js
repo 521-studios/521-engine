@@ -77,13 +77,104 @@ test('a Strike equipped after Elite carries Elite\'s +2 damage entry (7vw2)', ()
   const r = applyStep(elite, { kind: 'equip', id: '01EQ', on: true, v: 1, params: { item: longsword } });
   assert.equal(r.status, 'applied', r.reason);
   const sword = r.doc.stat_block.offense.offensive_actions.find((a) => a.attack?.weapon === 'longsword').attack;
-  // Built on the Goblin's Elite Dogslicer (+10, Dex, finesse), less its Dex and plus its Str: +7.
+  // Built on the Goblin's Elite Dogslicer, an agile finesse Strike at +10 using Dex +3. The longsword isn't finesse, so
+  // it uses Str +0: 10 - 3 + 0 = 7, and its multiple attack penalty is -5 (not agile): [7, 2, -3].
   assert.deepEqual(sword.bonus.bonuses, [7, 2, -3]);
   assert.deepEqual(sword.damage.at(-1), { formula: '+2', notes: 'Elite', subtype: 'attack_damage', type: 'stat_block_section' });
 });
 
-test('an operation not built yet throws, and so does a creature without a stat block', () => {
-  const later = { monster_template: { changes: [{ change_category: 'x', effects: [{ operation: 'set_reach', target: '$.offense' }] }] } };
-  assert.throws(() => applyTemplate(goblin(), later), /set_reach is not supported yet/);
+// Small templates for what Elite and Weak's data doesn't reach.
+const T = (...effects) => ({ name: 'T', monster_template: { name: 'T', changes: [{ change_category: 'test', effects }] } });
+const tiny = () => ({
+  schema_version: 1.4,
+  stat_block: {
+    creature_type: { level: 3 },
+    defense: { ac: { value: 15, text: '15 (25 with shield)' }, hitpoints: [{ hp: 40 }] },
+    offense: {
+      offensive_actions: [
+        { name: 'Jaws', attack: { bonus: { bonuses: [9, 4] }, damage: [{ formula: '1d6' }] } },
+        { name: 'Claw', attack: { bonus: { bonuses: [] } } },
+      ],
+    },
+  },
+});
+
+test('effects on one target: an adjustment takes the first conditional that holds there, add_item every one', () => {
+  const hp = (level) => applyTemplate({ ...tiny(), stat_block: { ...tiny().stat_block, creature_type: { level } } },
+    T({ operation: 'adjustment', target: '$.defense.hitpoints[*].hp', conditional: '$.creature_type.level <= 3', value: 5 },
+      { operation: 'adjustment', target: '$.defense.hitpoints[*].hp', conditional: 'default', value: 10 })).stat_block.defense.hitpoints[0].hp;
+  assert.deepEqual([hp(3), hp(4)], [45, 50]);
+  const notes = applyTemplate(tiny(), T(
+    { operation: 'add_item', target: '$.offense.offensive_actions[*].attack.notes', conditional: '$.offense.offensive_actions[*].attack.damage != null', item: 'a' },
+    { operation: 'add_item', target: '$.offense.offensive_actions[*].attack.notes', conditional: '$.offense.offensive_actions[*].attack.damage != null', item: 'b' },
+  )).stat_block.offense.offensive_actions.map((a) => a.attack.notes);
+  assert.deepEqual(notes, [['a', 'b'], undefined], 'both on the Strike with damage, no list made on the other');
+  assert.equal(applyTemplate(tiny(), T({ operation: 'adjustment', target: '$.defense.ac.value', conditional: null, value: 1 })).stat_block.defense.ac.value, 16, 'a null conditional holds');
+});
+
+test('a changed number is changed in its ancestors\' text too, and an empty list a wildcard reaches goes (as in Go)', () => {
+  const out = applyTemplate(tiny(), T(
+    { operation: 'adjustment', target: '$.defense.ac.value', value: 2 },
+    { operation: 'adjustment', target: '$.offense.offensive_actions[*].attack.bonus.bonuses', value: 2 },
+  )).stat_block;
+  assert.equal(out.defense.ac.text, '17 (25 with shield)', '15 is the AC; 25 is not');
+  assert.deepEqual(out.offense.offensive_actions[0].attack.bonus.bonuses, [11, 6]);
+  assert.equal('bonuses' in out.offense.offensive_actions[1].attack.bonus, false, 'Go drops the empty bonuses list it resolved');
+});
+
+test('from schema 1.4 a special sense takes the ability shape, as Go does after every template', () => {
+  const sense = () => ({ name: 'darkvision', subtype: 'special_sense', ability_category: 'senses' });
+  const withSenses = (schema, special) => ({ ...tiny(), schema_version: schema, stat_block: { ...tiny().stat_block, senses: { special_senses: special } } });
+  const shaped = { name: 'darkvision', subtype: 'ability', ability_type: 'special_sense' };
+  assert.deepEqual(applyTemplate(withSenses(1.4, [sense()]), T()).stat_block.senses.special_senses, [shaped]);
+  assert.deepEqual(applyTemplate(withSenses('1.5', sense()), T()).stat_block.senses.special_senses, shaped, 'one sense, not a list');
+  assert.deepEqual(applyTemplate(withSenses(1.3, [sense()]), T()).stat_block.senses.special_senses, [sense()], 'schema 1.3 keeps its shape');
+});
+
+test('a family\'s rules are under monster_family', () => {
+  const family = { name: 'F', monster_family: T({ operation: 'adjustment', target: '$.defense.ac.value', value: 3 }).monster_template,
+    monster_template: T({ operation: 'adjustment', target: '$.defense.ac.value', value: 100 }).monster_template };
+  assert.equal(applyTemplate(tiny(), family).stat_block.defense.ac.value, 18);
+});
+
+test('what is not built yet throws, and so do bad values', () => {
+  const cases = [
+    [T({ operation: 'set_reach', target: '$.offense' }), /set_reach is not supported yet/],
+    [T({ operation: 'add_items', target: '$.offense' }), /add_items is not supported yet/],
+    [T({ operation: 'select', target: '$.offense', selection: {} }), /selections are not supported yet/],
+    [T({ operation: 'adjustment', target: '$.defense.ac.value', value_from: '$.x' }), /value_from is not supported yet/],
+    [T({ operation: 'adjustment', target: '$.defense.hitpoints[*].hp', value_from: '$.x' }), /value_from is not supported yet/],
+    [T({ operation: 'add_item', target: '$.offense.offensive_actions', item: { name: 'Bite' } }), /named item, a name or a movement is not supported yet/],
+    [T({ operation: 'add_item', target: '$.offense.offensive_actions', name: 'Bite' }), /not supported yet/],
+    [T({ operation: 'add_item', target: '$.offense.speed', item: { movement_type: 'fly', value: 30 } }), /not supported yet/],
+    [T({ operation: 'adjustment', target: '$.offense.offensive_actions[?(@.name == "Jaws")].attack.bonus.bonuses', value: 1 }), /filter .* is not supported yet/],
+    [{ monster_template: { abilities: [{ name: 'Grab' }] } }, /ability-only templates are not supported yet/],
+    [T({ operation: 'adjustment', target: '$.defense.ac.value', value: '2' }), /adjustment value is not numeric/],
+    [T({ operation: 'adjustment', target: '$.defense.ac', value: 2 }), /cannot adjust a non-number/],
+  ];
+  for (const [template, error] of cases) assert.throws(() => applyTemplate(tiny(), template), error, String(error));
+  assert.throws(() => applyTemplate(tiny(), T(), [{ id: 'c0/e0' }]), /selections are not supported yet/);
   assert.throws(() => applyTemplate({ name: 'x' }, ELITE), /no stat_block/);
+});
+
+test('templateObject lists where the template changed what explain() can\'t show', () => {
+  const elite = templateObject(goblin(), ELITE);
+  assert.deepEqual(elite.elsewhere, ['/stat_block/offense/offensive_actions/0/attack/damage/1', '/stat_block/offense/offensive_actions/1/attack/damage/1']);
+});
+
+test('explain with a template, a typed bonus and a condition on one number: resolved is the base plus what is kept', () => {
+  const doc = goblin();
+  const dag = load(convertCreature(doc), templateObject(doc, ELITE), condition('frightened', 2), condition('clumsy', 1),
+    { id: 'shield', name: 'Raised shield', type: 'item', effects: [{ target: 'ac', value: 2, bonus_type: 'circumstance' }] },
+    { id: 'cover', name: 'Cover', type: 'item', effects: [{ target: 'ac', value: 1, bonus_type: 'circumstance' }] });
+  for (const name of Object.keys(dag.resolveAll())) {
+    const e = dag.explain(name);
+    if (e.modifiers === undefined) continue;
+    const set = e.modifiers.find((m) => m.op === 'set' && m.kept);
+    assert.equal(e.resolved, e.modifiers.reduce((sum, m) => (m.kept && m.op !== 'set' ? sum + m.value : sum), set ? set.value : e.base), name);
+  }
+  const ac = dag.explain('ac').modifiers;
+  // Circumstance: the shield's +2 beats cover's +1. Status: Frightened's -2 beats Clumsy's -1. Elite's +2 is untyped.
+  assert.deepEqual(ac.filter((m) => !m.kept).map((m) => m.source), ['cover', 'pf2e:condition:clumsy']);
+  assert.equal(dag.resolve('ac'), 16 + 2 + 2 - 2);
 });
