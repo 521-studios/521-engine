@@ -777,3 +777,13 @@ test('unequip gives back the whole Speed penalty, even when equip stopped at 5 f
   assert.equal(speed(on), 5);
   assert.equal(speed(apply(on, step('unequip', { target: gearId(on, 'full plate'), item: HEAVY }))), 15);
 });
+
+test('an equipped weapon\'s trait distances read as printed Strikes do: 20 feet, not 20 ft.', () => {
+  const bow = weapon('Odd Bow', 2002, 'ranged', '1d8', 'piercing', [], 100);
+  bow.stat_block.traits = [{ name: 'Volley', value: '30 ft.' }, { name: 'Deadly', value: 'd10' }, { name: 'Odd', value: '5 ft. and 10 ft.' }, { name: 'Craft', value: 'aft. sweep' }];
+  bow.stat_block.offense.weapon_modes[0].traits = [{ name: 'Thrown', value: '20 ft.' }, { name: 'Reach', value: '10 feet' }];
+  const strike = apply(warrior(), step('equip', { item: bow })).stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'odd bow').attack;
+  assert.deepEqual(strike.traits.map((t) => `${t.name} ${t.value}`),
+    ['Volley 30 feet', 'Deadly d10', 'Odd 5 feet and 10 feet', 'Craft aft. sweep', 'Thrown 20 feet', 'Reach 10 feet', 'Range increment 100 feet']);
+  assert.equal(bow.stat_block.traits[0].value, '30 ft.', 'the catalog entry is left alone');
+});
