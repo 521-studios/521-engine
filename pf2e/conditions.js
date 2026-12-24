@@ -59,6 +59,20 @@ const BINARY = {
   // Conditions that imply others carry the implied effects under their own source: a shared penalty still counts
   // once (stacking), and taking either one off leaves the other's.
   unconscious: { name: 'Unconscious', effects: UNCONSCIOUS, note: UNCONSCIOUS_NOTE },
+  encumbered: {
+    name: 'Encumbered', effects: [...basedOn('dex').map((t) => ({ ...t, value: -1, bonus_type: 'status' })), { target: 'speed.*', value: -10 }],
+    note: 'Clumsy 1, and a 10-foot penalty to every Speed. The speed nodes\' data.min keeps a Speed from going below 5 feet.',
+  },
+  fascinated: {
+    name: 'Fascinated', effects: ['perception', 'skills.*'].map((target) => ({ target, value: -2, bonus_type: 'status' })),
+    note: 'No concentrate actions unless they relate to the subject of the fascination (the GM decides). Ends if a creature uses hostile actions against it or its allies.',
+  },
+  // Its -2 is only to initiative and sound-based Perception checks, which the engine has no node for.
+  deafened: {
+    name: 'Deafened', effects: [],
+    note: '-2 status to Perception for initiative and to checks that involve sound but also rely on other senses. Critically fails Perception checks that need hearing. '
+      + 'An auditory action needs a DC 5 flat check or it is lost. Immune to auditory effects.',
+  },
   immobilized: {
     name: 'Immobilized', effects: [],
     note: 'Can\'t use actions with the move trait. A force moving it out of its space must beat the DC of what holds it.',

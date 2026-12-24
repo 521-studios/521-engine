@@ -180,3 +180,20 @@ test('explain lists modifiers in the same order whatever order they were added, 
   assert.deepEqual(a, build([0.1, 0.3, 0.2]));
   assert.equal(a.resolved, a.modifiers.reduce((s, m) => s + m.value, a.base));
 });
+
+test('data.min: penalties stop at min, never below a value that started lower, and explain() shows the clamp', () => {
+  const dag = new DAG();
+  dag.addNode('fast', { base: 25, data: { min: 5 } });
+  dag.addNode('slow', { base: 10, data: { min: 5 } });
+  dag.addNode('crawl', { base: 5, data: { min: 5 } });
+  dag.addNode('still', { base: 0, data: { min: 5 } });
+  dag.addNode('boosted', { base: 0, data: { min: 5 } });
+  dag.addModifier({ source: 'load', target: '*', value: -10 });
+  dag.addModifier({ source: 'haste', target: 'boosted', value: 10 });
+  assert.deepEqual(['fast', 'slow', 'crawl', 'still', 'boosted'].map((n) => dag.resolve(n)), [15, 5, 5, 0, 5]);
+  const e = dag.explain('slow');
+  assert.deepEqual(e.modifiers.at(-1), { source: 'data.min', op: 'floor', value: 5, kept: true, reason: "penalties can't take it below 5" });
+  assert.equal(e.resolved, e.modifiers.reduce((s, m) => (m.kept ? s + m.value : s), e.base), 'resolved is still base plus kept lines');
+  assert.equal(dag.explain('fast').modifiers.some((m) => m.op === 'floor'), false, 'no line when nothing is clamped');
+  assert.throws(() => dag.addNode('bad', { base: 1, data: { min: 'five' } }), /data\.min must be a finite number/);
+});
