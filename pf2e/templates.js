@@ -3,7 +3,8 @@
 // the oracle; tools/template-parity.mjs checks the two agree). Each function here follows the Go function of
 // the same name, quirks included, so the output matches what the Lab and Encounter Builder read today.
 //
-// Operations so far: adjustment and add_item (hgv6.2, Elite and Weak). Any other operation throws.
+// Operations so far: adjustment and add_item (hgv6.2, Elite and Weak); replace, raise_to, size_increment,
+// replace_highest_with, replace_one_die, set_reach, value_from and no_op (hgv6.3). Any other operation throws.
 // templateObject() gives the same numeric changes as a game object, so explain() names the template on each.
 // Effects are data only: targets are JSONPath-like strings, conditionals a small comparison language, and
 // nothing in a template is evaluated as code.
@@ -12,6 +13,7 @@ import { DAG, Registry, diff } from '../src/index.js';
 import { convertCreature } from './convert.js';
 import { MODULES } from './modules.js';
 import { PF2E_STACKING } from './rules.js';
+import { TABLES } from './tables.js';
 
 const REGISTRY = new Registry();
 for (const [id, fn] of Object.entries(MODULES)) REGISTRY.addModule(id, fn);
@@ -119,14 +121,38 @@ function matchesFilter(elem, filter) {
     return typeof elem === 'string' && elem === filterValue(inner.slice(inner.indexOf('==') + 2));
   }
   if (!inner.startsWith('@.')) return false;
+  // As Go: the first operator of this list found anywhere in the filter, not the leftmost.
   for (const op of ['==', '!=', '>=', '<=', '>', '<']) {
     const at = inner.indexOf(op);
     if (at < 0) continue;
-    throw new Error(`filter ${filter} is not supported yet`);
+    const actual = inner.slice(2, at).trim().split('.').reduce((v, k) => (isObject(v) ? v[k] : undefined), elem);
+    const expected = filterValue(inner.slice(at + op.length));
+    if (op === '==') return filterEquals(actual, expected);
+    if (op === '!=') return !filterEquals(actual, expected);
+    const c = filterCompare(actual, expected);
+    return { '>': c > 0, '<': c < 0, '>=': c >= 0, '<=': c <= 0 }[op];
   }
   return false;
 }
-const filterValue = (s) => s.trim().replace(/^['"]|['"]$/g, '');
+// A quoted value loses its quotes and backslash escapes; anything else is taken as written.
+function filterValue(s) {
+  s = s.trim();
+  const quoted = s.length >= 2 && ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"')));
+  return quoted ? s.slice(1, -1).replace(/\\(.)/g, '$1') : s;
+}
+function filterEquals(actual, expected) {
+  if (typeof actual === 'string') return actual === expected;
+  if (isNumber(actual)) {
+    const n = parseRHS(expected);
+    return isNumber(n) && actual === n;
+  }
+  return false;
+}
+function filterCompare(actual, expected) {
+  const b = parseRHS(expected);
+  if (!isNumber(actual) || !isNumber(b)) return 0;
+  return actual < b ? -1 : actual > b ? 1 : 0;
+}
 
 // ---- conditionals: "default", "$.a.b <= 1", "x != null && y == null" ----
 
@@ -256,7 +282,200 @@ function applyAddItem(rv, eff) {
   set(rv, arr);
 }
 
-const OPERATIONS = { adjustment: applyAdjustment, add_item: (statBlock, rv, eff) => applyAddItem(rv, eff) };
+// replace: sets the value; a number is also changed in its ancestors' text.
+function applyReplace(statBlock, rv, eff) {
+  const old = get(rv);
+  set(rv, clone(eff.value)); // the template's own object stays its own
+  if (isNumber(old) && isNumber(eff.value)) updateSiblingText(statBlock, eff.target, rv, old, eff.value);
+}
+
+// raise_to: replace, but only upwards.
+function applyRaiseTo(statBlock, rv, eff) {
+  if (!isNumber(eff.value)) throw new Error(`raise_to needs a numeric value, got ${eff.value}`);
+  if (isNumber(get(rv)) && get(rv) >= eff.value) return;
+  applyReplace(statBlock, rv, eff);
+}
+
+// size_increment: steps the size along the ladder (clamped), and renames the size trait to match.
+const SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
+function applySizeIncrement(statBlock, rv, eff) {
+  if (!isNumber(eff.value)) throw new Error(`size_increment value is not numeric: ${eff.value}`);
+  if (!Number.isInteger(eff.value)) throw new Error(`size_increment value is not a whole number: ${eff.value}`);
+  const cur = get(rv);
+  if (typeof cur !== 'string') throw new Error('size_increment target is not a string');
+  const at = SIZES.findIndex((x) => x.toLowerCase() === cur.toLowerCase());
+  if (at < 0) throw new Error(`size_increment: unknown size ${cur}`);
+  const next = SIZES[Math.min(SIZES.length - 1, Math.max(0, at + eff.value))];
+  if (next === cur) return;
+  set(rv, next);
+  const traits = statBlock.creature_type?.traits;
+  if (!isObject(statBlock.creature_type) || !Array.isArray(traits)) return;
+  for (const t of traits) if (isObject(t) && typeof t.name === 'string' && t.name.toLowerCase() === cur.toLowerCase()) t.name = next;
+}
+
+// replace_highest_with: the fastest entry (by value) becomes the item, at that speed; nothing if it is already of
+// the item's movement type.
+function applyReplaceHighestWith(rv, eff) {
+  const arr = get(rv);
+  if (!Array.isArray(arr)) return;
+  let maxAt = -1;
+  let max = -Infinity;
+  arr.forEach((e, i) => { if (isObject(e) && isNumber(e.value) && e.value > max) { max = e.value; maxAt = i; } });
+  const item = isObject(eff.item) ? eff.item : undefined;
+  const sameType = (a, b) => typeof a.movement_type === 'string' && a.movement_type !== ''
+    && typeof b.movement_type === 'string' && a.movement_type.toLowerCase() === b.movement_type.toLowerCase();
+  if (maxAt < 0 || !item || sameType(arr[maxAt], item)) return;
+  const next = { ...clone(item), value: max };
+  if (typeof next.movement_type === 'string') next.name = `${next.movement_type} ${Math.trunc(max)} feet`;
+  arr[maxAt] = next;
+}
+
+// replace_one_die: one die of a Strike's damage becomes the given type: with one die in all, a flat 1 of it is
+// added; else one die comes off the first entry of 2+ dice (not already that type) as its own entry; else the last
+// other-type entry changes type. Persistent and splash riders don't count.
+const DICE = /^(\d+)d(\d+)([+-]\d+)?$/;
+function applyReplaceOneDie(rv, eff) {
+  const type = eff.value;
+  if (typeof type !== 'string') throw new Error('replace_one_die: value must be a string');
+  const arr = get(rv);
+  if (!Array.isArray(arr) || arr.length === 0) return;
+  let total = 0;
+  const cands = [];
+  arr.forEach((m, i) => {
+    if (!isObject(m) || m.persistent === true || m.splash === true) return;
+    const g = typeof m.formula === 'string' ? m.formula.match(DICE) : null;
+    if (!g) return;
+    total += Number(g[1]);
+    if (m.damage_type === type) return;
+    cands.push({ i, m, count: Number(g[1]), die: Number(g[2]), mod: g[3] ?? '' });
+  });
+  if (total === 0) return;
+  const entry = (formula) => ({ damage_type: type, formula, subtype: 'attack_damage', type: 'stat_block_section' });
+  if (total === 1) { set(rv, [...arr, entry('1')]); return; }
+  const split = cands.find((c) => c.count >= 2);
+  if (split) {
+    split.m.formula = `${split.count - 1}d${split.die}${split.mod}`;
+    set(rv, [...arr.slice(0, split.i + 1), entry(`1d${split.die}`), ...arr.slice(split.i + 1)]);
+    return;
+  }
+  if (cands.length) cands.at(-1).m.damage_type = type;
+}
+
+// set_reach: a number lowers every Reach trait above it to it; { baseline, notable } with the Reach trait as item
+// does that for melee Strikes and gives one with no Reach trait the baseline.
+function applySetReach(rv, eff) {
+  let baseline = 0;
+  let notable;
+  let reach;
+  if (isNumber(eff.value)) notable = Math.trunc(eff.value);
+  else if (isObject(eff.value) && isNumber(eff.value.baseline) && isNumber(eff.value.notable)) {
+    if (!isObject(eff.item)) throw new Error('set_reach: baseline form requires item to be the Reach trait object');
+    [baseline, notable, reach] = [Math.trunc(eff.value.baseline), Math.trunc(eff.value.notable), eff.item];
+  } else throw new Error('set_reach: value must be numeric or a {baseline, notable} object');
+  const attack = get(rv);
+  if (!isObject(attack)) return;
+  if (reach && attack.attack_type !== 'melee') return;
+  const traits = Array.isArray(attack.traits) ? attack.traits : undefined;
+  let found = false;
+  for (const t of traits ?? []) {
+    if (!isObject(t) || t.name !== 'Reach') continue;
+    found = true;
+    const feet = typeof t.value === 'string' ? t.value.match(/^\s*([+-]?\d+)/) : null;
+    if (feet && Number(feet[1]) <= notable) continue;
+    t.value = `${notable} feet`;
+  }
+  if (reach && !found) attack.traits = [...(traits ?? []), { ...clone(reach), value: `${baseline} feet` }];
+}
+
+const OPERATIONS = {
+  adjustment: applyAdjustment,
+  add_item: (statBlock, rv, eff) => applyAddItem(rv, eff),
+  replace: applyReplace,
+  raise_to: applyRaiseTo,
+  size_increment: applySizeIncrement,
+  replace_highest_with: (statBlock, rv, eff) => applyReplaceHighestWith(rv, eff),
+  replace_one_die: (statBlock, rv, eff) => applyReplaceOneDie(rv, eff),
+  set_reach: (statBlock, rv, eff) => applySetReach(rv, eff),
+  no_op: () => {},
+};
+
+// ---- value_from: "<path>", "<path> / N", "<path> | max|min|<table>_for_level", "<path> | op / N" ----
+
+class ValueFromMissing extends Error {}
+class ValueFromShape extends Error {}
+// Go's tables for the *_for_level operators are pf2e/tables.js's (level -1 to 24); a spell attack is the DC - 8.
+const forLevel = (table, column, offset = 0) => (statBlock) => {
+  const level = resolveScalar(statBlock, '$.creature_type.level');
+  if (level === undefined) throw new ValueFromMissing('no creature level');
+  if (!isNumber(level)) throw new ValueFromShape('creature level is not numeric');
+  const t = TABLES[table];
+  return t.rows[Math.max(-1, Math.min(24, Math.trunc(level))) + 1][t.columns.indexOf(column)] + offset;
+};
+const LEVEL_OPS = {
+  high_for_level: forLevel('skill', 'high'),
+  extreme_for_level: forLevel('skill', 'extreme'),
+  high_spell_dc_for_level: forLevel('spell_dc', 'high'),
+  extreme_spell_dc_for_level: forLevel('spell_dc', 'extreme'),
+  high_spell_attack_for_level: forLevel('spell_dc', 'high', -8),
+  extreme_spell_attack_for_level: forLevel('spell_dc', 'extreme', -8),
+};
+function aggregate(statBlock, path, op) {
+  if (LEVEL_OPS[op]) return LEVEL_OPS[op](statBlock);
+  if (op !== 'max' && op !== 'min') throw new Error(`unknown value_from operator: ${op}`);
+  const resolved = resolvePath(statBlock, path);
+  if (resolved.length === 0) throw new ValueFromMissing(`no values at ${path}`);
+  const nums = resolved.map(get).filter(isNumber);
+  if (nums.length === 0) throw new ValueFromShape(`no numeric values at ${path}`);
+  return (op === 'max' ? Math.max : Math.min)(...nums);
+}
+const toFive = (n, divisor) => Math.floor(n / divisor / 5) * 5;
+function evaluateValueFrom(statBlock, expr, minimum) {
+  expr = expr.trim();
+  const floor = (v) => (isNumber(minimum) && v < minimum ? minimum : v);
+  const divisorOf = (d) => {
+    const n = parseRHS(d);
+    if (!isNumber(n) || n === 0) throw new Error(`invalid divisor in value_from: ${d}`);
+    return n;
+  };
+  const pipe = expr.lastIndexOf(' | ');
+  if (pipe >= 0) {
+    const path = expr.slice(0, pipe).trim();
+    const op = expr.slice(pipe + 3).trim();
+    const slash = op.indexOf(' / ');
+    if (slash >= 0) {
+      const divisor = divisorOf(op.slice(slash + 3)); // as Go: a bad divisor fails before the path is looked at
+      return floor(toFive(aggregate(statBlock, path, op.slice(0, slash).trim()), divisor));
+    }
+    return floor(aggregate(statBlock, path, op));
+  }
+  const slash = expr.lastIndexOf(' / ');
+  if (slash >= 0) {
+    const divisor = divisorOf(expr.slice(slash + 3).trim());
+    const [first] = resolvePath(statBlock, expr.slice(0, slash).trim());
+    if (first === undefined) throw new ValueFromMissing(`no value at ${expr}`);
+    if (!isNumber(get(first))) throw new ValueFromShape(`non-numeric value at ${expr}`);
+    return floor(toFive(get(first), divisor));
+  }
+  const [first] = resolvePath(statBlock, expr);
+  if (first === undefined) throw new ValueFromMissing(expr);
+  return isNumber(get(first)) ? floor(get(first)) : get(first);
+}
+
+// The effect with value_from worked out into its value, or undefined when it has nothing to apply here: the source
+// is missing (with no minimum to fall back on) or the wrong shape.
+function withComputedValue(statBlock, eff) {
+  if (!eff.value_from) return eff;
+  if (eff.item !== undefined) throw new Error('value_from into an item is not supported yet');
+  let computed;
+  try {
+    computed = evaluateValueFrom(statBlock, eff.value_from, eff.minimum);
+  } catch (e) {
+    if (e instanceof ValueFromMissing && isNumber(eff.minimum)) computed = eff.minimum;
+    else if (e instanceof ValueFromMissing || e instanceof ValueFromShape) return undefined;
+    else throw new Error(`value_from ${eff.value_from}: ${e.message}`);
+  }
+  return { ...eff, value: computed };
+}
 function applyOperation(statBlock, rv, eff) {
   const op = OPERATIONS[eff.operation];
   if (!op) throw new Error(`template operation ${eff.operation} is not supported yet`);
@@ -277,8 +496,9 @@ function groupEffects(effects) {
   return [...groups.values()];
 }
 
-function applySingleEffect(statBlock, eff) {
-  if (eff.value_from) throw new Error('value_from is not supported yet');
+function applySingleEffect(statBlock, effect) {
+  const eff = withComputedValue(statBlock, effect);
+  if (eff === undefined) return;
   let resolved = resolvePath(statBlock, eff.target);
   if (resolved.length === 0 && eff.operation === 'add_item') resolved = resolveOrCreate(statBlock, eff.target);
   for (const rv of resolved) applyOperation(statBlock, rv, eff);
@@ -296,8 +516,8 @@ function applyWildcardEffects(statBlock, effects) {
   for (const rv of resolved) {
     for (const eff of effects) {
       if (!evaluateConditional(statBlock, eff.conditional, rv.index)) continue;
-      if (eff.value_from) throw new Error('value_from is not supported yet');
-      applyOperation(statBlock, rv, eff);
+      const computed = withComputedValue(statBlock, eff);
+      if (computed !== undefined) applyOperation(statBlock, rv, computed);
       if (!accumulating) break;
     }
   }
@@ -378,19 +598,26 @@ export function templateObject(creature, template, selections = []) {
   const targets = Object.entries(base.nodes)
     .filter(([, n]) => n.pointer !== undefined && isNumber(valueAt(creature, n.pointer)) && isNumber(valueAt(after, n.pointer)))
     .map(([node, n]) => [node, valueAt(after, n.pointer)]);
+  // A template writes the printed number, as a Lab edit does, so a floor for penalties (a Speed's 5 feet) doesn't
+  // hold it up: a number it takes below its floor is set, not added to.
+  const sets = targets.filter(([node, want]) => {
+    const min = base.nodes[node].data?.min;
+    return min !== undefined && want < Math.min(min, valueAt(creature, base.nodes[node].pointer));
+  });
+  const setEffects = sets.map(([target, value]) => ({ target, op: 'set', value }));
   // Each pass adds what is still missing on every node; a node fixed only through another nets to nothing.
   const share = new Map();
   for (let pass = 0; ; pass++) {
     const dag = new DAG();
     dag.load(PF2E_STACKING);
     dag.load(base, REGISTRY);
-    dag.load({ ...obj, effects: [...share].map(([target, value]) => ({ target, value })) }, REGISTRY);
+    dag.load({ ...obj, effects: [...setEffects, ...[...share].map(([target, value]) => ({ target, value }))] }, REGISTRY);
     const missing = targets.map(([node, want]) => [node, want - dag.resolve(node)]).filter(([, gap]) => gap !== 0);
     if (missing.length === 0) break;
     if (pass === 10) throw new Error(`templateObject: ${missing.map(([n]) => n).join(', ')} won't settle`);
     for (const [node, gap] of missing) share.set(node, (share.get(node) ?? 0) + gap);
   }
-  obj.effects = [...share].filter(([, value]) => value !== 0).map(([target, value]) => ({ target, value }));
+  obj.effects = [...setEffects, ...[...share].filter(([, value]) => value !== 0).map(([target, value]) => ({ target, value }))];
   // Where the template changed the document beyond those numbers (a damage entry it added, a DC in text).
   const modeled = new Set(targets.map(([node]) => base.nodes[node].pointer));
   obj.elsewhere = [...new Set(diff(creature, after).map((op) => op.path).filter((p) => !modeled.has(p)))];
