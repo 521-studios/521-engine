@@ -292,6 +292,9 @@ function equipWeapon(out, item, replaces) {
     // A printed Strike never lists its weapon's rarity (none of the 9,140 in pfsrd2-data does).
     const traits = copy(item.stat_block.traits ?? []).filter((t) => !RARITIES.includes(lower(t?.name)));
     for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!traits.some((x) => lower(x?.name) === lower(t?.name))) traits.push(copy(t));
+    // A weapon entry writes a distance '20 ft.'; a printed Strike writes '20 feet' (760 of the 773 thrown, volley
+    // and scatter values in pfsrd2-data).
+    for (const t of traits) if (typeof t?.value === 'string') t.value = t.value.replace(/\b(\d+) ft\./g, '$1 feet');
     if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
     const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
     const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
