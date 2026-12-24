@@ -571,4 +571,11 @@ test('a set on alignment replaces the alignment traits where they were, and empt
   assert.equal(lg.stat_block.creature_type.alignment, 'Lawful Good');
   for (const value of ['Evil Lawful', 'Neutral Neutral', 'CE', 7]) assert.equal(applyStep(doc, step('set', { target: ALIGN, value })).status, 'failed', String(value));
   assert.equal(applyStep(wolf(), step('set', { target: ALIGN, value: 'Neutral' })).status, 'applied', 'no alignment field yet');
+  const split = typed();
+  const [unc, cha, evil, med] = split.stat_block.creature_type.traits;
+  split.stat_block.creature_type.traits = [unc, cha, med, evil];
+  assert.deepEqual(names(apply(split, step('set', { target: ALIGN, value: 'Lawful Good' }))), ['Uncommon', 'Lawful', 'Good', 'Medium'], 'split alignment traits: the new ones go where the first was');
+  const typeless = typed();
+  delete typeless.stat_block.creature_type;
+  assert.equal(applyStep(typeless, step('set', { target: ALIGN, value: 'Neutral' })).status, 'waiting', 'no creature_type yet');
 });

@@ -662,7 +662,7 @@ function alignmentStep(doc, { value }, id) {
   const first = traits.findIndex(isAlignment);
   const kept = traits.filter((t) => !isAlignment(t));
   const added = tagItems(value.split(' ').filter(Boolean).map((name) => ({ name, type: 'trait', 'game-obj': 'Traits', classes: ['alignment'] })), id);
-  kept.splice(first < 0 ? 0 : traits.slice(0, first).filter((t) => !isAlignment(t)).length, 0, ...added);
+  kept.splice(Math.max(first, 0), 0, ...added); // nothing before `first` is an alignment trait, so it's the same index in kept
   ct.traits = kept;
   syncCreatureType(out);
   return { doc: out, status: 'applied' };
