@@ -94,6 +94,8 @@ for (const [label, make] of Object.entries(subjects)) {
       fatigued: (n) => (n === 'ac' || n.startsWith('saving_throws.') ? -1 : 0),
       blinded: (n) => (n === 'perception' ? -4 : 0),
       dazzled: () => 0,
+      immobilized: () => 0,
+      ...Object.fromEntries(['grabbed', 'restrained', 'paralyzed', 'confused'].map((k) => [k, (n) => (n === 'ac' ? -2 : 0)])),
     };
     for (const [key, delta] of Object.entries(cases)) {
       const dag = load(make(), condition(key));
@@ -113,6 +115,18 @@ for (const [label, make] of Object.entries(subjects)) {
     assert.deepEqual(kept.map(({ bonus_type, value }) => [bonus_type, value]), [['status', -2], ['circumstance', -2]]);
     assert.equal(kept[0].source, 'pf2e:condition:frightened');
     assert.equal(dag.resolve('ac'), ac - 4);
+  });
+
+  test(`${label}: Grabbed carries its own Off-Guard: with Off-Guard it is -2 once, and taking either off keeps the other's`, () => {
+    const ac = load(make()).resolve('ac');
+    const dag = load(make(), condition('grabbed'), condition('off-guard'));
+    assert.equal(dag.resolve('ac'), ac - 2);
+    removeCondition(dag, 'off-guard');
+    assert.equal(dag.resolve('ac'), ac - 2, 'still grabbed');
+    dag.load(condition('off-guard'));
+    removeCondition(dag, 'grabbed');
+    assert.equal(dag.resolve('ac'), ac - 2, 'still off-guard');
+    assert.equal(dag.hasNode('conditions.grabbed'), false);
   });
 
   test(`${label}: removing the condition restores every value`, () => {
