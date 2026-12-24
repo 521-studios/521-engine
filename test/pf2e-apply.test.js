@@ -611,3 +611,16 @@ test('add puts a Strike where the book does: after the last of its kind, a first
   const moved = apply(doc, step('add', { section: '/stat_block/offense/speed/movement', item: strike('Swim', 'melee') }));
   assert.deepEqual(moved.stat_block.offense.speed.movement.map((m) => m.name), ['25 feet', 'Swim'], 'only offensive_actions orders Strikes');
 });
+
+test('add gives a creature its first language, or telepathy, when it has no languages at all', () => {
+  const doc = { stat_block: { statistics: { str: 1 } } };
+  const add = (id, list, item, on = doc) => applyStep(on, { id, v: 1, kind: 'add', params: { section: `/stat_block/statistics/languages/${list}`, item } });
+  const one = add('a', 'languages', { name: 'Common' });
+  assert.equal(one.status, 'applied', one.reason);
+  assert.deepEqual(one.doc.stat_block.statistics.languages, { type: 'stat_block_section', subtype: 'languages', languages: [{ name: 'Common', lab_id: 'a.common.0' }] });
+  const two = add('b', 'communication_abilities', { name: 'telepathy' }, one.doc);
+  assert.deepEqual([two.doc.stat_block.statistics.languages.languages.length, two.doc.stat_block.statistics.languages.communication_abilities[0].name], [1, 'telepathy']);
+  assert.equal(doc.stat_block.statistics.languages, undefined);
+  assert.equal(add('c', 'languages', { name: 'Common' }, { stat_block: {} }).status, 'waiting');
+  assert.equal(add('d', 'languages', 'Common').status, 'failed');
+});

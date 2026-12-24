@@ -738,6 +738,8 @@ function addStep(doc, { section, item }, id) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(item)) return fail('add needs an item, an object');
   const out = copy(doc);
+  // Many creatures have no languages at all, not an empty list of them.
+  if (/^\/stat_block\/statistics\/languages\//.test(section) && isObject(out.stat_block?.statistics)) out.stat_block.statistics.languages ??= { type: 'stat_block_section', subtype: 'languages' };
   const at = locate(out, section);
   if (at.status) return at;
   const { parent, key } = at;
