@@ -6,6 +6,7 @@ import { LEGACY_PROPERTY_RUNE_DAMAGE, PF2E_STACKING, PROPERTY_RUNE_DAMAGE, RANKS
 import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
+import { WEAPONS } from './weapons.js';
 import { averageDamage, defaultRank, proficiency, rate } from './level.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -568,8 +569,39 @@ function levelStep(doc, { by, mode }) {
   return { doc: out, status: 'applied' };
 }
 
+// A Strike's damage moved between levels where the Strike damage table prints different dice counts, as a book would
+// print it (bd rkdr): the table's dice count at the new level and the flat part that keeps the average. A natural
+// attack's die then steps up while the flat part is over the table's, so Xulgath Warrior's claw (1d4+4) moved from level 1 to 10
+// reads 2d12+14, not 1d4+24; a manufactured weapon keeps its die, as striking runes add dice but never change them.
+// A flat part below 0 takes a smaller die (natural attacks), then fewer dice, then is 0. Half a point left over rounds the way
+// the move went. Undefined for a formula it can't read, which then just adds the flat part.
+const DIE_SIZES = [4, 6, 8, 10, 12];
+function reshapeDamage(formula, delta, entry, weapon) {
+  const m = formula.match(/^(\d+)d(\d+)([+-]\d+)?$/);
+  const t = entry.match(/^(\d+)d\d+(?:\+(\d+))?$/);
+  if (!m || !t) return undefined;
+  const [tableFlat, average] = [Number(t[2] ?? 0), averageDamage(formula) + delta];
+  let [n, s] = [Number(t[1]), Number(m[2])];
+  const flat = () => { const f = average - (n * (s + 1)) / 2; return Number.isInteger(f) ? f : f + Math.sign(delta) / 2; };
+  if (!weapon && DIE_SIZES.includes(s)) {
+    while (s < 12 && flat() > tableFlat) s += 2;
+    while (s > 4 && flat() < 0) s -= 2;
+  }
+  while (n > 1 && flat() < 0) n -= 1;
+  // ponytail: a Strike too weak for even one die at +0 prints that, a little over the average; no book prints 1d4-6.
+  const f = Math.max(flat(), 0);
+  return `${n}d${s}${f ? (f > 0 ? '+' : '') + f : ''}`;
+}
+
+// A Strike names a manufactured weapon, runes and all ('+1 striking longsword', 'keen scythe'), or a natural attack.
+const isWeapon = (name) => {
+  const words = typeof name === 'string' ? name.toLowerCase().split(' ') : [];
+  return words.some((_, i) => WEAPONS.has(words.slice(i).join(' ')));
+};
+
 // Moves each number levelNumbers finds in doc from one level to another by the GM Core table difference, its
-// column read at from, and returns each one moved as { pointer, from, to }.
+// column read at from, and returns each one moved as { pointer, from, to }. A Strike's damage also takes the dice
+// the table prints at the new level (reshapeDamage).
 function moveNumbers(doc, from, to) {
   const moved = [];
   for (const [pointer, table, value] of levelNumbers(doc.stat_block)) {
@@ -583,7 +615,11 @@ function moveNumbers(doc, from, to) {
     const key = keys.at(-1);
     const was = parent[key];
     // ponytail: a formula addFlat can't read ('2d6 plus 1d4') keeps its number; moveItem lists it as left.
-    const now = typeof was === 'string' ? addFlat(was, delta) : was + delta;
+    const [a, b] = [from, to].map((l) => TABLES[table].formulas?.[l + 1][col]);
+    const count = (f) => f?.split('d')[0];
+    // Reshaped where the table's dice count changes, or where only adding would print a flat part below 0.
+    const reshaped = typeof was === 'string' && (count(a) !== count(b) || /d\d+-\d+$/.test(addFlat(was, delta) ?? '')) ? reshapeDamage(was, delta, b, isWeapon([...keys.slice(0, -3), 'weapon'].reduce((v, k) => v?.[k], doc))) : undefined;
+    const now = typeof was === 'string' ? reshaped ?? addFlat(was, delta) : was + delta;
     if (now === undefined || delta === 0) continue;
     parent[key] = now;
     follow(doc, pointer, was);

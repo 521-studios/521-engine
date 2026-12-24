@@ -72,3 +72,15 @@ test('moveItem: ids are not words, so an md5 that reads as dice is not left (Xul
   c.attack.universal_monster_ability = { text: 'deals 2d6 damage' };
   assert.deepEqual(moveItem(OFF, c, 1, 10).left, [{ path: '/attack/damage/1/formula', text: '1d6' }]);
 });
+
+test('rkdr: a big move takes the dice a book prints at the new level, the average kept (Xulgath Warrior)', () => {
+  const strike = (formula, weapon) => ({ name: 'Claw', attack: { attack_type: 'melee', weapon, bonus: { bonuses: [9] }, damage: [{ formula, damage_type: 'slashing' }] } });
+  const at = (f, w, from, to) => moveItem(OFF, strike(f, w), from, to).item.attack.damage[0].formula;
+  // 1d4+4 (6.5) rates high at level 1 (6); high at 10 is 2d12+13 (26). A natural attack's die steps up.
+  assert.equal(at('1d4+4', 'claw', 1, 10), '2d12+14', 'not 1d4+24');
+  assert.equal(at('1d8+4', '+1 striking longsword', 1, 10), '2d8+25', 'a manufactured weapon keeps its die (extreme 8 -> 33)');
+  assert.equal(at('2d12+15', 'claw', 10, 1), '1d12+1', 'moving down loses dice');
+  assert.equal(at('2d4+4', 'dagger', 8, 1), '1d4', 'never a flat part below 0');
+  assert.equal(at('1d6+2', 'claw', 1, 2), '1d6+5', 'the same dice count in the table: only the flat part moves');
+  assert.equal(at('2d6 plus 1d4', 'claw', 1, 10), '2d6 plus 1d4', 'a formula it cannot read stays');
+});
