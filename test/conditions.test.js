@@ -197,10 +197,10 @@ test('only Blinded takes an option, and only otherPreciseSense', () => {
 
 test('Encumbered takes 10 feet off every Speed, but not below 5 feet, and a Speed of 0 stays 0', () => {
   const doc = clone(wolfDoc);
-  doc.stat_block.offense.speed.movement = [[ 'walk', 25 ], [ 'burrow', 10 ], [ 'swim', 5 ], [ 'fly', 0 ]]
+  doc.stat_block.offense.speed.movement = [[ 'walk', 25 ], [ 'burrow', 10 ], [ 'swim', 5 ], [ 'fly', 0 ], [ 'climb', 3 ]]
     .map(([movement_type, value]) => ({ movement_type, value }));
   const dag = load(convertCreature(doc), condition('encumbered'));
-  assert.deepEqual(['walk', 'burrow', 'swim', 'fly'].map((m) => dag.resolve(`speed.${m}`)), [15, 5, 5, 0]);
+  assert.deepEqual(['walk', 'burrow', 'swim', 'fly', 'climb'].map((m) => dag.resolve(`speed.${m}`)), [15, 5, 5, 0, 3], 'a Speed under 5 (a GM edit) stays where it is');
   assert.equal(dag.explain('speed.burrow').modifiers.at(-1).reason, "penalties can't take it below 5");
   // Its Clumsy 1 is a status penalty, so with Clumsy 2 only the -2 counts.
   const clumsy = load(convertCreature(doc), condition('clumsy', 2), condition('encumbered'));
