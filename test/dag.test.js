@@ -195,5 +195,9 @@ test('data.min: penalties stop at min, never below a value that started lower, a
   assert.deepEqual(e.modifiers.at(-1), { source: 'data.min', op: 'floor', value: 5, kept: true, reason: "penalties can't take it below 5" });
   assert.equal(e.resolved, e.modifiers.reduce((s, m) => (m.kept ? s + m.value : s), e.base), 'resolved is still base plus kept lines');
   assert.equal(dag.explain('fast').modifiers.some((m) => m.op === 'floor'), false, 'no line when nothing is clamped');
+  // A set value is the start: set to 3 under a floor of 5, penalties still can't take it below 3.
+  dag.addNode('shaped', { base: 25, data: { min: 5 } });
+  dag.addModifier({ source: 'form', target: 'shaped', op: 'set', value: 3 });
+  assert.equal(dag.resolve('shaped'), 3);
   assert.throws(() => dag.addNode('bad', { base: 1, data: { min: 'five' } }), /data\.min must be a finite number/);
 });

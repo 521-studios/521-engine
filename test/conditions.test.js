@@ -183,6 +183,9 @@ test('Encumbered takes 10 feet off every Speed, but not below 5 feet, and a Spee
   const dag = load(convertCreature(doc), condition('encumbered'));
   assert.deepEqual(['walk', 'burrow', 'swim', 'fly'].map((m) => dag.resolve(`speed.${m}`)), [15, 5, 5, 0]);
   assert.equal(dag.explain('speed.burrow').modifiers.at(-1).reason, "penalties can't take it below 5");
+  // Its Clumsy 1 is a status penalty, so with Clumsy 2 only the -2 counts.
+  const clumsy = load(convertCreature(doc), condition('clumsy', 2), condition('encumbered'));
+  assert.equal(clumsy.resolve('ac'), load(convertCreature(doc), condition('clumsy', 2)).resolve('ac'));
 });
 
 test('the Wolf\'s stat block shows the penalty and returns to print when it is removed', () => {

@@ -31,11 +31,11 @@ const NEGATIVE = [
   { source: 'cursed', target: 'ac', value: -2 },
 ];
 
-function build(mods, base = 10) {
+function build(mods, base = 10, min = undefined) {
   const dag = new DAG();
   dag.addNode('dex', { base: 3 });
   dag.addNode('rank', { base: 1 });
-  dag.addNode('ac', { base, data: { attribute: 'dex' } });
+  dag.addNode('ac', { base, data: min === undefined ? { attribute: 'dex' } : { attribute: 'dex', min } });
   dag.registerStackingRule('item', 'highest');
   dag.registerStackingRule('circumstance', 'highest');
   dag.registerStackingRule('status', 'highest');
@@ -44,8 +44,10 @@ function build(mods, base = 10) {
 }
 
 test('resolved equals the kept set (or the base) plus kept modifiers, and each suppressed one names its winner', () => {
-  for (const [mods, base] of [[MODIFIERS, 10], [NEGATIVE, 0], [[...MODIFIERS, ...SETS], 10]]) {
-    const e = build(mods, base).explain('ac');
+  // With a data.min the floor clamps: from below the start (NEGATIVE) and up to the start plus bonuses (MODIFIERS).
+  for (const [mods, base, min] of [[MODIFIERS, 10], [NEGATIVE, 0], [[...MODIFIERS, ...SETS], 10], [NEGATIVE, 0, -1], [MODIFIERS, 10, 100], [[...MODIFIERS, ...SETS], 10, 100]]) {
+    const e = build(mods, base, min).explain('ac');
+    if (min !== undefined) assert.ok(e.modifiers.some((m) => m.op === 'floor' && m.kept), `the floor at ${min} clamps`);
     const set = e.modifiers.find((m) => m.op === 'set' && m.kept);
     assert.equal(e.resolved, e.modifiers.reduce((s, m) => (m.kept && m.op !== 'set' ? s + m.value : s), set ? set.value : e.base));
     const side = (m) => `${m.op}/${m.bonus_type}/${m.value < 0}`;
@@ -58,20 +60,22 @@ test('resolved equals the kept set (or the base) plus kept modifiers, and each s
 
 test('removing a modifier changes resolve() only if explain() listed it as kept', () => {
   const ALL = [...MODIFIERS, ...SETS];
-  const full = build(ALL);
-  const before = full.resolve('ac');
-  // Kept sources on ac and on every node it reads through from or a compute: a wildcard can reach ac via dex.
-  const kept = new Set();
-  const walk = (name) => {
-    for (const m of full.explain(name).modifiers.filter((m) => m.kept && m.value !== 0)) {
-      kept.add(m.source);
-      for (const n of m.from !== undefined ? [m.from] : m.reads ?? []) walk(n);
+  for (const min of [undefined, 100]) {
+    const full = build(ALL, 10, min);
+    const before = full.resolve('ac');
+    // Kept sources on ac and on every node it reads through from or a compute: a wildcard can reach ac via dex.
+    const kept = new Set();
+    const walk = (name) => {
+      for (const m of full.explain(name).modifiers.filter((m) => m.kept && m.value !== 0)) {
+        kept.add(m.source);
+        for (const n of m.from !== undefined ? [m.from] : m.reads ?? []) walk(n);
+      }
+    };
+    walk('ac');
+    for (const m of ALL) {
+      const changed = build(ALL.filter((x) => x !== m), 10, min).resolve('ac') !== before;
+      if (changed) assert.ok(kept.has(m.source), `${m.source} changed resolve() but explain() didn't show it kept`);
     }
-  };
-  walk('ac');
-  for (const m of ALL) {
-    const changed = build(ALL.filter((x) => x !== m)).resolve('ac') !== before;
-    if (changed) assert.ok(kept.has(m.source), `${m.source} changed resolve() but explain() didn't show it kept`);
   }
 });
 
