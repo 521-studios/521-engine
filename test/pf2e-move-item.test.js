@@ -83,4 +83,16 @@ test('rkdr: a big move takes the dice a book prints at the new level, the averag
   assert.equal(at('2d4+4', 'dagger', 8, 1), '1d4', 'never a flat part below 0');
   assert.equal(at('1d6+2', 'claw', 1, 2), '1d6+5', 'the same dice count in the table: only the flat part moves');
   assert.equal(at('2d6 plus 1d4', 'claw', 1, 10), '2d6 plus 1d4', 'a formula it cannot read stays');
+  assert.equal(at('1d6+3', 'claw', 2, 10), '2d8+9', 'the die steps only until the flat part is no more than the table\'s');
+  assert.equal(at('2d12+2', 'claw', 10, 6), '2d8+1', 'a flat part below 0 takes a smaller die');
+  assert.equal(at('3d12+5', 'greatsword', 20, 10), '1d12+6', 'then fewer dice');
+  assert.equal(at('1d12+1', 'claw', 3, 1), '1d6', 'the same dice count, but adding alone would print 1d12-2');
+  assert.equal(at('1d3+4', 'claw', 1, 10), '2d3+22', 'a die off the d4-d12 ladder keeps its size');
+});
+
+test('rkdr: the level step reshapes a Strike the same way', () => {
+  const doc = { stat_block: { creature_type: { level: 1 }, offense: { offensive_actions: [{ name: 'Claw',
+    attack: { attack_type: 'melee', weapon: 'claw', bonus: { bonuses: [9] }, damage: [{ formula: '1d4+4', damage_type: 'slashing' }] } }] } } };
+  const out = applyStep(doc, { kind: 'level', id: '01LV', on: true, v: 1, params: { by: 9, mode: 'move' } }).doc;
+  assert.equal(out.stat_block.offense.offensive_actions[0].attack.damage[0].formula, '2d12+14');
 });

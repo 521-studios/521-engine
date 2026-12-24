@@ -618,7 +618,9 @@ function moveNumbers(doc, from, to) {
     const [a, b] = [from, to].map((l) => TABLES[table].formulas?.[l + 1][col]);
     const count = (f) => f?.split('d')[0];
     // Reshaped where the table's dice count changes, or where only adding would print a flat part below 0.
-    const reshaped = typeof was === 'string' && (count(a) !== count(b) || /d\d+-\d+$/.test(addFlat(was, delta) ?? '')) ? reshapeDamage(was, delta, b, isWeapon([...keys.slice(0, -3), 'weapon'].reduce((v, k) => v?.[k], doc))) : undefined;
+    const reshape = typeof was === 'string' && (count(a) !== count(b) || /d\d+-\d+$/.test(addFlat(was, delta) ?? ''));
+    const weapon = isWeapon(keys.slice(0, -3).reduce((v, k) => v?.[k], doc)?.weapon);
+    const reshaped = reshape ? reshapeDamage(was, delta, b, weapon) : undefined;
     const now = typeof was === 'string' ? reshaped ?? addFlat(was, delta) : was + delta;
     if (now === undefined || delta === 0) continue;
     parent[key] = now;
