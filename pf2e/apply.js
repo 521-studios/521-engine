@@ -712,6 +712,12 @@ function removeStep(doc, { target }) {
     return { status: 'failed', reason: `${target}: remove takes a list item, written @<lab_id>` };
   }
   const [gone] = parent.splice(key, 1);
+  const rank = SPELL.exec(pointer);
+  if (rank) {
+    const ranks = rank[1].split('/').slice(1).reduce((v, k) => v[k], out);
+    if (parent.length === 0) ranks.splice(Number(rank[2]), 1);
+    else if (SLOTS.test(gone.count_text ?? '') && parent.at(-1).count_text === undefined) parent.at(-1).count_text = gone.count_text;
+  }
   const ct = out.stat_block?.creature_type;
   if (/^\/stat_block\/creature_type\/traits\/\d+$/.test(pointer) && Array.isArray(ct?.creature_types)) {
     ct.creature_types = ct.creature_types.filter((n) => lower(n) !== lower(gone.name));
@@ -732,6 +738,42 @@ function strikeSlot(actions, kind) {
   return 0;
 }
 
+// Spells. A spell entry's spell_list holds ranks in book order: ranks high to low, then cantrips, then constant
+// lists high to low. 'N slots' belongs to the rank and is printed on its last spell (758 of 790 lists).
+const SPELL = /^(\/stat_block\/offense\/offensive_actions\/\d+\/spells\/spell_list)\/(\d+)\/spells\/\d+$/;
+const SPELL_LIST = /^\/stat_block\/offense\/offensive_actions\/\d+\/spells\/spell_list$/;
+const SLOTS = /^\d+ slots?$/;
+const rankKey = (r) => [r.constant ? 2 : r.cantrips ? 1 : 0, -(r.level ?? 0)];
+const sameRank = (a, b) => a.level === b.level && !a.cantrips === !b.cantrips && !a.constant === !b.constant;
+// Merges a one-spell rank into its match, alphabetically, the slots staying on the last spell; or inserts the rank
+// before the first that sorts after it (58 entries print a second run of ranks; this lands in the first).
+function addSpell(ranks, rank, id) {
+  if (!Array.isArray(rank.spells) || rank.spells.length !== 1 || !isObject(rank.spells[0])) return 'a spell rank to add holds one spell';
+  const into = ranks.find((r) => isObject(r) && sameRank(r, rank));
+  if (!into) {
+    const k = rankKey(rank);
+    const at = ranks.findIndex((r) => { const [g, l] = rankKey(r); return g > k[0] || (g === k[0] && l > k[1]); });
+    ranks.splice(at < 0 ? ranks.length : at, 0, tagItems([untagItems(rank)], id)[0]);
+    return undefined;
+  }
+  const spells = (into.spells ??= []);
+  const spell = tagItems([untagItems(rank.spells[0])], id)[0];
+  const last = spells.at(-1);
+  const at = spells.findIndex((x) => lower(x?.name ?? '') > lower(spell.name ?? ''));
+  spells.splice(at < 0 ? spells.length : at, 0, spell);
+  // ponytail: a last spell with its own count_text ('×3') keeps it, and the slots stay where they were.
+  if (at < 0 && SLOTS.test(last?.count_text ?? '') && spell.count_text === undefined) {
+    spell.count_text = last.count_text;
+    delete last.count_text;
+  }
+  return undefined;
+}
+// A new spell entry goes after the last spell entry, or else after the last Strike (1,941 of 1,971 casters), or first.
+const spellEntrySlot = (actions) => {
+  const last = [actions.findLastIndex((x) => x?.offensive_action_type === 'spells'), actions.findLastIndex((x) => x?.attack)].find((i) => i >= 0);
+  return last === undefined ? 0 : last + 1;
+};
+
 // add: appends a hand-written item to the list at section, creating the list on an existing parent. The item and
 // anything nested in it get lab_ids with the step's id as origin, so every replay gives the same ids.
 function addStep(doc, { section, item }, id) {
@@ -748,10 +790,17 @@ function addStep(doc, { section, item }, id) {
   const list = parent[key];
   if (!Array.isArray(list)) return fail(`${section} is not a list`);
   if (list.some((x) => !isObject(x))) return fail(`${section} holds plain values, not items`);
+  if (SPELL_LIST.test(at.pointer)) {
+    const reason = addSpell(list, item, id);
+    return reason ? fail(reason) : { doc: out, status: 'applied' };
+  }
   const added = tagItems([untagItems(item)], id)[0];
-  // A Strike added to offensive_actions goes where the book puts it, as equip's do; anything else goes at the end.
+  // A Strike or spell entry added to offensive_actions goes where the book puts it, as equip's do; anything else
+  // goes at the end.
   const kind = item.offensive_action_type === 'attack' ? item.attack?.attack_type : undefined;
-  if (at.pointer === '/stat_block/offense/offensive_actions' && STRIKE_ORDER.includes(kind)) list.splice(strikeSlot(list, kind), 0, added);
+  const actions = at.pointer === '/stat_block/offense/offensive_actions';
+  if (actions && STRIKE_ORDER.includes(kind)) list.splice(strikeSlot(list, kind), 0, added);
+  else if (actions && item.offensive_action_type === 'spells') list.splice(spellEntrySlot(list), 0, added);
   else list.push(added);
   if (TRAITS.test(at.pointer)) syncCreatureType(out);
   return { doc: out, status: 'applied' };
