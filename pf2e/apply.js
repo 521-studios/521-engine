@@ -711,13 +711,12 @@ function removeStep(doc, { target }) {
   if (!Array.isArray(parent) || !String(target).split('/').at(-1).startsWith('@')) {
     return { status: 'failed', reason: `${target}: remove takes a list item, written @<lab_id>` };
   }
-  const [gone] = parent.splice(key, 1);
   const rank = SPELL.exec(pointer);
   if (rank) {
-    const ranks = rank[1].split('/').slice(1).reduce((v, k) => v[k], out);
-    if (parent.length === 0) ranks.splice(Number(rank[2]), 1);
-    else if (SLOTS.test(gone.count_text ?? '') && parent.at(-1).count_text === undefined) parent.at(-1).count_text = gone.count_text;
+    removeSpell(rank[1].split('/').slice(1).reduce((v, k) => v[k], out), Number(rank[2]), key);
+    return { doc: out, status: 'applied' };
   }
+  const [gone] = parent.splice(key, 1);
   const ct = out.stat_block?.creature_type;
   if (/^\/stat_block\/creature_type\/traits\/\d+$/.test(pointer) && Array.isArray(ct?.creature_types)) {
     ct.creature_types = ct.creature_types.filter((n) => lower(n) !== lower(gone.name));
@@ -742,10 +741,38 @@ function strikeSlot(actions, kind) {
 // lists high to low. 'N slots' belongs to the rank and is printed on its last spell (758 of 790 lists).
 const SPELL = /^(\/stat_block\/offense\/offensive_actions\/\d+\/spells\/spell_list)\/(\d+)\/spells\/\d+$/;
 const SPELL_LIST = /^\/stat_block\/offense\/offensive_actions\/\d+\/spells\/spell_list$/;
-const SLOTS = /^\d+ slots?$/;
+// 'N slots' may share count_text with a note ('self only; 4 slots', '*, 4 slots'): only that part moves.
+const SLOTS = /\d+ slots?\b/;
 const rankKey = (r) => [r.constant ? 2 : r.cantrips ? 1 : 0, -(r.level ?? 0)];
 const sameRank = (a, b) => a.level === b.level && !a.cantrips === !b.cantrips && !a.constant === !b.constant;
-// Merges a one-spell rank into its match, alphabetically, the slots staying on the last spell; or inserts the rank
+// Takes the slots off a spell, leaving any note; a spell left with none is cast once, as printed (count: 1).
+function takeSlots(spell) {
+  const slots = SLOTS.exec(spell?.count_text ?? '')?.[0];
+  if (slots === undefined) return undefined;
+  const rest = spell.count_text.replace(slots, '').replace(/^[\s;,]+|[\s;,]+$/g, '');
+  if (rest) spell.count_text = rest;
+  else {
+    delete spell.count_text;
+    spell.count = 1;
+  }
+  return slots;
+}
+// Puts slots on a spell after its note; a printed slots holder has no count.
+function giveSlots(spell, slots) {
+  spell.count_text = spell.count_text ? `${spell.count_text}; ${slots}` : slots;
+  delete spell.count;
+}
+// Takes a spell out of its rank, the slots going to the new last spell; an empty rank goes too.
+function removeSpell(ranks, ri, si) {
+  const spells = ranks[ri].spells;
+  const [gone] = spells.splice(si, 1);
+  if (spells.length === 0) ranks.splice(ri, 1);
+  else {
+    const slots = takeSlots({ ...gone });
+    if (slots !== undefined) giveSlots(spells.at(-1), slots);
+  }
+}
+// Merges a one-spell rank into its match, alphabetically, a spell added last taking the slots; or inserts the rank
 // before the first that sorts after it (58 entries print a second run of ranks; this lands in the first).
 function addSpell(ranks, rank, id) {
   if (!Array.isArray(rank.spells) || rank.spells.length !== 1 || !isObject(rank.spells[0])) return 'a spell rank to add holds one spell';
@@ -758,14 +785,12 @@ function addSpell(ranks, rank, id) {
   }
   const spells = (into.spells ??= []);
   const spell = tagItems([untagItems(rank.spells[0])], id)[0];
-  const last = spells.at(-1);
   const at = spells.findIndex((x) => lower(x?.name ?? '') > lower(spell.name ?? ''));
-  spells.splice(at < 0 ? spells.length : at, 0, spell);
-  // ponytail: a last spell with its own count_text ('×3') keeps it, and the slots stay where they were.
-  if (at < 0 && SLOTS.test(last?.count_text ?? '') && spell.count_text === undefined) {
-    spell.count_text = last.count_text;
-    delete last.count_text;
+  if (at < 0 && !SLOTS.test(spell.count_text ?? '')) {
+    const holder = spells.find((x) => SLOTS.test(x?.count_text ?? ''));
+    if (holder) giveSlots(spell, takeSlots(holder));
   }
+  spells.splice(at < 0 ? spells.length : at, 0, spell);
   return undefined;
 }
 // A new spell entry goes after the last spell entry, or else after the last Strike (1,941 of 1,971 casters), or first.
@@ -776,7 +801,7 @@ const spellEntrySlot = (actions) => {
 
 // add: appends a hand-written item to the list at section, creating the list on an existing parent. The item and
 // anything nested in it get lab_ids with the step's id as origin, so every replay gives the same ids.
-function addStep(doc, { section, item }, id) {
+function addStep(doc, { section, item, replaces }, id) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(item)) return fail('add needs an item, an object');
   const out = copy(doc);
@@ -790,7 +815,15 @@ function addStep(doc, { section, item }, id) {
   const list = parent[key];
   if (!Array.isArray(list)) return fail(`${section} is not a list`);
   if (list.some((x) => !isObject(x))) return fail(`${section} holds plain values, not items`);
+  if (replaces !== undefined && !SPELL_LIST.test(at.pointer)) return fail('replaces is only for a spell, added to a spell_list');
   if (SPELL_LIST.test(at.pointer)) {
+    // replaces: a spell of this entry taken out first, as remove would, so a spell moves rank in one step.
+    if (replaces !== undefined) {
+      if (typeof replaces !== 'string' || replaces === '') return fail('replaces names a spell by its lab id');
+      const ri = list.findIndex((r) => (r.spells ?? []).some((x) => x?.lab_id === replaces));
+      if (ri < 0) return { status: 'waiting', reason: `${nameOf(replaces)}: no longer on the creature` };
+      removeSpell(list, ri, list[ri].spells.findIndex((x) => x?.lab_id === replaces));
+    }
     const reason = addSpell(list, item, id);
     return reason ? fail(reason) : { doc: out, status: 'applied' };
   }

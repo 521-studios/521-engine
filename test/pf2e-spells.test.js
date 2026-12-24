@@ -41,7 +41,9 @@ test('a spell joins its rank alphabetically; the slots move to it when it comes 
   assert.equal(r4.lab_id, entry(d).spells.spell_list[0].lab_id, 'the merged rank keeps its id');
   assert.match(r4.spells.at(-1).lab_id, /^01SQ\./, "the spell's id names its step");
   const timed = go(d, 'add', { section: SECTION(d), item: rank(4, [sp('warp mind', { count_text: '×2' })]) });
-  assert.deepEqual(show(timed)[0], '4:glibness,suggestion[2 slots],warp mind[×2]', 'a spell with its own count_text keeps it');
+  assert.deepEqual(show(timed)[0], '4:glibness,suggestion,warp mind[×2; 2 slots]', 'the slots join a note on the new last spell');
+  assert.equal(entry(timed).spells.spell_list[0].spells[1].count, 1, 'the spell they leave is cast once, as printed');
+  assert.equal(entry(timed).spells.spell_list[0].spells[2].count, undefined, 'a slots holder has no count');
 });
 
 test('a new rank goes in book order: ranks high to low, then cantrips, then constant', () => {
@@ -82,4 +84,30 @@ test('a new spell entry goes after the last spell entry, or after the last Strik
   assert.deepEqual(names(add(bare)), ['Rapier', 'Arcane Innate Spells', 'Sneak Attack']);
   const none = { ...d, stat_block: { offense: { offensive_actions: [d.stat_block.offense.offensive_actions[2]] } } };
   assert.deepEqual(names(add(none)), ['Arcane Innate Spells', 'Sneak Attack']);
+});
+
+test('only the slots part of a count_text moves; a removal never loses it', () => {
+  const d = caster();
+  const r4 = entry(d).spells.spell_list[0];
+  r4.spells[0].count_text = '×2';
+  r4.spells[1].count_text = 'self only; 2 slots';
+  const at = (r, x) => `${SECTION(d)}/@${r.lab_id}/spells/@${x.lab_id}`;
+  assert.deepEqual(show(go(d, 'remove', { target: at(r4, r4.spells[1]) }))[0], '4:glibness[×2; 2 slots]');
+  const added = go(d, 'add', { section: SECTION(d), item: rank(4, [sp('warp mind')]) });
+  assert.deepEqual(show(added)[0], '4:glibness[×2],suggestion[self only],warp mind[2 slots]');
+});
+
+test('replaces moves a spell to another rank, or makes it constant, in one step', () => {
+  const d = caster();
+  const [r4, , cantrips] = entry(d).spells.spell_list;
+  const add = (item, replaces) => applyStep(d, { kind: 'add', id: '01MV', on: true, v: 1, params: { section: SECTION(d), item, replaces } });
+  const moved = add(rank(2, [sp('suggestion')]), r4.spells[1].lab_id);
+  assert.equal(moved.status, 'applied', moved.reason);
+  assert.deepEqual(show(moved.doc).slice(0, 2), ['4:glibness[2 slots]', '2:invisibility,paranoia,suggestion[3 slots]']);
+  const constant = add(rank(5, [sp('daze')], { constant: true }), cantrips.spells[0].lab_id);
+  assert.deepEqual(show(constant.doc).slice(2), ['C5:daze', 'C4:tongues'], 'the emptied cantrips rank goes');
+  assert.equal(add(rank(2, [sp('x')]), 'base.gone.0').status, 'waiting');
+  for (const bad of ['', 3, null]) assert.equal(add(rank(2, [sp('x')]), bad).status, 'failed', String(bad));
+  const elsewhere = applyStep(d, { kind: 'add', id: 'x', on: true, v: 1, params: { section: '/stat_block/offense/offensive_actions', item: { name: 'x' }, replaces: 'a' } });
+  assert.equal(elsewhere.status, 'failed');
 });
