@@ -18,11 +18,21 @@ const VALUED = {
   enfeebled: { name: 'Enfeebled', targets: [...basedOn('str'), { target: 'attacks.*.damage.*.flat', where: { attribute: 'str' } }] },
   stupefied: { name: 'Stupefied', targets: basedOn('int', 'wis', 'cha') },
   drained: { name: 'Drained', targets: basedOn('con') },
+  // Dying puts no penalty of its own: it is unconscious. Its value is the node conditions.dying.
+  dying: { name: 'Dying', targets: [] },
 };
 
 // Player Core pp. 442-445: conditions without a value. Each is the node conditions.<key> (base 1) plus its
 // penalties. The node's data.note gives the rules that change no number: explain() reports them, nothing applies them.
 const OFF_GUARD_AC = { target: 'ac', value: -2, bonus_type: 'circumstance' };
+// Unconscious: -4 status to AC, Perception and Reflex, and it is blinded and off-guard. Blinded's -4 status to
+// Perception is the same penalty, so it is already here. Dying carries these too.
+const UNCONSCIOUS = [
+  { target: 'ac', value: -4, bonus_type: 'status' }, { target: 'perception', value: -4, bonus_type: 'status' },
+  { target: 'saving_throws.reflex', value: -4, bonus_type: 'status' }, OFF_GUARD_AC,
+];
+const UNCONSCIOUS_NOTE = 'Blinded and off-guard. Can\'t act. On gaining it, falls prone and drops what it holds unless the GM rules otherwise. '
+  + 'Prone\'s penalties are not applied: its attack penalty is moot and its AC penalty is the same as off-guard\'s.';
 const BINARY = {
   'off-guard': {
     name: 'Off-Guard', effects: [OFF_GUARD_AC],
@@ -48,6 +58,7 @@ const BINARY = {
   },
   // Conditions that imply others carry the implied effects under their own source: a shared penalty still counts
   // once (stacking), and taking either one off leaves the other's.
+  unconscious: { name: 'Unconscious', effects: UNCONSCIOUS, note: UNCONSCIOUS_NOTE },
   immobilized: {
     name: 'Immobilized', effects: [],
     note: 'Can\'t use actions with the move trait. A force moving it out of its space must beat the DC of what holds it.',
@@ -94,6 +105,10 @@ export function condition(name, value) {
   if (key === 'drained') {
     obj.nodes = { 'conditions.drained': { base: value } };
     obj.effects.push({ target: 'hp_max', compute: DRAINED_HP });
+  }
+  if (key === 'dying') {
+    obj.nodes = { 'conditions.dying': { base: value, data: { note: `Unconscious. Dies at dying 4, less its doomed value. ${UNCONSCIOUS_NOTE}` } } };
+    obj.effects = UNCONSCIOUS.map((e) => ({ ...e }));
   }
   return obj;
 }
