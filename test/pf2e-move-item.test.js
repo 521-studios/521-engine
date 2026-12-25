@@ -118,19 +118,45 @@ test('rmj3: a level move moves the Recall Knowledge DC by the level-DC differenc
 
 // a9t6: GM Core's Resistances and Weaknesses table (p. 119), columns maximum and minimum.
 const HP0 = '/stat_block/defense/hitpoints/0';
-test('moveItem: a resistance or weakness moves by its nearest column of the Resistances and Weaknesses table', () => {
+test('moveItem: a resistance or weakness keeps its place between the level\'s minimum and maximum', () => {
+  const r = (v, from, to) => moveItem(`${HP0}/resistances`, { name: 'fire', value: v }, from, to).item.value;
   const fire = moveItem(`${HP0}/resistances`, { name: 'fire', value: 5 }, -1, 10);
-  assert.deepEqual(fire.item, { name: 'fire', value: 17 }, 'off the table at -1: nearest is maximum (1), which goes to 13');
-  assert.deepEqual(fire.moved, [{ path: '/value', from: 5, to: 17 }]);
-  assert.equal(moveItem(`${HP0}/resistances`, { name: 'cold', value: 10 }, 10, 15).item.value, 15, 'midway between 13 and 7 at 10: a tie goes to maximum, 13 to 18');
+  assert.deepEqual(fire.item, { name: 'fire', value: 13 }, 'over level -1\'s maximum (1): up, it rises to level 10\'s maximum, 13');
+  assert.deepEqual(fire.moved, [{ path: '/value', from: 5, to: 13 }]);
+  assert.equal(r(5, -1, 6), 9, 'Skeleton Guard\'s fire 5 at level 6 is the maximum, 9, not 13 (521-Design)');
+  assert.equal(r(10, 1, 6), 10, 'Plague Zombie: 10 is over level 6\'s maximum too, so it stays');
+  assert.deepEqual([r(9, 10, 5), r(10, 10, 5)], [5, 6], 'a smaller value never overtakes a larger one (521-Design: was 6 and 5)');
+  assert.equal(r(10, 9, 5), 7, 'Frost Giant: 4 + (10 - 6) / (12 - 6) of (8 - 4)');
+  assert.equal(r(10, 10, 15), 14, 'midway between 7 and 13 at 10 is midway between 9 and 18 at 15');
   assert.equal(moveItem(`${HP0}/weaknesses`, { name: 'silver', value: 4 }, 5, 10).item.value, 7, 'minimum: 4 to 7');
   assert.equal(moveItem(`${HP0}/weaknesses`, { name: 'silver', value: 7 }, 10, 5).item.value, 4, 'and back');
-  assert.equal(moveItem(`${HP0}/resistances`, { name: 'fire', value: 10 }, 10, 1).item.value, 2, 'down: 10 + (3 - 13) is 0, floored at level 1\'s minimum, 2');
+  assert.equal(r(10, 10, 1), 3, 'down: midway at 10 is 2.5 at level 1, rounded up');
+  assert.equal(r(20, 10, 9), 18, 'over level 10\'s maximum (13), down: in proportion, 20 * 12 / 13');
   const low = moveItem(`${HP0}/resistances`, { name: 'fire', value: 1 }, 5, 1);
-  assert.deepEqual([low.item.value, low.moved], [1, []], 'under level 5\'s minimum (4) as printed: floored at 1, not level 1\'s 2, so nothing moved');
+  assert.deepEqual([low.item.value, low.moved], [1, []], 'under level 5\'s minimum (4): in proportion, 1 * 2 / 4 rounds to 1, so nothing moved');
+  assert.equal(r(2, 5, 20), 6, 'under the minimum going up: 2 * 11 / 4, rounded up');
   assert.deepEqual(moveItem(`${HP0}/resistances`, { name: 'fire', value: 5 }, 3, 30).left, [{ path: '/value', text: '5' }], 'out of -1..24: left as printed');
   const none = moveItem(`${HP0}/resistances`, { name: 'all 5 double resistance vs. non-magical)' }, 3, 9);
   assert.deepEqual([none.item, none.moved], [{ name: 'all 5 double resistance vs. non-magical)' }, []], 'no number, nothing moves');
+});
+
+test('resistances by level: over every pair of levels and values 1 to 40, nothing overtakes, leaves the table, drops under 1 or moves the wrong way', () => {
+  const row = (l) => TABLES.resistance.rows[l + 1];
+  for (let a = -1; a <= 24; a++) {
+    for (let b = -1; b <= 24; b++) {
+      if (a === b) continue;
+      let prev = 0;
+      for (let v = 1; v <= 40; v++) {
+        const now = moveItem(`${HP0}/resistances`, { name: 'x', value: v }, a, b).item.value;
+        const at = `${v} at ${a} to ${b}: ${now}`;
+        assert.ok(now >= prev && now >= 1, at);
+        assert.ok(b > a ? now >= v : now <= v, at);
+        if (v >= row(a)[1] && v <= row(a)[0]) assert.ok(now >= row(b)[1] && now <= row(b)[0], at);
+        if (b > a) assert.ok(now <= Math.max(v, row(b)[0]), at);
+        prev = now;
+      }
+    }
+  }
 });
 
 test('level step (move) moves the resistances and weaknesses of every HP entry too', () => {

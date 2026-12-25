@@ -683,17 +683,24 @@ function moveNumbers(doc, from, to) {
     const weapon = isWeapon(keys.slice(0, -3).reduce((v, k) => v?.[k], doc)?.weapon);
     const reshaped = reshape ? reshapeDamage(was, delta, b, weapon) : undefined;
     let now = typeof was === 'string' ? reshaped ?? addFlat(was, delta) : was + delta;
-    // Moved down, a resistance or weakness stops at the new level's minimum, or at 1 if it was printed under its own.
-    if (table === 'resistance') {
-      const min = (l) => t.rows[l + 1][t.columns.indexOf('minimum')];
-      now = Math.max(now, was < min(from) ? 1 : min(to));
-    }
-    if (now === undefined || delta === 0 || now === was) continue;
+    if (table === 'resistance') now = moveResistance(was, from, to);
+    if (now === undefined || (delta === 0 && table !== 'resistance') || now === was) continue;
     parent[key] = now;
     follow(doc, pointer, was);
     moved.push({ pointer, from: was, to: now });
   }
   return moved;
+}
+
+// A resistance or weakness keeps its place between the level's minimum and maximum (GM Core p. 119), so a smaller
+// value never overtakes a larger one. One printed above the maximum stays as printed going up, or rises to the new
+// maximum, and shrinks in proportion going down; one under the minimum moves in proportion to it, never below 1
+// (monster-lab and 521-Design, a9t6).
+function moveResistance(v, from, to) {
+  const [[max, min], [max2, min2]] = [from, to].map((l) => TABLES.resistance.rows[l + 1]);
+  if (v > max) return to > from ? Math.max(v, max2) : Math.round((v * max2) / max);
+  if (v < min) return Math.max(1, Math.round((v * min2) / min));
+  return Math.round(min2 + (max > min ? (v - min) / (max - min) : 1) * (max2 - min2));
 }
 
 // One item taken from a creature of one level to one of another (Monster Lab's borrowed item, h1hn.11): its
