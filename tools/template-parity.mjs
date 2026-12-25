@@ -62,6 +62,12 @@ export function compare(go, engine, known = [], creature = '') {
   const ops = diff(go.creature, engine.creature);
   const unexpected = ops.filter((op) => !expected(op));
   if (unexpected.length) return { status: 'differs', ops: unexpected, known: ops.length - unexpected.length };
+  // Go's patch document must come out the same, op for op, unless the creatures differ (known diffs): then its
+  // patches differ too.
+  if (!ops.length && go.patch_doc !== undefined) {
+    const patchOps = diff(go.patch_doc, engine.patch_doc ?? null);
+    if (patchOps.length) return { status: 'differs', ops: [], patch_ops: patchOps, known: 0 };
+  }
   return { status: ops.length ? 'known-only' : 'match', known: ops.length };
 }
 
@@ -69,7 +75,7 @@ export function compare(go, engine, known = [], creature = '') {
 // (hgv6.2); until then every pair is an engine error.
 export async function engineApply() {
   const mod = await import('../pf2e/templates.js').catch(() => null);
-  return mod?.applyTemplate ? wrap(mod.applyTemplate) : () => ({ error: 'pf2e/templates.js has no applyTemplate yet' });
+  return mod?.applyTemplateResult ? wrap(mod.applyTemplateResult) : () => ({ error: 'pf2e/templates.js has no applyTemplateResult' });
 }
 // A swapped-in spell by game-id, from pfsrd2-data's spells, as the recorder finds it.
 let spellIndex;
@@ -93,9 +99,11 @@ function resolveSpell(gameId) {
   const path = spellIndex.get(gameId);
   return path ? JSON.parse(readFileSync(path, 'utf8')) : undefined;
 }
-export const wrap = (applyTemplate) => (creature, template, selections) => {
+// apply returns a creature, or { creature, patch_doc } (applyTemplateResult).
+export const wrap = (apply) => (creature, template, selections) => {
   try {
-    return { creature: applyTemplate(clone(creature), template, selections, { resolveSpell }) };
+    const out = apply(clone(creature), template, selections, { resolveSpell });
+    return out?.patch_doc !== undefined ? { creature: out.creature, patch_doc: out.patch_doc } : { creature: out };
   } catch (e) {
     return { error: e.message };
   }
@@ -183,8 +191,9 @@ function load(root, p) {
   return { creature: readJSON(join(root, p.creature)), template: readJSON(join(root, p.template)), selections: p.selections ?? [] };
 }
 // Go's result stored as ops from the base creature, or an error, and back.
-const toStored = (base, r) => (r.error ? { error: r.error } : { ops: diff(base, r.creature) });
-const fromStored = (base, s) => (s.error ? { error: s.error } : { creature: applyOps(base, s.ops) });
+const withPatchDoc = (out, r) => (r.patch_doc === undefined ? out : { ...out, patch_doc: r.patch_doc });
+const toStored = (base, r) => (r.error ? { error: r.error } : withPatchDoc({ ops: diff(base, r.creature) }, r));
+const fromStored = (base, s) => (s.error ? { error: s.error } : withPatchDoc({ creature: applyOps(base, s.ops) }, s));
 
 async function record(args) {
   const index = existsSync(join(FIXTURES, 'index.json')) ? readJSON(join(FIXTURES, 'index.json')) : { pairs: [] };
@@ -262,7 +271,7 @@ export async function check({ pair, live = false, template = [], all = false, cr
     const verdicts = [];
     for (const t of templates) {
       const pairs = bases.map((c) => ({ id: pairId(t, c), creature: c, template: t, selections: [] }));
-      const dir = join(CACHE, `go-${commit.slice(0, 12)}-${git(DATA, 'rev-parse', 'HEAD').slice(0, 12)}`);
+      const dir = join(CACHE, `go2-${commit.slice(0, 12)}-${git(DATA, 'rev-parse', 'HEAD').slice(0, 12)}`);
       const stored = await liveGo(run, join(dir, `${fileOf(`${t}@${label}`)}.gz`), pairs, (p) => readJSON(join(DATA, p.creature)), readJSON(join(DATA, t)));
       for (const p of pairs) verdicts.push(verdict(DATA, p, fromStored(readJSON(join(DATA, p.creature)), stored[p.id])));
     }
@@ -303,7 +312,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const v of verdicts) {
       counts[v.status] = (counts[v.status] ?? 0) + 1;
       if (v.status !== 'match' && v.status !== 'known-only') {
-        const detail = v.ops ? (args.pair ? JSON.stringify(v.ops, null, 2) : `${v.ops.length} ops, first ${v.ops[0].op} ${v.ops[0].path}`) : (v.engine ?? v.go);
+        const ops = v.patch_ops ?? v.ops;
+        const what = v.patch_ops ? 'patch_doc ops' : 'ops';
+        const detail = ops ? (args.pair ? JSON.stringify(ops, null, 2) : `${ops.length} ${what}, first ${ops[0].op} ${ops[0].path}`) : (v.engine ?? v.go);
         console.log(`${v.status.padEnd(12)} ${v.id}: ${detail}`);
       }
     }
