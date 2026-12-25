@@ -558,21 +558,37 @@ test('brnt: [N] picks one element, and warn hears what Go leaves silent', () => 
   assert.doesNotThrow(() => applyTemplate(doc(), tpl), 'no warn option: silent');
 });
 
-test('a raised save DC is rewritten after "DC " in the outcome fields, and two saves 2 apart are each raised once (60qw)', () => {
-  const doc = goblin();
-  doc.stat_block.offense.offensive_actions.push({
-    offensive_action_type: 'ability',
-    ability: {
-      name: 'Howl',
-      text: 'Creatures must attempt a DC 27 Will save (DC 29 at night).',
-      effect: 'The target must attempt a DC 27 Will save.',
-      failure: 'Drained 1; a second DC 29 save ends it after 27 rounds.',
-      saving_throw: [{ dc: 27, save_type: 'Will', text: 'DC 27 Will save' }, { dc: 29, text: 'DC 29' }],
-    },
-  });
-  const howl = applyTemplate(doc, ELITE).stat_block.offense.offensive_actions.at(-1).ability;
-  assert.deepEqual(howl.saving_throw.map((s) => [s.dc, s.text]), [[29, 'DC 29 Will save'], [31, 'DC 31']]);
-  assert.equal(howl.text, 'Creatures must attempt a DC 29 Will save (DC 31 at night).');
-  assert.equal(howl.effect, 'The target must attempt a DC 29 Will save.');
-  assert.equal(howl.failure, 'Drained 1; a second DC 31 save ends it after 27 rounds.'); // a bare 27 is not a DC
+// 60qw; pfsrd2-data-api's Go engine mirrors these cases.
+const ability = (doc, name) => doc.stat_block.offense.offensive_actions.find((a) => a.ability?.name === name).ability;
+const owlbear = () => data('monsters/bestiary/owlbear.json');
+const nue = () => data('monsters/tian_xia_world_guide/nue.json');
+test('60qw: a template moves the Owlbear\'s Gnaw DC in its effect too', () => {
+  const gnaw = (t) => ability(applyTemplate(owlbear(), t), 'Gnaw');
+  assert.match(gnaw(ELITE).effect, /attempt a DC 24 Will save\.$/);
+  assert.equal(gnaw(ELITE).saving_throw[0].text, 'DC 24 Will save');
+  assert.match(gnaw(WEAK).effect, /attempt a DC 20 Will save\.$/);
+});
+test('60qw: Nue\'s Monstrous Howl, two saves 2 apart, moves each once', () => {
+  const howl = (t) => ability(applyTemplate(nue(), t), 'Monstrous Howl');
+  assert.match(howl(ELITE).text, /a DC 29 Will save \(DC 31 at night\)/);
+  assert.deepEqual(howl(ELITE).saving_throw.map((st) => st.dc), [29, 31]);
+  assert.match(howl(WEAK).text, /a DC 25 Will save \(DC 27 at night\)/);
+});
+test('60qw: the outcome fields take only a dc change, only after "DC "; "27/29" moves both', () => {
+  const withHowl = () => {
+    const doc = goblin();
+    doc.stat_block.offense.offensive_actions.push({ offensive_action_type: 'ability', ability: {
+      name: 'Howl', text: 'DC 27/29.', range: { range: 27, text: '27 feet' },
+      effect: 'A DC 27 save, 27 feet.', success: 'DC 27', failure: 'DC 29', critical_success: 'DC 29', critical_failure: 'DC 27 and DC 29',
+      saving_throw: [{ dc: 27, text: 'DC 27' }, { dc: 29, text: 'DC 29' }],
+    } });
+    return doc;
+  };
+  const range = applyTemplate(withHowl(), T({ operation: 'adjustment', target: '$.offense.offensive_actions[*].ability.range.range', value: 3 }));
+  const ranged = range.stat_block.offense.offensive_actions.at(-1).ability;
+  assert.deepEqual([ranged.range.text, ranged.effect, ranged.success], ['30 feet', 'A DC 27 save, 27 feet.', 'DC 27'], 'not a dc: effect and success stay');
+  const howl = applyTemplate(withHowl(), ELITE).stat_block.offense.offensive_actions.at(-1).ability;
+  assert.equal(howl.text, 'DC 29/31.');
+  assert.deepEqual([howl.effect, howl.success, howl.failure, howl.critical_success, howl.critical_failure],
+    ['A DC 29 save, 27 feet.', 'DC 29', 'DC 31', 'DC 31', 'DC 29 and DC 31']);
 });
