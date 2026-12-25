@@ -31,7 +31,9 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { diff } from '../src/diff.js';
+import { applyOps, diff } from '../src/diff.js';
+
+export { applyOps };
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..');
@@ -48,24 +50,6 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 export const fileOf = (id) => `${id.replaceAll('/', '~').replaceAll('@', '+')}.json`;
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
 
-// Applies RFC 6902 add/remove/replace ops (all diff() makes) to doc, and returns it (a new one for path '').
-export function applyOps(doc, ops) {
-  const unescape = (k) => k.replaceAll('~1', '/').replaceAll('~0', '~');
-  for (const { op, path, value } of ops) {
-    if (path === '') { doc = clone(value); continue; }
-    const keys = path.slice(1).split('/').map(unescape);
-    const last = keys.pop();
-    const parent = keys.reduce((node, k) => node[Array.isArray(node) ? Number(k) : k], doc);
-    if (Array.isArray(parent)) {
-      const i = last === '-' ? parent.length : Number(last);
-      if (op === 'add') parent.splice(i, 0, clone(value));
-      else if (op === 'remove') parent.splice(i, 1);
-      else parent[i] = clone(value);
-    } else if (op === 'remove') delete parent[last];
-    else parent[last] = clone(value);
-  }
-  return doc;
-}
 
 // One pair's verdict. go and engine are each { creature } or { error }; known is the template's entries from
 // known.json ({ path, creature?, reason }): a diff op at or under a known path, for that creature or any, is expected.

@@ -1,9 +1,13 @@
-// Runs the engine's test suite inside goja (the Go JS runtime pfsrd2-data-api embeds),
-// so browser/goja parity is checked by CI, not by memory.
+// Runs the engine's test suite and every recorded template parity pair inside goja (the Go JS runtime
+// pfsrd2-data-api embeds), so browser/goja parity is checked by CI, not by memory.
 //
-// goja has no ES modules, so this does a naive bundle: src/ then pf2e/ files are concatenated with
-// `export` and relative imports stripped, and node:test / node:assert are shimmed.
-// Tests that need Node-only modules are skipped only if listed in nodeOnlyTests.
+//	go run . <root>          the tests, then the parity pairs
+//	go run . bundle <root>   prints the engine as one goja script: its last statement defines Engine
+//	                         ({ applyTemplate, templateObject, applyOps, diff }), for pfsrd2-data-api (Phase 6)
+//
+// goja has no ES modules, so this does a naive bundle: src/ then pf2e/ files, each wrapped in a function with
+// `export` and relative imports stripped, and node:test / node:assert are shimmed. Tests that need Node-only
+// modules are skipped only if listed in nodeOnlyTests; those in fixtureTests get readFileSync for their fixtures.
 package main
 
 import (
@@ -25,7 +29,10 @@ var (
 )
 
 // Test files that read the source tree from disk; they test the repo, not the engine.
-var nodeOnlyTests = map[string]bool{"no-eval.test.js": true, "pf2e-modules.test.js": true, "creature-conversion.test.js": true, "pf2e-level-data.test.js": true, "conditions.test.js": true, "template-parity.test.js": true, "templates.test.js": true}
+var nodeOnlyTests = map[string]bool{"no-eval.test.js": true, "pf2e-modules.test.js": true, "creature-conversion.test.js": true, "pf2e-level-data.test.js": true, "conditions.test.js": true, "template-parity.test.js": true}
+
+// Test files whose only Node need is reading fixtures: they get a readFileSync, URL and import.meta.url shim.
+var fixtureTests = map[string]bool{"templates.test.js": true}
 
 const shim = `
 const __tests = [];
@@ -60,6 +67,7 @@ const assert = {
   deepEqual: (a, b, m) => __eq(a, b) || __fail(m || JSON.stringify(a) + ' !deepEqual ' + JSON.stringify(b)),
   match: (s, re, m) => re.test(s) || __fail(m || s + ' does not match ' + re),
   doesNotMatch: (s, re, m) => !re.test(s) || __fail(m || s + ' matches ' + re),
+  doesNotThrow: (fn, m) => { try { fn(); } catch (e) { __fail(m || 'threw: ' + e.message); } },
   throws: (fn, re, m) => {
     try { fn(); } catch (e) { if (!__matches(e, re)) __fail('wrong error: ' + e.message); return; }
     __fail(m || 'did not throw');
@@ -89,25 +97,97 @@ func module(src string) string {
 	return fmt.Sprintf("const { %s } = (() => {\n%s\nreturn { %s };\n})();\n", list, strip(src), list)
 }
 
-func main() {
-	root := "."
-	if len(os.Args) > 1 {
-		root = os.Args[1]
-	}
-	// pf2e/ is the first game system's data; it must run wherever the engine does.
+// The engine's sources, src/ then pf2e/, as one script.
+func buildBundle(root string) string {
 	srcFiles, _ := filepath.Glob(filepath.Join(root, "src", "*.js"))
 	sysFiles, _ := filepath.Glob(filepath.Join(root, "pf2e", "*.js"))
 	sort.Strings(srcFiles)
 	sort.Strings(sysFiles)
-	srcFiles = append(srcFiles, sysFiles...)
 	var bundle strings.Builder
-	for _, f := range srcFiles {
+	for _, f := range append(srcFiles, sysFiles...) {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			panic(err)
 		}
 		bundle.WriteString(module(string(b)))
 	}
+	return bundle.String()
+}
+
+const engineExport = "var Engine = { applyTemplate, templateObject, applyOps, diff };\n"
+
+const fsShim = `
+class URL { constructor(p, base) { this.href = base.slice(0, base.lastIndexOf('/') + 1) + p; } }
+function readFileSync(u) { return __read(String(u.href ?? u).replace('file://', '')); }
+`
+
+func reader(vm *goja.Runtime, dir string) func(string) string {
+	return func(p string) string {
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(dir, p)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			panic(vm.NewGoError(err))
+		}
+		return string(b)
+	}
+}
+
+// Every recorded parity pair (test/fixtures/template-parity), applied in goja and compared with Go's recorded
+// output as the Node check does: any difference not listed in known.json, or an error on either side, fails.
+const parity = `
+function __parity(index, known, read) {
+  const fails = [];
+  for (const p of index.pairs) {
+    const base = JSON.parse(read('data/' + p.creature));
+    const go = JSON.parse(read('go/' + p.id.replaceAll('/', '~').replaceAll('@', '+') + '.json'));
+    let got;
+    try { got = applyTemplate(JSON.parse(JSON.stringify(base)), JSON.parse(read('data/' + p.template)), p.selections); }
+    catch (e) { fails.push(p.id + ': engine error ' + e.message); continue; }
+    if (go.error) { fails.push(p.id + ': go error ' + go.error); continue; }
+    const k = known[p.template] ?? [];
+    const bad = diff(applyOps(base, go.ops), got).filter((op) => !k.some((e) => (e.creature === undefined || e.creature === p.creature)
+      && (op.path === e.path || op.path.startsWith(e.path + '/'))));
+    if (bad.length) fails.push(p.id + ': ' + JSON.stringify(bad).slice(0, 300));
+  }
+  return [index.pairs.length, fails];
+}
+`
+
+func runParity(root, bundle string) (int, []string) {
+	dir := filepath.Join(root, "test", "fixtures", "template-parity")
+	vm := goja.New()
+	read := reader(vm, dir)
+	vm.Set("__read", read)
+	v, err := vm.RunScript("parity", "'use strict';\n"+bundle+parity+
+		"__parity(JSON.parse(__read('index.json')), JSON.parse(__read('known.json')), __read)")
+	if err != nil {
+		return 0, []string{fmt.Sprintf("parity: %v", err)}
+	}
+	r := v.Export().([]interface{})
+	var fails []string
+	for _, f := range r[1].([]interface{}) {
+		fails = append(fails, f.(string))
+	}
+	return int(r[0].(int64)), fails
+}
+
+func main() {
+	root := "."
+	if len(os.Args) > 2 && os.Args[1] == "bundle" {
+		script := buildBundle(os.Args[2]) + engineExport
+		if _, err := goja.New().RunScript("bundle", "'use strict';\n"+script+"Engine.applyTemplate"); err != nil {
+			fmt.Fprintf(os.Stderr, "the bundle doesn't load in goja: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Print("// 521-engine for goja: go run . bundle <root> in 521-engine/goja wrote this; don't edit it by hand.\n'use strict';\n" + script)
+		return
+	}
+	if len(os.Args) > 1 {
+		root = os.Args[1]
+	}
+	bundle := buildBundle(root)
 
 	testFiles, _ := filepath.Glob(filepath.Join(root, "test", "*.test.js"))
 	sort.Strings(testFiles)
@@ -115,7 +195,9 @@ func main() {
 	for _, f := range testFiles {
 		b, _ := os.ReadFile(f)
 		name := filepath.Base(f)
-		if nodeImport.Match(b) {
+		src := string(b)
+		prelude := ""
+		if nodeImport.Match(b) && !fixtureTests[name] {
 			if !nodeOnlyTests[name] {
 				fmt.Printf("FAIL %s: imports a Node-only module; add it to nodeOnlyTests or drop the import\n", name)
 				failed++
@@ -126,7 +208,13 @@ func main() {
 			continue
 		}
 		vm := goja.New()
-		script := "'use strict';\n" + shim + bundle.String() + strip(string(b)) + "\n__tests"
+		if fixtureTests[name] {
+			abs, _ := filepath.Abs(f)
+			vm.Set("__read", reader(vm, filepath.Dir(abs)))
+			prelude = fsShim
+			src = strings.ReplaceAll(src, "import.meta.url", "'file://"+abs+"'")
+		}
+		script := "'use strict';\n" + shim + prelude + bundle + strip(src) + "\n__tests"
 		v, err := vm.RunScript(name, script)
 		if err != nil {
 			fmt.Printf("FAIL %s: load: %v\n", name, err)
@@ -155,7 +243,12 @@ func main() {
 			}
 		}
 	}
-	fmt.Printf("goja: %d passed, %d failed, %d skipped\n", passed, failed, skipped)
+	pairs, fails := runParity(root, bundle)
+	for _, f := range fails {
+		fmt.Printf("FAIL parity %s\n", f)
+	}
+	failed += len(fails)
+	fmt.Printf("goja: %d passed, %d failed, %d skipped; %d parity pairs, %d differ\n", passed, failed, skipped, pairs, len(fails))
 	if failed > 0 {
 		os.Exit(1)
 	}
