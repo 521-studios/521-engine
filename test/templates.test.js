@@ -592,3 +592,18 @@ test('60qw: the outcome fields take only a dc change, only after "DC "; "27/29" 
   assert.deepEqual([howl.effect, howl.success, howl.failure, howl.critical_success, howl.critical_failure],
     ['A DC 29 save, 27 feet.', 'DC 29', 'DC 31', 'DC 31', 'DC 29 and DC 31']);
 });
+
+test('1exr: a template leaves a flat check\'s DC and its text alone', () => {
+  const doc = goblin();
+  doc.stat_block.offense.offensive_actions.push({ offensive_action_type: 'ability', ability: {
+    name: 'Steady', text: 'A DC 15 flat check, or a DC 20 Will save.',
+    saving_throw: [{ dc: 15, save_type: 'Flat Check', text: 'DC 15 flat check' }, { dc: 20, save_type: 'Will', text: 'DC 20 Will save' }],
+  } });
+  for (const [t, will] of [[ELITE, 22], [WEAK, 18]]) {
+    const steady = applyTemplate(doc, t).stat_block.offense.offensive_actions.at(-1).ability;
+    assert.deepEqual(steady.saving_throw.map((st) => [st.dc, st.text]), [[15, 'DC 15 flat check'], [will, `DC ${will} Will save`]], t.name);
+    assert.equal(steady.text, `A DC 15 flat check, or a DC ${will} Will save.`, t.name);
+  }
+  const set = applyTemplate(doc, T({ operation: 'replace', target: '$.offense.offensive_actions[*].ability.saving_throw[*].dc', value: 30 }));
+  assert.deepEqual(set.stat_block.offense.offensive_actions.at(-1).ability.saving_throw.map((st) => st.dc), [15, 30], 'replace too');
+});

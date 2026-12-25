@@ -651,6 +651,8 @@ function withComputedValue(statBlock, eff) {
 function applyOperation(statBlock, rv, eff) {
   const op = OPERATIONS[eff.operation];
   if (!op) throw new Error(`template operation ${eff.operation} is not supported yet`);
+  // A flat check's DC is fixed, not one of the creature's (1exr); its text stays with it.
+  if (rv.key === 'dc' && rv.parent?.save_type === 'Flat Check') return;
   op(statBlock, rv, eff);
 }
 const ACCUMULATING = new Set(['add_item', 'remove_item', 'add_modifier']);
