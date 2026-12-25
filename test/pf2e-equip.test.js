@@ -816,11 +816,55 @@ test('one armor at a time: a second waits while one is worn, clothing included; 
   assert.equal(applyStep(withGear(link('gi', 22, 'Armor')), step('equip', { item: CHAIN })).status, 'waiting', 'a real gi still is');
 });
 
-test('a creature printed with two armors: each one off takes its bonus, though its AC counts one (a known limit)', () => {
-  const two = tagItems({ ...warrior(), stat_block: { ...warrior().stat_block, gear: [...warrior().stat_block.gear, link('breastplate', 8, 'Armor')] } }, 'base');
-  assert.equal(applyStep(two, step('equip', { item: CHAIN })).status, 'waiting');
-  const one = apply(two, step('unequip', { target: gearId(two, 'breastplate'), item: BREASTPLATE }));
-  assert.equal(one.stat_block.defense.ac.value, 13, 'printed 17, less the breastplate\'s 4: the engine can\'t tell which suit the AC counted');
-  const swapped = apply(two, step('equip', { item: CHAIN, replaces: gearId(two, 'breastplate').split('@')[1], replaced: BREASTPLATE }));
-  assert.equal(swapped.stat_block.defense.ac.value, 17, 'a swap takes the replaced suit as the worn one: breastplate 4 off, chain mail 4 on');
+// Commander Arsiella Dei, trimmed: Dex 5, AC 28, +1 leather armor (1 + 1 potency, 1 lost over its cap of 4) and a
+// breastplate (4, 4 lost over its cap of 1). The AC counts the suit adding the most: the leather, 1 to the breastplate's 0.
+const arsiella = (gear = [link('+1 leather armor', 4, 'Armor'), link('breastplate', 8, 'Armor')]) =>
+  tagItems({ name: 'Arsiella', stat_block: { statistics: { str: 2, dex: 5 }, defense: { ac: { value: 28 } }, gear } }, 'base');
+const labId = (doc, name) => gearId(doc, name).split('@')[1];
+
+test('two printed suits: the AC counts the one adding the most; taking off another changes nothing (19rs)', () => {
+  const two = arsiella();
+  assert.equal(applyStep(two, step('equip', { item: CHAIN })).status, 'waiting', 'a third suit waits');
+  const bp = apply(two, step('unequip', { target: gearId(two, 'breastplate'), item: BREASTPLATE, worn: { [labId(two, '+1 leather armor')]: LEATHER } }));
+  assert.equal(bp.stat_block.defense.ac.value, 28, 'the breastplate wasn\'t counted');
+  assert.deepEqual(gearOf(bp), ['+1 leather armor']);
+  const lt = apply(two, step('unequip', { target: gearId(two, '+1 leather armor'), item: LEATHER, worn: { [labId(two, 'breastplate')]: BREASTPLATE } }));
+  assert.equal(lt.stat_block.defense.ac.value, 27, 'the counted leather off (1), the breastplate on (0)');
+  const off = applyStep(two, step('unequip', { target: gearId(two, 'breastplate'), item: BREASTPLATE }));
+  assert.equal(off.status, 'failed');
+  assert.match(off.reason, /also wears \+1 leather armor.*in worn under base\./);
+});
+
+test('two printed suits: a swap counts the best of the suits it leaves (19rs)', () => {
+  const two = arsiella();
+  const swap = (name, old, item, worn) => apply(two, step('equip', { item, replaces: labId(two, name), replaced: old, worn: { [labId(two, worn)]: worn === 'breastplate' ? BREASTPLATE : LEATHER } }));
+  const chain = swap('breastplate', BREASTPLATE, CHAIN, '+1 leather armor');
+  assert.equal(chain.stat_block.defense.ac.value, 28, 'chain mail adds 0 here, so the leather still counts');
+  assert.deepEqual(gearOf(chain), ['+1 leather armor', 'chain mail'], 'in the breastplate\'s place');
+  assert.equal(swap('+1 leather armor', LEATHER, STUDDED, 'breastplate').stat_block.defense.ac.value, 27,
+    'the leather (1) for studded leather (0), tied with the breastplate: the new suit counts');
+  assert.equal(swap('+1 leather armor', LEATHER, CHAIN, 'breastplate').stat_block.defense.ac.value, 27);
+});
+
+test('two printed suits adding the same AC: the first in the gear counts, whichever comes off or is swapped (19rs)', () => {
+  const suit = (name, aonid, check) => ({ ...armor(name, aonid, 2, 5), stat_block: { defense: { ac_bonus: { bonus_value: 2 }, dex_cap: { bonus_cap: 5 }, check_penalty: { bonus_value: check } } } });
+  const [A, B, C] = [suit('A', 1, -1), suit('B', 2, -3), suit('C', 3, -2)];
+  const doc = tagItems({ name: 'Tie', stat_block: { statistics: { str: 0, dex: 0, skills: [{ name: 'Athletics', value: 10 }] }, defense: { ac: { value: 20 } },
+    gear: [link('a', 1, 'Armor'), link('b', 2, 'Armor')] } }, 'base');
+  const athletics = (d) => [d.stat_block.statistics.skills[0].value, d.stat_block.defense.ac.value];
+  const off = (name, item, other, otherItem) => apply(doc, step('unequip', { target: gearId(doc, name), item, worn: { [labId(doc, other)]: otherItem } }));
+  const swap = (name, old, other, otherItem) => apply(doc, step('equip', { item: C, replaces: labId(doc, name), replaced: old, worn: { [labId(doc, other)]: otherItem } }));
+  assert.deepEqual(athletics(off('b', B, 'a', A)), [10, 20], 'b was not counted');
+  assert.deepEqual(athletics(off('a', A, 'b', B)), [8, 20], 'a off (-1), b on (-3)');
+  assert.deepEqual(athletics(swap('b', B, 'a', A)), [10, 20], 'a still counts');
+  assert.deepEqual(athletics(swap('a', A, 'b', B)), [9, 20], 'c takes a\'s place, first in the gear');
+});
+
+test('clothing counts only when no armor is worn, whatever its runes (19rs)', () => {
+  const CLOTHES = { ...armor("Explorer's Clothing", 2, 0, 5), stat_block: { defense: { ac_bonus: { bonus_value: 0 }, dex_cap: { bonus_cap: 5 } }, statistics: { category: 'Unarmored' } } };
+  const doc = arsiella([link("+2 explorer's clothing", 2, 'Armor'), link('breastplate', 8, 'Armor')]);
+  const clothes = apply(doc, step('unequip', { target: gearId(doc, "+2 explorer's clothing"), item: CLOTHES, worn: { [labId(doc, 'breastplate')]: BREASTPLATE } }));
+  assert.equal(clothes.stat_block.defense.ac.value, 28, 'the breastplate counted, though the clothing would add 2');
+  const bp = apply(doc, step('unequip', { target: gearId(doc, 'breastplate'), item: BREASTPLATE, worn: { [labId(doc, "+2 explorer's clothing")]: CLOTHES } }));
+  assert.equal(bp.stat_block.defense.ac.value, 30, 'with no armor left, the clothing\'s +2 counts');
 });
