@@ -3,6 +3,7 @@
 // consumers already highlight. An item list tagged by tagItems (every item in `before` an object with its own
 // lab_id) pairs items by lab_id instead, so one Strike put in mid-list is one add, not a change to every later one.
 
+const copyJSON = (v) => JSON.parse(JSON.stringify(v));
 const escape = (key) => String(key).replaceAll('~', '~0').replaceAll('/', '~1');
 const kind = (v) => (Array.isArray(v) ? 'array' : v !== null && typeof v === 'object' ? 'object' : 'scalar');
 
@@ -46,4 +47,23 @@ export function diff(before, after) {
   };
   walk(before, after, '');
   return ops;
+}
+
+// Applies RFC 6902 add/remove/replace ops (all diff() makes) to doc, and returns it (a new one for path '').
+export function applyOps(doc, ops) {
+  const unescape = (k) => k.replaceAll('~1', '/').replaceAll('~0', '~');
+  for (const { op, path, value } of ops) {
+    if (path === '') { doc = copyJSON(value); continue; }
+    const keys = path.slice(1).split('/').map(unescape);
+    const last = keys.pop();
+    const parent = keys.reduce((node, k) => node[Array.isArray(node) ? Number(k) : k], doc);
+    if (Array.isArray(parent)) {
+      const i = last === '-' ? parent.length : Number(last);
+      if (op === 'add') parent.splice(i, 0, copyJSON(value));
+      else if (op === 'remove') parent.splice(i, 1);
+      else parent[i] = copyJSON(value);
+    } else if (op === 'remove') delete parent[last];
+    else parent[last] = copyJSON(value);
+  }
+  return doc;
 }
