@@ -1070,8 +1070,9 @@ export function applyTemplate(creature, template, selections = [], options = {})
 // applyTemplate's creature with the patch document pfsrd2-data-api's Go engine sends beside it (bd 055m):
 // applied_patches, a group of RFC 6902 ops per change, then per answered selection, then the undead strip;
 // selections, the template's choices by id; applied_selections, the ids that changed something.
-export function applyTemplateResult(creature, template, selections = [], options = {}) {
-  return withWarn(options.warn, () => applyTemplateNow(creature, template, selections, options.resolveSpell, unitRecorder));
+// recorder is for tests.
+export function applyTemplateResult(creature, template, selections = [], options = {}, recorder = unitRecorder) {
+  return withWarn(options.warn, () => applyTemplateNow(creature, template, selections, options.resolveSpell, recorder));
 }
 function withWarn(onWarn, fn) {
   const saved = warn;
@@ -1104,7 +1105,8 @@ function applyTemplateNow(creature, template, selections, resolveSpell, recorder
   }
   if (patches && !patches.complete()) {
     warn('patch document: a step changed a part of the stat block it was not expected to; recording it again in full');
-    return applyTemplateNow(creature, template, selections, resolveSpell, fullRecorder);
+    // Quietly: the first pass has already given every other warning.
+    return withWarn(undefined, () => applyTemplateNow(creature, template, selections, resolveSpell, fullRecorder));
   }
   normalizeSenseShapes(working, patches?.groups);
   if (!patches) return { creature: working };
@@ -1181,7 +1183,7 @@ function cloneByUnits(creature) {
   return [working, base];
 }
 
-function unitRecorder(creature) {
+export function unitRecorder(creature) {
   const [working, base] = cloneByUnits(creature);
   const groups = [];
   const seen = new Map(); // unit -> its JSON when a step last saw it

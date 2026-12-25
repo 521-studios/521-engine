@@ -27,7 +27,7 @@ type pair struct {
 }
 
 type result struct {
-	ID       string         `json:"id"`
+	ID       string                  `json:"id"`
 	Creature map[string]any          `json:"creature,omitempty"`
 	PatchDoc *template.PatchDocument `json:"patch_doc,omitempty"`
 	Error    string                  `json:"error,omitempty"`

@@ -23,6 +23,19 @@ test('every recorded pair has its creature, template and a Go result that rebuil
   }
 });
 
+test('every recorded pair is recorded by parts: no step reaches a part of the stat block its units leave out', async () => {
+  const { applyTemplateResult } = await import('../pf2e/templates.js');
+  for (const p of index.pairs) {
+    const heard = [];
+    try {
+      applyTemplateResult(readJSON(join(FIXTURES, 'data', p.creature)), readJSON(join(FIXTURES, 'data', p.template)), [], { warn: (m) => heard.push(m) });
+    } catch {
+      continue; // a pair the engine refuses, as Go does
+    }
+    assert.deepEqual(heard.filter((m) => m.startsWith('patch document')), [], p.id);
+  }
+});
+
 test('Elite on the Goblin Warrior, as Go recorded it: +2 AC, and level -1 goes up 2 to 1', () => {
   const p = index.pairs.find((x) => x.id === 'monster_templates/monster_core/elite@monsters/bestiary/goblin_warrior');
   const go = applyOps(readJSON(join(FIXTURES, 'data', p.creature)), goOf(p.id).ops);
