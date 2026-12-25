@@ -126,7 +126,8 @@ test('moveItem: a resistance or weakness moves by its nearest column of the Resi
   assert.equal(moveItem(`${HP0}/weaknesses`, { name: 'silver', value: 4 }, 5, 10).item.value, 7, 'minimum: 4 to 7');
   assert.equal(moveItem(`${HP0}/weaknesses`, { name: 'silver', value: 7 }, 10, 5).item.value, 4, 'and back');
   assert.equal(moveItem(`${HP0}/resistances`, { name: 'fire', value: 10 }, 10, 1).item.value, 2, 'down: 10 + (3 - 13) is 0, floored at level 1\'s minimum, 2');
-  assert.equal(moveItem(`${HP0}/resistances`, { name: 'fire', value: 1 }, 5, -1).item.value, 1, 'under level 5\'s minimum (4) as printed: floored at 1');
+  const low = moveItem(`${HP0}/resistances`, { name: 'fire', value: 1 }, 5, 1);
+  assert.deepEqual([low.item.value, low.moved], [1, []], 'under level 5\'s minimum (4) as printed: floored at 1, not level 1\'s 2, so nothing moved');
   assert.deepEqual(moveItem(`${HP0}/resistances`, { name: 'fire', value: 5 }, 3, 30).left, [{ path: '/value', text: '5' }], 'out of -1..24: left as printed');
   const none = moveItem(`${HP0}/resistances`, { name: 'all 5 double resistance vs. non-magical)' }, 3, 9);
   assert.deepEqual([none.item, none.moved], [{ name: 'all 5 double resistance vs. non-magical)' }, []], 'no number, nothing moves');
