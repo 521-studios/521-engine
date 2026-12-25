@@ -557,3 +557,38 @@ test('brnt: [N] picks one element, and warn hears what Go leaves silent', () => 
     'template ability Spare is not added by any add_items'], 'options count as adding, single or bundled; unchosen ones are still checked');
   assert.doesNotThrow(() => applyTemplate(doc(), tpl), 'no warn option: silent');
 });
+
+// 60qw; pfsrd2-data-api's Go engine mirrors these cases.
+const ability = (doc, name) => doc.stat_block.offense.offensive_actions.find((a) => a.ability?.name === name).ability;
+const owlbear = () => data('monsters/bestiary/owlbear.json');
+const nue = () => data('monsters/tian_xia_world_guide/nue.json');
+test('60qw: a template moves the Owlbear\'s Gnaw DC in its effect too', () => {
+  const gnaw = (t) => ability(applyTemplate(owlbear(), t), 'Gnaw');
+  assert.match(gnaw(ELITE).effect, /attempt a DC 24 Will save\.$/);
+  assert.equal(gnaw(ELITE).saving_throw[0].text, 'DC 24 Will save');
+  assert.match(gnaw(WEAK).effect, /attempt a DC 20 Will save\.$/);
+});
+test('60qw: Nue\'s Monstrous Howl, two saves 2 apart, moves each once', () => {
+  const howl = (t) => ability(applyTemplate(nue(), t), 'Monstrous Howl');
+  assert.match(howl(ELITE).text, /a DC 29 Will save \(DC 31 at night\)/);
+  assert.deepEqual(howl(ELITE).saving_throw.map((st) => st.dc), [29, 31]);
+  assert.match(howl(WEAK).text, /a DC 25 Will save \(DC 27 at night\)/);
+});
+test('60qw: the outcome fields take only a dc change, only after "DC "; "27/29" moves both', () => {
+  const withHowl = () => {
+    const doc = goblin();
+    doc.stat_block.offense.offensive_actions.push({ offensive_action_type: 'ability', ability: {
+      name: 'Howl', text: 'DC 27/29.', range: { range: 27, text: '27 feet' },
+      effect: 'A DC 27 save, 27 feet.', success: 'DC 27', failure: 'DC 29', critical_success: 'DC 29', critical_failure: 'DC 27 and DC 29',
+      saving_throw: [{ dc: 27, text: 'DC 27' }, { dc: 29, text: 'DC 29' }],
+    } });
+    return doc;
+  };
+  const range = applyTemplate(withHowl(), T({ operation: 'adjustment', target: '$.offense.offensive_actions[*].ability.range.range', value: 3 }));
+  const ranged = range.stat_block.offense.offensive_actions.at(-1).ability;
+  assert.deepEqual([ranged.range.text, ranged.effect, ranged.success], ['30 feet', 'A DC 27 save, 27 feet.', 'DC 27'], 'not a dc: effect and success stay');
+  const howl = applyTemplate(withHowl(), ELITE).stat_block.offense.offensive_actions.at(-1).ability;
+  assert.equal(howl.text, 'DC 29/31.');
+  assert.deepEqual([howl.effect, howl.success, howl.failure, howl.critical_success, howl.critical_failure],
+    ['A DC 29 save, 27 feet.', 'DC 29', 'DC 31', 'DC 31', 'DC 29 and DC 31']);
+});
