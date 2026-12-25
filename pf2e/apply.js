@@ -386,10 +386,9 @@ function equipWeapon(out, item, replaces) {
   return { doc: out, status: 'applied' };
 }
 
-// A gear entry taken out of out takes its Strikes: each weapon it links to (a musket with a bayonet, a shield with a
-// shield boss, a staff with a talisman affixed), and a weapon's own name (xymg; by unequip, or swapped out, k4c8). A link
-// names only the base weapon ('dagger'), so a Strike another gear entry still holds by name ('+1 disrupting cold iron
-// dagger') stays.
+// A gear entry taken out of out, by unequip (xymg) or a swap (k4c8), takes the Strikes of each weapon it links to (a
+// musket with a bayonet, a shield with a shield boss, a staff with a talisman affixed). A link names only the base weapon
+// ('dagger'), so a Strike another gear entry still holds by name ('+1 disrupting cold iron dagger') stays.
 function dropLinkedStrikes(out, entry) {
   const linked = (entry.links ?? []).filter((l) => l?.['game-obj'] === 'Weapons' && typeof l.name === 'string').map((l) => lower(l.name));
   const offense = out.stat_block.offense;
