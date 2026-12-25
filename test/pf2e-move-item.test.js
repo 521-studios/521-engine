@@ -88,6 +88,12 @@ test('rkdr: a big move takes the dice a book prints at the new level, the averag
   assert.equal(at('3d12+5', 'greatsword', 20, 10), '1d12+6', 'then fewer dice');
   assert.equal(at('1d12+1', 'claw', 3, 1), '1d6', 'the same dice count, but adding alone would print 1d12-2');
   assert.equal(at('1d3+4', 'claw', 1, 10), '2d3+22', 'a die off the d4-d12 ladder keeps its size');
+  // v7f8: Storm Hag's claw 1d6+7 (10.5) rates low at 5; low at 10 is 2d6+10. The table prints 2 dice at both levels.
+  assert.equal(at('1d6+7', 'claw', 5, 10), '2d6+10', 'fewer dice than the table and a flat part over its: reshaped, not 1d6+13');
+  assert.equal(at('3d8+12', 'jaws', 5, 10), '3d8+25', 'more dice than the table: only the flat part moves');
+  // Low at 5 is 2d4+6: one over its flat part reshapes, level with it doesn't.
+  assert.equal(at('1d4+5', 'claw', 4, 5), '2d4+5', 'a flat part one over the table\'s: reshaped, not 1d4+7');
+  assert.equal(at('1d4+4', 'claw', 4, 5), '1d4+6', 'a flat part level with the table\'s: only the flat part moves');
 });
 
 test('rkdr: the level step reshapes a Strike the same way', () => {

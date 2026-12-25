@@ -569,8 +569,8 @@ function levelStep(doc, { by, mode }) {
   return { doc: out, status: 'applied' };
 }
 
-// A Strike's damage moved between levels where the Strike damage table prints different dice counts, as a book would
-// print it (bd rkdr): the table's dice count at the new level and the flat part that keeps the average. A natural
+// A Strike's damage moved between levels where the Strike damage table prints different dice counts (or where
+// moveNumbers finds only adding would print a flat part out of the table's range), as a book would print it (bd rkdr): the table's dice count at the new level and the flat part that keeps the average. A natural
 // attack's die then steps up while the flat part is over the table's, so Xulgath Warrior's claw (1d4+4) moved from level 1 to 10
 // reads 2d12+14, not 1d4+24; a manufactured weapon keeps its die, as striking runes add dice but never change them.
 // A flat part below 0 takes a smaller die (natural attacks), then fewer dice, then is 0. Half a point left over rounds the way
@@ -617,8 +617,11 @@ function moveNumbers(doc, from, to) {
     // ponytail: a formula addFlat can't read ('2d6 plus 1d4') keeps its number; moveItem lists it as left.
     const [a, b] = [from, to].map((l) => TABLES[table].formulas?.[l + 1][col]);
     const count = (f) => f?.split('d')[0];
-    // Reshaped where the table's dice count changes, or where only adding would print a flat part below 0.
-    const reshape = typeof was === 'string' && (count(a) !== count(b) || /d\d+-\d+$/.test(addFlat(was, delta) ?? ''));
+    // Reshaped where the table's dice count changes, where only adding would print a flat part below 0, or where a
+    // Strike with fewer dice than the table would print a flat part over the table's (v7f8: Storm Hag's claw 1d6+7 moved 5 to 10 reads 2d6+10, not 1d6+13).
+    const added = typeof was === 'string' ? addFlat(was, delta) ?? '' : '';
+    const flatOf = (f) => Number(/d\d+([+-]\d+)$/.exec(f ?? '')?.[1] ?? 0);
+    const reshape = typeof was === 'string' && (count(a) !== count(b) || flatOf(added) < 0 || (Number(count(was)) < Number(count(b)) && flatOf(added) > flatOf(b)));
     const weapon = isWeapon(keys.slice(0, -3).reduce((v, k) => v?.[k], doc)?.weapon);
     const reshaped = reshape ? reshapeDamage(was, delta, b, weapon) : undefined;
     const now = typeof was === 'string' ? reshaped ?? addFlat(was, delta) : was + delta;
