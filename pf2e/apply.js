@@ -461,6 +461,13 @@ function gearStep(doc, step, source) {
   const at = locate(out, target);
   if (at.status) return at;
   const [entry] = at.parent.splice(at.key, 1);
+  // Its Strikes go: each weapon it links to (a musket with a bayonet, a shield with a shield boss, a staff with a
+  // talisman affixed), and a weapon's own name (xymg).
+  const linked = (entry.links ?? []).filter((l) => l?.['game-obj'] === 'Weapons' && typeof l.name === 'string').map((l) => lower(l.name));
+  const offense = out.stat_block.offense;
+  if (linked.length && Array.isArray(offense?.offensive_actions)) {
+    offense.offensive_actions = offense.offensive_actions.filter(({ attack: a }) => !a || !linked.some((w) => wields(a.weapon, w)));
+  }
   const runes = gearRunes(entry.name);
   if (kind === 'armor') {
     const others = otherSuits(out, wornItems, 'unequip', at.key);
