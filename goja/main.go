@@ -2,7 +2,7 @@
 // pfsrd2-data-api embeds), so browser/goja parity is checked by CI, not by memory.
 //
 //	go run . <root>          the tests, then the parity pairs
-//	go run . bundle <root>   prints the engine as one goja script: its last statement defines Engine
+//	go run . bundle [root]   prints the engine as one goja script: its last statement defines Engine
 //	                         ({ applyTemplate, templateObject, applyOps, diff }), for pfsrd2-data-api (Phase 6)
 //
 // goja has no ES modules, so this does a naive bundle: src/ then pf2e/ files, each wrapped in a function with
@@ -103,6 +103,10 @@ func buildBundle(root string) string {
 	sysFiles, _ := filepath.Glob(filepath.Join(root, "pf2e", "*.js"))
 	sort.Strings(srcFiles)
 	sort.Strings(sysFiles)
+	if len(srcFiles) == 0 {
+		fmt.Fprintf(os.Stderr, "no src/*.js under %s: give the 521-engine root (from goja/, ..)\n", root)
+		os.Exit(1)
+	}
 	var bundle strings.Builder
 	for _, f := range append(srcFiles, sysFiles...) {
 		b, err := os.ReadFile(f)
@@ -135,9 +139,9 @@ func reader(vm *goja.Runtime, dir string) func(string) string {
 }
 
 // Every recorded parity pair (test/fixtures/template-parity), applied in goja and compared with Go's recorded
-// output as the Node check does: any difference not listed in known.json, or an error on either side, fails.
+// output: any difference or an error on either side fails, as the Node test holds every recorded pair to 'match'.
 const parity = `
-function __parity(index, known, read) {
+function __parity(index, read) {
   const fails = [];
   for (const p of index.pairs) {
     const base = JSON.parse(read('data/' + p.creature));
@@ -146,9 +150,7 @@ function __parity(index, known, read) {
     try { got = applyTemplate(JSON.parse(JSON.stringify(base)), JSON.parse(read('data/' + p.template)), p.selections); }
     catch (e) { fails.push(p.id + ': engine error ' + e.message); continue; }
     if (go.error) { fails.push(p.id + ': go error ' + go.error); continue; }
-    const k = known[p.template] ?? [];
-    const bad = diff(applyOps(base, go.ops), got).filter((op) => !k.some((e) => (e.creature === undefined || e.creature === p.creature)
-      && (op.path === e.path || op.path.startsWith(e.path + '/'))));
+    const bad = diff(applyOps(base, go.ops), got);
     if (bad.length) fails.push(p.id + ': ' + JSON.stringify(bad).slice(0, 300));
   }
   return [index.pairs.length, fails];
@@ -161,11 +163,14 @@ func runParity(root, bundle string) (int, []string) {
 	read := reader(vm, dir)
 	vm.Set("__read", read)
 	v, err := vm.RunScript("parity", "'use strict';\n"+bundle+parity+
-		"__parity(JSON.parse(__read('index.json')), JSON.parse(__read('known.json')), __read)")
+		"__parity(JSON.parse(__read('index.json')), __read)")
 	if err != nil {
 		return 0, []string{fmt.Sprintf("parity: %v", err)}
 	}
 	r := v.Export().([]interface{})
+	if r[0].(int64) == 0 {
+		return 0, []string{"no recorded pairs in index.json"}
+	}
 	var fails []string
 	for _, f := range r[1].([]interface{}) {
 		fails = append(fails, f.(string))
@@ -175,8 +180,11 @@ func runParity(root, bundle string) (int, []string) {
 
 func main() {
 	root := "."
-	if len(os.Args) > 2 && os.Args[1] == "bundle" {
-		script := buildBundle(os.Args[2]) + engineExport
+	if len(os.Args) > 1 && os.Args[1] == "bundle" {
+		if len(os.Args) > 2 {
+			root = os.Args[2]
+		}
+		script := buildBundle(root) + engineExport
 		if _, err := goja.New().RunScript("bundle", "'use strict';\n"+script+"Engine.applyTemplate"); err != nil {
 			fmt.Fprintf(os.Stderr, "the bundle doesn't load in goja: %v\n", err)
 			os.Exit(1)

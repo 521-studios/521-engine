@@ -50,7 +50,6 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 export const fileOf = (id) => `${id.replaceAll('/', '~').replaceAll('@', '+')}.json`;
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
 
-
 // One pair's verdict. go and engine are each { creature } or { error }; known is the template's entries from
 // known.json ({ path, creature?, reason }): a diff op at or under a known path, for that creature or any, is expected.
 export function compare(go, engine, known = [], creature = '') {

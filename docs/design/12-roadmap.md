@@ -225,7 +225,7 @@ The reference implementation in pure JS. Zero dependencies.
 - Embed JS engine in Go service (goja or v8go)
 - New API endpoints: load creature as engine object, apply conditions/templates, return resolved state with explain()
 - Existing endpoints unchanged — this is additive
-- The engine ships to Go as one script: `go run . bundle ..` in `goja/` prints it, and its last statement defines `Engine` (`applyTemplate`, `templateObject`, `applyOps`, `diff`). pfsrd2-data-api vendors that file at a pinned 521-engine commit. CI runs the whole test suite and every recorded template parity pair in goja (`go run . ..`).
+- The engine ships to Go as one script: `go run . bundle ..` in `goja/` prints it, and its last statement defines `Engine` (`applyTemplate`, `templateObject`, `applyOps`, `diff`). pfsrd2-data-api vendors that file at a pinned 521-engine commit. CI runs the test suite (all but the files that read the repo from disk) and every recorded template parity pair in goja (`go run . ..`).
 
 ### Tests first (`test/integration.test.js` + Go integration tests)
 

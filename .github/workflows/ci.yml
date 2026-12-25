@@ -24,3 +24,5 @@ jobs:
           cache-dependency-path: goja/go.sum
       - run: go run . ..
         working-directory: goja
+      - run: go run . bundle .. > /dev/null
+        working-directory: goja
