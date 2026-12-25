@@ -138,6 +138,18 @@ test('moveItem: a resistance or weakness keeps its place between the level\'s mi
   assert.deepEqual(moveItem(`${HP0}/resistances`, { name: 'fire', value: 5 }, 3, 30).left, [{ path: '/value', text: '5' }], 'out of -1..24: left as printed');
   const none = moveItem(`${HP0}/resistances`, { name: 'all 5 double resistance vs. non-magical)' }, 3, 9);
   assert.deepEqual([none.item, none.moved], [{ name: 'all 5 double resistance vs. non-magical)' }, []], 'no number, nothing moves');
+  const same = moveItem(`${HP0}/resistances`, { name: 'fire', value: 10 }, 1, 6);
+  assert.deepEqual([same.moved, same.left], [[], []], 'Plague Zombie\'s 10 stays 10: neither moved nor left');
+  assert.deepEqual(moveItem(`${HP0}/resistances`, { name: 'fire', value: 0 }, 5, 10).moved, [], 'under 1: left alone');
+});
+
+test('moveItem: a formula the move leaves the same is not listed as left (monster-lab: Dero Stalker\'s hand crossbow at -1)', () => {
+  const crossbow = { name: 'Ranged', offensive_action_type: 'attack', attack: { attack_type: 'ranged', weapon: 'hand crossbow', bonus: { bonuses: [10, 5, 0] },
+    damage: [{ damage_type: 'piercing', formula: '1d6' }, { effect: 'giant centipede venom' }] } };
+  const out = moveItem('/stat_block/offense/offensive_actions', crossbow, 2, -1);
+  assert.equal(out.item.attack.damage[0].formula, '1d6');
+  assert.deepEqual(out.left.filter((l) => l.path.endsWith('/formula')), [], 'not "1d6 piercing stays as printed"');
+  assert.ok(!out.moved.some((m) => m.from === m.to), 'nothing listed as moved to itself');
 });
 
 test('resistances by level: over every pair of levels and values 1 to 40, nothing overtakes, leaves the table, drops under 1 or moves the wrong way', () => {
