@@ -939,15 +939,17 @@ function poolWithSkill(pool, skill) {
   });
   return [out, renames];
 }
-// Spell swaps: each { from, replacement_game_id } becomes a replace of that spell, the replacement found with
-// resolveSpell (game id → spell document) and checked against the selection's trait constraint and the slot.
+// Spell swaps: each { from, replacement_entry_id, replacement_game_id } becomes a replace of that spell, the
+// replacement found with resolveSpell (an entry id or a game id → spell document) and checked against the selection's
+// trait constraint and the slot. Either id is enough; the entry id is read first, then the game id (quck).
 function spellSwapEffects(statBlock, sel, swaps, resolveSpell) {
   if (sel.selection.action !== 'replace') throw badSelection(`selection does not accept spell swaps (action "${sel.selection.action ?? ''}")`);
   const constraint = typeof sel.selection.constraint === 'string' ? sel.selection.constraint : '';
   if (constraint === '') throw badSelection('selection has no trait constraint');
   if (!resolveSpell) throw badSelection('spell swaps are not supported here (no spell resolver)');
   return swaps.map((sw) => {
-    if (!sw?.from || !sw?.replacement_game_id) throw badSelection('spell swap requires from and replacement_game_id');
+    if (!sw?.from || !(sw.replacement_entry_id || sw.replacement_game_id)) throw badSelection('spell swap requires from and replacement_entry_id or replacement_game_id');
+    const id = sw.replacement_entry_id || sw.replacement_game_id;
     const slots = [];
     for (const oa of (isObject(statBlock.offense) && Array.isArray(statBlock.offense.offensive_actions) ? statBlock.offense.offensive_actions : [])) {
       for (const l of (isObject(oa?.spells) && Array.isArray(oa.spells.spell_list) ? oa.spells.spell_list : [])) {
@@ -960,10 +962,10 @@ function spellSwapEffects(statBlock, sel, swaps, resolveSpell) {
     }
     if (slots.length === 0) throw badSelection(`creature has no spell "${sw.from}"`);
     if (slots.some((x) => x.rank !== slots[0].rank || x.cantrip !== slots[0].cantrip)) throw badSelection(`"${sw.from}" appears at multiple ranks on this creature; swap is ambiguous`);
-    const doc = resolveSpell(sw.replacement_game_id);
-    if (!doc) throw badSelection(`replacement spell "${sw.replacement_game_id}" not found`);
+    const doc = resolveSpell(id) ?? (sw.replacement_entry_id && sw.replacement_game_id ? resolveSpell(sw.replacement_game_id) : undefined);
+    if (!doc) throw badSelection(`replacement spell "${id}" not found`);
     const spell = isObject(doc.spell) ? doc.spell : undefined;
-    if (typeof doc.name !== 'string' || doc.name === '' || !spell) throw badSelection(`entry "${sw.replacement_game_id}" is not a spell`);
+    if (typeof doc.name !== 'string' || doc.name === '' || !spell) throw badSelection(`entry "${id}" is not a spell`);
     const traits = (Array.isArray(spell.traits) ? spell.traits : []).map((t) => (isObject(t) && typeof t.name === 'string' ? t.name.toLowerCase() : ''));
     if (!traits.includes(constraint.toLowerCase())) throw badSelection(`${doc.name} lacks the ${constraint} trait`);
     const cantrip = traits.includes('cantrip');

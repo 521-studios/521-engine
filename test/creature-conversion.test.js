@@ -32,6 +32,8 @@ test('the game object carries the creature\'s identity', () => {
   assert.equal(obj.type, 'creature');
   assert.equal(obj.name, 'Wolf');
   assert.deepEqual(obj.source, { game_id: wolf['game-id'], aonid: wolf.aonid });
+  const id = '3f2a9c10-41d6-4a7e-9b1c-2e5f8d7c6b4a';
+  assert.deepEqual(convertCreature({ ...wolf, 'entry-id': id }).source, { game_id: wolf['game-id'], entry_id: id, aonid: wolf.aonid }, 'entry_id beside game_id (quck)');
 });
 
 test('Wolf: each stat is a stored remainder plus its live attribute modifier', () => {

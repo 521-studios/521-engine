@@ -113,7 +113,7 @@ export function convertCreature(doc) {
     id: `pf2e:creature:${doc['game-id']}`,
     name: doc.name,
     type: 'creature',
-    source: { game_id: doc['game-id'], aonid: doc.aonid },
+    source: { game_id: doc['game-id'], ...(doc['entry-id'] ? { entry_id: doc['entry-id'] } : {}), aonid: doc.aonid },
     nodes,
     damage,
     effects,
