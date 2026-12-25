@@ -55,7 +55,7 @@ var spells = sync.OnceValue(func() map[string]string {
 func resolve(gameID string) (map[string]any, error) {
 	path, ok := spells()[gameID]
 	if !ok {
-		return nil, fmt.Errorf("%w: no entry for game_id %q", template.ErrSpellNotFound, gameID)
+		return nil, nil // pfsrd2-data-api #130: a resolver returns nil, nil for a spell it doesn't have
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
