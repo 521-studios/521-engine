@@ -818,8 +818,30 @@ function alignmentStep(doc, { value }, id) {
   return { doc: out, status: 'applied' };
 }
 
-// remove: takes out the list item at target (@<lab_id>). Taking a trait off creature_type also drops its name from
-// creature_types, the plain list of names pfsrd2-display draws badges from.
+// A trait taken off creature_type also leaves creature_types, the plain list of names pfsrd2-display draws badges from.
+function dropCreatureType(doc, pointer, gone) {
+  const ct = doc.stat_block?.creature_type;
+  if (/^\/stat_block\/creature_type\/traits\/\d+$/.test(pointer) && Array.isArray(ct?.creature_types)) {
+    ct.creature_types = ct.creature_types.filter((n) => lower(n) !== lower(gone?.name));
+  }
+}
+
+// Where a new trait goes, as the books print them (4,784 of 4,789 published creatures and NPCs): rarity, alignment
+// and size in front, in that order, then the rest by name. The printed ones stay where they are.
+const TRAIT_LIST = '/stat_block/creature_type/traits';
+const FRONT = [['uncommon', 'rare', 'unique'], ['alignment'], ['size']];
+const traitRank = (t) => {
+  const r = FRONT.findIndex((cs) => (t?.classes ?? []).some((c) => cs.includes(c)));
+  return r < 0 ? FRONT.length : r;
+};
+function traitSlot(traits, item) {
+  const r = traitRank(item);
+  if (r < FRONT.length) return traits.findLastIndex((t) => traitRank(t) <= r) + 1;
+  const at = traits.findIndex((t) => traitRank(t) === FRONT.length && lower(t?.name ?? '') > lower(item.name ?? ''));
+  return at < 0 ? traits.length : at;
+}
+
+// remove: takes out the list item at target (@<lab_id>), and a trait's name from creature_types.
 function removeStep(doc, { target }) {
   const out = copy(doc);
   const at = locate(out, target);
@@ -834,10 +856,7 @@ function removeStep(doc, { target }) {
     return { doc: out, status: 'applied' };
   }
   const [gone] = parent.splice(key, 1);
-  const ct = out.stat_block?.creature_type;
-  if (/^\/stat_block\/creature_type\/traits\/\d+$/.test(pointer) && Array.isArray(ct?.creature_types)) {
-    ct.creature_types = ct.creature_types.filter((n) => lower(n) !== lower(gone.name));
-  }
+  dropCreatureType(out, pointer, gone);
   if (TRAITS.test(pointer)) syncCreatureType(out);
   return { doc: out, status: 'applied' };
 }
@@ -948,9 +967,11 @@ function addStep(doc, { section, item, replaces }, id) {
     const from = lists.find((l) => l.some((x) => x?.lab_id === replaces));
     if (!from) return { status: 'waiting', reason: `${nameOf(replaces)}: no longer on the creature` };
     const i = from.findIndex((x) => x?.lab_id === replaces);
-    from.splice(i, 1);
-    const placed = at.pointer === '/stat_block/offense/offensive_actions'
-      && (item.offensive_action_type === 'spells' || (item.offensive_action_type === 'attack' && STRIKE_ORDER.includes(item.attack?.attack_type)));
+    const [gone] = from.splice(i, 1);
+    dropCreatureType(out, `${at.pointer}/${i}`, gone);
+    const placed = (at.pointer === '/stat_block/offense/offensive_actions'
+      && (item.offensive_action_type === 'spells' || (item.offensive_action_type === 'attack' && STRIKE_ORDER.includes(item.attack?.attack_type))))
+      || at.pointer === TRAIT_LIST;
     if (from === list && !placed) slot = i;
   }
   if (SPELL_LIST.test(at.pointer)) {
@@ -972,6 +993,7 @@ function addStep(doc, { section, item, replaces }, id) {
   if (slot !== undefined) list.splice(slot, 0, added);
   else if (actions && STRIKE_ORDER.includes(kind)) list.splice(strikeSlot(list, kind), 0, added);
   else if (actions && item.offensive_action_type === 'spells') list.splice(spellEntrySlot(list), 0, added);
+  else if (at.pointer === TRAIT_LIST) list.splice(traitSlot(list, item), 0, added);
   else list.push(added);
   if (TRAITS.test(at.pointer)) syncCreatureType(out);
   return { doc: out, status: 'applied' };

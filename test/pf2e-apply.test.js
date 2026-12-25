@@ -557,6 +557,36 @@ test('size, rarity and alignment follow the traits, and removing a creature type
   assert.deepEqual(ct(apply(doc, bonus(STEALTH, 1))), ct(doc), 'a step off the traits leaves them');
 });
 
+test('an added trait goes where the books print it: rarity, alignment, size, then the rest by name (eotr)', () => {
+  const doc = typed();
+  const t = (name, cls = 'creature_type') => ({ name, classes: [cls], type: 'trait' });
+  const names = (d) => d.stat_block.creature_type.traits.map((x) => x.name);
+  const add = (d, item, replaces) => apply(d, step('add', { section: TRAITS, item, ...(replaces && { replaces }) }, '01T'));
+  assert.deepEqual(names(add(doc, t('Mindless', 'mindless'))), ['Uncommon', 'Chaotic', 'Evil', 'Medium', 'Mindless', 'Undead']);
+  assert.deepEqual(names(add(doc, t('Zombie'))), ['Uncommon', 'Chaotic', 'Evil', 'Medium', 'Undead', 'Zombie']);
+  assert.deepEqual(names(add(doc, t('Lawful', 'alignment'))), ['Uncommon', 'Chaotic', 'Evil', 'Lawful', 'Medium', 'Undead'], 'after the last alignment');
+  const common = apply(doc, step('remove', { target: `${TRAITS}/@base.uncommon.0` }));
+  assert.deepEqual(names(add(common, t('Rare', 'rare'))), ['Rare', 'Chaotic', 'Evil', 'Medium', 'Undead'], 'rarity first');
+  assert.deepEqual(names(add(doc, t('Unique', 'unique'))), ['Uncommon', 'Unique', 'Chaotic', 'Evil', 'Medium', 'Undead'], 'after the other rarity');
+  assert.deepEqual(names(add(doc, t('Large', 'size'), 'base.medium.0')), ['Uncommon', 'Chaotic', 'Evil', 'Large', 'Undead'], 'a size swap keeps its place');
+  const bare = apply(doc, step('remove', { target: `${TRAITS}/@base.undead.0` }));
+  assert.deepEqual(names(add(bare, t('Small', 'size'))), ['Uncommon', 'Chaotic', 'Evil', 'Medium', 'Small'], 'nothing after it: at the end');
+  // An out-of-order printed list keeps its order; the new one goes before the first later name.
+  const printed = typed();
+  printed.stat_block.creature_type.traits.push(t('Mummy'), t('Mindless', 'mindless'));
+  assert.deepEqual(names(add(printed, t('Beast'))), ['Uncommon', 'Chaotic', 'Evil', 'Medium', 'Beast', 'Undead', 'Mummy', 'Mindless']);
+});
+
+test('an add that replaces a trait drops its name from creature_types and puts the new one in order (26ld)', () => {
+  const doc = typed();
+  doc.stat_block.creature_type.traits.push({ name: 'Human', classes: ['creature_type'], type: 'trait', lab_id: 'base.human.0' });
+  doc.stat_block.creature_type.creature_types = ['Undead', 'Human'];
+  const out = apply(doc, step('add', { section: TRAITS, item: { name: 'Beast', classes: ['creature_type'], type: 'trait' }, replaces: 'base.human.0' }, '01X'));
+  const ct = out.stat_block.creature_type;
+  assert.deepEqual(ct.creature_types, ['Undead']);
+  assert.deepEqual(ct.traits.map((x) => x.name), ['Uncommon', 'Chaotic', 'Evil', 'Medium', 'Beast', 'Undead']);
+});
+
 test('a set on alignment replaces the alignment traits where they were, and empty means none', () => {
   const doc = typed();
   const ALIGN = '/stat_block/creature_type/alignment';
