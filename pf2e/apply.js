@@ -530,6 +530,9 @@ function levelNumbers(sb) {
   add('/stat_block/defense/ac/value', 'ac', d.ac?.value);
   for (const k of ['fort', 'ref', 'will']) add(`/stat_block/defense/saves/${k}/value`, 'save', d.saves?.[k]?.value);
   add('/stat_block/defense/hitpoints/0/hp', 'hp', d.hitpoints?.[0]?.hp);
+  listOr(d.hitpoints).forEach((h, i) => {
+    for (const k of ['resistances', 'weaknesses']) listOr(h?.[k]).forEach((r, j) => add(`/stat_block/defense/hitpoints/${i}/${k}/${j}/value`, 'resistance', r?.value));
+  });
   add('/stat_block/senses/perception/value', 'perception', sb.senses?.perception?.value);
   listOr(sb.statistics?.skills).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
   const abilityDcs = (ability, at) => (Array.isArray(ability?.saving_throw) ? ability.saving_throw : [])
@@ -625,8 +628,13 @@ function moveNumbers(doc, from, to) {
     const reshape = typeof was === 'string' && (count(a) !== count(b) || flatOf(added) < 0 || (Number(count(was)) < Number(count(b)) && flatOf(added) > flatOf(b)));
     const weapon = isWeapon(keys.slice(0, -3).reduce((v, k) => v?.[k], doc)?.weapon);
     const reshaped = reshape ? reshapeDamage(was, delta, b, weapon) : undefined;
-    const now = typeof was === 'string' ? reshaped ?? addFlat(was, delta) : was + delta;
-    if (now === undefined || delta === 0) continue;
+    let now = typeof was === 'string' ? reshaped ?? addFlat(was, delta) : was + delta;
+    // Moved down, a resistance or weakness stops at the new level's minimum, or at 1 if it was printed under its own.
+    if (table === 'resistance') {
+      const min = (l) => t.rows[l + 1][t.columns.indexOf('minimum')];
+      now = Math.max(now, was < min(from) ? 1 : min(to));
+    }
+    if (now === undefined || delta === 0 || now === was) continue;
     parent[key] = now;
     follow(doc, pointer, was);
     moved.push({ pointer, from: was, to: now });
@@ -647,10 +655,11 @@ export function moveItem(section, item, fromLevel, toLevel) {
   const out = { item: untagItems(item), moved: [], left: [] };
   if (fromLevel === toLevel) return out;
   const keys = String(section).split('/').slice(1);
-  if (keys[0] !== 'stat_block' || keys.some((k) => k.startsWith('@') || /^\d+$/.test(k))) return out;
+  if (keys[0] !== 'stat_block' || keys.some((k) => k.startsWith('@'))) return out;
   const doc = {};
   let v = doc;
-  for (const k of keys.slice(0, -1)) v = (v[k] = {});
+  // A numeric key is a list's place, as in /stat_block/defense/hitpoints/0/resistances.
+  keys.slice(0, -1).forEach((k, i) => { v = (v[k] = /^\d+$/.test(keys[i + 1]) ? [] : {}); });
   v[keys.at(-1)] = [out.item];
   const at = `${section}/0`;
   const inRange = [fromLevel, toLevel].every((l) => Number.isSafeInteger(l) && l >= -1 && l <= 24);
@@ -689,7 +698,8 @@ function roadmapStep(doc, { road_map, toughness, level }) {
   if (!Number.isSafeInteger(level) || level < -1 || level > 24) return fail(`roadmap level must be a whole number from -1 to 24, got ${level}`);
   if (toughness !== undefined && !TABLES.hp.columns.includes(toughness)) return fail(`toughness must be one of ${TABLES.hp.columns.join(', ')}, got ${toughness}`);
   const sb = objectOr(doc?.stat_block);
-  if (levelNumbers(sb).length || ATTRIBUTES.some((a) => sb.statistics?.[a] !== undefined)) return fail('the creature already has numbers; a road map starts one from scratch');
+  // A resistance or weakness is the GM's own pick; a road map writes neither.
+  if (levelNumbers(sb).some(([, table]) => table !== 'resistance') || ATTRIBUTES.some((a) => sb.statistics?.[a] !== undefined)) return fail('the creature already has numbers; a road map starts one from scratch');
   const map = { ...ROAD_MAPS[road_map], ...(toughness && { hp: toughness }) };
   // A book range ("20-17" HP) is stored as its midpoint; round it half away from zero, as the level move does.
   const read = (table, stat) => {

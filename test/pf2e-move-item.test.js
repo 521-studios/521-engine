@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyStep, moveItem, tagItems } from '../pf2e/apply.js';
 import { moveKnowledgeDcs } from '../pf2e/level.js';
+import { TABLES } from '../pf2e/tables.js';
 
 const claw = () => ({ name: 'Claw', offensive_action_type: 'attack', attack: { attack_type: 'melee', name: 'claw', bonus: { bonuses: [9, 5, 1] },
   damage: [{ formula: '1d8+4', damage_type: 'slashing' }, { formula: '1d6', damage_type: 'poison', persistent: true }] } });
@@ -36,8 +37,6 @@ test('moveItem: the same level changes nothing; past the tables, nothing moves a
   assert.deepEqual(far.item, breath());
   assert.deepEqual(far.moved, []);
   assert.deepEqual(far.left.map((l) => l.text), ['18', 'DC 18', '4d6 poison', 'DC 18']);
-  const resist = moveItem('/stat_block/defense/resistances', { name: 'fire', value: 5 }, 1, 10);
-  assert.deepEqual(resist.moved, [], 'resistances are not in the tables; the Lab says so');
 });
 
 test('add with replaces: a borrowed item takes the old one out in one step, found across the ability lists', () => {
@@ -115,4 +114,36 @@ test('rmj3: a level move moves the Recall Knowledge DC by the level-DC differenc
   const top = { creature_type: { knowledge: [{ dc: 48 }] } };
   moveKnowledgeDcs(top, 24, 25);
   assert.equal(top.creature_type.knowledge[0].dc, 50, 'the table runs to level 25');
+});
+
+// a9t6: GM Core's Resistances and Weaknesses table (p. 119), columns maximum and minimum.
+const HP0 = '/stat_block/defense/hitpoints/0';
+test('moveItem: a resistance or weakness moves by its nearest column of the Resistances and Weaknesses table', () => {
+  const fire = moveItem(`${HP0}/resistances`, { name: 'fire', value: 5 }, -1, 10);
+  assert.deepEqual(fire.item, { name: 'fire', value: 17 }, 'off the table at -1: nearest is maximum (1), which goes to 13');
+  assert.deepEqual(fire.moved, [{ path: '/value', from: 5, to: 17 }]);
+  assert.equal(moveItem(`${HP0}/resistances`, { name: 'cold', value: 10 }, 10, 15).item.value, 15, 'midway between 13 and 7 at 10: a tie goes to maximum, 13 to 18');
+  assert.equal(moveItem(`${HP0}/weaknesses`, { name: 'silver', value: 4 }, 5, 10).item.value, 7, 'minimum: 4 to 7');
+  assert.equal(moveItem(`${HP0}/weaknesses`, { name: 'silver', value: 7 }, 10, 5).item.value, 4, 'and back');
+  assert.equal(moveItem(`${HP0}/resistances`, { name: 'fire', value: 10 }, 10, 1).item.value, 2, 'down: 10 + (3 - 13) is 0, floored at level 1\'s minimum, 2');
+  const low = moveItem(`${HP0}/resistances`, { name: 'fire', value: 1 }, 5, 1);
+  assert.deepEqual([low.item.value, low.moved], [1, []], 'under level 5\'s minimum (4) as printed: floored at 1, not level 1\'s 2, so nothing moved');
+  assert.deepEqual(moveItem(`${HP0}/resistances`, { name: 'fire', value: 5 }, 3, 30).left, [{ path: '/value', text: '5' }], 'out of -1..24: left as printed');
+  const none = moveItem(`${HP0}/resistances`, { name: 'all 5 double resistance vs. non-magical)' }, 3, 9);
+  assert.deepEqual([none.item, none.moved], [{ name: 'all 5 double resistance vs. non-magical)' }, []], 'no number, nothing moves');
+});
+
+test('level step (move) moves the resistances and weaknesses of every HP entry too', () => {
+  const doc = { stat_block: { creature_type: { level: 1 }, defense: { hitpoints: [
+    { hp: 20, resistances: [{ name: 'fire', value: 3 }, { name: 'acid', value: 2 }], weaknesses: [{ name: 'cold', value: 2 }] },
+    { hp: 10, name: 'head', resistances: [{ name: 'acid', value: 2 }] },
+  ] } } };
+  const hp = applyStep(doc, { kind: 'level', id: 'l', on: true, v: 1, params: { by: 9, mode: 'move' } }).doc.stat_block.defense.hitpoints;
+  assert.deepEqual([hp[0].resistances.map((r) => r.value), hp[0].weaknesses[0].value, hp[1].resistances[0].value], [[13, 7], 7, 7]);
+});
+
+test('the Resistances and Weaknesses table is the book\'s (GM Core p. 119; the Gamemastery Guide\'s Table 2-8 is the same)', () => {
+  const row = (l) => TABLES.resistance.rows[l + 1];
+  assert.deepEqual(TABLES.resistance.columns, ['maximum', 'minimum']);
+  assert.deepEqual([-1, 0, 7, 8, 16, 17, 23, 24].map(row), [[1, 1], [3, 1], [10, 5], [11, 6], [19, 9], [19, 10], [25, 13], [26, 13]]);
 });

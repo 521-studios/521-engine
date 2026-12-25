@@ -64,6 +64,8 @@ test('a road map fails, with a reason, on bad params or a creature that has numb
   assert.match(roadmap({ road_map: 'soldier', level: 3 }, built).reason, /already has numbers/);
   assert.equal(roadmap({ road_map: 'soldier', level: 3 }, { stat_block: { statistics: { str: 2 } } }).status, 'failed');
   assert.equal(roadmap({ road_map: 'soldier', level: 3 }, { stat_block: { defense: { ac: { value: 15 } } } }).status, 'failed');
+  const resisting = { stat_block: { defense: { hitpoints: [{ resistances: [{ name: 'fire', value: 5 }] }] } } };
+  assert.equal(roadmap({ road_map: 'soldier', level: 3 }, resisting).status, 'applied', 'a resistance alone is not the numbers a road map writes (a9t6)');
 });
 
 test('every road map reads as about its own level, and a level step moves what it built', () => {
