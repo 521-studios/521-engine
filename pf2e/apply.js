@@ -628,8 +628,13 @@ function moveNumbers(doc, from, to) {
     const reshape = typeof was === 'string' && (count(a) !== count(b) || flatOf(added) < 0 || (Number(count(was)) < Number(count(b)) && flatOf(added) > flatOf(b)));
     const weapon = isWeapon(keys.slice(0, -3).reduce((v, k) => v?.[k], doc)?.weapon);
     const reshaped = reshape ? reshapeDamage(was, delta, b, weapon) : undefined;
-    const now = typeof was === 'string' ? reshaped ?? addFlat(was, delta) : was + delta;
-    if (now === undefined || delta === 0) continue;
+    let now = typeof was === 'string' ? reshaped ?? addFlat(was, delta) : was + delta;
+    // Moved down, a resistance or weakness stops at the new level's minimum, or at 1 if it was printed under its own.
+    if (table === 'resistance') {
+      const min = (l) => t.rows[l + 1][t.columns.indexOf('minimum')];
+      now = Math.max(now, was < min(from) ? 1 : min(to));
+    }
+    if (now === undefined || delta === 0 || now === was) continue;
     parent[key] = now;
     follow(doc, pointer, was);
     moved.push({ pointer, from: was, to: now });
@@ -693,7 +698,8 @@ function roadmapStep(doc, { road_map, toughness, level }) {
   if (!Number.isSafeInteger(level) || level < -1 || level > 24) return fail(`roadmap level must be a whole number from -1 to 24, got ${level}`);
   if (toughness !== undefined && !TABLES.hp.columns.includes(toughness)) return fail(`toughness must be one of ${TABLES.hp.columns.join(', ')}, got ${toughness}`);
   const sb = objectOr(doc?.stat_block);
-  if (levelNumbers(sb).length || ATTRIBUTES.some((a) => sb.statistics?.[a] !== undefined)) return fail('the creature already has numbers; a road map starts one from scratch');
+  // A resistance or weakness is the GM's own pick; a road map writes neither.
+  if (levelNumbers(sb).some(([, table]) => table !== 'resistance') || ATTRIBUTES.some((a) => sb.statistics?.[a] !== undefined)) return fail('the creature already has numbers; a road map starts one from scratch');
   const map = { ...ROAD_MAPS[road_map], ...(toughness && { hp: toughness }) };
   // A book range ("20-17" HP) is stored as its midpoint; round it half away from zero, as the level move does.
   const read = (table, stat) => {
