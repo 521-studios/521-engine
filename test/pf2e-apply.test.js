@@ -567,6 +567,10 @@ test('an added trait goes where the books print it: rarity, alignment, size, the
   assert.deepEqual(names(add(doc, t('Lawful', 'alignment'))), ['Uncommon', 'Chaotic', 'Evil', 'Lawful', 'Medium', 'Undead'], 'after the last alignment');
   const common = apply(doc, step('remove', { target: `${TRAITS}/@base.uncommon.0` }));
   assert.deepEqual(names(add(common, t('Rare', 'rare'))), ['Rare', 'Chaotic', 'Evil', 'Medium', 'Undead'], 'rarity first');
+  assert.deepEqual(names(add(doc, t('Unique', 'unique'))), ['Uncommon', 'Unique', 'Chaotic', 'Evil', 'Medium', 'Undead'], 'after the other rarity');
+  assert.deepEqual(names(add(doc, t('Large', 'size'), 'base.medium.0')), ['Uncommon', 'Chaotic', 'Evil', 'Large', 'Undead'], 'a size swap keeps its place');
+  const bare = apply(doc, step('remove', { target: `${TRAITS}/@base.undead.0` }));
+  assert.deepEqual(names(add(bare, t('Small', 'size'))), ['Uncommon', 'Chaotic', 'Evil', 'Medium', 'Small'], 'nothing after it: at the end');
   // An out-of-order printed list keeps its order; the new one goes before the first later name.
   const printed = typed();
   printed.stat_block.creature_type.traits.push(t('Mummy'), t('Mindless', 'mindless'));
