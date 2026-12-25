@@ -899,4 +899,15 @@ test('unequip takes off the Strike of every weapon its gear entry links to, what
     offense: { offensive_actions: ['silver dagger', 'disrupting cold iron dagger'].map((w) => strike('melee', w, [9, 4, -1], '1d4+2', 'piercing')) } } }, 'base');
   const one = apply(jahsi, step('unequip', { target: `/stat_block/gear/@${jahsi.stat_block.gear[0].lab_id}`, item: DAGGER }));
   assert.deepEqual(strikes(one).map((s) => s[0]), ['disrupting cold iron dagger'], 'the other dagger stays');
+
+  // A swap takes the old entry out the same way (k4c8): Doorwarden's boss goes with its shield; a weapon held by another
+  // entry stays.
+  const swapped = (gear, weapons, item, replaced) => {
+    const d = doc(gear, weapons);
+    return strikes(apply(d, step('equip', { item, replaces: d.stat_block.gear[0].lab_id, replaced }))).map((s) => s[0]);
+  };
+  const boss = entry('steel shield with shield boss', ['Shields', 'steel shield'], ['Weapons', 'shield boss']);
+  assert.deepEqual(swapped(boss, ['shield boss'], STEEL, STEEL), ['dagger'], 'Doorwarden: a plain steel shield takes the boss\'s place');
+  assert.deepEqual(swapped(entry('studded leather armor with dagger', ['Armor', 'studded leather armor'], ['Weapons', 'dagger']), [], CHAIN, STUDDED), ['dagger'],
+    'the dagger another entry holds stays');
 });
