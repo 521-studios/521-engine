@@ -846,6 +846,20 @@ test('two printed suits: a swap counts the best of the suits it leaves (19rs)', 
   assert.equal(swap('+1 leather armor', LEATHER, CHAIN, 'breastplate').stat_block.defense.ac.value, 27);
 });
 
+test('two printed suits adding the same AC: the first in the gear counts, whichever comes off or is swapped (19rs)', () => {
+  const suit = (name, aonid, check) => ({ ...armor(name, aonid, 2, 5), stat_block: { defense: { ac_bonus: { bonus_value: 2 }, dex_cap: { bonus_cap: 5 }, check_penalty: { bonus_value: check } } } });
+  const [A, B, C] = [suit('A', 1, -1), suit('B', 2, -3), suit('C', 3, -2)];
+  const doc = tagItems({ name: 'Tie', stat_block: { statistics: { str: 0, dex: 0, skills: [{ name: 'Athletics', value: 10 }] }, defense: { ac: { value: 20 } },
+    gear: [link('a', 1, 'Armor'), link('b', 2, 'Armor')] } }, 'base');
+  const athletics = (d) => [d.stat_block.statistics.skills[0].value, d.stat_block.defense.ac.value];
+  const off = (name, item, other, otherItem) => apply(doc, step('unequip', { target: gearId(doc, name), item, worn: { [labId(doc, other)]: otherItem } }));
+  const swap = (name, old, other, otherItem) => apply(doc, step('equip', { item: C, replaces: labId(doc, name), replaced: old, worn: { [labId(doc, other)]: otherItem } }));
+  assert.deepEqual(athletics(off('b', B, 'a', A)), [10, 20], 'b was not counted');
+  assert.deepEqual(athletics(off('a', A, 'b', B)), [8, 20], 'a off (-1), b on (-3)');
+  assert.deepEqual(athletics(swap('b', B, 'a', A)), [10, 20], 'a still counts');
+  assert.deepEqual(athletics(swap('a', A, 'b', B)), [9, 20], 'c takes a\'s place, first in the gear');
+});
+
 test('clothing counts only when no armor is worn, whatever its runes (19rs)', () => {
   const CLOTHES = { ...armor("Explorer's Clothing", 2, 0, 5), stat_block: { defense: { ac_bonus: { bonus_value: 0 }, dex_cap: { bonus_cap: 5 } }, statistics: { category: 'Unarmored' } } };
   const doc = arsiella([link("+2 explorer's clothing", 2, 'Armor'), link('breastplate', 8, 'Armor')]);

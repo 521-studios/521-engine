@@ -227,23 +227,26 @@ function armorPenalties(item, str) {
 
 // A creature printed with two suits (Commander Arsiella Dei: +1 leather armor and a breastplate) has an AC that counts
 // one. The counted suit is the one adding the most AC (its bonus and potency, less Dex over its cap), the first on a
-// tie; clothing (category Unarmored) only when no armor is worn (Devon, 19rs). suits: [{ entry, item, runes }].
+// tie; clothing (category Unarmored) only when no armor is worn (Devon, 19rs). suits: [{ item, runes, at }], at its
+// place in the gear before the step.
 const isClothing = (item) => lower(item.stat_block.statistics?.category) === 'unarmored';
 function countedSuit(suits, dex) {
   const armored = suits.filter((s) => !isClothing(s.item));
   const pool = armored.length ? armored : suits;
-  return pool.reduce((best, s) => (!best || armorAc(s.item, dex) + s.runes.potency > armorAc(best.item, dex) + best.runes.potency ? s : best), undefined);
+  const adds = (s) => armorAc(s.item, dex) + s.runes.potency;
+  return pool.reduce((best, s) => (!best || adds(s) > adds(best) || (adds(s) === adds(best) && s.at < best.at) ? s : best), undefined);
 }
-// The armor still in the gear, each with its catalog entry from worn (by lab id), which the caller resolves.
-function otherSuits(out, worn, kind) {
+// The armor still in the gear, each with its catalog entry from worn (by lab id), which the caller resolves. The step
+// took the entry at slot out of the gear.
+function otherSuits(out, worn, kind, slot) {
   const suits = [];
-  for (const entry of out.stat_block.gear ?? []) {
+  for (const [i, entry] of (out.stat_block.gear ?? []).entries()) {
     if (!isObject(entry) || !isArmorGear(entry)) continue;
     const item = isObject(worn) ? worn[entry.lab_id] : undefined;
     if (!isObject(item) || !isObject(item.stat_block?.defense?.ac_bonus)) {
       return { status: 'failed', reason: `the creature also wears ${entry.name}, and its AC counts one suit: ${kind} needs its catalog entry, in worn under ${entry.lab_id}` };
     }
-    suits.push({ entry, item, runes: gearRunes(entry.name) });
+    suits.push({ item, runes: gearRunes(entry.name), at: i >= slot ? i + 1 : i });
   }
   return suits;
 }
@@ -434,11 +437,11 @@ function gearStep(doc, step, source) {
       const [old] = at.parent.splice(at.key, 1);
       slot = at.key;
       if (kind === 'armor') {
-        const others = otherSuits(out, wornItems, 'equip');
+        const others = otherSuits(out, wornItems, 'equip', slot);
         if (!Array.isArray(others)) return others;
         const dex = Number.isInteger(out.stat_block.statistics?.dex) ? out.stat_block.statistics.dex : 0;
-        const was = countedSuit([{ item: replaced, runes: gearRunes(old.name) }, ...others], dex);
-        const now = countedSuit([{ item, runes: itemRunes(item) }, ...others], dex);
+        const was = countedSuit([{ item: replaced, runes: gearRunes(old.name), at: slot }, ...others], dex);
+        const now = countedSuit([{ item, runes: itemRunes(item), at: slot }, ...others], dex);
         const swapped = changeSuit(out, was, now, source);
         if (swapped.status !== 'applied') return swapped;
         start = swapped.doc;
@@ -460,10 +463,10 @@ function gearStep(doc, step, source) {
   const [entry] = at.parent.splice(at.key, 1);
   const runes = gearRunes(entry.name);
   if (kind === 'armor') {
-    const others = otherSuits(out, wornItems, 'unequip');
+    const others = otherSuits(out, wornItems, 'unequip', at.key);
     if (!Array.isArray(others)) return others;
     const dex = Number.isInteger(out.stat_block.statistics?.dex) ? out.stat_block.statistics.dex : 0;
-    const off = { entry, item, runes };
+    const off = { item, runes, at: at.key };
     const was = countedSuit([off, ...others], dex);
     return changeSuit(out, was, was === off ? countedSuit(others, dex) : was, source);
   }
