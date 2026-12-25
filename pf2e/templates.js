@@ -829,8 +829,9 @@ function eachAbilityList(sb, fn) {
   rewrite(sb.offense, 'offensive_actions');
   for (const hp of (isObject(sb.defense) && Array.isArray(sb.defense.hitpoints) ? sb.defense.hitpoints : [])) rewrite(hp, 'automatic_abilities');
 }
+const becameUndead = (base, result) => !hasTrait(creatureTraits(base), 'undead') && hasTrait(creatureTraits(result), 'undead');
 function stripUndead(base, result) {
-  if (hasTrait(creatureTraits(base), 'undead') || !hasTrait(creatureTraits(result), 'undead')) return;
+  if (!becameUndead(base, result)) return;
   const types = new Set(creatureTraits(base).filter((t) => isObject(t) && Array.isArray(t.classes) && t.classes.includes('creature_type'))
     .map((t) => traitNameOf(t).toLowerCase()));
   types.delete('undead');
@@ -1096,9 +1097,11 @@ function applyTemplateNow(creature, template, selections, resolveSpell, recorder
     patches?.add(before, change);
   }
   applySelections(working, rules, selections ?? [], pool, template.sections, resolveSpell, patches);
-  const before = patches?.snapshot(STRIP_UNITS);
-  stripUndead(creature.stat_block, statBlock);
-  patches?.add(before, { change_category: 'undead', text: "- Remove the base creature's creature-type traits and abilities that need a living body." });
+  if (becameUndead(creature.stat_block, statBlock)) {
+    const before = patches?.snapshot(STRIP_UNITS);
+    stripUndead(creature.stat_block, statBlock);
+    patches?.add(before, { change_category: 'undead', text: "- Remove the base creature's creature-type traits and abilities that need a living body." });
+  }
   if (patches && !patches.complete()) {
     warn('patch document: a step changed a part of the stat block it was not expected to; recording it again in full');
     return applyTemplateNow(creature, template, selections, resolveSpell, fullRecorder);
@@ -1182,6 +1185,9 @@ function unitRecorder(creature) {
   const [working, base] = cloneByUnits(creature);
   const groups = [];
   const seen = new Map(); // unit -> its JSON when a step last saw it
+  // The units the last add read. Nothing runs between one step's add and the next snapshot (or complete), so
+  // their JSON is still seen's: they are neither read again nor checked.
+  let fresh = new Set();
   let drift = false;
   const check = (unit, now) => {
     if ((seen.has(unit) ? seen.get(unit) : base.get(unit)) !== now) drift = true;
@@ -1201,16 +1207,17 @@ function unitRecorder(creature) {
         else if (sections.get(a) !== null) (sections.get(a) ?? sections.set(a, new Set()).get(a)).add(unit.slice(at + 1));
       }
       const snap = new Map();
+      const read = (unit, v) => (fresh.has(unit) ? seen.get(unit) : json(v));
       for (const [a, keys] of sections) {
         const section = sb[a];
-        check(a, isObject(section) ? SECTION_FORM : json(section));
+        check(a, isObject(section) ? SECTION_FORM : read(a, section));
         if (!isObject(section)) {
-          snap.set(a, { value: json(section) });
+          snap.set(a, { value: read(a, section) });
           continue;
         }
         const before = new Map();
         for (const b of keys ?? Object.keys(section)) {
-          before.set(b, json(section[b]));
+          before.set(b, read(`${a}${UNIT}${b}`, section[b]));
           check(`${a}${UNIT}${b}`, before.get(b));
         }
         snap.set(a, { keys: before, whole: keys === null });
@@ -1219,6 +1226,11 @@ function unitRecorder(creature) {
     },
     add(snap, change, selectionId) {
       const sb = statBlockOf(working);
+      fresh = new Set();
+      const saw = (unit, s) => {
+        seen.set(unit, s);
+        fresh.add(unit);
+      };
       const [was, now] = [{}, {}];
       const parse = (s) => (s === undefined ? undefined : JSON.parse(s));
       for (const [a, rec] of snap) {
@@ -1227,12 +1239,12 @@ function unitRecorder(creature) {
           [was[a], now[a]] = [{}, {}];
           for (const b of rec.whole ? new Set([...rec.keys.keys(), ...Object.keys(section)]) : rec.keys.keys()) {
             const after = json(section[b]);
-            seen.set(`${a}${UNIT}${b}`, after);
+            saw(`${a}${UNIT}${b}`, after);
             if (after === rec.keys.get(b)) continue; // the same JSON: no ops
             if (rec.keys.get(b) !== undefined) was[a][b] = parse(rec.keys.get(b));
-            if (after !== undefined) now[a][b] = parse(after);
+            if (after !== undefined) now[a][b] = section[b];
           }
-          seen.set(a, SECTION_FORM);
+          saw(a, SECTION_FORM);
           continue;
         }
         // No object before or after: the section whole. Any object stands in for one that was (a replace or
@@ -1241,11 +1253,11 @@ function unitRecorder(creature) {
         else if (rec.value !== undefined) was[a] = parse(rec.value);
         const after = json(section);
         if (after !== undefined) now[a] = parse(after);
-        seen.set(a, isObject(section) ? SECTION_FORM : after);
-        for (const b of rec.keys?.keys() ?? []) seen.set(`${a}${UNIT}${b}`, undefined);
-        if (isObject(section)) for (const b of Object.keys(section)) seen.set(`${a}${UNIT}${b}`, json(section[b]));
+        saw(a, isObject(section) ? SECTION_FORM : after);
+        for (const b of rec.keys?.keys() ?? []) saw(`${a}${UNIT}${b}`, undefined);
+        if (isObject(section)) for (const b of Object.keys(section)) saw(`${a}${UNIT}${b}`, json(section[b]));
       }
-      return record(groups, goDiff({ stat_block: was }, { stat_block: now }), change, selectionId);
+      return record(groups, goDiff({ stat_block: was }, { stat_block: now }, 0), change, selectionId);
     },
     complete() {
       const units = new Set([...seen.keys(), ...base.keys()]);
@@ -1254,7 +1266,7 @@ function unitRecorder(creature) {
         units.add(a);
         if (isObject(sb[a])) for (const b of Object.keys(sb[a])) units.add(`${a}${UNIT}${b}`);
       }
-      for (const unit of units) check(unit, unitJSON(statBlockOf(working), unit));
+      for (const unit of units) if (!fresh.has(unit)) check(unit, unitJSON(sb, unit));
       return !drift;
     },
   };
@@ -1301,15 +1313,18 @@ function selectionList(rules) {
 // patches are: object keys in byte (code point) order; arrays by index, a shorter one removed at its first gone
 // index over and over before the common items are compared, a longer one appended at /-; a type change is a
 // replace; and an op whose value is null has no value key (Go's omitempty).
-export function goDiff(before, after) {
+// jsonDepth: how deep a value's JSON is compared before walking it (unitRecorder passes 0: its units differ).
+export function goDiff(before, after, jsonDepth = 3) {
   const ops = [];
-  const push = (op, path, value) => ops.push(value === null || value === undefined ? { op, path } : { op, path, value });
+  // A value is copied: after may be the working creature, which later steps change.
+  const push = (op, path, value) => ops.push(value === null || value === undefined ? { op, path } : { op, path, value: copyOf(value) });
+  const copyOf = (v) => (typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
   const kind = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
   // jsondiff skips an equal value. Near the top, where values are big, JSON.stringify (native in goja) finds them
   // equal faster than walking them; below, walking an equal value makes no ops either.
   const walk = (a, b, path, depth = 0) => {
     if (kind(a) !== kind(b)) return push('replace', path, b);
-    if (depth < 3 && typeof a === 'object' && a !== null && JSON.stringify(a) === JSON.stringify(b)) return;
+    if (depth < jsonDepth && typeof a === 'object' && a !== null && JSON.stringify(a) === JSON.stringify(b)) return;
     if (Array.isArray(a)) {
       const common = Math.min(a.length, b.length);
       for (let i = common; i < a.length; i++) push('remove', `${path}/${common}`);
