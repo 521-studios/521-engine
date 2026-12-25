@@ -118,7 +118,7 @@ func buildBundle(root string) string {
 	return bundle.String()
 }
 
-const engineExport = "var Engine = { applyTemplate, templateObject, applyOps, diff };\n"
+const engineExport = "var Engine = { applyTemplate, applyTemplateResult, templateObject, applyOps, diff };\n"
 
 const fsShim = `
 class URL { constructor(p, base) { this.href = base.slice(0, base.lastIndexOf('/') + 1) + p; } }

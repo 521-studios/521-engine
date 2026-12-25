@@ -41,6 +41,11 @@ test('compare: match, a diff, a known diff, and errors', () => {
   assert.equal(compare({ creature: a }, { creature: c }, [{ path: '/y', creature: 'this.json', reason: 'r' }], 'this.json').status, 'known-only', 'a known diff for this creature');
   assert.equal(compare({ creature: a }, { creature: c }, [{ path: '/y/z/deeper', reason: 'r' }]).status, 'differs', 'a known path under the diff is not it');
   assert.equal(compare({ creature: a }, { creature: { ...a, yy: 1 } }, [{ path: '/y', reason: 'r' }]).status, 'differs', '/yy is not under /y');
+  const pd = { applied_patches: [{ change_category: 'c', description: '', operations: [] }], selections: [], applied_selections: [] };
+  assert.equal(compare({ creature: a, patch_doc: pd }, { creature: a, patch_doc: structuredClone(pd) }).status, 'match');
+  const otherPd = { ...structuredClone(pd), applied_selections: ['c0/e0'] };
+  assert.deepEqual(compare({ creature: a, patch_doc: pd }, { creature: a, patch_doc: otherPd }), { status: 'differs', ops: [], patch_ops: [{ op: 'add', path: '/applied_selections/0', value: 'c0/e0' }], known: 0 }, 'the patch document is compared too');
+  assert.equal(compare({ creature: a, patch_doc: pd }, { creature: a }).status, 'differs', 'an engine with no patch document');
   assert.equal(compare({ error: 'x' }, { error: 'y' }).status, 'both-error');
   assert.equal(compare({ error: 'x' }, { creature: a }).status, 'go-error');
   assert.equal(compare({ creature: a }, { error: 'y' }).status, 'engine-error');

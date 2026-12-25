@@ -28,8 +28,9 @@ type pair struct {
 
 type result struct {
 	ID       string         `json:"id"`
-	Creature map[string]any `json:"creature,omitempty"`
-	Error    string         `json:"error,omitempty"`
+	Creature map[string]any          `json:"creature,omitempty"`
+	PatchDoc *template.PatchDocument `json:"patch_doc,omitempty"`
+	Error    string                  `json:"error,omitempty"`
 }
 
 // spells maps game-id to file, read once on the first spell swap.
@@ -76,6 +77,7 @@ func apply(p pair) (res result) {
 		return result{ID: p.ID, Error: err.Error()}
 	}
 	res.Creature = out.Creature
+	res.PatchDoc = &out.PatchDoc
 	return res
 }
 

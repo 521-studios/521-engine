@@ -7,7 +7,7 @@ import { MODULES } from '../pf2e/modules.js';
 import { convertCreature } from '../pf2e/convert.js';
 import { condition } from '../pf2e/conditions.js';
 import { applyStep } from '../pf2e/apply.js';
-import { applyTemplate, templateObject } from '../pf2e/templates.js';
+import { applyTemplate, applyTemplateResult, goDiff, templateObject } from '../pf2e/templates.js';
 
 // Creatures and templates as pfsrd2-data publishes them, from the parity fixtures.
 const data = (path) => JSON.parse(readFileSync(new URL(`fixtures/template-parity/data/${path}`, import.meta.url), 'utf8'));
@@ -453,6 +453,49 @@ test('selections: options by index, a default, max, a bundle, a bare named optio
     assert.throws(() => applyTemplate(doc(), swap, [{ id: 'c0/e0', spell_swaps: [sw] }], { resolveSpell }), re);
   }
   assert.throws(() => applyTemplate(doc(), swap, [{ id: 'c0/e0', spell_swaps: [{ from: 'fear', replacement_game_id: 'g-dread' }] }]), /no spell resolver/);
+});
+
+test('055m: a caller mistake is code bad_selection (a 400); a resolver that fails goes on as it is (a 500)', () => {
+  const doc = () => ({ stat_block: { defense: { automatic_abilities: [] }, offense: { offensive_actions: [{ spells: { spell_list: [{ level: 1, spells: [{ name: 'fear' }] }] } }] } } });
+  const tpl = (selection, target) => ({ name: 'S', monster_template: { changes: [{ change_category: 'c', effects: [{ operation: 'select', target, selection }] }] } });
+  const code = (fn) => { try { fn(); } catch (e) { return [e.code, e.message]; } return 'no error'; };
+  const swap = tpl({ action: 'replace', constraint: 'mental', options: [] }, '$.offense.offensive_actions[*].spells.spell_list[*].spells');
+  const answer = [{ id: 'c0/e0', spell_swaps: [{ from: 'fear', replacement_game_id: 'g' }] }];
+  assert.equal(code(() => applyTemplate(doc(), swap, answer, { resolveSpell: () => undefined }))[0], 'bad_selection', 'no such spell');
+  const down = new Error('S3 timed out');
+  let thrown;
+  try { applyTemplate(doc(), swap, answer, { resolveSpell: () => { throw down; } }); } catch (e) { thrown = e; }
+  assert.equal(thrown, down, 'the resolver\'s own error, unchanged');
+  assert.equal(code(() => applyTemplate(doc(), tpl({ options: [{ text: 'no name, no operation' }] }, '$.defense.automatic_abilities'), [{ id: 'c0/e0', option_indices: [0] }]))[0], 'bad_selection', 'an option that is no effect');
+  assert.equal(code(() => applyTemplate(doc(), tpl({ options: [] }, '$.x'), [{ id: 'c9/e0' }]))[0], 'bad_selection');
+  assert.equal(code(() => applyTemplate({}, ELITE))[0], undefined, 'not the caller\'s selections');
+});
+
+test('055m: applyTemplateResult gives Go\'s patch document: a group per change, per answered selection, and the selections', () => {
+  const doc = () => ({ stat_block: { creature_type: { level: 1 }, defense: { automatic_abilities: [] } } });
+  const tpl = { name: 'S', monster_template: { changes: [
+    { change_category: 'level', text: '- Up one.', effects: [{ operation: 'adjustment', target: '$.creature_type.level', value: 1 }] },
+    { change_category: 'pick', text: '- Pick one.', effects: [{ operation: 'select', target: '$.defense.automatic_abilities', conditional: 'if it has none', selection: { options: [{ name: 'Grab' }, { name: 'Push' }] } }] },
+  ] } };
+  const { creature, patch_doc: pd } = applyTemplateResult(doc(), tpl, [{ id: 'c1/e0', option_indices: [1] }]);
+  assert.equal(creature.stat_block.creature_type.level, 2);
+  assert.deepEqual(pd.applied_patches, [
+    { change_category: 'level', description: '- Up one.', operations: [{ op: 'replace', path: '/stat_block/creature_type/level', value: 2 }] },
+    { change_category: 'pick', description: '- Pick one.', selection_id: 'c1/e0', operations: [{ op: 'add', path: '/stat_block/defense/automatic_abilities/-', value: { name: 'Push' } }] },
+  ]);
+  assert.deepEqual(pd.selections, [{ id: 'c1/e0', change_category: 'pick', target: '$.defense.automatic_abilities', conditional: 'if it has none', selection: tpl.monster_template.changes[1].effects[0].selection }]);
+  assert.deepEqual(pd.applied_selections, ['c1/e0']);
+  assert.deepEqual(applyTemplateResult(doc(), { name: 'N', monster_template: { changes: [] } }).patch_doc, { applied_patches: null, selections: [], applied_selections: [] }, 'Go\'s nil and empty lists');
+  assert.deepEqual(applyTemplateResult(doc(), tpl).creature, applyTemplate(doc(), tpl), 'the same creature as applyTemplate');
+});
+
+test('055m: goDiff makes jsondiff v0.7.0\'s ops: sorted keys, a shrunk list removed at its first gone index, appends at /-, no null value', () => {
+  assert.deepEqual(goDiff({ b: 1, a: 1, c: 1 }, { c: 2, b: 1, d: null }), [{ op: 'remove', path: '/a' }, { op: 'replace', path: '/c', value: 2 }, { op: 'add', path: '/d' }]);
+  assert.deepEqual(goDiff({ l: [1, 2, 3, 4] }, { l: [9, 2] }), [{ op: 'remove', path: '/l/2' }, { op: 'remove', path: '/l/2' }, { op: 'replace', path: '/l/0', value: 9 }]);
+  assert.deepEqual(goDiff({ l: [1] }, { l: [1, 2, 3] }), [{ op: 'add', path: '/l/-', value: 2 }, { op: 'add', path: '/l/-', value: 3 }]);
+  assert.deepEqual(goDiff({ x: { a: 1 }, 'a/b~': 1 }, { x: [1], 'a/b~': 2 }), [{ op: 'replace', path: '/a~1b~0', value: 2 }, { op: 'replace', path: '/x', value: [1] }]);
+  assert.deepEqual(goDiff({ x: 1, y: 1, z: 1 }, { x: false, y: 0, z: '' }), [{ op: 'replace', path: '/x', value: false }, { op: 'replace', path: '/y', value: 0 }, { op: 'replace', path: '/z', value: '' }], 'only null loses its value');
+  assert.deepEqual(goDiff({ '\uffff': 1, '\u{1F600}': 1 }, {}).map((o) => o.path), ['/\uffff', '/\u{1F600}'], 'code point order, not UTF-16');
 });
 
 test('brnt: [N] picks one element, and warn hears what Go leaves silent', () => {
