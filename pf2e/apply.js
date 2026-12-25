@@ -569,8 +569,8 @@ function levelStep(doc, { by, mode }) {
   return { doc: out, status: 'applied' };
 }
 
-// A Strike's damage moved between levels where the Strike damage table prints different dice counts, as a book would
-// print it (bd rkdr): the table's dice count at the new level and the flat part that keeps the average. A natural
+// A Strike's damage moved between levels where the Strike damage table prints different dice counts (or where
+// moveNumbers finds only adding would print a flat part out of the table's range), as a book would print it (bd rkdr): the table's dice count at the new level and the flat part that keeps the average. A natural
 // attack's die then steps up while the flat part is over the table's, so Xulgath Warrior's claw (1d4+4) moved from level 1 to 10
 // reads 2d12+14, not 1d4+24; a manufactured weapon keeps its die, as striking runes add dice but never change them.
 // A flat part below 0 takes a smaller die (natural attacks), then fewer dice, then is 0. Half a point left over rounds the way
