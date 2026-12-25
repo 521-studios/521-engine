@@ -557,3 +557,22 @@ test('brnt: [N] picks one element, and warn hears what Go leaves silent', () => 
     'template ability Spare is not added by any add_items'], 'options count as adding, single or bundled; unchosen ones are still checked');
   assert.doesNotThrow(() => applyTemplate(doc(), tpl), 'no warn option: silent');
 });
+
+test('a raised save DC is rewritten after "DC " in the outcome fields, and two saves 2 apart are each raised once (60qw)', () => {
+  const doc = goblin();
+  doc.stat_block.offense.offensive_actions.push({
+    offensive_action_type: 'ability',
+    ability: {
+      name: 'Howl',
+      text: 'Creatures must attempt a DC 27 Will save (DC 29 at night).',
+      effect: 'The target must attempt a DC 27 Will save.',
+      failure: 'Drained 1; a second DC 29 save ends it after 27 rounds.',
+      saving_throw: [{ dc: 27, save_type: 'Will', text: 'DC 27 Will save' }, { dc: 29, text: 'DC 29' }],
+    },
+  });
+  const howl = applyTemplate(doc, ELITE).stat_block.offense.offensive_actions.at(-1).ability;
+  assert.deepEqual(howl.saving_throw.map((s) => [s.dc, s.text]), [[29, 'DC 29 Will save'], [31, 'DC 31']]);
+  assert.equal(howl.text, 'Creatures must attempt a DC 29 Will save (DC 31 at night).');
+  assert.equal(howl.effect, 'The target must attempt a DC 29 Will save.');
+  assert.equal(howl.failure, 'Drained 1; a second DC 31 save ends it after 27 rounds.'); // a bare 27 is not a DC
+});

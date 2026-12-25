@@ -260,12 +260,44 @@ function ancestorsOf(statBlock, path, parent) {
   return found;
 }
 
+// The outcome fields, where only a number written right after "DC " is rewritten.
+const DC_TEXT_KEYS = ['effect', 'success', 'failure', 'critical_success', 'critical_failure'];
+// The rewrites waiting for the end of the effect group being applied: map -> key -> old -> new. Done together, so a
+// number one rewrite writes is never rewritten again by the next (two saves 2 apart under +2).
+let pendingText = null;
 function updateSiblingText(statBlock, target, rv, oldVal, newVal) {
   if (oldVal === newVal) return;
-  const pattern = new RegExp(`(^|[^\\d])${escapeRegExp(formatNum(oldVal))}($|[^\\d])`, 'g');
+  const flushHere = pendingText === null;
+  if (flushHere) pendingText = new Map();
   for (const m of ancestorsOf(statBlock, target, rv.parent)) {
-    for (const key of DISPLAY_TEXT_KEYS) {
-      if (typeof m[key] === 'string') m[key] = m[key].replace(pattern, `$1${formatNum(newVal)}$2`);
+    if (!pendingText.has(m)) pendingText.set(m, new Map());
+    const byKey = pendingText.get(m);
+    for (const key of [...DISPLAY_TEXT_KEYS, ...DC_TEXT_KEYS]) {
+      if (typeof m[key] !== 'string') continue;
+      if (!byKey.has(key)) byKey.set(key, new Map());
+      const olds = byKey.get(key);
+      if (!olds.has(formatNum(oldVal))) olds.set(formatNum(oldVal), formatNum(newVal));
+    }
+  }
+  if (flushHere) flushText();
+}
+function withTextBatch(fn) {
+  pendingText = new Map();
+  try {
+    fn();
+  } finally {
+    flushText();
+  }
+}
+function flushText() {
+  const batch = pendingText;
+  pendingText = null;
+  for (const [m, byKey] of batch) {
+    for (const [key, olds] of byKey) {
+      if (typeof m[key] !== 'string') continue;
+      const lead = DC_TEXT_KEYS.includes(key) ? '(DC )' : '(^|[^\\d])';
+      const pattern = new RegExp(`${lead}(${[...olds.keys()].map(escapeRegExp).join('|')})($|[^\\d])`, 'g');
+      m[key] = m[key].replace(pattern, (_, a, n, b) => `${a}${olds.get(n)}${b}`);
     }
   }
 }
@@ -643,7 +675,7 @@ function applySingleEffect(statBlock, effect) {
   let resolved = resolvePath(statBlock, eff.target);
   if (resolved.length === 0 && (eff.operation === 'add_item' || eff.operation === 'set_tradition_skill')) resolved = resolveOrCreate(statBlock, eff.target);
   if (resolved.length === 0 && !CREATES.has(eff.operation)) warn(`${eff.operation}: ${eff.target} resolves to nothing on this creature`);
-  for (const rv of resolved) applyOperation(statBlock, rv, eff);
+  withTextBatch(() => { for (const rv of resolved) applyOperation(statBlock, rv, eff); });
 }
 
 // A wildcard target: each element takes every effect whose conditional holds there (adding), or the first.
@@ -656,14 +688,16 @@ function applyWildcardEffects(statBlock, effects) {
   }
   if (resolved.length === 0 && !CREATES.has(operation)) warn(`${operation}: ${target} resolves to nothing on this creature`);
   const accumulating = ACCUMULATING.has(operation);
-  for (const rv of resolved) {
-    for (const eff of effects) {
-      if (!evaluateConditional(statBlock, eff.conditional, rv.index)) continue;
-      const computed = withComputedValue(statBlock, eff);
-      if (computed !== undefined) applyOperation(statBlock, rv, computed);
-      if (!accumulating) break;
+  withTextBatch(() => {
+    for (const rv of resolved) {
+      for (const eff of effects) {
+        if (!evaluateConditional(statBlock, eff.conditional, rv.index)) continue;
+        const computed = withComputedValue(statBlock, eff);
+        if (computed !== undefined) applyOperation(statBlock, rv, computed);
+        if (!accumulating) break;
+      }
     }
-  }
+  });
   // A list made for the effects but left empty goes again.
   for (const rv of resolved) {
     const v = get(rv);
@@ -1140,7 +1174,7 @@ function unitsOf(effects) {
     const [a, b] = segmentsOf(target);
     if (b === undefined || b.startsWith('[') || b === '*') units.add(a);
     else units.add(`${a}${UNIT}${b}`);
-    for (const k of DISPLAY_TEXT_KEYS) units.add(`${a}${UNIT}${k}`);
+    for (const k of [...DISPLAY_TEXT_KEYS, ...DC_TEXT_KEYS]) units.add(`${a}${UNIT}${k}`);
     if (eff.operation === 'size_increment') units.add('creature_type\0traits');
   }
   return units;
