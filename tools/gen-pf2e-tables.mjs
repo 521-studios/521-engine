@@ -44,6 +44,8 @@ const T = {
     formulas: table('STRIKE DAMAGE', (s) => s.replace(/\s*\(\d+\)\s*$/, '').replace(/[–−]/g, '-').trim()) },
   spell_dc: { columns: ['extreme', 'high', 'moderate'], rows: cols(spell, [0, 2, 4]), reference: 'high' },
   spell_attack: { columns: ['extreme', 'high', 'moderate'], rows: cols(spell, [1, 3, 5]) },
+  // One table for both (a9t6).
+  resistance: { columns: ['maximum', 'minimum'], rows: table('RESISTANCES AND WEAKNESSES') },
 };
 // Book wins over AoN: attribute Extreme at 22 and 23 is +12 (GM Core p. 115).
 if (T.attribute.rows[23][0] !== 12 || T.attribute.rows[24][0] !== 12) throw new Error('attribute extreme 22/23');

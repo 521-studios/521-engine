@@ -36,8 +36,6 @@ test('moveItem: the same level changes nothing; past the tables, nothing moves a
   assert.deepEqual(far.item, breath());
   assert.deepEqual(far.moved, []);
   assert.deepEqual(far.left.map((l) => l.text), ['18', 'DC 18', '4d6 poison', 'DC 18']);
-  const resist = moveItem('/stat_block/defense/resistances', { name: 'fire', value: 5 }, 1, 10);
-  assert.deepEqual(resist.moved, [], 'resistances are not in the tables; the Lab says so');
 });
 
 test('add with replaces: a borrowed item takes the old one out in one step, found across the ability lists', () => {
@@ -115,4 +113,26 @@ test('rmj3: a level move moves the Recall Knowledge DC by the level-DC differenc
   const top = { creature_type: { knowledge: [{ dc: 48 }] } };
   moveKnowledgeDcs(top, 24, 25);
   assert.equal(top.creature_type.knowledge[0].dc, 50, 'the table runs to level 25');
+});
+
+// a9t6: GM Core's Resistances and Weaknesses table (p. 119), columns maximum and minimum.
+const HP0 = '/stat_block/defense/hitpoints/0';
+test('moveItem: a resistance or weakness moves by its nearest column of the Resistances and Weaknesses table', () => {
+  const fire = moveItem(`${HP0}/resistances`, { name: 'fire', value: 5 }, -1, 10);
+  assert.deepEqual(fire.item, { name: 'fire', value: 17 }, 'off the table at -1: nearest is maximum (1), which goes to 13');
+  assert.deepEqual(fire.moved, [{ path: '/value', from: 5, to: 17 }]);
+  assert.equal(moveItem(`${HP0}/resistances`, { name: 'cold', value: 10 }, 10, 15).item.value, 15, 'midway between 13 and 7 at 10: a tie goes to maximum, 13 to 18');
+  assert.equal(moveItem(`${HP0}/weaknesses`, { name: 'silver', value: 4 }, 5, 10).item.value, 7, 'minimum: 4 to 7');
+  assert.equal(moveItem(`${HP0}/weaknesses`, { name: 'silver', value: 7 }, 10, 5).item.value, 4, 'and back');
+  const none = moveItem(`${HP0}/resistances`, { name: 'all 5 double resistance vs. non-magical)' }, 3, 9);
+  assert.deepEqual([none.item, none.moved], [{ name: 'all 5 double resistance vs. non-magical)' }, []], 'no number, nothing moves');
+});
+
+test('level step (move) moves the resistances and weaknesses of every HP entry too', () => {
+  const doc = { stat_block: { creature_type: { level: 1 }, defense: { hitpoints: [
+    { hp: 20, resistances: [{ name: 'fire', value: 3 }], weaknesses: [{ name: 'cold', value: 2 }] },
+    { hp: 10, name: 'head', resistances: [{ name: 'acid', value: 2 }] },
+  ] } } };
+  const hp = applyStep(doc, { kind: 'level', id: 'l', on: true, v: 1, params: { by: 9, mode: 'move' } }).doc.stat_block.defense.hitpoints;
+  assert.deepEqual([hp[0].resistances[0].value, hp[0].weaknesses[0].value, hp[1].resistances[0].value], [13, 7, 7]);
 });

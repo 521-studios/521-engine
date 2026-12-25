@@ -530,6 +530,9 @@ function levelNumbers(sb) {
   add('/stat_block/defense/ac/value', 'ac', d.ac?.value);
   for (const k of ['fort', 'ref', 'will']) add(`/stat_block/defense/saves/${k}/value`, 'save', d.saves?.[k]?.value);
   add('/stat_block/defense/hitpoints/0/hp', 'hp', d.hitpoints?.[0]?.hp);
+  listOr(d.hitpoints).forEach((h, i) => {
+    for (const k of ['resistances', 'weaknesses']) listOr(h?.[k]).forEach((r, j) => add(`/stat_block/defense/hitpoints/${i}/${k}/${j}/value`, 'resistance', r?.value));
+  });
   add('/stat_block/senses/perception/value', 'perception', sb.senses?.perception?.value);
   listOr(sb.statistics?.skills).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
   const abilityDcs = (ability, at) => (Array.isArray(ability?.saving_throw) ? ability.saving_throw : [])
@@ -647,10 +650,11 @@ export function moveItem(section, item, fromLevel, toLevel) {
   const out = { item: untagItems(item), moved: [], left: [] };
   if (fromLevel === toLevel) return out;
   const keys = String(section).split('/').slice(1);
-  if (keys[0] !== 'stat_block' || keys.some((k) => k.startsWith('@') || /^\d+$/.test(k))) return out;
+  if (keys[0] !== 'stat_block' || keys.some((k) => k.startsWith('@'))) return out;
   const doc = {};
   let v = doc;
-  for (const k of keys.slice(0, -1)) v = (v[k] = {});
+  // A numeric key is a list's place, as in /stat_block/defense/hitpoints/0/resistances.
+  keys.slice(0, -1).forEach((k, i) => { v = (v[k] = /^\d+$/.test(keys[i + 1]) ? [] : {}); });
   v[keys.at(-1)] = [out.item];
   const at = `${section}/0`;
   const inRange = [fromLevel, toLevel].every((l) => Number.isSafeInteger(l) && l >= -1 && l <= 24);
