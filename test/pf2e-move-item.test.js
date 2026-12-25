@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyStep, moveItem, tagItems } from '../pf2e/apply.js';
+import { moveKnowledgeDcs } from '../pf2e/level.js';
 
 const claw = () => ({ name: 'Claw', offensive_action_type: 'attack', attack: { attack_type: 'melee', name: 'claw', bonus: { bonuses: [9, 5, 1] },
   damage: [{ formula: '1d8+4', damage_type: 'slashing' }, { formula: '1d6', damage_type: 'poison', persistent: true }] } });
@@ -87,6 +88,7 @@ test('rkdr: a big move takes the dice a book prints at the new level, the averag
   assert.equal(at('2d12+2', 'claw', 10, 6), '2d8+1', 'a flat part below 0 takes a smaller die');
   assert.equal(at('3d12+5', 'greatsword', 20, 10), '1d12+6', 'then fewer dice');
   assert.equal(at('1d12+1', 'claw', 3, 1), '1d6', 'the same dice count, but adding alone would print 1d12-2');
+  assert.equal(at('1d4+1', 'claw', 10, 1), '1d4', 'a die never steps below d4');
   assert.equal(at('1d3+4', 'claw', 1, 10), '2d3+22', 'a die off the d4-d12 ladder keeps its size');
   // v7f8: Storm Hag's claw 1d6+7 (10.5) rates low at 5; low at 10 is 2d6+10. The table prints 2 dice at both levels.
   assert.equal(at('1d6+7', 'claw', 5, 10), '2d6+10', 'fewer dice than the table and a flat part over its: reshaped, not 1d6+13');
@@ -101,4 +103,16 @@ test('rkdr: the level step reshapes a Strike the same way', () => {
     attack: { attack_type: 'melee', weapon: 'claw', bonus: { bonuses: [9] }, damage: [{ formula: '1d4+4', damage_type: 'slashing' }] } }] } } };
   const out = applyStep(doc, { kind: 'level', id: '01LV', on: true, v: 1, params: { by: 9, mode: 'move' } }).doc;
   assert.equal(out.stat_block.offense.offensive_actions[0].attack.damage[0].formula, '2d12+14');
+});
+
+test('rmj3: a level move moves the Recall Knowledge DC by the level-DC difference, keeping a rarity adjustment', () => {
+  // An uncommon creature at level 2: DC 16 + 2. At 3 the level DC is 18, so it reads 20; keep leaves it.
+  const doc = { stat_block: { creature_type: { level: 2, knowledge: [{ dc: 18, skills: [] }, { dc: 'see text' }] } } };
+  const step = (mode) => applyStep(doc, { kind: 'level', id: 'l', on: true, v: 1, params: { by: 1, mode } }).doc.stat_block.creature_type.knowledge;
+  assert.deepEqual(step('move').map((k) => k.dc), [20, 'see text']);
+  assert.deepEqual(step('keep').map((k) => k.dc), [18, 'see text']);
+  assert.equal(doc.stat_block.creature_type.knowledge[0].dc, 18, 'the input is left alone');
+  const top = { creature_type: { knowledge: [{ dc: 48 }] } };
+  moveKnowledgeDcs(top, 24, 25);
+  assert.equal(top.creature_type.knowledge[0].dc, 50, 'the table runs to level 25');
 });

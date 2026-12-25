@@ -58,6 +58,10 @@ export const ROAD_MAPS = {
 // Proficiency ranks, in order.
 export const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
 
+// DCs by level, -1 to 25: LEVEL_DCS[level + 1]. GM Core p. 53's table starts at 0; the books print 13 for -1.
+// A creature's Recall Knowledge DC is its level's, adjusted for rarity.
+export const LEVEL_DCS = [13, 14, 15, 16, 18, 19, 20, 22, 23, 24, 26, 27, 28, 30, 31, 32, 34, 35, 36, 38, 39, 40, 42, 44, 46, 48, 50];
+
 // Monster Core p. 7: the usual rank for a listed skill or Perception, from the level it is reached
 // ("around 5th level"). An unlisted skill is untrained.
 export const DEFAULT_RANKS = {

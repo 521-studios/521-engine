@@ -37,6 +37,9 @@ test('Elite on the Goblin Warrior: +2 to the checks and DCs, +10 HP at level -1,
   assert.equal(doc.stat_block.defense.ac.value, 16, 'the input is left alone');
   const weak = applyTemplate(doc, WEAK).stat_block;
   assert.deepEqual([weak.defense.ac.value, weak.creature_type.level, weak.defense.hitpoints[0].hp], [14, -2, 6], 'Weak below level 1: no HP change');
+  // rmj3: the Recall Knowledge DC moves with the level (DC 13 at -1, 15 at 1); -2 is off the level-DC table, so it stays.
+  assert.equal(sb.creature_type.knowledge[0].dc, 15);
+  assert.equal(weak.creature_type.knowledge[0].dc, 13);
 });
 
 test('explain names the template on each number it changes; a computed number gets only its own share', () => {
@@ -155,7 +158,7 @@ test('bad values throw', () => {
 
 test('templateObject lists where the template changed what explain() can\'t show', () => {
   const elite = templateObject(goblin(), ELITE);
-  assert.deepEqual(elite.elsewhere, ['/stat_block/offense/offensive_actions/0/attack/damage/1', '/stat_block/offense/offensive_actions/1/attack/damage/1']);
+  assert.deepEqual(elite.elsewhere, ['/stat_block/creature_type/knowledge/0/dc', '/stat_block/offense/offensive_actions/0/attack/damage/1', '/stat_block/offense/offensive_actions/1/attack/damage/1']);
 });
 
 test('explain with a template, a typed bonus and a condition on one number: resolved is the base plus what is kept', () => {

@@ -1,7 +1,7 @@
 // calculated_level: the level a stat block plays at, read off the GM Core tables.
 // Run it on a published creature or on dag.applyTo() output. Nothing in the DAG reads it.
 import { TABLES, LEVEL_WEIGHTS } from './tables.js';
-import { DEFAULT_RANKS, RANKS } from './rules.js';
+import { DEFAULT_RANKS, LEVEL_DCS, RANKS } from './rules.js';
 
 // Average of a damage formula such as "2d8+9" or "1d6+1d4-1".
 export function averageDamage(formula) {
@@ -83,3 +83,12 @@ export function defaultRank(kind, level) {
 
 // What a rank adds to a skill or Perception at a level: level + 2 per step above untrained, or nothing untrained.
 export const proficiency = (rank, level) => (rank === 'untrained' ? 0 : level + 2 * RANKS.indexOf(rank));
+
+// Moves each Recall Knowledge DC in a stat block from one level to another by the level-DC difference, so a
+// rarity adjustment stays (bd rmj3). Outside -1 to 25, or a DC that isn't a number, nothing moves.
+export function moveKnowledgeDcs(statBlock, from, to) {
+  const [a, b] = [from, to].map((l) => LEVEL_DCS[l + 1]);
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a === b) return;
+  const knowledge = statBlock?.creature_type?.knowledge;
+  for (const k of Array.isArray(knowledge) ? knowledge : []) if (Number.isFinite(k?.dc)) k.dc += b - a;
+}
