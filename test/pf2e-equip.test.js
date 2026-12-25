@@ -868,3 +868,35 @@ test('clothing counts only when no armor is worn, whatever its runes (19rs)', ()
   const bp = apply(doc, step('unequip', { target: gearId(doc, 'breastplate'), item: BREASTPLATE, worn: { [labId(doc, "+2 explorer's clothing")]: CLOTHES } }));
   assert.equal(bp.stat_block.defense.ac.value, 30, 'with no armor left, the clothing\'s +2 counts');
 });
+
+// Trimmed from pfsrd2-data: a gear entry that names more than its weapon links each weapon (xymg).
+test('unequip takes off the Strike of every weapon its gear entry links to, whatever the item (xymg)', () => {
+  const entry = (name, ...links) => ({ links: links.map(([obj, n]) => ({ 'game-obj': obj, name: n, type: 'link' })), name, subtype: 'item', type: 'stat_block_section' });
+  const doc = (gear, weapons) => tagItems({
+    name: 'X', stat_block: { statistics: { str: 2, dex: 2 }, defense: { ac: { value: 20 } }, gear: [gear, link('dagger', 3, 'Weapons')],
+      offense: { offensive_actions: [...weapons, 'dagger'].map((w) => strike('melee', w, [9, 4, -1], '1d6+2', 'piercing')) } },
+  }, 'base');
+  const left = (gear, weapons, item) => {
+    const d = doc(gear, weapons);
+    return strikes(apply(d, step('unequip', { target: `/stat_block/gear/@${d.stat_block.gear[0].lab_id}`, item }))).map((s) => s[0]);
+  };
+  const MUSKET = weapon('Double-Barreled Musket', 200, 'ranged', '1d6', 'piercing');
+  const STAFF = weapon('Staff', 9, 'melee', '1d4', 'bludgeoning');
+  const BOW = weapon('Composite Shortbow', 77, 'ranged', '1d6', 'piercing');
+  assert.deepEqual(left(entry('+1 striking double-barreled musket with bayonet', ['Equipment', 'striking'], ['Weapons', 'double-barreled musket'], ['Weapons', 'bayonet']),
+    ['bayonet', 'double-barreled musket'], MUSKET), ['dagger'], 'Clockwork Rifler: musket and bayonet');
+  assert.deepEqual(left(entry('steel shield with shield boss', ['Shields', 'steel shield'], ['Weapons', 'shield boss']), ['shield boss'], STEEL), ['dagger'],
+    'Doorwarden: the shield takes its boss with it');
+  assert.deepEqual(left(entry('+1 staff with an owlbear claw talisman affixed', ['Weapons', 'staff'], ['Equipment', 'owlbear claw']), ['staff'], STAFF), ['dagger'],
+    'Elga Verniex');
+  assert.deepEqual(left(entry('+1 strikingcomposite shortbow', ['Equipment', '+1 striking'], ['Weapons', 'composite shortbow']), ['composite shortbow'], BOW), ['dagger'],
+    'Ziondriel, as misprinted');
+  assert.deepEqual(left(entry('wooden shield with shield boss', ['Shields', 'wooden shield'], ['Weapons', 'shield boss']), ['shield boss', 'spear'], STEEL), ['spear', 'dagger'],
+    'other Strikes stay');
+  // Jahsi: two daggers, each linking 'dagger'. Taking one off leaves the other's Strike.
+  const jahsi = tagItems({ name: 'Jahsi', stat_block: { statistics: { str: 0, dex: 4 }, defense: { ac: { value: 20 } },
+    gear: [entry('+1 striking silver dagger', ['Weapons', 'dagger']), entry('+1 disrupting cold iron dagger', ['Weapons', 'dagger'])],
+    offense: { offensive_actions: ['silver dagger', 'disrupting cold iron dagger'].map((w) => strike('melee', w, [9, 4, -1], '1d4+2', 'piercing')) } } }, 'base');
+  const one = apply(jahsi, step('unequip', { target: `/stat_block/gear/@${jahsi.stat_block.gear[0].lab_id}`, item: DAGGER }));
+  assert.deepEqual(strikes(one).map((s) => s[0]), ['disrupting cold iron dagger'], 'the other dagger stays');
+});
