@@ -14,6 +14,7 @@
 
 import { DAG, Registry, diff } from '../src/index.js';
 import { convertCreature } from './convert.js';
+import { moveKnowledgeDcs } from './level.js';
 import { MODULES } from './modules.js';
 import { PF2E_STACKING } from './rules.js';
 import { TABLES } from './tables.js';
@@ -1062,6 +1063,8 @@ function applyTemplateNow(creature, template, selections, resolveSpell) {
   applySelections(statBlock, rules, selections ?? [], pool, template.sections, resolveSpell);
   stripUndead(creature.stat_block, statBlock);
   normalizeSenseShapes(working);
+  // A template that changes the level (Elite, Weak) moves the Recall Knowledge DC with it (bd rmj3).
+  moveKnowledgeDcs(statBlock, creature.stat_block.creature_type?.level, statBlock.creature_type?.level);
   return working;
 }
 

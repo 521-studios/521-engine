@@ -7,7 +7,7 @@ import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
 import { WEAPONS } from './weapons.js';
-import { averageDamage, defaultRank, proficiency, rate } from './level.js';
+import { averageDamage, defaultRank, moveKnowledgeDcs, proficiency, rate } from './level.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -566,6 +566,7 @@ function levelStep(doc, { by, mode }) {
   if (mode === 'keep') return { doc: out, status: 'applied' };
   for (const l of [from, to]) if (l < -1 || l > 24) return fail(`the GM Core tables run from level -1 to 24, so level ${l} can't move its numbers; keep them instead`);
   moveNumbers(out, from, to);
+  moveKnowledgeDcs(out.stat_block, from, to);
   return { doc: out, status: 'applied' };
 }
 
