@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyStep, moveItem, tagItems } from '../pf2e/apply.js';
+import { moveKnowledgeDcs } from '../pf2e/level.js';
 
 const claw = () => ({ name: 'Claw', offensive_action_type: 'attack', attack: { attack_type: 'melee', name: 'claw', bonus: { bonuses: [9, 5, 1] },
   damage: [{ formula: '1d8+4', damage_type: 'slashing' }, { formula: '1d6', damage_type: 'poison', persistent: true }] } });
@@ -111,4 +112,7 @@ test('rmj3: a level move moves the Recall Knowledge DC by the level-DC differenc
   assert.deepEqual(step('move').map((k) => k.dc), [20, 'see text']);
   assert.deepEqual(step('keep').map((k) => k.dc), [18, 'see text']);
   assert.equal(doc.stat_block.creature_type.knowledge[0].dc, 18, 'the input is left alone');
+  const top = { creature_type: { knowledge: [{ dc: 48 }] } };
+  moveKnowledgeDcs(top, 24, 25);
+  assert.equal(top.creature_type.knowledge[0].dc, 50, 'the table runs to level 25');
 });
