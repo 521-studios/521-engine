@@ -462,11 +462,13 @@ function gearStep(doc, step, source) {
   if (at.status) return at;
   const [entry] = at.parent.splice(at.key, 1);
   // Its Strikes go: each weapon it links to (a musket with a bayonet, a shield with a shield boss, a staff with a
-  // talisman affixed), and a weapon's own name (xymg).
+  // talisman affixed), and a weapon's own name (xymg). A link names only the base weapon ('dagger'), so a Strike
+  // another gear entry still holds by name ('+1 disrupting cold iron dagger') stays.
   const linked = (entry.links ?? []).filter((l) => l?.['game-obj'] === 'Weapons' && typeof l.name === 'string').map((l) => lower(l.name));
   const offense = out.stat_block.offense;
   if (linked.length && Array.isArray(offense?.offensive_actions)) {
-    offense.offensive_actions = offense.offensive_actions.filter(({ attack: a }) => !a || !linked.some((w) => wields(a.weapon, w)));
+    const held = (w) => (out.stat_block.gear ?? []).some((g) => isObject(g) && typeof g.name === 'string' && weaponGear(g) && wields(w, gearRunes(g.name).base));
+    offense.offensive_actions = offense.offensive_actions.filter(({ attack: a }) => !a || !linked.some((w) => wields(a.weapon, w)) || held(a.weapon));
   }
   const runes = gearRunes(entry.name);
   if (kind === 'armor') {

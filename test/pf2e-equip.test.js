@@ -893,4 +893,10 @@ test('unequip takes off the Strike of every weapon its gear entry links to, what
     'Ziondriel, as misprinted');
   assert.deepEqual(left(entry('wooden shield with shield boss', ['Shields', 'wooden shield'], ['Weapons', 'shield boss']), ['shield boss', 'spear'], STEEL), ['spear', 'dagger'],
     'other Strikes stay');
+  // Jahsi: two daggers, each linking 'dagger'. Taking one off leaves the other's Strike.
+  const jahsi = tagItems({ name: 'Jahsi', stat_block: { statistics: { str: 0, dex: 4 }, defense: { ac: { value: 20 } },
+    gear: [entry('+1 striking silver dagger', ['Weapons', 'dagger']), entry('+1 disrupting cold iron dagger', ['Weapons', 'dagger'])],
+    offense: { offensive_actions: ['silver dagger', 'disrupting cold iron dagger'].map((w) => strike('melee', w, [9, 4, -1], '1d4+2', 'piercing')) } } }, 'base');
+  const one = apply(jahsi, step('unequip', { target: `/stat_block/gear/@${jahsi.stat_block.gear[0].lab_id}`, item: DAGGER }));
+  assert.deepEqual(strikes(one).map((s) => s[0]), ['disrupting cold iron dagger'], 'the other dagger stays');
 });
