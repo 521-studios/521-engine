@@ -914,6 +914,14 @@ function traitSlot(traits, item) {
   return at < 0 ? traits.length : at;
 }
 
+// Languages in book order, alphabetical: 2,489 of the 2,490 published creatures and NPCs with two or more print them
+// so, Common in its place ('Aklo, Common') (ly7c). A new one goes before the first that sorts after it.
+const LANGUAGE_LIST = '/stat_block/statistics/languages/languages';
+function languageSlot(languages, item) {
+  const at = languages.findIndex((x) => lower(x?.name ?? '') > lower(item.name ?? ''));
+  return at < 0 ? languages.length : at;
+}
+
 // remove: takes out the list item at target (@<lab_id>), and a trait's name from creature_types.
 function removeStep(doc, { target }) {
   const out = copy(doc);
@@ -1044,7 +1052,7 @@ function addStep(doc, { section, item, replaces }, id) {
     dropCreatureType(out, `${at.pointer}/${i}`, gone);
     const placed = (at.pointer === '/stat_block/offense/offensive_actions'
       && (item.offensive_action_type === 'spells' || (item.offensive_action_type === 'attack' && STRIKE_ORDER.includes(item.attack?.attack_type))))
-      || at.pointer === TRAIT_LIST;
+      || at.pointer === TRAIT_LIST || at.pointer === LANGUAGE_LIST;
     if (from === list && !placed) slot = i;
   }
   if (SPELL_LIST.test(at.pointer)) {
@@ -1067,6 +1075,7 @@ function addStep(doc, { section, item, replaces }, id) {
   else if (actions && STRIKE_ORDER.includes(kind)) list.splice(strikeSlot(list, kind), 0, added);
   else if (actions && item.offensive_action_type === 'spells') list.splice(spellEntrySlot(list), 0, added);
   else if (at.pointer === TRAIT_LIST) list.splice(traitSlot(list, item), 0, added);
+  else if (at.pointer === LANGUAGE_LIST) list.splice(languageSlot(list, item), 0, added);
   else list.push(added);
   if (TRAITS.test(at.pointer)) syncCreatureType(out);
   return { doc: out, status: 'applied' };
