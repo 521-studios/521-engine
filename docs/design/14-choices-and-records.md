@@ -1,0 +1,274 @@
+# Choices and Records
+
+Status: **DRAFT** (521-engine, 2026-12-26), for 521-architect's review. No code is scheduled. Devon (2026-12-26, via the PM): write this doc; the character schema and a hand-made fighter wait for a separate approval. Written against labs.md as merged in 521-architect #95 (7c65baf), plus #96.
+
+This is how the engine carries out the Labs model in 521-architect's `docs/architecture/labs.md` (`fc82`). That doc owns the product model, the published file format and what users see. Where the two disagree, labs.md wins and this doc is fixed. It covers what labs.md §11 leaves to the engine:
+
+- how a record's `choices` and `grants`, and the answers to them, become nodes and effects (§1, §2, §4);
+- ranks, which need their own rule (§3);
+- replay: which answers apply, why it always ends with one result, and what happens when something can't be fetched or resolved (§5);
+- `.js` overlays: how they are written, built, hashed and loaded, in the browser and under goja (§6);
+- what the engine checks to keep user-written records declarative (§7);
+- what the engine needs from format 0.1 (§8), and how to measure speed before building (§9).
+
+Background read for it: PSRD-Engine (`~/PSRD-Engine`) and PCGen's source (`github.com/PCGen/pcgen`, LGPL 2.1, ideas only, no code). What they taught us is in labs.md §5 and §6, and in §10 here.
+
+## 1. Records and applications
+
+A **record** is a game object (doc 02) with two more optional fields, `choices` and `grants` (labs.md §5). A class, an ancestry, a feat and the built-in `pf2e:rules:character` record are all records.
+
+An **application** is one use of a record in a build. Its id is a path:
+
+| Brought by | Application id |
+|---|---|
+| the build itself | `root` |
+| a step that picked it | the step's id (a ULID) |
+| a grant in another application | `<parent application>/<grant id>` |
+
+- **Picked or granted is read from the path.**
+  - A path that ends in a grant id is granted: `root/attack-of-opportunity` and `01JE…/<grant id>` both are.
+  - A path that is a single step id is picked.
+
+  explain() shows it ("granted by Fighter 1", "Fighter feat 2nd").
+- **Every effect's source is its application**, not its record: `source: '<record id>@<application id>'`. Today `DAG.load()` uses `obj.id`, so a second copy of one feat would merge with the first (labs.md §11 point 2).
+- **Choice and grant ids may not contain `/`, `@`, `.`, `*`, `{` or `}`.** The path uses `/`, an append's source must be one name segment (doc 13), and the rest are taken by targets.
+
+**Nodes a record adds.** Today `load()` refuses a node that already exists. Instead:
+
+- A node name may include `{app}`, which is filled with the application id: `feats.{app}.uses`. Such a node belongs to its one application and never clashes. A record uses it for state each copy must keep apart.
+- A node without `{app}` is global. The first application to declare it, in load order (§5), creates it.
+- A later declaration of the same node shares it, whether from another copy of the same record or from a different record. If the later one gives a different `base` or `data`, its declaration is ignored and its application is marked `node_conflict` with both sources named. Its effects still apply.
+- A `new` parent (§2) that names a node that already exists uses it.
+- **A second copy of a record that isn't `repeatable`** is applied, shares the first copy's global nodes, and is marked `repeated` (labs.md §5: marked, never refused).
+
+## 2. Choices become effects
+
+A **slot** is `<application id>/<choice id>`. It exists when its application is in the build and the character's level (§5, "Level") has reached the choice's `level`.
+
+**A picked record** becomes a new application named by the step's id, and its own `choices` and `grants` open in turn.
+
+**A picked value** runs the choice's `effects` with `{pick}` filled in:
+
+- `{pick}` stands for one whole segment of a target written in the record (`skills.{pick}.rank`), never part of a segment and never a value.
+- The value must match `^[a-z][a-z0-9_]*$`. A step whose value doesn't is not applied: it waits with the reason "not a valid name". Refusing it outright belongs to the write and import checks (§7), so one bad answer never fails a build.
+- **The filled target must exist,** or the choice says `new: '<parent>'` (labs.md §5). Then the engine adds `<parent>.<pick>`, base 0 with `data.label` set to the pick's `name`, unless that node already exists (§1). Under `new`, a target outside `<parent>` is refused when the record loads.
+- **Without `new`, a target that doesn't exist yet makes the answer wait,** since a record that adds the node may still arrive.
+
+**A number choice** has `number: { min, max }` and a `node`. Its pick is `{ "number": 5 }`, written to that node as a `set`. Only the root record's level choice uses it today (§5).
+
+**Counts, pools, filters, `distinct` and repeats are checked at the end** (§5, step 6), never while answers are applied.
+
+- **`count`** defaults to 1.
+- **A shared pool** (Devon, 2026-12-26: "choices can spend from a shared pool as well as having their own counts") is a number node, so any record can add to it.
+  - A choice names it with `pool: '<node>'`. Each pick spends 1, and every choice naming the node spends from the same budget.
+  - A choice with a pool and no `count` has no limit of its own. With both, a pick must fit both.
+  - PCGen's per-pick cost (`choicesPerUnitCost`) is left out until a rule needs it.
+
+## 3. Ranks
+
+PF2 has two kinds of rank change, and neither stacking rule in doc 03 does both:
+
+- **A grant:** "you become an expert". It never lowers a higher rank, so it takes the highest.
+- **An increase:** "increase your proficiency rank by one step". It raises whatever rank you have at that moment.
+
+Adding increases on top of grants is wrong. Trained at 1, increased to expert at 3, then granted expert at 5 is expert, not master.
+
+So a rank is a node with `data: { fold: 'rank' }`, and its effects are of two ops:
+
+- `{ op: 'rank', value: 2 }` grants trained (1), expert (2), master (3) or legendary (4).
+- `{ op: 'increase' }` raises by one.
+
+Each effect carries the level of its application:
+
+- The root's level is 0.
+- Any other application's level is the higher of two: its own choice's or grant's `level`, and the level of the application that offered that choice or grant.
+- A value pick's effects take the same rule, with the choice's application as the parent.
+
+A feat taken at 8 whose inner grant says level 1 therefore folds at 8, after the increases made at 3, 5 and 7. Resolving folds level by level, from the node's base (0, untrained):
+
+```
+for each level, ascending:
+  rank = max(rank, every grant at this level)
+  rank = rank + number of increases at this level, never past 4
+```
+
+- An increase that would pass legendary is kept: false, with a reason.
+- explain() lists the rank after each level that changed it, with the source of each step.
+- Other ops on a rank node are refused when the record loads.
+
+## 4. Filters
+
+`from` is checked against the picked record only, at the end (§5, step 6):
+
+- `type`, `traits` (all must be present) and `level` (`{ min, max }`) read the record's own fields. All conditions must hold.
+- `any: [filter, …]` holds if one of its filters does: a fighter feat slot that also takes archetype feats, or an elf's two sets of ancestry feats from a versatile heritage (labs.md §5).
+- A value written as `{ node: 'ancestry.trait' }` reads the character at the end.
+- `{ list: 'skills' }` names a list the system defines. A value pick is either on it or `off_list`.
+- A filter field the engine doesn't know marks the pick `off_list` with the field named, rather than passing silently.
+
+The host uses the same filter to build the picker's list from the index. Only the check is the engine's.
+
+**Prerequisites** stay prose for now (labs.md §5). A record may later carry a reviewed `prerequisite` module (§6) whose result only marks.
+
+## 5. Replay
+
+```
+build(rootRecord, steps, loadRecord)
+  → { status: 'done' | 'unfinished', missing, graph, applications, steps: [{ id, status, reason? }], marks, open }
+```
+
+**`loadRecord(ref)` is the host's, and synchronous.** It returns one of three things:
+
+- the record: the published record merged with its overlay (§6), or a user record's copy;
+- `null`, meaning no such record;
+- `undefined`, meaning not fetched yet.
+
+The engine never searches. It sees only records that were picked or granted, which matches labs.md §5.
+
+**Fetching without a round trip per level.** The engine exports `refsOf(rootRecord, steps)`: every record the build can need, collected in one go. That's possible because grants are known without fetching:
+
+- grants of published records live in overlays, which ship inside the engine bundle (§6);
+- grants of a user record are inside its copy, in the step.
+
+So the host fetches that list in one batch, then calls `build`.
+
+- If `build` still reports `missing` (an index that changed in between), the build is `unfinished`, not a set of waiting answers. A network failure never looks like a changed character (labs.md §5).
+- `null` is different: the answer waits with the reason "no such record".
+
+**Level.** The character's level is the root record's level choice, a number choice (§2). It's read before the passes, from the steps that answer `root/level` and are on.
+
+- If more than one answers it, the highest counts and the others are marked `superseded`, so stored order doesn't matter.
+- With no answer the level is 1, and `open` lists the level choice.
+- A feat can add to the `level` node's value for other purposes, but slots open on the answer alone.
+
+**The passes:**
+
+1. **Skip** steps that are switched off (`on: false`): their status is `off`, as in Monster Lab's replay.
+2. **Start** with `root` and its grants that the level reaches, depth first. A record already on the path to the root is skipped, and the skip is reported on that deeper grant. A build stops at 2,000 applications and reports it; the cap is a guess to be set by §9.
+3. **Pass:** go through the waiting `choice` steps in stored order. A step applies if its slot exists, its record loads (for a record pick), and its target exists or is under `new` (for a value pick). Applying it adds its application and that application's grants.
+4. **Repeat step 3** until a pass applies nothing.
+   - Nothing leaves the build during a replay, so a step that applied stays applied, and one that's waiting can only start to fit.
+   - So there are at most N+1 passes for N steps, and the applied set is the same whatever the stored order (labs.md §5).
+   - Passes are structural: slots, loads and node names. They never resolve the graph, so they're cheap.
+5. **Load, in a fixed order.**
+   - The applications collected are loaded into the graph sorted by level (§3: never below the parent's), then by application path, never in pass or stored order. A `set` and a rank fold depend on order (labs.md §5).
+   - The other step kinds then run in stored order. They're Monster Lab's `bonus`, `set`, `add`, `remove`, `equip`, `template` and so on, today creature-document edits in `pf2e/apply.js`. Making them work on a character document is labs.md §13 step 3, out of scope here.
+6. **Check, once, after everything:** resolve the graph, then mark. A GM's bonus to Intelligence raises a count too, which is why this comes last.
+   - `over_count`: a choice holding more picks than its `count`.
+   - `over_pool`: the choices sharing a pool hold more picks than the pool. The latest in stored order, across all of them, carry the mark.
+   - `off_list`: a pick outside `options` or failing `from` (§4).
+   - `not_distinct`: a repeated pick in a `distinct` choice.
+   - `repeated`: a second copy of a record that isn't `repeatable` (§1).
+   - `node_conflict` and `superseded`: as above.
+
+   Marked answers stay applied (GM freedom, docs 09 and 10; Devon confirmed it on 2026-12-26).
+7. **Report** each step's status (`applied`, `waiting` with a reason, or `off`), the marks, and `open`: the slots that exist with fewer answers than their count and, if they name a pool, with some of the pool left.
+
+**Why it ends, with one result.** Every "may this apply?" question depends only on things a replay adds and never takes away: applications, the level answer and node names. That's why no choice or grant may open on a condition over the character's numbers (labs.md §5). Counts, pools and filters do read numbers, which is why they only mark and never gate.
+
+**A resolve that fails loses only its cause, never the build.** User records may use `from`, so two records that each pass the user check can together form a cycle (A reads y into x, B reads x into y), and `DAG.resolve` throws on a cycle today. Likewise a count, pool, filter or `from` can name a node that doesn't exist. In the end check:
+
+- **A cycle:** the effects on the cycle are dropped. Each application that owned one is marked `cycle`, with the path, and the graph resolves again. Each round drops at least one effect, so this ends.
+- **A missing node read by an effect:** that effect is dropped and its application is marked `bad_reference`.
+- **A missing node read by a count, pool or filter:** that choice is marked `bad_reference` and its count, pool or filter isn't checked.
+
+**The browser and goja agree** only when both run the same engine bundle and get the same records. A ref pins a schema version, and an entry can change under it, so `loadRecord` is the place to pin harder if that matters (content-ref.md, entry ids). A step's `engine_version` is what explain() shows when two runs disagree.
+
+**Changing an early answer** replays from scratch (doc 10: recompute, don't patch). Answers under a removed application find no slot and wait. Going back restores them, because their steps were never deleted.
+
+## 6. Records that carry rules (`.js` overlays)
+
+labs.md §6 decided the shape: `.js` is what we write, JSON plus reviewed modules is what runs, and overlays live in this repo. The engine side:
+
+**Layout.** `pf2e/records/<type>/<name>.js`, one record per file, each naming its pfsrd2 record by `entry_id` and `game_id`.
+
+- A file may contain only `import` lines from `pf2e/helpers/` and one `export default { … }`. The build refuses anything else at the top level.
+- A function inside the record may use only its arguments and the imported helpers, so nothing outside the hash can change what it does.
+
+**The build** (a dev-time tool, `tools/build-records.mjs`, run in CI):
+
+1. Import each record file in Node. This is at build time only, not runtime evaluation (doc 06).
+2. Take out every function value: `compute`, `condition` and, later, `prerequisite`.
+3. Hash it: sha256 over the function's source plus the source of every helper file it imports, transitively, sorted by path. The id is `cmp:<first 12 hex>`, the same form as today's `pf2e/modules.js`. A changed helper changes every id that uses it (labs.md §11 point 8).
+4. Write the record as plain JSON naming those ids, and write each function into a generated module file keyed by its id.
+5. Keep generated module files append-only: an id once built stays loadable, so a saved build never picks up new behaviour under an old id (doc 06).
+
+**Loading.** The registry gets the JSON records and the module map.
+
+- In the browser, the bundle imports the generated modules.
+- Under goja, `goja/main.go bundle` already concatenates `src/` and `pf2e/`, and it adds the generated module files the same way.
+- Neither ever compiles a string, and `test/no-eval.test.js` covers the new files too.
+
+**Merging with pfsrd2.** The host's `loadRecord` merges the published record (name, text, traits, level, licence) with its overlay (`choices`, `grants`, `effects`), using `mergeOverlay(published, overlayFor(ref))` from the engine. The overlay never repeats published text.
+
+- A published record with no overlay loads with no effects. It shows its text, and explain() lists it as "not encoded" (labs.md §6).
+- An overlay that changes ships in a new engine bundle, so a step's `engine_version` identifies the overlay it was answered against. A waiting answer can say "the Fighter record no longer offers fighter-feat-2 (engine 0.9 → 0.10)".
+
+**Conditional effects** (labs.md §11 point 5). `condition` stays refused in `load()` until it's built. When it is, it's a reviewed module only, evaluated at resolve time, and explain() lists the effect as off with the condition's module named. It may not decide whether a slot or a grant exists (§5).
+
+**Contexts** (PSRD-Engine's `apply.weapon` against `apply.wielder`). A feat that changes some Strikes targets them with `where` on the Strike nodes' `data` (doc 02), e.g. `{ target: 'strikes.*.attack', where: { group: 'sword' } }`. No new mechanism is needed.
+
+## 7. User-written records stay declarative
+
+The engine exports one check, used by the browser and, under goja, by the server on every write and import (labs.md §8):
+
+```
+checkUserRecord(record) → { ok: true } | { ok: false, errors: [...] }
+```
+
+- **Only known top-level fields:** `id`, `name`, `type`, `text`, `traits`, `level`, `licence`, `nodes`, `effects`, `choices`, `grants` and `repeatable`. Anything else is refused. That includes `stacking`, which would change the system's stacking rules, and `requires`.
+- **Effects** may have only `target`, `where`, `op`, `value`, `from`, `bonus_type` and `against`. Any `compute` or `condition` key is refused, including one naming an existing `cmp:` id. The same goes for choice effects.
+- **Choices and grants** are allowed, and so are `distinct`, `new`, `count`, `pool`, `options`, `from` and `number`. A grant names a published ref or another user record carried as a copy (labs.md §8).
+- **Ids:** a user record's id is `user:<lab id>`, set by the server, never taken from the copy. No account id travels in a shared or exported copy.
+- **Size caps:** records, effects, choices, string length and depth, the same numbers the import check uses.
+
+A user record can target any existing node with a declarative effect, as a GM override can (doc 09). There's no privileged node to protect. What the check protects against is code running, a changed stacking rule, and sheer size. The `{pick}` rules (§2) keep an answer from writing outside the targets its record wrote, and §5 keeps a bad combination from losing the build.
+
+## 8. What the engine needs from format 0.1
+
+Sent to 521-architect for labs.md §7, which owns the format:
+
+- A step is `{ kind, id, on, v, params, engine_version? }`. A `choice` step has `params: { slot, pick }`.
+- A missing `on` means on. Exports carry only applied steps (labs.md §7), so they may leave it out.
+- `pick` is one of four things:
+  - a published ref (`entry_id`, `game_id`, `version`, `name`);
+  - `{ value, name? }`;
+  - `{ number }`, only for a number choice;
+  - a user-record copy `{ json, lab: { type, id } }`.
+- A slot is `<application id>/<choice id>` (§1). Ids never contain `/`, `@`, `.`, `*`, `{` or `}`.
+- An unknown step kind is kept and waits with the reason "unknown step kind".
+- `v` is the step's own version. The engine makes a step with a `v` it doesn't know wait, with a reason, and never guesses.
+
+## 9. Measuring speed before building
+
+labs.md §11 point 9: a level-20 character may be a hundred records. Before any build work:
+
+- **Fixture:** a generated build of 120 applications, about 2,000 effects and 1,000 nodes, with wildcards, `where` and rank folds in about the proportions of today's creature conversions. It needs no real class data.
+- **What to time:**
+  - a full replay (passes, load, one resolve);
+  - one changed answer, which is a full replay again;
+  - explain() of one node.
+- **Where:**
+  - Node (CI);
+  - a browser (Playwright, one named session, closed afterwards, as TEAM.md asks);
+  - goja, through the existing `goja/main.go` harness. The server replays on every change.
+- **Known hotspot:** `DAG.#explain` filters every modifier for each node it resolves, so a full resolve is roughly nodes × modifiers. If that's too slow, index modifiers by target prefix first.
+- **Budget:** set from the first measurement. I'd propose a changed answer under 50 ms in the browser and under 250 ms in goja, to confirm with Devon once the numbers exist.
+
+## 10. What PSRD-Engine and PCGen taught (for this doc)
+
+| From | Idea | Here |
+|---|---|---|
+| PSRD-Engine `core.js` | each application gets its own guid | application paths (§1), stable instead of random |
+| PSRD-Engine `conditions.js` | a failing condition throws and blocks the object | not kept: marks, never blocks (§5) |
+| PSRD-Engine contexts | one object, with effects on the wielder and on the weapon | `where` on Strike data (§6) |
+| PCGen `ConcretePersistentTransitionChoice.remove` | removing a choice drops every answer under it | not kept: those answers wait and come back (§5) |
+| PCGen `CDOMChoiceManager` | a count is a formula; over-count picks are kept | count follows a node, checked at the end, marked (§5) |
+| PCGen `AbilityCategory` pools | one budget spent by many choices | `pool` on a choice, a node any record can add to (§2) |
+| PCGen `PCGVer2Parser` | load in a fixed type order, then reconcile | not needed: the applied set settles in any order, then loads in a fixed order (§5) |
+
+## 11. Not decided here
+
+- **Devon decided** (2026-12-26, via the PM): a pick that no longer fits stays applied and flagged (§5), and choices can spend from shared pools (§2).
+- **The character document** (what `json` looks like, and how creature-document steps apply to it) is labs.md §13 step 3, waiting for approval.
+- **`h1hn.10`** (class levels on a creature) reads the same class records and is the first real test.
