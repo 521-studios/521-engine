@@ -4,7 +4,7 @@
 // the same name, quirks included, so the output matches what the Lab and Encounter Builder read today.
 //
 // Operations so far: adjustment and add_item (hgv6.2, Elite and Weak); replace, raise_to, size_increment,
-// replace_highest_with, replace_one_die, set_reach, value_from and no_op (hgv6.3); add_item in full, add_modifier,
+// replace_highest_with, replace_one_die, set_reach, value_from and no_op (hgv6.3); set_moral_axis (3shq); add_item in full, add_modifier,
 // remove_item, remove_all_except, add_strike, value_from into an item, the undead strip, and add_items from the
 // template's ability pool or sections, set_tradition_skill, and selections with spell swaps and choose_skill
 // (hgv6.4).
@@ -458,6 +458,37 @@ function applySizeIncrement(statBlock, rv, eff) {
   for (const t of traits) if (isObject(t) && typeof t.name === 'string' && t.name.toLowerCase() === cur.toLowerCase()) t.name = next;
 }
 
+// set_moral_axis: "it becomes evil" (3shq). The alignment's moral word becomes the value (NG→NE, N→NE), the alignment
+// traits follow one per word (a word already there keeps its trait, a new one is a copy of the item) where they were,
+// and creature_types swaps the old word for the new. "Any", or no alignment (remastered creatures), stays as it is.
+const MORALS = ['Good', 'Neutral', 'Evil'];
+function applySetMoralAxis(statBlock, rv, eff) {
+  if (!MORALS.includes(eff.value)) throw new Error(`set_moral_axis value is not Good, Neutral or Evil: ${eff.value}`);
+  if (!isObject(eff.item) || eff.item.name !== eff.value) throw new Error(`set_moral_axis item is not the ${eff.value} trait`);
+  const cur = get(rv);
+  if (typeof cur !== 'string') return;
+  const words = cur.split(' ');
+  const [ethic, moral] = words.length === 1 && words[0] === 'Neutral' ? ['Neutral', 'Neutral'] : words;
+  if (words.length > 2 || !MORALS.includes(moral) || moral === eff.value) return;
+  const next = ethic === 'Neutral' && eff.value === 'Neutral' ? ['Neutral'] : [ethic, eff.value];
+  set(rv, next.join(' '));
+  const ct = statBlock.creature_type;
+  if (!isObject(ct)) return;
+  if (Array.isArray(ct.traits)) {
+    const isAlignment = (t) => isObject(t) && Array.isArray(t.classes) && t.classes.includes('alignment');
+    const old = ct.traits.filter(isAlignment);
+    const traits = next.map((w) => {
+      const at = old.findIndex((t) => t.name === w);
+      return at < 0 ? clone(eff.item) : old.splice(at, 1)[0];
+    });
+    const first = ct.traits.findIndex(isAlignment);
+    const kept = ct.traits.filter((t) => !isAlignment(t));
+    kept.splice(Math.max(first, 0), 0, ...traits);
+    ct.traits = kept;
+  }
+  if (Array.isArray(ct.creature_types)) ct.creature_types = ct.creature_types.map((n) => (n === moral ? eff.value : n));
+}
+
 // replace_highest_with: the fastest entry (by value) becomes the item, at that speed; nothing if it is already of
 // the item's movement type.
 function applyReplaceHighestWith(rv, eff) {
@@ -563,6 +594,7 @@ const OPERATIONS = {
   replace: applyReplace,
   raise_to: applyRaiseTo,
   size_increment: applySizeIncrement,
+  set_moral_axis: applySetMoralAxis,
   replace_highest_with: (statBlock, rv, eff) => applyReplaceHighestWith(rv, eff),
   replace_one_die: (statBlock, rv, eff) => applyReplaceOneDie(rv, eff),
   set_reach: (statBlock, rv, eff) => applySetReach(rv, eff),
@@ -1179,6 +1211,7 @@ function unitsOf(effects) {
     else units.add(`${a}${UNIT}${b}`);
     for (const k of DISPLAY_TEXT_KEYS) units.add(`${a}${UNIT}${k}`);
     if (eff.operation === 'size_increment') units.add('creature_type\0traits');
+    if (eff.operation === 'set_moral_axis') units.add('creature_type\0traits').add('creature_type\0creature_types');
   }
   return units;
 }
