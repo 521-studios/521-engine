@@ -188,12 +188,42 @@ for (const [label, make] of Object.entries(subjects)) {
   });
 }
 
-test('only Blinded takes an option, and only otherPreciseSense', () => {
+test('Blinded, Off-Guard and Prone take only their own options', () => {
   assert.throws(() => condition('blinded', undefined, { otherPrecise: true }), /blinded takes no option otherPrecise/);
   assert.throws(() => condition('dazzled', undefined, { otherPreciseSense: true }), /dazzled takes no option otherPreciseSense/);
   assert.throws(() => condition('dazzled', undefined, { otherPreciseSense: false }), /dazzled takes no option/, 'even set to false');
   assert.throws(() => condition('blinded', 1, { otherPreciseSense: true }), /Blinded takes no value/);
+  assert.throws(() => condition('blinded', undefined, { against: 'x' }), /blinded takes no option against/);
+  assert.throws(() => condition('off-guard', undefined, { against: ' ' }), /off-guard's against names who or what/);
+  assert.throws(() => condition('prone', undefined, { against: 'x' }), /prone takes no option against/);
+  assert.throws(() => condition('prone', undefined, { takingCover: 'no' }), /prone's takingCover is true or false/);
 });
+
+// sfc6.3: off-guard to some creatures, and Take Cover, are situational: AC as printed, explain() lists the rest.
+for (const [label, make] of Object.entries(subjects)) {
+  test(`situational: Off-Guard to the flanker, and Prone taking cover (${label})`, () => {
+    const ac = load(make()).resolve('ac');
+    const flanked = load(make(), condition('flat-footed', undefined, { against: 'the flanker' }));
+    assert.equal(flanked.resolve('ac'), ac, 'AC as it was');
+    const [only] = flanked.explain('ac').situational;
+    assert.deepEqual([only.against, only.resolved], ['the flanker', ac - 2]);
+    assert.equal(condition('off-guard', undefined, { against: 'the flanker' }).name, 'Off-Guard to the flanker');
+
+    const cover = load(make(), condition('prone', undefined, { takingCover: true }));
+    assert.equal(cover.resolve('ac'), ac - 2, 'prone is off-guard against everything');
+    assert.deepEqual(cover.explain('ac').situational.map((x) => [x.against, x.resolved]), [['ranged attacks', ac + 2]], 'still off-guard: -2 and +4');
+    // Two situations at once, and each keeps the circumstance rule: the +4 and the flanker's -2 are a bonus and a penalty.
+    const both = load(make(), condition('prone', undefined, { takingCover: true }), condition('off-guard', undefined, { against: ' the flanker ' }));
+    assert.deepEqual(both.explain('ac').situational.map((x) => [x.against, x.resolved]), [['ranged attacks', ac + 2], ['the flanker', ac - 2]], 'the off-guard -2s are one penalty');
+    const two = load(make(), condition('off-guard', undefined, { against: 'the flanker' }), condition('off-guard', undefined, { against: 'the rogue' }));
+    assert.deepEqual(two.explain('ac').situational.map((x) => [x.against, x.resolved]), [['the flanker', ac - 2], ['the rogue', ac - 2]], 'two at once');
+    assert.equal(two.hasNode('conditions.off-guard'), false, 'not off-guard to all');
+    removeCondition(two, 'off-guard');
+    assert.equal(two.explain('ac').situational, undefined, 'removeCondition takes off every one');
+    removeCondition(cover, 'prone');
+    assert.equal(cover.explain('ac').situational, undefined, 'removed with its condition');
+  });
+}
 
 test('Encumbered takes 10 feet off every Speed, but not below 5 feet, and a Speed of 0 stays 0', () => {
   const doc = clone(wolfDoc);

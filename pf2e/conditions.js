@@ -36,11 +36,11 @@ const UNCONSCIOUS_NOTE = 'Blinded and off-guard. Can\'t act. On gaining it, fall
 const BINARY = {
   'off-guard': {
     name: 'Off-Guard', effects: [OFF_GUARD_AC],
-    note: 'Applies against everything. Off-guard only to certain creatures or attacks is the GM\'s call.',
+    note: 'Applies against everything, unless given { against } for the creatures or attacks it is off-guard to.',
   },
   prone: {
     name: 'Prone', effects: [OFF_GUARD_AC, { target: 'attacks.*.bonus', value: -2, bonus_type: 'circumstance' }],
-    note: 'Off-guard. Can move only by Crawl and Stand. Can Take Cover for greater cover against ranged attacks (+4 circumstance to AC against them).',
+    note: 'Off-guard. Can move only by Crawl and Stand. Can Take Cover for greater cover against ranged attacks (+4 circumstance to AC against them; { takingCover: true }).',
   },
   fatigued: {
     name: 'Fatigued', effects: [{ target: 'ac', value: -1, bonus_type: 'status' }, { target: 'saving_throws.*', value: -1, bonus_type: 'status' }],
@@ -105,10 +105,19 @@ const keyOf = (key) => ALIASES[key] ?? key;
 // Binary: no value. Valued: value 0 is no condition (no effects); to change a value, removeCondition() and load
 // the new one. Drained carries its value as the node conditions.drained, for its max HP loss.
 // Blinded takes { otherPreciseSense: true } for a creature with a precise sense other than vision: no -4 to Perception.
+// Situational (sfc6.3): Off-Guard takes { against: 'the flanker' }, off-guard only to them, so its -2 shows in
+// explain()'s situational values, not in AC. It adds no conditions.off-guard node, as it isn't off-guard to all, so
+// several load together, and with plain Off-Guard; removeCondition takes off every one. Prone takes { takingCover: true }: +4 circumstance to AC against
+// ranged attacks (Take Cover, as Prone's text gives it).
+const OPTIONS = { blinded: ['otherPreciseSense'], 'off-guard': ['against'], prone: ['takingCover'] };
 export function condition(name, value, options = {}) {
   const key = keyOf(name);
-  const unknown = Object.keys(options).filter((o) => !(key === 'blinded' && o === 'otherPreciseSense'));
+  const unknown = Object.keys(options).filter((o) => !(OPTIONS[key] ?? []).includes(o));
   if (unknown.length) throw new Error(`${key} takes no option ${unknown.join(', ')}`);
+  if (options.against !== undefined && (typeof options.against !== 'string' || options.against.trim() === '')) {
+    throw new Error(`${key}'s against names who or what it applies against, got ${JSON.stringify(options.against)}`);
+  }
+  if (options.takingCover !== undefined && typeof options.takingCover !== 'boolean') throw new Error(`${key}'s takingCover is true or false, got ${JSON.stringify(options.takingCover)}`);
   if (key === 'blinded' && options.otherPreciseSense) {
     const { name: label, note } = BINARY.blinded;
     if (value !== undefined) throw new Error(`${label} takes no value, got ${value}`);
@@ -118,7 +127,18 @@ export function condition(name, value, options = {}) {
   if (BINARY[key]) {
     const { name: label, effects, note } = BINARY[key];
     if (value !== undefined) throw new Error(`${label} takes no value, got ${value}`);
-    return { id: idOf(key), name: label, type: 'condition', nodes: { [`conditions.${key}`]: { base: 1, data: { note } } }, effects: effects.map((e) => ({ ...e })) };
+    const obj = { id: idOf(key), name: label, type: 'condition', nodes: { [`conditions.${key}`]: { base: 1, data: { note } } }, effects: effects.map((e) => ({ ...e })) };
+    if (options.against !== undefined) {
+      const against = options.against.trim();
+      obj.name = `${label} to ${against}`;
+      obj.effects = obj.effects.map((e) => ({ ...e, against }));
+      delete obj.nodes;
+    }
+    if (options.takingCover) {
+      obj.name = `${label}, taking cover`;
+      obj.effects.push({ target: 'ac', value: 4, bonus_type: 'circumstance', against: 'ranged attacks' });
+    }
+    return obj;
   }
   const def = VALUED[key];
   if (!def) throw new Error(`unknown condition: ${key}`);

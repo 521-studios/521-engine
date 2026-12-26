@@ -361,7 +361,8 @@ The converter is `pf2e/convert.js` in this repo, not a Python script: it is plai
   - **Encounter budget** (Devon, 2026-12-22): encounters use `rules_level`, the level on the stat block, for every creature, edited or not. Templates change it by their own rules as they are applied, and the GM can change it. `calculated_level` is advice only.
   - `rate(stat, level, value)` gives the nearest table column (extreme, high, moderate, low, terrible).
   - Not yet: weighted inputs from abilities (monster-lab is estimating them; they will be more weights).
-- **Not yet:** collections (traits, immunities, resistances, languages, senses), conditional AC/save modifiers, damage outside Strikes.
+- **Situational lines** (sfc6.3, Devon 2026-12-26): a printed AC, save, Perception or skill modifier relative to its value (`+1 status to all saves vs. magic`, `–1 status penalty to Will saves vs. death effects`, Will `+4 status vs. mental`) becomes an effect with `against` (the text after vs., versus or against, up to a parenthesis or a comma that starts another rule: `magic, iron mind` is `magic`; `Shove, Trip, or being knocked prone` stays whole), its bonus type, and the node it names or sits under (`saving_throws.*` for the saves line). It never changes the printed value; `explain()` gives the value against it, stacked with everything else. 821 lines on 788 published creatures and NPCs. These stay printed text only: absolute values (`22 against prey`, and a signed number with no bonus type and no scope that is more than the value it follows, as Will +17, `+21 vs. fear`), lines naming two defenses (`+1 status to AC and all saves vs. ...`), prose, and resistances' `double resistance vs. non-magical`. The printed text is never rewritten.
+- **Not yet:** collections (traits, immunities, resistances, languages, senses), damage outside Strikes.
 
 
 ### The Decomposition Problem

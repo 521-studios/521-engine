@@ -103,6 +103,7 @@ An effect is a modifier applied to a target node. Effects are the edges of the D
 | `compute` | string | Content-hashed id (`cmp:<hash>`) of a vetted registry module, a pure function of `{ graph, self, source }`. Registry content only: GM-authored objects can't use it. |
 | `bonus_type` | string | Stacking type: status, circumstance, item, inherent, untyped, etc. Untyped and unknown types always sum; the others follow the stacking rules registered for the system. |
 | `condition` | string | Module id, like `compute`. If present, the effect applies only when it returns truthy. |
+| `against` | string | Optional, on an `add`. A situational effect: it applies only against the attackers or effects the label names (`"ranged attacks"`, `"the flanker"`, `"magic"`), which the instance never knows. It never counts in the node's value; `explain()` lists the node's value in each situation (sfc6.3). The label is for the host to show as it is. |
 
 #### Ops
 

@@ -7,6 +7,20 @@ import { HP_CON_SHARE } from './modules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const isInt = Number.isInteger;
+// A printed situational line relative to the value it follows: '+1 status to all saves vs. magic', '–2 circumstance
+// penalty on Will saves against mental effects', '+4 status vs. mental'. Absolute ones ('22 against prey') and lines
+// naming more than one defense ('+1 status to AC and all saves vs. ...') stay printed text only (sfc6.3). A signed
+// number with no bonus type and no scope is absolute when it is more than the value it follows ('Will +17, +21 vs.
+// fear'; 'Survival +40, +44 vs. plants'): every such line printed is, but for Unicorn's 'Will +11, +2 vs. mental'.
+const SITUATIONAL = /^([+\-–]\d+) (?:(circumstance|item|status) )?(?:bonus |penalty )?(?:(?:to|on) (all saves|all saving throws|saves|saving throws|fortitude saves|reflex saves|will saves|ac|perception) )?(?:vs\.?|versus|against) (\S.*)$/i;
+// What follows the label: a parenthesis ('magic (+2 vs. divine magic)') or, after a comma, another ability or rule
+// ('magic, iron mind'), unless the comma joins a list ('Shove, Trip, or being knocked prone'). It stays printed text.
+const labelOf = (s) => {
+  const [head] = s.split('(');
+  const comma = head.indexOf(', ');
+  return (comma < 0 || /\b(or|and)\b/.test(head.slice(comma)) ? head : head.slice(0, comma)).trim();
+};
+const SCOPES = { fortitude: 'saving_throws.fortitude', reflex: 'saving_throws.reflex', will: 'saving_throws.will', ac: 'ac', perception: 'perception' };
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'unnamed';
 
 export function convertCreature(doc) {
@@ -37,10 +51,29 @@ export function convertCreature(doc) {
   for (const a of ATTRIBUTES) if (isInt(attrs[a])) node(`attributes.${a}`, attrs[a], `/stat_block/statistics/${a}`);
 
   const d = sb.defense ?? {};
+  // Each relative situational line under a printed value becomes an effect with against: it never changes the value,
+  // and explain() lists the value in that situation. Only on a node that exists.
+  const situational = (target, modifiers, printed) => {
+    for (const m of Array.isArray(modifiers) ? modifiers : []) {
+      const [, n, type, scope, against] = (typeof m?.name === 'string' && m.name.match(SITUATIONAL)) || [];
+      if (!n) continue;
+      const value = Number(n.replace('–', '-'));
+      if (!type && !scope && isInt(printed) && value > printed) continue;
+      const general = !scope || /^(all )?sav/i.test(scope);
+      const t = general ? (scope && !target.startsWith('saving_throws') ? 'saving_throws.*' : target) : SCOPES[scope.toLowerCase().split(' ')[0]];
+      const names = t.endsWith('.*') ? Object.keys(nodes).filter((k) => k.startsWith(t.slice(0, -1))) : [t].filter((k) => nodes[k]);
+      if (!names.length) continue;
+      effects.push({ target: t, value, ...(type ? { bonus_type: type.toLowerCase() } : {}), against: labelOf(against) });
+    }
+  };
+
   split('ac', d.ac?.value, 'dex', '/stat_block/defense/ac/value');
   for (const [key, [name, attr]] of Object.entries(SAVE_ATTRIBUTES)) {
     split(`saving_throws.${name}`, d.saves?.[key]?.value, attr, `/stat_block/defense/saves/${key}/value`);
   }
+  situational('ac', d.ac?.modifiers, d.ac?.value);
+  situational('saving_throws.*', d.saves?.modifiers);
+  for (const [key, [name]] of Object.entries(SAVE_ATTRIBUTES)) situational(`saving_throws.${name}`, d.saves?.[key]?.modifiers, d.saves?.[key]?.value);
   (d.hitpoints ?? []).forEach((pool, i) => {
     const name = i === 0 ? 'hp_max' : `hp_max.${i}`;
     if (!isInt(pool.hp)) return;
@@ -52,10 +85,12 @@ export function convertCreature(doc) {
   });
 
   split('perception', sb.senses?.perception?.value, 'wis', '/stat_block/senses/perception/value');
+  situational('perception', sb.senses?.perception?.modifiers, sb.senses?.perception?.value);
   (attrs.skills ?? []).forEach((skill, i) => {
     const key = slug(skill.name);
-    split(unique('skills', skill.name), skill.value, SKILL_ATTRIBUTES[key] ?? (key.endsWith('_lore') ? 'int' : undefined),
-      `/stat_block/statistics/skills/${i}/value`);
+    const name = unique('skills', skill.name);
+    split(name, skill.value, SKILL_ATTRIBUTES[key] ?? (key.endsWith('_lore') ? 'int' : undefined), `/stat_block/statistics/skills/${i}/value`);
+    situational(name, skill?.modifiers, skill.value);
   });
 
   // Player Core: no penalty takes a Speed below 5 feet. A character's speed nodes will need the same data.min.
