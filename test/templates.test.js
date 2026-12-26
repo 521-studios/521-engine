@@ -566,7 +566,9 @@ test('3shq: set_moral_axis makes the creature evil: NG→NE, LG→LE, N→NE, th
   assert.throws(() => run(doc('Neutral', ['Neutral']), { ...eff, value: 'Unholy' }), /not Good, Neutral or Evil/);
   assert.throws(() => run(doc('Neutral', ['Neutral']), { ...eff, item: { name: 'Good' } }), /item is not the Evil trait/);
   const { patch_doc: pd } = applyTemplateResult(doc('Neutral Good', ['Neutral', 'Good'], { creature_types: ['Good'] }), { name: 'T', monster_template: { changes: [{ change_category: 'traits', effects: [eff] }] } }, [], { warn: (m) => assert.fail(m) });
-  assert.ok(pd.applied_patches[0].operations.some((o) => o.path.startsWith('/stat_block/creature_type/traits')), 'recorded by parts, traits included');
+  const paths = pd.applied_patches[0].operations.map((o) => o.path);
+  assert.ok(paths.some((p) => p.startsWith('/stat_block/creature_type/traits')), 'recorded by parts, traits included');
+  assert.ok(paths.includes('/stat_block/creature_type/creature_types/0'), 'and the creature_types badge');
 });
 
 test('055m: a second change on the part the first just changed records only its own ops', () => {
