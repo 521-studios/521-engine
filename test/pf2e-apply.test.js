@@ -642,6 +642,17 @@ test('add puts a Strike where the book does: after the last of its kind, a first
   assert.deepEqual(moved.stat_block.offense.speed.movement.map((m) => m.name), ['25 feet', 'Swim'], 'only offensive_actions orders Strikes');
 });
 
+test('an added language goes in book order, alphabetical, as 2,489 of 2,490 published creatures print them (ly7c)', () => {
+  const doc = tagItems({ name: 'X', stat_block: { statistics: { languages: { languages: [{ name: 'Aklo' }, { name: 'Sakvroth' }] } } } }, 'base');
+  const add = (on, name, replaces) => applyStep(on, { id: name.toLowerCase(), v: 1, kind: 'add', params: { section: '/stat_block/statistics/languages/languages', item: { name }, replaces } }).doc;
+  const names = (d) => d.stat_block.statistics.languages.languages.map((l) => l.name);
+  assert.deepEqual(names(add(doc, 'Empyrean')), ['Aklo', 'Empyrean', 'Sakvroth'], 'Monster Lab #44');
+  assert.deepEqual(names(add(doc, 'Common')), ['Aklo', 'Common', 'Sakvroth'], 'Common in its place, as the books print it');
+  assert.deepEqual(names(add(doc, 'abyssal')), ['abyssal', 'Aklo', 'Sakvroth'], 'ignoring case');
+  assert.deepEqual(names(add(doc, 'Undercommon')), ['Aklo', 'Sakvroth', 'Undercommon']);
+  assert.deepEqual(names(add(doc, 'Common', doc.stat_block.statistics.languages.languages[1].lab_id)), ['Aklo', 'Common'], 'a swap goes in order too');
+});
+
 test('add gives a creature its first language, or telepathy, when it has no languages at all', () => {
   const doc = { stat_block: { statistics: { str: 1 } } };
   const add = (id, list, item, on = doc) => applyStep(on, { id, v: 1, kind: 'add', params: { section: `/stat_block/statistics/languages/${list}`, item } });
