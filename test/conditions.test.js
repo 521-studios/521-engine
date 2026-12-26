@@ -196,6 +196,7 @@ test('Blinded, Off-Guard and Prone take only their own options', () => {
   assert.throws(() => condition('blinded', undefined, { against: 'x' }), /blinded takes no option against/);
   assert.throws(() => condition('off-guard', undefined, { against: ' ' }), /off-guard's against names who or what/);
   assert.throws(() => condition('prone', undefined, { against: 'x' }), /prone takes no option against/);
+  assert.throws(() => condition('prone', undefined, { takingCover: 'no' }), /prone's takingCover is true or false/);
 });
 
 // sfc6.3: off-guard to some creatures, and Take Cover, are situational: AC as printed, explain() lists the rest.
@@ -212,8 +213,13 @@ for (const [label, make] of Object.entries(subjects)) {
     assert.equal(cover.resolve('ac'), ac - 2, 'prone is off-guard against everything');
     assert.deepEqual(cover.explain('ac').situational.map((x) => [x.against, x.resolved]), [['ranged attacks', ac + 2]], 'still off-guard: -2 and +4');
     // Two situations at once, and each keeps the circumstance rule: the +4 and the flanker's -2 are a bonus and a penalty.
-    const both = load(make(), condition('prone', undefined, { takingCover: true }), { ...condition('off-guard', undefined, { against: 'the flanker' }), id: 'flank' });
+    const both = load(make(), condition('prone', undefined, { takingCover: true }), condition('off-guard', undefined, { against: ' the flanker ' }));
     assert.deepEqual(both.explain('ac').situational.map((x) => [x.against, x.resolved]), [['ranged attacks', ac + 2], ['the flanker', ac - 2]], 'the off-guard -2s are one penalty');
+    const two = load(make(), condition('off-guard', undefined, { against: 'the flanker' }), condition('off-guard', undefined, { against: 'the rogue' }));
+    assert.deepEqual(two.explain('ac').situational.map((x) => [x.against, x.resolved]), [['the flanker', ac - 2], ['the rogue', ac - 2]], 'two at once');
+    assert.equal(two.hasNode('conditions.off-guard'), false, 'not off-guard to all');
+    removeCondition(two, 'off-guard');
+    assert.equal(two.explain('ac').situational, undefined, 'removeCondition takes off every one');
     removeCondition(cover, 'prone');
     assert.equal(cover.explain('ac').situational, undefined, 'removed with its condition');
   });

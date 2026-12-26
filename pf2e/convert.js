@@ -12,7 +12,14 @@ const isInt = Number.isInteger;
 // naming more than one defense ('+1 status to AC and all saves vs. ...') stay printed text only (sfc6.3). A signed
 // number with no bonus type and no scope is absolute when it is more than the value it follows ('Will +17, +21 vs.
 // fear'; 'Survival +40, +44 vs. plants'): every such line printed is, but for Unicorn's 'Will +11, +2 vs. mental'.
-const SITUATIONAL = /^([+\-–]\d+) (?:(circumstance|item|status) )?(?:bonus |penalty )?(?:(?:to|on) (all saves|all saving throws|saves|saving throws|fortitude saves|reflex saves|will saves|ac|perception) )?(?:vs\.?|against) (\S.*)$/i;
+const SITUATIONAL = /^([+\-–]\d+) (?:(circumstance|item|status) )?(?:bonus |penalty )?(?:(?:to|on) (all saves|all saving throws|saves|saving throws|fortitude saves|reflex saves|will saves|ac|perception) )?(?:vs\.?|versus|against) (\S.*)$/i;
+// What follows the label: a parenthesis ('magic (+2 vs. divine magic)') or, after a comma, another ability or rule
+// ('magic, iron mind'), unless the comma joins a list ('Shove, Trip, or being knocked prone'). It stays printed text.
+const labelOf = (s) => {
+  const [head] = s.split('(');
+  const comma = head.indexOf(', ');
+  return (comma < 0 || /\b(or|and)\b/.test(head.slice(comma)) ? head : head.slice(0, comma)).trim();
+};
 const SCOPES = { fortitude: 'saving_throws.fortitude', reflex: 'saving_throws.reflex', will: 'saving_throws.will', ac: 'ac', perception: 'perception' };
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'unnamed';
 
@@ -56,7 +63,7 @@ export function convertCreature(doc) {
       const t = general ? (scope && !target.startsWith('saving_throws') ? 'saving_throws.*' : target) : SCOPES[scope.toLowerCase().split(' ')[0]];
       const names = t.endsWith('.*') ? Object.keys(nodes).filter((k) => k.startsWith(t.slice(0, -1))) : [t].filter((k) => nodes[k]);
       if (!names.length) continue;
-      effects.push({ target: t, value, ...(type ? { bonus_type: type.toLowerCase() } : {}), against: against.trim() });
+      effects.push({ target: t, value, ...(type ? { bonus_type: type.toLowerCase() } : {}), against: labelOf(against) });
     }
   };
 

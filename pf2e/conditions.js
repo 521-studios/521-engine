@@ -106,7 +106,8 @@ const keyOf = (key) => ALIASES[key] ?? key;
 // the new one. Drained carries its value as the node conditions.drained, for its max HP loss.
 // Blinded takes { otherPreciseSense: true } for a creature with a precise sense other than vision: no -4 to Perception.
 // Situational (sfc6.3): Off-Guard takes { against: 'the flanker' }, off-guard only to them, so its -2 shows in
-// explain()'s situational values, not in AC. Prone takes { takingCover: true }: +4 circumstance to AC against
+// explain()'s situational values, not in AC. It adds no conditions.off-guard node, as it isn't off-guard to all, so
+// several load together, and with plain Off-Guard; removeCondition takes off every one. Prone takes { takingCover: true }: +4 circumstance to AC against
 // ranged attacks (Take Cover, as Prone's text gives it).
 const OPTIONS = { blinded: ['otherPreciseSense'], 'off-guard': ['against'], prone: ['takingCover'] };
 export function condition(name, value, options = {}) {
@@ -116,6 +117,7 @@ export function condition(name, value, options = {}) {
   if (options.against !== undefined && (typeof options.against !== 'string' || options.against.trim() === '')) {
     throw new Error(`${key}'s against names who or what it applies against, got ${JSON.stringify(options.against)}`);
   }
+  if (options.takingCover !== undefined && typeof options.takingCover !== 'boolean') throw new Error(`${key}'s takingCover is true or false, got ${JSON.stringify(options.takingCover)}`);
   if (key === 'blinded' && options.otherPreciseSense) {
     const { name: label, note } = BINARY.blinded;
     if (value !== undefined) throw new Error(`${label} takes no value, got ${value}`);
@@ -127,8 +129,10 @@ export function condition(name, value, options = {}) {
     if (value !== undefined) throw new Error(`${label} takes no value, got ${value}`);
     const obj = { id: idOf(key), name: label, type: 'condition', nodes: { [`conditions.${key}`]: { base: 1, data: { note } } }, effects: effects.map((e) => ({ ...e })) };
     if (options.against !== undefined) {
-      obj.name = `${label} to ${options.against}`;
-      obj.effects = obj.effects.map((e) => ({ ...e, against: options.against }));
+      const against = options.against.trim();
+      obj.name = `${label} to ${against}`;
+      obj.effects = obj.effects.map((e) => ({ ...e, against }));
+      delete obj.nodes;
     }
     if (options.takingCover) {
       obj.name = `${label}, taking cover`;

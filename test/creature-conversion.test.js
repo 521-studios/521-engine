@@ -149,17 +149,19 @@ test('a relative printed situational line becomes an effect with against; absolu
   const doc = { name: 'V', 'game-id': 'v', stat_block: {
     defense: { ac: { value: 20, modifiers: [mod('22 against prey'), mod('+1 status vs. evil creatures')] },
       saves: { fort: { value: 15 }, ref: { value: 22, modifiers: [mod('+25 vs. damaging effects')] }, will: { value: 20, modifiers: [mod('+4 status vs. mental'), mod('+2 vs. fear')] },
-        modifiers: [mod('+1 status to all saves vs. magic'), mod('–1 status penalty to Will saves vs. death effects'), mod('+1 status to AC and all saves vs. unholy effects')] } },
+        modifiers: [mod('+1 status to all saves vs. magic'), mod('–1 status penalty to Will saves vs. death effects'), mod('+1 status to AC and all saves vs. unholy effects'),
+        mod('+2 status to all saves vs. occult, hidden mind'), mod('+1 status versus fire (+2 vs. divine fire)'), mod('+2 circumstance to all saves vs. Shove, Trip, or being knocked prone')] } },
     senses: { perception: { value: 12, modifiers: [mod('+2 circumstance vs. traps')] } },
     statistics: { skills: [{ name: 'Survival', value: 40, modifiers: [mod('+44 vs. plants')] }, { name: 'Stealth', value: 9, modifiers: [mod('+2 status against sleeping creatures')] }] } } };
   const obj = convertCreature(doc);
   assert.deepEqual(obj.effects.filter((e) => e.against).map((e) => [e.target, e.value, e.bonus_type, e.against]), [
     ['ac', 1, 'status', 'evil creatures'],
     ['saving_throws.*', 1, 'status', 'magic'], ['saving_throws.will', -1, 'status', 'death effects'],
+    ['saving_throws.*', 2, 'status', 'occult'], ['saving_throws.*', 1, 'status', 'fire'], ['saving_throws.*', 2, 'circumstance', 'Shove, Trip, or being knocked prone'],
     ['saving_throws.will', 4, 'status', 'mental'], ['saving_throws.will', 2, undefined, 'fear'],
     ['perception', 2, 'circumstance', 'traps'], ['skills.stealth', 2, 'status', 'sleeping creatures'],
   ]);
   const dag = load(doc);
   assert.deepEqual(diff(doc, dag.applyTo(doc)), [], 'the printed numbers, unchanged');
-  assert.deepEqual(dag.explain('saving_throws.will').situational.map((x) => [x.against, x.resolved]), [['death effects', 19], ['fear', 22], ['magic', 21], ['mental', 24]]);
+  assert.deepEqual(dag.explain('saving_throws.will').situational.map((x) => [x.against, x.resolved]), [['Shove, Trip, or being knocked prone', 22], ['death effects', 19], ['fear', 22], ['fire', 21], ['magic', 21], ['mental', 24], ['occult', 22]]);
 });
