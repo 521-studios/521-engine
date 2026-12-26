@@ -482,6 +482,19 @@ test('dlgs: chained spell swaps replace the original spells all at once; a spell
   assert.throws(() => run(['fear', 'dread'], ['', 'terror']), /requires from/, 'missing fields first');
 });
 
+test('wsn5, pwzz: a swapped spell keeps each slot\'s own count, whatever case the creature spells it in', () => {
+  const list = (...spells) => ({ spells: { spell_list: [{ level: 1, spells }] } });
+  const doc = () => ({ stat_block: { offense: { offensive_actions: [
+    list({ name: 'Fear', count: 2 }, { name: 'dread' }), list({ name: 'fear', count: 3 }), list({ name: 'fear', count_text: 'at will' }) ] } } });
+  const tpl = { name: 'S', monster_template: { changes: [{ change_category: 'spells', effects: [{ operation: 'select', target: '$.offense.offensive_actions[*].spells.spell_list[*].spells', selection: { action: 'replace', constraint: 'mental' } }] }] } };
+  const mental = (name) => ({ name, spell: { rank: 1, traits: [{ name: 'mental' }] } });
+  const resolveSpell = (id) => ({ dread: mental('Dread'), terror: mental('Terror') })[id];
+  const run = (...swaps) => applyTemplate(doc(), tpl, [{ id: 'c0/e0', spell_swaps: swaps.map(([from, to]) => ({ from, replacement_game_id: to })) }], { resolveSpell })
+    .stat_block.offense.offensive_actions.map((oa) => oa.spells.spell_list[0].spells.map((x) => [x.name, x.count ?? x.count_text]));
+  assert.deepEqual(run(['fear', 'terror']), [[['terror', 2], ['dread', undefined]], [['terror', 3]], [['terror', 'at will']]], 'one swap');
+  assert.deepEqual(run(['FEAR', 'dread'], ['dread', 'terror']), [[['dread', 2], ['terror', undefined]], [['dread', 3]], [['dread', 'at will']]], 'chained');
+});
+
 test('055m: a caller mistake is code bad_selection (a 400); a resolver that fails goes on as it is (a 500)', () => {
   const doc = () => ({ stat_block: { defense: { automatic_abilities: [] }, offense: { offensive_actions: [{ spells: { spell_list: [{ level: 1, spells: [{ name: 'fear' }] }] } }] } } });
   const tpl = (selection, target) => ({ name: 'S', monster_template: { changes: [{ change_category: 'c', effects: [{ operation: 'select', target, selection }] }] } });

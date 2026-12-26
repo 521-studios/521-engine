@@ -427,10 +427,13 @@ function applyAddStrike(rv, eff) {
   set(rv, [...actions, wrapper]);
 }
 
-// replace: sets the value; a number is also changed in its ancestors' text.
+// replace: sets the value; a number is also changed in its ancestors' text. keep (a spell swap's own effect, never
+// data's) names keys the replaced object keeps: each slot its own count (wsn5).
 function applyReplace(statBlock, rv, eff) {
   const old = get(rv);
-  set(rv, clone(eff.value)); // the template's own object stays its own
+  const value = clone(eff.value); // the template's own object stays its own
+  if (Array.isArray(eff.keep) && isObject(old) && isObject(value)) for (const k of eff.keep) if (Object.hasOwn(old, k)) value[k] = old[k];
+  set(rv, value);
   if (isNumber(old) && isNumber(eff.value)) updateSiblingText(statBlock, eff.target, rv, old, eff.value);
 }
 
@@ -957,6 +960,7 @@ function effectsFromOption(opt, target) {
   }
   return [opt];
 }
+const SLOT_KEYS = ['count', 'count_text'];
 const escapeFilterName = (name) => name.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
 const SKILL_NAME = /^[A-Za-z][A-Za-z' -]{0,60}$/;
 // choose_skill: each pool ability whose text says 'the chosen skill' names the skill, in its text and its name.
@@ -983,6 +987,7 @@ function spellSwapEffects(statBlock, sel, swaps, resolveSpell) {
   const constraint = typeof sel.selection.constraint === 'string' ? sel.selection.constraint : '';
   if (constraint === '') throw badSelection('selection has no trait constraint');
   if (!resolveSpell) throw badSelection('spell swaps are not supported here (no spell resolver)');
+  const byName = (name) => `${sel.target}[?(@.name=='${escapeFilterName(name)}')]`;
   const seen = new Set();
   const effects = swaps.map((sw) => {
     if (!sw?.from || !(sw.replacement_entry_id || sw.replacement_game_id)) throw badSelection('spell swap requires from and replacement_entry_id or replacement_game_id');
@@ -1014,14 +1019,15 @@ function spellSwapEffects(statBlock, sel, swaps, resolveSpell) {
     if (!slot.cantrip && (!isNumber(spell.rank) || Math.trunc(spell.rank) !== slot.rank)) throw badSelection(`${doc.name} is rank ${spell.rank}, the replaced spell is rank ${slot.rank} (same rank required)`);
     const lower = doc.name.toLowerCase();
     const value = { name: lower, subtype: 'spell', type: 'stat_block_section', links: [{ name: lower, alt: lower, aonid: doc.aonid ?? null, 'game-obj': 'Spells', type: 'link' }] };
-    for (const k of ['count', 'count_text']) if (Object.hasOwn(slot.entry, k)) value[k] = slot.entry[k];
-    return { operation: 'replace', target: `${sel.target}[?(@.name=='${escapeFilterName(sw.from.toLowerCase())}')]`, value };
+    // The filter matches a name exactly, so one replace per spelling the creature has (pwzz).
+    const names = [...new Set(slots.map((x) => x.entry.name))];
+    return names.map((name) => ({ operation: 'replace', target: byName(name), value, keep: SLOT_KEYS }));
   });
-  if (effects.length < 2) return effects;
+  if (effects.length < 2) return effects.flat();
   const held = (i) => `\u0000swap${i}`;
   return [
-    ...effects.map((e, i) => ({ ...e, value: { name: held(i) } })),
-    ...effects.map((e, i) => ({ ...e, target: `${sel.target}[?(@.name=='${held(i)}')]` })),
+    ...effects.flatMap((es, i) => es.map((e) => ({ ...e, value: { name: held(i) } }))),
+    ...effects.map(([e], i) => ({ ...e, target: byName(held(i)) })),
   ];
 }
 // Applies each answered selection (by id, c<change>/e<effect>), each effect as its own change; an unanswered one
