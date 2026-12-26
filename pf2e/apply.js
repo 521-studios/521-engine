@@ -386,6 +386,17 @@ function equipWeapon(out, item, replaces) {
   return { doc: out, status: 'applied' };
 }
 
+// A gear entry taken out of out, by unequip (xymg) or a swap (k4c8), takes the Strikes of each weapon it links to (a
+// musket with a bayonet, a shield with a shield boss, a staff with a talisman affixed). A link names only the base weapon
+// ('dagger'), so a Strike another gear entry still holds by name ('+1 disrupting cold iron dagger') stays.
+function dropLinkedStrikes(out, entry) {
+  const linked = (entry.links ?? []).filter((l) => l?.['game-obj'] === 'Weapons' && typeof l.name === 'string').map((l) => lower(l.name));
+  const offense = out.stat_block.offense;
+  if (!linked.length || !Array.isArray(offense?.offensive_actions)) return;
+  const held = (w) => (out.stat_block.gear ?? []).some((g) => isObject(g) && typeof g.name === 'string' && weaponGear(g) && wields(w, gearRunes(g.name).base));
+  offense.offensive_actions = offense.offensive_actions.filter(({ attack: a }) => !a || !linked.some((w) => wields(a.weapon, w)) || held(a.weapon));
+}
+
 const gearEntry = (item) => {
   const { potency, dice, resilient } = itemRunes(item);
   const name = [potency ? `+${potency}` : '', tier(dice - 1, 'striking').trim(), tier(resilient, 'resilient').trim(), ...propertyRunes(item), lower(item.name)]
@@ -436,6 +447,7 @@ function gearStep(doc, step, source) {
       if (at.status) return at;
       const [old] = at.parent.splice(at.key, 1);
       slot = at.key;
+      dropLinkedStrikes(out, old);
       if (kind === 'armor') {
         const others = otherSuits(out, wornItems, 'equip', slot);
         if (!Array.isArray(others)) return others;
@@ -461,15 +473,7 @@ function gearStep(doc, step, source) {
   const at = locate(out, target);
   if (at.status) return at;
   const [entry] = at.parent.splice(at.key, 1);
-  // Its Strikes go: each weapon it links to (a musket with a bayonet, a shield with a shield boss, a staff with a
-  // talisman affixed), and a weapon's own name (xymg). A link names only the base weapon ('dagger'), so a Strike
-  // another gear entry still holds by name ('+1 disrupting cold iron dagger') stays.
-  const linked = (entry.links ?? []).filter((l) => l?.['game-obj'] === 'Weapons' && typeof l.name === 'string').map((l) => lower(l.name));
-  const offense = out.stat_block.offense;
-  if (linked.length && Array.isArray(offense?.offensive_actions)) {
-    const held = (w) => (out.stat_block.gear ?? []).some((g) => isObject(g) && typeof g.name === 'string' && weaponGear(g) && wields(w, gearRunes(g.name).base));
-    offense.offensive_actions = offense.offensive_actions.filter(({ attack: a }) => !a || !linked.some((w) => wields(a.weapon, w)) || held(a.weapon));
-  }
+  dropLinkedStrikes(out, entry);
   const runes = gearRunes(entry.name);
   if (kind === 'armor') {
     const others = otherSuits(out, wornItems, 'unequip', at.key);
