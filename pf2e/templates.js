@@ -1014,8 +1014,8 @@ function spellSwapEffects(statBlock, sel, swaps, resolveSpell) {
   });
 }
 // Applies each answered selection (by id, c<change>/e<effect>), each effect as its own change; an unanswered one
-// takes its default option.
-function applySelections(working, rules, chosen, pool, sections, resolveSpell, patches) {
+// offered (4dqj: listed in offered) takes its default option. One not offered applies only if answered.
+function applySelections(working, rules, chosen, pool, sections, resolveSpell, patches, offered) {
   const statBlock = working.stat_block;
   const byId = new Map();
   (rules.changes ?? []).forEach((change, ci) => (change.effects ?? []).forEach((eff, ei) => {
@@ -1023,8 +1023,9 @@ function applySelections(working, rules, chosen, pool, sections, resolveSpell, p
   }));
   const answered = new Set(chosen.map((c) => c?.id));
   const all = [...chosen];
+  const listed = new Set(offered.map((x) => x.id));
   for (const [id, sel] of byId) {
-    const at = answered.has(id) ? -1 : (Array.isArray(sel.selection.options) ? sel.selection.options : []).findIndex((o) => isObject(o) && o.default === true);
+    const at = answered.has(id) || !listed.has(id) ? -1 : (Array.isArray(sel.selection.options) ? sel.selection.options : []).findIndex((o) => isObject(o) && o.default === true);
     if (at >= 0) all.push({ id, option_indices: [at] });
   }
   const seen = new Set();
@@ -1169,7 +1170,7 @@ function applyTemplateNow(creature, template, selections, resolveSpell, recorder
     patches?.add(before, change);
   }
   const offered = selectionList(rules, statBlock);
-  applySelections(working, rules, selections ?? [], pool, template.sections, resolveSpell, patches);
+  applySelections(working, rules, selections ?? [], pool, template.sections, resolveSpell, patches, offered);
   if (becameUndead(creature.stat_block, statBlock)) {
     const before = patches?.snapshot(STRIP_UNITS);
     stripUndead(creature.stat_block, statBlock);
@@ -1376,7 +1377,8 @@ function record(groups, operations, change, selectionId) {
 
 // The template's choices, as Go lists them for the client to answer: every select effect with a selection whose
 // conditional holds on the creature as the changes left it (4dqj: Air's sub-8th fly Speed is not offered at 9th).
-// An answer to one not offered still applies, so a saved answer never becomes a bad selection.
+// Its default applies only if offered; an answer to one not offered still applies, so a saved answer never becomes a
+// bad selection.
 function selectionList(rules, statBlock) {
   return (rules.changes ?? []).flatMap((change, ci) => (change.effects ?? []).flatMap((eff, ei) => {
     if (eff.operation !== 'select' || !isObject(eff.selection) || !evaluateConditional(statBlock, eff.conditional)) return [];
