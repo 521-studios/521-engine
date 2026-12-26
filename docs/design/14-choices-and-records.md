@@ -78,7 +78,13 @@ So a rank is a node with `data: { fold: 'rank' }`, and its effects are of two op
 - `{ op: 'rank', value: 2 }` grants trained (1), expert (2), master (3) or legendary (4).
 - `{ op: 'increase' }` raises by one.
 
-Each effect carries the level of its application: a pick's comes from its choice's `level`, a grant's from its grant's `level`, and the root's is 0. Resolving folds level by level, from the node's base (0, untrained):
+Each effect carries the level of its application:
+
+- The root's level is 0.
+- Any other application's level is the higher of two: its own choice's or grant's `level`, and the level of the application that offered that choice or grant.
+- A value pick's effects take the same rule, with the choice's application as the parent.
+
+A feat taken at 8 whose inner grant says level 1 therefore folds at 8, after the increases made at 3, 5 and 7. Resolving folds level by level, from the node's base (0, untrained):
 
 ```
 for each level, ascending:
@@ -145,7 +151,7 @@ So the host fetches that list in one batch, then calls `build`.
    - So there are at most N+1 passes for N steps, and the applied set is the same whatever the stored order (labs.md §5).
    - Passes are structural: slots, loads and node names. They never resolve the graph, so they're cheap.
 5. **Load, in a fixed order.**
-   - The applications collected are loaded into the graph sorted by level, then by application path, never in pass or stored order. A `set` and a rank fold depend on order (labs.md §5).
+   - The applications collected are loaded into the graph sorted by level (§3: never below the parent's), then by application path, never in pass or stored order. A `set` and a rank fold depend on order (labs.md §5).
    - The other step kinds then run in stored order. They're Monster Lab's `bonus`, `set`, `add`, `remove`, `equip`, `template` and so on, today creature-document edits in `pf2e/apply.js`. Making them work on a character document is labs.md §13 step 3, out of scope here.
 6. **Check, once, after everything:** resolve the graph, then mark. A GM's bonus to Intelligence raises a count too, which is why this comes last.
    - `over_count`: a choice holding more picks than its `count`.
@@ -223,6 +229,7 @@ A user record can target any existing node with a declarative effect, as a GM ov
 Sent to 521-architect for labs.md §7, which owns the format:
 
 - A step is `{ kind, id, on, v, params, engine_version? }`. A `choice` step has `params: { slot, pick }`.
+- A missing `on` means on. Exports carry only applied steps (labs.md §7), so they may leave it out.
 - `pick` is one of four things:
   - a published ref (`entry_id`, `game_id`, `version`, `name`);
   - `{ value, name? }`;
