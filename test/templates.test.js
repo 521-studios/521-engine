@@ -534,6 +534,43 @@ test('055m: a size change records the size trait it renames, and an adjustment t
     ['/stat_block/defense/ac/value=12', '/stat_block/defense/text=AC 12']);
 });
 
+test('3shq: set_moral_axis makes the creature evil: NG→NE, LG→LE, N→NE, the alignment traits and badge follow', () => {
+  const EVIL = { name: 'Evil', type: 'trait', classes: ['alignment'], text: 'evil' };
+  const eff = { operation: 'set_moral_axis', target: '$.creature_type.alignment', value: 'Evil', item: EVIL };
+  const al = (name) => ({ name, classes: ['alignment'] });
+  const doc = (alignment, words, extra = {}) => ({ stat_block: { creature_type: { alignment, traits: [{ name: 'Rare' }, ...words.map(al), { name: 'Medium' }], ...extra } } });
+  const ct = (d) => run(d, eff).creature_type;
+  const ng = ct(doc('Neutral Good', ['Neutral', 'Good'], { creature_types: ['Good', 'Humanoid'] }));
+  assert.equal(ng.alignment, 'Neutral Evil');
+  assert.deepEqual(ng.traits, [{ name: 'Rare' }, al('Neutral'), EVIL, { name: 'Medium' }]);
+  assert.deepEqual(ng.creature_types, ['Evil', 'Humanoid']);
+  assert.equal(ct(doc('Lawful Good', ['Lawful', 'Good'])).alignment, 'Lawful Evil');
+  const n = ct(doc('Neutral', ['Neutral']));
+  assert.equal(n.alignment, 'Neutral Evil');
+  assert.deepEqual(n.traits, [{ name: 'Rare' }, al('Neutral'), EVIL, { name: 'Medium' }], 'N keeps its Neutral trait and gains Evil');
+  assert.equal(ct(doc('Chaotic Neutral', ['Chaotic', 'Neutral'])).alignment, 'Chaotic Evil');
+  for (const [a, words] of [['Chaotic Evil', ['Chaotic', 'Evil']], ['Any', ['Any']]]) {
+    assert.deepEqual(ct(doc(a, words)), doc(a, words).stat_block.creature_type, `${a}: unchanged`);
+  }
+  const remastered = { stat_block: { creature_type: { traits: [{ name: 'Medium' }] } } };
+  const heard = [];
+  assert.deepEqual(applyTemplate(remastered, { name: 'T', monster_template: { changes: [{ change_category: 'traits', effects: [eff] }] } }, [], { warn: (m) => heard.push(m) }).stat_block, remastered.stat_block, 'no alignment: unchanged');
+  assert.equal(heard.length, 1, 'and warned that the target resolves to nothing');
+  assert.equal(run(doc('Neutral', ['Neutral']), { ...eff, value: 'Neutral', item: { name: 'Neutral' } }).creature_type.alignment, 'Neutral', 'already the value: unchanged');
+  assert.deepEqual(run(doc('Neutral Good', ['Neutral', 'Good']), { ...eff, value: 'Neutral', item: { name: 'Neutral', classes: ['alignment'] } }).creature_type.traits,
+    [{ name: 'Rare' }, al('Neutral'), { name: 'Medium' }], 'NG → N: one Neutral trait');
+  assert.deepEqual(ct(doc('Lawful Good', ['Good'])).traits, [{ name: 'Rare' }, EVIL, { name: 'Medium' }], 'an ethic word with no trait gets none, not a second Evil');
+  for (const a of ['neutral good', 'Good', 'Unaligned Good', 'Lawful Good Plus', '', null, 7]) {
+    assert.deepEqual(ct(doc(a, [])), doc(a, []).stat_block.creature_type, `${JSON.stringify(a)}: unchanged`);
+  }
+  assert.throws(() => run(doc('Neutral', ['Neutral']), { ...eff, value: 'Unholy' }), /not Good, Neutral or Evil/);
+  assert.throws(() => run(doc('Neutral', ['Neutral']), { ...eff, item: { name: 'Good' } }), /item is not the Evil trait/);
+  const { patch_doc: pd } = applyTemplateResult(doc('Neutral Good', ['Neutral', 'Good'], { creature_types: ['Good'] }), { name: 'T', monster_template: { changes: [{ change_category: 'traits', effects: [eff] }] } }, [], { warn: (m) => assert.fail(m) });
+  const paths = pd.applied_patches[0].operations.map((o) => o.path);
+  assert.ok(paths.some((p) => p.startsWith('/stat_block/creature_type/traits')), 'recorded by parts, traits included');
+  assert.ok(paths.includes('/stat_block/creature_type/creature_types/0'), 'and the creature_types badge');
+});
+
 test('055m: a second change on the part the first just changed records only its own ops', () => {
   const step = (category, value) => ({ change_category: category, effects: [{ operation: 'adjustment', target: '$.defense.ac.value', value }] });
   const { patch_doc: pd } = applyTemplateResult({ stat_block: { defense: { ac: { value: 10 } } } }, { name: 'T', monster_template: { changes: [step('a', 1), step('b', 2)] } });
