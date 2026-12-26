@@ -460,16 +460,19 @@ function applySizeIncrement(statBlock, rv, eff) {
 
 // set_moral_axis: "it becomes evil" (3shq). The alignment's moral word becomes the value (NG→NE, N→NE), the alignment
 // traits follow one per word (a word already there keeps its trait, a new one is a copy of the item) where they were,
-// and creature_types swaps the old word for the new. "Any", or no alignment (remastered creatures), stays as it is.
+// and creature_types swaps the old word for the new. Only "Neutral" or "<Lawful|Neutral|Chaotic> <Good|Neutral|Evil>"
+// changes: "Any", no alignment (remastered creatures) or anything else stays as it is.
 const MORALS = ['Good', 'Neutral', 'Evil'];
+const ETHICS = ['Lawful', 'Neutral', 'Chaotic'];
 function applySetMoralAxis(statBlock, rv, eff) {
   if (!MORALS.includes(eff.value)) throw new Error(`set_moral_axis value is not Good, Neutral or Evil: ${eff.value}`);
   if (!isObject(eff.item) || eff.item.name !== eff.value) throw new Error(`set_moral_axis item is not the ${eff.value} trait`);
   const cur = get(rv);
   if (typeof cur !== 'string') return;
   const words = cur.split(' ');
-  const [ethic, moral] = words.length === 1 && words[0] === 'Neutral' ? ['Neutral', 'Neutral'] : words;
-  if (words.length > 2 || !MORALS.includes(moral) || moral === eff.value) return;
+  const [ethic, moral] = cur === 'Neutral' ? ['Neutral', 'Neutral'] : words;
+  if (words.length !== 2 && cur !== 'Neutral') return;
+  if (!ETHICS.includes(ethic) || !MORALS.includes(moral) || moral === eff.value) return;
   const next = ethic === 'Neutral' && eff.value === 'Neutral' ? ['Neutral'] : [ethic, eff.value];
   set(rv, next.join(' '));
   const ct = statBlock.creature_type;
@@ -477,9 +480,11 @@ function applySetMoralAxis(statBlock, rv, eff) {
   if (Array.isArray(ct.traits)) {
     const isAlignment = (t) => isObject(t) && Array.isArray(t.classes) && t.classes.includes('alignment');
     const old = ct.traits.filter(isAlignment);
-    const traits = next.map((w) => {
+    // Only the value's word is new: an ethic word with no trait of its own (an edited creature) gets none.
+    const traits = next.flatMap((w) => {
       const at = old.findIndex((t) => t.name === w);
-      return at < 0 ? clone(eff.item) : old.splice(at, 1)[0];
+      if (at >= 0) return old.splice(at, 1);
+      return w === eff.value ? [clone(eff.item)] : [];
     });
     const first = ct.traits.findIndex(isAlignment);
     const kept = ct.traits.filter((t) => !isAlignment(t));

@@ -559,6 +559,10 @@ test('3shq: set_moral_axis makes the creature evil: NG→NE, LG→LE, N→NE, th
   assert.equal(run(doc('Neutral', ['Neutral']), { ...eff, value: 'Neutral', item: { name: 'Neutral' } }).creature_type.alignment, 'Neutral', 'already the value: unchanged');
   assert.deepEqual(run(doc('Neutral Good', ['Neutral', 'Good']), { ...eff, value: 'Neutral', item: { name: 'Neutral', classes: ['alignment'] } }).creature_type.traits,
     [{ name: 'Rare' }, al('Neutral'), { name: 'Medium' }], 'NG → N: one Neutral trait');
+  assert.deepEqual(ct(doc('Lawful Good', ['Good'])).traits, [{ name: 'Rare' }, EVIL, { name: 'Medium' }], 'an ethic word with no trait gets none, not a second Evil');
+  for (const a of ['neutral good', 'Good', 'Unaligned Good', 'Lawful Good Plus', '', null, 7]) {
+    assert.deepEqual(ct(doc(a, [])), doc(a, []).stat_block.creature_type, `${JSON.stringify(a)}: unchanged`);
+  }
   assert.throws(() => run(doc('Neutral', ['Neutral']), { ...eff, value: 'Unholy' }), /not Good, Neutral or Evil/);
   assert.throws(() => run(doc('Neutral', ['Neutral']), { ...eff, item: { name: 'Good' } }), /item is not the Evil trait/);
   const { patch_doc: pd } = applyTemplateResult(doc('Neutral Good', ['Neutral', 'Good'], { creature_types: ['Good'] }), { name: 'T', monster_template: { changes: [{ change_category: 'traits', effects: [eff] }] } }, [], { warn: (m) => assert.fail(m) });
