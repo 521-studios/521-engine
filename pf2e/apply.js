@@ -716,8 +716,9 @@ function moveResistance(v, from, to) {
 // words ({ path, text }): a DC or dice in prose that didn't follow, a Strike's other damage, a number the tables
 // don't cover. Out of -1..24, nothing moves and every number is left; at the same level, nothing is either.
 const PROSE_NUMBERS = /\bDC \d+\b|\b\d+d\d+(?:\s*[+-]\s*\d+)?\b(?: [a-z]+)?/g;
-// Fields that hold ids or another entry, not words the stat block prints: an md5 game-id reads as dice ('41d69').
-const NOT_WORDS = new Set(['game-id', 'aonid', 'links', 'universal_monster_ability', 'lab_id', 'sources', 'image']);
+// Fields that hold ids or another entry, not words the stat block prints: an md5 game-id reads as dice ('41d69'), and so
+// can a UUID entry-id ('-41d6-'). Gear entries spell theirs game_id and entry_id.
+const NOT_WORDS = new Set(['game-id', 'entry-id', 'game_id', 'entry_id', 'aonid', 'links', 'universal_monster_ability', 'lab_id', 'sources', 'image']);
 export function moveItem(section, item, fromLevel, toLevel) {
   if (!isObject(item)) return { item, moved: [], left: [] };
   const out = { item: untagItems(item), moved: [], left: [] };

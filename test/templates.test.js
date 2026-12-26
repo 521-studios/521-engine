@@ -453,6 +453,16 @@ test('selections: options by index, a default, max, a bundle, a bare named optio
     assert.throws(() => applyTemplate(doc(), swap, [{ id: 'c0/e0', spell_swaps: [sw] }], { resolveSpell }), re);
   }
   assert.throws(() => applyTemplate(doc(), swap, [{ id: 'c0/e0', spell_swaps: [{ from: 'fear', replacement_game_id: 'g-dread' }] }]), /no spell resolver/);
+
+  // quck: replacement_entry_id is read first, then replacement_game_id; either is enough.
+  const byEntry = { ...spells, 'e-dread': spells['g-dread'] };
+  const swapped = (sw) => applyTemplate(doc(), swap, [{ id: 'c0/e0', spell_swaps: [{ from: 'Fear', ...sw }] }], { resolveSpell: (id) => byEntry[id] })
+    .stat_block.offense.offensive_actions[0].spells.spell_list[0].spells[0].name;
+  assert.equal(swapped({ replacement_entry_id: 'e-dread' }), 'dread', 'the entry id alone');
+  assert.equal(swapped({ replacement_entry_id: 'e-dread', replacement_game_id: 'g-ray' }), 'dread', 'the entry id first');
+  assert.equal(swapped({ replacement_entry_id: 'e-none', replacement_game_id: 'g-dread' }), 'dread', 'then the game id');
+  assert.throws(() => swapped({ replacement_entry_id: 'e-none' }), /replacement spell "e-none" not found/);
+  assert.throws(() => swapped({}), /requires from and replacement_entry_id or replacement_game_id/);
 });
 
 test('055m: a caller mistake is code bad_selection (a 400); a resolver that fails goes on as it is (a 500)', () => {

@@ -77,9 +77,9 @@ export async function engineApply() {
   const mod = await import('../pf2e/templates.js').catch(() => null);
   return mod?.applyTemplateResult ? wrap(mod.applyTemplateResult) : () => ({ error: 'pf2e/templates.js has no applyTemplateResult' });
 }
-// A swapped-in spell by game-id, from pfsrd2-data's spells, as the recorder finds it.
+// A swapped-in spell by entry-id or game-id, from pfsrd2-data's spells, as the recorder finds it.
 let spellIndex;
-function resolveSpell(gameId) {
+function resolveSpell(id) {
   if (!spellIndex) {
     spellIndex = new Map();
     const walk = (dir) => {
@@ -88,15 +88,15 @@ function resolveSpell(gameId) {
         if (e.isDirectory()) walk(path);
         else if (e.name.endsWith('.json')) {
           try {
-            const id = JSON.parse(readFileSync(path, 'utf8'))['game-id'];
-            if (id) spellIndex.set(id, path);
+            const spell = JSON.parse(readFileSync(path, 'utf8'));
+            for (const id of [spell['game-id'], spell['entry-id']]) if (id) spellIndex.set(id, path);
           } catch { /* not a spell */ }
         }
       }
     };
     walk(join(DATA, 'spells'));
   }
-  const path = spellIndex.get(gameId);
+  const path = spellIndex.get(id);
   return path ? JSON.parse(readFileSync(path, 'utf8')) : undefined;
 }
 // apply returns a creature, or { creature, patch_doc } (applyTemplateResult).
