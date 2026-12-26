@@ -465,6 +465,23 @@ test('selections: options by index, a default, max, a bundle, a bare named optio
   assert.throws(() => swapped({}), /requires from and replacement_entry_id or replacement_game_id/);
 });
 
+test('dlgs: chained spell swaps replace the original spells all at once; a spell swapped twice is a bad selection', () => {
+  const doc = () => ({ stat_block: { offense: { offensive_actions: [{ spells: { spell_list: [{ level: 1, spells: [{ name: 'fear', count: 2 }, { name: 'dread' }] }] } }] } } });
+  const tpl = { name: 'S', monster_template: { changes: [{ change_category: 'spells', effects: [{ operation: 'select', target: '$.offense.offensive_actions[*].spells.spell_list[*].spells', selection: { action: 'replace', constraint: 'mental' } }] }] } };
+  const mental = (name) => ({ name, spell: { rank: 1, traits: [{ name: 'mental' }] } });
+  const resolveSpell = (id) => ({ fear: mental('Fear'), dread: mental('Dread'), terror: mental('Terror') })[id];
+  const run = (...swaps) => applyTemplateResult(doc(), tpl, [{ id: 'c0/e0', spell_swaps: swaps.map(([from, to]) => ({ from, replacement_game_id: to })) }], { resolveSpell });
+  const names = (r) => r.creature.stat_block.offense.offensive_actions[0].spells.spell_list[0].spells.map((x) => [x.name, x.count]);
+  assert.deepEqual(names(run(['fear', 'dread'], ['dread', 'terror'])), [['dread', 2], ['terror', undefined]], 'A→B, B→C: B and C, each keeping its own slot\'s count');
+  assert.deepEqual(names(run(['fear', 'dread'], ['dread', 'fear'])), [['dread', 2], ['fear', undefined]], 'A→B, B→A: a true swap');
+  assert.deepEqual(names(run(['Fear', 'terror'])), [['terror', 2], ['dread', undefined]], 'one swap as before');
+  const { patch_doc: pd } = run(['fear', 'dread'], ['dread', 'terror']);
+  assert.equal(pd.applied_patches.length, 1, 'one patch group');
+  assert.ok(!JSON.stringify(pd).includes('\\u0000'), 'no placeholder shows');
+  assert.throws(() => run(['fear', 'dread'], ['Fear', 'terror']), (e) => e.code === 'bad_selection' && /"Fear" is swapped twice/.test(e.message));
+  assert.throws(() => run(['fear', 'dread'], ['', 'terror']), /requires from/, 'missing fields first');
+});
+
 test('055m: a caller mistake is code bad_selection (a 400); a resolver that fails goes on as it is (a 500)', () => {
   const doc = () => ({ stat_block: { defense: { automatic_abilities: [] }, offense: { offensive_actions: [{ spells: { spell_list: [{ level: 1, spells: [{ name: 'fear' }] }] } }] } } });
   const tpl = (selection, target) => ({ name: 'S', monster_template: { changes: [{ change_category: 'c', effects: [{ operation: 'select', target, selection }] }] } });
