@@ -1,6 +1,6 @@
 # Choices and Records
 
-Status: **DRAFT** (521-engine, 2026-12-26), for 521-architect's review. No code is scheduled. Devon (2026-12-26, via the PM): write this doc; the character schema and a hand-made fighter wait for a separate approval.
+Status: **DRAFT** (521-engine, 2026-12-26), for 521-architect's review. No code is scheduled. Devon (2026-12-26, via the PM): write this doc; the character schema and a hand-made fighter wait for a separate approval. Written against labs.md as merged in 521-architect #95 (7c65baf).
 
 This is how the engine carries out the Labs model in 521-architect's `docs/architecture/labs.md` (`fc82`). That doc owns the product model, the published file format and what users see. Where the two disagree, labs.md wins and this doc is fixed. It covers what labs.md §11 leaves to the engine:
 
@@ -44,7 +44,14 @@ A **slot** is `<application id>/<choice id>`. It exists when its application is 
 
 **Ranks only go up.** A record that makes you trained or expert adds to `<thing>.rank` with `bonus_type: 'rank'`, and the system registers `rank` as `highest` (doc 03 stacking). "You become an expert" then never lowers a master, and explain() says which record gave the rank that counts. For characters, rank is a number that records add to, not a field a `training` step writes (labs.md §11 point 4).
 
-**Counts, filters, `distinct` and repeats are checked at the end** (§3, step 4), never while answers are applied.
+**Shared pools** (Devon, 2026-12-26: "choices can spend from a shared pool as well as having their own counts"). A pool is a number node, so any record can add to it, like a count:
+
+- A choice names it with `pool: '<node>'`, beside or instead of `count`.
+- Each pick in that choice spends 1 from the pool, and every choice naming the same node spends from the same budget.
+- A choice with both must fit both: its own count, and the pool across all its choices.
+- A record declares the pool node like any other node, e.g. `pools.skill_increases`, and records add to it with ordinary effects.
+
+**Counts, pools, filters, `distinct` and repeats are checked at the end** (§3, step 4), never while answers are applied.
 
 ## 3. Replay
 
@@ -59,17 +66,18 @@ build(rootRecord, steps, { loadRecord, level })  →  { graph, applications, ste
 3. **Repeat step 2** until a pass applies nothing. Nothing ever leaves the build during a replay, so a step that applied stays applied, and one that's waiting can only start to fit, never stop. Each pass applies at least one step or is the last, so there are at most N+1 passes for N steps. The answer set is the same whatever the stored order (labs.md §5).
 4. **Check, once:** resolve the graph, then mark:
    - `over_count`: a choice holding more picks than its `count` resolves to. The latest in stored order carry the mark.
+   - `over_pool`: the choices naming one pool hold more picks than the pool resolves to. The latest in stored order, across all of them, carry the mark.
    - `off_list`: a pick outside `options`, or a record that fails `from` (§4).
    - `not_distinct`: a repeated pick in a `distinct` choice.
    - `repeated`: a record taken twice that isn't `repeatable`.
 
    Marked answers stay applied (GM freedom, docs 09 and 10).
-5. **Report** every step's status (`applied` or `waiting`, with a reason), the marks, and `open`: the slots that exist with fewer answers than their count.
+5. **Report** every step's status (`applied` or `waiting`, with a reason), the marks, and `open`: the slots that exist with fewer answers than their count and, if they name a pool, with some of the pool left.
 
 **Why it ends, and with one result:**
 
 - The rules in labs.md §5 make every "may this apply?" question depend only on things a replay adds and never takes away: applications, the chosen level, and nodes. That's why no choice or grant may open on a condition over the character's numbers. If one did, an answer could unlock something, then a later number could lock it again, and the order would matter.
-- Counts and filters do depend on numbers, which is why they only mark (step 4) and never gate.
+- Counts, pools and filters do depend on numbers, which is why they only mark (step 4) and never gate.
 - **Grants that loop:** while loading grants depth first, a record already on the path to the root is skipped, and the skip is reported on that deeper grant. A build also stops at 2,000 applications and reports it; the cap is a guess to be set by §8.
 - **The browser and goja agree** only when both run the same engine bundle and get the same records. Refs pin a schema version, and an entry can change under it, so `loadRecord` is the place to pin harder if that matters (content-ref.md, entry ids). A step's `engine_version` is what explain() shows when the two runs disagree.
 
@@ -173,15 +181,11 @@ labs.md §11 point 9: a level-20 character may be a hundred records. Before any 
 | PSRD-Engine contexts | one object, effects on wielder and weapon | `where` on Strike data (§5) |
 | PCGen `ConcretePersistentTransitionChoice.remove` | removing a choice drops every answer under it | not kept: those answers wait and come back (§3) |
 | PCGen `CDOMChoiceManager` | a count is a formula; over-count picks are kept | count follows a node, checked at the end, marked (§3) |
-| PCGen `AbilityCategory` pools | one budget spent by many choices | left out until a rule needs it (labs.md §5) |
+| PCGen `AbilityCategory` pools | one budget spent by many choices | `pool` on a choice, a node any record can add to (§2) |
 | PCGen `PCGVer2Parser` | load in a fixed type order, then reconcile | not needed: replay settles in any order (§3) |
 
 ## 10. Not decided here
 
-- **Two product questions are with Devon** (via the PM, 2026-12-26):
-  - whether a pick that no longer fits is kept and flagged (as above) or set aside;
-  - whether shared pools are wanted.
-
-  If he decides differently, §3 step 4 and §2 change.
+- **Devon decided** (2026-12-26, via the PM): a pick that no longer fits stays applied and flagged (§3), and choices can spend from shared pools (§2). PCGen's per-pick cost (`choicesPerUnitCost`) is left out: every pick costs 1 until a rule needs more.
 - **The character document** (what `json` looks like, and how creature-document steps apply to it) is labs.md §13 step 3, waiting for approval.
 - **`h1hn.10`** (class levels on a creature) reads the same class records and is the first real test.
