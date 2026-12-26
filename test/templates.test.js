@@ -487,7 +487,7 @@ test('055m: applyTemplateResult gives Go\'s patch document: a group per change, 
   const doc = () => ({ stat_block: { creature_type: { level: 1 }, defense: { automatic_abilities: [] } } });
   const tpl = { name: 'S', monster_template: { changes: [
     { change_category: 'level', text: '- Up one.', effects: [{ operation: 'adjustment', target: '$.creature_type.level', value: 1 }] },
-    { change_category: 'pick', text: '- Pick one.', effects: [{ operation: 'select', target: '$.defense.automatic_abilities', conditional: 'if it has none', selection: { options: [{ name: 'Grab' }, { name: 'Push' }] } }] },
+    { change_category: 'pick', text: '- Pick one.', effects: [{ operation: 'select', target: '$.defense.automatic_abilities', conditional: '$.creature_type.level >= 2', selection: { options: [{ name: 'Grab' }, { name: 'Push' }] } }] },
   ] } };
   const { creature, patch_doc: pd } = applyTemplateResult(doc(), tpl, [{ id: 'c1/e0', option_indices: [1] }]);
   assert.equal(creature.stat_block.creature_type.level, 2);
@@ -495,10 +495,37 @@ test('055m: applyTemplateResult gives Go\'s patch document: a group per change, 
     { change_category: 'level', description: '- Up one.', operations: [{ op: 'replace', path: '/stat_block/creature_type/level', value: 2 }] },
     { change_category: 'pick', description: '- Pick one.', selection_id: 'c1/e0', operations: [{ op: 'add', path: '/stat_block/defense/automatic_abilities/-', value: { name: 'Push' } }] },
   ]);
-  assert.deepEqual(pd.selections, [{ id: 'c1/e0', change_category: 'pick', target: '$.defense.automatic_abilities', conditional: 'if it has none', selection: tpl.monster_template.changes[1].effects[0].selection }]);
+  assert.deepEqual(pd.selections, [{ id: 'c1/e0', change_category: 'pick', target: '$.defense.automatic_abilities', conditional: '$.creature_type.level >= 2', selection: tpl.monster_template.changes[1].effects[0].selection }]);
   assert.deepEqual(pd.applied_selections, ['c1/e0']);
   assert.deepEqual(applyTemplateResult(doc(), { name: 'N', monster_template: { changes: [] } }).patch_doc, { applied_patches: null, selections: [], applied_selections: [] }, 'Go\'s nil and empty lists');
   assert.deepEqual(applyTemplateResult(doc(), tpl).creature, applyTemplate(doc(), tpl), 'the same creature as applyTemplate');
+});
+
+test('4dqj: a selection is offered only when its conditional holds on the creature as the changes left it; only then its default, but an answer always', () => {
+  const fly = { options: [{ name: 'fly Speed 25 feet', effects: [{ operation: 'add_item', target: '$.offense.speed.movement', item: { movement_type: 'fly', name: 'fly 25 feet', value: 25 } }] }], min: 0, max: 1 };
+  const tpl = (raise) => ({ name: 'Air', monster_template: { changes: [
+    { change_category: 'level', effects: [{ operation: 'adjustment', target: '$.creature_type.level', value: raise }] },
+    { change_category: 'speed', effects: [{ operation: 'select', target: '$.offense.speed.movement', conditional: '$.creature_type.level <= 7', selection: fly }] },
+    { change_category: 'spells', effects: [{ operation: 'select', target: '$.x', selection: { description: 'always' } }] },
+  ] } });
+  const doc = (level) => ({ stat_block: { creature_type: { level }, offense: { speed: { movement: [{ movement_type: 'walk', name: '25 feet', value: 25 }] } } } });
+  const ids = (level, raise = 0) => applyTemplateResult(doc(level), tpl(raise)).patch_doc.selections.map((x) => x.id);
+  assert.deepEqual(ids(7), ['c1/e0', 'c2/e0'], 'level 7: offered, with its conditional');
+  assert.deepEqual(ids(9), ['c2/e0'], 'level 9: not offered');
+  assert.deepEqual(ids(6, 2), ['c2/e0'], 'judged after the changes: 6 raised to 8 is past it');
+  const { creature, patch_doc: pd } = applyTemplateResult(doc(9), tpl(0), [{ id: 'c1/e0', option_indices: [0] }]);
+  assert.deepEqual(pd.applied_selections, ['c1/e0'], 'a saved answer to one no longer offered still applies, never a bad selection');
+  assert.equal(creature.stat_block.offense.speed.movement.at(-1).name, 'fly 25 feet');
+  const defaulted = tpl(0);
+  defaulted.monster_template.changes[1].effects[0].selection = { ...fly, options: [{ ...fly.options[0], default: true }] };
+  const moves = (level) => applyTemplate(doc(level), defaulted).stat_block.offense.speed.movement.map((m) => m.name);
+  assert.deepEqual(moves(7), ['25 feet', 'fly 25 feet'], 'offered: its default applies');
+  assert.deepEqual(moves(9), ['25 feet'], 'not offered: its default does not');
+  const elf = { name: 'Elf', monster_template: { changes: [{ change_category: 'speed', effects: [{ operation: 'select', target: '$.offense.speed.movement', conditional: "$.offense.speed.movement[?(@.movement_type=='walk')].value < 30", selection: fly }] }] } };
+  assert.equal(applyTemplateResult(doc(1), elf).patch_doc.selections.length, 1, 'a filter path: walk 25 < 30');
+  const fast = doc(1);
+  fast.stat_block.offense.speed.movement[0].value = 35;
+  assert.equal(applyTemplateResult(fast, elf).patch_doc.selections.length, 0, 'walk 35: not offered');
 });
 
 test('055m: a step that changes a part of the stat block it was not expected to is recorded again in full, warning once', () => {
