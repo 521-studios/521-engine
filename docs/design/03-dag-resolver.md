@@ -144,6 +144,7 @@ class DAG {
                               // explain() lists the nodes a compute read. op 'set' replaces the base:
                               // the last set added wins, and add modifiers stack on top of it.
                               // where: { key: value } applies it only to target nodes whose data matches.
+                              // against: 'label' (an add only) makes it situational: never in resolve(), see explain()
                               // op 'append' on a damage node adds a component (doc 13)
   removeModifiersBySource(sourceId)
 
@@ -154,6 +155,9 @@ class DAG {
   // Resolution
   resolve(name)               // resolve a single node, returning its value; throws for a damage node
   explain(name)               // a node's base, data, modifiers (with any where; a data.min floor is a line of its own) and resolved value;
+                              // with situational modifiers, situational: [{ against, resolved, modifiers }], one per label
+                              // (sorted): the node's own modifiers and that label's, stacked together, so a situational
+                              // status bonus and one that always applies count once. A node reading another reads its value.
                               // a damage node's formula and components
   resolveAll()                // resolve the entire graph
   getResolved()               // return all resolved values as a plain object

@@ -146,8 +146,8 @@ pfsrd2-data conditions have descriptive text, so their effects are authored by h
 
 Binary conditions take no value: `condition(key)`. Blinded alone also takes an options object, as `condition(key, undefined, options)` (below). Each adds the node `conditions.<key>` (base 1), whose `data.note` gives the rules that change no number. explain() reports the note, but nothing applies those rules.
 
-- Off-Guard (alias `flat-footed`): -2 circumstance to AC, against everything. Off-guard only to some attackers is the GM's call.
-- Prone: Off-Guard's -2 circumstance to AC plus -2 circumstance to each Strike's attack bonus. With Off-Guard, circumstance stacking takes the -2 from AC once. Movement and Take Cover are in the note.
+- Off-Guard (alias `flat-footed`): -2 circumstance to AC, against everything. `condition('off-guard', undefined, { against: 'the flanker' })` makes it off-guard only to them (sfc6.3): AC is unchanged and `explain('ac').situational` gives AC against the flanker. The label is the host's words.
+- Prone: Off-Guard's -2 circumstance to AC plus -2 circumstance to each Strike's attack bonus. With Off-Guard, circumstance stacking takes the -2 from AC once. Movement is in the note. `{ takingCover: true }` adds Take Cover's +4 circumstance to AC against ranged attacks, situational, so AC against them is 2 over the printed AC (still off-guard).
 - Fatigued: -1 status to AC and saves.
 - Blinded: -4 status to Perception. The rule gives this only if vision is the creature's only precise sense. The engine doesn't read a creature's senses, so the host says so: `condition('blinded', undefined, { otherPreciseSense: true })` drops the -4 and the note starts "Has another precise sense". Without it the penalty applies. Only Blinded takes an option, and only `otherPreciseSense`; any other option, or an option on any other condition, throws. Auto-critical failures on sight checks, difficult terrain and overriding Dazzled are in the note too.
 - Dazzled: no numbers. The note gives the DC 5 flat check for targeting, which a host reports and doesn't roll.

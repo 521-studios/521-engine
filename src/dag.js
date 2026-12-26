@@ -135,11 +135,16 @@ export class DAG {
     return this.#nodes.has(name);
   }
 
-  addModifier({ source, target, op = 'add', value, from, compute, module, bonus_type, where }) {
+  // against: a label (string) for the situation it applies in ('ranged attacks', 'the flanker'). Such a modifier never
+  // counts in resolve(); explain() lists the node's value in each situation (situational effects, sfc6.3).
+  addModifier({ source, target, op = 'add', value, from, compute, module, bonus_type, where, against }) {
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
     if (!['add', 'set', 'append'].includes(op)) throw new Error(`modifier ${source} on ${target}: op ${op} is not supported`);
-    if (op === 'append') return this.#addAppend({ source, target, value, from, compute, bonus_type, where });
+    if (op === 'append') return this.#addAppend({ source, target, value, from, compute, bonus_type, where, against });
+    if (against !== undefined && (typeof against !== 'string' || against.trim() === '' || op !== 'add')) {
+      throw new Error(`modifier ${source} on ${target}: against must be a non-empty string, on an add`);
+    }
     const kinds = [Number.isFinite(value), typeof from === 'string', typeof compute === 'function'];
     const given = [value, from, compute].filter((v) => v !== undefined).length;
     if (given !== 1 || !kinds.some(Boolean)) {
@@ -148,14 +153,14 @@ export class DAG {
     if (where !== undefined && !(isObject(where) && Object.values(where).every((v) => ['string', 'number', 'boolean'].includes(typeof v)))) {
       throw new Error(`modifier ${source} on ${target}: where must be an object of strings, numbers or booleans`);
     }
-    this.#modifiers.push({ source, target, op, value, from, compute, module, bonus_type, where: copy(where) });
+    this.#modifiers.push({ source, target, op, value, from, compute, module, bonus_type, where: copy(where), against });
   }
 
-  #addAppend({ source, target, value, from, compute, bonus_type, where }) {
+  #addAppend({ source, target, value, from, compute, bonus_type, where, against }) {
     const ok = isObject(value) && !value.passthrough && typeof value.type === 'string'
       && Number.isFinite(value.count) && Number.isFinite(value.die) && (value.flat === undefined || Number.isFinite(value.flat));
     if (!ok) throw new Error(`modifier ${source} on ${target}: append needs a value { count, die, flat?, type, ...data }`);
-    if ([from, compute, bonus_type, where].some((v) => v !== undefined)) throw new Error(`modifier ${source} on ${target}: append takes only a value`);
+    if ([from, compute, bonus_type, where, against].some((v) => v !== undefined)) throw new Error(`modifier ${source} on ${target}: append takes only a value`);
     if (source === '' || source.includes('.')) throw new Error(`modifier ${source} on ${target}: an append's source names its numbers, so it must be one name segment, without dots`);
     this.#appends.push({ source, target, value: copy(value) });
     try {
@@ -250,7 +255,7 @@ export class DAG {
     for (const e of obj.effects ?? []) {
       if (!['add', 'set', 'append'].includes(e.op ?? 'add')) throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
       if (e.condition !== undefined) throw new Error(`${obj.id}: conditions are not supported yet`);
-      const m = { source: obj.id, target: e.target, op: e.op, value: e.value, from: e.from, bonus_type: e.bonus_type, where: e.where };
+      const m = { source: obj.id, target: e.target, op: e.op, value: e.value, from: e.from, bonus_type: e.bonus_type, where: e.where, against: e.against };
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
         Object.assign(m, { compute: registry.module(e.compute), module: e.compute });
@@ -281,12 +286,13 @@ export class DAG {
     const node = this.#nodes.get(name);
     if (!node) throw new Error(`unknown node: ${name}`);
 
-    let lastSet;
-    const modifiers = this.#modifiers
+    const added = new Map(); // entry -> its place in the order the modifiers were added: the last set added wins
+    const all = this.#modifiers
       .filter((m) => matches(m.target, name) && Object.entries(m.where ?? {}).every(([k, v]) => node.data?.[k] === v))
-      .map((m) => {
+      .map((m, i) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
-        if (m.op === 'set') lastSet = Object.assign(entry, { op: 'set' });
+        added.set(entry, i);
+        if (m.op === 'set') entry.op = 'set';
         const read = (n) => this.#explain(n, memo, [...path, name]).resolved;
         if (m.from !== undefined) Object.assign(entry, { value: read(m.from), from: m.from });
         else if (m.compute === undefined) entry.value = m.value;
@@ -298,10 +304,29 @@ export class DAG {
         }
         if (m.target !== name) entry.target = m.target;
         if (m.where !== undefined) entry.where = copy(m.where);
-        return Object.assign(entry, { kept: true });
+        if (m.against !== undefined) entry.against = m.against;
+        return entry;
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
-      .sort((a, b) => cmp(a.source, b.source) || cmp(a.op ?? '', b.op ?? '') || cmp(a.from ?? '', b.from ?? '') || cmp(a.module ?? '', b.module ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? '') || cmp(JSON.stringify(a.where ?? {}), JSON.stringify(b.where ?? {})));
+      .sort((a, b) => cmp(a.source, b.source) || cmp(a.op ?? '', b.op ?? '') || cmp(a.from ?? '', b.from ?? '') || cmp(a.module ?? '', b.module ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? '') || cmp(JSON.stringify(a.where ?? {}), JSON.stringify(b.where ?? {})) || cmp(a.against ?? '', b.against ?? ''));
+    const { modifiers, resolved } = this.#total(node, all.filter((m) => m.against === undefined), added);
+    const result = { node: name, base: node.base, modifiers, resolved };
+    if (node.pointer !== undefined) result.pointer = node.pointer;
+    if (node.data !== undefined) result.data = copy(node.data);
+    // Each situation: the node's own modifiers and that situation's, stacked together, so a situational status bonus
+    // and a status bonus that always applies count once.
+    const labels = [...new Set(all.map((m) => m.against).filter((a) => a !== undefined))].sort();
+    if (labels.length) result.situational = labels.map((against) => ({ against, ...this.#total(node, all.filter((m) => m.against === undefined || m.against === against), added) }));
+    memo.set(name, result);
+    return result;
+  }
+
+  // The node's value from these modifier lines: the last set, stacking, then data.min's floor. Marks each line kept or
+  // not, on a copy.
+  #total(node, lines, added) {
+    const modifiers = lines.map((m) => ({ ...copy(m), kept: true }));
+    const sets = lines.filter((m) => m.op === 'set');
+    const lastSet = sets.length ? modifiers[lines.indexOf(sets.reduce((a, b) => (added.get(b) > added.get(a) ? b : a)))] : undefined;
     for (const m of modifiers) {
       if (m.op === 'set' && m !== lastSet) Object.assign(m, { kept: false, reason: `set: ${lastSet.source} was set later` });
     }
@@ -319,11 +344,7 @@ export class DAG {
         resolved = floor;
       }
     }
-    const result = { node: name, base: node.base, modifiers, resolved };
-    if (node.pointer !== undefined) result.pointer = node.pointer;
-    if (node.data !== undefined) result.data = copy(node.data);
-    memo.set(name, result);
-    return result;
+    return { modifiers, resolved };
   }
 
   // Marks suppressed modifiers kept:false with a reason. Unknown types sum.

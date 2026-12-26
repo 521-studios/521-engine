@@ -201,3 +201,40 @@ test('data.min: penalties stop at min, never below a value that started lower, a
   assert.equal(dag.resolve('shaped'), 3);
   assert.throws(() => dag.addNode('bad', { base: 1, data: { min: 'five' } }), /data\.min must be a finite number/);
 });
+
+test('against: a situational modifier never counts in resolve(); explain() lists each situation, stacked with the rest (sfc6.3)', () => {
+  const dag = new DAG();
+  dag.registerStackingRule('status', 'highest');
+  dag.addNode('saving_throws.will', { base: 12, pointer: '/will' });
+  dag.addNode('saving_throws.fortitude', { base: 10 });
+  dag.addModifier({ source: 'printed', target: 'saving_throws.*', value: 1, bonus_type: 'status', against: 'magic' });
+  dag.addModifier({ source: 'printed', target: 'saving_throws.will', value: 4, bonus_type: 'status', against: 'mental' });
+  assert.equal(dag.resolve('saving_throws.will'), 12);
+  assert.deepEqual(dag.applyTo({ will: 12 }), { will: 12 });
+  const will = () => dag.explain('saving_throws.will').situational.map((x) => [x.against, x.resolved]);
+  assert.deepEqual(will(), [['magic', 13], ['mental', 16]]);
+  assert.deepEqual(dag.explain('saving_throws.fortitude').situational.map((x) => [x.against, x.resolved]), [['magic', 11]], 'a pattern target');
+  dag.addModifier({ source: 'heroism', target: 'saving_throws.*', value: 1, bonus_type: 'status' });
+  assert.equal(dag.resolve('saving_throws.will'), 13);
+  assert.deepEqual(will(), [['magic', 13], ['mental', 16]], 'status bonuses don\'t stack: heroism and vs. magic count once, and the +4 vs. mental is higher');
+  const magic = dag.explain('saving_throws.will').situational[0].modifiers;
+  assert.deepEqual(magic.map((m) => [m.source, m.against, m.kept]), [['heroism', undefined, true], ['printed', 'magic', false]]);
+  assert.equal(dag.explain('saving_throws.will').modifiers.length, 1, 'the node\'s own lines leave the situational ones out');
+  dag.addModifier({ source: 'frightened', target: 'saving_throws.*', value: -1, bonus_type: 'status' });
+  assert.deepEqual(will(), [['magic', 12], ['mental', 15]], 'a status penalty and a status bonus both count');
+  dag.removeModifiersBySource('printed');
+  assert.equal(dag.explain('saving_throws.will').situational, undefined);
+  for (const bad of [{ against: '' }, { against: 3 }, { against: 'x', op: 'set' }]) {
+    assert.throws(() => dag.addModifier({ source: 's', target: 'saving_throws.will', value: 1, ...bad }), /against must be a non-empty string, on an add/);
+  }
+  assert.throws(() => dag.addModifier({ source: 's', target: 'd', op: 'append', value: { count: 1, die: 6, type: 'fire' }, against: 'x' }), /append takes only a value/);
+});
+
+test('against: a node read by another reads its value, not a situation', () => {
+  const dag = new DAG();
+  dag.addNode('a', { base: 10 });
+  dag.addNode('b', { base: 0 });
+  dag.addModifier({ source: 's', target: 'a', value: 5, against: 'x' });
+  dag.addModifier({ source: 't', target: 'b', from: 'a' });
+  assert.equal(dag.resolve('b'), 10);
+});
