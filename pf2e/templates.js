@@ -1168,6 +1168,7 @@ function applyTemplateNow(creature, template, selections, resolveSpell, recorder
     applyChange(statBlock, change, pool, template.sections);
     patches?.add(before, change);
   }
+  const offered = selectionList(rules, statBlock);
   applySelections(working, rules, selections ?? [], pool, template.sections, resolveSpell, patches);
   if (becameUndead(creature.stat_block, statBlock)) {
     const before = patches?.snapshot(STRIP_UNITS);
@@ -1183,7 +1184,7 @@ function applyTemplateNow(creature, template, selections, resolveSpell, recorder
   if (!patches) return { creature: working };
   return {
     creature: working,
-    patch_doc: { applied_patches: patches.groups.length ? patches.groups : null, selections: selectionList(rules), applied_selections: patches.applied },
+    patch_doc: { applied_patches: patches.groups.length ? patches.groups : null, selections: offered, applied_selections: patches.applied },
   };
 }
 
@@ -1373,10 +1374,12 @@ function record(groups, operations, change, selectionId) {
   return true;
 }
 
-// The template's choices, as Go lists them for the client to answer: every select effect with a selection.
-function selectionList(rules) {
+// The template's choices, as Go lists them for the client to answer: every select effect with a selection whose
+// conditional holds on the creature as the changes left it (4dqj: Air's sub-8th fly Speed is not offered at 9th).
+// An answer to one not offered still applies, so a saved answer never becomes a bad selection.
+function selectionList(rules, statBlock) {
   return (rules.changes ?? []).flatMap((change, ci) => (change.effects ?? []).flatMap((eff, ei) => {
-    if (eff.operation !== 'select' || !isObject(eff.selection)) return [];
+    if (eff.operation !== 'select' || !isObject(eff.selection) || !evaluateConditional(statBlock, eff.conditional)) return [];
     const sel = { id: `c${ci}/e${ei}`, change_category: change.change_category ?? '', target: eff.target ?? '', selection: eff.selection };
     if (typeof eff.conditional === 'string' && eff.conditional !== '') sel.conditional = eff.conditional;
     return [sel];
