@@ -221,6 +221,54 @@
       "selections": []
     },
     {
+      "id": "monster_families/bestiary/lich@monsters/bestiary/aasimar_redeemer",
+      "creature": "monsters/bestiary/aasimar_redeemer.json",
+      "template": "monster_families/bestiary/lich.json",
+      "selections": []
+    },
+    {
+      "id": "monster_families/bestiary/lich@monsters/bestiary/adult_red_dragon",
+      "creature": "monsters/bestiary/adult_red_dragon.json",
+      "template": "monster_families/bestiary/lich.json",
+      "selections": []
+    },
+    {
+      "id": "monster_families/bestiary/lich@monsters/bestiary/arbiter",
+      "creature": "monsters/bestiary/arbiter.json",
+      "template": "monster_families/bestiary/lich.json",
+      "selections": []
+    },
+    {
+      "id": "monster_families/bestiary/lich@monsters/bestiary/goblin_warrior",
+      "creature": "monsters/bestiary/goblin_warrior.json",
+      "template": "monster_families/bestiary/lich.json",
+      "selections": []
+    },
+    {
+      "id": "monster_families/bestiary/lich@monsters/bestiary/grizzly_bear",
+      "creature": "monsters/bestiary/grizzly_bear.json",
+      "template": "monster_families/bestiary/lich.json",
+      "selections": []
+    },
+    {
+      "id": "monster_families/bestiary/lich@monsters/bestiary/lich",
+      "creature": "monsters/bestiary/lich.json",
+      "template": "monster_families/bestiary/lich.json",
+      "selections": []
+    },
+    {
+      "id": "monster_families/bestiary/lich@monsters/bestiary/skeleton_guard",
+      "creature": "monsters/bestiary/skeleton_guard.json",
+      "template": "monster_families/bestiary/lich.json",
+      "selections": []
+    },
+    {
+      "id": "monster_families/bestiary/lich@monsters/bestiary/soulbound_doll",
+      "creature": "monsters/bestiary/soulbound_doll.json",
+      "template": "monster_families/bestiary/lich.json",
+      "selections": []
+    },
+    {
       "id": "monster_templates/bestiary/elite@monsters/bestiary/adult_red_dragon",
       "creature": "monsters/bestiary/adult_red_dragon.json",
       "template": "monster_templates/bestiary/elite.json",
@@ -341,5 +389,5 @@
       "selections": []
     }
   ],
-  "go_commit": "570f9398932b2cb4b1118d9ea7042802ebed3efc"
+  "go_commit": "8b7c84546329746b5eb1f0fa3562971ecfe9c2bb"
 }
