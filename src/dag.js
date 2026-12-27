@@ -225,8 +225,13 @@ export class DAG {
   // level: the level the effect counts from (doc 14 §3); only a rank's fold reads it. args go to the compute module.
   // entry: an add to a list node, { id, name?, ...data } (fc82.2). instead: { has, in, entry }, the entry added in its
   // place when list `in` has an entry with id `has` ('or darkvision if your ancestry already has low-light vision').
-  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against, level, effect, entry, instead }) {
+  // situation: a label like against, for a place or a moment rather than a foe ('in forests'), printed as written with no
+  // "vs." (fc82.19). It works as against does, and an effect has one or the other.
+  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead }) {
     this.#changed();
+    if (situation !== undefined && vs !== undefined) throw new Error(`modifier ${source} on ${target}: against or situation, not both`);
+    const against = situation ?? vs;
+    const situated = situation === undefined ? undefined : true;
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
     if (entry !== undefined || instead !== undefined) return this.#addEntry({ source, target, op, value, from, compute, bonus_type, against, level, effect, entry, instead, where });
@@ -261,7 +266,7 @@ export class DAG {
     if (where !== undefined && !(isObject(where) && Object.values(where).every((v) => ['string', 'number', 'boolean'].includes(typeof v)))) {
       throw new Error(`modifier ${source} on ${target}: where must be an object of strings, numbers or booleans`);
     }
-    this.#push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, level, effect });
+    this.#push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, situation: situated, level, effect });
   }
 
   #addEntry({ source, target, op, value, from, compute, bonus_type, against, level, effect, entry, instead, where }) {
@@ -447,7 +452,7 @@ export class DAG {
       // An append has no level: it adds a damage component, which no fold reads.
       const at = e.op === 'append' || (level === undefined && e.level === undefined) ? undefined : Math.max(level ?? 0, e.level ?? 0);
       const args = e.args === undefined ? undefined : JSON.parse(JSON.stringify(e.args), (k, v) => fill(v));
-      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, level: at, effect: e.op === 'append' ? undefined : i };
+      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, level: at, effect: e.op === 'append' ? undefined : i };
       if (e.entry !== undefined || e.instead !== undefined) Object.assign(m, { entry: e.entry, instead: e.instead && { ...e.instead, in: fill(e.instead.in) }, level: undefined });
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
@@ -541,6 +546,7 @@ export class DAG {
         if (m.target !== name) entry.target = m.target;
         if (m.where !== undefined) entry.where = copy(m.where);
         if (m.against !== undefined) entry.against = m.against;
+        if (m.situation) entry.situation = true;
         return entry;
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
@@ -564,7 +570,7 @@ export class DAG {
     // Each situation: the node's own modifiers and that situation's, stacked together, so a situational status bonus
     // and a status bonus that always applies count once.
     const labels = [...new Set(lines.map((m) => m.against).filter((a) => a !== undefined))].sort();
-    if (labels.length) result.situational = labels.map((against) => ({ against, ...this.#total(node, lines.filter((m) => m.against === undefined || m.against === against), added) }));
+    if (labels.length) result.situational = labels.map((against) => ({ against, ...(lines.some((m) => m.against === against && m.situation) ? { situation: true } : {}), ...this.#total(node, lines.filter((m) => m.against === undefined || m.against === against), added) }));
     memo.set(name, result);
     return result;
   }

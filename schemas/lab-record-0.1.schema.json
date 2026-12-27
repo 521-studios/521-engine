@@ -316,6 +316,22 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "give"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/give_params"
+              }
+            }
+          }
         }
       ]
     },
@@ -371,6 +387,10 @@
               "$ref": "#/$defs/user_copy"
             }
           ]
+        },
+        "why": {
+          "type": "string",
+          "description": "The person's reason for the pick (\"GM said yes\"); shown with any mark on it."
         }
       },
       "additionalProperties": false
@@ -411,6 +431,9 @@
           "additionalProperties": {
             "$ref": "#/$defs/ref"
           }
+        },
+        "why": {
+          "type": "string"
         }
       },
       "additionalProperties": false,
@@ -696,7 +719,8 @@
         "proficiencies",
         "attribute_boosts",
         "feats",
-        "class_features"
+        "class_features",
+        "given"
       ],
       "properties": {
         "ancestry": {
@@ -883,7 +907,6 @@
             "required": [
               "level",
               "kind",
-              "slot",
               "feat"
             ],
             "properties": {
@@ -901,6 +924,7 @@
                 ]
               },
               "slot": {
+                "description": "The slot of the step or grant that brought it; none for a feat given without a slot (a give step).",
                 "$ref": "#/$defs/slot"
               },
               "feat": {
@@ -916,7 +940,6 @@
             "type": "object",
             "required": [
               "level",
-              "slot",
               "name"
             ],
             "properties": {
@@ -924,10 +947,39 @@
                 "$ref": "#/$defs/level"
               },
               "slot": {
+                "description": "As feats: none for one given without a slot.",
                 "$ref": "#/$defs/slot"
               },
               "name": {
                 "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "given": {
+          "description": "Everything put on the character without a slot (give steps, fc82.19): by level, then step id. A given feat or class feature is also in feats or class_features. A user-written entry has no ref.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "level"
+            ],
+            "properties": {
+              "level": {
+                "$ref": "#/$defs/level"
+              },
+              "name": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              },
+              "ref": {
+                "$ref": "#/$defs/record_ref"
               }
             },
             "additionalProperties": false
@@ -1108,6 +1160,47 @@
           "$ref": "#/$defs/license"
         }
       }
+    },
+    "give_params": {
+      "description": "A record put on the character without a slot (fc82.19): a published or shipped ref, a user copy, or { json } written in the step. level is the character's level when it was given.",
+      "type": "object",
+      "required": [
+        "record"
+      ],
+      "properties": {
+        "record": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "$ref": "#/$defs/shipped_ref"
+            },
+            {
+              "$ref": "#/$defs/user_copy"
+            },
+            {
+              "type": "object",
+              "required": [
+                "json"
+              ],
+              "properties": {
+                "json": {
+                  "type": "object"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

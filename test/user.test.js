@@ -61,7 +61,7 @@ test('a user record that fails the check waits with its errors; a target that na
   const r = run({ x: user('x', [{ target: 'a', compute: 'cmp:x' }]), y: user('y', [{ target: 'nowhere.at.all', value: 1 }, { target: 'b', value: 2 }]) },
     [pick('S1', 'p', 'x'), pick('S2', 'q', 'y')]);
   assert.deepEqual(r.steps.find((s) => s.id === 'S1'), { id: 'S1', status: 'waiting', reason: "not a valid user record: effects/0: compute isn't allowed in a user record" });
-  assert.deepEqual(r.marks, [{ code: 'bad_reference', app: 'S2', effect: 0, node: 'nowhere.at.all' }]);
+  assert.deepEqual(r.marks, [{ code: 'bad_reference', app: 'S2', effect: 0, node: 'nowhere.at.all', kind: 'fault' }, { code: 'homemade', app: 'S2', kind: 'rule' }]);
   assert.equal(r.graph.resolve('b'), 2);
 });
 
@@ -70,7 +70,7 @@ test('user effects across the build: from the record that passes the cap on, non
   const steps = [pick('S1', 'p', 'x'), pick('S2', 'q', 'y'), pick('S3', 'r', 'z')];
   for (const order of [steps, [...steps].reverse()]) {
     const r = run(records, order, { userCap: 3 });
-    assert.deepEqual(r.marks, [{ code: 'too_many_user_effects', app: 'S2', limit: 'effects', cap: 3 }, { code: 'too_many_user_effects', app: 'S3', limit: 'effects', cap: 3 }]);
+    assert.deepEqual(r.marks.filter((m) => m.code !== 'homemade'), [{ code: 'too_many_user_effects', app: 'S2', limit: 'effects', cap: 3, kind: 'fault' }, { code: 'too_many_user_effects', app: 'S3', limit: 'effects', cap: 3, kind: 'fault' }]);
     assert.deepEqual([r.graph.resolve('a'), r.graph.resolve('b')], [2, 0], 'S3 would fit, but is newer than S2');
     assert.equal(r.steps.every((s) => s.status === 'applied'), true, 'the entry stays, only its effects go');
   }
@@ -81,13 +81,13 @@ test('review of #128: a granted user record is checked; a user node never takes 
   // A checked record granting one that changes stacking: the grant is marked bad_record and nothing of it loads.
   const sneaky = { id: 'user:y', stacking: { status: 'sum' }, effects: [{ target: 'a', value: 1, bonus_type: 'status' }] };
   const r = run({ x: { ...user('x', []), grants: [{ id: 'g', ref: { json: {}, lab: { type: 'feat', id: 'y' } } }] }, y: sneaky }, [pick('S1', 'p', 'x')]);
-  assert.deepEqual(r.marks, [{ code: 'bad_record', app: 'S1/g', message: 'not a valid user record: unknown field stacking' }]);
+  assert.deepEqual(r.marks, [{ code: 'bad_record', app: 'S1/g', message: 'not a valid user record: unknown field stacking', kind: 'fault' }, { code: 'homemade', app: 'S1', kind: 'rule' }]);
   assert.equal(r.graph.resolve('a'), 0);
   // A user record at level 0, with a step id that sorts before 'root', declares the root's node: the root's stands.
   const root = { ...ROOT, choices: [{ id: 'early', level: 0, from: { type: 'feat' } }] };
   const early = build(root, [{ kind: 'choice', id: 'A1', v: 1, params: { slot: 'root/early', pick: { json: {}, lab: { type: 'feat', id: 'z' } } } }],
     () => ({ id: 'user:z', type: 'feat', nodes: { a: { base: 999 } } }));
-  assert.deepEqual([early.graph.resolve('a'), early.marks.map((m) => [m.code, m.app])], [0, [['node_conflict', 'A1']]]);
+  assert.deepEqual([early.graph.resolve('a'), early.marks.map((m) => [m.code, m.app])], [0, [['node_conflict', 'A1'], ['homemade', 'A1']]]);
   assert.deepEqual(errs({ json: { sources: [null] } }), ['json/sources must be a list of { name, page }']);
   assert.deepEqual([ok({ json: { ancestry: { sizes: ['Medium', 'Small'] } } }).ok, errs({ json: { ancestry: { sizes: [3] } } }).length], [true, 1]);
   let reads = 0;
@@ -96,7 +96,7 @@ test('review of #128: a granted user record is checked; a user node never takes 
   assert.deepEqual(errs({ effects: [{ target: 'd', op: 'append', value: { count: 1, die: 6, type: 'fire', persistent: true, formula: 'x', anything: 1 } }] }),
     ["effects/0: formula isn't allowed in an appended component", "effects/0: anything isn't allowed in an appended component"]);
   // A target that names nothing is marked (damage names and lists count as names; a prefix of one doesn't).
-  assert.deepEqual(run({ q: user('q', [{ target: 'a.x', value: 1 }]) }, [pick('S1', 'p', 'q')]).marks.map((m) => m.node), ['a.x']);
+  assert.deepEqual(run({ q: user('q', [{ target: 'a.x', value: 1 }]) }, [pick('S1', 'p', 'q')]).marks.map((m) => m.node), ['a.x', undefined], 'and homemade');
 });
 
 test("521-Architect's review of #128: a json copy with no lab is a user's; field shapes and number sizes are checked", () => {
@@ -128,7 +128,7 @@ const many = (records, caps = { userReads: 2000, userCap: 2000 }) => {
 
 test('a user effect closing a cycle with published ones is dropped, and the published ones stay: "Dexterity from AC" leaves AC alone', () => {
   const r = many([user('r0', [{ target: 'dex', from: 'ac' }, { target: 'dex', value: 1 }])]);
-  assert.deepEqual(r.marks, [{ code: 'cycle', app: 'S00', effects: [0], path: ['ac', 'dex', 'ac'] }]);
+  assert.deepEqual(r.marks, [{ code: 'cycle', app: 'S00', effects: [0], path: ['ac', 'dex', 'ac'], kind: 'fault' }, { code: 'homemade', app: 'S00', kind: 'rule' }]);
   assert.deepEqual([r.graph.resolve('dex'), r.graph.resolve('ac')], [4, 14], 'the published ac from dex stays, and the user +1 counts');
 });
 
@@ -136,11 +136,12 @@ test('2,000 user cycles drop in one round, one mark each record: on one node, tw
   const recs = (effects) => Array.from({ length: 20 }, (_, i) => user(`r${i}`, Array.from({ length: 100 }, () => effects)));
   for (const [effects, node, value] of [[{ target: 'x', from: 'x' }, 'x', 0], [{ target: 'str', from: 'atk' }, 'atk', 3]]) {
     const r = many(recs(effects));
-    assert.deepEqual([r.marks.length, r.marks.every((m) => m.code === 'cycle' && m.effects.length === 100)], [20, true]);
+    const cycles = r.marks.filter((m) => m.code === 'cycle');
+    assert.deepEqual([cycles.length, cycles.every((m) => m.effects.length === 100), r.marks.length], [20, true, 40]);
     assert.equal(r.graph.resolve(node), value, 'the module still reads the real Strength');
   }
   const pair = many([user('r0', [{ target: 'x', from: 'str' }, { target: 'str', from: 'x' }, { target: 'str', value: 1 }])]);
-  assert.deepEqual(pair.marks.map((m) => [m.code, m.effects]), [['cycle', [0, 1]]]);
+  assert.deepEqual(pair.marks.map((m) => [m.code, m.effects]), [['cycle', [0, 1]], ['homemade', undefined]]);
   assert.equal(pair.graph.resolve('atk'), 4);
 });
 

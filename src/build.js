@@ -26,6 +26,16 @@ const own = (o, k) => (o !== null && typeof o === 'object' && Object.hasOwn(o, k
 // What a choice takes: a number, a value (options, effects or a list), or else a record.
 const kindOf = (c) => (c.number ? 'number' : c.options || c.effects || c.from?.list !== undefined ? 'value' : 'record');
 const SKIP = Symbol('skip'); // a filter value that can't be read: not checked
+// A give's record (fc82.19 c): a ref the host fetches, or { json } written in the step itself, which isn't fetched.
+const inline = (r) => r !== null && typeof r === 'object' && 'json' in r && r.lab === undefined;
+const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s.params.record : undefined);
+// Each mark's kind (fc82.19, 521-Architect): rule, a departure from the book a GM may approve (red until then); ask, a
+// pick that needs the GM's say on access; fault, something wrong with the records or the build; info, nothing broken.
+const KIND = {
+  off_list: 'rule', over_count: 'rule', over_pool: 'rule', over_max: 'rule', not_distinct: 'rule', repeated: 'rule', given: 'rule', homemade: 'rule',
+  superseded: 'info', already_has: 'info',
+};
+const ASK = 'needs access, ask your GM';
 const slotOf = (slot) => [slot.slice(0, slot.lastIndexOf('/')), slot.slice(slot.lastIndexOf('/') + 1)];
 
 // Every record the build can need, for the host to fetch in one batch: the steps' picks and items, and the grants of
@@ -41,7 +51,7 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
   };
   visit(root);
   for (const s of steps) {
-    const ref = s.kind === 'equip' ? s.params?.item : isRef(s.params?.pick) ? s.params.pick : undefined;
+    const ref = s.kind === 'equip' ? s.params?.item : s.kind === 'give' ? givenRef(s) : isRef(s.params?.pick) ? s.params.pick : undefined;
     if (ref && !refs.has(keyOf(ref))) {
       refs.set(keyOf(ref), ref);
       visit(loadRecord(ref));
@@ -144,6 +154,25 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
       if (!userOk(s, record, s.params.item)) return false;
       return addApp(s.id, record, 1, undefined, { how: 'equipped', ref: s.params.item, why: whyOf(s) }) || capped();
+    }
+    if (s.kind === 'give') {
+      // { level?, why?, record }: a record put on the character without a slot. Its application is the step id.
+      const { record: r, level: at = 1 } = s.params ?? {};
+      if (r === null || typeof r !== 'object' || !Number.isInteger(at) || at < 0) return wait(s, 'malformed step'), false;
+      if (at > level) return wait(s, `given at level ${at}, above the character's ${level}`), false;
+      let record;
+      if (inline(r)) {
+        const { ok, errors } = checkUserRecord(r.json);
+        if (!ok) return wait(s, `not a valid user record: ${errors.join('; ')}`), false;
+        record = { ...r.json, id: `user:give:${s.id}`, json: r.json };
+      } else {
+        record = fetch(r);
+        if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
+        if (!userOk(s, record, r)) return false;
+      }
+      // A weapon, armor or shield is carried: an equip step, so it's gear and its Strikes show (521-engine, fc82.19).
+      if (['weapon', 'armor', 'shield'].includes(record.type)) return wait(s, 'use equip'), false;
+      return addApp(s.id, record, at, undefined, { how: 'given', ref: inline(r) ? undefined : r, why: whyOf(s) }) || capped();
     }
     if (s.kind !== 'choice') return wait(s, `${s.kind} steps are not supported yet`), false;
     const { slot, pick } = s.params ?? {};
@@ -466,7 +495,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       // access (fc82.6): print offers these and "any other … to which you have access", which is the GM's call.
       if (c.options) {
         const opt = c.options.find((o) => (typeof o === 'string' ? o : o?.id) === pick.value);
-        if (opt === undefined) return { reason: c.access ? 'needs access, ask your GM' : 'not in options' };
+        if (opt === undefined) return { reason: c.access ? ASK : 'not in options' };
         // An option { id, when: { node, min?, max? } } is on the list while the node is within the inclusive range
         // (fc82.6.1); access doesn't reach it. A missing node is bad_reference, and the when isn't checked.
         const w = typeof opt === 'object' ? opt.when : undefined;
@@ -525,9 +554,25 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       const node = fill(name, '{app}', path);
       if (Number.isFinite(max) && !maxed.has(node) && Object.hasOwn(values, node) && values[node] > max) {
         maxed.add(node);
-        mark('over_max', { node, max, value: values[node] });
+        // apps: the applications whose effects reach the node (the two suits of armor), each a part a GM may approve.
+        const by = [...new Set(graph.effectsOn(node).map((m) => owner.get(m.source)?.app).filter((a) => a !== undefined))].sort();
+        mark('over_max', { node, max, value: values[node], apps: by });
       }
     }
+  }
+
+  // Not in the book (fc82.19 c, Devon: red until a GM approves it): a give of a published or shipped record is given; a
+  // user-written record, however it came, is homemade, one mark for its application (what it grants is under it).
+  for (const [path, { from, user }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
+    if (user && from.how !== 'granted') mark('homemade', { app: path });
+    else if (from.how === 'given') mark('given', { app: path });
+  }
+  // Every mark names its kind; one about a step, or a step's application, carries the step's why.
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  for (const m of marks) {
+    m.kind = KIND[m.code] === 'rule' && m.code === 'off_list' && m.reason === ASK ? 'ask' : KIND[m.code] ?? 'fault';
+    const why = whyOf(byId.get(m.step ?? m.app) ?? {});
+    if (why !== undefined) m.why = why;
   }
 
   // Open: each slot that exists with fewer answers than its count, and with some of its pool left.
