@@ -1,0 +1,307 @@
+// build() and refsOf() (doc 14 §5): a character's steps, replayed into a DAG over the records they pick and grant.
+// Passes are structural (slots, loads, node names) and never resolve; the graph resolves once, at the end, and every
+// count, pool, filter and repeat only marks. A failed resolve drops its cause and resolves again, never the build.
+import { DAG } from './dag.js';
+
+const CAP = 2000; // applications; a guess, to be set by measuring (doc 14 §9)
+const NAME = /^[a-z][a-z0-9_]*$/;
+const isRef = (pick) => pick !== null && typeof pick === 'object' && !('value' in pick) && !('number' in pick);
+const keyOf = (ref) => ref.entry_id ?? ref.game_id ?? ref.id ?? JSON.stringify(ref);
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const fill = (s, key, value) => (typeof s === 'string' ? s.replaceAll(key, () => value) : s);
+// A record's effects with key ({pick} or {new}) filled in target, from and args.
+const filled = (effects, key, value) => effects.map((e) => ({
+  ...e, target: fill(e.target, key, value), ...(e.from !== undefined ? { from: fill(e.from, key, value) } : {}),
+  ...(e.args !== undefined ? { args: JSON.parse(JSON.stringify(e.args), (k, v) => fill(v, key, value)) } : {}),
+}));
+const slotOf = (slot) => [slot.slice(0, slot.lastIndexOf('/')), slot.slice(slot.lastIndexOf('/') + 1)];
+
+// Every record the build can need, for the host to fetch in one batch: the steps' picks and items, and the grants of
+// the root and of every record loadRecord already has (a published record's grants ship in its overlay, doc 14 §6).
+export function refsOf(root, steps, loadRecord = () => undefined) {
+  const refs = new Map();
+  const visit = (record) => {
+    for (const g of record?.grants ?? []) {
+      if (refs.has(keyOf(g.ref))) continue;
+      refs.set(keyOf(g.ref), g.ref);
+      visit(loadRecord(g.ref));
+    }
+  };
+  visit(root);
+  for (const s of steps) {
+    const ref = s.kind === 'equip' ? s.params?.item : isRef(s.params?.pick) ? s.params.pick : undefined;
+    if (ref && !refs.has(keyOf(ref))) {
+      refs.set(keyOf(ref), ref);
+      visit(loadRecord(ref));
+    }
+  }
+  return [...refs.values()];
+}
+
+// loadRecord(ref): the record, null (no such record) or undefined (not fetched yet). options: registry (compute
+// modules), lists ({ skills: [...] }: the lists a filter may name).
+export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
+  const marks = [];
+  const mark = (code, fields) => marks.push({ code, ...fields });
+  const missing = new Map();
+  const status = new Map(steps.map((s) => [s.id, s.on === false ? { status: 'off' } : { status: 'waiting', reason: 'no slot yet' }]));
+  const on = steps.filter((s) => s.on !== false);
+
+  // Level: the highest answer to root/level; the rest are superseded. Slots open on the answer alone.
+  const levelSteps = on.filter((s) => s.kind === 'choice' && s.params?.slot === 'root/level' && Number.isInteger(s.params.pick?.number));
+  const top = levelSteps.reduce((a, s) => (a && a.params.pick.number >= s.params.pick.number ? a : s), undefined);
+  const level = top?.params.pick.number ?? 1;
+  for (const s of levelSteps) if (s !== top) mark('superseded', { step: s.id, slot: 'root/level', by: top.id });
+
+  // Applications: path -> { record, level, chain (record ids up to the root, for grant loops) }.
+  const apps = new Map();
+  const nodes = new Set(); // every node name the build has so far, for value picks' targets
+  const declare = (record, path) => {
+    for (const n of Object.keys(record.nodes ?? {})) nodes.add(fill(n, '{app}', path));
+    for (const [n, d] of Object.entries(record.damage ?? {})) {
+      d.components?.forEach((_, i) => ['count', 'die', 'flat'].forEach((k) => nodes.add(`${fill(n, '{app}', path)}.${i}.${k}`)));
+    }
+  };
+  const fetch = (ref) => {
+    const record = loadRecord(ref);
+    if (record === undefined) missing.set(keyOf(ref), ref);
+    return record;
+  };
+  const seen = new Map(); // record id -> first application, for repeated
+  const addApp = (path, record, at, chain = new Set()) => {
+    if (apps.size >= CAP) {
+      if (!marks.some((m) => m.code === 'too_many_applications')) mark('too_many_applications', { cap: CAP, at: path });
+      return false;
+    }
+    apps.set(path, { record, level: at, chain: new Set([...chain, record.id]) });
+    declare(record, path);
+    if (seen.has(record.id) && !record.repeatable) mark('repeated', { app: path, record: record.id, first: seen.get(record.id) });
+    else if (!seen.has(record.id)) seen.set(record.id, path);
+    for (const g of record.grants ?? []) {
+      if ((g.level ?? 0) > level) continue;
+      const gpath = `${path}/${g.id}`;
+      const granted = fetch(g.ref);
+      if (granted === null) mark('no_such_record', { app: gpath, ref: g.ref });
+      if (!granted) continue;
+      if (apps.get(path).chain.has(granted.id)) mark('grant_loop', { app: gpath, record: granted.id });
+      else addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain);
+    }
+    return true;
+  };
+  addApp('root', root, 0);
+
+  // Passes over the waiting steps, in stored order, until one applies nothing (doc 14 §5, steps 3 and 4).
+  const picks = []; // applied value and number picks: { step, slot, choice, app, value, level, effects, expansion? }
+  const expansions = new Map(); // '<expansion>:<name>' -> its object
+  const wait = (s, reason) => status.set(s.id, { status: 'waiting', reason });
+  const tryStep = (s) => {
+    if (s.kind === 'equip') {
+      const record = fetch(s.params.item);
+      if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
+      return addApp(s.id, record, 1);
+    }
+    if (s.kind !== 'choice') return wait(s, `${s.kind} steps are not supported yet`), false;
+    const { slot, pick } = s.params;
+    const [path, id] = slotOf(slot);
+    const app = apps.get(path);
+    const choice = app?.record.choices?.find((c) => c.id === id);
+    if (!choice || (choice.level ?? 0) > level) return wait(s, 'no slot yet'), false;
+    const at = Math.max(choice.level ?? 0, app.level);
+    if ('number' in pick) {
+      if (s === top) picks.push({ step: s, slot, choice, app: path, value: pick.number, level: at, effects: [{ target: choice.node, op: 'set', value: pick.number }] });
+      return true;
+    }
+    if (!('value' in pick)) {
+      const record = fetch(pick);
+      if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
+      return addApp(s.id, record, at);
+    }
+    if (typeof pick.value !== 'string' || !NAME.test(pick.value)) return wait(s, 'not a valid name'), false;
+    const effects = filled(choice.effects ?? [], '{pick}', pick.value);
+    // A target, or a from, that doesn't exist waits: a record that adds it may still arrive. Under new, the root's
+    // expansion makes the target, once.
+    let expansion;
+    for (const e of effects) {
+      if (e.from !== undefined && !nodes.has(e.from)) return wait(s, `no node ${e.from}`), false;
+      if (nodes.has(e.target)) continue;
+      const x = choice.new && root.expansions?.[choice.new];
+      if (!x || !Object.keys(x.nodes).some((n) => fill(n, '{new}', pick.value) === e.target)) return wait(s, `no node ${e.target}`), false;
+      expansion = `${choice.new}:${pick.value}`;
+    }
+    if (expansion && !expansions.has(expansion)) {
+      const x = root.expansions[choice.new];
+      const nodesOf = Object.fromEntries(Object.entries(x.nodes).map(([n, d]) => [fill(n, '{new}', pick.value), { ...d, data: { ...d.data, label: pick.name ?? pick.value } }]));
+      expansions.set(expansion, { app: `root/new:${expansion}`, level: 0, obj: { id: root.id, nodes: nodesOf, effects: filled(x.effects ?? [], '{new}', pick.value) } });
+      for (const n of Object.keys(nodesOf)) nodes.add(n);
+    }
+    picks.push({ step: s, slot, choice, app: path, value: pick.value, level: at, effects });
+    return true;
+  };
+  let waiting = on.filter((s) => s.kind !== 'choice' || s.params?.slot !== 'root/level' || s === top);
+  for (const s of on) if (!waiting.includes(s)) status.set(s.id, { status: 'applied' });
+  for (let progress = true; progress;) {
+    progress = false;
+    waiting = waiting.filter((s) => {
+      if (!tryStep(s)) return true;
+      status.set(s.id, { status: 'applied' });
+      progress = true;
+      return false;
+    });
+  }
+
+  // Load in a fixed order: by level, then by application path (doc 14 §5, step 5). A global node a second
+  // application declares is shared; a different base or data marks node_conflict.
+  const objects = [
+    ...[...apps].map(([path, { record, level: at }]) => ({ app: path, level: at, obj: record })),
+    ...expansions.values(),
+    ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects } })),
+  ].sort((a, b) => a.level - b.level || cmp(a.app, b.app))
+    .map(({ app, level: at, obj }) => {
+      // Effects above the character's level don't count yet; index keeps each one's place in its record (§5).
+      const index = (obj.effects ?? []).flatMap((e, i) => ((e.level ?? 0) <= level ? [i] : []));
+      return { app, level: at, obj: { ...obj, effects: index.map((i) => obj.effects[i]) }, index };
+    });
+  const owner = new Map(objects.map((o) => [`${o.obj.id}@${o.app}`, o]));
+
+  const load = () => {
+    const graph = new DAG();
+    const declared = new Map(); // node -> { app, json }
+    for (const o of objects) {
+      const own = {};
+      for (const [n, d] of Object.entries(o.obj.nodes ?? {})) {
+        if (n.includes('{app}')) {
+          own[n] = d;
+          continue;
+        }
+        const json = JSON.stringify([d.base ?? 0, d.data ?? null]);
+        const first = declared.get(n);
+        if (!first) {
+          declared.set(n, { app: o.app, json });
+          own[n] = d;
+        } else if (first.json !== json && !o.conflicts) mark('node_conflict', { app: o.app, node: n, with: first.app });
+      }
+      o.conflicts = true; // marked once, on the first load
+      try {
+        graph.load({ ...o.obj, nodes: own }, registry, { app: o.app, level: o.level });
+      } catch (err) {
+        if (!o.bad) mark('bad_record', { app: o.app, message: err.message });
+        o.bad = true;
+      }
+    }
+    return graph;
+  };
+
+  // Resolve every node in name order; a cycle or a missing read drops the effects that caused it and loads again.
+  // Each round drops at least one effect, so this ends.
+  let graph;
+  for (;;) {
+    graph = load();
+    const err = (() => {
+      try {
+        for (const n of graph.names().sort()) graph.resolve(n);
+        return undefined;
+      } catch (e) {
+        if (e.code === 'cycle' || e.code === 'missing_node') return e;
+        throw e;
+      }
+    })();
+    if (!err) break;
+    const culprits = err.code === 'cycle' ? err.sources : [err.by];
+    // Highest index first, so dropping one doesn't move the next.
+    for (const { source, effect } of [...culprits].sort((a, b) => b.effect - a.effect)) {
+      const o = owner.get(source);
+      const at = o.index[effect];
+      o.obj = { ...o.obj, effects: o.obj.effects.filter((_, i) => i !== effect) };
+      o.index = o.index.filter((_, i) => i !== effect);
+      mark(err.code === 'cycle' ? 'cycle' : 'bad_reference', { app: o.app, effect: at, ...(err.code === 'cycle' ? { path: err.path } : { node: err.node }) });
+    }
+  }
+  const values = graph.resolveAll();
+
+  // The end check (doc 14 §5, step 6): counts, pools, filters, distinct. A count, pool or filter that reads a node
+  // the build doesn't have marks its choice bad_reference and isn't checked.
+  const applied = (s) => status.get(s.id).status === 'applied';
+  const answers = new Map(); // slot -> applied steps, in stored order
+  for (const s of on) if (s.kind === 'choice' && applied(s) && s.params.slot !== 'root/level') answers.set(s.params.slot, [...(answers.get(s.params.slot) ?? []), s]);
+  const read = (slot, node) => {
+    if (Object.hasOwn(values, node)) return values[node];
+    mark('bad_reference', { slot, node });
+    return undefined;
+  };
+  const countOf = (slot, c) => (c === undefined ? 1 : typeof c === 'number' ? c : (() => {
+    const v = read(slot, c.node);
+    return v === undefined ? undefined : Math.max(c.min ?? 0, v + (c.plus ?? 0));
+  })());
+  const slots = [...apps].flatMap(([path, { record }]) => (record.choices ?? []).filter((c) => (c.level ?? 0) <= level).map((c) => [`${path}/${c.id}`, c]));
+  const pools = new Map(); // pool node -> applied steps across its choices, in stored order
+  const counts = new Map();
+  for (const [slot, c] of slots) {
+    const got = answers.get(slot) ?? [];
+    const count = c.pool !== undefined && c.count === undefined ? Infinity : countOf(slot, c.count);
+    counts.set(slot, count);
+    if (count !== undefined) for (const s of got.slice(count)) mark('over_count', { step: s.id, slot, count });
+    if (c.pool !== undefined) pools.set(c.pool, [...(pools.get(c.pool) ?? []), ...got]);
+    const values = got.map((s) => keyOf(s.params.pick.value !== undefined ? { id: s.params.pick.value } : s.params.pick));
+    if (c.distinct) got.forEach((s, i) => values.indexOf(values[i]) < i && mark('not_distinct', { step: s.id, slot }));
+    for (const s of got) {
+      const why = offList(c, s.params.pick, slot);
+      if (why) mark('off_list', { step: s.id, slot, ...why });
+    }
+  }
+  const left = new Map();
+  for (const [pool, got] of pools) {
+    const size = read(`pool ${pool}`, pool);
+    if (size === undefined) continue;
+    const ordered = on.filter((s) => got.includes(s));
+    for (const s of ordered.slice(Math.max(0, size))) mark('over_pool', { step: s.id, slot: s.params.slot, pool, size });
+    left.set(pool, size - ordered.length);
+  }
+
+  function offList(c, pick, slot) {
+    if ('value' in pick) {
+      if (c.options && !c.options.includes(pick.value)) return { reason: 'not in options' };
+      if (c.from?.list !== undefined) return (lists[c.from.list] ?? []).includes(pick.value) ? undefined : { reason: `not on list ${c.from.list}` };
+      return undefined;
+    }
+    const record = loadRecord(pick);
+    return c.from && record ? filterFails(c.from, record, slot) : undefined;
+  }
+  function filterFails(f, record, slot) {
+    for (const [k, want] of Object.entries(f)) {
+      const v = (x) => (x !== null && typeof x === 'object' && 'node' in x ? graph.explain(x.node)?.data?.value : x);
+      if (k === 'any') {
+        if (want.every((g) => filterFails(g, record, slot))) return { reason: 'no filter in any holds' };
+      } else if (k === 'type') {
+        if (record.type !== v(want)) return { reason: `type is not ${v(want)}` };
+      } else if (k === 'traits') {
+        const need = want.map((t) => (typeof t === 'object' && !Object.hasOwn(values, t.node) ? (read(slot, t.node), undefined) : v(t)));
+        if (need.includes(undefined)) return undefined;
+        const lacks = need.filter((t) => !(record.traits ?? []).includes(t));
+        if (lacks.length) return { reason: `lacks traits ${lacks.join(', ')}` };
+      } else if (k === 'level') {
+        const l = record.level ?? 0;
+        if ((want.min !== undefined && l < want.min) || (want.max !== undefined && l > want.max)) return { reason: `level ${l} is outside ${JSON.stringify(want)}` };
+      } else return { reason: `unknown filter field ${k}` };
+    }
+    return undefined;
+  }
+
+  // Open: each slot that exists with fewer answers than its count, and with some of its pool left.
+  const open = [
+    ...(top ? [] : ['root/level']),
+    ...slots.filter(([slot, c]) => slot !== 'root/level' && (answers.get(slot)?.length ?? 0) < (counts.get(slot) ?? 0)
+      && (c.pool === undefined || (left.get(c.pool) ?? 0) > 0)).map(([slot]) => slot),
+  ];
+
+  return {
+    status: missing.size ? 'unfinished' : 'done',
+    missing: [...missing.values()],
+    graph,
+    level,
+    applications: [...apps].map(([path, { record, level: at }]) => ({ path, record: record.id, level: at })),
+    picks: picks.map((p) => ({ step: p.step.id, slot: p.slot, value: p.value, level: p.level })),
+    steps: steps.map((s) => ({ id: s.id, ...status.get(s.id) })),
+    marks,
+    open,
+  };
+}

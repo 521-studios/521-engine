@@ -252,6 +252,10 @@ export class DAG {
     return this.#explain(name, this.#memo()).resolved;
   }
 
+  names() {
+    return [...this.#nodes.keys()];
+  }
+
   resolveAll() {
     const memo = this.#memo();
     return Object.fromEntries([...this.#nodes.keys()].map((n) => [n, this.#explain(n, memo).resolved]));

@@ -3,10 +3,10 @@
 // a full replay, a changed answer and one explain(). No real class data. Runs the same in Node
 // (tools/bench-character.mjs), goja (go run . bench) and a browser (tools/bench-browser.py).
 //
-// There is no build() yet (PR 3), so "replay" is load + one resolve of every node. Since PR 2 ranks fold level by level
-// (doc 14 §3), one proficiency module serves every ranked number through its args, and each application loads with its
-// path and level.
-import { DAG } from '../src/dag.js';
+// Since PR 3 "replay" is build() (doc 14 §5): the root has a slot for each application, a step picks each one, and
+// build() runs its passes, loads, resolves and checks; then applyTo. Ranks fold level by level (doc 14 §3), and one
+// proficiency module serves every ranked number through its args.
+import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
 
 const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -41,8 +41,8 @@ export const modules = () => {
 
 // The root: level, attributes, ranks, the numbers a stat block shows (with pointers), Strikes with damage.
 function root(doc) {
-  const nodes = { level: { base: 20, pointer: '/level' } };
-  doc.level = 20;
+  const nodes = { level: { base: 1, pointer: '/level' } };
+  doc.level = 1;
   const effects = [];
   const put = (name, base = 0, pointer = true, data) => {
     if (pointer) doc[name] = base;
@@ -70,7 +70,7 @@ function root(doc) {
   }
   // A few wildcards over every skill, read with where, as armor and conditions do.
   effects.push({ target: 'skills.*', value: -1, bonus_type: 'status', where: { attribute: 'dex' } }, { target: 'skills.*', value: -1, bonus_type: 'item', where: { attribute: 'str' } });
-  return { id: 'root', level: 0, stacking: { status: 'highest', circumstance: 'highest', item: 'highest' }, nodes, damage, effects };
+  return { id: 'root', stacking: { status: 'highest', circumstance: 'highest', item: 'highest' }, nodes, damage, effects };
 }
 
 // An application: a feat, a class feature, a boost. A stress one has its own nodes (some reading others' nodes),
@@ -109,21 +109,28 @@ function application(i, rand, prior, shape) {
 
 // One build: the root, then n applications of a shape. change picks a different seed for one application (a changed
 // answer).
+// The root gets a level choice and a slot per application; the steps answer level 20 and pick each application.
 export function generate({ apps = 119, seed = 521, change, shape = 'stress' } = {}) {
   const doc = {};
-  const objs = [root(doc)];
+  const top = root(doc);
+  const objs = [top];
   const prior = [];
   for (let i = 0; i < apps; i++) {
     const app = application(i, rng(i === change ? seed * 7 + i : seed + i), prior, SHAPES[shape]);
     objs.push(app);
     prior.push(...Object.keys(app.nodes).slice(4));
   }
-  return { doc, objs };
+  const records = new Map(objs.slice(1).map((o) => [o.id, { ...o, type: 'feat' }]));
+  top.choices = [{ id: 'level', level: 1, number: { min: 1, max: 20 }, node: 'level' }, ...objs.slice(1).map((o) => ({ id: `slot-${o.id}`, level: o.level, from: { type: 'feat' } }))];
+  const step = (i, slot, pick) => ({ kind: 'choice', id: `01BENCH${String(i).padStart(19, '0')}`, v: 1, params: { slot, pick } });
+  const steps = [step(0, 'root/level', { number: 20 }), ...objs.slice(1).map((o, i) => step(i + 1, `root/slot-${o.id}`, { id: o.id }))];
+  return { doc, objs, root: top, steps, records };
 }
 
-export function replay({ objs, doc }, registry) {
-  const g = new DAG();
-  for (const o of objs) g.load(o, registry, { app: o.id, level: o.level });
+export function replay({ root: top, steps, records, doc }, registry) {
+  const result = build(top, steps, (ref) => records.get(ref.id), { registry });
+  if (result.marks.length || result.status !== 'done') throw new Error(`bench build: ${result.status}, ${JSON.stringify(result.marks.slice(0, 3))}`);
+  const g = result.graph;
   const values = g.resolveAll();
   g.applyTo(doc);
   return { g, values };

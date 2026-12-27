@@ -196,6 +196,17 @@ So the host fetches that list in one batch, then calls `build`.
 - **A missing node read by an effect:** that effect is dropped and its application is marked `bad_reference`.
 - **A missing node read by a count, pool or filter:** that choice is marked `bad_reference` and its count, pool or filter isn't checked.
 
+**Built in step 4 PR 3** (`src/build.js`): `build(root, steps, loadRecord, { registry, lists })` and `refsOf(root, steps, loadRecord)`, as above, with these choices where this section left one open:
+
+- **Options.** `registry` holds the compute modules; `lists` the lists a filter may name (`{ skills: [...] }`). A list the build wasn't given holds nothing, so a pick from it is `off_list`.
+- **More marks.** `no_such_record` (a grant whose record is `null`), `grant_loop` (the skipped deeper grant, step 2), `too_many_applications` (the cap), and `bad_record` (an application whose record the DAG refuses to load; the rest of the build goes on).
+- **The result** also has `level` and `picks` (the value and number picks applied: `{ step, slot, value, level }`), for the character document (PR 4).
+- **A value pick's application** is its step id, so its effects' source is `<the choice's record id>@<step id>`, and a dropped effect names the step. An expansion's is `root/new:<expansion>:<name>`.
+- **An equip step** adds its item as an application at level 1, named by the step id. Its `worn`, `replaces` and slots, and the other Monster Lab step kinds, aren't built: such a step waits with the reason "<kind> steps are not supported yet" (step 5).
+- **A filter value `{ node: name }`** reads that node's `data.value`, a string: a Human declares `ancestry.trait` with `data: { value: 'human' }`. A node the build doesn't have marks the choice `bad_reference`, and that filter isn't checked.
+- **`refsOf`** walks the grants of every record `loadRecord` already returns; with an overlay bundle (§6) that is every published record.
+- **Not built yet:** `new` on a record's own effect (only on a choice), and an error from a compute module that isn't a cycle or a missing node, which still fails the build: a reviewed module that throws is a bug to fix, not an answer to drop.
+
 **The browser and goja agree** only when both run the same engine bundle and get the same records. A ref pins a schema version, and an entry can change under it, so `loadRecord` is the place to pin harder if that matters (content-ref.md, entry ids). A step's `engine_version` is what explain() shows when two runs disagree.
 
 **Changing an early answer** replays from scratch (doc 10: recompute, don't patch). Answers under a removed application find no slot and wait. Going back restores them, because their steps were never deleted.
@@ -316,6 +327,18 @@ ares's goja times are scaled to the Labs service by 3.75 to 5.0. That ratio come
 The realistic build is under PR 3's 170 ms stop line. A first cut copied each module's `args` on every call and rebuilt each object's nodes for `{app}`, which tripled the Node time; `args` are now frozen once when added, and nodes are rebuilt only when a name has `{app}`.
 
 PR 3 stops if the realistic build is over 170 ms in goja on the Labs service before its passes are added, so that the passes, the end check and the document still fit.
+
+**After PR 3** (each replay is now `build()`: 121 steps, the passes, the loads, the end check, then `applyTo`; same machine):
+
+| | Realistic | Stress |
+|---|---|---|
+| Node 26 | 2.6 | 6.1 |
+| Chromium 145 headless | 1.4 | 4.2 |
+| Chromium, CPU 4× slower | 6.5 | 18.2 |
+| goja on ares, GOMAXPROCS=1 / 2 | 37.8 / 35.9 | 136.8 / 107.8 |
+| goja on the Labs service, scaled | about 135–190 | about 405–685 |
+
+The realistic build stays under the 250 ms budget, with PR 4's document still to come. No hotspot stands out: the time is spread over the DAG's load and resolve, as before.
 
 **Hotspots fixed in #88:**
 

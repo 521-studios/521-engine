@@ -1,12 +1,12 @@
 // Format 0.1 (labs.md §7, §13 step 3): the schema, and a hand-made fighter at levels 1 and 5 replayed through the DAG.
-// The replay here is the test's own, small and enough for this build: the engine's build() (doc 14 §5) is §13 step 4.
-// It follows doc 14's rules where this build reaches them: application paths, grants by level, {pick} filled in, and
-// ranks folded level by level by the DAG (§3).
+// The replay is the engine's build() (doc 14 §5, step 4 PR 3), over hand-written records in place of the host's
+// loadRecord.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { DAG, Registry } from '../src/index.js';
+import { Registry, build } from '../src/index.js';
+import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
 import { RECORDS, MODULES, REFS } from './fixtures/character/pf2e-records.js';
 
@@ -18,81 +18,32 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_');
 const byKey = new Map(RECORDS.map((r) => [r.source?.game_id ?? r.id, r]));
 const recordFor = (ref) => byKey.get(ref.game_id ?? ref.id);
 
+// The engine's build() (doc 14 §5), with the hand-written records standing in for the host's loadRecord.
+const ROOT = byKey.get('pf2e:rules:character');
+const byId = new Map(RECORDS.map((r) => [r.id, r]));
+const REGISTRY = new Registry();
+for (const [id, fn] of Object.entries(MODULES)) REGISTRY.addModule(id, fn);
+const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES) };
+
 function replay(file) {
-  const steps = file.steps.filter((s) => s.on !== false);
-  const level = Math.max(1, ...steps.filter((s) => s.params.slot === 'root/level').map((s) => s.params.pick.number));
-  const apps = new Map();
-  const picks = [];
-  const addApp = (path, record, at) => {
-    assert.ok(record, `no record for the application ${path}`);
-    apps.set(path, { record, level: at });
-    for (const g of record.grants ?? []) if (g.level <= level) addApp(`${path}/${g.id}`, recordFor(g.ref), Math.max(g.level, at));
-  };
-  addApp('root', byKey.get('pf2e:rules:character'), 0);
-
-  let waiting = steps;
-  for (let progress = true; progress;) {
-    const before = waiting.length;
-    waiting = waiting.filter((step) => {
-      if (step.kind === 'equip') {
-        addApp(step.id, recordFor(step.params.item), 1);
-        return false;
-      }
-      const { slot, pick } = step.params;
-      const app = apps.get(slot.slice(0, slot.lastIndexOf('/')));
-      const choice = app?.record.choices?.find((c) => c.id === slot.slice(slot.lastIndexOf('/') + 1));
-      if (!choice || choice.level > level) return true;
-      const at = Math.max(choice.level, app.level);
-      if ('value' in pick) picks.push({ slot, choice, app, value: pick.value, level: at });
-      else if (!('number' in pick)) addApp(step.id, recordFor(pick), at);
-      return false;
-    });
-    progress = waiting.length < before;
-  }
-
-  // Load in a fixed order (doc 14 §5): by level, then by path.
-  const json = file.json;
-  const has = (pointer) => pointer.split('/').slice(1).reduce((o, k) => (o != null && Object.hasOwn(o, k) ? o[k] : undefined), json) !== undefined;
-  const skillAt = Object.fromEntries(json.stat_block.statistics.skills.map((s, i) => [`skills.${slug(s.name)}`, `/stat_block/statistics/skills/${i}/value`]));
-  const place = (nodes = {}) => Object.fromEntries(Object.entries(nodes).map(([name, n]) => {
-    if (n.pointer) return [name, n];
-    // A skill or a rank is listed only when trained (the schema's rule), so only a listed one has a place.
-    const pointer = skillAt[name] ?? (name.startsWith('rank.') ? `/character/proficiencies/${name.slice(5).replaceAll('.', '/')}` : undefined);
-    return [name, pointer && has(pointer) ? { ...n, pointer } : n];
-  }));
-  // {pick} and {new} fill one whole segment (doc 14 §2). An effect's own level counts once the build reaches it.
-  const effects = (list = [], value, key = '{pick}') => list.filter((e) => (e.level ?? 0) <= level).map(({ args, ...e }) => {
-    const fill = (s) => (s === undefined || value === undefined ? s : s.replace(key, value));
-    const out = { ...e, target: fill(e.target), ...(e.from ? { from: fill(e.from) } : {}) };
-    return args ? { ...out, args: Object.fromEntries(Object.entries(args).map(([k, v]) => [k, fill(v)])) } : out;
+  const result = build(ROOT, file.steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const apps = new Map(result.applications.map((a) => [a.path, { record: byId.get(a.record), level: a.level }]));
+  const picks = result.picks.map((p) => {
+    const at = p.slot.lastIndexOf('/');
+    return { ...p, choice: apps.get(p.slot.slice(0, at)).record.choices.find((c) => c.id === p.slot.slice(at + 1)) };
   });
-  const order = (a, b) => a.level - b.level || (a.key < b.key ? -1 : 1);
-  const objects = [
-    ...[...apps].map(([path, { record, level: at }]) => ({ key: path, level: at, app: path, obj: {
-      id: record.id, stacking: record.stacking, nodes: place(record.nodes), damage: record.damage, effects: effects(record.effects),
-    } })),
-    // A pick under new: '<expansion>' builds that skill once, from the root's expansion, before anything uses it.
-    ...[...new Set(picks.filter((p) => p.choice.new).map((p) => `${p.choice.new}:${p.value}`))].map((k) => {
-      const [kind, name] = k.split(':');
-      const x = byKey.get('pf2e:rules:character').expansions[kind];
-      const nodes = Object.fromEntries(Object.entries(x.nodes).map(([n, d]) => [n.replace('{new}', name), d]));
-      return { key: `root/new:${k}`, level: 0, app: `root/new:${k}`, obj: { id: 'pf2e:rules:character', nodes: place(nodes), effects: effects(x.effects, name, '{new}') } };
-    }),
-    ...picks.map((p) => ({ key: `${p.slot}:${p.value}`, level: p.level, app: `${p.slot}:${p.value}`, obj: { id: p.app.record.id, effects: effects(p.choice.effects, p.value) } })),
-  ].sort(order);
+  const waiting = file.steps.filter((s) => result.steps.find((r) => r.id === s.id).status === 'waiting');
+  return { ...result, dag: result.graph, apps, picks, waiting };
+}
 
-  const reg = new Registry();
-  for (const [id, fn] of Object.entries(MODULES)) reg.addModule(id, fn);
-  const dag = new DAG();
-  for (const { obj, level: at, app } of objects) dag.load(obj, reg, { app, level: at });
-  dag.addModifier({ source: 'root/level', target: 'level', op: 'set', value: level });
-
-  // Open: each slot that exists with fewer answers than its count (doc 14 §5, step 7). A count may follow a node.
-  const answered = (slot) => steps.filter((s) => s.kind === 'choice' && s.params.slot === slot && !waiting.includes(s)).length;
-  const count = (c) => (c === undefined ? 1 : typeof c === 'number' ? c : Math.max(c.min ?? 0, dag.resolve(c.node) + (c.plus ?? 0)));
-  const open = [...apps].flatMap(([path, { record }]) => (record.choices ?? [])
-    .filter((c) => c.level <= level && answered(`${path}/${c.id}`) < count(c.count)).map((c) => `${path}/${c.id}`));
-  return { dag, apps, picks, waiting, level, open };
+// A skill's and a rank's place in the file: the character document (step 4 PR 4) will write them; here they're read.
+function listed(file, dag) {
+  const json = file.json;
+  const out = {};
+  json.stat_block.statistics.skills.forEach((s) => (out[`skills.${slug(s.name)}`] = [s.value, dag.resolve(`skills.${slug(s.name)}`)]));
+  const walk = (o, prefix) => Object.entries(o).forEach(([k, v]) => (typeof v === 'object' ? walk(v, `${prefix}.${k}`) : (out[`${prefix}.${k}`] = [v, dag.resolve(`${prefix}.${k}`)])));
+  walk(json.character.proficiencies, 'rank');
+  return out;
 }
 
 const sorted = (list) => list.map((x) => JSON.stringify(x)).sort();
@@ -115,9 +66,11 @@ for (const [L, file] of Object.entries(EXAMPLES)) {
 
   test(`${L}: its steps all apply, in any order, and the engine gives back its numbers and its open choices`, () => {
     for (const steps of [file.steps, [...file.steps].reverse()]) {
-      const { dag, waiting, open } = replay({ ...file, steps });
+      const { dag, waiting, open, marks, status } = replay({ ...file, steps });
+      assert.deepEqual([status, marks], ['done', []]);
       assert.deepEqual(waiting.map((s) => s.params.slot), []);
       assert.deepEqual(dag.applyTo(file.json), file.json);
+      for (const [name, [want, got]] of Object.entries(listed(file, dag))) assert.equal(got, want, name);
       assert.deepEqual(open.sort(), file.open.map((o) => o.slot).sort());
     }
   });
@@ -141,7 +94,7 @@ for (const [L, file] of Object.entries(EXAMPLES)) {
     }
     const top = (choice) => file.steps.find((s) => s.params.slot === `root/${choice}`)?.params.pick ?? null;
     assert.deepEqual([c.ancestry, c.heritage, c.background, c.class], ['ancestry', 'heritage', 'background', 'class'].map(top));
-    const boosts = picks.filter((p) => p.choice.effects.some((e) => e.target === 'attributes.{pick}'))
+    const boosts = picks.filter((p) => (p.choice.effects ?? []).some((e) => e.target === 'attributes.{pick}'))
       .map((p) => ({ level: p.level, slot: p.slot, attribute: p.value }));
     assert.deepEqual(sorted(c.attribute_boosts), sorted(boosts));
     assert.equal(c.key_attribute, picks.find((p) => p.choice.id === 'key-attribute')?.value ?? null);

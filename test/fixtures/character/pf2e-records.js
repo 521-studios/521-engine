@@ -121,6 +121,8 @@ const CHARACTER = {
 
 const HUMAN = {
   id: 'pf2e:ancestry:human', name: 'Human', type: 'ancestry', source: REFS.human,
+  // A filter value { node: 'ancestry.trait' } reads the node's data.value (doc 14 §4).
+  nodes: { 'ancestry.trait': { base: 0, data: { value: 'human' } } },
   effects: [{ target: 'hp_max', value: 8 }, { target: 'speed', value: 25 }],
   choices: [boosts('boosts', 1, 2)],
 };
@@ -145,6 +147,7 @@ const GUARD = {
 
 const FIGHTER = {
   id: 'pf2e:class:fighter', name: 'Fighter', type: 'class', source: REFS.fighter,
+  nodes: { 'class.trait': { base: 0, data: { value: 'fighter' } } },
   effects: [
     { target: 'hp_max', compute: module('fighter:hp', ({ graph }) => (10 + graph.resolve('attributes.con')) * graph.resolve('level')) },
     ...[['perception', 2], ['saves.fortitude', 2], ['saves.reflex', 2], ['saves.will', 1], ['class_dc', 1],
@@ -185,12 +188,19 @@ const FEATURES = [
 ];
 
 const NATURAL_AMBITION = {
-  id: 'pf2e:feat:natural-ambition', name: 'Natural Ambition', type: 'feat', source: REFS.natural_ambition,
+  id: 'pf2e:feat:natural-ambition', name: 'Natural Ambition', type: 'feat', source: REFS.natural_ambition, level: 1, traits: ['human'],
   choices: [feat('class-feat', 1, { traits: [{ node: 'class.trait' }], level: { max: 1 } })],
 };
-const TOUGHNESS = { id: 'pf2e:feat:toughness', name: 'Toughness', type: 'feat', source: REFS.toughness, effects: [{ target: 'hp_max', from: 'level' }] };
+const TOUGHNESS = { id: 'pf2e:feat:toughness', name: 'Toughness', type: 'feat', source: REFS.toughness, level: 1, traits: ['general'], effects: [{ target: 'hp_max', from: 'level' }] };
 // Feats whose effects aren't numbers on the sheet: a record with no effects (labs.md §6, "not encoded").
-const plain = (key, type = 'feat') => ({ id: `pf2e:${type}:${key.replaceAll('_', '-')}`, name: REFS[key].name, type, source: REFS[key] });
+const plain = (key, type = 'feat', rest = {}) => ({ id: `pf2e:${type}:${key.replaceAll('_', '-')}`, name: REFS[key].name, type, source: REFS[key], ...rest });
+// A feat's level and traits, as Player Core prints them, for the slots' filters (doc 14 §4).
+const FEATS = {
+  cooperative_nature: [1, ['human']], sudden_charge: [1, ['fighter', 'flourish']], reactive_shield: [1, ['fighter']],
+  intimidating_strike: [2, ['emotion', 'fear', 'fighter', 'mental']], swipe: [4, ['fighter', 'flourish']],
+  quick_coercion: [1, ['general', 'skill']], intimidating_glare: [1, ['general', 'skill']], titan_wrestler: [1, ['general', 'skill']],
+  shield_block: [1, ['general']],
+};
 
 // Gear. Scale mail: +3 item to AC, Dex cap +2, medium armor; Strength +2 meets its requirement, so its check and
 // Speed penalties don't apply (Player Core p. 274). Longsword: martial, sword group, 1d8 slashing.
@@ -224,6 +234,5 @@ const STEEL_SHIELD = plain('steel_shield', 'shield');
 
 export const RECORDS = [
   CHARACTER, HUMAN, SKILLED_HUMAN, GUARD, FIGHTER, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, SCALE_MAIL, LONGSWORD, STEEL_SHIELD,
-  ...['cooperative_nature', 'sudden_charge', 'reactive_shield', 'intimidating_strike', 'swipe', 'quick_coercion',
-    'intimidating_glare', 'titan_wrestler', 'shield_block'].map((k) => plain(k)),
+  ...Object.entries(FEATS).map(([k, [level, traits]]) => plain(k, 'feat', { level, traits })),
 ];
