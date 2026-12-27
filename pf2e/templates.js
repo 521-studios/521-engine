@@ -346,6 +346,7 @@ function applyAddItem(rv, eff) {
   }
   if (addName !== '' && nameIn(arr, addName)) {
     if (!isNumber(item?.value)) return;
+    if (item.subtype === 'resistance' || item.subtype === 'weakness') return addResistance(rv, arr, item, addName);
     const same = arr.find((e) => isObject(e) && lowerOf(e.name) === addName.toLowerCase());
     if (same && isNumber(same.value) && item.value > same.value) same.value = item.value;
     return;
@@ -355,6 +356,26 @@ function applyAddItem(rv, eff) {
   else if (eff.name) arr.push(arr.length > 0 && typeof arr[0] !== 'string' ? { name: eff.name } : eff.name);
   else throw new Error('add_item requires item or name');
   set(rv, arr);
+}
+
+// A resistance or weakness over same-name ones (ovqs). Only the highest applies (Player Core), and each entry keeps
+// its own exceptions (its modifiers' names): one with the same exceptions is raised; an unconditional one drops
+// every same-name entry it matches or beats and joins; one with new exceptions joins, unless an unconditional entry
+// already matches or beats it.
+const exceptionsOf = (e) => (Array.isArray(e.modifiers) ? e.modifiers : []).map((m) => lowerOf(m?.name) ?? '').sort().join('\n');
+function addResistance(rv, arr, item, name) {
+  const named = (e) => isObject(e) && lowerOf(e.name) === name.toLowerCase();
+  const except = exceptionsOf(item);
+  const same = arr.find((e) => named(e) && exceptionsOf(e) === except);
+  if (same) {
+    if (isNumber(same.value) && item.value > same.value) same.value = item.value;
+    return;
+  }
+  if (except === '') {
+    set(rv, [...arr.filter((e) => !(named(e) && isNumber(e.value) && e.value <= item.value)), clone(item)]);
+  } else if (!arr.some((e) => named(e) && exceptionsOf(e) === '' && isNumber(e.value) && e.value >= item.value)) {
+    arr.push(clone(item));
+  }
 }
 
 // add_modifier: appends a copy of the modifier (no template uses it today).
