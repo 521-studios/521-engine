@@ -273,7 +273,7 @@
           {
             "conditional": "default",
             "item": {
-              "formula": "+2",
+              "formula": "+1",
               "notes": "Vampire, Jiang-Shi",
               "subtype": "attack_damage",
               "type": "stat_block_section"
@@ -284,7 +284,7 @@
           {
             "conditional": "$.offense.offensive_actions[*].ability.damage != null && $.offense.offensive_actions[*].ability.frequency == null",
             "item": {
-              "formula": "+2",
+              "formula": "+1",
               "notes": "Vampire, Jiang-Shi",
               "subtype": "attack_damage",
               "type": "stat_block_section"
@@ -304,9 +304,9 @@
             "target": "$.offense.offensive_actions[*].ability.damage"
           },
           {
-            "item": "+2 damage (Vampire, Jiang-Shi, limited use)",
+            "item": "damage +1 at will or +2 limited use (Vampire, Jiang-Shi)",
             "operation": "add_item",
-            "target": "$.offense.offensive_actions[*].spells.notes"
+            "target": "$.offense.offensive_actions[?(@.spells.spell_type != 'Rituals')].spells.notes"
           }
         ],
         "subtype": "change",
@@ -616,6 +616,356 @@
             "name": "Humanoid",
             "operation": "remove_item",
             "target": "$.creature_type.traits"
+          },
+          {
+            "names": [
+              "Aasimar",
+              "Aberration",
+              "Aeon",
+              "Aesir",
+              "Agathion",
+              "Aiuvarin",
+              "Anadi",
+              "Android",
+              "Angel",
+              "Animal",
+              "Anugobu",
+              "Aphorite",
+              "Archon",
+              "Ardande",
+              "Asura",
+              "Athamaru",
+              "Automaton",
+              "Awakened Animal",
+              "Azarketi",
+              "Azata",
+              "Beast",
+              "Beastkin",
+              "Boggard",
+              "Bugbear",
+              "Caligni",
+              "Catfolk",
+              "Celestial",
+              "Centaur",
+              "Changeling",
+              "Charau-ka",
+              "Clockwork",
+              "Coatl",
+              "Conrasu",
+              "Construct",
+              "Couatl",
+              "Daemon",
+              "Demon",
+              "Dero",
+              "Devil",
+              "Dhampir",
+              "Dinosaur",
+              "Div",
+              "Dragon",
+              "Dragonblood",
+              "Dragonet",
+              "Dromaar",
+              "Drow",
+              "Duergar",
+              "Duskwalker",
+              "Dwarf",
+              "Elemental",
+              "Elf",
+              "Fetchling",
+              "Fey",
+              "Fiend",
+              "Fleshwarp",
+              "Formian",
+              "Fungus",
+              "Ganzi",
+              "Genie",
+              "Geniekin",
+              "Ghoran",
+              "Giant",
+              "Gigas",
+              "Girtablilu",
+              "Gnoll",
+              "Gnome",
+              "Goblin",
+              "Golem",
+              "Goloma",
+              "Gremlin",
+              "Grioth",
+              "Grippli",
+              "Hag",
+              "Half-Elf",
+              "Half-Orc",
+              "Halfling",
+              "Hantu",
+              "Hobgoblin",
+              "Hryngar",
+              "Hungerseed",
+              "Ifrit",
+              "Ikeshti",
+              "Inevitable",
+              "Jotunborn",
+              "Kaiju",
+              "Kami",
+              "Kashrishi",
+              "Kholo",
+              "Kitsune",
+              "Kobold",
+              "Kovintus",
+              "Leshy",
+              "Lilu",
+              "Lizardfolk",
+              "Locathah",
+              "Maftet",
+              "Merfolk",
+              "Minotaur",
+              "Monitor",
+              "Morlock",
+              "Mortic",
+              "Munavri",
+              "Munsahir",
+              "Naari",
+              "Nagaji",
+              "Nephilim",
+              "Nindoru",
+              "Nymph",
+              "Oni",
+              "Ooze",
+              "Orc",
+              "Oread",
+              "Paaridar",
+              "Petitioner",
+              "Phantom",
+              "Plant",
+              "Poppet",
+              "Protean",
+              "Psychopomp",
+              "Qlippoth",
+              "Rakshasa",
+              "Ratajin",
+              "Ratfolk",
+              "Reflection",
+              "Sahkil",
+              "Samsaran",
+              "Sarangay",
+              "Satyr",
+              "Sea Devil",
+              "Sedacthy",
+              "Serpentfolk",
+              "Seugathi",
+              "Shabti",
+              "Shade",
+              "Shisk",
+              "Shoony",
+              "Siktempora",
+              "Skelm",
+              "Skulk",
+              "Soulbound",
+              "Soulrider",
+              "Spriggan",
+              "Sprite",
+              "Stheno",
+              "Strix",
+              "Suli",
+              "Surki",
+              "Sylph",
+              "Talos",
+              "Tane",
+              "Tanggal",
+              "Tanuki",
+              "Tengu",
+              "Tiefling",
+              "Titan",
+              "Tripkee",
+              "Troll",
+              "Undine",
+              "Urdefhan",
+              "Vanara",
+              "Velstrac",
+              "Vishkanya",
+              "Wayang",
+              "Wraithvine",
+              "Wyrwood",
+              "Xulgath",
+              "Yaksha",
+              "Yaoguai"
+            ],
+            "operation": "remove_item",
+            "target": "$.creature_type.creature_types"
+          },
+          {
+            "names": [
+              "Aasimar",
+              "Aberration",
+              "Aeon",
+              "Aesir",
+              "Agathion",
+              "Aiuvarin",
+              "Anadi",
+              "Android",
+              "Angel",
+              "Animal",
+              "Anugobu",
+              "Aphorite",
+              "Archon",
+              "Ardande",
+              "Asura",
+              "Athamaru",
+              "Automaton",
+              "Awakened Animal",
+              "Azarketi",
+              "Azata",
+              "Beast",
+              "Beastkin",
+              "Boggard",
+              "Bugbear",
+              "Caligni",
+              "Catfolk",
+              "Celestial",
+              "Centaur",
+              "Changeling",
+              "Charau-ka",
+              "Clockwork",
+              "Coatl",
+              "Conrasu",
+              "Construct",
+              "Couatl",
+              "Daemon",
+              "Demon",
+              "Dero",
+              "Devil",
+              "Dhampir",
+              "Dinosaur",
+              "Div",
+              "Dragon",
+              "Dragonblood",
+              "Dragonet",
+              "Dromaar",
+              "Drow",
+              "Duergar",
+              "Duskwalker",
+              "Dwarf",
+              "Elemental",
+              "Elf",
+              "Fetchling",
+              "Fey",
+              "Fiend",
+              "Fleshwarp",
+              "Formian",
+              "Fungus",
+              "Ganzi",
+              "Genie",
+              "Geniekin",
+              "Ghoran",
+              "Giant",
+              "Gigas",
+              "Girtablilu",
+              "Gnoll",
+              "Gnome",
+              "Goblin",
+              "Golem",
+              "Goloma",
+              "Gremlin",
+              "Grioth",
+              "Grippli",
+              "Hag",
+              "Half-Elf",
+              "Half-Orc",
+              "Halfling",
+              "Hantu",
+              "Hobgoblin",
+              "Hryngar",
+              "Hungerseed",
+              "Ifrit",
+              "Ikeshti",
+              "Inevitable",
+              "Jotunborn",
+              "Kaiju",
+              "Kami",
+              "Kashrishi",
+              "Kholo",
+              "Kitsune",
+              "Kobold",
+              "Kovintus",
+              "Leshy",
+              "Lilu",
+              "Lizardfolk",
+              "Locathah",
+              "Maftet",
+              "Merfolk",
+              "Minotaur",
+              "Monitor",
+              "Morlock",
+              "Mortic",
+              "Munavri",
+              "Munsahir",
+              "Naari",
+              "Nagaji",
+              "Nephilim",
+              "Nindoru",
+              "Nymph",
+              "Oni",
+              "Ooze",
+              "Orc",
+              "Oread",
+              "Paaridar",
+              "Petitioner",
+              "Phantom",
+              "Plant",
+              "Poppet",
+              "Protean",
+              "Psychopomp",
+              "Qlippoth",
+              "Rakshasa",
+              "Ratajin",
+              "Ratfolk",
+              "Reflection",
+              "Sahkil",
+              "Samsaran",
+              "Sarangay",
+              "Satyr",
+              "Sea Devil",
+              "Sedacthy",
+              "Serpentfolk",
+              "Seugathi",
+              "Shabti",
+              "Shade",
+              "Shisk",
+              "Shoony",
+              "Siktempora",
+              "Skelm",
+              "Skulk",
+              "Soulbound",
+              "Soulrider",
+              "Spriggan",
+              "Sprite",
+              "Stheno",
+              "Strix",
+              "Suli",
+              "Surki",
+              "Sylph",
+              "Talos",
+              "Tane",
+              "Tanggal",
+              "Tanuki",
+              "Tengu",
+              "Tiefling",
+              "Titan",
+              "Tripkee",
+              "Troll",
+              "Undine",
+              "Urdefhan",
+              "Vanara",
+              "Velstrac",
+              "Vishkanya",
+              "Wayang",
+              "Wraithvine",
+              "Wyrwood",
+              "Xulgath",
+              "Yaksha",
+              "Yaoguai"
+            ],
+            "operation": "remove_item",
+            "target": "$.creature_type.traits"
           }
         ],
         "subtype": "change",
@@ -627,85 +977,462 @@
         "effects": [
           {
             "item": {
-              "ability_type": "automatic",
-              "name": "Revulsion",
+              "ability_category": "special_sense",
+              "ability_type": "ability",
+              "link": {
+                "alt": "Darkvision",
+                "aonid": 12,
+                "game-obj": "MonsterAbilities",
+                "name": "Darkvision",
+                "type": "link"
+              },
+              "name": "Darkvision",
               "subtype": "ability",
-              "text": "A jiang-shi can't voluntarily come within 10 feet of a brandished mirror or the sound of ringing handbells. A creature can Interact with a mirror or handbell to brandish or ring that item for 1 round (similar to Raising a Shield). If the jiang-shi involuntarily comes within 10 feet of an object of their revulsion, they gain the fleeing condition, running from the object of their revulsion until they are 10 feet or farther from the object. After 1 round of being exposed to the object of their revulsion, a jiang-shi can attempt a DC 25 Will save as a single action, which has the concentrate trait. On a success, they overcome their revulsions for 1d6 rounds (or 1 hour on a critical success).",
-              "type": "stat_block_section"
+              "type": "stat_block_section",
+              "universal_monster_ability": {
+                "ability_type": "universal_monster_ability",
+                "aonid": 12,
+                "edition": "legacy",
+                "entry-id": "e3667ada-aeec-41da-a6eb-5b9c79bc8ec2",
+                "game-id": "fbaadf5607a32287e723316e8772a2c6",
+                "game-obj": "MonsterAbilities",
+                "links": [
+                  {
+                    "alt": "darkvision",
+                    "aonid": 415,
+                    "game-obj": "Rules",
+                    "name": "darkvision",
+                    "type": "link"
+                  },
+                  {
+                    "alt": "darkness",
+                    "aonid": 409,
+                    "game-obj": "Rules",
+                    "name": "darkness",
+                    "type": "link"
+                  },
+                  {
+                    "alt": "dim light",
+                    "aonid": 408,
+                    "game-obj": "Rules",
+                    "name": "dim light",
+                    "type": "link"
+                  },
+                  {
+                    "alt": "darkness",
+                    "aonid": 59,
+                    "game-obj": "Spells",
+                    "name": "darkness",
+                    "type": "link"
+                  }
+                ],
+                "name": "Darkvision",
+                "sources": [
+                  {
+                    "link": {
+                      "alt": "Bestiary pg. 343",
+                      "aonid": 2,
+                      "game-obj": "Sources",
+                      "name": "Bestiary pg. 343",
+                      "type": "link"
+                    },
+                    "name": "Bestiary",
+                    "page": 343,
+                    "type": "source"
+                  }
+                ],
+                "text": "A monster with darkvision can see perfectly well in areas of darkness and dim light, though such vision is in black and white only. Some forms of magical darkness, such as a 4th-level *darkness* spell, block normal darkvision. A monster with greater darkvision, however, can see through even these forms of magical darkness.",
+                "type": "ability"
+              }
             },
-            "operation": "add_item",
-            "target": "$.defense.automatic_abilities"
-          }
-        ],
-        "links": [
-          {
-            "alt": "Raising a Shield",
-            "aonid": 98,
-            "game-obj": "Actions",
-            "name": "Raising a Shield",
-            "type": "link"
+            "operation": "add_items",
+            "target": "$.senses.special_senses"
           },
-          {
-            "alt": "fleeing",
-            "aonid": 17,
-            "game-obj": "Conditions",
-            "name": "fleeing",
-            "type": "link"
-          },
-          {
-            "alt": "concentrate",
-            "aonid": 32,
-            "game-obj": "Traits",
-            "name": "concentrate",
-            "type": "link"
-          }
-        ],
-        "subtype": "change",
-        "text": "- **Revulsion** A jiang-shi can't voluntarily come within 10 feet of a brandished mirror or the sound of ringing handbells. A creature can Interact with a mirror or handbell to brandish or ring that item for 1 round (similar to Raising a Shield). If the jiang-shi involuntarily comes within 10 feet of an object of their revulsion, they gain the fleeing condition, running from the object of their revulsion until they are 10 feet or farther from the object. After 1 round of being exposed to the object of their revulsion, a jiang-shi can attempt a DC 25 Will save as a single action, which has the concentrate trait. On a success, they overcome their revulsions for 1d6 rounds (or 1 hour on a critical success).",
-        "type": "stat_block_section"
-      },
-      {
-        "change_category": "abilities",
-        "effects": [
           {
             "item": {
-              "ability_type": "automatic",
-              "name": "Bitter Epiphany",
+              "ability_category": "special_sense",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "precise",
+                  "aonid": 411,
+                  "game-obj": "Rules",
+                  "name": "precise",
+                  "type": "link"
+                },
+                {
+                  "alt": "Drowning and Suffocation",
+                  "aonid": 468,
+                  "game-obj": "Rules",
+                  "name": "Drowning and Suffocation",
+                  "type": "link"
+                }
+              ],
+              "name": "Breathsense",
               "subtype": "ability",
-              "text": "A jiang-shi is afflicted by severe melancholia when reminded of their debased nature and the truth of their existential disconnection from living beings. When a jiang-shi sees an altar with at least 1 Bulk of food offerings to ancestor spirits, they must attempt a DC 25 Will save. They are then temporarily immune to bitter epiphany for 1 minute.Critical Success The jiang-shi is unaffected.Success The jiang-shi is stupefied 1 for 1 round.Failure The jiang-shi is stupefied 2 for 1 minute.Critical Failure The jiang-shi is stupefied 2 and confused for 1 minute.",
+              "text": "60 feet (precise). A jiang-shi can't perceive living creatures beyond 5 feet except with their breathsense. A living creature within the listed range who holds its breath is invisible to the jiang-shi for as long as it hold its breath. To hold its breath in this way, a creature must have one hand free to fully plug its nose or cover its mouth. (Refer to Drowning and Suffocation for the full rules on holding breath.)",
               "type": "stat_block_section"
             },
-            "operation": "add_item",
-            "target": "$.defense.automatic_abilities"
-          }
-        ],
-        "links": [
-          {
-            "alt": "stupefied 1",
-            "aonid": 37,
-            "game-obj": "Conditions",
-            "name": "stupefied 1",
-            "type": "link"
+            "operation": "add_items",
+            "target": "$.senses.special_senses"
           },
           {
-            "alt": "confused",
-            "aonid": 5,
-            "game-obj": "Conditions",
-            "name": "confused",
-            "type": "link"
-          }
-        ],
-        "subtype": "change",
-        "text": "- **Bitter Epiphany** A jiang-shi is afflicted by severe melancholia when reminded of their debased nature and the truth of their existential disconnection from living beings. When a jiang-shi sees an altar with at least 1 Bulk of food offerings to ancestor spirits, they must attempt a DC 25 Will save. They are then temporarily immune to bitter epiphany for 1 minute.  **Critical Success** The jiang-shi is unaffected.  **Success** The jiang-shi is stupefied 1 for 1 round.  **Failure** The jiang-shi is stupefied 2 for 1 minute.  **Critical Failure** The jiang-shi is stupefied 2 and confused for 1 minute.",
-        "type": "stat_block_section"
-      },
-      {
-        "change_category": "abilities",
-        "effects": [
-          {
+            "item": {
+              "ability_category": "hp_automatic",
+              "ability_type": "ability",
+              "link": {
+                "alt": "Negative Healing",
+                "aonid": 42,
+                "game-obj": "MonsterAbilities",
+                "name": "Negative Healing",
+                "type": "link"
+              },
+              "name": "Negative Healing",
+              "subtype": "ability",
+              "type": "stat_block_section",
+              "universal_monster_ability": {
+                "ability_type": "universal_monster_ability",
+                "aonid": 42,
+                "edition": "legacy",
+                "entry-id": "0386fa41-67e0-4b4d-a033-5a448ecb125f",
+                "game-id": "26efbc8d7d89662ed2ef5191e0001427",
+                "game-obj": "MonsterAbilities",
+                "name": "Negative Healing",
+                "sources": [
+                  {
+                    "link": {
+                      "alt": "Bestiary 2 pg. 305",
+                      "aonid": 32,
+                      "game-obj": "Sources",
+                      "name": "Bestiary 2 pg. 305",
+                      "type": "link"
+                    },
+                    "name": "Bestiary 2",
+                    "page": 305,
+                    "type": "source"
+                  }
+                ],
+                "text": "A creature with negative healing draws health from negative energy rather than positive energy. It is damaged by positive damage and is not healed by positive healing effects. It does not take negative damage, and it is healed by negative effects that heal undead.",
+                "type": "ability"
+              }
+            },
             "operation": "add_items",
-            "source": "$.sections[?(@.name=='Creating a Jiang-Shi')].sections[?(@.name=='Basic Jiang-Shi Abilities')].abilities",
+            "target": "$.defense.hitpoints[*].automatic_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "hp_automatic",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "unconscious",
+                  "aonid": 38,
+                  "game-obj": "Conditions",
+                  "name": "unconscious",
+                  "type": "link"
+                },
+                {
+                  "alt": "darkwood",
+                  "aonid": 273,
+                  "game-obj": "Equipment",
+                  "name": "darkwood",
+                  "type": "link"
+                }
+              ],
+              "name": "One More Breath",
+              "subtype": "ability",
+              "text": "Unlike other undead, a jiang-shi isn't destroyed at 0 HP. Instead, they fall unconscious and awaken in 1 minute with 1 Hit Point. Scattering at least 1 Bulk of glutinous rice or hen eggs on an unconscious jiang-shi destroys them permanently. If the jiang-shi was reduced to 0 HP by an attack from a weapon made of darkwood, they're destroyed immediately",
+              "traits": [
+                {
+                  "link": {
+                    "alt": "divine",
+                    "aonid": 48,
+                    "game-obj": "Traits",
+                    "name": "divine",
+                    "type": "link"
+                  },
+                  "name": "divine",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "necromancy",
+                    "aonid": 117,
+                    "game-obj": "Traits",
+                    "name": "necromancy",
+                    "type": "link"
+                  },
+                  "name": "necromancy",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "negative",
+                    "aonid": 118,
+                    "game-obj": "Traits",
+                    "name": "negative",
+                    "type": "link"
+                  },
+                  "name": "negative",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                }
+              ],
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.defense.hitpoints[*].automatic_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "automatic",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "Raising a Shield",
+                  "aonid": 98,
+                  "game-obj": "Actions",
+                  "name": "Raising a Shield",
+                  "type": "link"
+                },
+                {
+                  "alt": "fleeing",
+                  "aonid": 17,
+                  "game-obj": "Conditions",
+                  "name": "fleeing",
+                  "type": "link"
+                },
+                {
+                  "alt": "concentrate",
+                  "aonid": 32,
+                  "game-obj": "Traits",
+                  "name": "concentrate",
+                  "type": "link"
+                },
+                {
+                  "alt": "stupefied 1",
+                  "aonid": 37,
+                  "game-obj": "Conditions",
+                  "name": "stupefied 1",
+                  "type": "link"
+                },
+                {
+                  "alt": "confused",
+                  "aonid": 5,
+                  "game-obj": "Conditions",
+                  "name": "confused",
+                  "type": "link"
+                }
+              ],
+              "name": "Jiang-shi Vulnerabilities",
+              "subtype": "ability",
+              "text": "All jiang-shi possess the following vulnerabilities.\n* **Revulsion** A jiang-shi can't voluntarily come within 10 feet of a brandished mirror or the sound of ringing handbells. A creature can Interact with a mirror or handbell to brandish or ring that item for 1 round (similar to Raising a Shield). If the jiang-shi involuntarily comes within 10 feet of an object of their revulsion, they gain the fleeing condition, running from the object of their revulsion until they are 10 feet or farther from the object. After 1 round of being exposed to the object of their revulsion, a jiang-shi can attempt a DC 25 Will save as a single action, which has the concentrate trait. On a success, they overcome their revulsions for 1d6 rounds (or 1 hour on a critical success).\n* **Bitter Epiphany** A jiang-shi is afflicted by severe melancholia when reminded of their debased nature and the truth of their existential disconnection from living beings. When a jiang-shi sees an altar with at least 1 Bulk of food offerings to ancestor spirits, they must attempt a DC 25 Will save. They are then temporarily immune to bitter epiphany for 1 minute.  **Critical Success** The jiang-shi is unaffected.  **Success** The jiang-shi is stupefied 1 for 1 round.  **Failure** The jiang-shi is stupefied 2 for 1 minute.  **Critical Failure** The jiang-shi is stupefied 2 and confused for 1 minute.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
             "target": "$.defense.automatic_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "automatic",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "Steal",
+                  "aonid": 68,
+                  "game-obj": "Actions",
+                  "name": "Steal",
+                  "type": "link"
+                },
+                {
+                  "alt": "fast healing",
+                  "aonid": 15,
+                  "game-obj": "MonsterAbilities",
+                  "name": "fast healing",
+                  "type": "link"
+                }
+              ],
+              "name": "Warped Fulu",
+              "subtype": "ability",
+              "text": "The jiang-shi has corrupted the fulu attached to their brow. The jiang-shi is immune to spells cast from a magic item without expending a spell slot, such as from a scroll or wand. A creature can Steal a jiang-shi's fulu to remove it, rolling against the jiang-shi's Perception DC. This immediately ends the jiang-shi's immunity to these effects. If a creature then destroys a jiang-shi's removed fulu with an Interact action, the jiang-shi also loses their fast healing ability. A jiang-shi can create a replacement fulu by spending 1 uninterrupted hour inscribing a strip of paper (or similar) with a writing instrument.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.defense.automatic_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "prone",
+                  "aonid": 31,
+                  "game-obj": "Conditions",
+                  "name": "prone",
+                  "type": "link"
+                },
+                {
+                  "alt": "Drop Prone",
+                  "aonid": 78,
+                  "game-obj": "Actions",
+                  "name": "Drop Prone",
+                  "type": "link"
+                },
+                {
+                  "alt": "Leap",
+                  "aonid": 81,
+                  "game-obj": "Actions",
+                  "name": "Leap",
+                  "type": "link"
+                },
+                {
+                  "alt": "move",
+                  "aonid": 114,
+                  "game-obj": "Traits",
+                  "name": "move",
+                  "type": "link"
+                },
+                {
+                  "alt": "Attacks of Opportunity",
+                  "aonid": 8,
+                  "game-obj": "Actions",
+                  "name": "Attacks of Opportunity",
+                  "type": "link"
+                }
+              ],
+              "name": "Rigor Mortis",
+              "subtype": "ability",
+              "text": "The jiang-shi ignores difficult terrain and effects that would render it prone. A jiang-shi can't take the Drop Prone action. When a jiang-shi Leap, it doesn't trigger reactions that are normally triggered by move actions, such as Attacks of Opportunity.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "agile",
+                  "aonid": 170,
+                  "game-obj": "Traits",
+                  "name": "agile",
+                  "type": "link"
+                },
+                {
+                  "alt": "Grab",
+                  "aonid": 18,
+                  "game-obj": "MonsterAbilities",
+                  "name": "Grab",
+                  "type": "link"
+                },
+                {
+                  "alt": "Strike Damage",
+                  "aonid": 1018,
+                  "game-obj": "Rules",
+                  "name": "Strike Damage",
+                  "type": "link"
+                }
+              ],
+              "name": "Claws",
+              "subtype": "ability",
+              "text": "If the base creature had hands, its fingernails thicken and grow to terrible proportions, granting it an unarmed claw Strike that deals slashing damage, has the agile trait, and can Grab. Use the moderate damage for the creature's level on the Strike Damage table.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "action_type": {
+                "name": "One Action",
+                "subtype": "action_type",
+                "type": "stat_block_section"
+              },
+              "effect": "The jiang-shi drains the victim's life energy, or qi, through their breath. This requires an Athletics check against the victim's Fortitude DC if the victim is grabbed and is automatic for any of the other conditions. The victim is drained 1 and the jiang-shi regains HP equal to 10% of its maximum HP, gaining any excess HP as temporary Hit Points. Draining qi from a creature that's already drained doesn't restore any HP to the jiang-shi but increases the victim's drained condition value by 1. If the victim has the ability to cast ki spells, it can spend 1 Focus Point to avoid becoming drained. This protects it only from the current attack, not from subsequent attempts to Drain Qi.",
+              "links": [
+                {
+                  "alt": "grabbed",
+                  "aonid": 20,
+                  "game-obj": "Conditions",
+                  "name": "grabbed",
+                  "type": "link"
+                },
+                {
+                  "alt": "paralyzed",
+                  "aonid": 28,
+                  "game-obj": "Conditions",
+                  "name": "paralyzed",
+                  "type": "link"
+                },
+                {
+                  "alt": "restrained",
+                  "aonid": 33,
+                  "game-obj": "Conditions",
+                  "name": "restrained",
+                  "type": "link"
+                },
+                {
+                  "alt": "unconscious",
+                  "aonid": 38,
+                  "game-obj": "Conditions",
+                  "name": "unconscious",
+                  "type": "link"
+                },
+                {
+                  "alt": "Athletics",
+                  "aonid": 3,
+                  "game-obj": "Skills",
+                  "name": "Athletics",
+                  "type": "link"
+                },
+                {
+                  "alt": "drained 1",
+                  "aonid": 10,
+                  "game-obj": "Conditions",
+                  "name": "drained 1",
+                  "type": "link"
+                }
+              ],
+              "name": "Drain Qi",
+              "requirement": "A grabbed, paralyzed, restrained, unconscious, or willing creature is within the jiang-shi's reach",
+              "subtype": "ability",
+              "traits": [
+                {
+                  "link": {
+                    "alt": "divine",
+                    "aonid": 48,
+                    "game-obj": "Traits",
+                    "name": "divine",
+                    "type": "link"
+                  },
+                  "name": "divine",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "necromancy",
+                    "aonid": 117,
+                    "game-obj": "Traits",
+                    "name": "necromancy",
+                    "type": "link"
+                  },
+                  "name": "necromancy",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                }
+              ],
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
           }
         ],
         "subtype": "change",
@@ -964,6 +1691,41 @@
                 "aonid": 273,
                 "game-obj": "Equipment",
                 "name": "darkwood",
+                "type": "link"
+              },
+              {
+                "alt": "Raising a Shield",
+                "aonid": 98,
+                "game-obj": "Actions",
+                "name": "Raising a Shield",
+                "type": "link"
+              },
+              {
+                "alt": "fleeing",
+                "aonid": 17,
+                "game-obj": "Conditions",
+                "name": "fleeing",
+                "type": "link"
+              },
+              {
+                "alt": "concentrate",
+                "aonid": 32,
+                "game-obj": "Traits",
+                "name": "concentrate",
+                "type": "link"
+              },
+              {
+                "alt": "stupefied 1",
+                "aonid": 37,
+                "game-obj": "Conditions",
+                "name": "stupefied 1",
+                "type": "link"
+              },
+              {
+                "alt": "confused",
+                "aonid": 5,
+                "game-obj": "Conditions",
+                "name": "confused",
                 "type": "link"
               },
               {
@@ -1375,7 +2137,7 @@
               }
             },
             {
-              "ability_category": "interaction",
+              "ability_category": "special_sense",
               "ability_type": "ability",
               "links": [
                 {
@@ -1502,9 +2264,46 @@
             {
               "ability_category": "automatic",
               "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "Raising a Shield",
+                  "aonid": 98,
+                  "game-obj": "Actions",
+                  "name": "Raising a Shield",
+                  "type": "link"
+                },
+                {
+                  "alt": "fleeing",
+                  "aonid": 17,
+                  "game-obj": "Conditions",
+                  "name": "fleeing",
+                  "type": "link"
+                },
+                {
+                  "alt": "concentrate",
+                  "aonid": 32,
+                  "game-obj": "Traits",
+                  "name": "concentrate",
+                  "type": "link"
+                },
+                {
+                  "alt": "stupefied 1",
+                  "aonid": 37,
+                  "game-obj": "Conditions",
+                  "name": "stupefied 1",
+                  "type": "link"
+                },
+                {
+                  "alt": "confused",
+                  "aonid": 5,
+                  "game-obj": "Conditions",
+                  "name": "confused",
+                  "type": "link"
+                }
+              ],
               "name": "Jiang-shi Vulnerabilities",
               "subtype": "ability",
-              "text": "All jiang-shi possess the following vulnerabilities.",
+              "text": "All jiang-shi possess the following vulnerabilities.\n* **Revulsion** A jiang-shi can't voluntarily come within 10 feet of a brandished mirror or the sound of ringing handbells. A creature can Interact with a mirror or handbell to brandish or ring that item for 1 round (similar to Raising a Shield). If the jiang-shi involuntarily comes within 10 feet of an object of their revulsion, they gain the fleeing condition, running from the object of their revulsion until they are 10 feet or farther from the object. After 1 round of being exposed to the object of their revulsion, a jiang-shi can attempt a DC 25 Will save as a single action, which has the concentrate trait. On a success, they overcome their revulsions for 1d6 rounds (or 1 hour on a critical success).\n* **Bitter Epiphany** A jiang-shi is afflicted by severe melancholia when reminded of their debased nature and the truth of their existential disconnection from living beings. When a jiang-shi sees an altar with at least 1 Bulk of food offerings to ancestor spirits, they must attempt a DC 25 Will save. They are then temporarily immune to bitter epiphany for 1 minute.  **Critical Success** The jiang-shi is unaffected.  **Success** The jiang-shi is stupefied 1 for 1 round.  **Failure** The jiang-shi is stupefied 2 for 1 minute.  **Critical Failure** The jiang-shi is stupefied 2 and confused for 1 minute.",
               "type": "stat_block_section"
             },
             {
@@ -1813,6 +2612,41 @@
               "type": "link"
             },
             {
+              "alt": "Raising a Shield",
+              "aonid": 98,
+              "game-obj": "Actions",
+              "name": "Raising a Shield",
+              "type": "link"
+            },
+            {
+              "alt": "fleeing",
+              "aonid": 17,
+              "game-obj": "Conditions",
+              "name": "fleeing",
+              "type": "link"
+            },
+            {
+              "alt": "concentrate",
+              "aonid": 32,
+              "game-obj": "Traits",
+              "name": "concentrate",
+              "type": "link"
+            },
+            {
+              "alt": "stupefied 1",
+              "aonid": 37,
+              "game-obj": "Conditions",
+              "name": "stupefied 1",
+              "type": "link"
+            },
+            {
+              "alt": "confused",
+              "aonid": 5,
+              "game-obj": "Conditions",
+              "name": "confused",
+              "type": "link"
+            },
+            {
               "alt": "Steal",
               "aonid": 68,
               "game-obj": "Actions",
@@ -1954,7 +2788,7 @@
               "type": "source"
             }
           ],
-          "text": "If the base creature becoming a jiang-shi has any abilities that specifically come from it being a living creature, it loses them. It also loses any traits that represented its life as a living creature, such as human and humanoid. You might also need to adjust abilities that conflict with the jiang-shi's theme. All jiang-shi gain the following abilities.   \n  \n**Darkvision**   \n  \n**Breathsense** 60 feet (precise). A jiang-shi can't perceive living creatures beyond 5 feet except with their breathsense. A living creature within the listed range who holds its breath is invisible to the jiang-shi for as long as it hold its breath. To hold its breath in this way, a creature must have one hand free to fully plug its nose or cover its mouth. (Refer to Drowning and Suffocation for the full rules on holding breath.)   \n  \n**Negative Healing**   \n  \n**Immunities** death effects, disease, paralyzed, poison, sleep, prone   \n  \n**One More Breath** (divine, necromancy, negative); Unlike other undead, a jiang-shi isn't destroyed at 0 HP. Instead, they fall unconscious and awaken in 1 minute with 1 Hit Point. Scattering at least 1 Bulk of glutinous rice or hen eggs on an unconscious jiang-shi destroys them permanently. If the jiang-shi was reduced to 0 HP by an attack from a weapon made of darkwood, they're destroyed immediately   \n  \n**Jiang-shi Vulnerabilities** All jiang-shi possess the following vulnerabilities.**Warped Fulu** The jiang-shi has corrupted the fulu attached to their brow. The jiang-shi is immune to spells cast from a magic item without expending a spell slot, such as from a scroll or wand. A creature can Steal a jiang-shi's fulu to remove it, rolling against the jiang-shi's Perception DC. This immediately ends the jiang-shi's immunity to these effects. If a creature then destroys a jiang-shi's removed fulu with an Interact action, the jiang-shi also loses their fast healing ability. A jiang-shi can create a replacement fulu by spending 1 uninterrupted hour inscribing a strip of paper (or similar) with a writing instrument.   \n  \n**Rigor Mortis** The jiang-shi ignores difficult terrain and effects that would render it prone. A jiang-shi can't take the Drop Prone action. When a jiang-shi Leap, it doesn't trigger reactions that are normally triggered by move actions, such as Attacks of Opportunity.   \n  \n**Claws** If the base creature had hands, its fingernails thicken and grow to terrible proportions, granting it an unarmed claw Strike that deals slashing damage, has the agile trait, and can Grab. Use the moderate damage for the creature's level on the Strike Damage table.   \n  \n**Drain Qi** [#] (divine, necromancy) **Requirement** A grabbed, paralyzed, restrained, unconscious, or willing creature is within the jiang-shi's reach; **Effect** The jiang-shi drains the victim's life energy, or qi, through their breath. This requires an Athletics check against the victim's Fortitude DC if the victim is grabbed and is automatic for any of the other conditions. The victim is drained 1 and the jiang-shi regains HP equal to 10% of its maximum HP, gaining any excess HP as temporary Hit Points. Draining qi from a creature that's already drained doesn't restore any HP to the jiang-shi but increases the victim's drained condition value by 1. If the victim has the ability to cast ki spells, it can spend 1 Focus Point to avoid becoming drained. This protects it only from the current attack, not from subsequent attempts to Drain Qi.  \n A victim's drained condition value decreases by 1 every week. If the creature restricts their diet to glutinous rice for at least 1 day and spends 10 minutes dancing, jogging, or otherwise engaging in vigorous physical activity by succeeding at a DC 25 Athletics check, it reduces its drained condition by 1.",
+          "text": "If the base creature becoming a jiang-shi has any abilities that specifically come from it being a living creature, it loses them. It also loses any traits that represented its life as a living creature, such as human and humanoid. You might also need to adjust abilities that conflict with the jiang-shi's theme. All jiang-shi gain the following abilities.   \n  \n**Darkvision**   \n  \n**Breathsense** 60 feet (precise). A jiang-shi can't perceive living creatures beyond 5 feet except with their breathsense. A living creature within the listed range who holds its breath is invisible to the jiang-shi for as long as it hold its breath. To hold its breath in this way, a creature must have one hand free to fully plug its nose or cover its mouth. (Refer to Drowning and Suffocation for the full rules on holding breath.)   \n  \n**Negative Healing**   \n  \n**Immunities** death effects, disease, paralyzed, poison, sleep, prone   \n  \n**One More Breath** (divine, necromancy, negative); Unlike other undead, a jiang-shi isn't destroyed at 0 HP. Instead, they fall unconscious and awaken in 1 minute with 1 Hit Point. Scattering at least 1 Bulk of glutinous rice or hen eggs on an unconscious jiang-shi destroys them permanently. If the jiang-shi was reduced to 0 HP by an attack from a weapon made of darkwood, they're destroyed immediately   \n  \n**Jiang-shi Vulnerabilities** All jiang-shi possess the following vulnerabilities.\n* **Revulsion** A jiang-shi can't voluntarily come within 10 feet of a brandished mirror or the sound of ringing handbells. A creature can Interact with a mirror or handbell to brandish or ring that item for 1 round (similar to Raising a Shield). If the jiang-shi involuntarily comes within 10 feet of an object of their revulsion, they gain the fleeing condition, running from the object of their revulsion until they are 10 feet or farther from the object. After 1 round of being exposed to the object of their revulsion, a jiang-shi can attempt a DC 25 Will save as a single action, which has the concentrate trait. On a success, they overcome their revulsions for 1d6 rounds (or 1 hour on a critical success).\n* **Bitter Epiphany** A jiang-shi is afflicted by severe melancholia when reminded of their debased nature and the truth of their existential disconnection from living beings. When a jiang-shi sees an altar with at least 1 Bulk of food offerings to ancestor spirits, they must attempt a DC 25 Will save. They are then temporarily immune to bitter epiphany for 1 minute.  **Critical Success** The jiang-shi is unaffected.  **Success** The jiang-shi is stupefied 1 for 1 round.  **Failure** The jiang-shi is stupefied 2 for 1 minute.  **Critical Failure** The jiang-shi is stupefied 2 and confused for 1 minute.\n**Warped Fulu** The jiang-shi has corrupted the fulu attached to their brow. The jiang-shi is immune to spells cast from a magic item without expending a spell slot, such as from a scroll or wand. A creature can Steal a jiang-shi's fulu to remove it, rolling against the jiang-shi's Perception DC. This immediately ends the jiang-shi's immunity to these effects. If a creature then destroys a jiang-shi's removed fulu with an Interact action, the jiang-shi also loses their fast healing ability. A jiang-shi can create a replacement fulu by spending 1 uninterrupted hour inscribing a strip of paper (or similar) with a writing instrument.   \n  \n**Rigor Mortis** The jiang-shi ignores difficult terrain and effects that would render it prone. A jiang-shi can't take the Drop Prone action. When a jiang-shi Leap, it doesn't trigger reactions that are normally triggered by move actions, such as Attacks of Opportunity.   \n  \n**Claws** If the base creature had hands, its fingernails thicken and grow to terrible proportions, granting it an unarmed claw Strike that deals slashing damage, has the agile trait, and can Grab. Use the moderate damage for the creature's level on the Strike Damage table.   \n  \n**Drain Qi** [#] (divine, necromancy) **Requirement** A grabbed, paralyzed, restrained, unconscious, or willing creature is within the jiang-shi's reach; **Effect** The jiang-shi drains the victim's life energy, or qi, through their breath. This requires an Athletics check against the victim's Fortitude DC if the victim is grabbed and is automatic for any of the other conditions. The victim is drained 1 and the jiang-shi regains HP equal to 10% of its maximum HP, gaining any excess HP as temporary Hit Points. Draining qi from a creature that's already drained doesn't restore any HP to the jiang-shi but increases the victim's drained condition value by 1. If the victim has the ability to cast ki spells, it can spend 1 Focus Point to avoid becoming drained. This protects it only from the current attack, not from subsequent attempts to Drain Qi.  \n A victim's drained condition value decreases by 1 every week. If the creature restricts their diet to glutinous rice for at least 1 day and spends 10 minutes dancing, jogging, or otherwise engaging in vigorous physical activity by succeeding at a DC 25 Athletics check, it reduces its drained condition by 1.",
           "type": "section"
         },
         {

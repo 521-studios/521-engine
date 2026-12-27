@@ -280,9 +280,9 @@
             "target": "$.offense.offensive_actions[*].ability.damage"
           },
           {
-            "item": "+2 damage (Vampire, limited use)",
+            "item": "damage +1 at will or +2 limited use (Vampire)",
             "operation": "add_item",
-            "target": "$.offense.offensive_actions[*].spells.notes"
+            "target": "$.offense.offensive_actions[?(@.spells.spell_type != 'Rituals')].spells.notes"
           }
         ],
         "subtype": "change",
@@ -592,6 +592,356 @@
             "name": "Humanoid",
             "operation": "remove_item",
             "target": "$.creature_type.traits"
+          },
+          {
+            "names": [
+              "Aasimar",
+              "Aberration",
+              "Aeon",
+              "Aesir",
+              "Agathion",
+              "Aiuvarin",
+              "Anadi",
+              "Android",
+              "Angel",
+              "Animal",
+              "Anugobu",
+              "Aphorite",
+              "Archon",
+              "Ardande",
+              "Asura",
+              "Athamaru",
+              "Automaton",
+              "Awakened Animal",
+              "Azarketi",
+              "Azata",
+              "Beast",
+              "Beastkin",
+              "Boggard",
+              "Bugbear",
+              "Caligni",
+              "Catfolk",
+              "Celestial",
+              "Centaur",
+              "Changeling",
+              "Charau-ka",
+              "Clockwork",
+              "Coatl",
+              "Conrasu",
+              "Construct",
+              "Couatl",
+              "Daemon",
+              "Demon",
+              "Dero",
+              "Devil",
+              "Dhampir",
+              "Dinosaur",
+              "Div",
+              "Dragon",
+              "Dragonblood",
+              "Dragonet",
+              "Dromaar",
+              "Drow",
+              "Duergar",
+              "Duskwalker",
+              "Dwarf",
+              "Elemental",
+              "Elf",
+              "Fetchling",
+              "Fey",
+              "Fiend",
+              "Fleshwarp",
+              "Formian",
+              "Fungus",
+              "Ganzi",
+              "Genie",
+              "Geniekin",
+              "Ghoran",
+              "Giant",
+              "Gigas",
+              "Girtablilu",
+              "Gnoll",
+              "Gnome",
+              "Goblin",
+              "Golem",
+              "Goloma",
+              "Gremlin",
+              "Grioth",
+              "Grippli",
+              "Hag",
+              "Half-Elf",
+              "Half-Orc",
+              "Halfling",
+              "Hantu",
+              "Hobgoblin",
+              "Hryngar",
+              "Hungerseed",
+              "Ifrit",
+              "Ikeshti",
+              "Inevitable",
+              "Jotunborn",
+              "Kaiju",
+              "Kami",
+              "Kashrishi",
+              "Kholo",
+              "Kitsune",
+              "Kobold",
+              "Kovintus",
+              "Leshy",
+              "Lilu",
+              "Lizardfolk",
+              "Locathah",
+              "Maftet",
+              "Merfolk",
+              "Minotaur",
+              "Monitor",
+              "Morlock",
+              "Mortic",
+              "Munavri",
+              "Munsahir",
+              "Naari",
+              "Nagaji",
+              "Nephilim",
+              "Nindoru",
+              "Nymph",
+              "Oni",
+              "Ooze",
+              "Orc",
+              "Oread",
+              "Paaridar",
+              "Petitioner",
+              "Phantom",
+              "Plant",
+              "Poppet",
+              "Protean",
+              "Psychopomp",
+              "Qlippoth",
+              "Rakshasa",
+              "Ratajin",
+              "Ratfolk",
+              "Reflection",
+              "Sahkil",
+              "Samsaran",
+              "Sarangay",
+              "Satyr",
+              "Sea Devil",
+              "Sedacthy",
+              "Serpentfolk",
+              "Seugathi",
+              "Shabti",
+              "Shade",
+              "Shisk",
+              "Shoony",
+              "Siktempora",
+              "Skelm",
+              "Skulk",
+              "Soulbound",
+              "Soulrider",
+              "Spriggan",
+              "Sprite",
+              "Stheno",
+              "Strix",
+              "Suli",
+              "Surki",
+              "Sylph",
+              "Talos",
+              "Tane",
+              "Tanggal",
+              "Tanuki",
+              "Tengu",
+              "Tiefling",
+              "Titan",
+              "Tripkee",
+              "Troll",
+              "Undine",
+              "Urdefhan",
+              "Vanara",
+              "Velstrac",
+              "Vishkanya",
+              "Wayang",
+              "Wraithvine",
+              "Wyrwood",
+              "Xulgath",
+              "Yaksha",
+              "Yaoguai"
+            ],
+            "operation": "remove_item",
+            "target": "$.creature_type.creature_types"
+          },
+          {
+            "names": [
+              "Aasimar",
+              "Aberration",
+              "Aeon",
+              "Aesir",
+              "Agathion",
+              "Aiuvarin",
+              "Anadi",
+              "Android",
+              "Angel",
+              "Animal",
+              "Anugobu",
+              "Aphorite",
+              "Archon",
+              "Ardande",
+              "Asura",
+              "Athamaru",
+              "Automaton",
+              "Awakened Animal",
+              "Azarketi",
+              "Azata",
+              "Beast",
+              "Beastkin",
+              "Boggard",
+              "Bugbear",
+              "Caligni",
+              "Catfolk",
+              "Celestial",
+              "Centaur",
+              "Changeling",
+              "Charau-ka",
+              "Clockwork",
+              "Coatl",
+              "Conrasu",
+              "Construct",
+              "Couatl",
+              "Daemon",
+              "Demon",
+              "Dero",
+              "Devil",
+              "Dhampir",
+              "Dinosaur",
+              "Div",
+              "Dragon",
+              "Dragonblood",
+              "Dragonet",
+              "Dromaar",
+              "Drow",
+              "Duergar",
+              "Duskwalker",
+              "Dwarf",
+              "Elemental",
+              "Elf",
+              "Fetchling",
+              "Fey",
+              "Fiend",
+              "Fleshwarp",
+              "Formian",
+              "Fungus",
+              "Ganzi",
+              "Genie",
+              "Geniekin",
+              "Ghoran",
+              "Giant",
+              "Gigas",
+              "Girtablilu",
+              "Gnoll",
+              "Gnome",
+              "Goblin",
+              "Golem",
+              "Goloma",
+              "Gremlin",
+              "Grioth",
+              "Grippli",
+              "Hag",
+              "Half-Elf",
+              "Half-Orc",
+              "Halfling",
+              "Hantu",
+              "Hobgoblin",
+              "Hryngar",
+              "Hungerseed",
+              "Ifrit",
+              "Ikeshti",
+              "Inevitable",
+              "Jotunborn",
+              "Kaiju",
+              "Kami",
+              "Kashrishi",
+              "Kholo",
+              "Kitsune",
+              "Kobold",
+              "Kovintus",
+              "Leshy",
+              "Lilu",
+              "Lizardfolk",
+              "Locathah",
+              "Maftet",
+              "Merfolk",
+              "Minotaur",
+              "Monitor",
+              "Morlock",
+              "Mortic",
+              "Munavri",
+              "Munsahir",
+              "Naari",
+              "Nagaji",
+              "Nephilim",
+              "Nindoru",
+              "Nymph",
+              "Oni",
+              "Ooze",
+              "Orc",
+              "Oread",
+              "Paaridar",
+              "Petitioner",
+              "Phantom",
+              "Plant",
+              "Poppet",
+              "Protean",
+              "Psychopomp",
+              "Qlippoth",
+              "Rakshasa",
+              "Ratajin",
+              "Ratfolk",
+              "Reflection",
+              "Sahkil",
+              "Samsaran",
+              "Sarangay",
+              "Satyr",
+              "Sea Devil",
+              "Sedacthy",
+              "Serpentfolk",
+              "Seugathi",
+              "Shabti",
+              "Shade",
+              "Shisk",
+              "Shoony",
+              "Siktempora",
+              "Skelm",
+              "Skulk",
+              "Soulbound",
+              "Soulrider",
+              "Spriggan",
+              "Sprite",
+              "Stheno",
+              "Strix",
+              "Suli",
+              "Surki",
+              "Sylph",
+              "Talos",
+              "Tane",
+              "Tanggal",
+              "Tanuki",
+              "Tengu",
+              "Tiefling",
+              "Titan",
+              "Tripkee",
+              "Troll",
+              "Undine",
+              "Urdefhan",
+              "Vanara",
+              "Velstrac",
+              "Vishkanya",
+              "Wayang",
+              "Wraithvine",
+              "Wyrwood",
+              "Xulgath",
+              "Yaksha",
+              "Yaoguai"
+            ],
+            "operation": "remove_item",
+            "target": "$.creature_type.traits"
           }
         ],
         "subtype": "change",
@@ -603,130 +953,357 @@
         "effects": [
           {
             "item": {
-              "ability_type": "automatic",
-              "name": "Compulsions",
+              "ability_category": "hp_automatic",
+              "ability_type": "ability",
+              "link": {
+                "alt": "Negative Healing",
+                "aonid": 42,
+                "game-obj": "MonsterAbilities",
+                "name": "Negative Healing",
+                "type": "link"
+              },
+              "name": "Negative Healing",
               "subtype": "ability",
-              "text": "Vampires are creatures of strange and unknowable compulsions. A typical vampire can't voluntarily cross running water unless it is transported while it hides within its coffin, nor can it enter a private dwelling unless invited in by someone with the authority to do so. At your discretion, vampires might have different compulsions\u2014a pirate vampire might not be able to set foot on solid ground without being invited, for example. The vampire can still be forced to do these things and might be able to overcome its compulsion just as it does its revulsion (see below).",
-              "type": "stat_block_section"
+              "type": "stat_block_section",
+              "universal_monster_ability": {
+                "ability_type": "universal_monster_ability",
+                "aonid": 42,
+                "edition": "legacy",
+                "entry-id": "0386fa41-67e0-4b4d-a033-5a448ecb125f",
+                "game-id": "26efbc8d7d89662ed2ef5191e0001427",
+                "game-obj": "MonsterAbilities",
+                "name": "Negative Healing",
+                "sources": [
+                  {
+                    "link": {
+                      "alt": "Bestiary 2 pg. 305",
+                      "aonid": 32,
+                      "game-obj": "Sources",
+                      "name": "Bestiary 2 pg. 305",
+                      "type": "link"
+                    },
+                    "name": "Bestiary 2",
+                    "page": 305,
+                    "type": "source"
+                  }
+                ],
+                "text": "A creature with negative healing draws health from negative energy rather than positive energy. It is damaged by positive damage and is not healed by positive healing effects. It does not take negative damage, and it is healed by negative effects that heal undead.",
+                "type": "ability"
+              }
             },
-            "operation": "add_item",
-            "target": "$.defense.automatic_abilities"
-          }
-        ],
-        "subtype": "change",
-        "text": "- **Compulsions** Vampires are creatures of strange and unknowable compulsions. A typical vampire can't voluntarily cross running water unless it is transported while it hides within its coffin, nor can it enter a private dwelling unless invited in by someone with the authority to do so. At your discretion, vampires might have different compulsions\u2014a pirate vampire might not be able to set foot on solid ground without being invited, for example. The vampire can still be forced to do these things and might be able to overcome its compulsion just as it does its revulsion (see below).",
-        "type": "stat_block_section"
-      },
-      {
-        "change_category": "abilities",
-        "effects": [
-          {
-            "item": {
-              "ability_type": "automatic",
-              "name": "Revulsion",
-              "subtype": "ability",
-              "text": "A vampire can't voluntarily come within 10 feet of brandished garlic or a brandished religious symbol of a non-evil deity. To brandish garlic or a religious symbol, a creature must Interact to do so for 1 round (similar to Raising a Shield). If the vampire involuntarily comes within 10 feet of an object of its revulsion, it gains the fleeing condition, running from the object of its revulsion until it ends an action beyond 10 feet. After 1 round of being exposed to the subject of its revulsion, a vampire can attempt a DC 25 Will save as a single action, which has the concentrate trait. On a success, it overcomes its revulsions for 1d6 rounds (or 1 hour on a critical success).",
-              "type": "stat_block_section"
-            },
-            "operation": "add_item",
-            "target": "$.defense.automatic_abilities"
-          }
-        ],
-        "links": [
-          {
-            "alt": "Raising a Shield",
-            "aonid": 98,
-            "game-obj": "Actions",
-            "name": "Raising a Shield",
-            "type": "link"
-          },
-          {
-            "alt": "fleeing",
-            "aonid": 17,
-            "game-obj": "Conditions",
-            "name": "fleeing",
-            "type": "link"
-          },
-          {
-            "alt": "concentrate",
-            "aonid": 32,
-            "game-obj": "Traits",
-            "name": "concentrate",
-            "type": "link"
-          }
-        ],
-        "subtype": "change",
-        "text": "- **Revulsion** A vampire can't voluntarily come within 10 feet of brandished garlic or a brandished religious symbol of a non-evil deity. To brandish garlic or a religious symbol, a creature must Interact to do so for 1 round (similar to Raising a Shield). If the vampire involuntarily comes within 10 feet of an object of its revulsion, it gains the fleeing condition, running from the object of its revulsion until it ends an action beyond 10 feet. After 1 round of being exposed to the subject of its revulsion, a vampire can attempt a DC 25 Will save as a single action, which has the concentrate trait. On a success, it overcomes its revulsions for 1d6 rounds (or 1 hour on a critical success).",
-        "type": "stat_block_section"
-      },
-      {
-        "change_category": "hit_points",
-        "links": [
-          {
-            "alt": "unconscious",
-            "aonid": 38,
-            "game-obj": "Conditions",
-            "name": "unconscious",
-            "type": "link"
-          }
-        ],
-        "subtype": "change",
-        "text": "- **Stake** A wooden stake driven through a vampire's heart drops the vampire to 0 HP and prevents it from healing above 0 HP, even in its coffin. Staking a vampire requires three actions and works only if the vampire is unconscious. If the stake is removed, the vampire can heal above 0 HP again, and if it's in its coffin the 1-hour rest period begins once the stake is removed. If the vampire's head is severed and anointed with holy water while the stake is in place, the vampire is destroyed.",
-        "type": "stat_block_section"
-      },
-      {
-        "change_category": "abilities",
-        "effects": [
-          {
-            "item": {
-              "ability_type": "automatic",
-              "name": "Sunlight",
-              "subtype": "ability",
-              "text": "If exposed to direct sunlight, a vampire immediately becomes slowed 1. The slowed value increases by 1 each time the vampire ends its turn in sunlight. If the vampire loses all its actions in this way, it is destroyed. Due to their supernatural aversion to light, vampires don't cast shadows or show a reflection in mirrors.",
-              "type": "stat_block_section"
-            },
-            "operation": "add_item",
-            "target": "$.defense.automatic_abilities"
-          }
-        ],
-        "links": [
-          {
-            "alt": "slowed 1",
-            "aonid": 35,
-            "game-obj": "Conditions",
-            "name": "slowed 1",
-            "type": "link"
-          }
-        ],
-        "subtype": "change",
-        "text": "- **Sunlight** If exposed to direct sunlight, a vampire immediately becomes slowed 1. The slowed value increases by 1 each time the vampire ends its turn in sunlight. If the vampire loses all its actions in this way, it is destroyed. Due to their supernatural aversion to light, vampires don't cast shadows or show a reflection in mirrors.",
-        "type": "stat_block_section"
-      },
-      {
-        "change_category": "speed",
-        "effects": [
-          {
-            "item": {
-              "movement_type": "fly",
-              "subtype": "speed",
-              "type": "stat_block_section"
-            },
-            "movement_type": "fly",
-            "operation": "replace_highest_with",
-            "target": "$.offense.speed.movement"
-          }
-        ],
-        "subtype": "change",
-        "text": "- **Bat** The vampire changes into a bat swarm or giant bat. It gains echolocation 40 feet, a land Speed of 20 feet and a fly Speed of 30 feet, and a fangs Strike with the same attack bonus as its highest melee attack. These fangs deal the same amount of damage as the vampire's claws, but deal piercing damage rather than slashing damage.",
-        "type": "stat_block_section"
-      },
-      {
-        "change_category": "abilities",
-        "effects": [
-          {
             "operation": "add_items",
-            "source": "$.sections[?(@.name=='Creating a Vampire')].sections[?(@.name=='Basic Vampire Abilities')].abilities",
+            "target": "$.defense.hitpoints[*].automatic_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "hp_automatic",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "unconscious",
+                  "aonid": 38,
+                  "game-obj": "Conditions",
+                  "name": "unconscious",
+                  "type": "link"
+                }
+              ],
+              "name": "Coffin Restoration",
+              "subtype": "ability",
+              "text": "Unlike other undead, a vampire isn't destroyed at 0 HP. Instead, it falls unconscious. If its body rests in its coffin for 1 hour, the vampire gains 1 HP, after which its fast healing begins to function normally.",
+              "traits": [
+                {
+                  "link": {
+                    "alt": "divine",
+                    "aonid": 48,
+                    "game-obj": "Traits",
+                    "name": "divine",
+                    "type": "link"
+                  },
+                  "name": "divine",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "necromancy",
+                    "aonid": 117,
+                    "game-obj": "Traits",
+                    "name": "necromancy",
+                    "type": "link"
+                  },
+                  "name": "necromancy",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "negative",
+                    "aonid": 118,
+                    "game-obj": "Traits",
+                    "name": "negative",
+                    "type": "link"
+                  },
+                  "name": "negative",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                }
+              ],
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.defense.hitpoints[*].automatic_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "automatic",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "Raising a Shield",
+                  "aonid": 98,
+                  "game-obj": "Actions",
+                  "name": "Raising a Shield",
+                  "type": "link"
+                },
+                {
+                  "alt": "fleeing",
+                  "aonid": 17,
+                  "game-obj": "Conditions",
+                  "name": "fleeing",
+                  "type": "link"
+                },
+                {
+                  "alt": "concentrate",
+                  "aonid": 32,
+                  "game-obj": "Traits",
+                  "name": "concentrate",
+                  "type": "link"
+                },
+                {
+                  "alt": "unconscious",
+                  "aonid": 38,
+                  "game-obj": "Conditions",
+                  "name": "unconscious",
+                  "type": "link"
+                },
+                {
+                  "alt": "slowed 1",
+                  "aonid": 35,
+                  "game-obj": "Conditions",
+                  "name": "slowed 1",
+                  "type": "link"
+                }
+              ],
+              "name": "Vampire Weaknesses",
+              "subtype": "ability",
+              "text": "All vampires possess the following weaknesses.\n* **Compulsions** Vampires are creatures of strange and unknowable compulsions. A typical vampire can't voluntarily cross running water unless it is transported while it hides within its coffin, nor can it enter a private dwelling unless invited in by someone with the authority to do so. At your discretion, vampires might have different compulsions\u2014a pirate vampire might not be able to set foot on solid ground without being invited, for example. The vampire can still be forced to do these things and might be able to overcome its compulsion just as it does its revulsion (see below).\n* **Revulsion** A vampire can't voluntarily come within 10 feet of brandished garlic or a brandished religious symbol of a non-evil deity. To brandish garlic or a religious symbol, a creature must Interact to do so for 1 round (similar to Raising a Shield). If the vampire involuntarily comes within 10 feet of an object of its revulsion, it gains the fleeing condition, running from the object of its revulsion until it ends an action beyond 10 feet. After 1 round of being exposed to the subject of its revulsion, a vampire can attempt a DC 25 Will save as a single action, which has the concentrate trait. On a success, it overcomes its revulsions for 1d6 rounds (or 1 hour on a critical success).\n* **Stake** A wooden stake driven through a vampire's heart drops the vampire to 0 HP and prevents it from healing above 0 HP, even in its coffin. Staking a vampire requires three actions and works only if the vampire is unconscious. If the stake is removed, the vampire can heal above 0 HP again, and if it's in its coffin the 1-hour rest period begins once the stake is removed. If the vampire's head is severed and anointed with holy water while the stake is in place, the vampire is destroyed.\n* **Sunlight** If exposed to direct sunlight, a vampire immediately becomes slowed 1. The slowed value increases by 1 each time the vampire ends its turn in sunlight. If the vampire loses all its actions in this way, it is destroyed. Due to their supernatural aversion to light, vampires don't cast shadows or show a reflection in mirrors.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
             "target": "$.defense.automatic_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "name": "Climb Speed",
+              "subtype": "ability",
+              "text": "Vampires gain a climb Speed equal to their land Speed.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "agile",
+                  "aonid": 170,
+                  "game-obj": "Traits",
+                  "name": "agile",
+                  "type": "link"
+                }
+              ],
+              "name": "Claws",
+              "subtype": "ability",
+              "text": "If the creature had hands, its fingernails thicken and grow, granting it an unarmed claw Strike that deals slashing damage and has the agile trait. If the monster had any agile attacks, the damage dealt by its claws should be roughly the same as the damage dealt by those attacks. If it had only non-agile attacks, its claws should deal three-quarters that damage.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "action_type": {
+                "name": "One Action",
+                "subtype": "action_type",
+                "type": "stat_block_section"
+              },
+              "effect": "The vampire sinks its fangs into that creature to drink its blood. This requires an Athletics check against the victim's Fortitude DC if the victim is grabbed and is automatic for any of the other conditions. The victim is drained 1 and the vampire regains HP equal to 10% of its maximum HP, gaining any excess HP as temporary Hit Points. Drinking Blood from a creature that's already drained doesn't restore any HP to the vampire but increases the victim's drain value by 1. A vampire can also consume blood that's been emptied into a vessel for sustenance, but it gains no HP from doing so. A victim's drained condition decreases by 1 per week. A blood transfusion, which requires a DC 20 Medicine check and sufficient blood or a blood donor, reduces the drain by 1 after 10 minutes.",
+              "links": [
+                {
+                  "alt": "grabbed",
+                  "aonid": 20,
+                  "game-obj": "Conditions",
+                  "name": "grabbed",
+                  "type": "link"
+                },
+                {
+                  "alt": "paralyzed",
+                  "aonid": 28,
+                  "game-obj": "Conditions",
+                  "name": "paralyzed",
+                  "type": "link"
+                },
+                {
+                  "alt": "restrained",
+                  "aonid": 33,
+                  "game-obj": "Conditions",
+                  "name": "restrained",
+                  "type": "link"
+                },
+                {
+                  "alt": "unconscious",
+                  "aonid": 38,
+                  "game-obj": "Conditions",
+                  "name": "unconscious",
+                  "type": "link"
+                },
+                {
+                  "alt": "Athletics",
+                  "aonid": 3,
+                  "game-obj": "Skills",
+                  "name": "Athletics",
+                  "type": "link"
+                },
+                {
+                  "alt": "drained 1",
+                  "aonid": 10,
+                  "game-obj": "Conditions",
+                  "name": "drained 1",
+                  "type": "link"
+                },
+                {
+                  "alt": "Medicine",
+                  "aonid": 9,
+                  "game-obj": "Skills",
+                  "name": "Medicine",
+                  "type": "link"
+                }
+              ],
+              "name": "Drink Blood",
+              "requirement": "A grabbed, paralyzed, restrained, unconscious, or willing creature is within the vampire's reach.",
+              "subtype": "ability",
+              "traits": [
+                {
+                  "link": {
+                    "alt": "divine",
+                    "aonid": 48,
+                    "game-obj": "Traits",
+                    "name": "divine",
+                    "type": "link"
+                  },
+                  "name": "divine",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "necromancy",
+                    "aonid": 117,
+                    "game-obj": "Traits",
+                    "name": "necromancy",
+                    "type": "link"
+                  },
+                  "name": "necromancy",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                }
+              ],
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "Grab",
+                  "aonid": 18,
+                  "game-obj": "MonsterAbilities",
+                  "name": "Grab",
+                  "type": "link"
+                }
+              ],
+              "name": "Grab",
+              "subtype": "ability",
+              "text": "The creature's claw attacks (or equivalent unarmed attacks) gain Grab.",
+              "type": "stat_block_section",
+              "universal_monster_ability": {
+                "ability_type": "universal_monster_ability",
+                "action_type": {
+                  "name": "One Action",
+                  "subtype": "action_type",
+                  "type": "stat_block_section"
+                },
+                "aonid": 18,
+                "edition": "legacy",
+                "effect": "The monster automatically Grabs the target until the end of the monster's next turn. The creature is grabbed by whichever body part the monster attacked with, and that body part can't be used to Strike creatures until the grab is ended. \n \n Using Grab extends the duration of the monster's Grab until the end of its next turn for all creatures grabbed by it. A grabbed creature can use the Escape action to get out of the grab, and the Grab ends for a grabbed creatures if the monster moves away from it.",
+                "entry-id": "05a8840d-6860-437a-9cec-3d97f3c6bcbf",
+                "game-id": "c47915cba984ad03b9d055683d0dc64e",
+                "game-obj": "MonsterAbilities",
+                "links": [
+                  {
+                    "alt": "grabbed",
+                    "aonid": 20,
+                    "game-obj": "Conditions",
+                    "name": "grabbed",
+                    "type": "link"
+                  },
+                  {
+                    "alt": "grabbed",
+                    "aonid": 20,
+                    "game-obj": "Conditions",
+                    "name": "grabbed",
+                    "type": "link"
+                  },
+                  {
+                    "alt": "Escape",
+                    "aonid": 79,
+                    "game-obj": "Actions",
+                    "name": "Escape",
+                    "type": "link"
+                  }
+                ],
+                "name": "Grab",
+                "requirement": "The monster's last action was a success with a Strike that lists Grab in its damage entry, or it has a creature grabbed using this action.",
+                "sources": [
+                  {
+                    "link": {
+                      "alt": "Bestiary pg. 343",
+                      "aonid": 2,
+                      "game-obj": "Sources",
+                      "name": "Bestiary pg. 343",
+                      "type": "link"
+                    },
+                    "name": "Bestiary",
+                    "page": 343,
+                    "type": "source"
+                  }
+                ],
+                "type": "ability"
+              }
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
           }
         ],
         "subtype": "change",
@@ -934,6 +1511,41 @@
                 "aonid": 38,
                 "game-obj": "Conditions",
                 "name": "unconscious",
+                "type": "link"
+              },
+              {
+                "alt": "Raising a Shield",
+                "aonid": 98,
+                "game-obj": "Actions",
+                "name": "Raising a Shield",
+                "type": "link"
+              },
+              {
+                "alt": "fleeing",
+                "aonid": 17,
+                "game-obj": "Conditions",
+                "name": "fleeing",
+                "type": "link"
+              },
+              {
+                "alt": "concentrate",
+                "aonid": 32,
+                "game-obj": "Traits",
+                "name": "concentrate",
+                "type": "link"
+              },
+              {
+                "alt": "unconscious",
+                "aonid": 38,
+                "game-obj": "Conditions",
+                "name": "unconscious",
+                "type": "link"
+              },
+              {
+                "alt": "slowed 1",
+                "aonid": 35,
+                "game-obj": "Conditions",
+                "name": "slowed 1",
                 "type": "link"
               },
               {
@@ -1445,10 +2057,48 @@
               "type": "stat_block_section"
             },
             {
+              "ability_category": "automatic",
               "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "Raising a Shield",
+                  "aonid": 98,
+                  "game-obj": "Actions",
+                  "name": "Raising a Shield",
+                  "type": "link"
+                },
+                {
+                  "alt": "fleeing",
+                  "aonid": 17,
+                  "game-obj": "Conditions",
+                  "name": "fleeing",
+                  "type": "link"
+                },
+                {
+                  "alt": "concentrate",
+                  "aonid": 32,
+                  "game-obj": "Traits",
+                  "name": "concentrate",
+                  "type": "link"
+                },
+                {
+                  "alt": "unconscious",
+                  "aonid": 38,
+                  "game-obj": "Conditions",
+                  "name": "unconscious",
+                  "type": "link"
+                },
+                {
+                  "alt": "slowed 1",
+                  "aonid": 35,
+                  "game-obj": "Conditions",
+                  "name": "slowed 1",
+                  "type": "link"
+                }
+              ],
               "name": "Vampire Weaknesses",
               "subtype": "ability",
-              "text": "All vampires possess the following weaknesses.",
+              "text": "All vampires possess the following weaknesses.\n* **Compulsions** Vampires are creatures of strange and unknowable compulsions. A typical vampire can't voluntarily cross running water unless it is transported while it hides within its coffin, nor can it enter a private dwelling unless invited in by someone with the authority to do so. At your discretion, vampires might have different compulsions\u2014a pirate vampire might not be able to set foot on solid ground without being invited, for example. The vampire can still be forced to do these things and might be able to overcome its compulsion just as it does its revulsion (see below).\n* **Revulsion** A vampire can't voluntarily come within 10 feet of brandished garlic or a brandished religious symbol of a non-evil deity. To brandish garlic or a religious symbol, a creature must Interact to do so for 1 round (similar to Raising a Shield). If the vampire involuntarily comes within 10 feet of an object of its revulsion, it gains the fleeing condition, running from the object of its revulsion until it ends an action beyond 10 feet. After 1 round of being exposed to the subject of its revulsion, a vampire can attempt a DC 25 Will save as a single action, which has the concentrate trait. On a success, it overcomes its revulsions for 1d6 rounds (or 1 hour on a critical success).\n* **Stake** A wooden stake driven through a vampire's heart drops the vampire to 0 HP and prevents it from healing above 0 HP, even in its coffin. Staking a vampire requires three actions and works only if the vampire is unconscious. If the stake is removed, the vampire can heal above 0 HP again, and if it's in its coffin the 1-hour rest period begins once the stake is removed. If the vampire's head is severed and anointed with holy water while the stake is in place, the vampire is destroyed.\n* **Sunlight** If exposed to direct sunlight, a vampire immediately becomes slowed 1. The slowed value increases by 1 each time the vampire ends its turn in sunlight. If the vampire loses all its actions in this way, it is destroyed. Due to their supernatural aversion to light, vampires don't cast shadows or show a reflection in mirrors.",
               "type": "stat_block_section"
             },
             {
@@ -1725,6 +2375,41 @@
               "type": "link"
             },
             {
+              "alt": "Raising a Shield",
+              "aonid": 98,
+              "game-obj": "Actions",
+              "name": "Raising a Shield",
+              "type": "link"
+            },
+            {
+              "alt": "fleeing",
+              "aonid": 17,
+              "game-obj": "Conditions",
+              "name": "fleeing",
+              "type": "link"
+            },
+            {
+              "alt": "concentrate",
+              "aonid": 32,
+              "game-obj": "Traits",
+              "name": "concentrate",
+              "type": "link"
+            },
+            {
+              "alt": "unconscious",
+              "aonid": 38,
+              "game-obj": "Conditions",
+              "name": "unconscious",
+              "type": "link"
+            },
+            {
+              "alt": "slowed 1",
+              "aonid": 35,
+              "game-obj": "Conditions",
+              "name": "slowed 1",
+              "type": "link"
+            },
+            {
               "alt": "agile",
               "aonid": 170,
               "game-obj": "Traits",
@@ -1817,7 +2502,7 @@
               "type": "source"
             }
           ],
-          "text": "All vampires gain the following abilities. If the base creature has any abilities that specifically come from it being a living creature, it loses them. It also loses any traits that represented its life as a living creature, such as human and humanoid. You might also need to adjust abilities that conflict with the vampire's theme.  \n  \n**Negative Healing**  \n  \n**Immunities** death effects, disease, paralyze, poison, sleep  \n  \n**Coffin Restoration** (divine, necromancy, negative) Unlike other undead, a vampire isn't destroyed at 0 HP. Instead, it falls unconscious. If its body rests in its coffin for 1 hour, the vampire gains 1 HP, after which its fast healing begins to function normally.  \n  \n**Vampire Weaknesses** All vampires possess the following weaknesses.**Climb Speed** Vampires gain a climb Speed equal to their land Speed. **Claws** If the creature had hands, its fingernails thicken and grow, granting it an unarmed claw Strike that deals slashing damage and has the agile trait. If the monster had any agile attacks, the damage dealt by its claws should be roughly the same as the damage dealt by those attacks. If it had only non-agile attacks, its claws should deal three-quarters that damage. **Drink Blood** [#] (divine, necromancy); **Requirement** A grabbed, paralyzed, restrained, unconscious, or willing creature is within the vampire's reach. **Effect** The vampire sinks its fangs into that creature to drink its blood. This requires an Athletics check against the victim's Fortitude DC if the victim is grabbed and is automatic for any of the other conditions. The victim is drained 1 and the vampire regains HP equal to 10% of its maximum HP, gaining any excess HP as temporary Hit Points. Drinking Blood from a creature that's already drained doesn't restore any HP to the vampire but increases the victim's drain value by 1. A vampire can also consume blood that's been emptied into a vessel for sustenance, but it gains no HP from doing so. A victim's drained condition decreases by 1 per week. A blood transfusion, which requires a DC 20 Medicine check and sufficient blood or a blood donor, reduces the drain by 1 after 10 minutes. **Grab** The creature's claw attacks (or equivalent unarmed attacks) gain Grab.",
+          "text": "All vampires gain the following abilities. If the base creature has any abilities that specifically come from it being a living creature, it loses them. It also loses any traits that represented its life as a living creature, such as human and humanoid. You might also need to adjust abilities that conflict with the vampire's theme.  \n  \n**Negative Healing**  \n  \n**Immunities** death effects, disease, paralyze, poison, sleep  \n  \n**Coffin Restoration** (divine, necromancy, negative) Unlike other undead, a vampire isn't destroyed at 0 HP. Instead, it falls unconscious. If its body rests in its coffin for 1 hour, the vampire gains 1 HP, after which its fast healing begins to function normally.  \n  \n**Vampire Weaknesses** All vampires possess the following weaknesses.\n* **Compulsions** Vampires are creatures of strange and unknowable compulsions. A typical vampire can't voluntarily cross running water unless it is transported while it hides within its coffin, nor can it enter a private dwelling unless invited in by someone with the authority to do so. At your discretion, vampires might have different compulsions\u2014a pirate vampire might not be able to set foot on solid ground without being invited, for example. The vampire can still be forced to do these things and might be able to overcome its compulsion just as it does its revulsion (see below).\n* **Revulsion** A vampire can't voluntarily come within 10 feet of brandished garlic or a brandished religious symbol of a non-evil deity. To brandish garlic or a religious symbol, a creature must Interact to do so for 1 round (similar to Raising a Shield). If the vampire involuntarily comes within 10 feet of an object of its revulsion, it gains the fleeing condition, running from the object of its revulsion until it ends an action beyond 10 feet. After 1 round of being exposed to the subject of its revulsion, a vampire can attempt a DC 25 Will save as a single action, which has the concentrate trait. On a success, it overcomes its revulsions for 1d6 rounds (or 1 hour on a critical success).\n* **Stake** A wooden stake driven through a vampire's heart drops the vampire to 0 HP and prevents it from healing above 0 HP, even in its coffin. Staking a vampire requires three actions and works only if the vampire is unconscious. If the stake is removed, the vampire can heal above 0 HP again, and if it's in its coffin the 1-hour rest period begins once the stake is removed. If the vampire's head is severed and anointed with holy water while the stake is in place, the vampire is destroyed.\n* **Sunlight** If exposed to direct sunlight, a vampire immediately becomes slowed 1. The slowed value increases by 1 each time the vampire ends its turn in sunlight. If the vampire loses all its actions in this way, it is destroyed. Due to their supernatural aversion to light, vampires don't cast shadows or show a reflection in mirrors.\n**Climb Speed** Vampires gain a climb Speed equal to their land Speed. **Claws** If the creature had hands, its fingernails thicken and grow, granting it an unarmed claw Strike that deals slashing damage and has the agile trait. If the monster had any agile attacks, the damage dealt by its claws should be roughly the same as the damage dealt by those attacks. If it had only non-agile attacks, its claws should deal three-quarters that damage. **Drink Blood** [#] (divine, necromancy); **Requirement** A grabbed, paralyzed, restrained, unconscious, or willing creature is within the vampire's reach. **Effect** The vampire sinks its fangs into that creature to drink its blood. This requires an Athletics check against the victim's Fortitude DC if the victim is grabbed and is automatic for any of the other conditions. The victim is drained 1 and the vampire regains HP equal to 10% of its maximum HP, gaining any excess HP as temporary Hit Points. Drinking Blood from a creature that's already drained doesn't restore any HP to the vampire but increases the victim's drain value by 1. A vampire can also consume blood that's been emptied into a vessel for sustenance, but it gains no HP from doing so. A victim's drained condition decreases by 1 per week. A blood transfusion, which requires a DC 20 Medicine check and sufficient blood or a blood donor, reduces the drain by 1 after 10 minutes. **Grab** The creature's claw attacks (or equivalent unarmed attacks) gain Grab.",
           "type": "section"
         },
         {
@@ -1908,7 +2593,7 @@
               ],
               "name": "Change Shape",
               "subtype": "ability",
-              "text": "The vampire transforms into one of its animal forms or back into its normal form. Most vampires can turn into a bat, but some can turn into a different creature, such as a rat or a wolf. Use the options in the *aerial form* and *animal form* spells as guidelines.",
+              "text": "The vampire transforms into one of its animal forms or back into its normal form. Most vampires can turn into a bat, but some can turn into a different creature, such as a rat or a wolf. Use the options in the *aerial form* and *animal form* spells as guidelines.\n* **Bat** The vampire changes into a bat swarm or giant bat. It gains echolocation 40 feet, a land Speed of 20 feet and a fly Speed of 30 feet, and a fangs Strike with the same attack bonus as its highest melee attack. These fangs deal the same amount of damage as the vampire's claws, but deal piercing damage rather than slashing damage.",
               "traits": [
                 {
                   "link": {
@@ -2576,7 +3261,7 @@
               "type": "source"
             }
           ],
-          "text": "Powerful vampires that can create and control vampires from their victims gain additional vampire abilities, as detailed below. A creature below level 5 is not a significant enough creature to become a true vampire\u2014you should instead simply make such a creature into a regular vampire spawn, or rebuild the creature so that it's at least level 5 before becoming a true vampire.  \n  \n**Resistances** The vampire resists all physical damage except magical silver.  \n  \n**Create Spawn** (divine, downtime, necromancy) If a creature dies after being reduced to 0 HP by Drink Blood, the vampire can turn this victim into a vampire by donating some of its own blood to the victim and burying the victim in earth for 3 nights. If the new vampire is lower level than its creator, it is under the creator's control. If a vampire controls too many spawn at once (as determined by the GM), strong-willed spawn can free themselves by succeeding at a Will saving throw against the vampire's Will DC.  \n  \n**Mist Escape** [-] **Trigger** The vampire is reduced to 0 HP. **Effect** The vampire uses Turn to Mist. It can take move actions to move toward its coffin even though it's at 0 HP. While at 0 HP in this form, the vampire is unaffected by further damage. It automatically returns to its corporeal form, unconscious, if it reaches its coffin or after 2 hours, whichever comes first.  \n  \n**Change Shape** [#] (concentrate, divine, polymorph, transmutation) The vampire transforms into one of its animal forms or back into its normal form. Most vampires can turn into a bat, but some can turn into a different creature, such as a rat or a wolf. Use the options in the *aerial form* and *animal form* spells as guidelines.**Children of the Night** (divine, enchantment, mental) The vampire's presence brings forth creatures of the night to do the master's bidding. These typically include rat swarms, bat swarms, and wolves, but can include other creatures. The vampire can give telepathic orders to these creatures as long as they are within 100 feet, but they can't communicate back.  \n  \n**Dominate** [##] (divine, enchantment, incapacitation, mental, visual) The vampire can cast *dominate* at will as a divine innate spell. Casting it requires staring into the target's eyes, giving the spell the visual trait. The save DC uses the DC of the vampire's level, and a creature that succeeds is temporarily immune to that vampire's Dominate for 24 hours. Fully destroying the vampire ends the domination, but merely reducing the vampire to 0 HP is insufficient to break the spell.  \n  \n**Drink Blood** As a typical vampire, but the victim is drained 2 instead of 1.  \n  \n**Turn to Mist** [#] (concentrate, divine, transmutation) The vampire turns into a cloud of vapor, as the *gaseous form* spell, or back to its normal form. The vampire loses fast healing while in gaseous form. The vampire can remain in this form indefinitely.",
+          "text": "Powerful vampires that can create and control vampires from their victims gain additional vampire abilities, as detailed below. A creature below level 5 is not a significant enough creature to become a true vampire\u2014you should instead simply make such a creature into a regular vampire spawn, or rebuild the creature so that it's at least level 5 before becoming a true vampire.  \n  \n**Resistances** The vampire resists all physical damage except magical silver.  \n  \n**Create Spawn** (divine, downtime, necromancy) If a creature dies after being reduced to 0 HP by Drink Blood, the vampire can turn this victim into a vampire by donating some of its own blood to the victim and burying the victim in earth for 3 nights. If the new vampire is lower level than its creator, it is under the creator's control. If a vampire controls too many spawn at once (as determined by the GM), strong-willed spawn can free themselves by succeeding at a Will saving throw against the vampire's Will DC.  \n  \n**Mist Escape** [-] **Trigger** The vampire is reduced to 0 HP. **Effect** The vampire uses Turn to Mist. It can take move actions to move toward its coffin even though it's at 0 HP. While at 0 HP in this form, the vampire is unaffected by further damage. It automatically returns to its corporeal form, unconscious, if it reaches its coffin or after 2 hours, whichever comes first.  \n  \n**Change Shape** [#] (concentrate, divine, polymorph, transmutation) The vampire transforms into one of its animal forms or back into its normal form. Most vampires can turn into a bat, but some can turn into a different creature, such as a rat or a wolf. Use the options in the *aerial form* and *animal form* spells as guidelines.\n* **Bat** The vampire changes into a bat swarm or giant bat. It gains echolocation 40 feet, a land Speed of 20 feet and a fly Speed of 30 feet, and a fangs Strike with the same attack bonus as its highest melee attack. These fangs deal the same amount of damage as the vampire's claws, but deal piercing damage rather than slashing damage.\n**Children of the Night** (divine, enchantment, mental) The vampire's presence brings forth creatures of the night to do the master's bidding. These typically include rat swarms, bat swarms, and wolves, but can include other creatures. The vampire can give telepathic orders to these creatures as long as they are within 100 feet, but they can't communicate back.  \n  \n**Dominate** [##] (divine, enchantment, incapacitation, mental, visual) The vampire can cast *dominate* at will as a divine innate spell. Casting it requires staring into the target's eyes, giving the spell the visual trait. The save DC uses the DC of the vampire's level, and a creature that succeeds is temporarily immune to that vampire's Dominate for 24 hours. Fully destroying the vampire ends the domination, but merely reducing the vampire to 0 HP is insufficient to break the spell.  \n  \n**Drink Blood** As a typical vampire, but the victim is drained 2 instead of 1.  \n  \n**Turn to Mist** [#] (concentrate, divine, transmutation) The vampire turns into a cloud of vapor, as the *gaseous form* spell, or back to its normal form. The vampire loses fast healing while in gaseous form. The vampire can remain in this form indefinitely.",
           "type": "section"
         },
         {
