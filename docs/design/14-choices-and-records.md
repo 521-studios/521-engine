@@ -301,6 +301,15 @@ checkUserRecord(record) → { ok: true } | { ok: false, errors: [...] }
   - a limit on user-record effects across the whole build, since several bad records add up.
 - **`json`** isn't a known field yet, so a user-written ancestry can't give a size, senses or languages. A user pick's `ref.json` is the whole record, not this field. When user records are built, allow `json` as plain data under the same size and depth caps.
 
+**Built in fc82.19 part b** (`src/user.js`, `checkUserRecord(record, { typed })` → `{ ok, errors, hints }`; 521-Architect's answers, 2026-12-27):
+
+- **Fields:** the list above plus `json`, as plain data, and `not_encoded`. Effect keys: `target`, `where`, `op`, `value`, `from`, `bonus_type`, `against`, `level`, `new`, `entry`, `instead`. Choice keys: `id`, `name`, `text`, `level`, `count`, `pool`, `options`, `from`, `number`, `node`, `distinct`, `new`, `effects`, `optional`, `access`, `at`, `typical`. A grant is `{ id, level?, ref }`. A node is `{ base, data, list }`: no `pointer`, so a user record can't write into the document. No `damage` and no `expansions`.
+- **Caps** (`USER_CAPS`, starting values): 100 effects and 100 choice effects a record, 50 choices, 50 grants, 100 nodes, strings up to 20,000 characters, depth 16, 256 KiB in all. Numbers must be finite, and everything must be plain JSON.
+- **A record with text and no effects passes:** a line on the sheet, as on paper.
+- **Hints, not refusals:** an untyped add to a target starting with one of `typed` (pf2e's `TYPED_TARGETS`: a Speed or a resistance) gets a hint, since an untyped one stacks with everything.
+- **In build():** a user record (a `{ json, lab }` copy, or an id starting `user:`) that a pick or an equip brings is checked again. One that fails waits with its errors, and nothing of it loads. A user effect whose target names nothing in the build is marked `bad_reference`, and the rest of its record applies.
+- **The build-wide cap:** 2,000 user effects (`USER_CAPS.build`, option `userCap`), counted in application path order, so by step id whatever the stored order. The record that would pass it, and every user record after it, loads no effects and is marked `too_many_user_effects`, so the newest go. The entries themselves stay applied.
+
 A user record can target any existing node with a declarative effect, as a GM override can (doc 09). There's no privileged node to protect. What the check protects against is code running, a changed stacking rule, and sheer size. The `{pick}` rules (§2) keep an answer from writing outside the targets its record wrote, and §5 keeps a bad combination from losing the build.
 
 ## 8. What the engine needs from format 0.1
