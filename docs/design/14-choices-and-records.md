@@ -253,6 +253,7 @@ Sent to 521-architect for labs.md §7, which owns the format:
 
 - A step is `{ kind, id, on, v, params, group?, engine_version? }`. A `choice` step has `params: { slot, pick }`. `group` is Monster Lab's: steps that are one change share it, and replay ignores it.
 - An `equip` step has `params: { item }`, a published ref or a user-record copy, as a pick is. 0.1 has no runed items.
+- On a creature (Monster Lab's), an `equip` may take the place of an item the creature has: `params: { item, slot, replaces, replaced }`, where `replaces` is that item's lab id and `replaced` its ref. A `template` step has `params: { template, type, selections? }`: the template's ref, and `monster_templates` or `monster_families`. Monster Lab's other kinds (`bonus`, `add`, `set` and so on) keep their own params.
 - A missing `on` means on. Exports carry only applied steps (labs.md §7), so they may leave it out.
 - `pick` is one of four things:
   - a published ref (`entry_id`, `game_id`, `version`, `name`, `book`, `page`);
