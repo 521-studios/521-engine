@@ -395,3 +395,20 @@ test('armor from print: Full Plate\'s rules and its modules, with no overlay (fc
   assert.deepEqual(clothes.effects.filter((e) => e.target === 'ac').map((e) => e.args), [{ cap: 5 }, { rank: 'rank.armor.unarmored' }]);
   assert.ok(!clothes.effects.some((e) => e.target.startsWith('speed')));
 });
+
+test('armor traits: Hindering is -5 on every Speed whatever the Strength; other trait rules are listed, an unknown one by name', () => {
+  const bastion = mergeOverlay(read('armor/treasure_vault_remastered/bastion_plate'), null);
+  for (const s of ['speed', 'speed.climb', 'speed.swim', 'speed.fly', 'speed.burrow']) {
+    const on = bastion.effects.filter((e) => e.target === s);
+    const total = (str) => on.reduce((sum, e) => sum + (e.compute ? MODULES[e.compute]({ graph: { resolve: () => str }, args: e.args }) : e.value), 0);
+    assert.deepEqual([total(4), total(0)], [-5 - 5, -10 - 5], s);
+  }
+  assert.deepEqual(bastion.not_encoded.map((t) => t.split(':')[0].split(' ')[0]), ['Check', 'Bulwark', 'Entrench']);
+  const armor = (traits, extra = {}) => mergeOverlay({ name: 'X', type: 'armor', stat_block: { subtype: 'armor', traits: traits.map((name) => ({ name })),
+    statistics: { category: 'Medium' }, defense: { check_penalty: { bonus_value: -2 }, ...extra } } }, null);
+  assert.deepEqual(armor(['Uncommon', 'Noisy', 'Zany']).not_encoded, ['Check penalty -2 to Strength- and Dexterity-based skill checks, unless you meet its Strength value; changed by its noisy trait', 'The zany trait']);
+  // No printed Strength value: never met, and nothing in args for JSON to turn into null.
+  const unmet = armor([], { speed_penalty: { bonus_value: -10 } }).effects.find((e) => e.target === 'speed');
+  assert.deepEqual(unmet.args, { penalty: -10 });
+  assert.equal(MODULES[unmet.compute]({ graph: { resolve: () => 9 }, args: JSON.parse(JSON.stringify(unmet.args)) }), -10);
+});

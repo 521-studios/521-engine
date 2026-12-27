@@ -247,5 +247,8 @@ test('a node over its data.max is marked over_max once, and its value stands', (
   assert.deepEqual(r(['pick']).marks.filter((m) => m.code === 'over_max'), []);
   const two = r(['pick', 'feat-a', 'feat-b']);
   assert.deepEqual(two.marks.filter((m) => m.code === 'over_max'), [{ code: 'over_max', node: 'worn', max: 1, value: 3 }]);
-  assert.equal(two.graph.resolve('worn'), 3);
+  assert.equal(two.graph.resolve('worn'), 3);  // A node with {app} in its name is checked as each application fills it.
+  const own = rec('own', { nodes: { 'n.{app}': { base: 0, data: { max: 0 } } }, effects: [{ target: 'n.{app}', value: 1 }] });
+  const marks = build(root, [choice('O', 'root/pick', { id: 'own' })], (ref) => ({ own })[ref.id]).marks.filter((m) => m.code === 'over_max');
+  assert.deepEqual(marks, [{ code: 'over_max', node: 'n.O', max: 0, value: 1 }]);
 });

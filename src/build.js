@@ -399,9 +399,10 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
   // A node whose data.max the build exceeds (fc82.15: two suits of armor, armor.worn max 1) is marked, not refused: the
   // GM may allow it, and the numbers stay as the effects give them.
   const maxed = new Set();
-  for (const { record } of apps.values()) {
-    for (const [node, decl] of Object.entries(record.nodes ?? {})) {
+  for (const [path, { record }] of apps) {
+    for (const [name, decl] of Object.entries(record.nodes ?? {})) {
       const max = decl?.data?.max;
+      const node = fill(name, '{app}', path);
       if (Number.isFinite(max) && !maxed.has(node) && Object.hasOwn(values, node) && values[node] > max) {
         maxed.add(node);
         mark('over_max', { node, max, value: values[node] });

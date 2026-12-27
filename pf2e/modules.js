@@ -47,14 +47,14 @@ const weaponSpecialization = ({ graph, args }) => [[0, 0, 0, 0, 0], [0, 0, 2, 3,
 const dexCap = ({ graph, args }) => Math.min(graph.resolve('attributes.dex'), args.cap);
 
 // Armor's Speed penalty (Player Core p. 271): meeting its Strength value takes 5 feet off it, so -5 becomes 0 and -10
-// becomes -5. Each Speed node's data.min keeps it from going below 5 feet, and a Speed of 0 stays 0.
-const armorSpeed = ({ graph, args }) => (graph.resolve('attributes.str') >= args.strength ? Math.min(0, args.penalty + 5) : args.penalty);
+// becomes -5; with no printed Strength value it is never met. Each Speed node's data.min keeps it from going below 5 feet, and a Speed of 0 stays 0.
+const armorSpeed = ({ graph, args }) => (args.strength !== undefined && graph.resolve('attributes.str') >= args.strength ? Math.min(0, args.penalty + 5) : args.penalty);
 
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:dc73adc787cb': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
   'cmp:1082ca427a81': weaponSpecialization,
-  'cmp:74d8361084bb': dexCap, 'cmp:f17854e4d473': armorSpeed };
+  'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
@@ -66,4 +66,4 @@ export const CLASS_HP = 'cmp:63eecabb9533';
 export const WHILE_UNARMORED = 'cmp:71c41d23f5fe';
 export const WEAPON_SPECIALIZATION = 'cmp:1082ca427a81';
 export const DEX_CAP = 'cmp:74d8361084bb';
-export const ARMOR_SPEED = 'cmp:f17854e4d473';
+export const ARMOR_SPEED = 'cmp:171ff5eba391';

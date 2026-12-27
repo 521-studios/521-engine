@@ -4,6 +4,20 @@ import { ARMOR_SPEED, DEX_CAP, PROFICIENCY } from './modules.js';
 import { SPEEDS } from './rules.js';
 
 const CATEGORIES = ['unarmored', 'light', 'medium', 'heavy'];
+const SPEED_NODES = () => ['speed', ...SPEEDS.map((t) => `speed.${t}`)];
+const RARITIES = ['common', 'uncommon', 'rare', 'unique'];
+// Armor traits whose rules aren't built yet (Player Core and Treasure Vault), in a line each. Flexible, noisy and
+// aquadynamic change the check penalty, so they go in its line instead (fc82.16).
+const TRAIT_TEXT = {
+  bulwark: 'Bulwark: +3 in place of your Dex modifier on Reflex saves against damaging effects',
+  ponderous: 'Ponderous: -1 to initiative, worse if you lack its Strength value',
+  laminar: 'Laminar: broken, its status penalty to AC is -1 for medium armor and -2 for heavy',
+  entrench: 'Entrench: if trained in it, one action gives +1 circumstance to AC against a certain type of attack until your next turn',
+  comfort: 'Comfort: you can rest normally while wearing it',
+  inscribed: 'Inscribed: it can hold one scroll, activated with a free hand',
+  adjusted: 'Adjusted: its adjustment is built in, as its entry describes',
+};
+const CHECK_TRAITS = ['flexible', 'noisy', 'aquadynamic'];
 
 // Its AC item bonus, Dex cap and proficiency in its category, its Speed penalty on every Speed, and 1 on armor.worn, so
 // the root's unarmored numbers stop counting. Explorer's Clothing (category unarmored) uses unarmored defense and still
@@ -24,10 +38,21 @@ export function armorRules(published) {
   out.effects.push({ target: 'ac', compute: PROFICIENCY, args: { rank: `rank.armor.${category}` } });
   const penalty = d.speed_penalty?.bonus_value;
   if (Number.isFinite(penalty) && penalty < 0) {
-    const strength = sb.statistics?.strength_requirement?.remastered_value ?? Infinity;
-    for (const s of ['speed', ...SPEEDS.map((t) => `speed.${t}`)]) out.effects.push({ target: s, compute: ARMOR_SPEED, args: { penalty, strength } });
+    // No printed Strength value is never met: left out, not Infinity, which JSON would turn into null.
+    const strength = sb.statistics?.strength_requirement?.remastered_value;
+    const args = Number.isFinite(strength) ? { penalty, strength } : { penalty };
+    for (const s of SPEED_NODES()) out.effects.push({ target: s, compute: ARMOR_SPEED, args });
   }
+  const traits = (sb.traits ?? []).map((t) => String(t?.name ?? '').toLowerCase()).filter((t) => t && !RARITIES.includes(t));
+  // Hindering: "a -5 penalty to all your Speeds (to a minimum of a 5-foot Speed). This is separate from and in addition
+  // to the armor's Speed penalty", and Strength doesn't reduce it.
+  if (traits.includes('hindering')) for (const s of SPEED_NODES()) out.effects.push({ target: s, value: -5 });
   const check = d.check_penalty?.bonus_value;
-  if (Number.isFinite(check) && check < 0) out.not_encoded.push(`Check penalty ${check} to Strength- and Dexterity-based skill checks, unless you meet its Strength value`);
+  const changers = traits.filter((t) => CHECK_TRAITS.includes(t));
+  if (Number.isFinite(check) && check < 0) {
+    out.not_encoded.push(`Check penalty ${check} to Strength- and Dexterity-based skill checks, unless you meet its Strength value${changers.length ? `; changed by its ${changers.join(' and ')} trait${changers.length > 1 ? 's' : ''}` : ''}`);
+  } else if (changers.length) out.not_encoded.push(`Its ${changers.join(' and ')} trait${changers.length > 1 ? 's' : ''}`);
+  // Every other trait with a rule is listed, a trait this file doesn't know by name, so a new one can't go missing.
+  for (const t of traits) if (t !== 'hindering' && !CHECK_TRAITS.includes(t)) out.not_encoded.push(TRAIT_TEXT[t] ?? `The ${t} trait`);
   return out;
 }
