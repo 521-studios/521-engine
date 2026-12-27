@@ -3,7 +3,8 @@
 // compute module (`compute`: a function of { graph, args }, where graph.resolve(name) reads a node and args are the
 // effect's own). A node with data.fold 'rank' is a proficiency rank (doc 14 §3): it takes only ops rank and increase,
 // folded level by level. A failed resolve throws an Error with a code: 'cycle' (path, and the source that reads each
-// next node), 'missing_node' (a node a modifier reads; by names that modifier) or 'unknown_node'.
+// next node), 'missing_node' (a node a modifier reads; by names that modifier) or 'unknown_node'. A loaded effect is
+// named by source, target and effect, its index in its record's effects.
 
 const STRATEGIES = {
   highest: { bonus: 'highest', penalty: 'lowest' },
@@ -71,6 +72,7 @@ export class DAG {
     if (data?.fold !== undefined && data.fold !== 'rank') throw new Error(`node ${name} data.fold must be 'rank', got ${JSON.stringify(data.fold)}`);
     if (data?.fold === 'rank') {
       if (!(Number.isInteger(base) && base >= 0 && base <= LEGENDARY)) throw new Error(`rank node ${name} needs a base from 0 to ${LEGENDARY}`);
+      if (data.min !== undefined) throw new Error(`rank node ${name} takes no data.min: a rank folds, it doesn't stack`);
       const wrong = this.#modifiers.find((m) => m.target === name && !RANK_OPS.includes(m.op));
       if (wrong) throw new Error(`rank node ${name}: ${wrong.source} already has op ${wrong.op} on it; a rank takes only rank and increase`);
     }
@@ -177,12 +179,13 @@ export class DAG {
   // against: a label (string) for the situation it applies in ('ranged attacks', 'the flanker'). Such a modifier never
   // counts in resolve(); explain() lists the node's value in each situation (situational effects, sfc6.3).
   // level: the level the effect counts from (doc 14 §3); only a rank's fold reads it. args go to the compute module.
-  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against, level }) {
+  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against, level, effect }) {
     this.#changed();
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
     if (!['add', 'set', 'append', ...RANK_OPS].includes(op)) throw new Error(`modifier ${source} on ${target}: op ${op} is not supported`);
     if (level !== undefined && !(Number.isInteger(level) && level >= 0)) throw new Error(`modifier ${source} on ${target}: level must be a whole number, 0 or more`);
+    if (effect !== undefined && !(Number.isInteger(effect) && effect >= 0)) throw new Error(`modifier ${source} on ${target}: effect must be an index, 0 or more`);
     if (args !== undefined && !(isObject(args) && typeof compute === 'function')) throw new Error(`modifier ${source} on ${target}: args must be an object, with a compute`);
     if (op === 'append') {
       if (level !== undefined) throw new Error(`modifier ${source} on ${target}: append takes only a value`);
@@ -210,7 +213,7 @@ export class DAG {
     if (where !== undefined && !(isObject(where) && Object.values(where).every((v) => ['string', 'number', 'boolean'].includes(typeof v)))) {
       throw new Error(`modifier ${source} on ${target}: where must be an object of strings, numbers or booleans`);
     }
-    this.#modifiers.push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, level });
+    this.#modifiers.push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, level, effect });
   }
 
   #addAppend({ source, target, value, from, compute, bonus_type, where, against }) {
@@ -332,14 +335,14 @@ export class DAG {
       this.addNode(name, node);
     }
     for (const [name, damage] of Object.entries(obj.damage ?? {})) this.addDamage(name, damage);
-    for (const e of obj.effects ?? []) {
+    for (const [i, e] of (obj.effects ?? []).entries()) {
       if (!['add', 'set', 'append', ...RANK_OPS].includes(e.op ?? 'add')) throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
       if (e.condition !== undefined) throw new Error(`${obj.id}: conditions are not supported yet`);
       if (e.level !== undefined && !(Number.isInteger(e.level) && e.level >= 0)) throw new Error(`${obj.id}: effect on ${e.target}: level must be a whole number, 0 or more`);
       // An append has no level: it adds a damage component, which no fold reads.
       const at = e.op === 'append' || (level === undefined && e.level === undefined) ? undefined : Math.max(level ?? 0, e.level ?? 0);
       const args = e.args === undefined ? undefined : JSON.parse(JSON.stringify(e.args), (k, v) => fill(v));
-      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, level: at };
+      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, level: at, effect: e.op === 'append' ? undefined : i };
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
         Object.assign(m, { compute: registry.module(e.compute), module: e.compute });
@@ -380,6 +383,7 @@ export class DAG {
     const node = this.#nodes.get(name);
     if (!node) throw fail('unknown_node', `unknown node: ${name}`, { node: name });
 
+    const rank = isRank(node);
     const added = new Map(); // entry -> its place in the order the modifiers were added: the last set added wins
     const all = this.#targeting(name)
       .filter((m) => Object.entries(m.where ?? {}).every(([k, v]) => node.data?.[k] === v))
@@ -387,12 +391,16 @@ export class DAG {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
         added.set(entry, i);
         if (m.op !== 'add') entry.op = m.op;
+        // An effect is named by its source and target, and by effect, its index in its record's effects, when loaded.
+        const named = { source: m.source, target: m.target, ...(m.effect !== undefined ? { effect: m.effect } : {}) };
         const read = (n) => {
-          if (!this.#nodes.has(n)) throw fail('missing_node', `unknown node: ${n} (read by ${m.source} on ${name})`, { node: n, by: { source: m.source, target: m.target, node: name } });
-          const edge = { source: m.source, target: m.target, ...(m.from !== undefined ? { from: m.from } : { module: m.module }) };
+          if (!this.#nodes.has(n)) throw fail('missing_node', `unknown node: ${n} (read by ${m.source} on ${name})`, { node: n, by: { ...named, node: name } });
+          const edge = { ...named, ...(m.from !== undefined ? { from: m.from } : { module: m.module }) };
           return this.#explain(n, memo, [...path, name], [...via, edge]).resolved;
         };
-        if (m.from !== undefined) Object.assign(entry, { value: read(m.from), from: m.from });
+        // On a rank node, a line that isn't a rank op is only listed (kept: false): what it would read isn't evaluated.
+        if (rank && !RANK_OPS.includes(m.op)) Object.assign(entry, m.from !== undefined ? { from: m.from } : m.compute !== undefined ? { module: m.module } : { value: m.value });
+        else if (m.from !== undefined) Object.assign(entry, { value: read(m.from), from: m.from });
         else if (m.op === 'increase') entry.value = 1;
         else if (m.compute === undefined) entry.value = m.value;
         else {
@@ -408,8 +416,8 @@ export class DAG {
         return entry;
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
-      .sort((a, b) => cmp(a.source, b.source) || cmp(a.op ?? '', b.op ?? '') || cmp(a.from ?? '', b.from ?? '') || cmp(a.module ?? '', b.module ?? '') || cmp(a.bonus_type, b.bonus_type) || a.value - b.value || cmp(a.target ?? '', b.target ?? '') || cmp(JSON.stringify(a.where ?? {}), JSON.stringify(b.where ?? {})) || cmp(a.against ?? '', b.against ?? '') || (a.level ?? 0) - (b.level ?? 0) || cmp(JSON.stringify(a.args ?? {}), JSON.stringify(b.args ?? {})));
-    if (isRank(node)) {
+      .sort((a, b) => cmp(a.source, b.source) || cmp(a.op ?? '', b.op ?? '') || cmp(a.from ?? '', b.from ?? '') || cmp(a.module ?? '', b.module ?? '') || cmp(a.bonus_type, b.bonus_type) || (a.value ?? 0) - (b.value ?? 0) || cmp(a.target ?? '', b.target ?? '') || cmp(JSON.stringify(a.where ?? {}), JSON.stringify(b.where ?? {})) || cmp(a.against ?? '', b.against ?? '') || (a.level ?? 0) - (b.level ?? 0) || cmp(JSON.stringify(a.args ?? {}), JSON.stringify(b.args ?? {})));
+    if (rank) {
       const result = { node: name, base: node.base, ...this.#fold(node, all) };
       if (node.pointer !== undefined) result.pointer = node.pointer;
       result.data = copy(node.data);

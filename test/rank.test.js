@@ -106,7 +106,7 @@ test('a failed resolve throws with a code: cycle with its path and sources, a mi
   dag.load({ id: 'B', effects: [{ target: 'y', from: 'x' }] });
   dag.addModifier({ source: 'C', target: 'a', from: 'x' });
   const cycle = (() => { try { dag.resolve('a'); } catch (e) { return e; } })();
-  assert.deepEqual([cycle.code, cycle.path, cycle.sources], ['cycle', ['x', 'y', 'x'], [{ source: 'A@P', target: 'x', from: 'y' }, { source: 'B', target: 'y', from: 'x' }]]);
+  assert.deepEqual([cycle.code, cycle.path, cycle.sources], ['cycle', ['x', 'y', 'x'], [{ source: 'A@P', target: 'x', effect: 0, from: 'y' }, { source: 'B', target: 'y', effect: 0, from: 'x' }]]);
   assert.match(cycle.message, /^cycle: a -> x -> y -> x$/);
   // Started from y, the same cycle reads the same: from its smallest node.
   const again = (() => { try { dag.resolve('y'); } catch (e) { return e; } })();
@@ -143,4 +143,32 @@ test('a load that fails leaves no {app} node behind', () => {
   const dag = new DAG();
   assert.throws(() => dag.load({ id: 'f', nodes: { 'f.{app}.n': { base: 0 } }, effects: [{ target: 'f.{app}.n', op: 'nope' }] }, undefined, { app: 'A' }));
   assert.equal(dag.hasNode('f.A.n'), false);
+});
+
+test('on a rank node, a line that is not a rank op is listed without reading its from or compute', () => {
+  const reg = new Registry();
+  reg.addModule('cmp:0b', ({ graph }) => graph.resolve('n.b'));
+  const dag = new DAG();
+  dag.addNode('p.a', { base: 1, data: { fold: 'rank' } });
+  dag.addNode('n.b');
+  dag.addModifier({ source: 'R', target: 'p.a', op: 'rank', value: 2 });
+  dag.addModifier({ source: 'W', target: 'p.*', from: 'nope' });
+  dag.addModifier({ source: 'V', target: 'p.*', compute: reg.module('cmp:0b'), module: 'cmp:0b' });
+  dag.addModifier({ source: 'L', target: 'n.b', from: 'p.a' });
+  assert.equal(dag.resolve('p.a'), 2);
+  assert.equal(dag.resolve('n.b'), 2);
+  const listed = dag.explain('p.a').modifiers.filter((m) => !m.kept).map(({ source, from, module, value }) => ({ source, from, module, value }));
+  assert.deepEqual(listed, [{ source: 'V', from: undefined, module: 'cmp:0b', value: undefined }, { source: 'W', from: 'nope', module: undefined, value: undefined }]);
+});
+
+test('errors name the exact effect: two like effects of one record differ by their index', () => {
+  const dag = new DAG();
+  for (const n of ['x', 'y']) dag.addNode(n);
+  dag.load({ id: 'A', effects: [{ target: 'x', from: 'y' }, { target: 'x', from: 'gone' }] });
+  assert.throws(() => dag.resolve('x'), (e) => e.code === 'missing_node' && e.node === 'gone' && e.by.effect === 1 && e.by.source === 'A');
+  assert.throws(() => dag.addModifier({ source: 'C', target: 'x', value: 1, effect: -1 }), /effect must be an index/);
+});
+
+test('a rank node refuses data.min', () => {
+  assert.throws(() => new DAG().addNode('r', { data: { fold: 'rank', min: 0 } }), /takes no data.min/);
 });
