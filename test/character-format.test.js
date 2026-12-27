@@ -641,7 +641,8 @@ test("applications say how each came (root, picked, granted, equipped), the appl
   assert.deepEqual(app(S(25)), { how: 'equipped', parent: undefined, why: 'from the armory' });
   const granted = result.applications.filter((a) => a.path.startsWith(`${S(5)}/`));
   assert.ok(granted.length > 0);
-  for (const a of granted) assert.deepEqual([a.how, a.parent, a.why], ['granted', S(5), 'the GM rolled it'], a.path);
+  // A grant has no why of its own: a reason on the class pick isn't on every class feature; a host walks parent.
+  for (const a of granted) assert.deepEqual([a.how, a.parent, 'why' in a], ['granted', S(5), false], a.path);
   // No undefined fields: a host can test with 'in'.
   assert.ok(!('why' in result.applications.find((a) => a.path === 'root')));
 });
@@ -674,6 +675,12 @@ test('situational lines (against) are written as pfsrd2 prints a creature\'s: sa
   assert.deepEqual([fist.bonus.modifiers, fist.damage[0].notes], [undefined, undefined], 'the fist is no sword');
   // Never in the numbers.
   assert.deepEqual([sb.defense.saves.will.value, longsword.bonus.bonuses, sb.defense.ac.value], [plain.defense.saves.will.value, plain.offense.offensive_actions[0].attack.bonus.bonuses, plain.defense.ac.value]);
+  // Over an always-on bonus of the same type the line adds only the difference, and prints no type (521-Architect).
+  const over = { ...blessed, effects: [...blessed.effects, { target: 'saves.will', value: 1, bonus_type: 'status' }] };
+  const w = write(F1.steps, { [REFS.steel_shield.game_id]: over }).stat_block.defense.saves;
+  // So Will's emotion line differs from Fortitude's and Reflex's, and none is "to all saves".
+  assert.deepEqual([w.will.value, names(w), names(w.fort), names(w.ref), names(w.will)],
+    [plain.defense.saves.will.value + 1, undefined, ['+2 status vs. emotion'], ['+2 status vs. emotion'], ['+1 vs. emotion', '+3 vs. mental']]);
   // Two sources, or values that differ, aren't "to all saves".
   const split = { ...blessed, effects: [...(shield.effects ?? []), { target: 'saves.fortitude', value: 1, bonus_type: 'status', against: 'poison' }, { target: 'saves.reflex', value: 1, bonus_type: 'status', against: 'poison' }, { target: 'saves.will', value: 2, bonus_type: 'status', against: 'poison' }] };
   const s2 = write(F1.steps, { [REFS.steel_shield.game_id]: split }).stat_block.defense.saves;

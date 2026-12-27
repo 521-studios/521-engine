@@ -84,7 +84,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
   };
   // from: how it came, for the character document: { how, ref, slot, via, parent, why }: how is root, picked, granted
   // or equipped; then the ref fetched, the slot or grant path, the choice or grant that brought it, the application
-  // whose choice or grant it answers, and the why of the step that brought it (a grant takes its parent's).
+  // whose choice or grant it answers, and the why of the step that brought it (a grant has none: a host walks parent).
   const addApp = (path, record, at, chain = new Set(), from = {}) => {
     if (apps.size >= CAP) {
       if (!marks.some((m) => m.code === 'too_many_applications')) mark('too_many_applications', { cap: CAP, at: path });
@@ -99,7 +99,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       if (granted === null) mark('no_such_record', { app: gpath, ref: g.ref });
       if (!granted) continue;
       if (apps.get(path).chain.has(granted.id)) mark('grant_loop', { app: gpath, record: granted.id });
-      else addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { how: 'granted', ref: g.ref, slot: gpath, via: g, parent: path, why: from.why });
+      else addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { how: 'granted', ref: g.ref, slot: gpath, via: g, parent: path });
     }
     return true;
   };

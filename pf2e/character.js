@@ -62,7 +62,10 @@ export function characterDocument(result, { name, license } = {}) {
       const lines = x.modifiers.filter((m) => m.against === x.against && m.kept);
       const types = [...new Set(lines.map((m) => m.bonus_type))];
       const change = x.resolved - resolved;
-      return change === 0 ? [] : [{ against: x.against, value: change, type: types.length === 1 && types[0] !== 'untyped' ? types[0] : undefined, sources: lines.map((m) => m.source).sort() }];
+      // The type only when the lines count in full: +2 status vs. emotion over an always-on +1 status adds 1, and
+      // "+1 status" would read as a second status bonus that doesn't stack (521-Architect, #127).
+      const whole = lines.reduce((sum, m) => sum + m.value, 0) === change;
+      return change === 0 ? [] : [{ against: x.against, value: change, type: whole && types.length === 1 && types[0] !== 'untyped' ? types[0] : undefined, sources: lines.map((m) => m.source).sort() }];
     });
   };
   const note = (x, to = '') => section('modifier', { name: `${x.value < 0 ? x.value : `+${x.value}`}${x.type ? ` ${x.type}` : ''}${to} vs. ${x.against}` });
