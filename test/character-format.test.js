@@ -759,7 +759,7 @@ test('situation: "+2 circumstance in forests" is printed as written, with no "vs
   const r = giveBuild([give(G(1), { json: { name: 'Woodland eyes', effects: [{ target: 'perception', value: 2, bonus_type: 'circumstance', situation: 'in forests' }] } })]);
   assert.deepEqual(characterDocument(r, { name: 'X' }).json.stat_block.senses.perception.modifiers.map((m) => m.name), ['+2 circumstance in forests']);
   const both = giveBuild([give(G(1), { json: { name: 'Odd', effects: [{ target: 'perception', value: 2, against: 'x', situation: 'y' }] } })]);
-  assert.match(both.marks.find((m) => m.code === 'bad_record').message, /against or situation, not both/);
+  assert.match(both.steps.find((x) => x.id === G(1)).reason, /against or situation, not both/);
 });
 
 test('mark kinds: a pick off the list is rule, one that needs access is ask, a fault is fault; a mark on a step carries the step\'s why', () => {
@@ -769,4 +769,25 @@ test('mark kinds: a pick off the list is rule, one that needs access is ask, a f
   lang.params.why = 'GM said yes';
   const r = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: { ...LISTS, languages: [...LISTS.languages, 'sylvan'] } });
   assert.deepEqual(r.marks.map((m) => [m.code, m.kind, m.why]), [['off_list', 'ask', 'GM said yes']]);
+});
+
+test('review of #130: given entries sort the same in any stored order; an inline feat is named with its step and validates; level 0 waits; refsOf sees an inline give\'s grants', () => {
+  // A given feat has no slot: it sorts before the slotted ones at its level and kind, whatever the order.
+  const root = { ...ROOT, choices: [...ROOT.choices, { id: 'bf1', level: 1, from: { type: 'feat' } }, { id: 'bf2', level: 1, from: { type: 'feat' } }] };
+  const extra = [{ kind: 'choice', id: G(9), v: 1, params: { slot: 'root/bf1', pick: REFS.natural_ambition } }, give(G(5), REFS.toughness),
+    { kind: 'choice', id: G(1), v: 1, params: { slot: 'root/bf2', pick: REFS.cooperative_nature } }];
+  const orders = [[0, 1, 2], [2, 1, 0], [1, 0, 2], [1, 2, 0], [0, 2, 1], [2, 0, 1]].map((o) => {
+    const r = build(root, [...F1.steps, ...o.map((i) => extra[i])], recordFor, { registry: REGISTRY, lists: LISTS });
+    return characterDocument(r, { name: 'X' }).json.character.feats.filter((f) => f.kind === 'bonus').map((f) => f.feat.name);
+  });
+  assert.deepEqual(new Set(orders.map(String)).size, 1);
+  assert.deepEqual(orders[0], ['Toughness', 'Natural Ambition', 'Cooperative Nature']);
+  // An inline feat has no ref: it's named, with the step that holds it, and the file validates.
+  const inline = give(G(2), { json: { name: 'Lucky', type: 'feat', text: 't' } });
+  const r = giveBuild([inline]);
+  const json = characterDocument(r, { name: 'X', license: F1.json.license }).json;
+  assert.deepEqual(json.character.feats.find((f) => f.feat.step), { level: 1, kind: 'bonus', feat: { name: 'Lucky', step: G(2) } });
+  assert.deepEqual(validate(SCHEMA, { ...F1, steps: [...F1.steps, inline], json }), []);
+  assert.equal(giveBuild([give(G(3), REFS.toughness, { level: 0 })]).steps.find((x) => x.id === G(3)).reason, 'malformed step');
+  assert.deepEqual(refsOf(ROOT, [give(G(4), { json: { name: 'Pack', grants: [{ id: 'g', ref: REFS.toughness }] } })]).filter((x) => x.game_id === REFS.toughness.game_id), [REFS.toughness]);
 });

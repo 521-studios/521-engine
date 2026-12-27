@@ -1046,6 +1046,9 @@
         },
         {
           "$ref": "#/$defs/user_ref"
+        },
+        {
+          "$ref": "#/$defs/inline_ref"
         }
       ]
     },
@@ -1197,6 +1200,23 @@
           "$ref": "#/$defs/level"
         },
         "why": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "inline_ref": {
+      "description": "A record written in a give step (fc82.19), which holds it: its name, if it has one, and the step id.",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "step": {
           "type": "string"
         }
       },

@@ -25,7 +25,9 @@ const title = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.sli
 const byName = (first) => (a, b) => (b.name === first) - (a.name === first) || cmp(a.name, b.name);
 
 // The ref the character section shows: a published ref as the step had it, or a user-written record's { name, lab }.
-const refOf = (a) => (a.ref?.lab ? { name: a.record.name ?? a.ref.json?.name, lab: a.ref.lab } : a.ref);
+// A record written in a give step has no ref: it's named, with the step that holds it (fc82.19 c).
+const refOf = (a) => (a.ref?.lab ? { name: a.record.name ?? a.ref.json?.name, lab: a.ref.lab }
+  : a.ref ?? (a.how === 'given' ? { ...(typeof a.record.name === 'string' ? { name: a.record.name } : {}), step: a.path } : undefined));
 
 // Size (Devon, #98): one printed size is the character's. An ancestry that prints several (Automaton, Fleshwarp: Medium
 // or Small; Awakened Animal: Tiny to Large) gives no default, so its overlay must offer them as a choice at
@@ -140,10 +142,10 @@ export function characterDocument(result, { name, license } = {}) {
   const givenApps = applications.filter((a) => a.how === 'given').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
   const feats = applications.filter((a) => a.record.type === 'feat')
     .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), path: a.path }))
-    .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot, b.slot) || cmp(a.path, b.path));
+    .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   const features = applications.filter((a) => a.record.type === 'class_feature')
     .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name, path: a.path }))
-    .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || cmp(a.path, b.path));
+    .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path)); // a given one has no slot: first
   const character = {
     ...Object.fromEntries(TOP.map((t) => [t, top[t] ? refOf(top[t]) : null])),
     key_attribute: key?.value ?? null,

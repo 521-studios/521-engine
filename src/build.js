@@ -56,6 +56,8 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
       refs.set(keyOf(ref), ref);
       visit(loadRecord(ref));
     }
+    // A record written in a give step isn't fetched, but what it grants is.
+    if (s.kind === 'give' && inline(s.params?.record)) visit(s.params.record.json);
   }
   return [...refs.values()];
 }
@@ -158,7 +160,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     if (s.kind === 'give') {
       // { level?, why?, record }: a record put on the character without a slot. Its application is the step id.
       const { record: r, level: at = 1 } = s.params ?? {};
-      if (r === null || typeof r !== 'object' || !Number.isInteger(at) || at < 0) return wait(s, 'malformed step'), false;
+      if (r === null || typeof r !== 'object' || !Number.isInteger(at) || at < 1) return wait(s, 'malformed step'), false;
       if (at > level) return wait(s, `given at level ${at}, above the character's ${level}`), false;
       let record;
       if (inline(r)) {

@@ -86,6 +86,7 @@ export function checkUserRecord(given, { typed = [] } = {}) {
   const effect = (e, at) => {
     if (!keys(e, EFFECT, at)) return;
     shaped(e, EFFECT_SHAPES, `${at}: `, bad);
+    if (e.against !== undefined && e.situation !== undefined) bad(`${at}: against or situation, not both`);
     if (e.op === 'append' && isObject(e.value)) for (const k of Object.keys(e.value)) if (!APPEND.includes(k)) bad(`${at}: ${k} isn't allowed in an appended component`);
     if (typeof e.target !== 'string' || e.target === '') bad(`${at}: needs a target`);
     else if (e.bonus_type === undefined && (e.op ?? 'add') === 'add' && e.entry === undefined && typed.some((p) => e.target.startsWith(p))) {
