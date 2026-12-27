@@ -1,14 +1,14 @@
 // Format 0.1 (labs.md §7, §13 step 3): the schema, and a hand-made fighter at levels 1 and 5 replayed through the DAG.
 // The replay here is the test's own, small and enough for this build: the engine's build() (doc 14 §5) is §13 step 4.
-// It follows doc 14's rules where this build reaches them: application paths, grants by level, {pick} filled in, and a
-// rank as the highest grant plus increases, which holds for this fighter but not in general (doc 14 §3's fold does).
+// It follows doc 14's rules where this build reaches them: application paths, grants by level, {pick} filled in, and
+// ranks folded level by level by the DAG (§3).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { DAG, Registry } from '../src/index.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
-import { RECORDS, MODULES, REFS, PROFICIENCY, prof } from './fixtures/character/pf2e-records.js';
+import { RECORDS, MODULES, REFS } from './fixtures/character/pf2e-records.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const SCHEMA = read('../schemas/lab-record-0.1.schema.json');
@@ -61,38 +61,30 @@ function replay(file) {
     return [name, pointer && has(pointer) ? { ...n, pointer } : n];
   }));
   // {pick} and {new} fill one whole segment (doc 14 §2). An effect's own level counts once the build reaches it.
-  const effects = (list = [], value, key = '{pick}') => list.filter((e) => (e.level ?? 0) <= level).map(({ level: _, op, args, ...e }) => {
+  const effects = (list = [], value, key = '{pick}') => list.filter((e) => (e.level ?? 0) <= level).map(({ args, ...e }) => {
     const fill = (s) => (s === undefined || value === undefined ? s : s.replace(key, value));
     const out = { ...e, target: fill(e.target), ...(e.from ? { from: fill(e.from) } : {}) };
-    // The DAG passes a module no args yet, so a module with args is loaded as prof() of the filled-in rank.
-    if (args) {
-      assert.equal(e.compute, PROFICIENCY);
-      out.compute = prof(fill(args.rank));
-    }
-    if (op === 'rank') return { ...out, bonus_type: 'rank' };
-    if (op === 'increase') return { ...out, value: 1 };
-    return op ? { ...out, op } : out;
+    return args ? { ...out, args: Object.fromEntries(Object.entries(args).map(([k, v]) => [k, fill(v)])) } : out;
   });
   const order = (a, b) => a.level - b.level || (a.key < b.key ? -1 : 1);
   const objects = [
-    ...[...apps].map(([path, { record, level: at }]) => ({ key: path, level: at, obj: {
-      id: `${record.id}@${path}`, stacking: record.stacking, nodes: place(record.nodes), damage: record.damage, effects: effects(record.effects),
+    ...[...apps].map(([path, { record, level: at }]) => ({ key: path, level: at, app: path, obj: {
+      id: record.id, stacking: record.stacking, nodes: place(record.nodes), damage: record.damage, effects: effects(record.effects),
     } })),
     // A pick under new: '<expansion>' builds that skill once, from the root's expansion, before anything uses it.
     ...[...new Set(picks.filter((p) => p.choice.new).map((p) => `${p.choice.new}:${p.value}`))].map((k) => {
       const [kind, name] = k.split(':');
       const x = byKey.get('pf2e:rules:character').expansions[kind];
       const nodes = Object.fromEntries(Object.entries(x.nodes).map(([n, d]) => [n.replace('{new}', name), d]));
-      return { key: `root/new:${k}`, level: 0, obj: { id: `pf2e:rules:character@root/new:${k}`, nodes: place(nodes), effects: effects(x.effects, name, '{new}') } };
+      return { key: `root/new:${k}`, level: 0, app: `root/new:${k}`, obj: { id: 'pf2e:rules:character', nodes: place(nodes), effects: effects(x.effects, name, '{new}') } };
     }),
-    ...picks.map((p) => ({ key: `${p.slot}:${p.value}`, level: p.level, obj: { id: `${p.app.record.id}@${p.slot}:${p.value}`, effects: effects(p.choice.effects, p.value) } })),
+    ...picks.map((p) => ({ key: `${p.slot}:${p.value}`, level: p.level, app: `${p.slot}:${p.value}`, obj: { id: p.app.record.id, effects: effects(p.choice.effects, p.value) } })),
   ].sort(order);
 
   const reg = new Registry();
   for (const [id, fn] of Object.entries(MODULES)) reg.addModule(id, fn);
   const dag = new DAG();
-  dag.registerStackingRule('rank', 'highest');
-  for (const { obj } of objects) dag.load(obj, reg);
+  for (const { obj, level: at, app } of objects) dag.load(obj, reg, { app, level: at });
   dag.addModifier({ source: 'root/level', target: 'level', op: 'set', value: level });
 
   // Open: each slot that exists with fewer answers than its count (doc 14 §5, step 7). A count may follow a node.

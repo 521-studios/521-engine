@@ -23,9 +23,11 @@ export const prof = (...ranks) => module(`prof:${ranks.join('|')}`, ({ graph }) 
   return r > 0 ? 2 * r + graph.resolve('level') : 0;
 });
 
-// The module a skill expansion names: in doc 14 it gets the effect's filled-in args. The DAG passes no args today, so
-// test/character-format.test.js loads prof(args.rank) in its place.
-export const PROFICIENCY = module('proficiency(args.rank)', () => { throw new Error('the replay replaces this module'); });
+// The module a skill expansion names: it gets the effect's filled-in args (doc 14 §2), so one module serves every skill.
+export const PROFICIENCY = module('proficiency(args.rank)', ({ graph, args }) => {
+  const r = graph.resolve(args.rank);
+  return r > 0 ? 2 * r + graph.resolve('level') : 0;
+});
 
 const ref = (name, entry_id, game_id, book, page) => ({ name, entry_id, game_id, version: '1.0', book, page });
 export const REFS = {
@@ -55,7 +57,8 @@ const boosts = (id, level, count, options = ATTRIBUTES) => ({
 const feat = (id, level, filter) => ({ id, level, from: { type: 'feat', ...filter } });
 const skillIncrease = (id, level) => ({ id, level, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
 // A rank node folds (doc 14 §3), so every rank the build reads is declared here, at untrained.
-const rank = (names) => Object.fromEntries(names.map((n) => [`rank.${n}`, { base: 0 }]));
+const RANK = { base: 0, data: { fold: 'rank' } };
+const rank = (names) => Object.fromEntries(names.map((n) => [`rank.${n}`, RANK]));
 
 // pf2e:rules:character (labs.md §5): the root every character is the answers to.
 const CHARACTER = {
@@ -107,7 +110,7 @@ const CHARACTER = {
   // and passed to the module, so one proficiency module serves every skill.
   expansions: {
     skill: {
-      nodes: { 'rank.skills.{new}': { base: 0 }, 'skills.{new}': { base: 0 } },
+      nodes: { 'rank.skills.{new}': RANK, 'skills.{new}': { base: 0 } },
       effects: [
         { target: 'skills.{new}', from: 'attributes.int', bonus_type: 'ability' },
         { target: 'skills.{new}', compute: PROFICIENCY, args: { rank: 'rank.skills.{new}' } },

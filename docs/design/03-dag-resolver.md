@@ -133,6 +133,7 @@ class DAG {
   // Node management
   addNode(name, { base, pointer, data })  // data: facts a modifier's where selects on, e.g. { attribute: 'str' },
                               // and min, a floor penalties can't take it below (Node Resolution);
+                              // fold: 'rank' makes it a proficiency rank, folded level by level (doc 14 §3)
                               // refuses a damage node's name or one of its numbers
   addDamage(name, { pointer, components })  // damage components; count, die and flat become number nodes (doc 13)
   removeNode(name)            // a damage node goes with its count, die and flat nodes; one of those alone throws
@@ -140,20 +141,23 @@ class DAG {
   getNode(name)
 
   // Edge management
-  addModifier(modifier)       // exactly one of value, from (a node name) or compute (a function of { graph });
+  addModifier(modifier)       // exactly one of value, from (a node name) or compute (a function of { graph, args });
                               // explain() lists the nodes a compute read. op 'set' replaces the base:
                               // the last set added wins, and add modifiers stack on top of it.
                               // where: { key: value } applies it only to target nodes whose data matches.
                               // against: 'label' (an add only) makes it situational: never in resolve(), see explain()
                               // op 'append' on a damage node adds a component (doc 13)
+                              // ops 'rank' (value 0-4) and 'increase' only on a rank node; level: when it counts (doc 14 §3)
   removeModifiersBySource(sourceId)
 
   // Game objects
-  load(gameObject, registry)  // its stacking rules, nodes, damage nodes and add/set/append effects; compute ids resolve via the registry.
+  load(gameObject, registry, { app, level })  // its stacking rules, nodes, damage nodes and effects; compute ids resolve via the registry.
+                              // app: sources become <id>@<app> and {app} in names is filled; level: the application's (doc 14 §1, §3).
                               // All or nothing; throws on a node that exists or a conflicting stacking rule
 
   // Resolution
-  resolve(name)               // resolve a single node, returning its value; throws for a damage node
+  resolve(name)               // resolve a single node, returning its value; throws for a damage node, and with a code
+                              // ('cycle', 'missing_node', 'unknown_node') when it can't (doc 14 §5)
   explain(name)               // a node's base, data, modifiers (with any where; a data.min floor is a line of its own) and resolved value;
                               // with situational modifiers, situational: [{ against, resolved, modifiers }], one per label
                               // (sorted): the node's own modifiers and that label's, stacked together, so a situational
