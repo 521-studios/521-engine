@@ -28,9 +28,23 @@ export class DAG {
   #rules = new Map();
   #damage = new Map();
   #appends = [];
+  #byTarget = null; // #modifiers indexed for #explain: { exact: Map(target -> [i]), wild: Map(bucket -> [[i, segments]]) }; null when stale
+  #resolved = null; // the explain memo resolve(), resolveAll() and applyTo() share, until the graph changes. Sound because a
+  // compute module is a function of the graph alone (doc 06): nothing outside the graph can change a value.
+
+  // Every change to nodes, damage, modifiers or rules goes through here first.
+  #changed() {
+    this.#byTarget = null;
+    this.#resolved = null;
+  }
+
+  #memo() {
+    return (this.#resolved ??= new Map());
+  }
 
   // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
   addNode(name, opts) {
+    this.#changed();
     const owner = this.#owner(name);
     if (owner) throw new Error(`node ${name} belongs to damage ${owner}`);
     if (this.#damage.has(name)) throw new Error(`node ${name} already exists as damage`);
@@ -49,6 +63,7 @@ export class DAG {
   // { count, die, flat, type, ...data }: count, die and flat become the number nodes
   // <name>.<i>.count, .die and .flat; data is kept as is. { passthrough: true } is a host entry left alone.
   addDamage(name, { pointer, components }) {
+    this.#changed();
     if (this.#damage.has(name) || this.#nodes.has(name)) throw new Error(`damage ${name} already exists`);
     this.#checkPointer(`damage ${name}`, pointer);
     const saved = new Map(this.#nodes);
@@ -115,10 +130,16 @@ export class DAG {
   }
 
   #owner(name) {
-    for (const [d, { nodes, appendedNodes }] of this.#damage) if (nodes.includes(name) || appendedNodes.includes(name)) return d;
+    // A damage's nodes are named under it (<damage>.<i>.count), so only the name's own prefixes can own it.
+    for (let at = name.indexOf('.', 1); at !== -1; at = name.indexOf('.', at + 1)) {
+      const d = name.slice(0, at);
+      const rec = this.#damage.get(d);
+      if (rec && (rec.nodes.includes(name) || rec.appendedNodes.includes(name))) return d;
+    }
   }
 
   removeNode(name) {
+    this.#changed();
     const damage = this.#damage.get(name);
     if (damage) {
       this.#damage.delete(name);
@@ -138,6 +159,7 @@ export class DAG {
   // against: a label (string) for the situation it applies in ('ranged attacks', 'the flanker'). Such a modifier never
   // counts in resolve(); explain() lists the node's value in each situation (situational effects, sfc6.3).
   addModifier({ source, target, op = 'add', value, from, compute, module, bonus_type, where, against }) {
+    this.#changed();
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
     if (!['add', 'set', 'append'].includes(op)) throw new Error(`modifier ${source} on ${target}: op ${op} is not supported`);
@@ -172,6 +194,7 @@ export class DAG {
   }
 
   removeModifiersBySource(source) {
+    this.#changed();
     this.#modifiers = this.#modifiers.filter((m) => m.source !== source);
     this.#appends = this.#appends.filter((a) => a.source !== source);
     this.#syncAppends();
@@ -179,6 +202,7 @@ export class DAG {
 
   // strategy: 'highest' | 'sum' | { bonus: 'highest'|'sum', penalty: 'lowest'|'sum' }
   registerStackingRule(bonusType, strategy) {
+    this.#changed();
     const rule = typeof strategy === 'string' ? STRATEGIES[strategy] : strategy;
     const ok = rule && ['highest', 'sum'].includes(rule.bonus) && ['lowest', 'sum'].includes(rule.penalty);
     if (!ok) throw new Error(`unknown stacking strategy: ${typeof strategy === 'string' ? strategy : JSON.stringify(strategy)}`);
@@ -187,11 +211,11 @@ export class DAG {
 
   resolve(name) {
     if (this.#damage.has(name)) throw new Error(`${name} is damage, not a number`);
-    return this.explain(name).resolved;
+    return this.#explain(name, this.#memo(), []).resolved;
   }
 
   resolveAll() {
-    const memo = new Map();
+    const memo = this.#memo();
     return Object.fromEntries([...this.#nodes.keys()].map((n) => [n, this.#explain(n, memo, []).resolved]));
   }
 
@@ -210,7 +234,7 @@ export class DAG {
       const [parent, key] = at(pointer);
       parent[key] = value;
     };
-    const memo = new Map();
+    const memo = this.#memo();
     for (const [name, { pointer }] of this.#nodes) if (pointer !== undefined) write(pointer, this.#explain(name, memo, []).resolved);
     for (const name of this.#damage.keys()) {
       const { pointer, components } = this.#explainDamage(name, memo);
@@ -229,11 +253,24 @@ export class DAG {
   // Effects take the object's id as source; a compute names a module in the registry.
   // All or nothing: if any part throws, the DAG is left as it was.
   load(obj, registry) {
-    const saved = [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules), new Map(this.#damage), [...this.#appends]];
+    this.#changed();
+    // Damage and appends rewrite other damage's nodes, so those objects save everything. The rest only add nodes and
+    // push modifiers, which undo by name and by length (a character loads ~120 objects; copying every map each time
+    // was most of a replay).
+    const whole = obj.damage !== undefined || (obj.effects ?? []).some((e) => e?.op === 'append');
+    const saved = whole
+      ? [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules), new Map(this.#damage), [...this.#appends]]
+      : [this.#modifiers.length, new Map(this.#rules), new Set(Object.keys(obj.nodes ?? {}).filter((n) => this.#nodes.has(n)))];
     try {
       this.#load(obj, registry);
     } catch (err) {
-      [this.#nodes, this.#modifiers, this.#rules, this.#damage, this.#appends] = saved;
+      if (whole) [this.#nodes, this.#modifiers, this.#rules, this.#damage, this.#appends] = saved;
+      else {
+        for (const name of Object.keys(obj.nodes ?? {})) if (!saved[2].has(name)) this.#nodes.delete(name);
+        this.#modifiers.length = saved[0];
+        this.#rules = saved[1];
+      }
+      this.#changed();
       throw err;
     }
   }
@@ -287,8 +324,8 @@ export class DAG {
     if (!node) throw new Error(`unknown node: ${name}`);
 
     const added = new Map(); // entry -> its place in the order the modifiers were added: the last set added wins
-    const all = this.#modifiers
-      .filter((m) => matches(m.target, name) && Object.entries(m.where ?? {}).every(([k, v]) => node.data?.[k] === v))
+    const all = this.#targeting(name)
+      .filter((m) => Object.entries(m.where ?? {}).every(([k, v]) => node.data?.[k] === v))
       .map((m, i) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
         added.set(entry, i);
@@ -321,10 +358,31 @@ export class DAG {
     return result;
   }
 
+  // The modifiers aimed at name, exactly or by wildcard, in the order they were added.
+  #targeting(name) {
+    if (!this.#byTarget) {
+      const exact = new Map();
+      const wild = new Map(); // '<segments>:<first segment or *>' -> [[i, segments]]
+      const push = (map, key, v) => (map.has(key) ? map.get(key).push(v) : map.set(key, [v]));
+      this.#modifiers.forEach((m, i) => {
+        if (!m.target.includes('*')) return push(exact, m.target, i);
+        const t = m.target.split('.');
+        push(wild, `${t.length}:${t[0]}`, [i, t]);
+      });
+      this.#byTarget = { exact, wild };
+    }
+    const { exact, wild } = this.#byTarget;
+    const n = name.split('.');
+    const fits = ([, t]) => t.every((seg, k) => (seg === '*' ? n[k] !== '' : seg === n[k]));
+    const hits = [...(wild.get(`${n.length}:${n[0]}`) ?? []), ...(n[0] === '' || n[0] === '*' ? [] : wild.get(`${n.length}:*`) ?? [])].filter(fits).map(([i]) => i);
+    const at = exact.get(name) ?? [];
+    return (hits.length ? [...at, ...hits].sort((a, b) => a - b) : at).map((i) => this.#modifiers[i]);
+  }
+
   // The node's value from these modifier lines: the last set, stacking, then data.min's floor. Marks each line kept or
   // not, on a copy.
   #total(node, lines, added) {
-    const modifiers = lines.map((m) => ({ ...copy(m), kept: true }));
+    const modifiers = lines.map((m) => ({ ...m, ...(m.where ? { where: { ...m.where } } : {}), ...(m.reads ? { reads: [...m.reads] } : {}), kept: true }));
     const sets = lines.filter((m) => m.op === 'set');
     const lastSet = sets.length ? modifiers[lines.indexOf(sets.reduce((a, b) => (added.get(b) > added.get(a) ? b : a)))] : undefined;
     for (const m of modifiers) {
@@ -349,9 +407,12 @@ export class DAG {
 
   // Marks suppressed modifiers kept:false with a reason. Unknown types sum.
   #stack(modifiers) {
+    if (modifiers.length < 2) return;
     for (const [type, rule] of this.#rules) {
+      const ofType = modifiers.filter((m) => m.bonus_type === type);
+      if (ofType.length < 2) continue;
       for (const sign of ['bonus', 'penalty']) {
-        const group = modifiers.filter((m) => m.bonus_type === type && (m.value < 0) === (sign === 'penalty'));
+        const group = ofType.filter((m) => (m.value < 0) === (sign === 'penalty'));
         if (rule[sign] === 'sum' || group.length < 2) continue;
         const better = sign === 'bonus' ? (a, b) => a.value > b.value : (a, b) => a.value < b.value;
         const winner = group.reduce((w, m) => (better(m, w) ? m : w)); // ties: first in canonical order

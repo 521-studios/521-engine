@@ -238,3 +238,21 @@ test('against: a node read by another reads its value, not a situation', () => {
   dag.addModifier({ source: 't', target: 'b', from: 'a' });
   assert.equal(dag.resolve('b'), 10);
 });
+
+test('resolve() shares its results until the graph changes: a new stacking rule or a replaced node is seen at once', () => {
+  const dag = new DAG();
+  dag.addNode('b', { base: 1 });
+  dag.addNode('a');
+  dag.addModifier({ source: 'x', target: 'a', from: 'b' });
+  dag.addModifier({ source: 's1', target: 'a', value: 1, bonus_type: 'status' });
+  dag.addModifier({ source: 's2', target: 'a', value: 1, bonus_type: 'status' });
+  assert.equal(dag.resolve('a'), 3);
+  assert.deepEqual(dag.resolveAll(), { b: 1, a: 3 });
+  dag.registerStackingRule('status', 'highest');
+  assert.equal(dag.resolve('a'), 2);
+  dag.removeNode('b');
+  dag.addNode('b', { base: 5 });
+  assert.equal(dag.resolve('a'), 6);
+  dag.load({ id: 'o', effects: [{ target: 'b', value: 1 }] });
+  assert.deepEqual(dag.resolveAll(), { b: 6, a: 7 });
+});

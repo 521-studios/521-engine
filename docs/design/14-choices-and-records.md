@@ -265,19 +265,49 @@ Sent to 521-architect for labs.md §7, which owns the format:
 
 ## 9. Measuring speed before building
 
-labs.md §11 point 9: a level-20 character may be a hundred records. Before any build work:
+labs.md §11 point 9: a level-20 character may be a hundred records. Measured before any build work, in #88 (`bench/character.js`; `node tools/bench-character.mjs`, `cd goja && go run . bench ..`, `python3 tools/bench-browser.py`).
 
-- **Fixture:** a generated build of 120 applications, about 2,000 effects and 1,000 nodes, with wildcards, `where` and rank folds in about the proportions of today's creature conversions. It needs no real class data.
-- **What to time:**
-  - a full replay (passes, load, one resolve);
-  - one changed answer, which is a full replay again;
-  - explain() of one node.
-- **Where:**
-  - Node (CI);
-  - a browser (Playwright, one named session, closed afterwards, as TEAM.md asks);
-  - goja, through the existing `goja/main.go` harness. The server replays on every change.
-- **Known hotspot:** `DAG.#explain` filters every modifier for each node it resolves, so a full resolve is roughly nodes × modifiers. If that's too slow, index modifiers by target prefix first.
-- **Budget:** set from the first measurement. I'd propose a changed answer under 50 ms in the browser and under 250 ms in goja, to confirm with Devon once the numbers exist.
+**Two generated builds,** neither using real class data:
+
+- **Realistic,** which the budget is for: 120 applications, about 640 effects and 160 nodes. That's #86's level 5 fighter as counted (22 applications, 96 effects, 77 nodes, about 2.5 effects per application beyond the root's), doubled for what it leaves out: feats with no effects yet, and runes. Count the first real classes (step 5) the same way, to check the doubling.
+- **Stress:** the same 120 applications with about 2,100 effects and 1,050 nodes. It has no pass mark. Report it in each PR; it's what sets the application cap (§5) and the size caps on user records (§7).
+
+Both have wildcards, `where`, `from` chains, Strikes with damage, and a proficiency compute (2 × rank + level, read through `graph.resolve`) on every ranked number. A rank is a `highest` stand-in until PR 2's fold. "Replay" is load, one resolve of every node, then `applyTo`. build()'s passes and end check (PR 3) and the character document (PR 4) come on top, and are timed there against the same budget.
+
+**What's timed:** a full replay; a changed answer, which is also a full replay; explain() of one node.
+
+**The server** is Monster Lab's service, which becomes the Labs API (labs.md §10, §12). It runs on Lambda, arm64, with 1,769 MB, which is one full vCPU. Its JavaScript runs on one core.
+
+**Budget,** for the realistic build, including what PRs 3 and 4 add:
+
+- a changed answer under 50 ms in the browser;
+- under 250 ms in goja on the Labs service.
+
+ares's goja times are scaled to the Labs service by 3.75 to 5.0. That ratio comes from one staging measurement on Ogre Warrior (2026-12-27):
+
+- Monster Lab at b0e3440 on staging, warm, no cache hits: 37.9 ms per bonus step. That's (21 steps − 1 step) / 20.
+- The same per-step path on ares (`replay.apply` → `engine.ApplyStep`): 10.1 ms at GOMAXPROCS=1 and 7.5 ms at GOMAXPROCS=2. Which applies depends on the GOMAXPROCS the Lambda's Go runtime picks.
+
+**First numbers** (#88, ares; medians of 15 runs, changed answer, in ms):
+
+| | Realistic | Stress |
+|---|---|---|
+| Node 26 | 1.2 | 5.3 |
+| Chromium 145 headless | 1.1 | 2.9 |
+| Chromium, CPU 4× slower | 3.5 | 10.9 |
+| goja on ares, GOMAXPROCS=1 / 2 | 27.7 / 23.6 | 91.6 / 70.9 |
+| goja on the Labs service, scaled | about 104–118 | about 345–355 |
+
+PR 3 stops if the realistic build is over 170 ms in goja on the Labs service before its passes are added, so that the passes, the end check and the document still fit.
+
+**Hotspots fixed in #88:**
+
+- `#explain` tested every modifier against every node. Modifiers are now indexed by target, with wildcards bucketed by segment count and first segment.
+- `resolve()`, `resolveAll()` and `applyTo()` share one memo until the graph changes.
+- `load()` copied every map for each object. It now rolls back by name and length, unless the object has damage or appends.
+- `#stack`, the per-line copies and `#owner` got cheaper.
+
+Together these took the stress build, as it was first generated, from 369 ms to 4 ms in Node, and from 5,101 ms to 92 ms in goja. `#checkPointer` didn't show in the profile, so it's unchanged.
 
 ## 10. What PSRD-Engine and PCGen taught (for this doc)
 
