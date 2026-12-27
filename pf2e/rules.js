@@ -66,6 +66,10 @@ export const SPEEDS = ['climb', 'swim', 'fly', 'burrow'];
 export const RESISTANCES = ['acid', 'bleed', 'bludgeoning', 'cold', 'electricity', 'energy', 'fire', 'force', 'mental', 'physical', 'piercing',
   'poison', 'precision', 'slashing', 'sonic', 'spirit', 'vitality', 'void'];
 
+// Every weapon group a published weapon names.
+export const WEAPON_GROUPS = ['axe', 'bomb', 'bow', 'brawling', 'club', 'crossbow', 'dart', 'firearm', 'flail', 'hammer', 'knife', 'pick', 'polearm',
+  'shield', 'sling', 'spear', 'sword'];
+
 export const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
 
 // DCs by level, -1 to 25: LEVEL_DCS[level + 1]. GM Core p. 53's table starts at 0; the books print 13 for -1.

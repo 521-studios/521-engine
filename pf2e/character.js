@@ -100,14 +100,16 @@ export function characterDocument(result, { name, license } = {}) {
     if (!n.startsWith('rank.')) continue;
     // Only the schema's places: a rank RANKS lists, or a trained skill or weapon group. Any other rank node stays out.
     const keys = n.slice(5).split('.');
-    const parent = keys.slice(0, -1).reduce((o, k) => o?.[k], proficiencies);
     const k = keys.at(-1);
-    const listed = keys.length === 2 && (keys[0] === 'skills' || keys[0] === 'weapon_groups');
+    const listed = keys.length === 2 && (keys[0] === 'skills' || keys[0] === 'weapon_groups' || keys[0] === 'weapon_groups_advanced');
+    // weapon_groups_advanced is optional (fc82.7): the key appears with its first trained group.
+    if (keys[0] === 'weapon_groups_advanced' && keys.length === 2 && graph.resolve(n) > 0) proficiencies.weapon_groups_advanced ??= {};
+    const parent = keys.slice(0, -1).reduce((o, x) => o?.[x], proficiencies);
     if (!parent || typeof parent !== 'object' || typeof parent[k] === 'object') continue;
     const r = graph.resolve(n);
     if (Object.hasOwn(parent, k) || (listed && r > 0)) parent[k] = r;
   }
-  for (const list of ['skills', 'weapon_groups']) proficiencies[list] = Object.fromEntries(Object.entries(proficiencies[list]).sort(([a], [b]) => cmp(a, b)));
+  for (const list of ['skills', 'weapon_groups', 'weapon_groups_advanced']) if (proficiencies[list]) proficiencies[list] = Object.fromEntries(Object.entries(proficiencies[list]).sort(([a], [b]) => cmp(a, b)));
 
   const key = picks.filter((p) => p.slot.endsWith('/key-attribute')).sort((a, b) => cmp(a.step, b.step))[0];
   const character = {

@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mergeOverlay, overlayFor } from '../../../pf2e/records.js';
+import { OVERLAYS } from '../../../pf2e/records/index.js';
 import { MODULES as PF2E_MODULES } from '../../../pf2e/modules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -89,47 +90,10 @@ const GUARD = {
   grants: [{ id: 'quick-coercion', level: 1, ref: REFS.quick_coercion, feat_kind: 'skill' }],
 };
 
-const FIGHTER = {
-  id: 'pf2e:class:fighter', name: 'Fighter', type: 'class', source: REFS.fighter, json: published('fighter'),
-  nodes: { 'class.trait': { base: 0, data: { value: 'fighter' } } },
-  effects: [
-    { target: 'hp_max', compute: module('fighter:hp', ({ graph }) => (10 + graph.resolve('attributes.con')) * graph.resolve('level')) },
-    ...[['perception', 2], ['saves.fortitude', 2], ['saves.reflex', 2], ['saves.will', 1], ['class_dc', 1],
-      ['armor.unarmored', 1], ['armor.light', 1], ['armor.medium', 1], ['armor.heavy', 1],
-      ['weapons.unarmed', 2], ['weapons.simple', 2], ['weapons.martial', 2], ['weapons.advanced', 1]]
-      .map(([n, value]) => ({ target: `rank.${n}`, op: 'rank', value })),
-  ],
-  choices: [
-    { id: 'key-attribute', level: 1, options: ['str', 'dex'], effects: [{ target: 'boosts.{pick}', value: 1 }, { target: 'class_dc', from: 'attributes.{pick}', bonus_type: 'ability' }] },
-    { id: 'class-skill', level: 1, options: ['acrobatics', 'athletics'], effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
-    { id: 'skills', level: 1, count: { node: 'attributes.int', plus: 3, min: 0 }, distinct: true, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
-    feat('fighter-feat-1', 1, { traits: ['fighter'], level: { max: 1 } }, 'class'),
-    feat('fighter-feat-2', 2, { traits: ['fighter'], level: { max: 2 } }, 'class'),
-    feat('fighter-feat-4', 4, { traits: ['fighter'], level: { max: 4 } }, 'class'),
-    feat('skill-feat-2', 2, { traits: ['skill'], level: { max: 2 } }, 'skill'),
-    feat('skill-feat-4', 4, { traits: ['skill'], level: { max: 4 } }, 'skill'),
-    feat('general-feat-3', 3, { traits: ['general'], level: { max: 3 } }, 'general'),
-    skillIncrease('skill-increase-3', 3), skillIncrease('skill-increase-5', 5),
-  ],
-  grants: [
-    { id: 'reactive-strike', level: 1, ref: { id: 'pf2e:class-feature:fighter:reactive-strike' } },
-    { id: 'shield-block', level: 1, ref: REFS.shield_block, feat_kind: 'general' },
-    { id: 'bravery', level: 3, ref: { id: 'pf2e:class-feature:fighter:bravery' } },
-    { id: 'weapon-mastery', level: 5, ref: { id: 'pf2e:class-feature:fighter:weapon-mastery' } },
-  ],
-};
-
-// A class feature has no pfsrd2 record of its own: it names its class's record and the feature there, which holds its text.
-const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:fighter:${id}`, name, type: 'class_feature', class: REFS.fighter, feature: name, ...rest });
-const FEATURES = [
-  feature('reactive-strike', 'Reactive Strike'),
-  feature('bravery', 'Bravery', { effects: [{ target: 'rank.saves.will', op: 'rank', value: 2 }] }),
-  // Fighter weapon mastery: master in one weapon group's simple and martial weapons (Player Core p. 143). It also makes
-  // that group's advanced weapons expert; that rank isn't recorded in 0.1 (see the schema's weapon_groups), so it's left out.
-  feature('weapon-mastery', 'Fighter Weapon Mastery', {
-    choices: [{ id: 'group', level: 5, options: GROUPS, effects: [{ target: 'rank.weapon_groups.{pick}', op: 'rank', value: 3 }] }],
-  }),
-];
+// The published Fighter with its overlay (pf2e/records/class/fighter.js), and its class features, records of our own.
+const FIGHTER_JSON = JSON.parse(readFileSync(new URL('./published/classes/player_core/fighter.json', import.meta.url), 'utf8'));
+const FIGHTER = { ...mergeOverlay(FIGHTER_JSON, overlayFor({ entry_id: FIGHTER_JSON['entry-id'] })), source: REFS.fighter };
+const FEATURES = OVERLAYS.filter((o) => o.type === 'class_feature');
 
 const NATURAL_AMBITION = {
   id: 'pf2e:feat:natural-ambition', name: 'Natural Ambition', type: 'feat', source: REFS.natural_ambition, level: 1, traits: ['human'],
@@ -154,6 +118,7 @@ const SCALE_MAIL = {
   ...plain('scale_mail', 'armor'),
   json: item('scale_mail', 45, 'Armor', { defense: { ac_bonus: { bonus_type: 'armor', bonus_value: 3, subtype: 'ac', type: 'bonus' } } }),
   effects: [
+    { target: 'armor.worn', value: 1 },
     { target: 'ac', value: 3, bonus_type: 'item' },
     { target: 'ac', compute: module('armor:dex-cap-2', ({ graph }) => Math.min(graph.resolve('attributes.dex'), 2)), bonus_type: 'ability' },
     { target: 'ac', compute: prof('rank.armor.medium') },
@@ -200,6 +165,6 @@ export const HUMAN_OVERLAY = (({ json, ...overlay }) => overlay)(HUMAN);
 
 // Each record with a published one goes through mergeOverlay, as a host's loadRecord does (doc 14 §6).
 export const RECORDS = [
-  overlayFor({ id: 'pf2e:rules:character' }), HUMAN, SKILLED_HUMAN, GUARD, FIGHTER, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, SCALE_MAIL, LONGSWORD, STEEL_SHIELD,
+  overlayFor({ id: 'pf2e:rules:character' }), HUMAN, SKILLED_HUMAN, GUARD, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, SCALE_MAIL, LONGSWORD, STEEL_SHIELD,
   ...Object.entries(FEATS).map(([k, [level, traits]]) => plain(k, 'feat', { level, traits })),
-].map(({ json, ...overlay }) => (json ? mergeOverlay(json, overlay) : overlay)).concat([FIST]);
+].map(({ json, ...overlay }) => (json ? mergeOverlay(json, overlay) : overlay)).concat([FIST, FIGHTER]);

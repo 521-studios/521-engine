@@ -443,3 +443,23 @@ test('slots past 5th: a level 10 build lists the 9th-level ancestry feat and the
   const root = open.filter((o) => o.startsWith('root/'));
   assert.deepEqual(root.sort(), ['root/ancestry-feat-9', 'root/boosts-10']);
 });
+
+test('unarmored AC: Dex and unarmored defense while no armor is worn; armor replaces them', () => {
+  const armor = F1.steps.find((s) => s.params.item?.game_id === REFS.scale_mail.game_id);
+  const bare = build(ROOT, F1.steps.filter((s) => s !== armor), recordFor, { registry: REGISTRY, lists: LISTS });
+  const dex = bare.graph.resolve('attributes.dex');
+  // Trained unarmored defense at level 1: 2 + 1.
+  assert.equal(bare.graph.resolve('ac'), 10 + dex + 3);
+  const parts = bare.graph.explain('ac').modifiers.map((m) => m.value);
+  assert.ok(parts.includes(dex) && parts.includes(3), 'explain() shows the two parts');
+  const worn = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.equal(worn.graph.resolve('armor.unarmored_bonus'), 3);
+  assert.equal(worn.graph.resolve('ac'), F1.json.stat_block.defense.ac.value, 'in scale mail: the example\'s AC, unchanged');
+});
+
+test('build() lists each application\'s not_encoded rules: the Fighter\'s Reactive Strike, and Bravery from 3rd level', () => {
+  const at = (n) => build(ROOT, F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), recordFor, { registry: REGISTRY, lists: LISTS }).not_encoded;
+  assert.deepEqual(at(1).map((x) => x.record), ['pf2e:class-feature:fighter:reactive-strike']);
+  assert.deepEqual(at(3).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:bravery', 'pf2e:class-feature:fighter:reactive-strike']);
+  assert.match(at(3).find((x) => x.record.endsWith('bravery')).rules[0], /fear effect/);
+});

@@ -1,0 +1,37 @@
+// The Fighter's class features (Player Core pp. 138–140). A class feature has no pfsrd2 record of its own: it names its
+// class's record and the feature there, which holds its text. Rank increases are rules; the rest is not_encoded.
+import { WEAPON_GROUPS } from '../../rules.js';
+
+const FIGHTER = { name: 'Fighter', entry_id: '7ecfd54a-8eda-4731-83a6-9a3917d45316', game_id: 'c6ee5aaa5b9003079e9408e18e639f2b', version: '1.0', book: 'Player Core', page: 136 };
+const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:fighter:${id}`, name, type: 'class_feature', class: FIGHTER, feature: name, ...rest });
+const rank = (n, value) => ({ target: `rank.${n}`, op: 'rank', value });
+const each = (names, value) => names.map((n) => rank(n, value));
+const ARMOR = ['armor.light', 'armor.medium', 'armor.heavy', 'armor.unarmored'];
+const WEAPONS = ['weapons.simple', 'weapons.martial', 'weapons.unarmed'];
+// One weapon group: its simple and martial weapons and unarmed attacks to one rank, its advanced weapons to another.
+const group = (level, value, advanced, rest = {}) => ({ id: 'group', level, options: WEAPON_GROUPS, ...rest,
+  effects: [rank('weapon_groups.{pick}', value), rank('weapon_groups_advanced.{pick}', advanced)] });
+
+export default [
+  feature('reactive-strike', 'Reactive Strike', { not_encoded: ['You gain the Reactive Strike reaction.'] }),
+  feature('bravery', 'Bravery', {
+    effects: [rank('saves.will', 2)],
+    not_encoded: ['When you roll a success at a Will save against a fear effect, you get a critical success instead.', 'Anytime you gain the frightened condition, reduce its value by 1.'],
+  }),
+  feature('weapon-mastery', 'Fighter Weapon Mastery', {
+    choices: [group(5, 3, 2)],
+    not_encoded: ['You gain access to the critical specialization effects of all weapons and unarmed attacks for which you have master proficiency.'],
+  }),
+  feature('battlefield-surveyor', 'Battlefield Surveyor', { effects: [rank('perception', 3)], not_encoded: ['+2 circumstance bonus to Perception checks for initiative.'] }),
+  feature('weapon-specialization', 'Weapon Specialization', { not_encoded: ['2 additional damage with weapons and unarmed attacks in which you\'re an expert; 3 if you\'re a master, and 4 if you\'re legendary.'] }),
+  feature('battle-hardened', 'Battle Hardened', { effects: [rank('saves.fortitude', 3)], not_encoded: ['When you roll a success on a Fortitude save, you get a critical success instead.'] }),
+  feature('combat-flexibility', 'Combat Flexibility', { not_encoded: ['During daily preparations, gain one fighter feat of 8th level or lower that you meet the prerequisites for and don\'t already have, until your next daily preparations.'] }),
+  feature('armor-expertise', 'Armor Expertise', { effects: each(ARMOR, 2), not_encoded: ['You gain the armor specialization effects of medium and heavy armor.'] }),
+  feature('fighter-expertise', 'Fighter Expertise', { effects: [rank('class_dc', 2)] }),
+  feature('weapon-legend', 'Weapon Legend', { effects: [...each(WEAPONS, 3), rank('weapons.advanced', 2)], choices: [group(13, 4, 3, { optional: true, text: 'You can select one weapon group.' })] }),
+  feature('greater-weapon-specialization', 'Greater Weapon Specialization', { not_encoded: ['Weapon specialization damage increases to 4 with weapons and unarmed attacks in which you\'re an expert, 6 if you\'re a master, and 8 if you\'re legendary.'] }),
+  feature('improved-flexibility', 'Improved Flexibility', { not_encoded: ['Combat flexibility gives two fighter feats: the first 8th level or lower, the second up to 14th level, and the first may meet the second\'s prerequisites.'] }),
+  feature('tempered-reflexes', 'Tempered Reflexes', { effects: [rank('saves.reflex', 3)], not_encoded: ['When you roll a success on a Reflex save, you get a critical success instead.'] }),
+  feature('armor-mastery', 'Armor Mastery', { effects: each(ARMOR, 3) }),
+  feature('versatile-legend', 'Versatile Legend', { effects: [...each(WEAPONS, 4), rank('weapons.advanced', 3), rank('class_dc', 3)] }),
+];

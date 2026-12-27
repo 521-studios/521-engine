@@ -410,6 +410,9 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     graph,
     level,
     applications: [...apps].map(([path, { record, level: at, from }]) => ({ path, record, level: at, ...from })),
+    // Each application's printed rules its record leaves out (doc 14 §6), for a host to show beside the character.
+    not_encoded: [...apps].filter(([, { record }]) => Array.isArray(record.not_encoded) && record.not_encoded.length)
+      .map(([path, { record }]) => ({ app: path, record: record.id, rules: [...record.not_encoded] })),
     picks: picks.map((p) => ({ step: p.step.id, slot: p.slot, value: p.value, ...(p.name ? { name: p.name } : {}), level: p.level, choice: p.choice })),
     steps: steps.map((s) => ({ id: s.id, ...status.get(s.id) })),
     marks,

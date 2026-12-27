@@ -1,13 +1,11 @@
 // pf2e:rules:character (labs.md §5): the root every character is the answers to. Its numbers, ranks and lists, the
 // proficiency each ranked number takes, and the slots every character has (doc 14 §1, §2). Ancestries, heritages,
 // backgrounds and classes fill it in through their overlays.
-import { BOOSTED, PROFICIENCY } from '../../modules.js';
-import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from '../../rules.js';
+import { BOOSTED, PROFICIENCY, WHILE_UNARMORED } from '../../modules.js';
+import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, WEAPON_GROUPS } from '../../rules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS = Object.keys(SKILL_ATTRIBUTES);
-// Every weapon group a published weapon names.
-const GROUPS = ['axe', 'bomb', 'bow', 'brawling', 'club', 'crossbow', 'dart', 'firearm', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'sling', 'spear', 'sword'];
 // A rank node folds (doc 14 §3), so every rank the build reads is declared here, at untrained.
 const RANK = { base: 0, data: { fold: 'rank' } };
 const proficient = (target, rank) => ({ target, compute: PROFICIENCY, args: { rank } });
@@ -21,7 +19,7 @@ const ancestryFeat = (level) => ({ id: `ancestry-feat-${level}`, level, feat_kin
 
 
 // Every character's Fist (Player Core p. 277), granted, shown while unarmed.fist is above 0: an animal attack replaces it.
-const FIST = { name: 'Fist', entry_id: 'c01d2f4d-3983-4fe9-b945-8dd4ebdb6673', game_id: '41420393d7c15ebb1be50bdddce737fc', book: 'Player Core', page: 277 };
+const FIST = { name: 'Fist', entry_id: 'c01d2f4d-3983-4fe9-b945-8dd4ebdb6673', game_id: '41420393d7c15ebb1be50bdddce737fc', version: '1.0', book: 'Player Core', page: 277 };
 
 export default {
   id: 'pf2e:rules:character', name: 'Character', type: 'rule',
@@ -33,6 +31,9 @@ export default {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
     'unarmed.fist': { base: 1 },
+    // How many suits of armor are worn: each armor overlay adds 1, and the unarmored numbers count only at 0.
+    'armor.worn': { base: 0 },
+    'armor.unarmored_bonus': { base: 0 },
     languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true }, 'ancestry.feat_traits': { list: true },
     ...Object.fromEntries(SPEEDS.map((s) => [`speed.${s}`, { base: 0 }])),
     // Every effect on one is a bonus_type resistance, so the highest counts.
@@ -42,7 +43,7 @@ export default {
     ...Object.fromEntries(ATTRIBUTES.map((a) => [`boosts.${a}`, { base: 0 }])),
     ...Object.fromEntries(['perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'class_dc',
       ...['unarmored', 'light', 'medium', 'heavy'].map((a) => `armor.${a}`),
-      ...['unarmed', 'simple', 'martial', 'advanced'].map((w) => `weapons.${w}`), ...GROUPS.map((g) => `weapon_groups.${g}`),
+      ...['unarmed', 'simple', 'martial', 'advanced'].map((w) => `weapons.${w}`), ...WEAPON_GROUPS.flatMap((g) => [`weapon_groups.${g}`, `weapon_groups_advanced.${g}`]),
       ...SKILLS.map((s) => `skills.${s}`)].map((n) => [`rank.${n}`, RANK])),
     perception: { base: 0, pointer: '/stat_block/senses/perception/value' },
     'saves.fortitude': { base: 0, pointer: '/stat_block/defense/saves/fort/value' },
@@ -59,6 +60,10 @@ export default {
     ...ATTRIBUTES.map((a) => ({ target: `attributes.${a}`, compute: BOOSTED, args: { raw: `boosts.${a}` } })),
     { target: 'perception', from: 'attributes.wis', bonus_type: 'ability' },
     proficient('perception', 'rank.perception'),
+    // Unarmored AC (Player Core p. 271): Dex and unarmored defense, while no armor is worn; armor gives its own.
+    proficient('armor.unarmored_bonus', 'rank.armor.unarmored'),
+    { target: 'ac', compute: WHILE_UNARMORED, args: { node: 'attributes.dex' }, bonus_type: 'ability' },
+    { target: 'ac', compute: WHILE_UNARMORED, args: { node: 'armor.unarmored_bonus' } },
     ...[['fortitude', 'con'], ['reflex', 'dex'], ['will', 'wis']].flatMap(([s, a]) => [
       { target: `saves.${s}`, from: `attributes.${a}`, bonus_type: 'ability' },
       proficient(`saves.${s}`, `rank.saves.${s}`),
