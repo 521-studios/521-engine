@@ -211,6 +211,7 @@ async function record(args) {
   // A new pin re-records every pair, so no fixture is left from the old commit.
   if (args.repin) fresh.push(...index.pairs.filter((p) => !ids.has(p.id)));
   if (!fresh.length) throw new Error('record needs --golden, --template <path> or --repin');
+  if (args.creature.length && !args.template.length) throw new Error('--creature goes with --template');
   const [run, commit] = goRecorder();
   const results = await run(fresh.map((p) => ({ id: p.id, ...load(DATA, p) })));
   const missing = fresh.filter((p) => !results.has(p.id));
