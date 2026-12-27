@@ -59,6 +59,13 @@ export const ROAD_MAPS = {
 // Player Core p. 89, Common Languages. No published language record says whether it is common, so the list is here.
 export const COMMON_LANGUAGES = ['common', 'draconic', 'dwarven', 'elven', 'fey', 'gnomish', 'goblin', 'halfling', 'jotun', 'orcish', 'sakvroth'];
 
+// A character's Speeds other than walking (fc82.6: a Climbing Animal's climb Speed); 0 is none.
+export const SPEEDS = ['climb', 'swim', 'fly', 'burrow'];
+// The damage types a character's resistance may name (Player Core p. 409). Two that apply to one instance of damage
+// don't add: "use only the highest applicable resistance value" (p. 408).
+export const RESISTANCES = ['acid', 'bleed', 'bludgeoning', 'cold', 'electricity', 'energy', 'fire', 'force', 'mental', 'physical', 'piercing',
+  'poison', 'precision', 'slashing', 'sonic', 'spirit', 'vitality', 'void'];
+
 export const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
 
 // DCs by level, -1 to 25: LEVEL_DCS[level + 1]. GM Core p. 53's table starts at 0; the books print 13 for -1.

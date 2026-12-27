@@ -7,6 +7,7 @@ import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, printedRules } from '../pf2e/records.js';
+import { characterDocument } from '../pf2e/character.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const ELF = read('ancestries/player_core/elf');
@@ -18,15 +19,22 @@ for (const [id, fn] of Object.entries(MODULES)) REGISTRY.addModule(id, fn);
 const LISTS = { languages: ['common', 'draconic', 'dwarven', 'elven', 'fey', 'gnomish', 'goblin', 'halfling', 'jotun', 'kholo', 'orcish', 'sakvroth', 'empyrean', 'necril'] };
 
 const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'] });
-const records = new Map([ELF, HUMAN, ANIMAL].map((p) => [p['entry-id'], mergeOverlay(p, overlayFor({ entry_id: p['entry-id'] }))]));
-const recordFor = (ref) => (ref?.id === ROOT.id ? ROOT : records.get(ref?.entry_id) ?? null);
+const CAVERN = read('heritages/player_core/cavern_elf');
+const AIUVARIN = read('heritages/player_core/aiuvarin');
+const SKILLED = read('heritages/player_core/skilled_human');
+const records = new Map([ELF, HUMAN, ANIMAL, CAVERN, AIUVARIN, SKILLED].map((p) => [p['entry-id'], mergeOverlay(p, overlayFor({ entry_id: p['entry-id'] }))]));
+// Stand-ins by id: ancestry feats, and a heritage giving a climb Speed and two cold resistances.
+for (const r of [{ id: 'elf-feat', type: 'feat', level: 1, traits: ['elf'] }, { id: 'human-feat', type: 'feat', level: 1, traits: ['human'] },
+  { id: 'aiuvarin-feat', type: 'feat', level: 1, traits: ['aiuvarin'] },
+  { id: 'climber', type: 'heritage', effects: [{ target: 'speed.climb', value: 20 }, { target: 'resistances.cold', value: 1, bonus_type: 'resistance' }, { target: 'resistances.cold', value: 3, bonus_type: 'resistance' }] }]) records.set(r.id, r);
+const recordFor = (ref) => (ref?.id === ROOT.id ? ROOT : records.get(ref?.entry_id ?? ref?.id) ?? null);
 let n = 0;
 const step = (slot, pick) => ({ kind: 'choice', id: `s${String(++n).padStart(3, '0')}`, v: 1, params: { slot, pick } });
 // A level 1 character of an ancestry, with more steps on its application (the ancestry step's id).
-function character(published, more = () => []) {
+function character(published, more = () => [], root = []) {
   n = 0;
   const anc = step('root/ancestry', refOf(published));
-  const steps = [step('root/level', { number: 1 }), anc, ...more((slot, value) => step(`${anc.id}/${slot}`, { value }))];
+  const steps = [step('root/level', { number: 1 }), anc, ...more((slot, value) => step(`${anc.id}/${slot}`, { value })), ...root.map(([slot, pick]) => step(`root/${slot}`, pick))];
   const r = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS });
   const v = (node) => r.graph.resolve(node);
   return { ...r, v, mine: r.open.filter((o) => o.startsWith(`${anc.id}/`)).map((o) => o.slice(anc.id.length + 1)).sort(), boosts: Object.fromEntries(['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => [a, v(`attributes.${a}`)])) };
@@ -35,7 +43,8 @@ const codes = (r) => r.marks.map((m) => [m.code, m.slot?.split('/')[1], m.reason
 
 test('Elf (Player Core): Hit Points 6, Speed 30, Dex and Int boosted, Con flawed, its name as ancestry.trait', () => {
   const { nodes, effects, choices } = printedRules(ELF);
-  assert.deepEqual(effects.filter((e) => !e.target.startsWith('boosts.')), [{ target: 'hp_max', value: 6 }, { target: 'speed', value: 30 }]);
+  assert.deepEqual(effects.filter((e) => !e.target.startsWith('boosts.')), [
+    { target: 'ancestry.feat_traits', op: 'add', entry: { id: 'elf', name: 'Elf' } }, { target: 'hp_max', value: 6 }, { target: 'speed', value: 30 }]);
   assert.equal(nodes['ancestry.trait'].data.value, 'elf');
   assert.deepEqual(choices.map((c) => c.id), ['boosts', 'alternate', 'alternate_boosts', 'voluntary_flaws', 'languages']);
   // A free boost may go to the flawed attribute, not to a boosted one; a voluntary flaw never doubles a flaw.
@@ -94,4 +103,28 @@ test('an overlay may not declare what print gives', () => {
   assert.throws(() => mergeOverlay(ELF, { id: 'x', choices: [{ id: 'languages' }] }), /declares choice languages/);
   assert.throws(() => mergeOverlay(ELF, { id: 'x', nodes: { 'ancestry.trait': { base: 0 } } }), /declares node ancestry.trait/);
   assert.deepEqual(printedRules({ name: 'Cavern Elf', heritage: {} }), { nodes: {}, effects: [], choices: [] }, 'a heritage prints no rules');
+});
+
+test('the heritage choice: the ancestry\'s own heritages, by name, and every versatile heritage', () => {
+  const human = (h) => character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')], [['heritage', refOf(h)]]);
+  assert.deepEqual(codes(human(SKILLED)), []);
+  assert.deepEqual(codes(human(AIUVARIN)), [], 'Aiuvarin names no ancestry');
+  assert.deepEqual(codes(human(CAVERN)), [['off_list', 'heritage', 'a heritage of elf, not human']], 'applied, marked');
+  assert.equal(records.get(CAVERN['entry-id']).ancestry, 'elf');
+});
+
+test('ancestry feats: a trait ancestry.feat_traits holds (the ancestry\'s name; a versatile heritage adds its own)', () => {
+  const human = (feat) => codes(character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')], [['ancestry-feat-1', { id: feat }]]));
+  assert.deepEqual([human('human-feat'), human('elf-feat')], [[], [['off_list', 'ancestry-feat-1', 'has no trait of ancestry.feat_traits']]]);
+  assert.deepEqual(codes(character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')], [['ancestry-feat-1', { id: 'aiuvarin-feat' }]])),
+    [['off_list', 'ancestry-feat-1', 'has no trait of ancestry.feat_traits']], 'until a heritage adds aiuvarin');
+});
+
+test('the character document writes other Speeds and resistances as a monster\'s; the highest resistance counts', () => {
+  const r = character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')], [['heritage', { id: 'climber' }]]);
+  const doc = characterDocument(r, { name: 'X' }).stat_block;
+  assert.deepEqual(doc.offense.speed.movement.map((m) => [m.movement_type, m.name, m.value]), [['walk', '25 feet', 25], ['climb', 'climb 20 feet', 20]]);
+  assert.deepEqual(doc.defense.hitpoints[0].resistances, [{ name: 'cold', value: 3, subtype: 'resistance', type: 'stat_block_section' }]);
+  const plain = characterDocument(character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')]), { name: 'X' }).stat_block;
+  assert.deepEqual([plain.offense.speed.movement.length, 'resistances' in plain.defense.hitpoints[0]], [1, false]);
 });

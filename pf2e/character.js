@@ -4,6 +4,7 @@
 // Every list is in a fixed order, whatever order the steps were stored in.
 import { gearEntry, gearKind, modeKind, raisedNote, shieldStats, strikeLabel, strikeTraits } from './apply.js';
 import { RARITY } from './records.js';
+import { RESISTANCES, SPEEDS } from './rules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const KINDS = ['ancestry', 'class', 'skill', 'general', 'archetype', 'bonus'];
@@ -128,6 +129,10 @@ export function characterDocument(result, { name, license } = {}) {
   const doc = graph.applyTo({ name, type: 'character', ...(license ? { license } : {}), stat_block, character });
   const sb = doc.stat_block;
   for (const m of sb.offense.speed.movement) m.name = `${m.value} feet`;
+  // Other Speeds and resistances (fc82.6), as pfsrd2-data writes a monster's: "climb 20 feet"; cold 1 under hitpoints.
+  for (const s of SPEEDS) if (value(`speed.${s}`) > 0) sb.offense.speed.movement.push(section('speed', { movement_type: s, name: `${s} ${value(`speed.${s}`)} feet`, value: value(`speed.${s}`) }));
+  const resistances = RESISTANCES.filter((r) => value(`resistances.${r}`) > 0).map((r) => section('resistance', { name: r, value: value(`resistances.${r}`) }));
+  if (resistances.length) sb.defense.hitpoints[0].resistances = resistances;
 
   // Gear: everything equipped (an equip step's application) that has a published record, by step id. Strikes: every
   // application whose overlay lists them, equipped or granted (a heritage's claws), by application path (so by the
