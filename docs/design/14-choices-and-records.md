@@ -205,6 +205,11 @@ So the host fetches that list in one batch, then calls `build`.
 - **An equip step** adds its item as an application at level 1, named by the step id. Its `worn`, `replaces` and slots, and the other Monster Lab step kinds, aren't built: such a step waits with the reason "<kind> steps are not supported yet" (step 5).
 - **A filter value `{ node: name }`** reads that node's `data.value`, a string: a Human declares `ancestry.trait` with `data: { value: 'human' }`. A node the build doesn't have marks the choice `bad_reference`, and that filter isn't checked.
 - **`refsOf`** walks the grants of every record `loadRecord` already returns; with an overlay bundle (§6) that is every published record.
+- **Waits, not failures.** A step with no slot string or no pick object waits as "malformed step". A number pick outside its choice's `min`..`max`, or on a choice that isn't a number choice, waits too, as a value that isn't a name does; so a level of 99 doesn't count. A pick past the application cap waits as "too many applications".
+- **Stored order never decides a mark or a label.** Equal level answers: the smallest step id counts. `repeated` marks every copy after the first in load order (level, then path). An expansion's `data.label` is the name of its pick with the smallest step id.
+- **A filter value that can't be read** (`{ node }` missing) marks its choice `bad_reference` once, and only that part of the filter is skipped. A `level` bound may be `{ node }` too, read as a number.
+- **A record that fails to load** claims none of its global nodes, so the next record to declare one creates it.
+- **A ref's key includes its `version`**, so two versions of one entry are two records, in `refsOf` and in `repeated`.
 - **Not built yet:** `new` on a record's own effect (only on a choice), and an error from a compute module that isn't a cycle or a missing node, which still fails the build: a reviewed module that throws is a bug to fix, not an answer to drop.
 
 **The browser and goja agree** only when both run the same engine bundle and get the same records. A ref pins a schema version, and an entry can change under it, so `loadRecord` is the place to pin harder if that matters (content-ref.md, entry ids). A step's `engine_version` is what explain() shows when two runs disagree.

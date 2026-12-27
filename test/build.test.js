@@ -120,3 +120,48 @@ test('refsOf lists the picks, the items and every grant it can see, once each', 
   const steps = [choice('A', 'root/pick', { id: 'f' }), choice('B', 'root/feat-a', { id: 'f' }), { kind: 'equip', id: 'E', v: 1, params: { item: { id: 'sword' } } }, choice('C', 'root/boost', { value: 'x' })];
   assert.deepEqual(refsOf(ROOT, steps, (ref) => records[ref.id]), [{ id: 'f' }, { id: 'g' }, { id: 'sword' }]);
 });
+
+// Review of #92: each of these failed the build, or depended on stored order.
+test('a filter naming a missing node marks its choice once and skips that check; malformed steps wait', () => {
+  const root = { ...ROOT, choices: [...ROOT.choices, { id: 'odd', level: 1, count: 3, from: { type: { node: 'nope' }, level: { max: { node: 'gone' } }, traits: [null] } }] };
+  const records = { f: rec('f', { level: 1 }) };
+  const r = build(root, [choice('A', 'root/odd', { id: 'f' }), choice('B', 'root/odd', { id: 'f' }),
+    { kind: 'choice', id: 'C', v: 1, params: { slot: 'root/pick', pick: null } }, { kind: 'choice', id: 'D', v: 1, params: {} }, { kind: 'equip', id: 'E', v: 1, params: {} }], (ref) => records[ref.id]);
+  assert.deepEqual(r.marks.filter((m) => m.code === 'bad_reference').map((m) => m.node), ['nope', 'gone']);
+  assert.deepEqual(r.marks.filter((m) => m.code === 'off_list').map((m) => m.reason), ['lacks traits ', 'lacks traits '], 'a null trait is a value, not a node');
+  assert.deepEqual(['C', 'D', 'E'].map((id) => statusOf(r, id).reason), ['malformed step', 'malformed step', 'malformed step']);
+});
+
+test("a record that fails to load doesn't take the global nodes it declares", () => {
+  const records = { bad: rec('bad', { nodes: { 'g.n': { base: 1 } }, effects: [{ target: 'g.n', op: 'bogus' }] }), ok: rec('ok', { nodes: { 'g.n': { base: 1 } }, effects: [{ target: 'g.n', value: 2 }] }) };
+  const r = run(records, [choice('A', 'root/feat-a', { id: 'bad' }), choice('B', 'root/feat-b', { id: 'ok' })]);
+  assert.deepEqual(r.marks.map((m) => m.code), ['bad_record']);
+  assert.equal(r.graph.resolve('g.n'), 3);
+});
+
+test("a level outside the choice's range waits, a number choice's own node takes its pick, and ties don't depend on order", () => {
+  const out = run({}, [choice('L', 'root/level', { number: 99 })]);
+  assert.deepEqual([out.level, statusOf(out, 'L').status], [1, 'waiting']);
+  const root = { ...ROOT, choices: [...ROOT.choices, { id: 'n', level: 1, number: { min: 0, max: 9 }, node: 'a.y' }] };
+  const n = build(root, [choice('N', 'root/n', { number: 4 }), choice('X', 'root/boost', { number: 4 })], () => undefined);
+  assert.deepEqual([n.graph.resolve('a.y'), statusOf(n, 'X').reason], [4, 'not a number choice']);
+  const records = { h: rec('h') };
+  const steps = [choice('L2', 'root/level', { number: 3 }), choice('L1', 'root/level', { number: 3 }), choice('B', 'root/feat-b', { id: 'h' }), choice('A', 'root/feat-a', { id: 'h' }),
+    choice('S2', 'root/lore', { value: 'legal', name: 'Two' }), choice('S1', 'root/lore', { value: 'legal', name: 'One' })];
+  for (const order of [steps, [...steps].reverse()]) {
+    const r = run(records, order);
+    assert.deepEqual(r.marks.filter((m) => m.code !== 'over_count').map(({ code, step, by, app, first }) => ({ code, step, by, app, first })), [
+      { code: 'superseded', step: 'L2', by: 'L1', app: undefined, first: undefined },
+      { code: 'repeated', step: undefined, by: undefined, app: 'B', first: 'A' },
+    ]);
+    assert.equal(r.graph.explain('rank.t.legal').data.label, 'One');
+  }
+});
+
+test('a negative count marks every pick; refs of two versions are two records', () => {
+  const root = { ...ROOT, choices: [...ROOT.choices, { id: 'none', level: 1, count: -1, options: ['x', 'y'], effects: [{ target: 'a.{pick}', value: 1 }] }] };
+  const r = build(root, [choice('A', 'root/none', { value: 'x' }), choice('B', 'root/none', { value: 'y' })], () => undefined);
+  assert.deepEqual(r.marks.map((m) => m.step), ['A', 'B']);
+  const v = (version) => ({ entry_id: 'e1', version });
+  assert.deepEqual(refsOf(ROOT, [choice('A', 'root/pick', v('1.3')), choice('B', 'root/pick', v('1.4'))]), [v('1.3'), v('1.4')]);
+});
