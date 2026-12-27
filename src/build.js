@@ -377,10 +377,11 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
         const lacks = need.filter((t) => !(record.traits ?? []).includes(t));
         if (lacks.length) return { reason: `lacks traits ${lacks.join(', ')}` };
       } else if (k === 'any_trait') {
-        // { list }: the record has a trait one of the list's entries names (fc82.6, ancestry.feat_traits).
+        // { list, empty? }: the record has a trait one of the list's entries names (fc82.6, ancestry.feat_traits).
         const ids = graph.lists().includes(want?.list) ? graph.explain(want.list).resolved.map((e) => e.id) : undefined;
         if (ids === undefined) { read({ slot }, want?.list); continue; }
-        if (!ids.length) return { reason: 'choose an ancestry first' };
+        // empty: what to say while the list is empty, in the system's words.
+        if (!ids.length) return { reason: typeof want.empty === 'string' ? want.empty : `${want.list} is empty` };
         if (!ids.some((t) => (record.traits ?? []).includes(t))) return { reason: `has no trait of ${want.list}` };
       } else if (k === 'ancestry') {
         // A heritage of the given ancestry, or a versatile one, which names none (fc82.6).

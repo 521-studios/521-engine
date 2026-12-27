@@ -27,3 +27,12 @@ export function strikeRules(json, strikes) {
   }
   return out;
 }
+
+// An Awakened Animal heritage's "one animal attack of your choice (typically …; see the sidebar)" (Howl of the Wild):
+// any unarmed attack, the typical ones first in the Lab. The pick replaces the Fist the root grants (fc82.6): each
+// animal attack record sets unarmed.fist to 0, so the character document leaves that Strike out and explain() names
+// what replaced it; a picked Fist is the same record, so the document shows it once.
+export const animalAttack = (typical) => ({
+  id: 'attack', level: 1, from: { type: 'weapon', traits: ['unarmed'] }, typical,
+  text: 'Work with your GM to determine which one you have, using the type of animal you are and suggestions in your heritage for guidance.',
+});

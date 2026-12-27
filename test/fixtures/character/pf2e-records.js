@@ -3,6 +3,7 @@
 // The shapes are doc 14's (choices, grants, {pick}, ops rank and increase), so test/character-format.test.js can
 // replay a character file's steps through the DAG with them. The root, pf2e:rules:character, is pf2e/records' own.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mergeOverlay, overlayFor } from '../../../pf2e/records.js';
 import { MODULES as PF2E_MODULES } from '../../../pf2e/modules.js';
 
@@ -190,6 +191,10 @@ const STEEL_SHIELD = {
   } }),
 };
 
+// The published Fist the root grants, with its overlay (pf2e/records/weapon/fist.js), keyed by its game id.
+const FIST_JSON = JSON.parse(readFileSync(new URL('./published/weapons/player_core/fist.json', import.meta.url), 'utf8'));
+const FIST = { ...mergeOverlay(FIST_JSON, overlayFor({ entry_id: FIST_JSON['entry-id'] })), source: { game_id: FIST_JSON['game-id'] } };
+
 // The stand-in Human's overlay, before mergeOverlay, for tests that change its published record.
 export const HUMAN_OVERLAY = (({ json, ...overlay }) => overlay)(HUMAN);
 
@@ -197,4 +202,4 @@ export const HUMAN_OVERLAY = (({ json, ...overlay }) => overlay)(HUMAN);
 export const RECORDS = [
   overlayFor({ id: 'pf2e:rules:character' }), HUMAN, SKILLED_HUMAN, GUARD, FIGHTER, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, SCALE_MAIL, LONGSWORD, STEEL_SHIELD,
   ...Object.entries(FEATS).map(([k, [level, traits]]) => plain(k, 'feat', { level, traits })),
-].map(({ json, ...overlay }) => (json ? mergeOverlay(json, overlay) : overlay));
+].map(({ json, ...overlay }) => (json ? mergeOverlay(json, overlay) : overlay)).concat([FIST]);

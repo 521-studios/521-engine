@@ -147,6 +147,9 @@ export function characterDocument(result, { name, license } = {}) {
     sb.gear.push(entry);
   }
   for (const a of applications.filter((x) => x.record.strikes).sort(byPath)) {
+    // A grant shown only while a node is above 0 and nothing else applies its record (the root's Fist, which an
+    // animal attack replaces, or a picked Fist repeats).
+    if (typeof a.via?.shown_while === 'string' && (value(a.via.shown_while) <= 0 || applications.some((b) => b !== a && b.record.id === a.record.id))) continue;
     const item = a.record.json;
     for (const [id, s] of Object.entries(a.record.strikes)) {
       const mode = (item?.stat_block?.offense?.weapon_modes ?? []).find((m) => m?.subtype === s?.mode);
