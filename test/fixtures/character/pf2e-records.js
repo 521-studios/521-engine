@@ -18,10 +18,14 @@ const module = (name, fn) => {
 };
 // A proficiency bonus: 2 per rank plus level when trained, else 0 (Player Core p. 13). The rank is the highest of
 // the nodes named, as a Strike's is the better of its category and its group.
-const prof = (...ranks) => module(`prof:${ranks.join('|')}`, ({ graph }) => {
+export const prof = (...ranks) => module(`prof:${ranks.join('|')}`, ({ graph }) => {
   const r = Math.max(...ranks.map((n) => graph.resolve(n)));
   return r > 0 ? 2 * r + graph.resolve('level') : 0;
 });
+
+// The module a skill expansion names: in doc 14 it gets the effect's filled-in args. The DAG passes no args today, so
+// test/character-format.test.js loads prof(args.rank) in its place.
+export const PROFICIENCY = module('proficiency(args.rank)', () => { throw new Error('the replay replaces this module'); });
 
 const ref = (name, entry_id, game_id, book, page) => ({ name, entry_id, game_id, version: '1.0', book, page });
 export const REFS = {
@@ -41,8 +45,8 @@ export const REFS = {
   toughness: ref('Toughness', 'abb4f413-cb7f-44e6-ad11-5bff25f2354b', '1e36e1844a395d7c04dd838c22eeaeb2', 'Player Core', 263),
   shield_block: ref('Shield Block', 'cbf01e14-deb2-4c12-8dd6-ed89c10e6f5c', '57a196f439c8ddbc5b0f51cca763b3c5', 'Player Core', 262),
   longsword: ref('Longsword', 'f1f26751-97ee-43e1-b46c-e37d23b14bbc', 'f6e1f719db33c2eabd15f4c9bbb0c9a1', 'Player Core', 278),
-  scale_mail: ref('Scale Mail', 'b6cbea8d-254c-4550-af36-9267e3915101', '355874a3ee82aede102a257dc93eec28', 'Player Core', 275),
-  steel_shield: ref('Steel Shield', '7b81a7bb-bdf8-4c45-bb3a-ad5b7cde04e8', 'b1bb53879e212d0294505979985c8041', 'Player Core', 277),
+  scale_mail: ref('Scale Mail', 'b6cbea8d-254c-4550-af36-9267e3915101', '355874a3ee82aede102a257dc93eec28', 'Player Core', 273),
+  steel_shield: ref('Steel Shield', '7b81a7bb-bdf8-4c45-bb3a-ad5b7cde04e8', 'b1bb53879e212d0294505979985c8041', 'Player Core', 274),
 };
 
 const boosts = (id, level, count, options = ATTRIBUTES) => ({
@@ -98,6 +102,18 @@ const CHARACTER = {
     feat('ancestry-feat-1', 1, { traits: [{ node: 'ancestry.trait' }], level: { max: 1 } }),
     feat('ancestry-feat-5', 5, { traits: [{ node: 'ancestry.trait' }], level: { max: 5 } }),
   ],
+  // How a skill no record declared is built, once, when a pick or an effect with new: 'skill' first names it
+  // (doc 14 §2). {new} is the skill's name. A new skill is a Lore, so it uses Int. args are filled in the same way
+  // and passed to the module, so one proficiency module serves every skill.
+  expansions: {
+    skill: {
+      nodes: { 'rank.skills.{new}': { base: 0 }, 'skills.{new}': { base: 0 } },
+      effects: [
+        { target: 'skills.{new}', from: 'attributes.int', bonus_type: 'ability' },
+        { target: 'skills.{new}', compute: PROFICIENCY, args: { rank: 'rank.skills.{new}' } },
+      ],
+    },
+  },
 };
 
 const HUMAN = {
@@ -114,21 +130,12 @@ const SKILLED_HUMAN = {
   }],
 };
 
-// A Lore skill is a node its record declares, rank and modifier, like the core skills the root declares.
-const LORES = ['legal_lore', 'warfare_lore'];
 const GUARD = {
   id: 'pf2e:background:guard', name: 'Guard', type: 'background', source: REFS.guard,
-  nodes: { ...rank(LORES.map((l) => `skills.${l}`)), ...Object.fromEntries(LORES.map((l) => [`skills.${l}`, { base: 0 }])) },
-  effects: [
-    { target: 'rank.skills.intimidation', op: 'rank', value: 1 },
-    ...LORES.flatMap((l) => [
-      { target: `skills.${l}`, from: 'attributes.int', bonus_type: 'ability' },
-      { target: `skills.${l}`, compute: prof(`rank.skills.${l}`) },
-    ]),
-  ],
+  effects: [{ target: 'rank.skills.intimidation', op: 'rank', value: 1 }],
   choices: [
     boosts('boost-str-cha', 1, 1, ['str', 'cha']), boosts('boost-free', 1, 1),
-    { id: 'lore', level: 1, options: LORES, effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
+    { id: 'lore', level: 1, options: ['legal_lore', 'warfare_lore'], new: 'skill', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
   ],
   grants: [{ id: 'quick-coercion', level: 1, ref: REFS.quick_coercion }],
 };
@@ -162,7 +169,8 @@ const FIGHTER = {
   ],
 };
 
-const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:fighter:${id}`, name, type: 'class_feature', ...rest });
+// A class feature has no pfsrd2 record of its own: it names its class's record and the feature there, which holds its text.
+const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:fighter:${id}`, name, type: 'class_feature', class: REFS.fighter, feature: name, ...rest });
 const FEATURES = [
   feature('reactive-strike', 'Reactive Strike'),
   feature('bravery', 'Bravery', { effects: [{ target: 'rank.saves.will', op: 'rank', value: 2 }] }),

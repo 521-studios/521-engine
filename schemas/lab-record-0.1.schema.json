@@ -3,46 +3,104 @@
   "title": "521 Lab record, format 0.1",
   "description": "One Lab's record as a file: its steps (the choices and edits that build it) and json (the result). Format 0.x may break until Character Lab 1.0 (521-architect labs.md §7). 0.1 defines one type, a pf2e character. Readers ignore top-level fields they don't know.",
   "type": "object",
-  "required": ["format", "format_version", "type", "system", "name", "base", "steps", "json", "open"],
+  "required": [
+    "format",
+    "format_version",
+    "type",
+    "system",
+    "name",
+    "base",
+    "steps",
+    "json",
+    "open"
+  ],
   "properties": {
-    "format": { "const": "521-lab-record" },
-    "format_version": { "const": "0.1" },
-    "type": { "enum": ["character"] },
-    "system": { "enum": ["pf2e"] },
-    "name": { "type": "string", "minLength": 1 },
+    "format": {
+      "const": "521-lab-record"
+    },
+    "format_version": {
+      "const": "0.1"
+    },
+    "type": {
+      "enum": [
+        "character"
+      ]
+    },
+    "system": {
+      "enum": [
+        "pf2e"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
     "base": {
       "description": "null for a whole character. A record that offers choices, when the file holds only that record's answers.",
-      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/ref" }]
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/ref"
+        }
+      ]
     },
     "steps": {
       "description": "Applied steps only, in stored order. Order doesn't change the result (labs.md §5).",
       "type": "array",
-      "items": { "$ref": "#/$defs/step" }
+      "items": {
+        "$ref": "#/$defs/step"
+      }
     },
-    "json": { "type": "object" },
+    "json": {
+      "type": "object"
+    },
     "open": {
       "description": "Choices still unanswered. Empty in a finished build.",
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["slot"],
-        "properties": { "slot": { "$ref": "#/$defs/slot" }, "name": { "type": "string" } },
+        "required": [
+          "slot"
+        ],
+        "properties": {
+          "slot": {
+            "$ref": "#/$defs/slot"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
         "additionalProperties": false
       }
     }
   },
   "allOf": [
     {
-      "if": { "properties": { "type": { "const": "character" }, "system": { "const": "pf2e" } } },
-      "then": { "properties": { "json": { "$ref": "#/$defs/pf2e_character" } } }
+      "if": {
+        "properties": {
+          "type": {
+            "const": "character"
+          },
+          "system": {
+            "const": "pf2e"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "json": {
+            "$ref": "#/$defs/pf2e_character"
+          }
+        }
+      }
     }
   ],
   "$defs": {
-    "ulid": { "type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$" },
-    "id_segment": {
-      "description": "A choice or grant id. Never contains / @ . * { } (521-engine doc 14 §1).",
+    "ulid": {
       "type": "string",
-      "pattern": "^[^/@.*{}\\s]+$"
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
     },
     "slot": {
       "description": "<application>/<choice id>. An application is root, a step's id, or <application>/<grant id> for a granted record.",
@@ -52,77 +110,161 @@
     "ref": {
       "description": "A published pfsrd2 entry (content-ref.md). book and page let a reader without our database find it; game_id is a hash of the citation anyone can compute.",
       "type": "object",
-      "required": ["name", "entry_id", "game_id", "version", "book", "page"],
+      "required": [
+        "name",
+        "entry_id",
+        "game_id",
+        "version",
+        "book",
+        "page"
+      ],
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "entry_id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
-        "game_id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
-        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
-        "book": { "type": "string", "minLength": 1 },
-        "page": { "type": "integer", "minimum": 1 }
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entry_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "game_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
+        },
+        "book": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        }
       },
       "additionalProperties": false
     },
     "step": {
       "description": "A step kind this format doesn't define is kept, and waits (labs.md §7).",
       "type": "object",
-      "required": ["kind", "id", "v", "params"],
+      "required": [
+        "kind",
+        "id",
+        "v",
+        "params"
+      ],
       "properties": {
-        "kind": { "type": "string", "minLength": 1 },
-        "id": { "$ref": "#/$defs/ulid" },
-        "on": { "type": "boolean", "description": "Missing means on." },
-        "v": { "type": "integer", "minimum": 1 },
-        "params": { "type": "object" },
-        "engine_version": { "type": "string" }
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "on": {
+          "type": "boolean",
+          "description": "Missing means on."
+        },
+        "v": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "params": {
+          "type": "object"
+        },
+        "engine_version": {
+          "type": "string"
+        },
+        "group": {
+          "description": "Shared by steps that are one change (Monster Lab's Step.Group). Replay ignores it.",
+          "$ref": "#/$defs/ulid"
+        }
       },
       "additionalProperties": false,
       "allOf": [
         {
-          "if": { "properties": { "kind": { "const": "choice" } } },
-          "then": { "properties": { "params": { "$ref": "#/$defs/choice_params" } } }
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "choice"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/choice_params"
+              }
+            }
+          }
         },
         {
-          "if": { "properties": { "kind": { "const": "equip" } } },
-          "then": { "properties": { "params": { "$ref": "#/$defs/equip_params" } } }
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "equip"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/equip_params"
+              }
+            }
+          }
         }
       ]
     },
     "choice_params": {
       "type": "object",
-      "required": ["slot", "pick"],
+      "required": [
+        "slot",
+        "pick"
+      ],
       "properties": {
-        "slot": { "$ref": "#/$defs/slot" },
+        "slot": {
+          "$ref": "#/$defs/slot"
+        },
         "pick": {
           "oneOf": [
-            { "$ref": "#/$defs/ref" },
+            {
+              "$ref": "#/$defs/ref"
+            },
             {
               "description": "A value, such as a skill. name is shown for a value the player made up, such as a Lore.",
               "type": "object",
-              "required": ["value"],
-              "properties": { "value": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }, "name": { "type": "string" } },
+              "required": [
+                "value"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
               "additionalProperties": false
             },
             {
               "description": "A number choice: only the level, today.",
               "type": "object",
-              "required": ["number"],
-              "properties": { "number": { "type": "integer" } },
-              "additionalProperties": false
-            },
-            {
-              "description": "A copy of a user-written record, taken when it was picked (labs.md §8).",
-              "type": "object",
-              "required": ["json", "lab"],
+              "required": [
+                "number"
+              ],
               "properties": {
-                "json": { "type": "object" },
-                "lab": {
-                  "type": "object",
-                  "required": ["type", "id"],
-                  "properties": { "type": { "type": "string" }, "id": { "type": "string" } },
-                  "additionalProperties": false
+                "number": {
+                  "type": "integer"
                 }
               },
               "additionalProperties": false
+            },
+            {
+              "$ref": "#/$defs/user_copy"
             }
           ]
         }
@@ -130,117 +272,445 @@
       "additionalProperties": false
     },
     "equip_params": {
-      "description": "A catalog weapon, armor or shield the character carries.",
+      "description": "A weapon, armor or shield the character carries: a catalog item, or a user-written one as a copy (a Treasure Lab sword). Runed or otherwise changed items aren't in 0.1 yet.",
       "type": "object",
-      "required": ["item"],
-      "properties": { "item": { "$ref": "#/$defs/ref" } },
+      "required": [
+        "item"
+      ],
+      "properties": {
+        "item": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "$ref": "#/$defs/user_copy"
+            }
+          ]
+        }
+      },
       "additionalProperties": false
     },
-    "attribute": { "enum": ["str", "dex", "con", "int", "wis", "cha"] },
-    "rank": { "description": "0 untrained, 1 trained, 2 expert, 3 master, 4 legendary.", "type": "integer", "minimum": 0, "maximum": 4 },
-    "ranks": { "type": "object", "additionalProperties": { "$ref": "#/$defs/rank" } },
-    "level": { "type": "integer", "minimum": 1, "maximum": 20 },
+    "attribute": {
+      "enum": [
+        "str",
+        "dex",
+        "con",
+        "int",
+        "wis",
+        "cha"
+      ]
+    },
+    "rank": {
+      "description": "0 untrained, 1 trained, 2 expert, 3 master, 4 legendary.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "ranks": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/rank"
+      }
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+    },
     "value": {
       "type": "object",
-      "required": ["value"],
-      "properties": { "value": { "type": "integer" } }
+      "required": [
+        "value"
+      ],
+      "properties": {
+        "value": {
+          "type": "integer"
+        }
+      }
     },
     "pf2e_character": {
       "description": "A pf2e character's result: stat_block in the pfsrd2 creature shape, and character for what only a character has.",
       "type": "object",
-      "required": ["name", "type", "stat_block", "character"],
+      "required": [
+        "name",
+        "type",
+        "stat_block",
+        "character",
+        "license"
+      ],
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "type": { "const": "character" },
-        "stat_block": { "$ref": "#/$defs/pf2e_stat_block" },
-        "character": { "$ref": "#/$defs/pf2e_character_section" }
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "character"
+        },
+        "stat_block": {
+          "$ref": "#/$defs/pf2e_stat_block"
+        },
+        "character": {
+          "$ref": "#/$defs/pf2e_character_section"
+        },
+        "license": {
+          "$ref": "#/$defs/license"
+        }
       },
       "additionalProperties": false
     },
     "pf2e_stat_block": {
       "description": "The pfsrd2 creature stat block (pfsrd2-data creature.schema.1.4.json), so a stat block display, Encounter Builder and Let's Roll can read a character (labs.md §7). The fields named here are required; every other creature field may appear, in its creature shape. skills lists trained skills or better, as a creature's does.",
       "type": "object",
-      "required": ["name", "creature_type", "senses", "statistics", "defense", "offense", "gear"],
+      "required": [
+        "name",
+        "creature_type",
+        "senses",
+        "statistics",
+        "defense",
+        "offense",
+        "gear",
+        "sources"
+      ],
       "properties": {
-        "name": { "type": "string" },
+        "name": {
+          "type": "string"
+        },
         "creature_type": {
           "type": "object",
-          "required": ["level", "size", "rarity", "traits"],
-          "properties": { "level": { "$ref": "#/$defs/level" }, "size": { "type": "string" }, "rarity": { "type": "string" }, "traits": { "type": "array" } }
+          "required": [
+            "level",
+            "size",
+            "rarity",
+            "traits",
+            "creature_types"
+          ],
+          "properties": {
+            "level": {
+              "$ref": "#/$defs/level"
+            },
+            "size": {
+              "type": "string"
+            },
+            "rarity": {
+              "type": "string"
+            },
+            "traits": {
+              "type": "array"
+            },
+            "creature_types": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         },
         "senses": {
           "type": "object",
-          "required": ["perception"],
-          "properties": { "perception": { "$ref": "#/$defs/value" } }
+          "required": [
+            "perception"
+          ],
+          "properties": {
+            "perception": {
+              "$ref": "#/$defs/value"
+            }
+          }
         },
         "statistics": {
           "type": "object",
-          "required": ["str", "dex", "con", "int", "wis", "cha", "skills"],
+          "required": [
+            "str",
+            "dex",
+            "con",
+            "int",
+            "wis",
+            "cha",
+            "skills"
+          ],
           "properties": {
-            "str": { "type": "integer" }, "dex": { "type": "integer" }, "con": { "type": "integer" },
-            "int": { "type": "integer" }, "wis": { "type": "integer" }, "cha": { "type": "integer" },
+            "str": {
+              "type": "integer"
+            },
+            "dex": {
+              "type": "integer"
+            },
+            "con": {
+              "type": "integer"
+            },
+            "int": {
+              "type": "integer"
+            },
+            "wis": {
+              "type": "integer"
+            },
+            "cha": {
+              "type": "integer"
+            },
             "skills": {
               "type": "array",
-              "items": { "type": "object", "required": ["name", "value"], "properties": { "name": { "type": "string" }, "value": { "type": "integer" } } }
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "integer"
+                  }
+                }
+              }
             }
           }
         },
         "defense": {
           "type": "object",
-          "required": ["ac", "saves", "hitpoints"],
+          "required": [
+            "ac",
+            "saves",
+            "hitpoints"
+          ],
           "properties": {
-            "ac": { "$ref": "#/$defs/value" },
+            "ac": {
+              "$ref": "#/$defs/value"
+            },
             "saves": {
               "type": "object",
-              "required": ["fort", "ref", "will"],
-              "properties": { "fort": { "$ref": "#/$defs/value" }, "ref": { "$ref": "#/$defs/value" }, "will": { "$ref": "#/$defs/value" } }
+              "required": [
+                "fort",
+                "ref",
+                "will"
+              ],
+              "properties": {
+                "fort": {
+                  "$ref": "#/$defs/value"
+                },
+                "ref": {
+                  "$ref": "#/$defs/value"
+                },
+                "will": {
+                  "$ref": "#/$defs/value"
+                }
+              }
             },
             "hitpoints": {
               "type": "array",
               "minItems": 1,
-              "items": { "type": "object", "required": ["hp"], "properties": { "hp": { "type": "integer", "minimum": 1 } } }
+              "items": {
+                "type": "object",
+                "required": [
+                  "hp"
+                ],
+                "properties": {
+                  "hp": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
             }
           }
         },
         "offense": {
           "type": "object",
-          "required": ["speed", "offensive_actions"],
+          "required": [
+            "speed",
+            "offensive_actions"
+          ],
           "properties": {
-            "speed": { "type": "object", "required": ["movement"], "properties": { "movement": { "type": "array", "minItems": 1 } } },
-            "offensive_actions": { "type": "array" }
+            "speed": {
+              "type": "object",
+              "required": [
+                "movement"
+              ],
+              "properties": {
+                "movement": {
+                  "type": "array",
+                  "minItems": 1
+                }
+              }
+            },
+            "offensive_actions": {
+              "type": "array"
+            }
           }
         },
-        "gear": { "type": "array" }
+        "gear": {
+          "type": "array"
+        },
+        "sources": {
+          "type": "array",
+          "description": "The books the character's content comes from, as a creature's sources."
+        }
       }
     },
     "pf2e_character_section": {
-      "description": "What a character has and a creature doesn't. Every slot is the slot of the step or grant that brought the entry, so a reader can find the choice behind it.",
+      "description": "What a character has and a creature doesn't. Every slot is the slot of the step or grant that brought the entry, so a reader can find the choice behind it. An unfinished character (open not empty) has null for what isn't chosen yet.",
       "type": "object",
-      "required": ["ancestry", "heritage", "background", "class", "key_attribute", "class_dc", "proficiencies", "attribute_boosts", "feats", "class_features"],
+      "required": [
+        "ancestry",
+        "heritage",
+        "background",
+        "class",
+        "key_attribute",
+        "class_dc",
+        "proficiencies",
+        "attribute_boosts",
+        "feats",
+        "class_features"
+      ],
       "properties": {
-        "ancestry": { "$ref": "#/$defs/ref" },
-        "heritage": { "$ref": "#/$defs/ref" },
-        "background": { "$ref": "#/$defs/ref" },
-        "class": { "$ref": "#/$defs/ref" },
-        "key_attribute": { "$ref": "#/$defs/attribute" },
-        "class_dc": { "type": "integer" },
+        "ancestry": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/record_ref"
+            }
+          ]
+        },
+        "heritage": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/record_ref"
+            }
+          ]
+        },
+        "background": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/record_ref"
+            }
+          ]
+        },
+        "class": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/record_ref"
+            }
+          ]
+        },
+        "key_attribute": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/attribute"
+            }
+          ]
+        },
+        "class_dc": {
+          "type": "integer"
+        },
         "proficiencies": {
-          "description": "Ranks. skills and weapon_groups list only trained or better; skill keys are snake_case, Lores included (legal_lore).",
+          "description": "Ranks. skills and weapon_groups list only trained or better; skill keys are snake_case, Lores included (legal_lore). 0.1 has no spellcasting proficiencies, so a caster doesn't fit it yet.",
           "type": "object",
-          "required": ["perception", "saves", "class_dc", "armor", "weapons", "weapon_groups", "skills"],
+          "required": [
+            "perception",
+            "saves",
+            "class_dc",
+            "armor",
+            "weapons",
+            "weapon_groups",
+            "skills"
+          ],
           "properties": {
-            "perception": { "$ref": "#/$defs/rank" },
+            "perception": {
+              "$ref": "#/$defs/rank"
+            },
             "saves": {
               "type": "object",
-              "required": ["fortitude", "reflex", "will"],
-              "properties": { "fortitude": { "$ref": "#/$defs/rank" }, "reflex": { "$ref": "#/$defs/rank" }, "will": { "$ref": "#/$defs/rank" } },
+              "required": [
+                "fortitude",
+                "reflex",
+                "will"
+              ],
+              "properties": {
+                "fortitude": {
+                  "$ref": "#/$defs/rank"
+                },
+                "reflex": {
+                  "$ref": "#/$defs/rank"
+                },
+                "will": {
+                  "$ref": "#/$defs/rank"
+                }
+              },
               "additionalProperties": false
             },
-            "class_dc": { "$ref": "#/$defs/rank" },
-            "armor": { "$ref": "#/$defs/ranks" },
-            "weapons": { "$ref": "#/$defs/ranks" },
-            "weapon_groups": { "$ref": "#/$defs/ranks" },
-            "skills": { "$ref": "#/$defs/ranks" }
+            "class_dc": {
+              "$ref": "#/$defs/rank"
+            },
+            "armor": {
+              "type": "object",
+              "required": [
+                "unarmored",
+                "light",
+                "medium",
+                "heavy"
+              ],
+              "properties": {
+                "unarmored": {
+                  "$ref": "#/$defs/rank"
+                },
+                "light": {
+                  "$ref": "#/$defs/rank"
+                },
+                "medium": {
+                  "$ref": "#/$defs/rank"
+                },
+                "heavy": {
+                  "$ref": "#/$defs/rank"
+                }
+              },
+              "additionalProperties": false
+            },
+            "weapons": {
+              "type": "object",
+              "required": [
+                "unarmed",
+                "simple",
+                "martial",
+                "advanced"
+              ],
+              "properties": {
+                "unarmed": {
+                  "$ref": "#/$defs/rank"
+                },
+                "simple": {
+                  "$ref": "#/$defs/rank"
+                },
+                "martial": {
+                  "$ref": "#/$defs/rank"
+                },
+                "advanced": {
+                  "$ref": "#/$defs/rank"
+                }
+              },
+              "additionalProperties": false
+            },
+            "weapon_groups": {
+              "description": "A rank for one weapon group's simple, martial and unarmed attacks; its advanced weapons use the weapons.advanced rank. sword: 3 is master with simple and martial swords and expert (from weapons) with advanced ones, as fighter weapon mastery gives (Player Core p. 143).",
+              "$ref": "#/$defs/ranks"
+            },
+            "skills": {
+              "$ref": "#/$defs/ranks"
+            }
           },
           "additionalProperties": false
         },
@@ -248,8 +718,22 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["level", "slot", "attribute"],
-            "properties": { "level": { "$ref": "#/$defs/level" }, "slot": { "$ref": "#/$defs/slot" }, "attribute": { "$ref": "#/$defs/attribute" } },
+            "required": [
+              "level",
+              "slot",
+              "attribute"
+            ],
+            "properties": {
+              "level": {
+                "$ref": "#/$defs/level"
+              },
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "attribute": {
+                "$ref": "#/$defs/attribute"
+              }
+            },
             "additionalProperties": false
           }
         },
@@ -257,12 +741,32 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["level", "kind", "slot", "feat"],
+            "required": [
+              "level",
+              "kind",
+              "slot",
+              "feat"
+            ],
             "properties": {
-              "level": { "$ref": "#/$defs/level" },
-              "kind": { "enum": ["ancestry", "class", "skill", "general", "archetype", "bonus"] },
-              "slot": { "$ref": "#/$defs/slot" },
-              "feat": { "$ref": "#/$defs/ref" }
+              "level": {
+                "$ref": "#/$defs/level"
+              },
+              "kind": {
+                "enum": [
+                  "ancestry",
+                  "class",
+                  "skill",
+                  "general",
+                  "archetype",
+                  "bonus"
+                ]
+              },
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "feat": {
+                "$ref": "#/$defs/record_ref"
+              }
             },
             "additionalProperties": false
           }
@@ -271,10 +775,121 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["level", "slot", "name"],
-            "properties": { "level": { "$ref": "#/$defs/level" }, "slot": { "$ref": "#/$defs/slot" }, "name": { "type": "string" } },
+            "required": [
+              "level",
+              "slot",
+              "name"
+            ],
+            "properties": {
+              "level": {
+                "$ref": "#/$defs/level"
+              },
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
             "additionalProperties": false
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "user_ref": {
+      "description": "A user-written record, named here. The step that picked it holds the full copy (labs.md §8).",
+      "type": "object",
+      "required": [
+        "name",
+        "lab"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lab": {
+          "$ref": "#/$defs/lab"
+        }
+      },
+      "additionalProperties": false
+    },
+    "lab": {
+      "type": "object",
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "user_copy": {
+      "description": "A copy of a user-written record, taken when it was picked (labs.md §8).",
+      "type": "object",
+      "required": [
+        "json",
+        "lab"
+      ],
+      "properties": {
+        "json": {
+          "type": "object"
+        },
+        "lab": {
+          "$ref": "#/$defs/lab"
+        }
+      },
+      "additionalProperties": false
+    },
+    "record_ref": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ref"
+        },
+        {
+          "$ref": "#/$defs/user_ref"
+        }
+      ]
+    },
+    "license": {
+      "description": "The licence, in the shape of a pfsrd2 record's license (creature.schema.1.4). A mixed record carries its starting edition's licence with the other one whole as a section (monster-lab.md).",
+      "type": "object",
+      "required": [
+        "license",
+        "name"
+      ],
+      "properties": {
+        "license": {
+          "enum": [
+            "OPEN GAME LICENSE Version 1.0a",
+            "Open RPG Creative license"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "sections": {
+          "type": "array"
+        },
+        "subtype": {
+          "enum": [
+            "license"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "section"
+          ]
         }
       },
       "additionalProperties": false

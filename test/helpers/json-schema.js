@@ -1,5 +1,5 @@
 // The part of JSON Schema 2020-12 that schemas/ uses, so CI checks the examples without a dependency. A keyword it
-// doesn't know throws rather than passing silently. Returns a list of errors, empty when the value is valid.
+// doesn't know throws (checkKeywords) rather than passing silently. Returns a list of errors, empty when the value is valid.
 // ponytail: local $ref only; take a real validator (ajv) if a schema ever needs remote refs or dynamic anchors.
 const KNOWN = new Set(['$schema', '$id', '$defs', 'title', 'description', 'type', 'const', 'enum', 'required', 'properties',
   'additionalProperties', 'items', 'minItems', 'minLength', 'pattern', 'minimum', 'maximum', '$ref', 'oneOf', 'allOf', 'if', 'then']);
@@ -7,8 +7,18 @@ const KNOWN = new Set(['$schema', '$id', '$defs', 'title', 'description', 'type'
 const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
 const isType = (v, t) => typeOf(v) === t || (t === 'number' && typeOf(v) === 'integer');
 
+// Every keyword in the schema, visited or not, must be one validate() knows.
+export function checkKeywords(schema, at = '#') {
+  for (const [k, v] of Object.entries(schema)) {
+    if (!KNOWN.has(k)) throw new Error(`json-schema helper: unsupported keyword ${k} at ${at}`);
+    const sub = (x, p) => x && typeof x === 'object' && checkKeywords(x, `${at}/${p}`);
+    if (k === 'properties' || k === '$defs') for (const [n, x] of Object.entries(v)) sub(x, `${k}/${n}`);
+    else if (['oneOf', 'allOf'].includes(k)) v.forEach((x, i) => sub(x, `${k}/${i}`));
+    else if (['items', 'additionalProperties', 'if', 'then'].includes(k)) sub(v, k);
+  }
+}
+
 export function validate(schema, value, root = schema, at = '') {
-  for (const k of Object.keys(schema)) if (!KNOWN.has(k)) throw new Error(`json-schema helper: unsupported keyword ${k} at ${at || '/'}`);
   const errs = [];
   const err = (msg) => errs.push(`${at || '/'}: ${msg}`);
   if (schema.$ref) {
