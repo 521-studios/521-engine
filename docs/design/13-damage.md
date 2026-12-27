@@ -91,7 +91,7 @@ Rendering an unmodified, parsed formula gives back the published string. The imp
 
 These happen at roll or hit time, so they belong to the consumer, not the stat block:
 
-- doubling on a critical hit;
+- doubling on a critical hit (whether a roll is one is `pf2e/degrees.js`'s `degreeOf`, doc 14 §11);
 - the minimum of 1 damage;
 - weakness and resistance, which depend on the target.
 
