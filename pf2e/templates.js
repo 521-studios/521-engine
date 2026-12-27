@@ -994,7 +994,11 @@ function sectionAbilities(sections, source, target) {
 function applyAddItems(statBlock, effect, pool, sections) {
   const eff = { ...effect, target: typeof effect.target === 'string' ? effect.target : '' };
   for (const [target, items] of collectPoolItems(eff, pool, sections)) {
-    let resolved = resolvePath(statBlock, target);
+    // On a [*] or filter target every matching block gets the list it lacks, not only when none has one (oi7i, as 761r
+    // for add_item: Orochi's body had no list, its head had one, so the body got nothing). A filter as the last segment
+    // names elements, not a list to make. collectPoolItems never gives an empty list of items, so no list made here stays empty.
+    const many = segmentsOf(target).slice(0, -1).some((seg) => seg === '[*]' || isFilter(seg));
+    let resolved = many ? resolveOrCreate(statBlock, target) : resolvePath(statBlock, target);
     if (resolved.length === 0) resolved = resolveOrCreate(statBlock, target);
     if (resolved.length === 0) throw new Error(`add_items target "${target}" does not resolve and cannot be created`);
     resolved.forEach((rv, i) => {
