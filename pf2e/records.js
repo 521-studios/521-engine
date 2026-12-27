@@ -5,6 +5,7 @@ import { OVERLAYS } from './records/index.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from './rules.js';
 import { CLASS_HP } from './modules.js';
 import { strikeRules } from './strikes.js';
+import { armorRules } from './armor.js';
 
 // The overlay for a ref: by its entry_id (a published record's), else its id (a rule's, such as pf2e:rules:character).
 // null if there is none: such a record loads with no rules (§6). Indexed on first use, since goja's bundle defines
@@ -50,6 +51,7 @@ const boost = (target, n) => ({ target: `boosts.${target}`, value: n });
 // (or Hit Points by size, through the size choice), Speeds, its boosts and flaws with Player Core's alternate boosts
 // and voluntary flaws (p. 24), its additional languages, its size choice, and its name as ancestry.trait.
 export function printedRules(published) {
+  if (published?.stat_block?.subtype === 'armor') return armorRules(published);
   if (published?.class !== null && typeof published?.class === 'object' && !Array.isArray(published.class)) return classRules(published);
   const a = published?.ancestry;
   if (a === null || typeof a !== 'object') return { nodes: {}, effects: [], choices: [], not_encoded: [] };

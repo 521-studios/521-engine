@@ -457,10 +457,11 @@ test('unarmored AC: Dex and unarmored defense while no armor is worn; armor repl
   assert.equal(worn.graph.resolve('ac'), F1.json.stat_block.defense.ac.value, 'in scale mail: the example\'s AC, unchanged');
 });
 
-test('build() lists each application\'s not_encoded rules: the Fighter\'s Reactive Strike, and Bravery from 3rd level', () => {
+test('build() lists each application\'s not_encoded rules: the Fighter\'s Reactive Strike, Bravery from 3rd level, and the armor\'s check penalty', () => {
   const at = (n) => build(ROOT, F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), recordFor, { registry: REGISTRY, lists: LISTS }).not_encoded;
-  assert.deepEqual(at(1).map((x) => x.record), ['pf2e:class-feature:fighter:reactive-strike']);
-  assert.deepEqual(at(3).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:bravery', 'pf2e:class-feature:fighter:reactive-strike']);
+  const SCALE = REFS.scale_mail.entry_id; // its check penalty, text for now (fc82.16)
+  assert.deepEqual(at(1).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:reactive-strike', SCALE].sort());
+  assert.deepEqual(at(3).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:bravery', 'pf2e:class-feature:fighter:reactive-strike', SCALE].sort());
   assert.match(at(3).find((x) => x.record.endsWith('bravery')).rules[0], /fear effect/);
 });
 
@@ -474,4 +475,46 @@ test('weapon specialization: by each Strike\'s own rank from 7th level, greater 
   // Str +4. The Fist is expert (unarmed) until Weapon Legend makes it master at 13th; the Longsword is master from 5th
   // (Fighter Weapon Mastery, swords).
   assert.deepEqual([flat(5), flat(7), flat(15)], [[4, 4], [4 + 2, 4 + 3], [4 + 6, 4 + 6]]);
+});
+
+// Armor from print (fc82.15), on the level 1 fighter: Str +4, Dex +1, trained in every armor, Speed 25.
+const armorAs = (file, steps = F1.steps, change = (r) => r) => {
+  const json = JSON.parse(readFileSync(new URL(`./fixtures/character/published/armor/player_core/${file}.json`, import.meta.url), 'utf8'));
+  const swapped = change(mergeOverlay(json, null));
+  return build(ROOT, steps, (ref) => (ref.game_id === REFS.scale_mail.game_id ? swapped : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
+};
+
+test('armor from print: Full Plate gives its AC, Dex cap 0 and heavy proficiency; meeting Str +4 takes 5 feet off its -10', () => {
+  const r = armorAs('full_plate');
+  assert.deepEqual(r.marks, []);
+  // 10 + item 6 + Dex min(1, 0) + trained 2 + level 1.
+  assert.equal(r.graph.resolve('ac'), 10 + 6 + 0 + 3);
+  assert.equal(r.graph.resolve('speed'), 25 - 5);
+  // Str below the value: the whole -10.
+  const weak = armorAs('full_plate', F1.steps, (rec) => ({ ...rec, effects: rec.effects.map((e) => (e.compute && e.args?.strength === 4 ? { ...e, args: { ...e.args, strength: 5 } } : e)) }));
+  assert.equal(weak.graph.resolve('speed'), 25 - 10);
+  // Its proficiency is heavy armor's: expert in heavy armor adds 2, expert in light armor nothing.
+  const expert = (cat) => armorAs('full_plate', F1.steps, (rec) => ({ ...rec, effects: [...rec.effects, { target: `rank.armor.${cat}`, op: 'rank', value: 2 }] })).graph.resolve('ac');
+  assert.deepEqual([expert('heavy'), expert('light')], [10 + 6 + 0 + 5, 10 + 6 + 0 + 3]);
+});
+
+test('armor\'s Speed penalty reaches every Speed, never below 5 feet, and a Speed of 0 stays 0', () => {
+  const graph = armorAs('full_plate', F1.steps, (rec) => ({ ...rec, effects: [...rec.effects.map((e) => (e.args?.strength ? { ...e, args: { ...e.args, strength: 9 } } : e)),
+    { target: 'speed.climb', value: 10, bonus_type: 'speed' }, { target: 'speed.swim', value: 20, bonus_type: 'speed' }] })).graph;
+  assert.deepEqual(['speed', 'speed.climb', 'speed.swim', 'speed.fly'].map((n) => graph.resolve(n)), [15, 5, 10, 0]);
+});
+
+test('Explorer\'s Clothing is armor of category unarmored: unarmored defense, its own Dex cap, and no unarmored numbers twice', () => {
+  const r = armorAs('explorers_clothing');
+  assert.deepEqual(r.marks, []);
+  // 10 + Dex 1 (cap 5) + trained unarmored 3; no item bonus.
+  assert.equal(r.graph.resolve('ac'), 10 + 1 + 3);
+  assert.equal(r.graph.resolve('armor.worn'), 1);
+});
+
+test('two suits of armor are marked over_max on armor.worn (fc82.8), and the build still finishes', () => {
+  const armor = F1.steps.find((s) => s.params.item?.game_id === REFS.scale_mail.game_id);
+  const r = build(ROOT, [...F1.steps, { ...armor, id: '01JG4ZA00000000000000000ZZ' }], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(r.marks, [{ code: 'over_max', node: 'armor.worn', max: 1, value: 2 }]);
+  assert.equal(r.status, 'done');
 });
