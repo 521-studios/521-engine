@@ -59,6 +59,9 @@ test('compare: match, a diff, a known diff, and errors', () => {
   const otherPd = { ...structuredClone(pd), applied_selections: ['c0/e0'] };
   assert.deepEqual(compare({ creature: a, patch_doc: pd }, { creature: a, patch_doc: otherPd }), { status: 'differs', ops: [], patch_ops: [{ op: 'add', path: '/applied_selections/0', value: 'c0/e0' }], known: 0 }, 'the patch document is compared too');
   assert.equal(compare({ creature: a, patch_doc: pd }, { creature: a }).status, 'differs', 'an engine with no patch document');
+  // a2cw: a pair recorded before Go had missing_removals matches an engine's null, not a list.
+  assert.equal(compare({ creature: a, patch_doc: pd }, { creature: a, patch_doc: { ...structuredClone(pd), missing_removals: null } }).status, 'match');
+  assert.equal(compare({ creature: a, patch_doc: pd }, { creature: a, patch_doc: { ...structuredClone(pd), missing_removals: [{ name: 'X' }] } }).status, 'differs');
   assert.equal(compare({ error: 'x' }, { error: 'y' }).status, 'both-error');
   assert.equal(compare({ error: 'x' }, { creature: a }).status, 'go-error');
   assert.equal(compare({ creature: a }, { error: 'y' }).status, 'engine-error');
