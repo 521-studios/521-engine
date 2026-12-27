@@ -73,7 +73,7 @@ export class DAG {
     if (data?.fold === 'rank') {
       if (!(Number.isInteger(base) && base >= 0 && base <= LEGENDARY)) throw new Error(`rank node ${name} needs a base from 0 to ${LEGENDARY}`);
       if (data.min !== undefined) throw new Error(`rank node ${name} takes no data.min: a rank folds, it doesn't stack`);
-      const wrong = this.#modifiers.find((m) => m.target === name && !RANK_OPS.includes(m.op));
+      const wrong = this.#modifiers.find((m) => m.target === name && !m.dropped && !RANK_OPS.includes(m.op));
       if (wrong) throw new Error(`rank node ${name}: ${wrong.source} already has op ${wrong.op} on it; a rank takes only rank and increase`);
     }
     this.#nodes.set(name, { base, pointer, data: copy(data) });
@@ -229,6 +229,13 @@ export class DAG {
       this.#appends.pop();
       throw err;
     }
+  }
+
+  // One loaded effect: build() drops an effect that fails a resolve (doc 14 §5). It's marked dropped, not removed,
+  // so the target index stands: a build dropping many cycles one at a time doesn't rebuild it each time.
+  removeEffect(source, effect) {
+    for (const m of this.#modifiers) if (m.source === source && m.effect === effect) m.dropped = true;
+    this.#resolved = null;
   }
 
   removeModifiersBySource(source) {
@@ -492,7 +499,7 @@ export class DAG {
     const fits = ([, t]) => t.every((seg, k) => (seg === '*' ? n[k] !== '' : seg === n[k]));
     const hits = [...(wild.get(`${n.length}:${n[0]}`) ?? []), ...(n[0] === '' || n[0] === '*' ? [] : wild.get(`${n.length}:*`) ?? [])].filter(fits).map(([i]) => i);
     const at = exact.get(name) ?? [];
-    return (hits.length ? [...at, ...hits].sort((a, b) => a - b) : at).map((i) => this.#modifiers[i]);
+    return (hits.length ? [...at, ...hits].sort((a, b) => a - b) : at).map((i) => this.#modifiers[i]).filter((m) => !m.dropped);
   }
 
   // The node's value from these modifier lines: the last set, stacking, then data.min's floor. Marks each line kept or

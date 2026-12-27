@@ -155,7 +155,7 @@ export function run({ now, runs = 15, warm = 3 }) {
     }
     return stats(ms);
   };
-  const build = (shape) => {
+  const measure = (shape) => {
     const base = generate({ shape });
     const changed = generate({ shape, change: 60 });
     const size = { applications: base.objs.length, effects: 0, nodes: 0 };
@@ -169,5 +169,13 @@ export function run({ now, runs = 15, warm = 3 }) {
       explain: time(() => g.explain('skills.athletics')),
     };
   };
-  return { realistic: build('realistic'), stress: build('stress') };
+  // Many cycles (521-Architect, #92): one record with n effects that each read their own target, so build() drops
+  // every one. A user record could do this; the time sets the size cap user records need (doc 14 §7).
+  const cycles = (n) => {
+    const top = { id: 'root', nodes: { x: { base: 0 } }, choices: [{ id: 'pick', level: 1, from: { type: 'feat' } }] };
+    const loop = { id: 'loop', type: 'feat', effects: Array.from({ length: n }, () => ({ target: 'x', from: 'x' })) };
+    const steps = [{ kind: 'choice', id: '01BENCHLOOP', v: 1, params: { slot: 'root/pick', pick: { id: 'loop' } } }];
+    return time(() => build(top, steps, () => loop, { registry }));
+  };
+  return { realistic: measure('realistic'), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])) };
 }

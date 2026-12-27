@@ -38,7 +38,8 @@ An **application** is one use of a record in a build. Its id is a path:
 - A node name may include `{app}`, which is filled with the application id: `feats.{app}.uses` (`load()` fills it in node names, targets, `from` and `args`; not yet in damage names, pointers or `where`). Such a node belongs to its one application and never clashes. A record uses it for state each copy must keep apart.
 - A node without `{app}` is global. The first application to declare it, in load order (§5), creates it.
 - A later declaration of the same node shares it, whether from another copy of the same record or from a different record. If the later one gives a different `base` or `data`, its declaration is ignored and its application is marked `node_conflict` with both sources named. Its effects still apply.
-- A node an expansion (§2) would make that already exists is used as it is, and the expansion doesn't run again.
+- Whether an expansion (§2) runs depends on the root alone: under `new`, it runs, once, unless the root itself declares the node. A node another record also declares is then shared by the rule above (the expansion loads at level 0, so it declares first, and a record giving a different `base` or `data` is marked `node_conflict`). So the result doesn't depend on which record applied first.
+- The same goes for damage nodes: two copies of one weapon share its damage node, and the second copy's effects still apply to it.
 - **A second copy of a record that isn't `repeatable`** is applied, shares the first copy's global nodes, and is marked `repeated` (labs.md §5: marked, never refused).
 
 ## 2. Choices become effects
@@ -49,6 +50,7 @@ A **slot** is `<application id>/<choice id>`. It exists when its application is 
 
 **A picked value** runs the choice's `effects` with `{pick}` filled in:
 
+- **`{app}` in a choice** (its effects, `count`, `pool` and filter nodes) is the application that offers the choice, not the pick's step: `count: { node: 'feats.{app}.uses' }` reads that copy's node.
 - `{pick}` stands for one whole segment of a target or a `from` written in the record: `skills.{pick}.rank`, or `from: 'attributes.{pick}'` for a class DC that follows the key attribute the player picked. Never part of a segment, and never a value. A filled `from` naming a node that doesn't exist makes the answer wait, as a target does.
 - The value must match `^[a-z][a-z0-9_]*$`. A step whose value doesn't is not applied: it waits with the reason "not a valid name". Refusing it outright belongs to the write and import checks (§7), so one bad answer never fails a build.
 - **The filled target must exist,** or the choice says `new: '<expansion>'` (below).
@@ -205,11 +207,14 @@ So the host fetches that list in one batch, then calls `build`.
 - **An equip step** adds its item as an application at level 1, named by the step id. Its `worn`, `replaces` and slots, and the other Monster Lab step kinds, aren't built: such a step waits with the reason "<kind> steps are not supported yet" (step 5).
 - **A filter value `{ node: name }`** reads that node's `data.value`, a string: a Human declares `ancestry.trait` with `data: { value: 'human' }`. A node the build doesn't have marks the choice `bad_reference`, and that filter isn't checked.
 - **`refsOf`** walks the grants of every record `loadRecord` already returns; with an overlay bundle (§6) that is every published record.
-- **Waits, not failures.** A step with no slot string or no pick object waits as "malformed step". A number pick outside its choice's `min`..`max`, or on a choice that isn't a number choice, waits too, as a value that isn't a name does; so a level of 99 doesn't count. A pick past the application cap waits as "too many applications".
-- **Stored order never decides a mark or a label.** Equal level answers: the smallest step id counts. `repeated` marks every copy after the first in load order (level, then path). An expansion's `data.label` is the name of its pick with the smallest step id.
+- **Waits, not failures.** A step with no slot string or no pick object waits as "malformed step". A pick of the wrong shape waits ("this slot takes a record pick", a value pick or a number pick): a choice with `number` takes a number; one with `options`, `effects` or a `from.list` takes a value; any other takes a record. An equip step with `replaces` or `worn` waits as not supported yet, so a swap never leaves both items on. A number pick outside its choice's `min`..`max`, or on a choice that isn't a number choice, waits too, as a value that isn't a name does; so a level of 99 doesn't count. A pick past the application cap waits as "too many applications".
+- **Stored order never decides a mark or a label.** Equal level answers: the smallest step id counts. `repeated` marks every copy, by record id, after the first in load order (level, then path); two versions of one entry are one record here, and an equipped item is never marked: owning two daggers isn't a rules problem. An expansion's `data.label` is the name of its pick with the smallest step id.
 - **A filter value that can't be read** (`{ node }` missing) marks its choice `bad_reference` once, and only that part of the filter is skipped. A `level` bound may be `{ node }` too, read as a number.
 - **A record that fails to load** claims none of its global nodes, so the next record to declare one creates it.
-- **A ref's key includes its `version`**, so two versions of one entry are two records, in `refsOf` and in `repeated`.
+- **`refsOf` keys a ref by entry and `version`**, so it fetches each version a build names. `distinct` and `repeated` go by the entry, whatever its version.
+- **Inherited names are plain names:** an expansion or a list called `constructor` is looked up as the record's own key only.
+- **A missing pool node** is marked `bad_reference` with `slots`, every choice that names the pool.
+- **Many failures in one resolve.** build() builds the graph once. It scans the nodes in name order and collects every failure whose effects no earlier failure in that scan named; those effects are marked dropped in the graph (`DAG.removeEffect`), and the scan goes on from the first failed node. Dropping an effect never makes a new failure, so the nodes already passed stay good. Independent cycles drop together; a node whose many effects each read itself drops one per scan (§9).
 - **Not built yet:** `new` on a record's own effect (only on a choice), and an error from a compute module that isn't a cycle or a missing node, which still fails the build: a reviewed module that throws is a bug to fix, not an answer to drop.
 
 **The browser and goja agree** only when both run the same engine bundle and get the same records. A ref pins a schema version, and an entry can change under it, so `loadRecord` is the place to pin harder if that matters (content-ref.md, entry ids). A step's `engine_version` is what explain() shows when two runs disagree.
@@ -343,7 +348,17 @@ PR 3 stops if the realistic build is over 170 ms in goja on the Labs service bef
 | goja on ares, GOMAXPROCS=1 / 2 | 37.8 / 35.9 | 136.8 / 107.8 |
 | goja on the Labs service, scaled | about 135–190 | about 405–685 |
 
-The realistic build stays under the 250 ms budget, with PR 4's document still to come. No hotspot stands out: the time is spread over the DAG's load and resolve, as before.
+After 521-Architect's review the realistic build measured 32–46 ms in goja on ares (GOMAXPROCS 2 / 1, with ares under load from other sessions): about 120–230 ms scaled. That's inside 250 ms, but the top of the range leaves PR 4's document little room, so PR 4 times it first.
+
+**Many cycles** (one record whose n effects each read their own target, so every one is dropped; the bench's `many_cycles`, ms):
+
+| n | Node 26 | goja on ares, GOMAXPROCS=1 / 2 | Labs service, scaled |
+|---|---|---|---|
+| 100 | 1.7 | 17.6 / 14.2 | about 55–90 |
+| 400 | 7.1 | 188.8 / 145.6 | about 550–950 |
+| 1,000 | 25.2 | 1,173 / 907 | about 3,400–5,900 |
+
+Before the review a dropped cycle reloaded the whole graph: 1,000 took 1,486 ms in Node. Now the graph is built once and a dropped effect is marked in place. One scan drops every independent failure, but a node whose effects all read themselves gives one cycle per scan, and each scan reads that node's effects again, so the time grows with n². **User records need a cap** (§7): at most 100 effects a record keeps one bad record's worst case near 90 ms on the Labs service. Several bad records add up, which the import check (§7) should refuse before a build sees them. No hotspot stands out: the time is spread over the DAG's load and resolve, as before.
 
 **Hotspots fixed in #88:**
 

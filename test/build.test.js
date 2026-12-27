@@ -144,7 +144,7 @@ test("a level outside the choice's range waits, a number choice's own node takes
   assert.deepEqual([out.level, statusOf(out, 'L').status], [1, 'waiting']);
   const root = { ...ROOT, choices: [...ROOT.choices, { id: 'n', level: 1, number: { min: 0, max: 9 }, node: 'a.y' }] };
   const n = build(root, [choice('N', 'root/n', { number: 4 }), choice('X', 'root/boost', { number: 4 })], () => undefined);
-  assert.deepEqual([n.graph.resolve('a.y'), statusOf(n, 'X').reason], [4, 'not a number choice']);
+  assert.deepEqual([n.graph.resolve('a.y'), statusOf(n, 'X').reason], [4, 'this slot takes a value pick']);
   const records = { h: rec('h') };
   const steps = [choice('L2', 'root/level', { number: 3 }), choice('L1', 'root/level', { number: 3 }), choice('B', 'root/feat-b', { id: 'h' }), choice('A', 'root/feat-a', { id: 'h' }),
     choice('S2', 'root/lore', { value: 'legal', name: 'Two' }), choice('S1', 'root/lore', { value: 'legal', name: 'One' })];
@@ -164,4 +164,55 @@ test('a negative count marks every pick; refs of two versions are two records', 
   assert.deepEqual(r.marks.map((m) => m.step), ['A', 'B']);
   const v = (version) => ({ entry_id: 'e1', version });
   assert.deepEqual(refsOf(ROOT, [choice('A', 'root/pick', v('1.3')), choice('B', 'root/pick', v('1.4'))]), [v('1.3'), v('1.4')]);
+});
+
+// 521-Architect's review of #92.
+test("whether an expansion runs doesn't depend on which record applied first", () => {
+  const records = { k: rec('k', { nodes: { 'rank.t.legal': { base: 1, data: { fold: 'rank' } } } }) };
+  const steps = [choice('A', 'root/pick', { id: 'k' }), choice('B', 'root/lore', { value: 'legal' })];
+  const seen = [steps, [...steps].reverse()].map((order) => {
+    const r = run(records, order);
+    return [r.marks, r.graph.resolve('rank.t.legal'), statusOf(r, 'B').status];
+  });
+  assert.deepEqual(seen[0], seen[1]);
+  assert.deepEqual(seen[0], [[{ code: 'node_conflict', app: 'A', node: 'rank.t.legal', with: 'root/new:thing:legal' }], 1, 'applied']);
+});
+
+test('{app} in a choice is its application: in effects, count, pool and filter', () => {
+  const records = { f: rec('f', { nodes: { 'f.{app}.n': { base: 1 } }, choices: [{ id: 'c', level: 1, count: { node: 'f.{app}.n', plus: 1 }, options: ['x', 'y'], effects: [{ target: 'f.{app}.n', value: 5 }] }] }) };
+  const r = run(records, [choice('A', 'root/pick', { id: 'f' }), choice('B', 'A/c', { value: 'x' })]);
+  assert.deepEqual([r.marks, r.graph.resolve('f.A.n'), r.open], [[], 6, ['root/level', 'root/feat-a', 'root/feat-b', 'root/boost', 'root/lore', 'A/c']]);
+});
+
+test('a pick of the wrong shape waits; an equip with replaces or worn waits; inherited keys are plain names', () => {
+  const records = { f: rec('f') };
+  const r = run(records, [choice('A', 'root/pick', { value: 'x' }), choice('B', 'root/boost', { id: 'f' }), choice('C', 'root/level', { value: 'x' }),
+    { kind: 'equip', id: 'E', v: 1, params: { item: { id: 'f' }, replaces: 'base.strike.club.0' } }]);
+  assert.deepEqual(['A', 'B', 'C', 'E'].map((id) => statusOf(r, id).reason),
+    ['this slot takes a record pick', 'this slot takes a value pick', 'this slot takes a number pick', 'replaces and worn are not supported yet']);
+  const odd = { ...ROOT, choices: [{ id: 'a', level: 1, new: 'constructor', effects: [{ target: 'a.{pick}', value: 1 }] }, { id: 'b', level: 1, from: { list: 'constructor' }, effects: [{ target: 'a.{pick}', value: 1 }] }] };
+  const o = build(odd, [choice('A', 'root/a', { value: 'z' }), choice('B', 'root/b', { value: 'x' })], () => undefined);
+  assert.deepEqual([statusOf(o, 'A').reason, o.marks.map((m) => m.reason)], ['no node a.z', ['not on list constructor']]);
+});
+
+test('two of one weapon share its nodes and damage; an equipped item is never repeated', () => {
+  const dagger = rec('dagger', { type: 'weapon', nodes: { 'strikes.dagger.attack': { base: 0 } },
+    damage: { 'strikes.dagger.damage': { pointer: '/d', components: [{ count: 1, die: 4, flat: 0, type: 'piercing' }] } },
+    effects: [{ target: 'strikes.dagger.attack', value: 1, bonus_type: 'item' }] });
+  const equip = (id) => ({ kind: 'equip', id, v: 1, params: { item: { id: 'dagger' } } });
+  const r = run({ dagger }, [equip('E1'), equip('E2')]);
+  // Both copies' effects apply to the shared Strike (§1), so an untyped +1 counts twice; a typed one stacks by its rule.
+  assert.deepEqual([r.marks, r.graph.resolve('strikes.dagger.attack')], [[], 2]);
+});
+
+test('many cycles drop in few rounds; a missing pool names its choices; distinct ignores the version', () => {
+  const n = 400;
+  const records = { loop: rec('loop', { effects: Array.from({ length: n }, () => ({ target: 'a.x', from: 'a.x' })) }) };
+  const r = run(records, [choice('A', 'root/pick', { id: 'loop' })]);
+  assert.equal(r.marks.filter((m) => m.code === 'cycle').length, n);
+  assert.deepEqual(r.marks.map((m) => m.effect).slice(0, 3), [0, 1, 2]);
+  const root = { ...ROOT, choices: [{ id: 'p', level: 1, pool: 'nope', options: ['x'], effects: [{ target: 'a.{pick}', value: 1 }] }, { id: 'q', level: 1, pool: 'nope', distinct: true, from: { type: 'feat' } }] };
+  const v = (version) => ({ entry_id: 'e1', version });
+  const two = build(root, [choice('A', 'root/q', v('1.3')), choice('B', 'root/q', v('1.4'))], () => rec('f'));
+  assert.deepEqual(two.marks, [{ code: 'repeated', app: 'B', record: 'f', first: 'A' }, { code: 'not_distinct', step: 'B', slot: 'root/q' }, { code: 'bad_reference', slots: ['root/p', 'root/q'], node: 'nope' }]);
 });
