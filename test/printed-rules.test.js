@@ -343,12 +343,22 @@ test('a class with one key attribute gives it as effects; one printed with or_ot
   assert.deepEqual(odd.not_encoded, ['trained in the favored weapon of your deity', 'trained in Society and Warfare Lore']);
   assert.deepEqual(odd.choices.map((c) => [c.id, c.options]), [['class-skill', ['arcana', 'nature']]]);
   assert.ok(odd.effects.some((e) => e.target === 'rank.skills.religion' && e.value === 1));
+  // Malformed records don't throw either; Monk's wording of its additional skills reads.
+  assert.deepEqual(printedRules({ class: { advancement: { levels: [{ level: 1, features: ['x feat'] }] } } }).not_encoded, ['A class with no name']);
+  assert.deepEqual(printedRules({ name: 'X', class: { advancement: { levels: [null, 3] } } }).choices, []);
+  const monk = printedRules({ name: 'Monk', class: { proficiencies: { additional_skills: 4, skills: [{ name: 'a number of skills equal to 4 plus your Intelligence modifier', rank: 'trained' }] } } });
+  assert.deepEqual([monk.not_encoded, monk.choices.map((c) => c.id)], [['Key attribute: not printed'], ['skills']]);
 });
 
 test('shippedRecords lists our own records with the fields a host filters on, the rules root left out', () => {
   const all = shippedRecords();
   assert.ok(!all.some((r) => r.id === 'pf2e:rules:character'));
-  for (const r of all) assert.ok(r.name && r.type && r.book && Number.isInteger(r.page) && Array.isArray(r.traits) && r.ref.id === r.id, r.id);
-  assert.deepEqual(all.find((r) => r.id === 'pf2e:animal-attack:claw'), { ref: { id: 'pf2e:animal-attack:claw' }, id: 'pf2e:animal-attack:claw', name: 'Claw', type: 'weapon', traits: ['agile', 'finesse', 'unarmed'], book: 'Howl of the Wild', page: 23 });
+  const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
+  for (const r of all) {
+    assert.ok(r.name && r.type && r.book && Number.isInteger(r.page) && Array.isArray(r.traits) && r.ref.id === r.id, r.id);
+    // A Lab saves the row's ref as a pick, so it must be format 0.1's shipped ref.
+    assert.deepEqual(validate(schema.$defs.choice_params, { slot: 'root/x', pick: r.ref }, schema), [], r.id);
+  }
+  assert.deepEqual(all.find((r) => r.id === 'pf2e:animal-attack:claw'), { ref: { id: 'pf2e:animal-attack:claw', name: 'Claw', book: 'Howl of the Wild', page: 23 }, id: 'pf2e:animal-attack:claw', name: 'Claw', type: 'weapon', traits: ['agile', 'finesse', 'unarmed'], book: 'Howl of the Wild', page: 23 });
   assert.equal(all.filter((r) => r.type === 'class_feature').length, 15);
 });

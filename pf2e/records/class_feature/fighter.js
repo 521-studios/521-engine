@@ -9,7 +9,7 @@ const each = (names, value) => names.map((n) => rank(n, value));
 const ARMOR = ['armor.light', 'armor.medium', 'armor.heavy', 'armor.unarmored'];
 const WEAPONS = ['weapons.simple', 'weapons.martial', 'weapons.unarmed'];
 // One weapon group: its simple and martial weapons and unarmed attacks to one rank, its advanced weapons to another.
-const group = (level, value, advanced) => ({ id: 'group', level, options: WEAPON_GROUPS,
+const group = (level, value, advanced, rest = {}) => ({ id: 'group', level, options: WEAPON_GROUPS, ...rest,
   effects: [rank('weapon_groups.{pick}', value), rank('weapon_groups_advanced.{pick}', advanced)] });
 
 export default [
@@ -28,7 +28,7 @@ export default [
   feature('combat-flexibility', 'Combat Flexibility', { not_encoded: ['During daily preparations, gain one fighter feat of 8th level or lower that you meet the prerequisites for and don\'t already have, until your next daily preparations.'] }),
   feature('armor-expertise', 'Armor Expertise', { effects: each(ARMOR, 2), not_encoded: ['You gain the armor specialization effects of medium and heavy armor.'] }),
   feature('fighter-expertise', 'Fighter Expertise', { effects: [rank('class_dc', 2)] }),
-  feature('weapon-legend', 'Weapon Legend', { effects: [...each(WEAPONS, 3), rank('weapons.advanced', 2)], choices: [group(13, 4, 3)] }),
+  feature('weapon-legend', 'Weapon Legend', { effects: [...each(WEAPONS, 3), rank('weapons.advanced', 2)], choices: [group(13, 4, 3, { optional: true, text: 'You can select one weapon group.' })] }),
   feature('greater-weapon-specialization', 'Greater Weapon Specialization', { not_encoded: ['Weapon specialization damage increases to 4 with weapons and unarmed attacks in which you\'re an expert, 6 if you\'re a master, and 8 if you\'re legendary.'] }),
   feature('improved-flexibility', 'Improved Flexibility', { not_encoded: ['Combat flexibility gives two fighter feats: the first 8th level or lower, the second up to 14th level, and the first may meet the second\'s prerequisites.'] }),
   feature('tempered-reflexes', 'Tempered Reflexes', { effects: [rank('saves.reflex', 3)], not_encoded: ['When you roll a success on a Reflex save, you get a critical success instead.'] }),

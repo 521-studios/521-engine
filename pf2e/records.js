@@ -125,6 +125,7 @@ const rankUp = (n, value) => ({ target: `rank.${n}`, op: 'rank', value });
 // grant: `features` lists them (with their levels) for a test to check. What it can't read goes to not_encoded.
 function classRules(published) {
   const c = published.class;
+  if (typeof published.name !== 'string' || !published.name) return { nodes: {}, effects: [], choices: [], not_encoded: ['A class with no name'], features: [] };
   const cls = entryId(published.name);
   const nodes = { 'class.trait': { base: 0, data: { value: cls } } };
   const effects = [];
@@ -159,7 +160,7 @@ function classRules(published) {
     if (rank && either && either.slice(1).every((s) => s in SKILL_ATTRIBUTES)) {
       choices.push({ id: n++ ? `class-skill-${n}` : 'class-skill', level: 1, options: either.slice(1), effects: [rankUp('skills.{pick}', rank)] });
     } else if (rank && name in SKILL_ATTRIBUTES) effects.push(rankUp(`skills.${name}`, rank));
-    else if (!(Number.isInteger(p.additional_skills) && /^a number of additional skills equal to/.test(name))) not_encoded.push(`${e?.rank ?? ''} in ${e?.name ?? ''}`.trim());
+    else if (!(Number.isInteger(p.additional_skills) && /^a number of (additional )?skills equal to/.test(name))) not_encoded.push(`${e?.rank ?? ''} in ${e?.name ?? ''}`.trim());
   }
   if (Number.isInteger(p.additional_skills)) {
     choices.push({ id: 'skills', level: 1, count: { node: 'attributes.int', plus: p.additional_skills, min: 0 }, distinct: true, from: { list: 'skills' }, effects: [rankUp('skills.{pick}', 1)] });
@@ -167,7 +168,7 @@ function classRules(published) {
 
   // Slots at every level print gives (Player Core p. 37's table, the class's advancement).
   const features = [];
-  for (const { level, features: names } of list(c.advancement?.levels)) {
+  for (const { level, features: names } of list(c.advancement?.levels).filter((e) => e && typeof e === 'object')) {
     for (const raw of list(names)) {
       const f = String(raw).toLowerCase();
       if (f === `${published.name.toLowerCase()} feat`) choices.push(feat(`${cls}-feat-${level}`, level, [cls], 'class'));
@@ -229,18 +230,19 @@ export function mergeOverlay(published, overlay) {
   };
 }
 
-// A record of our own that carries its printed form as json (fc82.6: the animal attacks Howl of the Wild prints only
-// as a table) loads as a published one would; any other overlay loads as it is.
 // Every record of our own a host can offer a player (doc 14 §6), for it to filter as it filters the data API's records:
-// its ref and the fields a filter reads. The rules root isn't one.
+// its ref (format 0.1's shipped ref, which a pick saves) and the fields a filter reads. The rules root isn't one.
 export function shippedRecords() {
   return OVERLAYS.filter((o) => o.id && !o.entry_id && o.type !== 'rule').map((o) => {
     const src = o.json?.sources?.[0];
     const { book, page } = src ? { book: src.name, page: src.page } : (o.source ?? o.class ?? {});
-    return { ref: { id: o.id }, id: o.id, name: o.name ?? o.json?.name, type: o.type ?? o.json?.type, traits: ownRecord({ id: o.id }).traits ?? [], book, page };
+    const name = o.name ?? o.json?.name;
+    return { ref: { id: o.id, name, book, page }, id: o.id, name, type: o.type ?? o.json?.type, traits: ownRecord({ id: o.id }).traits ?? [], book, page };
   });
 }
 
+// A record of our own that carries its printed form as json (fc82.6: the animal attacks Howl of the Wild prints only
+// as a table) loads as a published one would; any other overlay loads as it is.
 export function ownRecord(ref) {
   const o = overlayFor(ref);
   if (!o?.json) return o;
