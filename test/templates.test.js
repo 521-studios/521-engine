@@ -402,7 +402,8 @@ test('add_strike: copies the weakest melee Strike, its first damage only, unless
   assert.equal(add(doc(strike('bow', '1d6', 'ranged')), { weapon: 'fangs' }).length, 1, 'no melee Strike: nothing');
 });
 
-test('the undead strip: a living base loses its creature-type traits and living-body abilities, not what the template adds', () => {
+// kgnp (Devon, 2026-12-27): an undead template keeps the base's creature types; it adds undead and drops none.
+test('the undead strip: a living base keeps its creature types and loses its living-body abilities, not what the template adds', () => {
   const trait = (name, classes = []) => ({ name, classes });
   const base = (traits, extra = {}) => ({ stat_block: {
     creature_type: { traits, creature_types: traits.map((t) => t.name) },
@@ -413,8 +414,8 @@ test('the undead strip: a living base loses its creature-type traits and living-
   const undead = (name) => ({ operation: 'add_item', target: '$.creature_type.traits', item: { name } });
   const human = base([trait('Humanoid', ['creature_type']), trait('Human')]);
   const ghoul = run(human, undead('Undead'));
-  assert.deepEqual(ghoul.creature_type.traits.map((t) => t.name), ['Human', 'Undead'], 'ancestry stays');
-  assert.deepEqual(ghoul.creature_type.creature_types, ['Human']);
+  assert.deepEqual(ghoul.creature_type.traits.map((t) => t.name), ['Humanoid', 'Human', 'Undead'], 'creature type and ancestry stay');
+  assert.deepEqual(ghoul.creature_type.creature_types, ['Humanoid', 'Human']);
   assert.deepEqual(ghoul.defense.automatic_abilities.map((a) => a.name), ['Ferocity']);
   assert.deepEqual(ghoul.offense.offensive_actions.map((a) => a.ability.name), ['Swallow Whole'], 'only a skeleton loses Swallow Whole');
   assert.deepEqual(ghoul.interaction_abilities, ['odd']);

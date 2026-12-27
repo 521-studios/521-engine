@@ -938,8 +938,7 @@ function applyAddItems(statBlock, effect, pool, sections) {
 
 // ---- the undead strip (Go's undead_strip.go) ----
 
-// When a template makes a living creature undead, the base creature's creature-type traits (humanoid, animal; not
-// undead, and ancestry traits stay) go, as do its abilities that need a living body: a disease, an olfactory aura,
+// When a template makes a living creature undead, its abilities that need a living body go: a disease, an olfactory aura,
 // Deep Breath and Hold Breath, and on a skeleton Swallow Whole. Abilities the template granted are kept by name
 // only in that a base ability of the same name goes too, as in Go.
 const traitNameOf = (t) => (typeof t === 'string' ? t : isObject(t) && typeof t.name === 'string' ? t.name : '');
@@ -968,14 +967,7 @@ function eachAbilityList(sb, fn) {
 const becameUndead = (base, result) => !hasTrait(creatureTraits(base), 'undead') && hasTrait(creatureTraits(result), 'undead');
 function stripUndead(base, result) {
   if (!becameUndead(base, result)) return;
-  const types = new Set(creatureTraits(base).filter((t) => isObject(t) && Array.isArray(t.classes) && t.classes.includes('creature_type'))
-    .map((t) => traitNameOf(t).toLowerCase()));
-  types.delete('undead');
-  for (const key of ['traits', 'creature_types']) {
-    if (isObject(result.creature_type) && Array.isArray(result.creature_type[key])) {
-      result.creature_type[key] = result.creature_type[key].filter((t) => !types.has(traitNameOf(t).toLowerCase()));
-    }
-  }
+  // Its creature types stay (Devon, kgnp, 2026-12-27): the template adds undead, as its text says, and drops none.
   const skeleton = hasTrait(creatureTraits(result), 'skeleton');
   const gone = new Set();
   eachAbilityList(base, (arr) => {
