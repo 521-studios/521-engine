@@ -376,6 +376,15 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
         const need = (Array.isArray(want) ? want : [want]).map((t) => v(t)).filter((t) => t !== SKIP);
         const lacks = need.filter((t) => !(record.traits ?? []).includes(t));
         if (lacks.length) return { reason: `lacks traits ${lacks.join(', ')}` };
+      } else if (k === 'any_trait') {
+        // { list }: the record has a trait one of the list's entries names (fc82.6, ancestry.feat_traits).
+        const ids = graph.lists().includes(want?.list) ? graph.explain(want.list).resolved.map((e) => e.id) : undefined;
+        if (ids === undefined) { read({ slot }, want?.list); continue; }
+        if (!ids.some((t) => (record.traits ?? []).includes(t))) return { reason: `has no trait of ${want.list}` };
+      } else if (k === 'ancestry') {
+        // A heritage of the given ancestry, or a versatile one, which names none (fc82.6).
+        const a = v(want);
+        if (a !== SKIP && record.ancestry !== undefined && record.ancestry !== a) return { reason: `a heritage of ${record.ancestry}, not ${a}` };
       } else if (k === 'level') {
         const l = record.level ?? 0;
         const [min, max] = [v(want?.min, true), v(want?.max, true)];

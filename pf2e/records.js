@@ -53,7 +53,10 @@ export function printedRules(published) {
   const nodes = {};
   const effects = [];
   const choices = [];
-  if (typeof published.name === 'string') nodes['ancestry.trait'] = { base: 0, data: { value: entryId(published.name) } };
+  if (typeof published.name === 'string') {
+    nodes['ancestry.trait'] = { base: 0, data: { value: entryId(published.name) } };
+    effects.push(add('ancestry.feat_traits', published.name));
+  }
   if (Number.isFinite(a.hit_points)) effects.push({ target: 'hp_max', value: a.hit_points });
   for (const m of list(a.speed?.movement)) {
     if (Number.isFinite(m?.value) && typeof m.movement_type === 'string') effects.push({ target: m.movement_type === 'walk' ? 'speed' : `speed.${m.movement_type}`, value: m.value });
@@ -116,6 +119,8 @@ export function mergeOverlay(published, overlay) {
     ...(typeof published?.type === 'string' ? { type: published.type } : {}),
     ...(Number.isInteger(body?.level) ? { level: body.level } : {}),
     ...(traits.length ? { traits } : {}),
+    // A heritage's ancestry, by name (fc82.6): the remastered and legacy Elf are different records.
+    ...(typeof published?.heritage?.ancestry?.name === 'string' ? { ancestry: entryId(published.heritage.ancestry.name) } : {}),
   };
   overlay = { ...own, ...overlay };
   const given = publishedEffects(published);
