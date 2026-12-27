@@ -239,3 +239,13 @@ test('two equipped daggers are two Strikes: no marks, and an effect on one leave
   assert.deepEqual([r.graph.resolve('strikes.E1.attack'), r.graph.resolve('strikes.E2.attack')], [3, 1]);
   assert.deepEqual(r.graph.names().filter((n) => n.includes('damage.0.count')).sort(), ['strikes.E1.damage.0.count', 'strikes.E2.damage.0.count']);
 });
+
+test('a node over its data.max is marked over_max once, and its value stands', () => {
+  const root = { ...ROOT, nodes: { ...ROOT.nodes, worn: { base: 0, data: { max: 1 } } } };
+  const suit = rec('suit', { repeatable: true, effects: [{ target: 'worn', value: 1 }] });
+  const r = (picks) => build(root, picks.map((slot, i) => choice(`S${i}`, `root/${slot}`, { id: 'suit' })), (ref) => ({ suit })[ref.id]);
+  assert.deepEqual(r(['pick']).marks.filter((m) => m.code === 'over_max'), []);
+  const two = r(['pick', 'feat-a', 'feat-b']);
+  assert.deepEqual(two.marks.filter((m) => m.code === 'over_max'), [{ code: 'over_max', node: 'worn', max: 1, value: 3 }]);
+  assert.equal(two.graph.resolve('worn'), 3);
+});

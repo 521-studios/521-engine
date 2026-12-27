@@ -377,3 +377,21 @@ test('weapon specialization reads the Strike\'s own ranks: nothing when trained,
   const [attack, dmg] = [effects.find((e) => e.compute === STRIKE_PROFICIENCY), effects.find((e) => e.compute === WEAPON_SPECIALIZATION)];
   assert.deepEqual(dmg, { target: 'strikes.{app}.melee.damage.0.flat', compute: WEAPON_SPECIALIZATION, args: attack.args });
 });
+
+test('armor from print: Full Plate\'s rules and its modules, with no overlay (fc82.15)', () => {
+  const plate = mergeOverlay(read('armor/player_core/full_plate'), null);
+  const by = (t) => plate.effects.filter((e) => e.target === t);
+  assert.deepEqual(by('armor.worn'), [{ target: 'armor.worn', value: 1 }]);
+  assert.deepEqual(by('ac').map((e) => e.value ?? e.args), [6, { cap: 0 }, { rank: 'rank.armor.heavy' }]);
+  assert.deepEqual(['speed', 'speed.climb', 'speed.swim', 'speed.fly', 'speed.burrow'].map((t) => by(t)[0]?.args), Array(5).fill({ penalty: -10, strength: 4 }));
+  assert.match(plate.not_encoded[0], /^Check penalty -3/);
+  const run = (id, nodes, args) => MODULES[id]({ graph: { resolve: (n) => nodes[n] }, args });
+  const speedMod = by('speed')[0].compute;
+  assert.deepEqual([run(speedMod, { 'attributes.str': 4 }, { penalty: -10, strength: 4 }), run(speedMod, { 'attributes.str': 3 }, { penalty: -10, strength: 4 }),
+    run(speedMod, { 'attributes.str': 2 }, { penalty: -5, strength: 2 })], [-5, -10, 0]);
+  assert.equal(run(by('ac')[1].compute, { 'attributes.dex': 3 }, { cap: 1 }), 1);
+  // Explorer's Clothing: unarmored defense and a Dex cap; no AC item bonus, no Speed penalty.
+  const clothes = mergeOverlay(read('armor/player_core/explorers_clothing'), null);
+  assert.deepEqual(clothes.effects.filter((e) => e.target === 'ac').map((e) => e.args), [{ cap: 5 }, { rank: 'rank.armor.unarmored' }]);
+  assert.ok(!clothes.effects.some((e) => e.target.startsWith('speed')));
+});

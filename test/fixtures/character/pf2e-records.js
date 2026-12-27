@@ -114,17 +114,9 @@ const FEATS = {
 // Speed penalties don't apply (Player Core p. 274). Longsword: martial, sword group, 1d8 slashing.
 // The published item, cut to what the document reads (pfsrd2-data weapons, armor and shields, Player Core).
 const item = (key, aonid, obj, stat_block) => ({ name: REFS[key].name, aonid, 'game-obj': obj, stat_block });
-const SCALE_MAIL = {
-  ...plain('scale_mail', 'armor'),
-  json: item('scale_mail', 45, 'Armor', { defense: { ac_bonus: { bonus_type: 'armor', bonus_value: 3, subtype: 'ac', type: 'bonus' } } }),
-  effects: [
-    { target: 'armor.worn', value: 1 },
-    { target: 'ac', value: 3, bonus_type: 'item' },
-    { target: 'ac', compute: module('armor:dex-cap-2', ({ graph }) => Math.min(graph.resolve('attributes.dex'), 2)), bonus_type: 'ability' },
-    { target: 'ac', compute: prof('rank.armor.medium') },
-    { target: 'speed', compute: module('armor:speed-5-str-2', ({ graph }) => (graph.resolve('attributes.str') >= 2 ? 0 : -5)) },
-  ],
-};
+// The published Scale Mail; its rules come from print (pf2e/armor.js).
+const SCALE_MAIL_JSON = JSON.parse(readFileSync(new URL('./published/armor/player_core/scale_mail.json', import.meta.url), 'utf8'));
+const SCALE_MAIL = { ...mergeOverlay(SCALE_MAIL_JSON, null), source: REFS.scale_mail };
 const LONGSWORD = {
   ...plain('longsword', 'weapon'),
   json: item('longsword', 386, 'Weapons', {
@@ -166,6 +158,6 @@ export const HUMAN_OVERLAY = (({ json, ...overlay }) => overlay)(HUMAN);
 
 // Each record with a published one goes through mergeOverlay, as a host's loadRecord does (doc 14 §6).
 export const RECORDS = [
-  overlayFor({ id: 'pf2e:rules:character' }), HUMAN, SKILLED_HUMAN, GUARD, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, SCALE_MAIL, LONGSWORD, STEEL_SHIELD,
+  overlayFor({ id: 'pf2e:rules:character' }), HUMAN, SKILLED_HUMAN, GUARD, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, LONGSWORD, STEEL_SHIELD,
   ...Object.entries(FEATS).map(([k, [level, traits]]) => plain(k, 'feat', { level, traits })),
-].map(({ json, ...overlay }) => (json ? mergeOverlay(json, overlay) : overlay)).concat([FIST, FIGHTER]);
+].map(({ json, ...overlay }) => (json ? mergeOverlay(json, overlay) : overlay)).concat([FIST, FIGHTER, SCALE_MAIL]);

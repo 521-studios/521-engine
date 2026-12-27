@@ -34,11 +34,13 @@ export default {
     // Weapon specialization's tier, not a proficiency: 0 none, 1 weapon specialization, 2 greater. It folds as a rank
     // does, so the higher feature wins whatever the order.
     'weapon_specialization': RANK,
-    // How many suits of armor are worn: each armor overlay adds 1, and the unarmored numbers count only at 0.
-    'armor.worn': { base: 0 },
+    // How many suits of armor are worn: each armor adds 1 (pf2e/armor.js), and the unarmored numbers count only at 0. You
+    // wear one suit, so more is marked over_max (fc82.8). Explorer's Clothing counts too, so a "while unarmored" class
+    // feature must read something else.
+    'armor.worn': { base: 0, data: { max: 1 } },
     'armor.unarmored_bonus': { base: 0 },
     languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true }, 'ancestry.feat_traits': { list: true },
-    ...Object.fromEntries(SPEEDS.map((s) => [`speed.${s}`, { base: 0 }])),
+    ...Object.fromEntries(SPEEDS.map((s) => [`speed.${s}`, { base: 0, data: { min: 5 } }])),
     // Every effect on one is a bonus_type resistance, so the highest counts.
     ...Object.fromEntries(RESISTANCES.map((r) => [`resistances.${r}`, { base: 0 }])),
     level: { base: 1, pointer: '/stat_block/creature_type/level' },
@@ -54,7 +56,8 @@ export default {
     'saves.will': { base: 0, pointer: '/stat_block/defense/saves/will/value' },
     ac: { base: 10, pointer: '/stat_block/defense/ac/value' },
     hp_max: { base: 0, pointer: '/stat_block/defense/hitpoints/0/hp' },
-    speed: { base: 0, pointer: '/stat_block/offense/speed/movement/0/value' },
+    // A penalty never takes a Speed below 5 feet, and a Speed of 0 stays 0 (data.min; "Penalties can't reduce your Speeds below 5 feet", Player Core p. 420).
+    speed: { base: 0, data: { min: 5 }, pointer: '/stat_block/offense/speed/movement/0/value' },
     class_dc: { base: 10, pointer: '/character/class_dc' },
     // A skill's modifier; the host gives each one it lists a pointer (labs.md §7: the creature's skills list).
     ...Object.fromEntries(SKILLS.map((s) => [`skills.${s}`, { base: 0 }])),
