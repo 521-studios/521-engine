@@ -75,6 +75,10 @@ test('voluntary flaws (Player Core p. 24): optional, each -1, never on an attrib
   const flawed = character(ELF, (s) => [s('boosts', 'wis'), s('voluntary_flaws', 'str'), s('voluntary_flaws', 'cha')]);
   assert.deepEqual([codes(flawed), flawed.boosts], [[], { str: -1, dex: 1, con: -1, int: 1, wis: 1, cha: -1 }]);
   assert.deepEqual(codes(character(ELF, (s) => [s('boosts', 'wis'), s('voluntary_flaws', 'con')])), [['off_list', 'voluntary_flaws', 'not in options']]);
+  // Known false mark (PR B): under the alternate boosts the printed Con flaw is gone, so a voluntary Con flaw is legal,
+  // but the options are fixed, so it is still marked. It applies: Con -1.
+  const alt = character(ELF, (s) => [s('alternate', 'alternate'), s('alternate_boosts', 'str'), s('alternate_boosts', 'dex'), s('voluntary_flaws', 'con')]);
+  assert.deepEqual([codes(alt), alt.boosts.con], [[['off_list', 'voluntary_flaws', 'not in options']], -1]);
 });
 
 test('Human (Player Core): two free boosts to any attributes; 1 + Int languages, any other needs access', () => {
