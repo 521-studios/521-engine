@@ -558,7 +558,7 @@ test('055m: applyTemplateResult gives Go\'s patch document: a group per change, 
   ]);
   assert.deepEqual(pd.selections, [{ id: 'c1/e0', change_category: 'pick', target: '$.defense.automatic_abilities', conditional: '$.creature_type.level >= 2', selection: tpl.monster_template.changes[1].effects[0].selection }]);
   assert.deepEqual(pd.applied_selections, ['c1/e0']);
-  assert.deepEqual(applyTemplateResult(doc(), { name: 'N', monster_template: { changes: [] } }).patch_doc, { applied_patches: null, selections: [], applied_selections: [] }, 'Go\'s nil and empty lists');
+  assert.deepEqual(applyTemplateResult(doc(), { name: 'N', monster_template: { changes: [] } }).patch_doc, { applied_patches: null, selections: [], applied_selections: [], missing_removals: null }, 'Go\'s nil and empty lists');
   assert.deepEqual(applyTemplateResult(doc(), tpl).creature, applyTemplate(doc(), tpl), 'the same creature as applyTemplate');
 });
 
@@ -758,4 +758,42 @@ test('adjustment minimum: an increase reaches the minimum; a reduction stops at 
   assert.deepEqual(speed(20, -10, 15), [15, '15 feet'], 'Jiang-shi: reduce by 10, to a minimum of 15');
   assert.deepEqual(speed(30, -10, 15), [20, '20 feet'], 'Jiang-shi: a reduction over the minimum is the plain one');
   assert.deepEqual(speed(10, -10, 15), [10, '10 feet'], 'Jiang-shi on walk 10: a reduction never raises it to 15');
+});
+
+// a2cw: a printed option that swaps out an ability the creature lacks still adds its own; the removal that found
+// nothing is reported after applying (missing_removals), and the option is marked before it's picked (missing),
+// a warning for the picker, never a refusal. Options only; names match exactly. Shaped like a dragon's alternate
+// abilities, on the Wolf (Melee, Pack Attack).
+test('a2cw: an option replacing an ability the creature lacks is marked before the pick and reported after it', () => {
+  const wolf = () => data('monsters/monster_core/wolf.json');
+  const OA = '$.offense.offensive_actions';
+  const swap = (gone, added, extra = {}) => ({ name: `${added} for ${gone}`, effects: [{ operation: 'remove_item', target: OA, name: gone, ...extra }, { operation: 'add_item', target: OA, item: { name: added } }] });
+  const tpl = { name: 'Dragonish', monster_template: { changes: [
+    { change_category: 'own', effects: [{ operation: 'remove_item', target: '$.creature_type.traits', name: 'Human' }] },
+    { change_category: 'abilities', effects: [{ operation: 'select', target: OA, selection: { max: 4, options: [
+      swap('Draconic Momentum', 'Wing Gust'),
+      swap('Pack Attack', 'Tail Sweep'),
+      swap('Draconic Momentum', 'Frightful Roar', { conditional: '$.creature_type.level >= 9' }),
+      { name: 'twice', effects: [{ operation: 'remove_item', target: '$.defense.reactive_abilities', name: 'Draconic Frenzy' }, { operation: 'remove_item', target: OA, name: 'pack attack' }, { operation: 'remove_item', target: '$.defense.reactive_abilities', name: 'Draconic Frenzy' }] },
+    ] } }] },
+  ] } };
+  const { creature, patch_doc: pd } = applyTemplateResult(wolf(), tpl, [{ id: 'c1/e0', option_indices: [0, 1, 2, 3] }, ]);
+  const names = creature.stat_block.offense.offensive_actions.map((a) => a.name);
+  assert.ok(names.includes('Wing Gust') && names.includes('Tail Sweep') && !names.includes('Pack Attack'), 'each option still adds its ability');
+  const options = pd.selections[0].selection.options;
+  assert.deepEqual(options.map((o) => o.missing), [['Draconic Momentum'], undefined, undefined, ['Draconic Frenzy', 'pack attack']],
+    'a false conditional is not missing; no such list is; a wrong-case name is; each name once');
+  assert.equal(tpl.monster_template.changes[1].effects[0].selection.options[0].missing, undefined, 'marked on a copy');
+  assert.deepEqual(pd.missing_removals, [
+    { selection_id: 'c1/e0', option_index: 0, name: 'Draconic Momentum', target: OA },
+    { selection_id: 'c1/e0', option_index: 3, name: 'Draconic Frenzy', target: '$.defense.reactive_abilities' },
+    { selection_id: 'c1/e0', option_index: 3, name: 'pack attack', target: OA },
+    { selection_id: 'c1/e0', option_index: 3, name: 'Draconic Frenzy', target: '$.defense.reactive_abilities' },
+  ], "the template's own removal of Human isn't reported; 'pack attack' is missing by its case");
+  const sent = applyTemplateResult(wolf(), tpl, [{ id: 'c1/e0', effects: [{ operation: 'remove_item', target: OA, name: 'Nothing' }] }]);
+  assert.equal(sent.patch_doc.missing_removals, null, "the client's own effects aren't reported");
+  // A removal with no readable target is neither marked nor reported; picking it fails as it always has.
+  const bad = { name: 'Bad', monster_template: { changes: [{ change_category: 'abilities', effects: [{ operation: 'select', target: OA, selection: { options: [{ effects: [{ operation: 'remove_item', name: 'x' }] }] } }] }] } };
+  assert.equal(applyTemplateResult(wolf(), bad).patch_doc.selections[0].selection.options[0].missing, undefined);
+  assert.throws(() => applyTemplateResult(wolf(), bad, [{ id: 'c0/e0', option_indices: [0] }]), /apply selection "c0\/e0"/);
 });

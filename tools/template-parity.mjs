@@ -66,7 +66,11 @@ export function compare(go, engine, known = [], creature = '') {
   // Go's patch document must come out the same, op for op, unless the creatures differ (known diffs): then its
   // patches differ too.
   if (!ops.length && go.patch_doc !== undefined) {
-    const patchOps = diff(go.patch_doc, engine.patch_doc ?? null);
+    // a2cw: pairs recorded before Go had missing_removals lack the key; the engine's null there is the same answer.
+    // ponytail: drop this once every pair is re-recorded from a Go with a2cw (pfsrd2-data-api, after #93).
+    const mine = engine.patch_doc?.missing_removals === null && !Object.hasOwn(go.patch_doc ?? {}, 'missing_removals')
+      ? (({ missing_removals, ...rest }) => rest)(engine.patch_doc) : engine.patch_doc;
+    const patchOps = diff(go.patch_doc, mine ?? null);
     if (patchOps.length) return { status: 'differs', ops: [], patch_ops: patchOps, known: 0 };
   }
   return { status: ops.length ? 'known-only' : 'match', known: ops.length };

@@ -405,6 +405,35 @@ function applyRemoveItem(rv, eff) {
   set(rv, arr.filter((e) => (typeof e === 'string' ? e !== name : !isObject(e) || typeof e.name !== 'string' || e.name !== name)));
 }
 
+// a2cw: whether a remove_item would find nothing to remove. A false conditional isn't missing; a target that
+// resolves to nothing, or to no list, is; with several lists (a wildcard), it's missing only if none has the name.
+// The name matches exactly, as remove_item's does.
+// A removal whose target can't be read isn't reported: this only reports, and applying it fails as it always has.
+function removalMissing(statBlock, eff) {
+  try {
+    return removalMissingNow(statBlock, eff);
+  } catch {
+    return false;
+  }
+}
+function removalMissingNow(statBlock, eff) {
+  const wild = typeof eff.target === 'string' && eff.target.includes('[*]');
+  if (!wild && !evaluateConditional(statBlock, eff.conditional)) return false;
+  const resolved = resolvePath(statBlock, eff.target);
+  const lists = wild ? resolved.filter((rv) => evaluateConditional(statBlock, eff.conditional, rv.index)) : resolved;
+  if (resolved.length > 0 && lists.length === 0) return false;
+  const name = eff.name ?? '';
+  return !lists.some((rv) => Array.isArray(get(rv)) && get(rv).some((e) => (typeof e === 'string' ? e === name : isObject(e) && e.name === name)));
+}
+// The names an option's removals would miss, in effect order, once each.
+function missingNames(statBlock, effects) {
+  const names = [];
+  for (const eff of effects) {
+    if (isObject(eff) && eff.operation === 'remove_item' && !names.includes(eff.name ?? '') && removalMissing(statBlock, eff)) names.push(eff.name ?? '');
+  }
+  return names;
+}
+
 // remove_all_except: keeps only the movements of eff.movement_type (Ghost keeps fly).
 function applyRemoveAllExcept(rv, eff) {
   const arr = get(rv);
@@ -1067,7 +1096,7 @@ function spellSwapEffects(statBlock, sel, swaps, resolveSpell) {
 }
 // Applies each answered selection (by id, c<change>/e<effect>), each effect as its own change; an unanswered one
 // offered (4dqj: listed in offered) takes its default option. One not offered applies only if answered.
-function applySelections(working, rules, chosen, pool, sections, resolveSpell, patches, offered) {
+function applySelections(working, rules, chosen, pool, sections, resolveSpell, patches, offered, missing = []) {
   const statBlock = working.stat_block;
   const byId = new Map();
   (rules.changes ?? []).forEach((change, ci) => (change.effects ?? []).forEach((eff, ei) => {
@@ -1088,6 +1117,9 @@ function applySelections(working, rules, chosen, pool, sections, resolveSpell, p
     if (!sel) throw badSelection(`selection "${choice.id}" does not exist on this template`);
     const opts = Array.isArray(sel.selection.options) ? sel.selection.options : [];
     const effects = [...(Array.isArray(choice.effects) ? choice.effects : [])];
+    // The option each effect came from (a2cw): only an option's removals are reported, not the client's own effects.
+    const from = effects.map(() => undefined);
+    const fromOption = (idx, list) => (effects.push(...list), from.push(...list.map(() => idx)));
     const indices = Array.isArray(choice.option_indices) ? choice.option_indices : [];
     let choicePool = pool;
     let renames = new Map();
@@ -1099,12 +1131,14 @@ function applySelections(working, rules, chosen, pool, sections, resolveSpell, p
       if (indices.length === 0 && effects.length === 0) {
         if (opts.length === 0) throw badSelection(`selection "${choice.id}" has no options to apply`);
         if (opts.length > 1) throw badSelection(`selection "${choice.id}" has ${opts.length} options; send option_indices with the skill`);
-        effects.push(...optionEffects(opts[0], sel.target, `selection "${choice.id}"`));
+        fromOption(0, optionEffects(opts[0], sel.target, `selection "${choice.id}"`));
       }
     }
     if (Array.isArray(choice.spell_swaps) && choice.spell_swaps.length > 0) {
       try {
-        effects.push(...spellSwapEffects(statBlock, sel, choice.spell_swaps, resolveSpell));
+        const swaps = spellSwapEffects(statBlock, sel, choice.spell_swaps, resolveSpell);
+        effects.push(...swaps);
+        from.push(...swaps.map(() => undefined));
       } catch (e) {
         // resolveSpell's own failure (a store down) is not the caller's: it goes on as it is.
         if (e?.code !== 'bad_selection') throw e;
@@ -1119,13 +1153,16 @@ function applySelections(working, rules, chosen, pool, sections, resolveSpell, p
         if (picked.has(idx)) throw badSelection(`selection "${choice.id}": option ${idx} chosen twice`);
         picked.add(idx);
         if (!Number.isInteger(idx) || idx < 0 || idx >= opts.length) throw badSelection(`selection "${choice.id}": option index ${idx} out of range (${opts.length} options)`);
-        effects.push(...optionEffects(opts[idx], sel.target, `selection "${choice.id}" option ${idx}`));
+        fromOption(idx, optionEffects(opts[idx], sel.target, `selection "${choice.id}" option ${idx}`));
       }
     }
     if (effects.length === 0) continue;
     const before = patches?.snapshot(unitsOf(effects));
-    for (const eff of effects) {
+    for (const [i, eff] of effects.entries()) {
       let e = eff;
+      if (from[i] !== undefined && isObject(e) && e.operation === 'remove_item' && removalMissing(statBlock, e)) {
+        missing.push({ selection_id: choice.id, option_index: from[i], name: e.name ?? '', target: e.target ?? '' });
+      }
       if (renames.size > 0 && typeof e.source === 'string' && e.source !== '') {
         let source = e.source;
         for (const [from, to] of renames) source = source.replaceAll(`=='${from}'`, () => `=='${escapeFilterName(to)}'`);
@@ -1222,7 +1259,8 @@ function applyTemplateNow(creature, template, selections, resolveSpell, recorder
     patches?.add(before, change);
   }
   const offered = selectionList(rules, statBlock);
-  applySelections(working, rules, selections ?? [], pool, template.sections, resolveSpell, patches, offered);
+  const missing = [];
+  applySelections(working, rules, selections ?? [], pool, template.sections, resolveSpell, patches, offered, missing);
   if (becameUndead(creature.stat_block, statBlock)) {
     const before = patches?.snapshot(STRIP_UNITS);
     stripUndead(creature.stat_block, statBlock);
@@ -1237,7 +1275,7 @@ function applyTemplateNow(creature, template, selections, resolveSpell, recorder
   if (!patches) return { creature: working };
   return {
     creature: working,
-    patch_doc: { applied_patches: patches.groups.length ? patches.groups : null, selections: offered, applied_selections: patches.applied },
+    patch_doc: { applied_patches: patches.groups.length ? patches.groups : null, selections: offered, applied_selections: patches.applied, missing_removals: missing.length ? missing : null },
   };
 }
 
@@ -1434,7 +1472,21 @@ function record(groups, operations, change, selectionId) {
 function selectionList(rules, statBlock) {
   return (rules.changes ?? []).flatMap((change, ci) => (change.effects ?? []).flatMap((eff, ei) => {
     if (eff.operation !== 'select' || !isObject(eff.selection) || !evaluateConditional(statBlock, eff.conditional)) return [];
-    const sel = { id: `c${ci}/e${ei}`, change_category: change.change_category ?? '', target: eff.target ?? '', selection: eff.selection };
+    // a2cw: an option whose removals would find nothing carries missing: [names], on a copy, so the picker can warn.
+    const options = Array.isArray(eff.selection.options) ? eff.selection.options : [];
+    const marked = options.map((opt) => {
+      if (!isObject(opt)) return opt;
+      let list;
+      try {
+        list = effectsFromOption(opt, eff.target);
+      } catch {
+        return opt;
+      }
+      const names = missingNames(statBlock, list);
+      return names.length ? { ...opt, missing: names } : opt;
+    });
+    const selection = marked.some((o, i) => o !== options[i]) ? { ...eff.selection, options: marked } : eff.selection;
+    const sel = { id: `c${ci}/e${ei}`, change_category: change.change_category ?? '', target: eff.target ?? '', selection };
     if (typeof eff.conditional === 'string' && eff.conditional !== '') sel.conditional = eff.conditional;
     return [sel];
   }));
