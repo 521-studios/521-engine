@@ -192,3 +192,35 @@ test('a waiting answer: a level 5 choice in a level 1 build does not apply', () 
   file.steps[0].params.pick = { number: 1 };
   assert.ok(replay(file).waiting.some((s) => s.params.slot.endsWith('/fighter-feat-4')));
 });
+
+// A Monster Lab creature (labs.md §13 step 3): Ogre Warrior made Elite, AC +1, Rare, and Chain Mail in place of its
+// Hide Armor, exported by monster-lab (b0e3440, staging's rules data) and its refs given their book and page.
+// Monster Lab's replay made its json; this checks the file, its refs, and that the json shows each step.
+const CREATURE = read('../schemas/examples/pf2e-creature.json');
+const md5 = (s) => createHash('md5').update(s).digest('hex');
+
+test('creature: the file matches the schema, and it starts from a published creature', () => {
+  assert.deepEqual(validate(SCHEMA, CREATURE), []);
+  const nobase = { ...structuredClone(CREATURE), base: null };
+  assert.notDeepEqual(validate(SCHEMA, nobase), [], 'a creature needs its base');
+  const old = structuredClone(CREATURE);
+  old.steps.find((s) => s.kind === 'equip').params = { name: 'Chain Mail', slot: 'armor' };
+  assert.notDeepEqual(validate(SCHEMA, old), [], 'an equip names its item by ref');
+});
+
+test('creature: every ref hashes to its game_id from its book, page and name', () => {
+  const refs = [CREATURE.base, ...CREATURE.steps.flatMap((s) => [s.params.template, s.params.item, s.params.replaced])].filter((r) => r?.entry_id);
+  assert.equal(refs.length, 4);
+  for (const r of refs) assert.equal(md5(`${r.book}: ${r.page}: ${r.name}`), r.game_id, r.name);
+});
+
+test('creature: its json shows each step on the Ogre Warrior (level 3, AC 17, Common, Hide Armor)', () => {
+  const sb = CREATURE.json.stat_block;
+  assert.equal(CREATURE.json.name, CREATURE.name);
+  assert.equal(sb.creature_type.level, 4, 'Elite: one level up');
+  assert.equal(sb.creature_type.rarity, 'Rare');
+  assert.ok(sb.creature_type.traits.some((t) => t.name === 'Rare'));
+  assert.equal(sb.defense.ac.value, 21, '17, +2 Elite, +1 the bonus, +1 Chain Mail (4) over Hide Armor (3)');
+  const gear = JSON.stringify(sb).toLowerCase();
+  assert.ok(gear.includes('chain mail') && !gear.includes('hide armor'));
+});

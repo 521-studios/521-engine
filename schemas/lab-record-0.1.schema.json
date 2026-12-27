@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "521 Lab record, format 0.1",
-  "description": "One Lab's record as a file: its steps (the choices and edits that build it) and json (the result). Format 0.x may break until Character Lab 1.0 (521-architect labs.md §7). 0.1 defines one type, a pf2e character. Readers ignore top-level fields they don't know.",
+  "description": "One Lab's record as a file: its steps (the choices and edits that build it) and json (the result). Format 0.x may break until Character Lab 1.0 (521-architect labs.md §7). 0.1 defines two types for pf2e: a character, and a creature (Monster Lab's). Readers ignore top-level fields they don't know.",
   "type": "object",
   "required": [
     "format",
@@ -23,7 +23,8 @@
     },
     "type": {
       "enum": [
-        "character"
+        "character",
+        "creature"
       ]
     },
     "system": {
@@ -36,7 +37,7 @@
       "minLength": 1
     },
     "base": {
-      "description": "null for a whole character. A record that offers choices, when the file holds only that record's answers.",
+      "description": "null for a whole character. The published entry a creature starts from, or a record that offers choices, when the file holds only that record's answers.",
       "oneOf": [
         {
           "type": "null"
@@ -92,6 +93,28 @@
         "properties": {
           "json": {
             "$ref": "#/$defs/pf2e_character"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "creature"
+          },
+          "system": {
+            "const": "pf2e"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "json": {
+            "$ref": "#/$defs/pf2e_creature"
+          },
+          "base": {
+            "$ref": "#/$defs/ref"
           }
         }
       }
@@ -215,6 +238,22 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "template"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/template_params"
+              }
+            }
+          }
         }
       ]
     },
@@ -272,7 +311,7 @@
       "additionalProperties": false
     },
     "equip_params": {
-      "description": "A weapon, armor or shield the character carries: a catalog item, or a user-written one as a copy (a Treasure Lab sword). Runed or otherwise changed items aren't in 0.1 yet.",
+      "description": "A weapon, armor or shield the character carries: a catalog item, or a user-written one as a copy (a Treasure Lab sword). Runed or otherwise changed items aren't in 0.1 yet. On a creature, it may take the place of an item the creature already has: replaces is that item's lab id, replaced its ref.",
       "type": "object",
       "required": [
         "item"
@@ -287,6 +326,20 @@
               "$ref": "#/$defs/user_copy"
             }
           ]
+        },
+        "slot": {
+          "enum": [
+            "armor",
+            "shield",
+            "weapon"
+          ]
+        },
+        "replaces": {
+          "type": "string",
+          "minLength": 1
+        },
+        "replaced": {
+          "$ref": "#/$defs/ref"
         }
       },
       "additionalProperties": false
@@ -893,6 +946,62 @@
         }
       },
       "additionalProperties": false
+    },
+    "template_params": {
+      "description": "A monster template or family applied to a creature, with its answered selections if it has any.",
+      "type": "object",
+      "required": [
+        "template",
+        "type"
+      ],
+      "properties": {
+        "template": {
+          "$ref": "#/$defs/ref"
+        },
+        "type": {
+          "enum": [
+            "monster_templates",
+            "monster_families"
+          ]
+        },
+        "selections": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "pf2e_creature": {
+      "description": "A creature in the shape pfsrd2 serves (its stat block, sources and licence), as Monster Lab's replay leaves it.",
+      "type": "object",
+      "required": [
+        "name",
+        "type",
+        "stat_block",
+        "sources",
+        "license"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "creature"
+        },
+        "stat_block": {
+          "type": "object"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1
+        },
+        "license": {
+          "$ref": "#/$defs/license"
+        }
+      }
     }
   }
 }
