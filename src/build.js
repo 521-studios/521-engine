@@ -101,6 +101,11 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       const granted = fetch(g.ref);
       if (granted === null) mark('no_such_record', { app: gpath, ref: g.ref });
       if (!granted) continue;
+      // A granted user record is checked as a picked one is; one that fails is marked and not applied.
+      if (isUser(granted, g.ref)) {
+        const { ok, errors } = checkUserRecord(granted);
+        if (!ok) { mark('bad_record', { app: gpath, message: `not a valid user record: ${errors.join('; ')}` }); continue; }
+      }
       if (apps.get(path).chain.has(granted.id)) mark('grant_loop', { app: gpath, record: granted.id });
       else addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { how: 'granted', ref: g.ref, slot: gpath, via: g, parent: path });
     }
@@ -233,7 +238,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       o.obj = { ...o.obj, effects: [] };
     } else userEffects += n;
   }
-  const objects = unsorted.sort((a, b) => a.level - b.level || cmp(a.app, b.app))
+  // User records load after every published one, so a node both declare is always the published record's (a user
+  // record can't take over a published node's base or data, only add effects to it).
+  const objects = unsorted.sort((a, b) => (a.user === true) - (b.user === true) || a.level - b.level || cmp(a.app, b.app))
     .map(({ app, level: at, obj, user }) => {
       // Effects above the character's level don't count yet; index keeps each one's place in its record (§5).
       const index = (obj.effects ?? []).flatMap((e, i) => ((e.level ?? 0) <= level ? [i] : []));
@@ -277,13 +284,12 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const graph = load();
   // A user effect whose target names nothing in the build is marked and does nothing; the rest of its record applies.
   // (A published record's is the overlay's mistake, caught by its own tests.)
-  const known = new Set([...graph.names(), ...graph.lists()]);
-  const prefixes = new Set([...known].flatMap((n) => n.split('.').slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join('.'))));
+  const known = new Set([...graph.names(), ...graph.lists(), ...graph.damages()]);
   for (const o of objects) {
     if (!o.user || o.bad) continue;
     o.obj.effects.forEach((e, i) => {
       const t = fill(e.target, '{app}', o.app);
-      if (typeof t === 'string' && !t.includes('*') && !known.has(t) && !prefixes.has(t)) mark('bad_reference', { app: o.app, effect: o.index[i], node: t });
+      if (typeof t === 'string' && !t.includes('*') && !known.has(t)) mark('bad_reference', { app: o.app, effect: o.index[i], node: t });
     });
   }
   const names = [...graph.names(), ...graph.lists()].sort(); // a list's instead reads another list (fc82.2)

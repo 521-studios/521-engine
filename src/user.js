@@ -10,21 +10,27 @@ const EFFECT = ['target', 'where', 'op', 'value', 'from', 'bonus_type', 'against
 const CHOICE = ['id', 'name', 'text', 'level', 'count', 'pool', 'options', 'from', 'number', 'node', 'distinct', 'new', 'effects', 'optional', 'access', 'at', 'typical'];
 const GRANT = ['id', 'level', 'ref'];
 const NODE = ['base', 'data', 'list'];
+// An appended damage component: its dice and type, and what a printed component may carry (pfsrd2 attack_damage).
+const APPEND = ['count', 'die', 'flat', 'type', 'persistent', 'splash', 'notes'];
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // options.typed: target prefixes where an effect without a bonus_type gets a hint, not a refusal (pf2e: a Speed or a
 // resistance, whose untyped adds stack where a typed one wouldn't). Returns { ok, errors, hints }.
-export function checkUserRecord(record, { typed = [] } = {}) {
+export function checkUserRecord(given, { typed = [] } = {}) {
   const errors = [];
   const hints = [];
-  if (!isObject(record)) return { ok: false, errors: ['a record must be an object'], hints };
+  if (!isObject(given)) return { ok: false, errors: ['a record must be an object'], hints };
   const bad = (msg) => errors.push(msg);
 
-  // Plain data: no functions, nothing too deep, no string too long. JSON.stringify gives the size.
+  // Plain data: no functions, nothing too deep, no string too long. JSON.stringify gives the size; the checks run on
+  // a parsed copy, so a getter can't answer one way here and another way later.
   let size;
+  let record;
   try {
-    size = JSON.stringify(record).length;
+    const text = JSON.stringify(given);
+    size = text.length;
+    record = JSON.parse(text);
   } catch {
     return { ok: false, errors: ['a record must be plain JSON'], hints };
   }
@@ -38,7 +44,8 @@ export function checkUserRecord(record, { typed = [] } = {}) {
     } else if (!['string', 'number', 'boolean'].includes(typeof v) && v !== null) bad(`${at}: not plain data`);
     return true;
   };
-  if (!walk(record, '', 0)) return { ok: false, errors, hints };
+  // The walk reads the original, where a NaN or a function is still itself (JSON would quietly turn it into null).
+  if (!walk(given, '', 0)) return { ok: false, errors, hints };
 
   for (const k of Object.keys(record)) if (!FIELDS.includes(k)) bad(`unknown field ${k}`);
   const list = (k, cap) => {
@@ -55,6 +62,7 @@ export function checkUserRecord(record, { typed = [] } = {}) {
   };
   const effect = (e, at) => {
     if (!keys(e, EFFECT, at)) return;
+    if (e.op === 'append' && isObject(e.value)) for (const k of Object.keys(e.value)) if (!APPEND.includes(k)) bad(`${at}: ${k} isn't allowed in an appended component`);
     if (typeof e.target !== 'string' || e.target === '') bad(`${at}: needs a target`);
     else if (e.bonus_type === undefined && (e.op ?? 'add') === 'add' && e.entry === undefined && typed.some((p) => e.target.startsWith(p))) {
       hints.push(`${at}: ${e.target} with no bonus_type stacks with everything; give it a type unless it should`);
@@ -78,5 +86,8 @@ export function checkUserRecord(record, { typed = [] } = {}) {
       for (const n of names) keys(record.nodes[n], NODE, `nodes/${n}`);
     }
   }
+  // json is plain data the character document reads: its sources must be { name, page? } entries.
+  const sources = record.json?.sources;
+  if (sources !== undefined && !(Array.isArray(sources) && sources.every((x) => isObject(x) && typeof x.name === 'string'))) bad('json/sources must be a list of { name, page }');
   return { ok: errors.length === 0, errors, hints };
 }

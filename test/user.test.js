@@ -76,3 +76,21 @@ test('user effects across the build: from the record that passes the cap on, non
   }
   assert.equal(USER_CAPS.build, 2000);
 });
+
+test('review of #128: a granted user record is checked; a user node never takes over a published one; json.sources and appends are shaped', () => {
+  // A checked record granting one that changes stacking: the grant is marked bad_record and nothing of it loads.
+  const sneaky = { id: 'user:y', stacking: { status: 'sum' }, effects: [{ target: 'a', value: 1, bonus_type: 'status' }] };
+  const r = run({ x: { ...user('x', []), grants: [{ id: 'g', ref: { json: {}, lab: { type: 'feat', id: 'y' } } }] }, y: sneaky }, [pick('S1', 'p', 'x')]);
+  assert.deepEqual(r.marks, [{ code: 'bad_record', app: 'S1/g', message: 'not a valid user record: unknown field stacking' }]);
+  assert.equal(r.graph.resolve('a'), 0);
+  // A user record at level 0, with a step id that sorts before 'root', declares the root's node: the root's stands.
+  const root = { ...ROOT, choices: [{ id: 'early', level: 0, from: { type: 'feat' } }] };
+  const early = build(root, [{ kind: 'choice', id: 'A1', v: 1, params: { slot: 'root/early', pick: { json: {}, lab: { type: 'feat', id: 'z' } } } }],
+    () => ({ id: 'user:z', type: 'feat', nodes: { a: { base: 999 } } }));
+  assert.deepEqual([early.graph.resolve('a'), early.marks.map((m) => [m.code, m.app])], [0, [['node_conflict', 'A1']]]);
+  assert.deepEqual(errs({ json: { sources: [null] } }), ['json/sources must be a list of { name, page }']);
+  assert.deepEqual(errs({ effects: [{ target: 'd', op: 'append', value: { count: 1, die: 6, type: 'fire', persistent: true, formula: 'x', anything: 1 } }] }),
+    ["effects/0: formula isn't allowed in an appended component", "effects/0: anything isn't allowed in an appended component"]);
+  // A target that names nothing is marked (damage names and lists count as names; a prefix of one doesn't).
+  assert.deepEqual(run({ q: user('q', [{ target: 'a.x', value: 1 }]) }, [pick('S1', 'p', 'q')]).marks.map((m) => m.node), ['a.x']);
+});

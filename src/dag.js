@@ -100,6 +100,11 @@ export class DAG {
     return [...this.#lists];
   }
 
+  // The damage nodes' names (an append's target), for build()'s check of user targets (fc82.19).
+  damages() {
+    return [...this.#damage.keys()];
+  }
+
   #setNode(name, { base = 0, pointer, data } = {}) {
     if (!Number.isFinite(base)) throw new Error(`node ${name} needs a finite number base`);
     if (pointer !== undefined) this.#checkPointer(`node ${name}`, pointer);
