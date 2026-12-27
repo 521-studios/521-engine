@@ -53,7 +53,7 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
 // loadRecord(ref): the record, null (no such record) or undefined (not fetched yet). options: registry (compute
 // modules), lists ({ skills: [...] }: the lists a filter may name; an entry is an id, or { id, name } where the id
 // alone can't give the printed name: 'mi_go' is "Mi-Go" (fc82.1)).
-export function build(root, steps, loadRecord, { registry, lists = {}, userCap = USER_CAPS.build } = {}) {
+export function build(root, steps, loadRecord, { registry, lists = {}, userCap = USER_CAPS.build, userReads = USER_CAPS.reads, userPairs = USER_CAPS.pairs } = {}) {
   const listed = (list, id) => (typeof id !== 'string' ? undefined
     : (own(lists, list) ?? []).find((e) => (typeof e === 'string' ? e : typeof e?.id === 'string' ? e.id : undefined) === id));
   const marks = [];
@@ -187,7 +187,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     }
     if (expansion && !expansions.has(expansion)) {
       const nodesOf = Object.fromEntries(Object.entries(x.nodes).map(([n, d]) => [fill(n, '{new}', pick.value), { ...d, data: { ...d.data } }]));
-      expansions.set(expansion, { app: `root/new:${expansion}`, level: 0, obj: { id: root.id, nodes: nodesOf, effects: filled(x.effects ?? [], '{new}', pick.value) } });
+      // An expansion a user record's choice makes counts toward the user caps (521-Architect, #129).
+      expansions.set(expansion, { app: `root/new:${expansion}`, level: 0, obj: { id: root.id, nodes: nodesOf, effects: filled(x.effects ?? [], '{new}', pick.value) }, user: app.user });
       for (const n of Object.keys(nodesOf)) nodes.add(n);
     }
     // data.label: the name of the pick with the smallest step id, so stored order doesn't matter.
@@ -228,16 +229,37 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     ...expansions.values(),
     ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user })),
   ];
-  // User effects across the build (doc 14 §7): counted in application path order, so by step id whatever the stored
-  // order. From the record that would pass the cap on, each loads none of its effects and is marked: the newest go.
-  let userEffects = 0;
+  // User effects across the build (doc 14 §7), under three caps: effects; effects that read (a from), whose chains and
+  // cycles cost the most; and effect-node pairs once wildcards are matched, counted without building them (521-Architect).
+  // Counted in application path order, so by step id whatever the stored order. From the record that would pass a cap
+  // on, each loads none of its effects and is marked: the newest go.
+  const caps = { effects: userCap, reads: userReads, pairs: userPairs };
+  const used = { effects: 0, reads: 0, pairs: 0 };
+  const matched = new Map(); // wildcard target -> how many nodes it reaches
+  const reach = (t) => {
+    if (typeof t !== 'string' || !t.includes('*')) return 1;
+    if (!matched.has(t)) {
+      const want = t.split('.');
+      let n = 0;
+      for (const name of nodes) {
+        const have = name.split('.');
+        if (have.length === want.length && want.every((w, k) => (w === '*' ? have[k] !== '' : w === have[k]))) n++;
+      }
+      matched.set(t, n);
+    }
+    return matched.get(t);
+  };
+  let over = false;
   for (const o of unsorted.filter((x) => x.user).sort((a, b) => cmp(a.app, b.app))) {
-    const n = o.obj.effects?.length ?? 0;
-    if (userEffects + n > userCap) {
-      userEffects = Infinity;
-      mark('too_many_user_effects', { app: o.app, cap: userCap });
+    const effects = o.obj.effects ?? [];
+    const cost = { effects: effects.length, reads: effects.filter((e) => e.from !== undefined).length, pairs: effects.reduce((n, e) => n + reach(fill(e.target, '{app}', o.app)), 0) };
+    const limit = over ? used.limit : Object.keys(caps).find((k) => used[k] + cost[k] > caps[k]);
+    if (limit) {
+      over = true;
+      used.limit = limit;
+      mark('too_many_user_effects', { app: o.app, limit, cap: caps[limit] });
       o.obj = { ...o.obj, effects: [] };
-    } else userEffects += n;
+    } else for (const k of Object.keys(caps)) used[k] += cost[k];
   }
   // User records load after every published one, so a node both declare is always the published record's (a user
   // record can't take over a published node's base or data, only add effects to it).

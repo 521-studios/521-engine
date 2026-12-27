@@ -2,8 +2,9 @@
 // every write and import, and build() on every user record it applies, so no compute, condition, expansion or stacking
 // rule ever arrives from a user, and no record is big enough to stall a build.
 
-// Starting caps (doc 14 §7), to be revisited with real records. build: user effects across one build (521-Architect).
-export const USER_CAPS = { build: 2000, number: 1000000, effects: 100, choices: 50, grants: 50, nodes: 100, string: 20000, depth: 16, bytes: 256 * 1024 };
+// Starting caps (doc 14 §7), to be revisited with real records. Across one build (521-Architect): build, user effects;
+// reads, user effects with a from; pairs, user effect-node pairs once wildcards are matched.
+export const USER_CAPS = { build: 2000, reads: 50, pairs: 5000, number: 1000000, effects: 100, choices: 50, grants: 50, nodes: 100, string: 20000, depth: 16, bytes: 256 * 1024 };
 
 const FIELDS = ['id', 'name', 'type', 'text', 'traits', 'level', 'licence', 'license', 'nodes', 'effects', 'choices', 'grants', 'repeatable', 'json', 'not_encoded'];
 const EFFECT = ['target', 'where', 'op', 'value', 'from', 'bonus_type', 'against', 'level', 'new', 'entry', 'instead'];
@@ -30,7 +31,7 @@ const CHOICE_SHAPES = {
   distinct: (v) => typeof v === 'boolean', new: str, effects: Array.isArray, optional: (v) => typeof v === 'boolean', access: (v) => typeof v === 'boolean', at: str, typical: Array.isArray,
 };
 const GRANT_SHAPES = { id: str, level: int, ref: isObject };
-const shaped = (o, shapes, at, bad) => { for (const [k, ok] of Object.entries(shapes)) if (o[k] !== undefined && !ok(o[k])) bad(`${at}${k} has the wrong shape`); };
+const shaped = (o, shapes, at, bad) => { for (const k of Object.keys(o)) if (Object.hasOwn(shapes, k) && o[k] !== undefined && !shapes[k](o[k])) bad(`${at}${k} has the wrong shape`); };
 
 // options.typed: target prefixes where an effect without a bonus_type gets a hint, not a refusal (pf2e: a Speed or a
 // resistance, whose untyped adds stack where a typed one wouldn't). Returns { ok, errors, hints }.

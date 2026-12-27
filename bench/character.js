@@ -9,6 +9,7 @@
 // level (doc 14 §3), and one proficiency module serves every ranked number through its args.
 import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
+import { USER_CAPS } from '../src/user.js';
 import { characterDocument } from '../pf2e/character.js';
 
 const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -214,20 +215,39 @@ export function run({ now, runs = 15, warm = 3 }) {
     const steps = [{ kind: 'choice', id: '01BENCHLOOP', v: 1, params: { slot: 'root/pick', pick: { id: 'loop' } } }];
     return time(() => build(top, steps, () => loop, { registry }));
   };
-  // The worst user-record builds (fc82.19, doc 14 §7): 20 user records at the 100-effect cap, 2,000 effects in all
-  // (the build-wide cap): every one in a cycle on one node; every one in a cycle through a published module; and every
-  // one reading a node that doesn't exist. build() drops or marks them all.
-  const userWorst = (effect) => {
+  // The worst user-record builds (fc82.19, doc 14 §7), each inside every build-wide cap: 2,000 user effects, 200 of
+  // them reads, 20,000 effect-node pairs, in up to 20 records of 100 effects and 100 nodes. Reads: 200 on one node
+  // (self_cycles), through a published module (module_cycles), of missing nodes (missing), a 200-long chain ending in
+  // the module (chain), one 200-node cycle (long_cycle), 200 random edges over 100 nodes (random); and 180 wildcard
+  // reads over 100 nodes (wildcards, 19,820 pairs). Plain adds fill each to 2,000 effects.
+  const userWorst = (reads, nodes = {}) => {
     const top = { id: 'root', nodes: { x: { base: 0 }, str: { base: 2 }, atk: { base: 0 } }, effects: [{ target: 'atk', compute: READS_STR }],
-      choices: Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, level: 1, from: { type: 'feat' } })) };
-    const loop = { id: 'user:loop', type: 'feat', repeatable: true, effects: Array.from({ length: 100 }, (_, j) => effect(j)) };
-    const steps = top.choices.map((c, i) => ({ kind: 'choice', id: `01BENCHUSER${String(i).padStart(2, '0')}`, v: 1, params: { slot: `root/${c.id}`, pick: { id: 'user:loop' } } }));
-    return time(() => build(top, steps, () => loop, { registry }));
+      choices: Array.from({ length: USER_CAPS.build / 100 + 1 }, (_, i) => ({ id: `p${i}`, level: 1, from: { type: 'feat' } })) };
+    const effects = [...reads, ...Array.from({ length: USER_CAPS.build - reads.length }, () => ({ target: 'x', value: 1 }))];
+    const records = Array.from({ length: USER_CAPS.build / 100 }, (_, i) => ({ id: `user:r${i}`, type: 'feat', effects: effects.slice(i * 100, i * 100 + 100) }));
+    records.push({ id: 'user:nodes', type: 'feat', nodes });
+    const steps = records.map((r, i) => ({ kind: 'choice', id: `01BENCHUSER${String(i).padStart(2, '0')}`, v: 1, params: { slot: `root/p${i}`, pick: { id: r.id } } }));
+    const byId = new Map(records.map((r) => [r.id, r]));
+    const check = build(top, steps, (ref) => byId.get(ref.id), { registry });
+    if (check.marks.some((m) => m.code === 'too_many_user_effects')) throw new Error(`bench user_worst passes a cap: ${JSON.stringify(check.marks.find((m) => m.code === 'too_many_user_effects'))}`);
+    return time(() => build(top, steps, (ref) => byId.get(ref.id), { registry }));
   };
+  // Sized from the caps, so the bench follows them: R reads, and as many wildcard reads over 100 nodes as the pairs
+  // cap lets in beside the plain adds. The nodes go in one record past the 100-node cap: bench input, not checked.
+  const R = USER_CAPS.reads;
+  const W = Math.min(R, Math.floor((USER_CAPS.pairs - USER_CAPS.build) / 99));
+  const named = (name, n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${name}.n${i}`, { base: 0 }]));
+  let seed = 7;
+  const rnd = (n) => ((seed = (seed * 1103515245 + 12345) % 2147483648) % n);
+  const reads = (f) => Array.from({ length: R }, (_, i) => f(i));
   const user_worst = {
-    self_cycles: userWorst(() => ({ target: 'x', from: 'x' })),
-    module_cycles: userWorst(() => ({ target: 'str', from: 'atk' })),
-    missing: userWorst((j) => ({ target: 'x', from: `nowhere.${j}` })),
+    self_cycles: userWorst(reads(() => ({ target: 'x', from: 'x' }))),
+    module_cycles: userWorst(reads(() => ({ target: 'str', from: 'atk' }))),
+    missing: userWorst(reads((j) => ({ target: 'x', from: `nowhere.${j}` }))),
+    chain: userWorst(reads((i) => ({ target: `c.n${i}`, from: i === R - 1 ? 'atk' : `c.n${i + 1}` })), named('c', R)),
+    long_cycle: userWorst(reads((i) => ({ target: `c.n${i}`, from: `c.n${(i + 1) % R}` })), named('c', R)),
+    random: userWorst(reads(() => ({ target: `r.n${rnd(100)}`, from: `r.n${rnd(100)}` })), named('r', 100)),
+    wildcards: userWorst(reads(() => ({ target: 'w.*', from: 'x' })).slice(0, W), named('w', 100)),
   };
   return { realistic: measure('realistic'), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst };
 }
