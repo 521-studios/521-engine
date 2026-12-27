@@ -10,7 +10,7 @@ import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { SIZE_AT, characterDocument } from '../pf2e/character.js';
 import { mergeOverlay } from '../pf2e/records.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
-import { RECORDS, MODULES, REFS } from './fixtures/character/pf2e-records.js';
+import { RECORDS, MODULES, REFS, HUMAN_OVERLAY } from './fixtures/character/pf2e-records.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const SCHEMA = read('../schemas/lab-record-0.1.schema.json');
@@ -239,7 +239,8 @@ test('fc82.1: a language list entry may carry its printed name, and the document
   const steps = F1.steps.map((s) => (s.params.slot === slot ? { ...s, params: { ...s.params, pick: { value: 'mi_go' } } } : s));
   assert.notDeepEqual(steps, F1.steps, 'the fixture has a language pick to swap');
   const result = build(ROOT, steps, recordFor, { registry: REGISTRY, lists });
-  assert.deepEqual([result.marks, result.picks.find((p) => p.slot === slot).name], [[], 'Mi-Go']);
+  // Mi-Go isn't a common language, so a Human may take it only with access (fc82.6): applied, and marked for the GM.
+  assert.deepEqual([result.marks.map((m) => [m.code, m.reason]), result.picks.find((p) => p.slot === slot).name], [[['off_list', 'needs access, ask your GM']], 'Mi-Go']);
   assert.deepEqual(characterDocument(result, { name: 'X' }).stat_block.statistics.languages.languages.map((l) => l.name), ['Common', 'Mi-Go']);
   const both = build(ROOT, [...steps.filter((s) => s.params.slot !== slot), ...steps.filter((s) => s.params.slot === slot).map((s) => ({ ...s, params: { ...s.params, pick: { value: 'dziriak' } } }))], recordFor, { registry: REGISTRY, lists });
   assert.deepEqual(characterDocument(both, { name: 'X' }).stat_block.statistics.languages.languages.map((l) => l.name), ['Common', "D'ziriak"]);
@@ -254,13 +255,13 @@ test('fc82.1: a language list entry may carry its printed name, and the document
 // earlier pick (smaller step id), already gave is marked already_has and stays applied, whatever the steps' order.
 test('fc82.2: a language the character already has is marked on the pick, whatever the order', () => {
   const human = byKey.get(REFS.human.game_id);
-  const overlay = { ...human, effects: human.effects.filter((e) => e.entry === undefined) };
-  delete overlay.json;
+  // change edits the published ancestry, and may return a change to the merged record.
   const variant = (change) => {
     const json = structuredClone(human.json);
-    const o = structuredClone(overlay);
-    change(json.ancestry, o);
-    return { [REFS.human.game_id]: mergeOverlay(json, o) };
+    const after = change(json.ancestry);
+    const record = mergeOverlay(json, structuredClone(HUMAN_OVERLAY));
+    if (typeof after === 'function') after(record);
+    return { [REFS.human.game_id]: record };
   };
   const ANC = '01JG4ZA0000000000000000002';
   const LANG = '01JG4ZA0000000000000000027';
@@ -283,14 +284,14 @@ test('fc82.2: a language the character already has is marked on the pick, whatev
   assert.deepEqual(common.marks, [{ code: 'already_has', step: LANG, slot: `${ANC}/languages`, list: 'languages', entry: 'common', by: [`pf2e:ancestry:human@${ANC}`] }]);
   assert.deepEqual([common.steps.find((s) => s.id === LANG).status, docLanguages(common)], ['applied', ['Common']], 'Common on a Human: applied, listed once, marked');
 
-  const granted = run(F1.steps, variant((a) => a.languages.granted.push({ name: 'Dwarven' })));
+  const granted = run(F1.steps, variant((a) => { a.languages.granted.push({ name: 'Dwarven' }); }));
   assert.deepEqual(granted.marks.map((m) => [m.code, m.step, m.entry]), [['already_has', LANG, 'dwarven']], 'picked, then granted by a changed ancestry');
 
-  const twoSlots = variant((a, o) => o.choices.push({ ...o.choices.find((c) => c.id === 'languages'), id: 'languages_b', count: 1 }));
+  const twoSlots = variant(() => (o) => o.choices.push({ ...o.choices.find((c) => c.id === 'languages'), id: 'languages_b', count: 1 }));
   const second = run([...F1.steps, pick('01JG4ZA0000000000000000098', 'languages_b', 'dwarven')], twoSlots);
   assert.deepEqual(second.marks.map((m) => [m.code, m.step, m.by]), [['already_has', '01JG4ZA0000000000000000098', [`pf2e:ancestry:human@${LANG}`]]], 'two slots: the larger step id');
 
-  const roomy = variant((a, o) => { o.choices.find((c) => c.id === 'languages').count = 2; });
+  const roomy = variant(() => (o) => { o.choices.find((c) => c.id === 'languages').count = 2; });
   const sameSteps = [...F1.steps, pick('01JG4ZA0000000000000000098', 'languages', 'dwarven')];
   for (const order of [sameSteps, [...sameSteps].reverse()]) {
     const same = run(order, roomy);
@@ -301,7 +302,7 @@ test('fc82.2: a language the character already has is marked on the pick, whatev
   assert.deepEqual(taldane.marks.map((m) => [m.code, m.field]), [['list_conflict', 'name'], ['already_has', undefined]]);
   assert.deepEqual(docLanguages(taldane), ['Common'], 'the first source in load order gives the name');
 
-  const counted = run(F1.steps, variant((a, o) => { o.choices.find((c) => c.id === 'languages').count = { node: 'languages' }; }));
+  const counted = run(F1.steps, variant(() => (o) => { o.choices.find((c) => c.id === 'languages').count = { node: 'languages' }; }));
   assert.deepEqual(counted.marks.map((m) => [m.code, m.node]), [['bad_reference', 'languages']], 'a count can\'t read a list');
 });
 
@@ -310,10 +311,8 @@ test('fc82.2: a Cavern Elf shows only Darkvision, and held keeps Low-Light Visio
   const heritage = byKey.get(REFS.skilled_human.game_id);
   const json = structuredClone(human.json);
   json.ancestry.senses = [{ name: 'Low-Light Vision' }];
-  const overlay = { ...human, effects: human.effects.filter((e) => e.entry === undefined) };
-  delete overlay.json;
   const swap = {
-    [REFS.human.game_id]: mergeOverlay(json, overlay),
+    [REFS.human.game_id]: mergeOverlay(json, HUMAN_OVERLAY),
     [REFS.skilled_human.game_id]: { ...heritage, effects: [...(heritage.effects ?? []), { target: 'senses', op: 'add', entry: { id: 'darkvision', name: 'Darkvision' } }] },
   };
   const result = build(ROOT, F1.steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });

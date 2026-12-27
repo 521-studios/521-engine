@@ -350,8 +350,9 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
 
   function offList(c, pick, slot) {
     if ('value' in pick) {
-      if (c.options && !c.options.includes(pick.value)) return { reason: 'not in options' };
-      if (c.from?.list !== undefined) return listed(c.from.list, pick.value) !== undefined ? undefined : { reason: `not on list ${c.from.list}` };
+      if (c.from?.list !== undefined && listed(c.from.list, pick.value) === undefined) return { reason: `not on list ${c.from.list}` };
+      // access (fc82.6): print offers these and "any other … to which you have access", which is the GM's call.
+      if (c.options && !c.options.includes(pick.value)) return { reason: c.access ? 'needs access, ask your GM' : 'not in options' };
       return undefined;
     }
     const record = loadRecord(pick);
@@ -387,7 +388,8 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
   // Open: each slot that exists with fewer answers than its count, and with some of its pool left.
   const open = [
     ...(top ? [] : ['root/level']),
-    ...slots.filter(([slot, c]) => slot !== 'root/level' && (answers.get(slot)?.length ?? 0) < (counts.get(slot) ?? 0)
+    // An optional choice (fc82.6: alternate boosts, voluntary flaws) is never waiting on an answer.
+    ...slots.filter(([slot, c]) => slot !== 'root/level' && !c.optional && (answers.get(slot)?.length ?? 0) < (counts.get(slot) ?? 0)
       && (c.pool === undefined || (left.get(c.pool) ?? 0) > 0)).map(([slot]) => slot),
   ];
 

@@ -56,6 +56,9 @@ export const ROAD_MAPS = {
 };
 
 // Proficiency ranks, in order.
+// Player Core p. 89, Common Languages. No published language record says whether it is common, so the list is here.
+export const COMMON_LANGUAGES = ['common', 'draconic', 'dwarven', 'elven', 'fey', 'gnomish', 'goblin', 'halfling', 'jotun', 'orcish', 'sakvroth'];
+
 export const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
 
 // DCs by level, -1 to 25: LEVEL_DCS[level + 1]. GM Core p. 53's table starts at 0; the books print 13 for -1.
