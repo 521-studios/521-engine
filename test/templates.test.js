@@ -350,6 +350,26 @@ test('add_item: a speed of a type already there only raises it; a name already t
   assert.deepEqual(add('$.abilities', { name: 'Grab' }).abilities, ['Grab'], 'an empty list takes a string');
 });
 
+test('add_item and add_items: a Strike is already there only if name and weapon match; every Strike is Melee or Ranged (ph0y)', () => {
+  const strike = (name, weapon) => ({ name, attack: { name, attack_type: name.toLowerCase(), ...(weapon ? { weapon } : {}) } });
+  const ability = (name) => ({ name, ability: { name } });
+  const cases = [
+    [[strike('Melee', 'jaws')], strike('Melee', 'stinger'), 2],
+    [[strike('Melee', 'jaws')], strike('Melee', 'jaws'), 1],
+    [[strike('Melee', 'jaws')], strike('melee', 'Jaws'), 1],
+    [[strike('Ranged', 'stinger')], strike('Melee', 'stinger'), 2],
+    [[ability('Melee')], strike('Melee', 'stinger'), 2],
+    [[strike('Melee', 'jaws')], ability('Melee'), 1],
+    [[strike('Melee')], strike('Melee', ''), 1],
+  ];
+  for (const operation of ['add_item', 'add_items']) {
+    for (const [have, item, n] of cases) {
+      const got = run({ stat_block: { offense: { offensive_actions: JSON.parse(JSON.stringify(have)) } } }, { operation, target: '$.offense.offensive_actions', item });
+      assert.equal(got.offense.offensive_actions.length, n, `${operation}: ${JSON.stringify(have)} + ${JSON.stringify(item)}`);
+    }
+  }
+});
+
 test('add_item: a resistance keeps its own exceptions; only the highest counts (ovqs)', () => {
   const r = (value, ...except) => ({ name: 'physical', subtype: 'resistance', value, ...(except.length ? { modifiers: except.map((name) => ({ name })) } : {}) });
   const add = (have, item) => run({ stat_block: { res: have } }, { operation: 'add_item', target: '$.res', item }).res;
