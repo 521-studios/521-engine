@@ -252,3 +252,17 @@ test('a node over its data.max is marked over_max once, and its value stands', (
   const marks = build(root, [choice('O', 'root/pick', { id: 'own' })], (ref) => ({ own })[ref.id]).marks.filter((m) => m.code === 'over_max');
   assert.deepEqual(marks, [{ code: 'over_max', node: 'n.O', max: 0, value: 1 }]);
 });
+
+test('an option with when is on the list while its node is in range, inclusive; a missing node is bad_reference, unchecked (fc82.6.1)', () => {
+  const when = (w, access) => ({ ...ROOT, choices: [...ROOT.choices, { id: 'w', level: 1, options: ['x', { id: 'y', when: w }], ...(access ? { access } : {}), effects: [{ target: 'a.y', value: 1 }] }] });
+  const marks = (root, value, more = []) => build(root, [...more, choice('A', 'root/w', { value })], (ref) => ({}[ref.id])).marks.map((m) => [m.code, m.reason ?? m.node]);
+  const bump = () => [choice('B', 'root/boost', { value: 'x' })];
+  // a.x is 0, or 1 after a boost: the node a pick elsewhere moves.
+  assert.deepEqual([marks(when({ node: 'a.x', min: 1 }), 'y'), marks(when({ node: 'a.x', min: 1 }), 'y', bump())], [[['off_list', 'not in options']], []]);
+  assert.deepEqual([marks(when({ node: 'a.x', max: 0 }), 'y'), marks(when({ node: 'a.x', max: 0 }), 'y', bump())], [[], [['off_list', 'not in options']]]);
+  assert.deepEqual(marks(when({ node: 'a.x', min: 0, max: 0 }), 'y'), [], 'both bounds inclusive');
+  assert.deepEqual(marks(when({ node: 'a.x', min: 1 }), 'x'), [], 'a plain option is unconditional');
+  // access offers values off the list, not an option whose when fails.
+  assert.deepEqual([marks(when({ node: 'a.x', min: 1 }, true), 'y'), marks(when({ node: 'a.x', min: 1 }, true), 'z')], [[['off_list', 'not in options']], [['off_list', 'needs access, ask your GM']]]);
+  assert.deepEqual(marks(when({ node: 'no.such', min: 1 }), 'y'), [['bad_reference', 'no.such']]);
+});

@@ -81,8 +81,10 @@ export function printedRules(published) {
       { target: 'ancestry.boosts.fixed', value: -1 }, { target: 'ancestry.boosts.flaw', value: 1 },
       { target: 'ancestry.boosts.free', value: -free }, { target: 'ancestry.boosts.alternate', value: 2 }] },
     { id: 'alternate_boosts', level: 1, count: { node: 'ancestry.boosts.alternate' }, distinct: true, options: ATTRIBUTES, effects: [boost('{pick}', 1)] },
-    // "You can't apply more than one flaw to any single attribute modifier" (p. 24).
-    { id: 'voluntary_flaws', level: 1, optional: true, count: ATTRIBUTES.length, distinct: true, options: ATTRIBUTES.filter((t) => !flaws.includes(t)), effects: [boost('{pick}', -1)] },
+    // "You can't apply more than one flaw to any single attribute modifier" (p. 24): a printed flaw's attribute is an
+    // option only while the alternate boosts have taken that flaw away (ancestry.boosts.flaw 0).
+    { id: 'voluntary_flaws', level: 1, optional: true, count: ATTRIBUTES.length, distinct: true,
+      options: ATTRIBUTES.map((t) => (flaws.includes(t) ? { id: t, when: { node: 'ancestry.boosts.flaw', min: 0 } } : t)), effects: [boost('{pick}', -1)] },
   );
 
   // Additional languages (p. 89): Intelligence plus the printed base, at least the base, from the printed choices and

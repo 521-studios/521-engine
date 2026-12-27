@@ -15,7 +15,7 @@ Background read for it: PSRD-Engine (`~/PSRD-Engine`) and PCGen's source (`githu
 
 ## 1. Records and applications
 
-A **record** is a game object (doc 02) with two more optional fields, `choices` and `grants` (labs.md §5). A class, an ancestry, a feat and the built-in `pf2e:rules:character` record are all records.
+A **record** is a game object (doc 02) with two more optional fields, `choices` and `grants` (labs.md §5). A class, an ancestry, a feat and the built-in `pf2e:rules:character` record are all records. An entry in a choice's `options` is a value or, since fc82.6.1, `{ id, when }`: an option that holds only while a node is in range (§4).
 
 An **application** is one use of a record in a build. Its id is a path:
 
@@ -132,6 +132,11 @@ Built in step 4 PR 2: `load(obj, registry, { level })` gives each effect the hig
 - A value written as `{ node: 'ancestry.trait' }` reads the character at the end.
 - `{ list: 'skills' }` names a list the system defines. A value pick is either on it or `off_list`.
 - A filter field the engine doesn't know marks the pick `off_list` with the field named, rather than passing silently.
+
+**Conditional options** (fc82.6.1). An entry in `options` is a value, or `{ id, when: { node, min?, max? } }`: that option is on the list only while the node resolves within `min`..`max`, both inclusive plain numbers. So a picker must read `id` from an object entry. It shows an option whose `when` fails as disabled, not hidden, so the player sees it exists.
+- `when` is read in the end check (§5, step 6) like any filter, so it only marks and never gates: a pick of it stays applied, marked `off_list` 'not in options'. That is the reason even on a choice with `access`, since asking the GM about access is the wrong advice there; a value not in `options` keeps the access wording.
+- A `when` naming a node the build doesn't have marks the choice `bad_reference` once and isn't checked, so the pick gets no `off_list` too.
+- The end state decides, not the order of steps: a voluntary Con flaw stored before the alternate boosts has no mark.
 
 The host uses the same filter to build the picker's list from the index. Only the check is the engine's.
 
@@ -261,7 +266,7 @@ labs.md §6 decided the shape: `.js` is what we write, JSON plus reviewed module
   - Fixed `attribute_boosts.attributes` give +1 each, and `attribute_flaws` give -1 each.
   - `free: N` gives a choice `boosts`, count N, distinct. Its options are the six attributes minus the fixed boosts, since one source's boosts go to different attributes; a flawed attribute stays available.
   - Player Core's alternate ancestry boosts (p. 24: "replace your ancestry's listed attribute boosts and attribute flaws entirely and instead select two free attribute boosts") are offered for every ancestry from the same fields. They use three nodes: `printed` (base N), `flaw` (base -1) and `alternate` (base 0), plus a node at base 1 for the fixed boosts when N isn't 1. An optional pick `alternate` zeroes the printed ones and sets `alternate` to 2. `boosts` and `alternate_boosts` are two choices whose `count` reads those nodes. A choice with `optional: true` is left out of `open` while unanswered.
-  - Voluntary flaws (Player Core p. 24, optional: additional flaws, "no more than one flaw to any single attribute modifier") are an optional distinct choice, `voluntary_flaws`, of up to six attributes, each -1.
+  - Voluntary flaws (Player Core p. 24, optional: additional flaws, "no more than one flaw to any single attribute modifier") are an optional distinct choice, `voluntary_flaws`, of up to six attributes, each -1. A printed flaw's attribute is a conditional option (§4), `when: { node: 'ancestry.boosts.flaw', min: 0 }`, so it opens once the alternate boosts take the printed flaw away (fc82.6.1).
   - `languages.additional.base` gives a choice `languages`, count `{ node: attributes.int, plus: base, min: base }`. Its options are the record's printed `choices` plus Player Core's common languages, copied into the rules file with the page, since no published language says whether it is common. Any other language is applied and marked "needs access, ask your GM", not as a mistake.
   - `sizes` with more than one entry give a choice `size` at `SIZE_AT`. `hit_points_by_size` gives the nodes `ancestry.{app}.hp.<size>` (0 for each size it doesn't print) and the size choice's effect `{ target: 'hp_max', from: 'ancestry.{app}.hp.{pick}' }`.
   - A heritage's `sections` (Swimming Animal's Aquatic and Water-dwelling) are text only, so its overlay writes that choice.
