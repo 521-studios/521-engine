@@ -25,11 +25,17 @@ function rng(seed) {
   };
 }
 
-const PROF = 'cmp:b0';
-const modules = () => {
+// Proficiency, as the #86 fighter's: 0 untrained, else 2 x rank + level, read through graph.resolve. Module args
+// are PR 2, so each ranked number gets its own module (cmp:b<i>); the work per resolve is the same.
+const RANKED = [...SKILLS.map((s) => `skills.${s}`), ...SAVES.map((s) => `saves.${s}`), 'perception', 'class_dc', 'ac'];
+const profId = (i) => `cmp:b${i.toString(16)}`;
+export const modules = () => {
   const r = new Registry();
-  // proficiency: rank 0 adds nothing, else 2 * rank + level, as pf2e's.
-  r.addModule(PROF, () => 0);
+  RANKED.forEach((n, i) => r.addModule(profId(i), ({ graph }) => {
+    const rank = graph.resolve(`rank.${n}`);
+    return rank > 0 ? 2 * rank + graph.resolve('level') : 0;
+  }));
+  r.addModule(profId(RANKED.length), ({ graph }) => graph.resolve('rank.gear.martial') > 0 ? 2 * graph.resolve('rank.gear.martial') + graph.resolve('level') : 0);
   return r;
 };
 
@@ -43,25 +49,27 @@ function root(doc) {
     nodes[name] = { base, ...(pointer ? { pointer: `/${name}` } : {}), ...(data ? { data } : {}) };
   };
   ATTRS.forEach((a) => put(`attributes.${a}`, 0));
-  const ranked = [...SKILLS.map((s) => `skills.${s}`), ...SAVES.map((s) => `saves.${s}`), 'perception', 'class_dc', 'ac'];
-  ranked.forEach((n, i) => {
+  RANKED.forEach((n, i) => {
     put(`rank.${n}`, 0, false);
     put(n, n === 'ac' ? 10 : n === 'class_dc' ? 10 : 0, true, { attribute: ATTRS[i % 6], kind: n.split('.')[0] });
-    effects.push({ target: n, from: `attributes.${ATTRS[i % 6]}` }, { target: n, from: `rank.${n}` }, { target: n, from: 'level' });
+    effects.push({ target: n, from: `attributes.${ATTRS[i % 6]}` }, { target: n, compute: profId(i) });
   });
-  for (const k of ['unarmed', 'simple', 'martial', 'advanced', 'unarmored', 'light', 'medium', 'heavy']) put(`rank.gear.${k}`, 0, false);
+  for (const k of ['unarmed', 'simple', 'martial', 'advanced', 'unarmored', 'light', 'medium', 'heavy']) {
+    put(`rank.gear.${k}`, 0, false);
+    effects.push({ target: `rank.gear.${k}`, value: 1, bonus_type: 'rank' });
+  }
   put('hp', 8);
   effects.push({ target: 'hp', from: 'attributes.con' }, { target: 'hp', from: 'level' });
   const damage = {};
   for (let i = 0; i < 8; i++) {
     put(`strike.s${i}.attack`, 0, true, { attribute: i % 2 ? 'dex' : 'str', kind: 'strike' });
-    effects.push({ target: `strike.s${i}.attack`, from: `attributes.${i % 2 ? 'dex' : 'str'}` }, { target: `strike.s${i}.attack`, from: 'rank.gear.martial' });
+    effects.push({ target: `strike.s${i}.attack`, from: `attributes.${i % 2 ? 'dex' : 'str'}` }, { target: `strike.s${i}.attack`, compute: profId(RANKED.length) });
     doc[`dmg${i}`] = [{ formula: '1d8', damage_type: 'slashing' }];
     damage[`strike.s${i}.damage`] = { pointer: `/dmg${i}`, components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] };
     effects.push({ target: `strike.s${i}.damage.0.flat`, from: 'attributes.str' });
   }
   // A few wildcards over every skill, read with where, as armor and conditions do.
-  effects.push({ target: 'skills.*', value: -1, bonus_type: 'status', where: { attribute: 'dex' } }, { target: 'skills.*', compute: PROF, where: { attribute: 'str' } });
+  effects.push({ target: 'skills.*', value: -1, bonus_type: 'status', where: { attribute: 'dex' } }, { target: 'skills.*', value: -1, bonus_type: 'item', where: { attribute: 'str' } });
   return { id: 'root', stacking: { rank: 'highest', status: 'highest', circumstance: 'highest', item: 'highest' }, nodes, damage, effects };
 }
 
