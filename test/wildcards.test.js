@@ -151,3 +151,13 @@ test('the target index follows every change: a modifier added, removed by source
   dag.addNode('s.a', { base: 4 });
   assert.equal(dag.resolve('s.a'), 4);
 });
+
+test('the index matches as matches() did on odd names: a damage named with a leading dot owns its nodes; a node named *.x counts its modifier once', () => {
+  const dag = new DAG();
+  dag.addDamage('.d', { pointer: '/d', components: [{ count: 1, die: 6, flat: 0, type: 'fire' }] });
+  assert.throws(() => dag.removeNode('.d.0.count'), /belongs to damage \.d/);
+  dag.addNode('*.x', { base: 1 });
+  dag.addModifier({ source: 's', target: '*.x', value: 1 });
+  assert.equal(dag.explain('*.x').modifiers.length, 1);
+  assert.equal(dag.resolve('*.x'), 2);
+});

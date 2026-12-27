@@ -29,7 +29,8 @@ export class DAG {
   #damage = new Map();
   #appends = [];
   #byTarget = null; // #modifiers indexed for #explain: { exact: Map(target -> [i]), wild: Map(bucket -> [[i, segments]]) }; null when stale
-  #resolved = null; // the explain memo resolve(), resolveAll() and applyTo() share, until the graph changes
+  #resolved = null; // the explain memo resolve(), resolveAll() and applyTo() share, until the graph changes. Sound because a
+  // compute module is a function of the graph alone (doc 06): nothing outside the graph can change a value.
 
   // Every change to nodes, damage, modifiers or rules goes through here first.
   #changed() {
@@ -130,7 +131,7 @@ export class DAG {
 
   #owner(name) {
     // A damage's nodes are named under it (<damage>.<i>.count), so only the name's own prefixes can own it.
-    for (let at = name.indexOf('.'); at > 0; at = name.indexOf('.', at + 1)) {
+    for (let at = name.indexOf('.', 1); at !== -1; at = name.indexOf('.', at + 1)) {
       const d = name.slice(0, at);
       const rec = this.#damage.get(d);
       if (rec && (rec.nodes.includes(name) || rec.appendedNodes.includes(name))) return d;
@@ -373,7 +374,7 @@ export class DAG {
     const { exact, wild } = this.#byTarget;
     const n = name.split('.');
     const fits = ([, t]) => t.every((seg, k) => (seg === '*' ? n[k] !== '' : seg === n[k]));
-    const hits = [...(wild.get(`${n.length}:${n[0]}`) ?? []), ...(n[0] === '' ? [] : wild.get(`${n.length}:*`) ?? [])].filter(fits).map(([i]) => i);
+    const hits = [...(wild.get(`${n.length}:${n[0]}`) ?? []), ...(n[0] === '' || n[0] === '*' ? [] : wild.get(`${n.length}:*`) ?? [])].filter(fits).map(([i]) => i);
     const at = exact.get(name) ?? [];
     return (hits.length ? [...at, ...hits].sort((a, b) => a - b) : at).map((i) => this.#modifiers[i]);
   }
