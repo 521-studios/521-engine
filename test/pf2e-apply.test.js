@@ -726,6 +726,22 @@ test('h1hn.65: setting an ability damage type or persistence rewords its text, a
   const shared = breather('Deals 2d6 spirit, then 2d6 spirit.', [41], ['2d6', '2d6']);
   assert.equal(damageWordsSpan(ability(shared), ability(shared).damage[1]), null, 'another entry says the same');
   assert.equal(ability(apply(shared, set(`${D}/damage_type`, 'fire'))).text, 'Deals 2d6 spirit, then 2d6 spirit.');
+  for (const [text, formula] of [['Deals 1d6+4 spirit.', '4'], ['Deals 1d6+2d6 spirit.', '2d6']]) {
+    const doc = breather(text, [41], [formula]);
+    assert.equal(damageWordsSpan(ability(doc), ability(doc).damage[0]), null, `${formula} is not the tail of a longer formula`);
+    assert.equal(ability(apply(doc, set(`${D}/damage_type`, 'fire'))).text, text);
+  }
+  const ball = breather('Deals 2d6 spiritball.', [41], ['2d6']);
+  assert.equal(damageWordsSpan(ability(ball), ability(ball).damage[0]), null, 'not the start of a longer word');
+  const staged = breather('Breathes.', [41], ['2d6']);
+  ability(staged).stages = [{ text: 'Stage 1 2d6 spirit damage (1 round)' }];
+  assert.equal(ability(apply(staged, set(`${D}/damage_type`, 'poison'))).stages[0].text, 'Stage 1 2d6 poison damage (1 round)', 'a stage');
+  const pair = breather('Deals 2d6 spirit and 2d6 fire.', [41], ['2d6', '2d6']);
+  ability(pair).damage[1].damage_type = 'fire';
+  assert.equal(ability(apply(pair, set(`${D}/damage_type`, 'fire'))).text, 'Deals 2d6 spirit and 2d6 fire.', "not onto another entry's words");
+  const both = breather('Deals 1d6 spirit and 1d6 persistent spirit.', [41], ['1d6', '1d6']);
+  ability(both).damage[1].persistent = true;
+  assert.equal(ability(apply(both, set(`${D}/damage_type`, 'cold'))).text, 'Deals 1d6 cold and 1d6 persistent spirit.', 'plain and persistent are told apart');
   const attack = base();
   attack.stat_block.offense.offensive_actions[0].attack.text = 'Bites for 1d6+2 piercing.';
   const out = apply(attack, set(`${JAWS}/attack/damage/@base.piercing.0/damage_type`, 'slashing'));

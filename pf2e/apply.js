@@ -546,7 +546,8 @@ export function damageWordsSpan(ability, entry, list = ability?.damage) {
   const words = damageWords(entry);
   if (!isObject(ability) || words === undefined || !Array.isArray(list)) return null;
   if (list.filter((e) => damageWords(e) === words).length > 1) return null;
-  const hits = hitsIn(ability, words);
+  // Not the tail of a longer formula: '4 fire' is not in '1d6+4 fire', nor '2d6 fire' in '1d6+2d6 fire'.
+  const hits = hitsIn(ability, words).filter((h) => !/[+-]/.test(valueAt(ability, h.field)[h.start - 1] ?? ''));
   return hits.length === 1 ? hits[0] : null;
 }
 
@@ -570,7 +571,9 @@ function follow(doc, pointer, was) {
   if (list === 'damage' && (field === 'damage_type' || field === 'persistent') && isObject(ability) && ability.subtype === 'ability' && Array.isArray(ability.damage)) {
     const old = { ...entry, [field]: was };
     const [from, to] = [damageWords(old), damageWords(entry)];
-    const hit = from !== to && to !== undefined && damageWordsSpan(ability, old, ability.damage.map((e) => (e === entry ? old : e)));
+    // Not onto another entry's words either: the text would then say them twice, and neither could follow again.
+    const hit = from !== to && to !== undefined && !ability.damage.some((e) => e !== entry && damageWords(e) === to)
+      && damageWordsSpan(ability, old, ability.damage.map((e) => (e === entry ? old : e)));
     if (hit) reword(ability, [hit], to);
     return;
   }
