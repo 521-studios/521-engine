@@ -192,3 +192,68 @@ test('a waiting answer: a level 5 choice in a level 1 build does not apply', () 
   file.steps[0].params.pick = { number: 1 };
   assert.ok(replay(file).waiting.some((s) => s.params.slot.endsWith('/fighter-feat-4')));
 });
+
+// A Monster Lab creature (labs.md §13 step 3): Ogre Warrior made Elite, AC +1, Rare, and Chain Mail in place of its
+// Hide Armor, exported by monster-lab (b0e3440, staging's rules data) and its refs given their book and page.
+// Monster Lab's replay made its json; this checks the file, its refs, and that the json shows each step.
+const CREATURE = read('../schemas/examples/pf2e-creature.json');
+const md5 = (s) => createHash('md5').update(s).digest('hex');
+
+const equipOf = (file) => file.steps.find((s) => s.kind === 'equip').params;
+
+test('creature: the file matches the schema, and it starts from a published creature unless built from scratch', () => {
+  assert.deepEqual(validate(SCHEMA, CREATURE), []);
+  const nobase = { ...structuredClone(CREATURE), base: null };
+  assert.notDeepEqual(validate(SCHEMA, nobase), [], 'a creature with no roadmap needs its base');
+  const scratch = { ...structuredClone(CREATURE), base: null };
+  scratch.steps = [{ kind: 'roadmap', id: '01MATMCWZ6R4H7C6V00H2QJXM5', v: 1, params: { road_map: 'brute', level: 2 } }];
+  assert.deepEqual(validate(SCHEMA, scratch), [], 'a from-scratch creature starts with roadmap and no base');
+  assert.notDeepEqual(validate(SCHEMA, { ...scratch, base: CREATURE.base }), [], 'a roadmap creature has no base');
+  const old = structuredClone(CREATURE);
+  equipOf(old).item = { name: 'Chain Mail' };
+  assert.notDeepEqual(validate(SCHEMA, old), [], 'an equip names its item by ref');
+  const untyped = structuredClone(CREATURE);
+  delete untyped.steps[0].params.type;
+  assert.notDeepEqual(validate(SCHEMA, untyped), [], 'a template step says whether it is a template or a family');
+  const nested = structuredClone(CREATURE);
+  const { type, ...ref } = nested.steps[0].params;
+  nested.steps[0].params = { template: ref, type };
+  assert.notDeepEqual(validate(SCHEMA, nested), [], "a template step's ref is flat in its params");
+  const orphan = structuredClone(CREATURE);
+  delete equipOf(orphan).replaced;
+  assert.notDeepEqual(validate(SCHEMA, orphan), [], 'an armor swap comes with the ref of what it replaces');
+  const swap = structuredClone(CREATURE);
+  const { item } = equipOf(swap);
+  swap.steps.find((s) => s.kind === 'equip').params = { item, replaces: 'base.strike.club.0' };
+  assert.deepEqual(validate(SCHEMA, swap), [], 'a weapon swap names the Strike it replaces, with no replaced or slot');
+  const worn = structuredClone(CREATURE);
+  equipOf(worn).worn = { 'base.leather-armor.1': CREATURE.base };
+  assert.deepEqual(validate(SCHEMA, worn), [], "an equip may list the creature's other armor");
+  equipOf(worn).worn['base.leather-armor.1'] = { name: 'Leather Armor' };
+  assert.notDeepEqual(validate(SCHEMA, worn), [], 'worn holds refs');
+});
+
+test("creature: every creature and item ref hashes to its game_id; the template's entry_id is its record's", () => {
+  const refs = [CREATURE.base, ...CREATURE.steps.flatMap((s) => [s.params.item, s.params.replaced])].filter((r) => r?.entry_id);
+  assert.equal(refs.length, 3);
+  for (const r of refs) assert.equal(md5(`${r.book}: ${r.page}: ${r.name}`), r.game_id, r.name);
+  // Template and family game ids don't hash from book, page and name yet (PFSRD2-Parser-9ouk, bd_521Studios-290b),
+  // so entry_id is the stable reference: Elite's, as pfsrd2-data has it.
+  const elite = read('./fixtures/template-parity/data/monster_templates/monster_core/elite.json');
+  const t = CREATURE.steps[0].params;
+  assert.deepEqual([t.name, t.entry_id, t.book, t.page], [elite.name, elite['entry-id'], elite.sources[0].name, elite.sources[0].page]);
+});
+
+test('creature: its json shows each step on the Ogre Warrior (level 3, AC 17, Common, Hide Armor)', () => {
+  const sb = CREATURE.json.stat_block;
+  assert.deepEqual(CREATURE.steps.map((s) => s.kind), ['template', 'bonus', 'add', 'equip']);
+  assert.equal(CREATURE.json.name, CREATURE.name);
+  assert.equal(CREATURE.json.sources[0].page, CREATURE.base.page);
+  assert.equal(sb.defense.hitpoints[0].hp, 65, 'Elite at level 4: 50 + 15');
+  assert.equal(sb.creature_type.level, 4, 'Elite: one level up');
+  assert.equal(sb.creature_type.rarity, 'Rare');
+  assert.ok(sb.creature_type.traits.some((t) => t.name === 'Rare'));
+  assert.equal(sb.defense.ac.value, 21, '17, +2 Elite, +1 the bonus, +1 Chain Mail (4) over Hide Armor (3)');
+  const gear = JSON.stringify(sb).toLowerCase();
+  assert.ok(gear.includes('chain mail') && !gear.includes('hide armor'));
+});
