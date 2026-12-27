@@ -256,3 +256,14 @@ test('resolve() shares its results until the graph changes: a new stacking rule 
   dag.load({ id: 'o', effects: [{ target: 'b', value: 1 }] });
   assert.deepEqual(dag.resolveAll(), { b: 6, a: 7 });
 });
+
+test('a dropped effect leaves a node that was already resolved: the cached modifier lists follow removeEffect (fc82.5)', () => {
+  const g = new DAG();
+  g.addNode('x');
+  g.addModifier({ source: 's', target: 'x', value: 2, effect: 0 });
+  g.addModifier({ source: 's', target: 'x', value: 3, effect: 1 });
+  g.addModifier({ source: 't', target: 'x', value: 5, effect: 1 });
+  assert.equal(g.resolve('x'), 10);
+  g.removeEffect('s', 1);
+  assert.equal(g.resolve('x'), 7);
+});

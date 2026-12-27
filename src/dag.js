@@ -41,7 +41,7 @@ export class DAG {
   #rules = new Map();
   #damage = new Map();
   #appends = [];
-  #byTarget = null; // #modifiers indexed for #explain: { exact: Map(target -> [i]), wild: Map(bucket -> [[i, segments]]) }; null when stale
+  #byTarget = null; // #index(): { exact: Map(target -> [i]), wild: Map(bucket -> [[i, segments]]), bySource, cache }; null when stale
   #resolved = null; // the explain memo resolve(), resolveAll() and applyTo() share, until the graph changes. Sound because a
   // compute module is a function of the graph alone (doc 06): nothing outside the graph can change a value.
 
@@ -235,7 +235,9 @@ export class DAG {
   // One loaded effect: build() drops an effect that fails a resolve (doc 14 §5). It's marked dropped, not removed,
   // so the target index stands: a build dropping many cycles one at a time doesn't rebuild it each time.
   removeEffect(source, effect) {
-    for (const m of this.#modifiers) if (m.source === source && m.effect === effect) m.dropped = true;
+    const index = this.#index();
+    for (const m of index.bySource.get(source) ?? []) if (m.effect === effect) m.dropped = true;
+    index.cache.clear();
     this.#resolved = null;
   }
 
@@ -404,7 +406,8 @@ export class DAG {
     const rank = isRank(node);
     const added = new Map(); // entry -> its place in the order the modifiers were added: the last set added wins
     const all = this.#targeting(name)
-      .filter((m) => Object.entries(m.where ?? {}).every(([k, v]) => node.data?.[k] === v))
+      // An absent where is skipped: Object.entries on an empty object for every modifier was a third of a goja build.
+      .filter((m) => !m.where || Object.entries(m.where).every(([k, v]) => node.data?.[k] === v))
       .map((m, i) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
         added.set(entry, i);
@@ -488,25 +491,37 @@ export class DAG {
     return { modifiers, resolved: rank, steps };
   }
 
-  // The modifiers aimed at name, exactly or by wildcard, in the order they were added.
-  #targeting(name) {
+  // #modifiers indexed by target and by source, built once per graph change; cache holds #targeting's answers until a
+  // change or a dropped effect (fc82.5: the per-call sort and filter, and removeEffect's full scan, were a fifth of a
+  // goja build).
+  #index() {
     if (!this.#byTarget) {
       const exact = new Map();
       const wild = new Map(); // '<segments>:<first segment or *>' -> [[i, segments]]
+      const bySource = new Map();
       const push = (map, key, v) => (map.has(key) ? map.get(key).push(v) : map.set(key, [v]));
       this.#modifiers.forEach((m, i) => {
+        push(bySource, m.source, m);
         if (!m.target.includes('*')) return push(exact, m.target, i);
         const t = m.target.split('.');
         push(wild, `${t.length}:${t[0]}`, [i, t]);
       });
-      this.#byTarget = { exact, wild };
+      this.#byTarget = { exact, wild, bySource, cache: new Map() };
     }
-    const { exact, wild } = this.#byTarget;
+    return this.#byTarget;
+  }
+
+  // The modifiers aimed at name, exactly or by wildcard, in the order they were added. Callers don't change the array.
+  #targeting(name) {
+    const { exact, wild, cache } = this.#index();
+    if (cache.has(name)) return cache.get(name);
     const n = name.split('.');
     const fits = ([, t]) => t.every((seg, k) => (seg === '*' ? n[k] !== '' : seg === n[k]));
     const hits = [...(wild.get(`${n.length}:${n[0]}`) ?? []), ...(n[0] === '' || n[0] === '*' ? [] : wild.get(`${n.length}:*`) ?? [])].filter(fits).map(([i]) => i);
     const at = exact.get(name) ?? [];
-    return (hits.length ? [...at, ...hits].sort((a, b) => a - b) : at).map((i) => this.#modifiers[i]).filter((m) => !m.dropped);
+    const found = (hits.length ? [...at, ...hits].sort((a, b) => a - b) : at).map((i) => this.#modifiers[i]).filter((m) => !m.dropped);
+    cache.set(name, found);
+    return found;
   }
 
   // The node's value from these modifier lines: the last set, stacking, then data.min's floor. Marks each line kept or
