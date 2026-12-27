@@ -1,1 +1,80 @@
-{}
+{
+  "monster_families/bestiary/lich.json": [
+    {
+      "creature": "monsters/bestiary/aasimar_redeemer.json",
+      "path": "/stat_block/creature_type/creature_types",
+      "reason": "kgnp: the family prints that it loses the traits of its life as a living creature; until that is data (PFSRD2-Parser-i48u.2) both engines keep the base's types, so they aren't locked in here"
+    },
+    {
+      "creature": "monsters/bestiary/aasimar_redeemer.json",
+      "path": "/stat_block/creature_type/traits",
+      "reason": "as above"
+    },
+    {
+      "creature": "monsters/bestiary/adult_red_dragon.json",
+      "path": "/stat_block/creature_type/creature_types",
+      "reason": "as above"
+    },
+    {
+      "creature": "monsters/bestiary/adult_red_dragon.json",
+      "path": "/stat_block/creature_type/traits",
+      "reason": "as above"
+    },
+    {
+      "creature": "monsters/bestiary/goblin_warrior.json",
+      "path": "/stat_block/creature_type/creature_types",
+      "reason": "as above"
+    },
+    {
+      "creature": "monsters/bestiary/goblin_warrior.json",
+      "path": "/stat_block/creature_type/traits",
+      "reason": "as above"
+    },
+    {
+      "creature": "monsters/bestiary/grizzly_bear.json",
+      "path": "/stat_block/creature_type/creature_types",
+      "reason": "as above"
+    },
+    {
+      "creature": "monsters/bestiary/grizzly_bear.json",
+      "path": "/stat_block/creature_type/traits",
+      "reason": "as above"
+    }
+  ],
+  "monster_families/book_of_the_dead/vampire_jiang-shi.json": [
+    {
+      "creature": "monsters/bestiary/cloaker.json",
+      "path": "/stat_block/creature_type/creature_types",
+      "reason": "kgnp: the family prints that it loses the traits of its life as a living creature; until that is data (PFSRD2-Parser-i48u.2) both engines keep the base's types, so they aren't locked in here"
+    },
+    {
+      "creature": "monsters/bestiary/cloaker.json",
+      "path": "/stat_block/creature_type/traits",
+      "reason": "as above"
+    }
+  ],
+  "monster_families/bestiary/vampire.json": [
+    {
+      "creature": "monsters/monster_core/iron_hag.json",
+      "path": "/stat_block/creature_type/creature_types",
+      "reason": "kgnp: the family prints that it loses the traits of its life as a living creature; until that is data (PFSRD2-Parser-i48u.2) both engines keep the base's types, so they aren't locked in here"
+    },
+    {
+      "creature": "monsters/monster_core/iron_hag.json",
+      "path": "/stat_block/creature_type/traits",
+      "reason": "as above"
+    }
+  ],
+  "monster_families/bestiary_2/worm_that_walks.json": [
+    {
+      "creature": "monsters/monster_core/iron_hag.json",
+      "path": "/stat_block/creature_type/creature_types",
+      "reason": "kgnp: the family prints that it loses the traits of its life as a living creature; until that is data (PFSRD2-Parser-i48u.2) both engines keep the base's types, so they aren't locked in here"
+    },
+    {
+      "creature": "monsters/monster_core/iron_hag.json",
+      "path": "/stat_block/creature_type/traits",
+      "reason": "as above"
+    }
+  ]
+}
