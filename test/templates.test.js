@@ -697,7 +697,7 @@ test('055m: goDiff makes jsondiff v0.7.0\'s ops: sorted keys, a shrunk list remo
   assert.deepEqual(goDiff(x, y, 0), goDiff(x, y), 'comparing JSON first changes only the speed');
 });
 
-test('brnt: [N] picks one element, and warn hears what Go leaves silent', () => {
+test('[N] picks one element (Go too since data-api #161), and warn hears what Go leaves silent', () => {
   const doc = () => ({ stat_block: { defense: {}, offense: { offensive_actions: [{ attack: { damage: [{ formula: '1d6' }, { formula: '1d4' }] } }] } } });
   const dmg = run(doc(), { operation: 'replace', target: '$.offense.offensive_actions[0].attack.damage[1].formula', value: '2d4' }).offense.offensive_actions[0].attack.damage;
   assert.deepEqual(dmg.map((d) => d.formula), ['1d6', '2d4']);

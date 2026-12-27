@@ -79,7 +79,7 @@ function resolveSegments(current, segments, index) {
       return rest.length === 0 ? [{ parent: current, key: i, index: i }] : resolveSegments(elem, rest, i);
     });
   }
-  // [N]: element N (Go resolves it to nothing; brnt).
+  // [N]: element N, as Go does since pfsrd2-data-api #161 (gycc).
   const n = /^\[(\d+)\]$/.exec(seg);
   if (n) {
     const i = Number(n[1]);
