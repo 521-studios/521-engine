@@ -187,10 +187,12 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     }
     if (expansion && !expansions.has(expansion)) {
       const nodesOf = Object.fromEntries(Object.entries(x.nodes).map(([n, d]) => [fill(n, '{new}', pick.value), { ...d, data: { ...d.data } }]));
-      // An expansion a user record's choice makes counts toward the user caps (521-Architect, #129).
       expansions.set(expansion, { app: `root/new:${expansion}`, level: 0, obj: { id: root.id, nodes: nodesOf, effects: filled(x.effects ?? [], '{new}', pick.value) }, user: app.user });
       for (const n of Object.keys(nodesOf)) nodes.add(n);
     }
+    // An expansion counts toward the user caps only if every pick that makes it is a user record's: a published pick
+    // of the same Lore clears the flag, whichever came first (521-Architect, #129).
+    if (expansion && !app.user) expansions.get(expansion).user = false;
     // data.label: the name of the pick with the smallest step id, so stored order doesn't matter.
     const ex = expansion && expansions.get(expansion);
     if (ex && !(ex.by < s.id)) {

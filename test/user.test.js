@@ -74,7 +74,7 @@ test('user effects across the build: from the record that passes the cap on, non
     assert.deepEqual([r.graph.resolve('a'), r.graph.resolve('b')], [2, 0], 'S3 would fit, but is newer than S2');
     assert.equal(r.steps.every((s) => s.status === 'applied'), true, 'the entry stays, only its effects go');
   }
-  assert.equal(USER_CAPS.build, 2000);
+  assert.equal(USER_CAPS.build, 1000);
 });
 
 test('review of #128: a granted user record is checked; a user node never takes over a published one; json.sources and appends are shaped', () => {
@@ -120,8 +120,8 @@ const BODY = {
   effects: [{ target: 'ac', from: 'dex' }, { target: 'atk', compute: 'cmp:5e1f' }],
   choices: Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, level: 1, from: { type: 'feat' } })),
 };
-// The reads cap (200) is lifted here, so the drops themselves are what's tested.
-const many = (records, caps = { userReads: 2000 }) => {
+// The build and reads caps are lifted here, so the drops themselves are what's tested.
+const many = (records, caps = { userReads: 2000, userCap: 2000 }) => {
   const steps = records.map((_, i) => pick(`S${String(i).padStart(2, '0')}`, `p${i}`, `r${i}`));
   return build(BODY, steps, (ref) => records[Number(ref.lab.id.slice(1))], { registry: REG, ...caps });
 };
@@ -151,7 +151,7 @@ test('2,000 user reads of a missing node are marked bad_reference before any res
 });
 
 test('two more build-wide caps: user effects that read, and effect-node pairs once wildcards match, counted the same way', () => {
-  assert.deepEqual([USER_CAPS.reads, USER_CAPS.pairs], [50, 5000]);
+  assert.deepEqual([USER_CAPS.build, USER_CAPS.reads, USER_CAPS.pairs], [1000, 50, 2500]);
   // 300 reads in three records: the third passes 200, so it and everything after load nothing.
   const reads = Array.from({ length: 3 }, (_, i) => user(`r${i}`, Array.from({ length: 100 }, () => ({ target: 'x', from: 'str' }))));
   const r = many([...reads, user('r3', [{ target: 'x', value: 1 }])], { userReads: 200 });
@@ -181,4 +181,18 @@ test("a user record's choice effects count toward the user caps", () => {
   const r = build(BODY, steps, () => rec, { registry: REG, userReads: 1 });
   assert.deepEqual(r.marks.filter((m) => m.code === 'too_many_user_effects').map((m) => [m.app, m.limit]), [['S01', 'reads']]);
   assert.equal(r.graph.resolve('x'), 1, 'the record\'s own +1 stays; the pick\'s two reads go');
+});
+
+test('an expansion a published pick also makes is not a user one, in either stored order (521-Architect, #129)', () => {
+  const root = { ...BODY, expansions: { lore: { nodes: { 'lore.{new}': { base: 0 } }, effects: [{ target: 'lore.{new}', value: 7 }] } },
+    choices: [...BODY.choices, { id: 'pl', level: 1, new: 'lore', effects: [{ target: 'lore.{pick}', value: 1 }] }] };
+  const rec = { ...user('r0', [{ target: 'x', value: 1 }]), choices: [{ id: 'c', level: 1, new: 'lore', effects: [{ target: 'lore.{pick}', value: 1 }] }] };
+  const steps = [pick('S00', 'p0', 'r0'), { kind: 'choice', id: 'S01', v: 1, params: { slot: 'S00/c', pick: { value: 'sea' } } },
+    { kind: 'choice', id: 'S02', v: 1, params: { slot: 'root/pl', pick: { value: 'sea' } } }];
+  const sea = (order) => {
+    const r = build(root, order.map((i) => steps[i]), () => rec, { registry: REG, userCap: 2 });
+    return [r.graph.resolve('lore.sea'), r.marks.filter((m) => m.code === 'too_many_user_effects')];
+  };
+  assert.deepEqual(sea([0, 1, 2]), [9, []]);
+  assert.deepEqual(sea([2, 0, 1]), [9, []]);
 });

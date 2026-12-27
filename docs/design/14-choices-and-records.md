@@ -311,7 +311,7 @@ checkUserRecord(record) → { ok: true } | { ok: false, errors: [...] }
 - **A record with text and no effects passes:** a line on the sheet, as on paper.
 - **Hints, not refusals:** an untyped add to a target starting with one of `typed` (pf2e's `TYPED_TARGETS`: a Speed or a resistance) gets a hint, since an untyped one stacks with everything.
 - **In build():** a user record (any ref that carries `json`, with or without `lab`, or an id starting `user:`) that a pick or an equip brings is checked again. One that fails waits with its errors, and nothing of it loads; one a grant brings is marked `bad_record` and skipped. A user effect whose target names no number, list or damage node in the build is marked `bad_reference`, and the rest of its record applies. User records load after every published one, so a node both declare is the published record's (the user record is the one marked `node_conflict`).
-- **The build-wide caps** (`USER_CAPS`; options `userCap`, `userReads`, `userPairs`): 2,000 user effects; 50 of them with a `from` (chains and cycles cost the most); 5,000 user effect-node pairs once wildcards are matched (counted without building them: `skills.*` is one pair per skill). Counted in application path order, so by step id whatever the stored order, and a user record's choice effects and expansions count too. The record that would pass any of them, and every user record after it, loads no effects and is marked `too_many_user_effects` with the `limit` it passed, so the newest go. The entries themselves stay applied. Timed below.
+- **The build-wide caps** (`USER_CAPS`; options `userCap`, `userReads`, `userPairs`): 1,000 user effects; 50 of them with a `from` (chains and cycles cost the most); 2,500 user effect-node pairs once wildcards are matched (counted without building them: `skills.*` is one pair per skill). Counted in application path order, so by step id whatever the stored order, and a user record's choice effects and expansions count too. The record that would pass any of them, and every user record after it, loads no effects and is marked `too_many_user_effects` with the `limit` it passed, so the newest go. The entries themselves stay applied. Timed below.
 
 A user record can target any existing node with a declarative effect, as a GM override can (doc 09). There's no privileged node to protect. What the check protects against is code running, a changed stacking rule, and sheer size. The `{pick}` rules (§2) keep an answer from writing outside the targets its record wrote, and §5 keeps a bad combination from losing the build.
 
@@ -446,21 +446,22 @@ The nodes nearly all belong to the root, which now has both ranks for 17 weapon 
 | 400 | 7.1 | 188.8 / 145.6 | about 550–950 |
 | 1,000 | 25.2 | 1,173 / 907 | about 3,400–5,900 |
 
-**The user-record worst cases** (fc82.19, 521-Architect; the bench's `user_worst`, sized from `USER_CAPS`): user records at the 100-effect cap up to the build cap, `USER_CAPS.reads` of their effects reading, the rest plain adds. `self_cycles`: the reads all `x from x`. `module_cycles`: `str from atk`, where a published compute module makes `atk` from `str`. `missing`: each reads a node that doesn't exist. `chain`: a chain of reads ending in the module. `long_cycle`: one cycle through every read. `random`: random edges over 100 nodes. `wildcards`: as many reads of `w.*` over 100 nodes as the pairs cap lets in beside the plain adds. goja on ares, GOGC=400, GOMAXPROCS=2, 15 runs, median (max), load about 7; Labs scaled ×2.8 typical and ×3.7 slow (§9).
+**The user-record worst cases** (fc82.19, 521-Architect; the bench's `user_worst`, sized from `USER_CAPS`): user records at the 100-effect cap up to the build cap, `USER_CAPS.reads` of their effects reading, the rest plain adds. `self_cycles`: the reads all `x from x`. `module_cycles`: `str from atk`, where a published compute module makes `atk` from `str`. `missing`: each reads a node that doesn't exist. `chain`: a chain of reads ending in the module. `long_cycle`: one cycle through every read. `random`: random edges over 100 nodes. `wildcards`: as many reads of `w.*` over 100 nodes as the pairs cap lets in beside the plain adds. goja on ares, GOGC=400, GOMAXPROCS=2, 15 runs, median (max), load about 6; Labs scaled ×2.8 typical and ×3.7 slow (§9).
 
-Architect's starting caps, 200 reads and 20,000 pairs, timed far over the budget: `random` 323 ms and `wildcards` 297 ms in goja, so about 900 ms on Labs. The caps are now 50 reads and 5,000 pairs:
+Architect's starting caps, 200 reads and 20,000 pairs, timed far over the budget: `random` 323 ms and `wildcards` 297 ms in goja, so about 900 ms on Labs. At 2,000 user effects, the plain adds alone (`missing`, whose reads drop at once) took 73 ms. The caps are now 1,000 user effects, 50 reads and 2,500 pairs (521-Architect, 2026-12-27). `realistic_long_cycle` is the long cycle on top of the realistic character, with the document written; the others start from three nodes:
 
-| Case (build 2,000, reads 50, pairs 5,000) | Node (ms) | goja (ms) | Labs, typical | Labs, slow |
-|---|---|---|---|---|
-| self_cycles | 5.1 | 93 (114) | 260 | 344 |
-| module_cycles | 5.5 | 82 (110) | 230 | 303 |
-| missing | 3.6 | 73 (93) | 204 | 270 |
-| chain | 2.8 | 70 (92) | 196 | 259 |
-| long_cycle | 6.8 | 119 (145) | 333 | 440 |
-| random | 5.7 | 102 (137) | 286 | 377 |
-| wildcards | 5.4 | 98 (109) | 274 | 363 |
+| Case (build 1,000, reads 50, pairs 2,500) | goja (ms) | Labs, typical | Labs, slow |
+|---|---|---|---|
+| self_cycles | 35 (43) | 98 | 130 |
+| module_cycles | 41 (47) | 115 | 152 |
+| missing | 35 (45) | 98 | 130 |
+| chain | 39 (49) | 109 | 144 |
+| long_cycle | 77 (88) | 216 | 285 |
+| random | 62 (86) | 174 | 229 |
+| wildcards | 53 (66) | 148 | 196 |
+| realistic_long_cycle | 158 (185) | 442 | 585 |
 
-With 1,000 user effects instead (same run, same load): self_cycles 39, module_cycles 43, missing 42, chain 42, long_cycle 99, random 75, wildcards 98 ms in goja, so the plain adds fit and the reads and pairs don't, yet. Not settled: the plain adds alone (`missing`, whose reads drop at once) are near the slow bound at 2,000, which the first table of fc82.19 hid, since there every user effect dropped. A 200-long user chain on a 100-long published one fits the stack in node and goja (a test), so the reads cap is about time, not the stack. Before fc82.19, self_cycles took 1,996 ms in goja: cycles dropped one a scan, and each drop scanned every modifier. A published record with many cycles on one node (`many_cycles`) is still n², 1,000 taking about 700 ms, since published records are reviewed and have none.
+The 250 ms budget is for real characters. These caps are against a hostile one: a 50-node loop has to be written on purpose, and it slows only its own character. 521-Architect accepts going over the budget there and keeps 50 reads, since 25 saved little and could pinch a real homebrew class; no cleverer algorithm. The aim is to keep such a character under about half a second on Labs. realistic_long_cycle, timed here at load about 6, is over that on a slow request; Architect timed the same case at 99 ms. A 200-long user chain on a 100-long published one fits the stack in node and goja (a test), so the reads cap is about time, not the stack. Before fc82.19, self_cycles took 1,996 ms in goja: cycles dropped one a scan, and each drop scanned every modifier. A published record with many cycles on one node (`many_cycles`) is still n², 1,000 taking about 700 ms, since published records are reviewed and have none.
 
 Before the review a dropped cycle reloaded the whole graph: 1,000 took 1,486 ms in Node. Now the graph is built once and a dropped effect is marked in place. One scan drops every independent failure, but a node whose effects all read themselves gives one cycle per scan, and each scan reads that node's effects again, so the time grows with n². **User records need a cap** (§7): at most 100 effects a record keeps one bad record's worst case near 90 ms on the Labs service. Several bad records add up, which the import check (§7) should refuse before a build sees them. fc82.5 skips an absent `where` instead of calling `Object.entries` on an empty object for every modifier, which halves it in goja: 1,000 cycles went from 877 to about 460 ms on ares. The table's goja and Labs columns were measured before fc82.5. Realistic and stress don't change, and in the realistic build no hotspot stands out: the time is spread over the DAG's load and resolve. A source index for `removeEffect` and a cache of each node's modifiers were tried and left out: neither moved a number.
 
