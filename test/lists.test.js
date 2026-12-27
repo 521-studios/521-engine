@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DAG } from '../src/index.js';
-import { entryId, mergeOverlay, publishedEffects } from '../pf2e/records.js';
+import { entryId, mergeOverlay, overlayFor, publishedEffects } from '../pf2e/records.js';
+import { OVERLAYS } from '../pf2e/records/index.js';
 
 const root = { id: 'root', nodes: { languages: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true }, hp: { base: 0 } } };
 const add = (target, entry, extra = {}) => ({ target, op: 'add', entry, ...extra });
@@ -117,4 +118,16 @@ test('damage is refused on a list name; an entry field named constructor merges 
   const { resolved, conflicts } = g.explain('l');
   assert.deepEqual([resolved, conflicts], [[{ id: 'x', sources: ['a', 'b'], constructor: 'c' }], undefined]);
   assert.throws(() => g.addModifier({ source: 'c', target: 'l', op: 'add', entry: { id: 'y', sources: ['z'] } }), /no sources/);
+});
+
+test('overlayFor: an overlay by entry_id, else by id; null for none (doc 14 §6)', () => {
+  const root = overlayFor({ id: 'pf2e:rules:character' });
+  assert.equal(root.id, 'pf2e:rules:character');
+  assert.ok(OVERLAYS.includes(root));
+  assert.ok(root.nodes['rank.skills.athletics'] && root.choices.some((c) => c.id === 'ancestry'));
+  assert.equal(overlayFor({ id: 'pf2e:rules:none' }), null);
+  assert.equal(overlayFor({ entry_id: 'no-such-entry' }), null);
+  assert.equal(overlayFor(undefined), null);
+  const ids = OVERLAYS.flatMap((o) => [o.entry_id, o.id].filter(Boolean));
+  assert.equal(new Set(ids).size, ids.length, 'no two overlays share a key');
 });

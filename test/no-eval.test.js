@@ -23,9 +23,11 @@ test('the ban catches each pattern', () => {
   assert.equal(hits('const evaluate = 1; setTimeout(fn, 0);').length, 0);
 });
 
-test('src/ never compiles code at runtime', () => {
-  const dir = new URL('../src/', import.meta.url);
-  for (const file of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.js'))) {
-    assert.deepEqual(hits(readFileSync(new URL(file, dir), 'utf8')), [], file);
+test('src/ and pf2e/ (its records included) never compile code at runtime', () => {
+  for (const d of ['../src/', '../pf2e/']) {
+    const dir = new URL(d, import.meta.url);
+    for (const file of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.js'))) {
+      assert.deepEqual(hits(readFileSync(new URL(file, dir), 'utf8')), [], `${d}${file}`);
+    }
   }
 });

@@ -1,6 +1,16 @@
 // Published records and their overlays (doc 14 §6). A host's loadRecord returns mergeOverlay(published, overlay):
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
+import { OVERLAYS } from './records/index.js';
+
+// The overlay for a ref: by its entry_id (a published record's), else its id (a rule's, such as pf2e:rules:character).
+// null if there is none: such a record loads with no rules (§6). Indexed on first use, since goja's bundle defines
+// OVERLAYS after this file.
+let byKey;
+export function overlayFor(ref) {
+  byKey ??= new Map(OVERLAYS.flatMap((o) => [o.entry_id, o.id].filter((k) => typeof k === 'string').map((k) => [k, o])));
+  return byKey.get(ref?.entry_id) ?? byKey.get(ref?.id) ?? null;
+}
 
 // An entry's id from its printed name: lower case, apostrophes dropped, any other run of punctuation or spaces one
 // '_' ("D'ziriak" is dziriak, Mi-Go is mi_go). Saved picks hold these ids, so the rule is fixed: no two of the 132

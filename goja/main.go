@@ -121,7 +121,44 @@ func buildBundle(root string) string {
 		}
 		bundle.WriteString(module(string(b)))
 	}
+	bundle.WriteString(records(filepath.Join(root, "pf2e", "records")))
 	return bundle.String()
+}
+
+var recordImport = regexp.MustCompile(`(?m)^import (\w+) from '\./([^']+)';\n?`)
+var exportDefault = regexp.MustCompile(`(?m)^export default `)
+
+var anyImport = regexp.MustCompile(`(?m)^import\b.*$`)
+var pf2eImport = regexp.MustCompile(`^import \{[^}]*\} from '\.\./\.\./[a-z0-9_-]+\.js';$`)
+
+// pf2e/records (doc 14 §6): each file index.js imports becomes a const holding its default export, then index.js
+// itself. index.js imports only records, as `import name from './type/file.js';` on one line, and a record imports
+// only named exports from pf2e/*.js, whose exports the bundle already defines, each on one line. Anything else
+// stops the bundle here rather than failing later in goja.
+func records(dir string) string {
+	index, err := os.ReadFile(filepath.Join(dir, "index.js"))
+	if err != nil {
+		panic(err)
+	}
+	if n, m := len(anyImport.FindAllString(string(index), -1)), len(recordImport.FindAllString(string(index), -1)); n != m {
+		panic(fmt.Sprintf("pf2e/records/index.js: %d import lines, %d of the form import name from './type/file.js';", n, m))
+	}
+	var out strings.Builder
+	for _, m := range recordImport.FindAllStringSubmatch(string(index), -1) {
+		b, err := os.ReadFile(filepath.Join(dir, m[2]))
+		if err != nil {
+			panic(err)
+		}
+		for _, line := range anyImport.FindAllString(string(b), -1) {
+			if !pf2eImport.MatchString(line) {
+				panic(fmt.Sprintf("pf2e/records/%s: %q: a record imports named exports from pf2e/*.js, on one line", m[2], line))
+			}
+		}
+		body := exportDefault.ReplaceAllString(importLine.ReplaceAllString(string(b), ""), "return ")
+		fmt.Fprintf(&out, "const %s = (() => {\n%s\n})();\n", m[1], body)
+	}
+	out.WriteString(module(recordImport.ReplaceAllString(string(index), "")))
+	return out.String()
 }
 
 const engineExport = "var Engine = { applyTemplate, applyTemplateResult, templateObject, applyOps, diff };\n"
