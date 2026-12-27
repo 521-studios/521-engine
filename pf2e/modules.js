@@ -57,12 +57,16 @@ const whenNode = ({ graph, args }) => (graph.resolve(args.node) > 0 ? args.value
 // Stealth). With no printed Strength value it is never met.
 const armorCheck = ({ graph, args }) => (!args.always && args.strength !== undefined && graph.resolve('attributes.str') >= args.strength ? 0 : args.penalty);
 
+// Critical specialization (fc82.17): 1 while a grant's node is set and the Strike's best rank (its category or its
+// group, as STRIKE_PROFICIENCY) is at least min. The Fighter's Weapon Mastery is critical_specialization.master, min 3.
+const criticalSpecialization = ({ graph, args }) => (graph.resolve(args.node) > 0 && Math.max(...args.ranks.map((n) => graph.resolve(n))) >= args.min ? 1 : 0);
+
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:dc73adc787cb': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
   'cmp:1082ca427a81': weaponSpecialization,
   'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed,
-  'cmp:447aa816e94c': whenNode, 'cmp:98740d49e2f6': armorCheck };
+  'cmp:447aa816e94c': whenNode, 'cmp:0e2e86c1d44b': criticalSpecialization, 'cmp:98740d49e2f6': armorCheck };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
@@ -76,4 +80,5 @@ export const WEAPON_SPECIALIZATION = 'cmp:1082ca427a81';
 export const DEX_CAP = 'cmp:74d8361084bb';
 export const ARMOR_SPEED = 'cmp:171ff5eba391';
 export const WHEN_NODE = 'cmp:447aa816e94c';
+export const CRITICAL_SPECIALIZATION = 'cmp:0e2e86c1d44b';
 export const ARMOR_CHECK = 'cmp:98740d49e2f6';

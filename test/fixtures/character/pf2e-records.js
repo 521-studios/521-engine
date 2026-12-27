@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mergeOverlay, overlayFor } from '../../../pf2e/records.js';
 import { OVERLAYS } from '../../../pf2e/records/index.js';
-import { MODULES as PF2E_MODULES, WEAPON_SPECIALIZATION } from '../../../pf2e/modules.js';
+import { CRITICAL_SPECIALIZATION, MODULES as PF2E_MODULES, WEAPON_SPECIALIZATION } from '../../../pf2e/modules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const GROUPS = ['axe', 'bow', 'brawling', 'club', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'spear', 'sword'];
@@ -129,6 +129,8 @@ const LONGSWORD = {
     'strikes.{app}.melee.attack': { base: 0 },
     'strikes.{app}.melee.map2': { base: -5 },
     'strikes.{app}.melee.map3': { base: -10 },
+    // As strikeRules gives the published Longsword (test/printed-rules.test.js checks they match).
+    'strikes.{app}.melee.critical_specialization': { base: 0, data: { group: 'sword', text: 'The target is made off-balance by your attack, becoming off-guard until the start of your next turn.' } },
   },
   damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] } },
   effects: [
@@ -138,6 +140,7 @@ const LONGSWORD = {
     { target: 'strikes.{app}.melee.map3', from: 'strikes.{app}.melee.attack' },
     { target: 'strikes.{app}.melee.damage.0.flat', from: 'attributes.str', bonus_type: 'ability' },
     { target: 'strikes.{app}.melee.damage.0.flat', compute: WEAPON_SPECIALIZATION, args: { ranks: ['rank.weapons.martial', 'rank.weapon_groups.sword'] } },
+    { target: 'strikes.{app}.melee.critical_specialization', compute: CRITICAL_SPECIALIZATION, args: { ranks: ['rank.weapons.martial', 'rank.weapon_groups.sword'], min: 3, node: 'critical_specialization.master' } },
   ],
 };
 // A shield's +2 counts only when raised; the sheet shows it as a note, not in AC.
@@ -157,6 +160,7 @@ const FIST = { ...mergeOverlay(FIST_JSON, overlayFor({ entry_id: FIST_JSON['entr
 export const HUMAN_OVERLAY = (({ json, ...overlay }) => overlay)(HUMAN);
 
 // Each record with a published one goes through mergeOverlay, as a host's loadRecord does (doc 14 §6).
+export { LONGSWORD };
 export const RECORDS = [
   overlayFor({ id: 'pf2e:rules:character' }), HUMAN, SKILLED_HUMAN, GUARD, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, LONGSWORD, STEEL_SHIELD,
   ...Object.entries(FEATS).map(([k, [level, traits]]) => plain(k, 'feat', { level, traits })),

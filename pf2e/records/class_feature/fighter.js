@@ -22,7 +22,7 @@ export default [
   }),
   feature('weapon-mastery', 'Fighter Weapon Mastery', {
     choices: [group(5, 3, 2)],
-    not_encoded: ['You gain access to the critical specialization effects of all weapons and unarmed attacks for which you have master proficiency.'],
+    effects: [{ target: 'critical_specialization.master', op: 'rank', value: 1 }],
   }),
   feature('battlefield-surveyor', 'Battlefield Surveyor', { effects: [rank('perception', 3)], not_encoded: ['+2 circumstance bonus to Perception checks for initiative.'] }),
   feature('weapon-specialization', 'Weapon Specialization', { effects: [{ target: 'weapon_specialization', op: 'rank', value: 1 }] }),

@@ -10,8 +10,10 @@ import { Registry, build } from '../src/index.js';
 import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { SIZE_AT, characterDocument } from '../pf2e/character.js';
 import { mergeOverlay } from '../pf2e/records.js';
+import { strikeRules } from '../pf2e/strikes.js';
+import { CRITICAL_SPECIALIZATION } from '../pf2e/modules.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
-import { RECORDS, MODULES, REFS, HUMAN_OVERLAY } from './fixtures/character/pf2e-records.js';
+import { LONGSWORD, RECORDS, MODULES, REFS, HUMAN_OVERLAY } from './fixtures/character/pf2e-records.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const SCHEMA = read('../schemas/lab-record-0.1.schema.json');
@@ -74,7 +76,7 @@ for (const [L, file] of Object.entries(EXAMPLES)) {
     }
     // A damage node has no pointer (doc 14 §1), so a Strike the writer misses would be silent: count them.
     const { dag, doc } = replay(file);
-    const damage = new Set(dag.names().filter((n) => n.startsWith('strikes.')).map((n) => n.replace(/\.damage\..*$/, '')).filter((n) => !n.match(/\.(attack|map2|map3)$/)));
+    const damage = new Set(dag.names().filter((n) => n.startsWith('strikes.')).map((n) => n.replace(/\.damage\..*$/, '')).filter((n) => !n.match(/\.(attack|map2|map3|critical_specialization)$/)));
     assert.equal(doc.stat_block.offense.offensive_actions.length, damage.size);
   });
 }
@@ -493,6 +495,32 @@ test('weapon specialization: by each Strike\'s own rank from 7th level, greater 
   // Str +4. The Fist is expert (unarmed) until Weapon Legend makes it master at 13th; the Longsword is master from 5th
   // (Fighter Weapon Mastery, swords).
   assert.deepEqual([flat(5), flat(7), flat(15)], [[4, 4], [4 + 2, 4 + 3], [4 + 6, 4 + 6]]);
+});
+
+test('critical specialization (fc82.17): Weapon Mastery from 5th covers a master Strike; below master the node is 0, its text still in data', () => {
+  const F5 = EXAMPLES['fighter-5'];
+  const at = (n, swap = (r) => r) => build(ROOT, F5.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)),
+    (ref) => swap(recordFor(ref)), { registry: REGISTRY, lists: LISTS }).graph;
+  const crit = (g) => ['fist', 'sword'].map((w) => {
+    const node = g.names().find((x) => (w === 'fist' ? /^strikes\.root\/fist\.melee\.critical_specialization$/ : /^strikes\.(?!root).*\.melee\.critical_specialization$/).test(x));
+    const { data } = g.explain(node);
+    return [g.resolve(node), data.group, /^The target /.test(data.text)];
+  });
+  // The hand-written Longsword in the fixtures matches print, so these builds mean what print does.
+  const printed = strikeRules(read('./fixtures/character/published/weapons/player_core/longsword.json'), { melee: { mode: 'melee' } });
+  const fromPrint = (r) => [Object.entries(r.nodes).find(([k]) => k.endsWith('.critical_specialization')), r.effects.find((e) => e.target.endsWith('.critical_specialization'))];
+  assert.deepEqual(fromPrint(LONGSWORD), fromPrint(printed));
+  // The Longsword is master from 5th (swords); the Fist is expert until Weapon Legend makes it master at 13th.
+  assert.deepEqual([crit(at(4)), crit(at(5)), crit(at(13))], [
+    [[0, 'brawling', true], [0, 'sword', true]], [[0, 'brawling', true], [1, 'sword', true]], [[1, 'brawling', true], [1, 'sword', true]]]);
+  // An advanced sword is only expert at 5th (Weapon Mastery: "expert with the advanced weapons in that group") and
+  // still at 13th; Versatile Legend makes advanced weapons master at 19th.
+  const saber = strikeRules(read('./fixtures/character/published/weapons/player_core/sawtooth_saber.json'), { melee: { mode: 'melee' } });
+  const effect = saber.effects.find((e) => e.compute === CRITICAL_SPECIALIZATION);
+  assert.deepEqual([at(5), at(13), at(19)].map((g) => MODULES[effect.compute]({ graph: g, args: effect.args })), [0, 0, 1]);
+  // A grant by group needs no module: a wildcard with where on the node's data.
+  const brawler = (r) => (r.id === 'pf2e:shield:steel-shield' ? { ...r, effects: [...(r.effects ?? []), { target: 'strikes.*.*.critical_specialization', value: 1, where: { group: 'brawling' } }] } : r);
+  assert.deepEqual(crit(at(4, brawler)).map(([v]) => v), [1, 0]);
 });
 
 // Armor from print (fc82.15), on the level 1 fighter: Str +4, Dex +1, trained in every armor, Speed 25.
