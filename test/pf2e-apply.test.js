@@ -665,3 +665,39 @@ test('add gives a creature its first language, or telepathy, when it has no lang
   assert.equal(add('c', 'languages', { name: 'Common' }, { stat_block: {} }).status, 'waiting');
   assert.equal(add('d', 'languages', 'Common').status, 'failed');
 });
+
+// tvdz (Monster Lab's Strike editing): agile reworks the later attacks; a trait goes in name order; damage with a
+// formula goes before effect-only entries. Glabrezu's pincer and claw, as pfsrd2-data has them.
+test('tvdz: adding or removing agile reworks the second and third attacks, only from the standard spacing', () => {
+  const trait = (name) => ({ name, type: 'trait' });
+  const pincer = (bonuses, traits) => ({ name: 'Melee', offensive_action_type: 'attack', attack: { attack_type: 'melee', weapon: 'pincer', name: 'Melee', traits: traits.map(trait),
+    bonus: { bonuses, link: { alt: bonuses.slice(1).map((b) => `+${b}`).join('/'), name: bonuses.slice(1).map((b) => `+${b}`).join('/'), type: 'link' } } } });
+  const doc = (strike) => tagItems({ name: 'Glabrezu', stat_block: { offense: { offensive_actions: [strike] } } }, 'base');
+  const attack = (d) => d.stat_block.offense.offensive_actions[0].attack;
+  const s = (d) => `/stat_block/offense/offensive_actions/@${d.stat_block.offense.offensive_actions[0].lab_id}/attack/traits`;
+  const add = (d, name) => apply(d, { id: 'x', v: 1, kind: 'add', params: { section: s(d), item: trait(name) } });
+  const remove = (d, name) => apply(d, { id: 'y', v: 1, kind: 'remove', params: { target: `${s(d)}/@${attack(d).traits.find((t) => t.name === name).lab_id}` } });
+
+  const agile = add(doc(pincer([27, 22, 17], ['Deadly', 'Evil', 'Magical', 'Reach'])), 'Agile');
+  assert.deepEqual(attack(agile).bonus.bonuses, [27, 23, 19], 'the pincer made agile: 27/23/19');
+  assert.deepEqual([attack(agile).bonus.link.alt, attack(agile).bonus.link.name], ['+23/+19', '+23/+19']);
+  assert.deepEqual(attack(agile).traits.map((t) => t.name), ['Agile', 'Deadly', 'Evil', 'Magical', 'Reach']);
+  const claw = remove(doc(pincer([27, 23, 19], ['Agile', 'Evil', 'Magical', 'Reach'])), 'Agile');
+  assert.deepEqual(attack(claw).bonus.bonuses, [27, 22, 17], 'the claw without agile: 27/22/17');
+  assert.deepEqual(attack(add(doc(pincer([27, 21, 15], ['Evil'])), 'Agile')).bonus.bonuses, [27, 21, 15], 'odd spacing is left as printed');
+  assert.deepEqual(attack(add(doc(pincer([27, 22, 17], ['Evil'])), 'Magical')).bonus.bonuses, [27, 22, 17], 'another trait changes nothing');
+  assert.deepEqual(attack(add(doc(pincer([-1, -6, -11], ['Evil'])), 'Agile')).bonus.bonuses, [-1, -5, -9], 'below zero');
+  const reach = add(doc(pincer([10, 5, 0], ['Agile', 'Reach 10 feet'])), 'magical');
+  assert.deepEqual(attack(reach).traits.map((t) => t.name), ['Agile', 'magical', 'Reach 10 feet'], 'name order, ignoring case');
+});
+
+test('tvdz: damage with a formula goes before the first entry that is only an effect', () => {
+  const dmg = (formula, damage_type) => ({ formula, damage_type, subtype: 'attack_damage', type: 'stat_block_section' });
+  const doc = (damage) => tagItems({ name: 'G', stat_block: { offense: { offensive_actions: [{ name: 'Melee', offensive_action_type: 'attack', attack: { attack_type: 'melee', damage } }] } } }, 'base');
+  const add = (d, item) => apply(d, { id: 'z', v: 1, kind: 'add', params: { section: `/stat_block/offense/offensive_actions/@${d.stat_block.offense.offensive_actions[0].lab_id}/attack/damage`, item } });
+  const show = (d) => d.stat_block.offense.offensive_actions[0].attack.damage.map((x) => x.formula ?? x.effect);
+  const grab = { effect: 'Grab', subtype: 'attack_damage', type: 'stat_block_section' };
+  assert.deepEqual(show(add(doc([dmg('3d10+13', 'bludgeoning'), dmg('1d6', 'evil'), grab]), dmg('1d6', 'bleed'))), ['3d10+13', '1d6', '1d6', 'Grab'], 'before Grab');
+  assert.deepEqual(show(add(doc([dmg('3d10+13', 'bludgeoning')]), dmg('1d6', 'bleed'))), ['3d10+13', '1d6'], 'with no effect, at the end');
+  assert.deepEqual(show(add(doc([dmg('3d10+13', 'bludgeoning'), grab]), { effect: 'Push', subtype: 'attack_damage', type: 'stat_block_section' })), ['3d10+13', 'Grab', 'Push'], 'an effect goes last');
+});
