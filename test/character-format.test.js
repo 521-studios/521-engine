@@ -231,6 +231,22 @@ test('fc82.3: a size choice sets the ancestry Hit Points the record prints for t
   assert.deepEqual([odd.open, odd.steps.at(-1)], [[`${ancestry}/size`], { id: '01JG4ZA0000000000000000097', status: 'waiting', reason: `no node ancestry.${ancestry}.hp.enormous` }], 'not a size at all: waits');
 });
 
+// fc82.1: a list entry may be { id, name }, for a printed name the id can't give; the pick carries it to the document.
+test('fc82.1: a language list entry may carry its printed name, and the document uses it', () => {
+  const lists = { ...LISTS, languages: [...LISTS.languages, { id: 'mi_go', name: 'Mi-Go' }, { id: 'dziriak', name: "D'ziriak" }] };
+  const slot = '01JG4ZA0000000000000000002/languages';
+  const steps = F1.steps.map((s) => (s.params.slot === slot ? { ...s, params: { ...s.params, pick: { value: 'mi_go' } } } : s));
+  assert.notDeepEqual(steps, F1.steps, 'the fixture has a language pick to swap');
+  const result = build(ROOT, steps, recordFor, { registry: REGISTRY, lists });
+  assert.deepEqual([result.marks, result.picks.find((p) => p.slot === slot).name], [[], 'Mi-Go']);
+  assert.deepEqual(characterDocument(result, { name: 'X' }).stat_block.statistics.languages.languages.map((l) => l.name), ['Common', 'Mi-Go']);
+  const both = build(ROOT, [...steps.filter((s) => s.params.slot !== slot), ...steps.filter((s) => s.params.slot === slot).map((s) => ({ ...s, params: { ...s.params, pick: { value: 'dziriak' } } }))], recordFor, { registry: REGISTRY, lists });
+  assert.deepEqual(characterDocument(both, { name: 'X' }).stat_block.statistics.languages.languages.map((l) => l.name), ['Common', "D'ziriak"]);
+  const plain = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists });
+  assert.equal(plain.picks.find((p) => p.slot === slot).name, undefined, 'a bare id carries no name; the writer title-cases it');
+  assert.equal(build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS }).marks[0]?.code, 'off_list', 'not on the list');
+});
+
 test('a waiting answer: a level 5 choice in a level 1 build does not apply', () => {
   const file = structuredClone(EXAMPLES['fighter-5']);
   file.steps[0].params.pick = { number: 1 };
