@@ -937,7 +937,7 @@ const strikeDamageSlot = (damage, item) => {
   return i < 0 ? damage.length : i;
 };
 // Agile added or taken away: the second and third attacks follow the first at the new penalty (4 apart with agile,
-// 5 without), but only if they were printed at the standard spacing for the old state; 6 of 7,527 published Strikes
+// 5 without), but only if they were printed at the standard spacing for the old state; 7 of 7,526 published Strikes
 // aren't, and those are left as printed. The bonus link's printed text ('+22/+17') follows when it matched.
 function reworkAgile(attack, had) {
   const now = hasTrait(attack?.traits, 'agile');
