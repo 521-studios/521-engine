@@ -58,7 +58,7 @@ export function characterDocument(result, { name, license } = {}) {
   const traits = (ancestry.traits ?? []).filter((t) => !RARITY.has(String(t.name).toLowerCase())).map((t) => ({ name: t.name, type: 'trait' }));
   const languages = [
     ...(ancestry.languages?.granted ?? []).map((l) => l.name),
-    ...picks.filter((p) => p.choice.from?.list === 'languages').map((p) => title(p.value)),
+    ...picks.filter((p) => p.choice.from?.list === 'languages').map((p) => p.name ?? title(p.value)),
   ].filter((l, i, all) => all.indexOf(l) === i).map((l) => section('language', { name: l })).sort(byName('Common'));
   const senses = (ancestry.senses ?? []).map((s) => section('ability', { name: s.name, ability_type: 'special_sense' }));
 

@@ -45,8 +45,11 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
 }
 
 // loadRecord(ref): the record, null (no such record) or undefined (not fetched yet). options: registry (compute
-// modules), lists ({ skills: [...] }: the lists a filter may name).
+// modules), lists ({ skills: [...] }: the lists a filter may name; an entry is an id, or { id, name } where the id
+// alone can't give the printed name: 'mi_go' is "Mi-Go" (fc82.1)).
 export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
+  const listed = (list, id) => (typeof id !== 'string' ? undefined
+    : (own(lists, list) ?? []).find((e) => (typeof e === 'string' ? e : typeof e?.id === 'string' ? e.id : undefined) === id));
   const marks = [];
   const mark = (code, fields) => marks.push({ code, ...fields });
   const missing = new Map();
@@ -168,7 +171,8 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       ex.by = s.id;
       for (const d of Object.values(ex.obj.nodes)) d.data.label = pick.name ?? pick.value;
     }
-    picks.push({ step: s, slot, choice, app: path, value: pick.value, level: at, effects });
+    const name = choice.from?.list !== undefined ? listed(choice.from.list, pick.value)?.name : undefined;
+    picks.push({ step: s, slot, choice, app: path, value: pick.value, level: at, effects, ...(typeof name === 'string' ? { name } : {}) });
     return true;
   };
   const superseded = (s) => s.kind === 'choice' && s.params?.slot === 'root/level' && levelSteps.includes(s) && s !== top;
@@ -317,7 +321,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
   function offList(c, pick, slot) {
     if ('value' in pick) {
       if (c.options && !c.options.includes(pick.value)) return { reason: 'not in options' };
-      if (c.from?.list !== undefined) return (own(lists, c.from.list) ?? []).includes(pick.value) ? undefined : { reason: `not on list ${c.from.list}` };
+      if (c.from?.list !== undefined) return listed(c.from.list, pick.value) !== undefined ? undefined : { reason: `not on list ${c.from.list}` };
       return undefined;
     }
     const record = loadRecord(pick);
@@ -363,7 +367,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     graph,
     level,
     applications: [...apps].map(([path, { record, level: at, from }]) => ({ path, record, level: at, ...from })),
-    picks: picks.map((p) => ({ step: p.step.id, slot: p.slot, value: p.value, level: p.level, choice: p.choice })),
+    picks: picks.map((p) => ({ step: p.step.id, slot: p.slot, value: p.value, ...(p.name ? { name: p.name } : {}), level: p.level, choice: p.choice })),
     steps: steps.map((s) => ({ id: s.id, ...status.get(s.id) })),
     marks,
     open,
