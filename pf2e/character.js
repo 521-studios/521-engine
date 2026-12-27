@@ -29,13 +29,16 @@ const refOf = (a) => (a.ref?.lab ? { name: a.record.name ?? a.ref.json?.name, la
 // or Small; Awakened Animal: Tiny to Large) gives no default, so its overlay must offer them as a choice at
 // SIZE_AT; until it's answered the block shows them as printed ('Medium or Small'), and build() lists the slot open.
 export const SIZE_AT = '/stat_block/creature_type/size';
+const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
 function sizeOf(app, ancestry, picks) {
   const sizes = Array.isArray(ancestry.sizes) ? ancestry.sizes : [];
   if (sizes.length <= 1) return sizes[0] ?? 'Medium';
   const choice = (app.record.choices ?? []).find((c) => c.at === SIZE_AT);
   if (!choice) throw new Error(`${app.record.id}: ${app.record.json?.name ?? app.record.name ?? 'the ancestry'} prints ${sizes.length} sizes, so its overlay needs a choice at ${SIZE_AT}`);
   const pick = picks.filter((p) => p.slot === `${app.path}/${choice.id}`).sort((a, b) => cmp(a.step, b.step))[0];
-  const picked = pick && sizes.find((s) => s.toLowerCase() === pick.value);
+  // A pick that no longer fits stays applied (Devon, doc 14 §5): any of the six sizes shows, though build() marks one
+  // the ancestry doesn't print off_list; anything else keeps the printed alternatives.
+  const picked = pick && (sizes.find((s) => s.toLowerCase() === pick.value) ?? (SIZES.includes(pick.value) ? title(pick.value) : undefined));
   return picked ?? `${sizes.slice(0, -1).join(', ')}${sizes.length > 2 ? ',' : ''} or ${sizes.at(-1)}`;
 }
 

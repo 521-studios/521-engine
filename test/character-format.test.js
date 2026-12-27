@@ -190,7 +190,9 @@ test('a size the ancestry prints several of is a choice: open and shown as print
   const small = run([...F1.steps, pick('small')], sized(['Medium', 'Small']));
   assert.deepEqual([small.size, small.result.open, small.result.marks], ['Small', [], []]);
   const huge = run([...F1.steps, pick('huge')], sized(['Medium', 'Small']));
-  assert.deepEqual([huge.size, huge.result.marks.map((m) => m.code)], ['Medium or Small', ['off_list']], 'a size not printed is marked, not shown');
+  assert.deepEqual([huge.size, huge.result.marks.map((m) => m.code)], ['Huge', ['off_list']], 'a size not printed stays applied, and marked');
+  const odd = run([...F1.steps, pick('enormous')], sized(['Medium', 'Small']));
+  assert.deepEqual([odd.size, odd.result.marks.map((m) => m.code)], ['Medium or Small', ['off_list']], 'not a size at all: the printed alternatives');
   assert.throws(() => run(F1.steps, sized(['Medium', 'Small'], [])), /pf2e:ancestry:human: Human prints 2 sizes, so its overlay needs a choice at \/stat_block\/creature_type\/size/);
 });
 
