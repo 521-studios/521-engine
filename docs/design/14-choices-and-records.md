@@ -30,12 +30,12 @@ An **application** is one use of a record in a build. Its id is a path:
   - A path that is a single step id is picked.
 
   explain() shows it ("granted by Fighter 1", "Fighter feat 2nd").
-- **Every effect's source is its application**, not its record: `source: '<record id>@<application id>'`. Today `DAG.load()` uses `obj.id`, so a second copy of one feat would merge with the first (labs.md §11 point 2).
+- **Every effect's source is its application**, not its record: `source: '<record id>@<application id>'`. `DAG.load(obj, registry, { app, level })` does this (step 4 PR 2); without `app` it uses `obj.id`, so a second copy of one feat would merge with the first (labs.md §11 point 2).
 - **Choice and grant ids may not contain `/`, `@`, `.`, `*`, `{` or `}`.** The path uses `/`, an append's source must be one name segment (doc 13), and the rest are taken by targets.
 
 **Nodes a record adds.** Today `load()` refuses a node that already exists. Instead:
 
-- A node name may include `{app}`, which is filled with the application id: `feats.{app}.uses`. Such a node belongs to its one application and never clashes. A record uses it for state each copy must keep apart.
+- A node name may include `{app}`, which is filled with the application id: `feats.{app}.uses` (`load()` fills it in node names, targets, `from` and `args`; not yet in damage names, pointers or `where`). Such a node belongs to its one application and never clashes. A record uses it for state each copy must keep apart.
 - A node without `{app}` is global. The first application to declare it, in load order (§5), creates it.
 - A later declaration of the same node shares it, whether from another copy of the same record or from a different record. If the later one gives a different `base` or `data`, its declaration is ignored and its application is marked `node_conflict` with both sources named. Its effects still apply.
 - A node an expansion (§2) would make that already exists is used as it is, and the expansion doesn't run again.
@@ -71,7 +71,7 @@ expansions: {
 - **`new: 'skill'`** on a choice or on one of a record's effects says its target may be a node of that expansion. For a pick, `{new}` is the pick. For an effect, it's the segment of the target that stands where the expansion's node name has `{new}`. A target that matches none of the expansion's node names is refused when the record loads.
 - **It runs once,** the first time a name is used, whoever uses it. Its nodes and effects are the root's, with source `<root id>@root/new:<expansion>:<name>`, and load at level 0. A later record naming the same node uses it and adds nothing. Two records that grant Legal Lore share one Lore, counted once.
 - **`data.label`** on the new nodes is the pick's `name` when it has one (a Lore the player names), else the name.
-- **`args`** are filled like the rest and passed to the module, which gets `{ graph, args }`. One proficiency module then serves every skill. The DAG passes no `args` today; adding them is build work (labs.md §13 step 4).
+- **`args`** are filled like the rest and passed to the module, which gets `{ graph, args }`. One proficiency module then serves every skill. The DAG passes an effect's `args` to its module, copied and frozen once (step 4 PR 2); filling them is build()'s.
 - **Who may declare one:** the root and other reviewed records. A user record may name one with `new` and may not declare one (§7).
 - The core skills could be made the same way, at the start of every build. That's for the build work to decide, by speed (§9).
 
@@ -115,8 +115,10 @@ for each level, ascending:
 ```
 
 - An increase that would pass legendary is kept: false, with a reason.
-- explain() lists the rank after each level that changed it, with the source of each step.
+- explain() lists the rank after each level that changed it, with the source of each step (`steps: [{ level, rank, sources }]`).
 - Other ops on a rank node are refused when the record loads.
+
+Built in step 4 PR 2: `load(obj, registry, { level })` gives each effect the higher of its own `level` and its application's, and a node with `data: { fold: 'rank' }` folds as above. A grant that changes nothing is listed kept: false too. An op that reaches the wrong kind of node by wildcard, or before the node exists, can't be refused at load, so it is listed kept: false with a reason. Which effects count at the character's chosen level (an effect's own `level` above it) is build()'s, in PR 3.
 
 ## 4. Filters
 
@@ -188,7 +190,7 @@ So the host fetches that list in one batch, then calls `build`.
 
 **Why it ends, with one result.** Every "may this apply?" question depends only on things a replay adds and never takes away: applications, the level answer and node names. That's why no choice or grant may open on a condition over the character's numbers (labs.md §5). Counts, pools and filters do read numbers, which is why they only mark and never gate.
 
-**A resolve that fails loses only its cause, never the build.** User records may use `from`, so two records that each pass the user check can together form a cycle (A reads y into x, B reads x into y), and `DAG.resolve` throws on a cycle today. Likewise a count, pool, filter or `from` can name a node that doesn't exist. In the end check:
+**A resolve that fails loses only its cause, never the build.** User records may use `from`, so two records that each pass the user check can together form a cycle (A reads y into x, B reads x into y), and `DAG.resolve` throws on a cycle. Likewise a count, pool, filter or `from` can name a node that doesn't exist. Since step 4 PR 2, the error says what failed, so build() can drop it: `code: 'cycle'` with `path` (the nodes, first and last the same, starting from the smallest name whichever node the resolve began at) and `sources` (for each node, the effect that reads the next: `{ source, target, from }` or `{ source, target, module }`); `code: 'missing_node'` with `node` and `by: { source, target, node }`; `code: 'unknown_node'` for a name resolved directly. build() resolves nodes in name order, so the same build drops the same effects. In the end check:
 
 - **A cycle:** the effects on the cycle are dropped. Each application that owned one is marked `cycle`, with the path, and the graph resolves again. Each round drops at least one effect, so this ends.
 - **A missing node read by an effect:** that effect is dropped and its application is marked `bad_reference`.
@@ -275,13 +277,13 @@ labs.md §11 point 9: a level-20 character may be a hundred records. Measured be
 - **Realistic,** which the budget is for: 120 applications, about 640 effects and 160 nodes. That's #86's level 5 fighter as counted (22 applications, 96 effects, 77 nodes, about 2.5 effects per application beyond the root's), doubled for what it leaves out: feats with no effects yet, and runes. Count the first real classes (step 5) the same way, to check the doubling.
 - **Stress:** the same 120 applications with about 2,100 effects and 1,050 nodes. It has no pass mark. Report it in each PR; it's what sets the application cap (§5) and the size caps on user records (§7).
 
-Both have wildcards, `where`, `from` chains, Strikes with damage, and a proficiency compute (2 × rank + level, read through `graph.resolve`) on every ranked number. A rank is a `highest` stand-in until PR 2's fold. "Replay" is load, one resolve of every node, then `applyTo`. build()'s passes and end check (PR 3) and the character document (PR 4) come on top, and are timed there against the same budget.
+Both have wildcards, `where`, `from` chains, Strikes with damage, and a proficiency compute (2 × rank + level, read through `graph.resolve`) on every ranked number. Since PR 2, ranks fold (§3), one proficiency module serves every ranked number through its `args`, and each application loads with its path and level, six or so a level. "Replay" is load, one resolve of every node, then `applyTo`. build()'s passes and end check (PR 3) and the character document (PR 4) come on top, and are timed there against the same budget.
 
 **What's timed:** a full replay; a changed answer, which is also a full replay; explain() of one node.
 
 **The server** is Monster Lab's service, which becomes the Labs API (labs.md §10, §12). It runs on Lambda, arm64, with 1,769 MB, which is one full vCPU. Its JavaScript runs on one core.
 
-**Budget,** for the realistic build, including what PRs 3 and 4 add:
+**Budget** (confirmed by Devon 2026-12-27, via the PM), for one changed choice on the realistic build, including what PRs 3 and 4 add:
 
 - a changed answer under 50 ms in the browser;
 - under 250 ms in goja on the Labs service.
@@ -300,6 +302,18 @@ ares's goja times are scaled to the Labs service by 3.75 to 5.0. That ratio come
 | Chromium, CPU 4× slower | 3.5 | 10.9 |
 | goja on ares, GOMAXPROCS=1 / 2 | 27.7 / 23.6 | 91.6 / 70.9 |
 | goja on the Labs service, scaled | about 104–118 | about 345–355 |
+
+**After PR 2** (rank folds, args, application paths; same machine and runs):
+
+| | Realistic | Stress |
+|---|---|---|
+| Node 26 | 1.5 | 4.7 |
+| Chromium 145 headless | 1.3 | 3.9 |
+| Chromium, CPU 4× slower | 4.9 | 14.0 |
+| goja on ares, GOMAXPROCS=1 / 2 | 32.6 / 27.8 | 119.8 / 98.9 |
+| goja on the Labs service, scaled | about 122–140 | about 450–500 |
+
+The realistic build is under PR 3's 170 ms stop line. A first cut copied each module's `args` on every call and rebuilt each object's nodes for `{app}`, which tripled the Node time; `args` are now frozen once when added, and nodes are rebuilt only when a name has `{app}`.
 
 PR 3 stops if the realistic build is over 170 ms in goja on the Labs service before its passes are added, so that the passes, the end check and the document still fit.
 

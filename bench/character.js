@@ -3,8 +3,9 @@
 // a full replay, a changed answer and one explain(). No real class data. Runs the same in Node
 // (tools/bench-character.mjs), goja (go run . bench) and a browser (tools/bench-browser.py).
 //
-// There is no build() or rank fold yet (PRs 2 and 3), so "replay" is load + one resolve of every node, and a rank is
-// a node whose grants stack as 'highest', as the #86 test's replay does. PRs 2 and 3 re-time with the real thing.
+// There is no build() yet (PR 3), so "replay" is load + one resolve of every node. Since PR 2 ranks fold level by level
+// (doc 14 §3), one proficiency module serves every ranked number through its args, and each application loads with its
+// path and level.
 import { DAG } from '../src/dag.js';
 import { Registry } from '../src/registry.js';
 
@@ -25,17 +26,16 @@ function rng(seed) {
   };
 }
 
-// Proficiency, as the #86 fighter's: 0 untrained, else 2 x rank + level, read through graph.resolve. Module args
-// are PR 2, so each ranked number gets its own module (cmp:b<i>); the work per resolve is the same.
+// Proficiency, as the #86 fighter's: 0 untrained, else 2 x rank + level, read through graph.resolve.
 const RANKED = [...SKILLS.map((s) => `skills.${s}`), ...SAVES.map((s) => `saves.${s}`), 'perception', 'class_dc', 'ac'];
-const profId = (i) => `cmp:b${i.toString(16)}`;
+const PROF = 'cmp:b0';
+const RANK = { fold: 'rank' };
 export const modules = () => {
   const r = new Registry();
-  RANKED.forEach((n, i) => r.addModule(profId(i), ({ graph }) => {
-    const rank = graph.resolve(`rank.${n}`);
+  r.addModule(PROF, ({ graph, args }) => {
+    const rank = graph.resolve(args.rank);
     return rank > 0 ? 2 * rank + graph.resolve('level') : 0;
-  }));
-  r.addModule(profId(RANKED.length), ({ graph }) => graph.resolve('rank.gear.martial') > 0 ? 2 * graph.resolve('rank.gear.martial') + graph.resolve('level') : 0);
+  });
   return r;
 };
 
@@ -50,27 +50,27 @@ function root(doc) {
   };
   ATTRS.forEach((a) => put(`attributes.${a}`, 0));
   RANKED.forEach((n, i) => {
-    put(`rank.${n}`, 0, false);
+    put(`rank.${n}`, 0, false, RANK);
     put(n, n === 'ac' ? 10 : n === 'class_dc' ? 10 : 0, true, { attribute: ATTRS[i % 6], kind: n.split('.')[0] });
-    effects.push({ target: n, from: `attributes.${ATTRS[i % 6]}` }, { target: n, compute: profId(i) });
+    effects.push({ target: n, from: `attributes.${ATTRS[i % 6]}` }, { target: n, compute: PROF, args: { rank: `rank.${n}` } });
   });
   for (const k of ['unarmed', 'simple', 'martial', 'advanced', 'unarmored', 'light', 'medium', 'heavy']) {
-    put(`rank.gear.${k}`, 0, false);
-    effects.push({ target: `rank.gear.${k}`, value: 1, bonus_type: 'rank' });
+    put(`rank.gear.${k}`, 0, false, RANK);
+    effects.push({ target: `rank.gear.${k}`, op: 'rank', value: 1 });
   }
   put('hp', 8);
   effects.push({ target: 'hp', from: 'attributes.con' }, { target: 'hp', from: 'level' });
   const damage = {};
   for (let i = 0; i < 8; i++) {
     put(`strike.s${i}.attack`, 0, true, { attribute: i % 2 ? 'dex' : 'str', kind: 'strike' });
-    effects.push({ target: `strike.s${i}.attack`, from: `attributes.${i % 2 ? 'dex' : 'str'}` }, { target: `strike.s${i}.attack`, compute: profId(RANKED.length) });
+    effects.push({ target: `strike.s${i}.attack`, from: `attributes.${i % 2 ? 'dex' : 'str'}` }, { target: `strike.s${i}.attack`, compute: PROF, args: { rank: 'rank.gear.martial' } });
     doc[`dmg${i}`] = [{ formula: '1d8', damage_type: 'slashing' }];
     damage[`strike.s${i}.damage`] = { pointer: `/dmg${i}`, components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] };
     effects.push({ target: `strike.s${i}.damage.0.flat`, from: 'attributes.str' });
   }
   // A few wildcards over every skill, read with where, as armor and conditions do.
   effects.push({ target: 'skills.*', value: -1, bonus_type: 'status', where: { attribute: 'dex' } }, { target: 'skills.*', value: -1, bonus_type: 'item', where: { attribute: 'str' } });
-  return { id: 'root', stacking: { rank: 'highest', status: 'highest', circumstance: 'highest', item: 'highest' }, nodes, damage, effects };
+  return { id: 'root', level: 0, stacking: { status: 'highest', circumstance: 'highest', item: 'highest' }, nodes, damage, effects };
 }
 
 // An application: a feat, a class feature, a boost. A stress one has its own nodes (some reading others' nodes),
@@ -89,7 +89,11 @@ function application(i, rand, prior, shape) {
   const effects = [];
   const own = shape.nodes >= 1 ? shape.nodes : i % Math.round(1 / shape.nodes) === 0 ? 1 : 0;
   for (let k = 0; k < own; k++) nodes[`${id}.n${k}`] = { base: Math.floor(rand() * 5) };
-  for (let k = 0; k < shape.ranks; k++) effects.push({ target: `rank.${pick(ranked)}`, value: 1 + Math.floor(rand() * 4), bonus_type: 'rank' });
+  // A grant or, one time in three, an increase, as a class's table mixes them.
+  for (let k = 0; k < shape.ranks; k++) {
+    const target = `rank.${pick(ranked)}`;
+    effects.push((i + k) % 3 === 0 ? { target, op: 'increase' } : { target, op: 'rank', value: 1 + Math.floor(rand() * 4) });
+  }
   for (let k = 0; k < shape.bonuses; k++) effects.push({ target: pick([...ranked, 'ac', 'hp']), value: 1 + Math.floor(rand() * 3), bonus_type: pick(TYPES) });
   for (let k = 0; k < Math.min(shape.reads, own); k++) effects.push({ target: `${id}.n${k}`, from: prior.length ? pick(prior) : 'level' });
   if (own > 0) effects.push({ target: pick(['hp', 'ac', 'perception']), from: `${id}.n0` });
@@ -99,7 +103,8 @@ function application(i, rand, prior, shape) {
     effects.push({ target: pick(['hp', 'ac', 'perception']), from: `${id}.n4` });
   }
   if (i % 10 === 0) effects.push({ target: `attributes.${ATTRS[i % 6]}`, value: 1 });
-  return { id, nodes, effects };
+  // Six or so applications a level, levels 1 to 20.
+  return { id, level: 1 + Math.floor(i / 6), nodes, effects };
 }
 
 // One build: the root, then n applications of a shape. change picks a different seed for one application (a changed
@@ -118,7 +123,7 @@ export function generate({ apps = 119, seed = 521, change, shape = 'stress' } = 
 
 export function replay({ objs, doc }, registry) {
   const g = new DAG();
-  for (const o of objs) g.load(o, registry);
+  for (const o of objs) g.load(o, registry, { app: o.id, level: o.level });
   const values = g.resolveAll();
   g.applyTo(doc);
   return { g, values };
