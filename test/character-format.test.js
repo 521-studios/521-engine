@@ -518,3 +518,10 @@ test('two suits of armor are marked over_max on armor.worn (fc82.8), and the bui
   assert.deepEqual(r.marks, [{ code: 'over_max', node: 'armor.worn', max: 1, value: 2 }]);
   assert.equal(r.status, 'done');
 });
+
+test('armor specialization: from Armor Expertise (11th), Full Plate gives slashing resistance 2 and Scale Mail piercing 1; none before', () => {
+  const atLevel = (n) => F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s));
+  assert.deepEqual([5, 11].map((n) => armorAs('full_plate', atLevel(n)).graph.resolve('resistances.slashing')), [0, 2]);
+  // The example's Scale Mail is medium composite armor: piercing 1.
+  assert.equal(armorAs('scale_mail', atLevel(11)).graph.resolve('resistances.piercing'), 1);
+});
