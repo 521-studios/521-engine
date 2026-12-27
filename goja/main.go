@@ -38,7 +38,7 @@ var nodeOnlyTests = map[string]bool{"no-eval.test.js": true, "pf2e-modules.test.
 	"character-format.test.js": true}
 
 // Test files whose only Node need is reading fixtures: they get a readFileSync, URL and import.meta.url shim.
-var fixtureTests = map[string]bool{"templates.test.js": true}
+var fixtureTests = map[string]bool{"templates.test.js": true, "printed-rules.test.js": true}
 
 const shim = `
 const __tests = [];
@@ -99,8 +99,7 @@ func module(src string) string {
 	if len(names) == 0 {
 		return ""
 	}
-	list := strings.Join(names, ", ")
-	return fmt.Sprintf("const { %s } = (() => {\n%s\nreturn { %s };\n})();\n", list, strip(src), list)
+	return wrap(src, strip(src))
 }
 
 // The engine's sources, src/ then pf2e/, as one script.
@@ -157,8 +156,19 @@ func records(dir string) string {
 		body := exportDefault.ReplaceAllString(importLine.ReplaceAllString(string(b), ""), "return ")
 		fmt.Fprintf(&out, "const %s = (() => {\n%s\n})();\n", m[1], body)
 	}
-	out.WriteString(module(recordImport.ReplaceAllString(string(index), "")))
-	return out.String()
+	// One scope for the lot, so a record's name never meets a test's: only index.js's exports are global.
+	out.WriteString(strip(recordImport.ReplaceAllString(string(index), "")))
+	return wrap(string(index), out.String())
+}
+
+// wrap gives src's exported names, computed by body, as globals (as module does for one file).
+func wrap(src, body string) string {
+	var names []string
+	for _, m := range exportedName.FindAllStringSubmatch(src, -1) {
+		names = append(names, m[1])
+	}
+	list := strings.Join(names, ", ")
+	return fmt.Sprintf("const { %s } = (() => {\n%s\nreturn { %s };\n})();\n", list, body, list)
 }
 
 const engineExport = "var Engine = { applyTemplate, applyTemplateResult, templateObject, applyOps, diff };\n"

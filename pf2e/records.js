@@ -2,6 +2,7 @@
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
 import { OVERLAYS } from './records/index.js';
+import { COMMON_LANGUAGES } from './rules.js';
 
 // The overlay for a ref: by its entry_id (a published record's), else its id (a rule's, such as pf2e:rules:character).
 // null if there is none: such a record loads with no rules (§6). Indexed on first use, since goja's bundle defines
@@ -36,6 +37,70 @@ export function publishedEffects(published) {
   ];
 }
 
+const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const SIZE_AT = '/stat_block/creature_type/size'; // pf2e/character.js's
+// "Dexterity" is dex: the first three letters.
+const attribute = (name) => (typeof name === 'string' && ATTRIBUTES.includes(name.slice(0, 3).toLowerCase()) ? name.slice(0, 3).toLowerCase() : null);
+const list = (x) => (Array.isArray(x) ? x : []);
+const boost = (target, n) => ({ target: `boosts.${target}`, value: n });
+
+// The rules an ancestry's printed fields give (doc 14 §6, fc82.6), so its overlay never repeats a number: Hit Points
+// (or Hit Points by size, through the size choice), Speeds, its boosts and flaws with Player Core's alternate boosts
+// and voluntary flaws (p. 24), its additional languages, its size choice, and its name as ancestry.trait.
+export function printedRules(published) {
+  const a = published?.ancestry;
+  if (a === null || typeof a !== 'object') return { nodes: {}, effects: [], choices: [] };
+  const nodes = {};
+  const effects = [];
+  const choices = [];
+  if (typeof published.name === 'string') nodes['ancestry.trait'] = { base: 0, data: { value: entryId(published.name) } };
+  if (Number.isFinite(a.hit_points)) effects.push({ target: 'hp_max', value: a.hit_points });
+  for (const m of list(a.speed?.movement)) {
+    if (Number.isFinite(m?.value) && typeof m.movement_type === 'string') effects.push({ target: m.movement_type === 'walk' ? 'speed' : `speed.${m.movement_type}`, value: m.value });
+  }
+
+  // Boosts (Player Core p. 19, 24): the printed boosts and flaws read nodes that the alternate pick moves, so its two
+  // free boosts replace them with no record of their own.
+  const fixed = list(a.attribute_boosts?.attributes).map(attribute).filter(Boolean);
+  const flaws = list(a.attribute_flaws).map(attribute).filter(Boolean);
+  const free = Number.isInteger(a.attribute_boosts?.free) ? a.attribute_boosts.free : 0;
+  Object.assign(nodes, { 'ancestry.boosts.fixed': { base: 1 }, 'ancestry.boosts.flaw': { base: -1 }, 'ancestry.boosts.free': { base: free }, 'ancestry.boosts.alternate': { base: 0 } });
+  effects.push(...fixed.map((t) => ({ target: `boosts.${t}`, from: 'ancestry.boosts.fixed' })), ...flaws.map((t) => ({ target: `boosts.${t}`, from: 'ancestry.boosts.flaw' })));
+  choices.push(
+    // A free boost goes to an attribute the ancestry doesn't already boost (one source's boosts differ, p. 19).
+    { id: 'boosts', level: 1, count: { node: 'ancestry.boosts.free' }, distinct: true, options: ATTRIBUTES.filter((t) => !fixed.includes(t)), effects: [boost('{pick}', 1)] },
+    { id: 'alternate', level: 1, optional: true, options: ['alternate'], effects: [
+      { target: 'ancestry.boosts.fixed', value: -1 }, { target: 'ancestry.boosts.flaw', value: 1 },
+      { target: 'ancestry.boosts.free', value: -free }, { target: 'ancestry.boosts.alternate', value: 2 }] },
+    { id: 'alternate_boosts', level: 1, count: { node: 'ancestry.boosts.alternate' }, distinct: true, options: ATTRIBUTES, effects: [boost('{pick}', 1)] },
+    // "You can't apply more than one flaw to any single attribute modifier" (p. 24).
+    { id: 'voluntary_flaws', level: 1, optional: true, count: ATTRIBUTES.length, distinct: true, options: ATTRIBUTES.filter((t) => !flaws.includes(t)), effects: [boost('{pick}', -1)] },
+  );
+
+  // Additional languages (p. 89): Intelligence plus the printed base, at least the base, from the printed choices and
+  // the common languages; any other needs access, so it applies and is marked for the GM.
+  const extra = a.languages?.additional;
+  if (Number.isInteger(extra?.base)) {
+    const printed = list(extra.choices).map((c) => c?.name).filter((n) => typeof n === 'string').map(entryId);
+    choices.push({ id: 'languages', level: 1, at: '/stat_block/statistics/languages', count: { node: 'attributes.int', plus: extra.base, min: extra.base },
+      distinct: true, from: { list: 'languages' }, options: [...new Set([...printed, ...COMMON_LANGUAGES])], access: true,
+      effects: [{ target: 'languages', op: 'add', entry: { id: '{pick}' } }] });
+  }
+
+  // Size (Devon, #98): several printed sizes are a choice. Hit Points by size go through it: a node per size, 0 for
+  // the sizes print doesn't give (fc82.3).
+  const sizes = list(a.sizes).filter((s) => typeof s === 'string').map((s) => s.toLowerCase());
+  if (sizes.length > 1) {
+    const bySize = list(a.hit_points_by_size);
+    if (bySize.length) {
+      for (const s of ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan']) nodes[`ancestry.{app}.hp.${s}`] = { base: 0 };
+      for (const r of bySize) for (const s of list(r?.sizes)) if (Number.isFinite(r.hit_points)) nodes[`ancestry.{app}.hp.${String(s).toLowerCase()}`] = { base: r.hit_points };
+    }
+    choices.push({ id: 'size', level: 1, at: SIZE_AT, options: sizes, ...(bySize.length ? { effects: [{ target: 'hp_max', from: 'ancestry.{app}.hp.{pick}' }] } : {}) });
+  }
+  return { nodes, effects, choices };
+}
+
 // The overlay's own effects come first, so a mark's effect index into them stays right. An overlay that adds an entry
 // the published record already gives that list is a mistake.
 // The record's own fields come from print: its id (the entry id, the primary key, which survives a corrected book or page; else the game id), name, type, level and trait ids (as filters
@@ -57,5 +122,16 @@ export function mergeOverlay(published, overlay) {
   const keys = new Set(given.map((e) => `${e.target}\u0000${e.entry.id}`));
   const again = (overlay.effects ?? []).find((e) => e?.entry && keys.has(`${e.target}\u0000${e.entry.id}`));
   if (again) throw new Error(`${overlay.id}: the overlay adds ${again.entry.id} to ${again.target}, which the published record gives`);
-  return { ...overlay, json: published, effects: [...(overlay.effects ?? []), ...given] };
+  const rules = printedRules(published);
+  for (const [kind, ids] of [['node', Object.keys(rules.nodes)], ['choice', rules.choices.map((c) => c.id)]]) {
+    const mine = kind === 'node' ? Object.keys(overlay.nodes ?? {}) : (overlay.choices ?? []).map((c) => c?.id);
+    const both = ids.find((id) => mine.includes(id));
+    if (both) throw new Error(`${overlay.id}: the overlay declares ${kind} ${both}, which the published record gives`);
+  }
+  return {
+    ...overlay, json: published,
+    ...(Object.keys(rules.nodes).length ? { nodes: { ...rules.nodes, ...overlay.nodes } } : {}),
+    effects: [...(overlay.effects ?? []), ...given, ...rules.effects],
+    ...(rules.choices.length ? { choices: [...rules.choices, ...(overlay.choices ?? [])] } : {}),
+  };
 }

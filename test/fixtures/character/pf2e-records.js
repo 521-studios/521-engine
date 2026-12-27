@@ -62,19 +62,12 @@ const feat = (id, level, filter, feat_kind) => ({ id, level, feat_kind, from: { 
 const skillIncrease = (id, level) => ({ id, level, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
 const HUMAN = {
   id: 'pf2e:ancestry:human', name: 'Human', type: 'ancestry', source: REFS.human,
+  // Hit Points, Speed, boosts and additional languages come from these printed fields (mergeOverlay, fc82.6).
   json: published('human', { ancestry: {
+    hit_points: 8, speed: { movement: [{ movement_type: 'walk', value: 25 }] }, attribute_boosts: { free: 2 },
     sizes: ['Medium'], traits: [{ name: 'Human', type: 'trait' }, { name: 'Humanoid', type: 'trait' }],
     languages: { granted: [{ name: 'Common', subtype: 'language', type: 'stat_block_section' }], additional: { base: 1 } },
   } }),
-  // A filter value { node: 'ancestry.trait' } reads the node's data.value (doc 14 §4).
-  nodes: { 'ancestry.trait': { base: 0, data: { value: 'human' } } },
-  effects: [{ target: 'hp_max', value: 8 }, { target: 'speed', value: 25 }],
-  choices: [
-    boosts('boosts', 1, 2),
-    // Additional languages: 1 + Intelligence, at least 1 (the published record's additional.base).
-    { id: 'languages', level: 1, at: '/stat_block/statistics/languages', count: { node: 'attributes.int', plus: 1, min: 1 }, distinct: true, from: { list: 'languages' },
-      effects: [{ target: 'languages', op: 'add', entry: { id: '{pick}' } }] },
-  ],
 };
 
 const SKILLED_HUMAN = {
@@ -196,6 +189,9 @@ const STEEL_SHIELD = {
     hitpoints: { hardness: 5, hp: 20, break_threshold: 10 },
   } }),
 };
+
+// The stand-in Human's overlay, before mergeOverlay, for tests that change its published record.
+export const HUMAN_OVERLAY = (({ json, ...overlay }) => overlay)(HUMAN);
 
 // Each record with a published one goes through mergeOverlay, as a host's loadRecord does (doc 14 §6).
 export const RECORDS = [
