@@ -256,7 +256,7 @@ export function characterDocument(result, { name, license } = {}) {
   for (const [list, written, pointer] of [['traits', traitList, '/stat_block/creature_type/traits'],
     ['languages', languageList, '/stat_block/statistics/languages/languages'], ['senses', senseList, '/stat_block/senses/special_senses']]) {
     written.forEach(([id], i) => {
-      const apps = appsOf(list, id) ?? [];
+      const apps = [...new Set(appsOf(list, id) ?? [])].sort();
       if (apps.length) place(`${pointer}/${i}`, { app: apps.length === 1 ? apps[0] : apps });
     });
   }
