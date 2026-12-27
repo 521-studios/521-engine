@@ -789,7 +789,11 @@ test('a2cw: an option replacing an ability the creature lacks is marked before t
     { selection_id: 'c1/e0', option_index: 3, name: 'Draconic Frenzy', target: '$.defense.reactive_abilities' },
     { selection_id: 'c1/e0', option_index: 3, name: 'pack attack', target: OA },
     { selection_id: 'c1/e0', option_index: 3, name: 'Draconic Frenzy', target: '$.defense.reactive_abilities' },
-  ], "the template's own removal of Human isn't reported; at apply time, Pack Attack is already gone for option 3");
+  ], "the template's own removal of Human isn't reported; 'pack attack' is missing by its case");
   const sent = applyTemplateResult(wolf(), tpl, [{ id: 'c1/e0', effects: [{ operation: 'remove_item', target: OA, name: 'Nothing' }] }]);
   assert.equal(sent.patch_doc.missing_removals, null, "the client's own effects aren't reported");
+  // A removal with no readable target is neither marked nor reported; picking it fails as it always has.
+  const bad = { name: 'Bad', monster_template: { changes: [{ change_category: 'abilities', effects: [{ operation: 'select', target: OA, selection: { options: [{ effects: [{ operation: 'remove_item', name: 'x' }] }] } }] }] } };
+  assert.equal(applyTemplateResult(wolf(), bad).patch_doc.selections[0].selection.options[0].missing, undefined);
+  assert.throws(() => applyTemplateResult(wolf(), bad, [{ id: 'c0/e0', option_indices: [0] }]), /apply selection "c0\/e0"/);
 });

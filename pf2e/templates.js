@@ -408,7 +408,15 @@ function applyRemoveItem(rv, eff) {
 // a2cw: whether a remove_item would find nothing to remove. A false conditional isn't missing; a target that
 // resolves to nothing, or to no list, is; with several lists (a wildcard), it's missing only if none has the name.
 // The name matches exactly, as remove_item's does.
+// A removal whose target can't be read isn't reported: this only reports, and applying it fails as it always has.
 function removalMissing(statBlock, eff) {
+  try {
+    return removalMissingNow(statBlock, eff);
+  } catch {
+    return false;
+  }
+}
+function removalMissingNow(statBlock, eff) {
   const wild = typeof eff.target === 'string' && eff.target.includes('[*]');
   if (!wild && !evaluateConditional(statBlock, eff.conditional)) return false;
   const resolved = resolvePath(statBlock, eff.target);
