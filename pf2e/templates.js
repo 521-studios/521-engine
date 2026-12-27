@@ -372,8 +372,9 @@ function covers(x, y, name) {
 }
 function addResistance(rv, arr, item, addName) {
   const name = addName.toLowerCase();
+  const added = { ...item, name: addName }; // compared under its add name (eff.name for a nameless item), as Go
   if (!arr.some((e) => isObject(e) && lowerOf(e.name) === name)) return; // only a string of that name: as before
-  if (arr.some((e) => covers(e, item, name))) return;
+  if (arr.some((e) => covers(e, added, name))) return;
   const mods = modsOf(item).join('\n');
   let kept = arr.find((e) => isObject(e) && lowerOf(e.name) === name && modsOf(e).join('\n') === mods);
   if (kept) {
@@ -383,7 +384,7 @@ function addResistance(rv, arr, item, addName) {
     kept = clone(item);
     arr = [...arr, kept];
   }
-  set(rv, arr.filter((e) => e === kept || !covers(kept, e, name)));
+  set(rv, arr.filter((e) => e === kept || !covers(added, e, name)));
 }
 
 // add_modifier: appends a copy of the modifier (no template uses it today).

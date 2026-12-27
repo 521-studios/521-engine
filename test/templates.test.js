@@ -372,6 +372,10 @@ test('add_item: a resistance keeps its own exceptions; only the highest counts (
   assert.deepEqual(add(['physical'], r(5)), ['physical'], 'a string of that name: nothing, as before');
   const w = (value, ...except) => ({ ...r(value, ...except), name: 'silver', subtype: 'weakness' });
   assert.deepEqual(add([w(5, 'except fire')], w(10)), [w(10)], 'a weakness alike');
+  const bare = (have, value) => run({ stat_block: { res: have } }, { operation: 'add_item', target: '$.res', name: 'physical', item: { subtype: 'resistance', value } }).res;
+  assert.deepEqual(bare([r(3, 'except silver')], 5), [{ subtype: 'resistance', value: 5 }], 'named by eff.name: covers under that name (as Go)');
+  assert.deepEqual(bare([r(5)], 3), [r(5)], 'and is covered under it');
+  assert.deepEqual(add([r(3, 'except b', 'except a')], r(5, 'except a', 'except b')), [r(5, 'except b', 'except a')], 'modifier order: one set');
   const noValue = { name: 'physical', subtype: 'resistance', modifiers: [{ name: 'except silver' }] };
   assert.deepEqual(add([noValue], r(7)), [noValue, r(7)], 'an excepted entry with no value stays beside it (as Go)');
   assert.deepEqual(add([{ name: 'physical', subtype: 'resistance' }], r(7)), [{ name: 'physical', subtype: 'resistance' }], 'no value to raise: as before');
