@@ -82,8 +82,9 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     if (record === undefined) missing.set(keyOf(ref), ref);
     return record;
   };
-  // from: how it came, for the character document: { ref, slot, via } (the ref fetched, the slot or grant path, and the
-  // choice or grant that brought it).
+  // from: how it came, for the character document: { how, ref, slot, via, parent, why }: how is root, picked, granted
+  // or equipped; then the ref fetched, the slot or grant path, the choice or grant that brought it, the application
+  // whose choice or grant it answers, and the why of the step that brought it (a grant has none: a host walks parent).
   const addApp = (path, record, at, chain = new Set(), from = {}) => {
     if (apps.size >= CAP) {
       if (!marks.some((m) => m.code === 'too_many_applications')) mark('too_many_applications', { cap: CAP, at: path });
@@ -98,11 +99,11 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       if (granted === null) mark('no_such_record', { app: gpath, ref: g.ref });
       if (!granted) continue;
       if (apps.get(path).chain.has(granted.id)) mark('grant_loop', { app: gpath, record: granted.id });
-      else addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { ref: g.ref, slot: gpath, via: g });
+      else addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { how: 'granted', ref: g.ref, slot: gpath, via: g, parent: path });
     }
     return true;
   };
-  addApp('root', root, 0);
+  addApp('root', root, 0, undefined, { how: 'root' });
 
   // A choice as its application offers it: {app} filled with that application's path, in its effects, count, pool
   // and filter (doc 14 §2).
@@ -117,6 +118,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
   const picks = []; // applied value and number picks: { step, slot, choice, app, value, level, effects, expansion? }
   const expansions = new Map(); // '<expansion>:<name>' -> its object
   const wait = (s, reason) => status.set(s.id, { status: 'waiting', reason });
+  const whyOf = (s) => (typeof s.params?.why === 'string' ? s.params.why : undefined);
   const tryStep = (s) => {
     const capped = () => (wait(s, 'too many applications'), false);
     if (s.kind === 'equip') {
@@ -124,7 +126,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       if (s.params.replaces !== undefined || s.params.worn !== undefined) return wait(s, 'replaces and worn are not supported yet'), false;
       const record = fetch(s.params.item);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
-      return addApp(s.id, record, 1, undefined, { ref: s.params.item }) || capped();
+      return addApp(s.id, record, 1, undefined, { how: 'equipped', ref: s.params.item, why: whyOf(s) }) || capped();
     }
     if (s.kind !== 'choice') return wait(s, `${s.kind} steps are not supported yet`), false;
     const { slot, pick } = s.params ?? {};
@@ -147,7 +149,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     if (!('value' in pick)) {
       const record = fetch(pick);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
-      return addApp(s.id, record, at, undefined, { ref: pick, slot, via: choice }) || capped();
+      return addApp(s.id, record, at, undefined, { how: 'picked', ref: pick, slot, via: choice, parent: path, why: whyOf(s) }) || capped();
     }
     if (typeof pick.value !== 'string' || !NAME.test(pick.value)) return wait(s, 'not a valid name'), false;
     // An entry a list pick adds takes the list's printed name, if it has one (fc82.1).
@@ -431,7 +433,8 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     missing: [...missing.values()],
     graph,
     level,
-    applications: [...apps].map(([path, { record, level: at, from }]) => ({ path, record, level: at, ...from })),
+    applications: [...apps].map(([path, { record, level: at, from }]) => ({ path, record, level: at,
+      ...Object.fromEntries(Object.entries(from).filter(([, v]) => v !== undefined)) })),
     // Each application's printed rules its record leaves out (doc 14 §6), for a host to show beside the character.
     not_encoded: [...apps].filter(([, { record }]) => Array.isArray(record.not_encoded) && record.not_encoded.length)
       .map(([path, { record }]) => ({ app: path, record: record.id, rules: [...record.not_encoded] })),

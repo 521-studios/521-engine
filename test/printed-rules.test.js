@@ -149,10 +149,10 @@ test('ancestry feats: a trait ancestry.feat_traits holds (the ancestry\'s name; 
 
 test('the character document writes other Speeds and resistances as a monster\'s; the highest Speed or resistance counts, and an increase adds', () => {
   const r = character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')], [['heritage', { id: 'climber' }]]);
-  const doc = characterDocument(r, { name: 'X' }).stat_block;
+  const doc = characterDocument(r, { name: 'X' }).json.stat_block;
   assert.deepEqual(doc.offense.speed.movement.map((m) => [m.movement_type, m.name, m.value]), [['walk', '40 feet', 40], ['climb', 'climb 25 feet', 25]]);
   assert.deepEqual(doc.defense.hitpoints[0].resistances, [{ name: 'cold', value: 3, subtype: 'resistance', type: 'stat_block_section' }]);
-  const plain = characterDocument(character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')]), { name: 'X' }).stat_block;
+  const plain = characterDocument(character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')]), { name: 'X' }).json.stat_block;
   assert.deepEqual([plain.offense.speed.movement.length, 'resistances' in plain.defense.hitpoints[0]], [1, false]);
 });
 
@@ -176,7 +176,7 @@ function pc(ancestry, heritage, { level = 1, anc = ANSWERS.get(ancestry), her = 
   }
   for (const [slot, pick] of root) put(`root/${slot}`, pick);
   const r = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: { ...LISTS, skills: ['acrobatics', 'athletics', 'stealth'] } });
-  const doc = characterDocument(r, { name: 'X' }).stat_block;
+  const doc = characterDocument(r, { name: 'X' }).json.stat_block;
   return { ...r, input: steps, doc, v: (node) => r.graph.resolve(node), codes: codes(r), held: (list) => r.held[list].map((e) => e.id).sort(),
     strikes: doc.offense.offensive_actions.map((x) => x.attack), speeds: doc.offense.speed.movement.map((m) => `${m.movement_type} ${m.value}`) };
 }
@@ -305,7 +305,7 @@ test('an Awakened Animal with our own records saves: its picks are shipped refs,
   const license = JSON.parse(readFileSync(new URL('../schemas/examples/pf2e-fighter-1.json', import.meta.url), 'utf8')).json.license;
   const save = (r) => ({
     format: '521-lab-record', format_version: '0.1', type: 'character', system: 'pf2e', name: 'X', base: null,
-    steps: r.input, json: characterDocument(r, { name: 'X', license }), open: r.open.map((slot) => ({ slot })),
+    steps: r.input, json: characterDocument(r, { name: 'X', license }).json, open: r.open.map((slot) => ({ slot })),
   });
   const cases = [
     [[['attack', claw], ['form', aquatic]], ['claw'], ['swim 30']],

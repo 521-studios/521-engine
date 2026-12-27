@@ -32,7 +32,7 @@ const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: ['common', 'dr
 function replay(file) {
   const result = build(ROOT, file.steps, recordFor, { registry: REGISTRY, lists: LISTS });
   const waiting = file.steps.filter((s) => result.steps.find((r) => r.id === s.id).status === 'waiting');
-  const doc = characterDocument(result, { name: file.json.name, license: file.json.license });
+  const doc = characterDocument(result, { name: file.json.name, license: file.json.license }).json;
   return { ...result, dag: result.graph, waiting, doc };
 }
 
@@ -107,7 +107,7 @@ const write = (steps, swap = {}) => {
   const load = (ref) => swap[ref.game_id ?? ref.lab?.id ?? ref.id] ?? recordFor(ref);
   const result = build(ROOT, steps, load, { registry: REGISTRY, lists: LISTS });
   assert.deepEqual([result.status, result.marks], ['done', []]);
-  return characterDocument(result, { name: 'X' });
+  return characterDocument(result, { name: 'X' }).json;
 };
 const F1 = EXAMPLES['fighter-1'];
 
@@ -186,7 +186,7 @@ test('a size the ancestry prints several of is a choice: open and shown as print
   const pick = (value) => ({ kind: 'choice', id: '01JG4ZA0000000000000000097', v: 1, params: { slot: `${ancestry}/size`, pick: { value } } });
   const run = (steps, swap) => {
     const result = build(ROOT, steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
-    return { result, size: characterDocument(result, { name: 'X' }).stat_block.creature_type.size };
+    return { result, size: characterDocument(result, { name: 'X' }).json.stat_block.creature_type.size };
   };
   const open = run(F1.steps, sized(['Medium', 'Small']));
   assert.deepEqual([open.size, open.result.open], ['Medium or Small', [`${ancestry}/size`]], 'Automaton, Fleshwarp');
@@ -218,7 +218,7 @@ test('fc82.3: a size choice sets the ancestry Hit Points the record prints for t
   const pick = (value) => ({ kind: 'choice', id: '01JG4ZA0000000000000000097', v: 1, params: { slot: `${ancestry}/size`, pick: { value } } });
   const run = (steps, swap = {}) => {
     const result = build(ROOT, steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
-    const sb = characterDocument(result, { name: 'X' }).stat_block;
+    const sb = characterDocument(result, { name: 'X' }).json.stat_block;
     return { result, size: sb.creature_type.size, hp: sb.defense.hitpoints[0].hp };
   };
   const swap = { [REFS.human.game_id]: animal };
@@ -244,9 +244,9 @@ test('fc82.1: a language list entry may carry its printed name, and the document
   const result = build(ROOT, steps, recordFor, { registry: REGISTRY, lists });
   // Mi-Go isn't a common language, so a Human may take it only with access (fc82.6): applied, and marked for the GM.
   assert.deepEqual([result.marks.map((m) => [m.code, m.reason]), result.picks.find((p) => p.slot === slot).name], [[['off_list', 'needs access, ask your GM']], 'Mi-Go']);
-  assert.deepEqual(characterDocument(result, { name: 'X' }).stat_block.statistics.languages.languages.map((l) => l.name), ['Common', 'Mi-Go']);
+  assert.deepEqual(characterDocument(result, { name: 'X' }).json.stat_block.statistics.languages.languages.map((l) => l.name), ['Common', 'Mi-Go']);
   const both = build(ROOT, [...steps.filter((s) => s.params.slot !== slot), ...steps.filter((s) => s.params.slot === slot).map((s) => ({ ...s, params: { ...s.params, pick: { value: 'dziriak' } } }))], recordFor, { registry: REGISTRY, lists });
-  assert.deepEqual(characterDocument(both, { name: 'X' }).stat_block.statistics.languages.languages.map((l) => l.name), ['Common', "D'ziriak"]);
+  assert.deepEqual(characterDocument(both, { name: 'X' }).json.stat_block.statistics.languages.languages.map((l) => l.name), ['Common', "D'ziriak"]);
   const plain = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists });
   assert.equal(plain.picks.find((p) => p.slot === slot).name, undefined, 'a bare id carries no name; the writer title-cases it');
   assert.equal(build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS }).marks[0]?.code, 'off_list', 'not on the list');
@@ -277,7 +277,7 @@ test('fc82.2: a language the character already has is marked on the pick, whatev
     return both[0];
   };
   const ids = (r, list) => r.held[list].map((e) => e.id);
-  const docLanguages = (r) => characterDocument(r, { name: 'X' }).stat_block.statistics.languages.languages.map((l) => l.name);
+  const docLanguages = (r) => characterDocument(r, { name: 'X' }).json.stat_block.statistics.languages.languages.map((l) => l.name);
 
   const plain = run(F1.steps);
   assert.deepEqual([plain.marks, ids(plain, 'languages'), ids(plain, 'traits'), plain.held.senses], [[], ['common', 'dwarven'], ['human', 'humanoid'], []]);
@@ -320,7 +320,7 @@ test('fc82.2: a Cavern Elf shows only Darkvision, and held keeps Low-Light Visio
   };
   const result = build(ROOT, F1.steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
   assert.deepEqual([result.marks, result.held.senses.map((e) => e.id), result.held['ancestry.senses'].map((e) => e.id)], [[], ['darkvision', 'low_light_vision'], ['low_light_vision']]);
-  assert.deepEqual(characterDocument(result, { name: 'X' }).stat_block.senses.special_senses.map((s) => s.name), ['Darkvision']);
+  assert.deepEqual(characterDocument(result, { name: 'X' }).json.stat_block.senses.special_senses.map((s) => s.name), ['Darkvision']);
 });
 
 test("fc82.2: a sense's acuity and range are written as a monster's are (Sensate Gnome's imprecise scent 30 feet)", () => {
@@ -329,7 +329,7 @@ test("fc82.2: a sense's acuity and range are written as a monster's are (Sensate
   const swap = { [REFS.skilled_human.game_id]: { ...heritage, effects: [...(heritage.effects ?? []), { target: 'senses', op: 'add', entry: scent }] } };
   const result = build(ROOT, F1.steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
   assert.deepEqual(result.held.senses.find((e) => e.id === 'scent'), { ...scent, sources: result.held.senses.find((e) => e.id === 'scent').sources });
-  assert.deepEqual(characterDocument(result, { name: 'X' }).stat_block.senses.special_senses.find((s) => s.name === 'Scent'), {
+  assert.deepEqual(characterDocument(result, { name: 'X' }).json.stat_block.senses.special_senses.find((s) => s.name === 'Scent'), {
     name: 'Scent', ability_type: 'special_sense',
     modifiers: [{ name: 'imprecise', subtype: 'modifier', type: 'stat_block_section' }],
     range: { range: 30, text: '30 feet', unit: 'feet', subtype: 'range', type: 'stat_block_section' },
@@ -508,7 +508,8 @@ test('critical specialization (fc82.17): Weapon Mastery from 5th covers a master
   });
   // The hand-written Longsword in the fixtures matches print, so these builds mean what print does.
   const printed = strikeRules(read('./fixtures/character/published/weapons/player_core/longsword.json'), { melee: { mode: 'melee' } });
-  const fromPrint = (r) => [Object.entries(r.nodes).find(([k]) => k.endsWith('.critical_specialization')), r.effects.find((e) => e.target.endsWith('.critical_specialization'))];
+  // Every node and damage component, the Strike's data included (fc82.19), and the critical specialization effect.
+  const fromPrint = (r) => [r.nodes, r.damage, r.effects.find((e) => e.target.endsWith('.critical_specialization'))];
   assert.deepEqual(fromPrint(LONGSWORD), fromPrint(printed));
   // The Longsword is master from 5th (swords); the Fist is expert until Weapon Legend makes it master at 13th.
   assert.deepEqual([crit(at(4)), crit(at(5)), crit(at(13))], [
@@ -574,4 +575,140 @@ test('armor specialization: from Armor Expertise (11th), Full Plate gives slashi
   assert.deepEqual([5, 11].map((n) => armorAs('full_plate', atLevel(n)).graph.resolve('resistances.slashing')), [0, 2]);
   // The example's Scale Mail is medium composite armor: piercing 1.
   assert.equal(armorAs('scale_mail', atLevel(11)).graph.resolve('resistances.piercing'), 1);
+});
+
+// The Strike's data (fc82.19, 521-Architect): { group, weapon, category, traits, kind } on attack, map2, map3 and each
+// damage component, for where. Fire Poi (Pathfinder #151) prints two damage components.
+const FIRE_POI_JSON = read('./fixtures/character/published/weapons/pathfinder_151_the_show_must_go_on/fire_poi.json');
+const FIRE_POI = { ...mergeOverlay(FIRE_POI_JSON, { id: 'pf2e:weapon:fire-poi', type: 'weapon', strikes: { melee: { mode: 'melee' } } }), source: { game_id: FIRE_POI_JSON['game-id'] } };
+const POI_DATA = { group: 'flail', weapon: 'fire_poi', category: 'advanced', traits: ['agile', 'backswing', 'finesse', 'twin'], kind: 'melee' };
+// pfsrd2's attack_damage (creature.schema.json, additionalProperties false; PFSRD2-Parser bf16497).
+const ATTACK_DAMAGE = ['damage_type', 'damage_word', 'effect', 'formula', 'joiner', 'level_scaling', 'links', 'notes', 'persistent', 'splash', 'subtype', 'type'];
+
+test('a Strike from print carries its data on attack, map2, map3 and every damage component; trait ids from the name alone', () => {
+  const rules = strikeRules(FIRE_POI_JSON, { melee: { mode: 'melee' } });
+  assert.deepEqual(['attack', 'map2', 'map3'].map((k) => rules.nodes[`strikes.{app}.melee.${k}`].data), [POI_DATA, POI_DATA, POI_DATA]);
+  assert.deepEqual(rules.damage['strikes.{app}.melee.damage'].components, [
+    { count: 1, die: 4, flat: 0, type: 'bludgeoning', ...POI_DATA }, { count: 1, die: 4, flat: 0, type: 'fire', ...POI_DATA }]);
+  // 'Deadly d8' is deadly, 'Thrown 20 ft.' thrown; a Strike the overlay uses as ranged is ranged.
+  const odd = { name: 'Odd Knife', stat_block: { traits: [{ name: 'Rare' }, { name: 'Deadly d8' }], statistics: { category: 'Simple' },
+    offense: { weapon_modes: [{ subtype: 'melee', traits: [{ name: 'Thrown 20 ft.' }, { name: 'Deadly', value: 'd8' }], weapon_group: { name: 'Knife' } }] } } };
+  assert.deepEqual(strikeRules(odd, { thrown: { mode: 'melee', kind: 'ranged' } }).nodes['strikes.{app}.thrown.attack'].data,
+    { group: 'knife', weapon: 'odd_knife', category: 'simple', traits: ['deadly', 'thrown'], kind: 'ranged' });
+});
+
+test('a bonus by where on Strike data: damage.0 takes a damage bonus once; an attack bonus lands once and flows into map2 and map3', () => {
+  const shield = byKey.get(REFS.steel_shield.game_id);
+  const granted = { ...shield, effects: [...(shield.effects ?? []),
+    { target: 'strikes.*.*.damage.0.flat', value: 2, where: { group: 'flail' } },
+    { target: 'strikes.*.*.attack', value: 1, bonus_type: 'circumstance', where: { traits: 'agile' } }] };
+  const steps = structuredClone(F1.steps);
+  const result = build(ROOT, steps, (ref) => ({ [SWORD]: FIRE_POI, [REFS.steel_shield.game_id]: granted })[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual([result.status, result.marks], ['done', []]);
+  const g = result.graph;
+  const poi = `strikes.${steps.find((s) => s.params.item?.game_id === SWORD).id}.melee`;
+  const fist = 'strikes.root/fist.melee';
+  // Without the grant: the same build, the shield as it was.
+  const plain = build(ROOT, steps, (ref) => (ref.game_id === SWORD ? FIRE_POI : recordFor(ref)), { registry: REGISTRY, lists: LISTS }).graph;
+  const diff = (n) => g.resolve(n) - plain.resolve(n);
+  assert.deepEqual([`${poi}.damage.0.flat`, `${poi}.damage.1.flat`, `${fist}.damage.0.flat`].map(diff), [2, 0, 0], 'the flail only, its first component only');
+  assert.deepEqual([poi, fist].flatMap((s) => ['attack', 'map2', 'map3'].map((k) => diff(`${s}.${k}`))), [1, 1, 1, 1, 1, 1], 'both are agile');
+  assert.equal(g.explain(`${poi}.attack`).modifiers.filter((m) => m.where).length, 1);
+  assert.equal(g.explain(`${poi}.map2`).modifiers.filter((m) => m.where).length, 0, 'map2 gets it through attack, not again');
+  const doc = characterDocument(result, { name: 'X' }).json;
+  const strike = doc.stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'fire poi').attack;
+  assert.deepEqual(strike.damage.map((d) => d.formula), [`1d4+${plain.resolve(`${poi}.damage.0.flat`) + 2}`, '1d4']);
+});
+
+test('no attack_damage in a character document holds a key outside pfsrd2\'s schema', () => {
+  const docs = [...Object.values(EXAMPLES).map((f) => replay(f).doc), write(F1.steps, { [SWORD]: FIRE_POI })];
+  const damage = docs.flatMap((d) => d.stat_block.offense.offensive_actions.flatMap((a) => a.attack?.damage ?? []));
+  assert.ok(damage.length > 4);
+  for (const d of damage) assert.deepEqual(Object.keys(d).filter((k) => !ATTACK_DAMAGE.includes(k)), [], JSON.stringify(d));
+});
+
+test("applications say how each came (root, picked, granted, equipped), the application it answers and the step's why", () => {
+  const steps = structuredClone(F1.steps);
+  const S = (n) => `01JG4ZA00000000000000000${String(n).padStart(2, '0')}`;
+  steps.find((s) => s.id === S(5)).params.why = 'the GM rolled it';
+  steps.find((s) => s.id === S(25)).params.why = 'from the armory';
+  const result = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const app = (path) => (({ how, parent, why }) => ({ how, parent, why }))(result.applications.find((a) => a.path === path));
+  assert.deepEqual(app('root'), { how: 'root', parent: undefined, why: undefined });
+  assert.deepEqual(app('root/fist'), { how: 'granted', parent: 'root', why: undefined });
+  assert.deepEqual(app(S(5)), { how: 'picked', parent: 'root', why: 'the GM rolled it' });
+  assert.deepEqual(app(S(22)), { how: 'picked', parent: S(21), why: undefined });
+  assert.deepEqual(app(S(25)), { how: 'equipped', parent: undefined, why: 'from the armory' });
+  const granted = result.applications.filter((a) => a.path.startsWith(`${S(5)}/`));
+  assert.ok(granted.length > 0);
+  // A grant has no why of its own: a reason on the class pick isn't on every class feature; a host walks parent.
+  for (const a of granted) assert.deepEqual([a.how, a.parent, 'why' in a], ['granted', S(5), false], a.path);
+  // No undefined fields: a host can test with 'in'.
+  assert.ok(!('why' in result.applications.find((a) => a.path === 'root')));
+});
+
+test('situational lines (against) are written as pfsrd2 prints a creature\'s: saves, skills, Perception, AC and Strikes', () => {
+  const shield = byKey.get(REFS.steel_shield.game_id);
+  const sword = { where: { group: 'sword' }, against: 'undead' };
+  const blessed = { ...shield, effects: [...(shield.effects ?? []),
+    { target: 'saves.*', value: 2, bonus_type: 'status', against: 'emotion' },
+    { target: 'saves.will', value: 4, bonus_type: 'status', against: 'mental' },
+    { target: 'skills.athletics', value: 1, against: 'grapple' },
+    { target: 'perception', value: 2, bonus_type: 'circumstance', against: 'ambushes' },
+    { target: 'ac', value: 1, bonus_type: 'circumstance', against: 'ranged attacks' },
+    { target: 'strikes.*.*.attack', value: 2, bonus_type: 'circumstance', ...sword },
+    { target: 'strikes.*.*.damage.0.flat', value: 2, bonus_type: 'status', ...sword }] };
+  const { json: { stat_block: sb } } = (() => {
+    const result = build(ROOT, F1.steps, (ref) => (ref.game_id === REFS.steel_shield.game_id ? blessed : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
+    assert.deepEqual(result.marks, []);
+    return characterDocument(result, { name: 'X' });
+  })();
+  const names = (x) => x?.modifiers?.map((m) => m.name);
+  const plain = write(F1.steps).stat_block;
+  assert.deepEqual(names(sb.defense.saves), ['+2 status to all saves vs. emotion']);
+  assert.deepEqual([names(sb.defense.saves.fort), names(sb.defense.saves.ref), names(sb.defense.saves.will)], [undefined, undefined, ['+4 status vs. mental']]);
+  assert.deepEqual(names(sb.statistics.skills.find((s) => s.name === 'Athletics')), ['+1 vs. grapple']);
+  assert.deepEqual(names(sb.senses.perception), ['+2 circumstance vs. ambushes']);
+  assert.deepEqual(names(sb.defense.ac), ['+1 circumstance vs. ranged attacks', plain.defense.ac.modifiers[0].name]);
+  const [longsword, fist] = sb.offense.offensive_actions.map((a) => a.attack);
+  assert.deepEqual([names(longsword.bonus), longsword.damage[0].notes], [['+2 circumstance vs. undead'], '+2 status vs. undead']);
+  assert.deepEqual([fist.bonus.modifiers, fist.damage[0].notes], [undefined, undefined], 'the fist is no sword');
+  // Never in the numbers.
+  assert.deepEqual([sb.defense.saves.will.value, longsword.bonus.bonuses, sb.defense.ac.value], [plain.defense.saves.will.value, plain.offense.offensive_actions[0].attack.bonus.bonuses, plain.defense.ac.value]);
+  // Over an always-on bonus of the same type the line adds only the difference, and prints no type (521-Architect).
+  const over = { ...blessed, effects: [...blessed.effects, { target: 'saves.will', value: 1, bonus_type: 'status' }] };
+  const w = write(F1.steps, { [REFS.steel_shield.game_id]: over }).stat_block.defense.saves;
+  // So Will's emotion line differs from Fortitude's and Reflex's, and none is "to all saves".
+  assert.deepEqual([w.will.value, names(w), names(w.fort), names(w.ref), names(w.will)],
+    [plain.defense.saves.will.value + 1, undefined, ['+2 status vs. emotion'], ['+2 status vs. emotion'], ['+1 vs. emotion', '+3 vs. mental']]);
+  // Two sources, or values that differ, aren't "to all saves".
+  const split = { ...blessed, effects: [...(shield.effects ?? []), { target: 'saves.fortitude', value: 1, bonus_type: 'status', against: 'poison' }, { target: 'saves.reflex', value: 1, bonus_type: 'status', against: 'poison' }, { target: 'saves.will', value: 2, bonus_type: 'status', against: 'poison' }] };
+  const s2 = write(F1.steps, { [REFS.steel_shield.game_id]: split }).stat_block.defense.saves;
+  assert.deepEqual([s2.modifiers, names(s2.fort), names(s2.will)], [undefined, ['+1 status vs. poison'], ['+2 status vs. poison']]);
+});
+
+test('paths: each number by its pointer, with its node; each entry with the application it came from; none in json', () => {
+  const result = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const { json, paths } = characterDocument(result, { name: 'X' });
+  const S = (n) => `01JG4ZA00000000000000000${String(n).padStart(2, '0')}`;
+  assert.deepEqual(paths['/stat_block/defense/ac/value'], { node: 'ac' });
+  assert.deepEqual(paths['/stat_block/offense/offensive_actions/0'], { app: S(25) });
+  assert.deepEqual(paths['/stat_block/offense/offensive_actions/0/attack/bonus/bonuses/1'], { app: S(25), node: `strikes.${S(25)}.melee.map2` });
+  assert.deepEqual(paths['/stat_block/offense/offensive_actions/0/attack/damage/0/formula'], { app: S(25), node: `strikes.${S(25)}.melee.damage` });
+  assert.deepEqual(paths['/stat_block/gear/1'], { app: S(25) });
+  assert.deepEqual(paths['/character/class'], { app: S(5) });
+  assert.deepEqual(paths['/character/feats/0'], { app: S(21) });
+  assert.deepEqual(paths['/character/proficiencies/perception'], { node: 'rank.perception' });
+  assert.deepEqual(paths['/stat_block/statistics/skills/0/value'], { node: `skills.${json.stat_block.statistics.skills[0].name.toLowerCase()}` });
+  assert.ok(Array.isArray(paths['/stat_block/statistics/languages/languages/0'].app) || typeof paths['/stat_block/statistics/languages/languages/0'].app === 'string');
+  // Every pointer is in json, every node in the graph, every app an application or a pick's step.
+  const get = (p) => p.split('/').slice(1).reduce((o, k) => o?.[k], json);
+  const apps = new Set([...result.applications.map((a) => a.path), ...F1.steps.map((s) => s.id)]);
+  const nodes = new Set([...result.graph.names(), ...[...result.graph.names()].map((n) => n.replace(/\.\d+\.(count|die|flat)$/, ''))]);
+  for (const [p, { app, node }] of Object.entries(paths)) {
+    assert.notEqual(get(p), undefined, p);
+    if (node !== undefined) assert.ok(nodes.has(node), `${p}: ${node}`);
+    for (const a of [app ?? []].flat()) assert.ok(apps.has(a), `${p}: ${a}`);
+  }
+  assert.ok(!JSON.stringify(json).includes('"paths"'));
 });

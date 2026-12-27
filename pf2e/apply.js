@@ -111,7 +111,7 @@ function addToNumber(doc, pointer, value, source) {
 
 const lower = (s) => String(s ?? '').toLowerCase();
 const DICE = /^(\d+)d(\d+)([+-]\d+)?$/;
-const RARITIES = ['uncommon', 'rare', 'unique'];
+export const RARITIES = ['uncommon', 'rare', 'unique'];
 const hasTrait = (traits, word) => (traits ?? []).some((t) => lower(t?.name).startsWith(word));
 const strDamage = (kind, traits, str) => {
   if (kind === 'melee' || hasTrait(traits, 'thrown')) return str;
@@ -304,6 +304,9 @@ export function strikeTraits(item, mode, kind) {
 }
 export const strikeLabel = (kind) => (kind === 'melee' ? 'Melee' : 'Ranged');
 export const modeKind = (mode) => (mode?.subtype === 'ranged' ? 'ranged' : 'melee');
+// How a character's Strike is used: a ranged mode's is ranged; a melee mode's is the overlay's kind (a thrown weapon's
+// ranged Strike), else melee.
+export const strikeKind = (mode, s) => (modeKind(mode) === 'ranged' ? 'ranged' : s?.kind ?? 'melee');
 
 // A new Strike, based on the Strike it replaces, else the creature's best printed Strike of the same kind (a weapon's if it has one):
 // the die, damage type and traits are the item's (less its rarity), and its attack attribute, Strength damage and runes are re-based.

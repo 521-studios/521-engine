@@ -117,6 +117,8 @@ const item = (key, aonid, obj, stat_block) => ({ name: REFS[key].name, aonid, 'g
 // The published Scale Mail; its rules come from print (pf2e/armor.js).
 const SCALE_MAIL_JSON = JSON.parse(readFileSync(new URL('./published/armor/player_core/scale_mail.json', import.meta.url), 'utf8'));
 const SCALE_MAIL = { ...mergeOverlay(SCALE_MAIL_JSON, null), source: REFS.scale_mail };
+// The Strike's data (fc82.19), for where.
+const SWORD_DATA = { group: 'sword', weapon: 'longsword', category: 'martial', traits: ['versatile'], kind: 'melee' };
 const LONGSWORD = {
   ...plain('longsword', 'weapon'),
   json: item('longsword', 386, 'Weapons', {
@@ -125,14 +127,14 @@ const LONGSWORD = {
   }),
   // Each equipped weapon is its own Strike: {app} in every node (doc 14 §1). The character document places it.
   strikes: { melee: { mode: 'melee' } },
+  // As strikeRules gives the published Longsword (test/character-format.test.js checks they match).
   nodes: {
-    'strikes.{app}.melee.attack': { base: 0 },
-    'strikes.{app}.melee.map2': { base: -5 },
-    'strikes.{app}.melee.map3': { base: -10 },
-    // As strikeRules gives the published Longsword (test/printed-rules.test.js checks they match).
+    'strikes.{app}.melee.attack': { base: 0, data: SWORD_DATA },
+    'strikes.{app}.melee.map2': { base: -5, data: SWORD_DATA },
+    'strikes.{app}.melee.map3': { base: -10, data: SWORD_DATA },
     'strikes.{app}.melee.critical_specialization': { base: 0, data: { group: 'sword', text: 'The target is made off-balance by your attack, becoming off-guard until the start of your next turn.' } },
   },
-  damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] } },
+  damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing', ...SWORD_DATA }] } },
   effects: [
     { target: 'strikes.{app}.melee.attack', from: 'attributes.str', bonus_type: 'ability' },
     { target: 'strikes.{app}.melee.attack', compute: prof('rank.weapons.martial', 'rank.weapon_groups.sword') },
