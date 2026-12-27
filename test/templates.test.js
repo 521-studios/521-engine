@@ -350,6 +350,37 @@ test('add_item: a speed of a type already there only raises it; a name already t
   assert.deepEqual(add('$.abilities', { name: 'Grab' }).abilities, ['Grab'], 'an empty list takes a string');
 });
 
+test('add_item: a resistance keeps its own exceptions; only the highest counts (ovqs)', () => {
+  const r = (value, ...except) => ({ name: 'physical', subtype: 'resistance', value, ...(except.length ? { modifiers: except.map((name) => ({ name })) } : {}) });
+  const add = (have, item) => run({ stat_block: { res: have } }, { operation: 'add_item', target: '$.res', item }).res;
+  assert.deepEqual(add([r(3, 'except silver')], r(5)), [r(5)], 'unconditional and higher: replaces it, exceptions and all');
+  assert.deepEqual(add([r(5, 'except silver')], r(3)), [r(5, 'except silver'), r(3)], 'unconditional but lower: both');
+  assert.deepEqual(add([r(3, 'except silver')], r(5, 'Except Silver')), [r(5, 'except silver')], 'the same exceptions: raised');
+  assert.deepEqual(add([r(3, 'except adamantine')], r(5, 'except silver')), [r(3, 'except adamantine'), r(5, 'except silver')], 'different exceptions: both');
+  assert.deepEqual(add([r(5)], r(5, 'except silver')), [r(5)], 'an unconditional one already as high: nothing');
+  assert.deepEqual(add([r(5)], r(3)), [r(5)], 'lower: nothing');
+  assert.deepEqual(add([r(2, 'except silver'), r(4, 'except fire')], r(3)), [r(4, 'except fire'), r(3)]);
+  const ghost = r(15, 'except force, ghost touch, or spirit; double resistance vs. non-magical');
+  assert.deepEqual(add([ghost], r(15)), [ghost, r(15)], 'not a plain exception: it stays beside the new one');
+  assert.deepEqual(add([r(5, 'see Energy Ward')], r(10)), [r(5, 'see Energy Ward'), r(10)], 'nor a pointer to an ability');
+  assert.deepEqual(add([r(3), r(5, 'except silver')], r(7)), [r(7)], 'raised, then it drops what it now covers (stacked templates)');
+  assert.deepEqual(add([r(5), r(3, 'except silver')], r(4, 'except silver')), [r(5), r(3, 'except silver')], 'covered before any raise');
+  assert.deepEqual(add([r(3, 'except adamantine'), r(7, 'except silver')], r(5)), [r(7, 'except silver'), r(5)]);
+  assert.deepEqual(add([r(5, 'except silver')], r(5)), [r(5)], 'an equal value covers');
+  const fire = { name: 'fire', subtype: 'resistance', value: 5 };
+  assert.deepEqual(add([r(3), fire], r(7)), [r(7), fire], 'other names untouched');
+  assert.deepEqual(add(['physical'], r(5)), ['physical'], 'a string of that name: nothing, as before');
+  const w = (value, ...except) => ({ ...r(value, ...except), name: 'silver', subtype: 'weakness' });
+  assert.deepEqual(add([w(5, 'except fire')], w(10)), [w(10)], 'a weakness alike');
+  const bare = (have, value) => run({ stat_block: { res: have } }, { operation: 'add_item', target: '$.res', name: 'physical', item: { subtype: 'resistance', value } }).res;
+  assert.deepEqual(bare([r(3, 'except silver')], 5), [{ subtype: 'resistance', value: 5 }], 'named by eff.name: covers under that name (as Go)');
+  assert.deepEqual(bare([r(5)], 3), [r(5)], 'and is covered under it');
+  assert.deepEqual(add([r(3, 'except b', 'except a')], r(5, 'except a', 'except b')), [r(5, 'except b', 'except a')], 'modifier order: one set');
+  const noValue = { name: 'physical', subtype: 'resistance', modifiers: [{ name: 'except silver' }] };
+  assert.deepEqual(add([noValue], r(7)), [noValue, r(7)], 'an excepted entry with no value stays beside it (as Go)');
+  assert.deepEqual(add([{ name: 'physical', subtype: 'resistance' }], r(7)), [{ name: 'physical', subtype: 'resistance' }], 'no value to raise: as before');
+});
+
 test('remove_item, remove_all_except and add_modifier', () => {
   const doc = () => ({ stat_block: { list: ['Grab', { name: 'Grab' }, { name: 'grab' }, 3, {}], speed: [{ movement_type: 'walk' }, { movement_type: 'Fly' }, 'x'] } });
   assert.deepEqual(run(doc(), { operation: 'remove_item', target: '$.list', name: 'Grab' }).list, [{ name: 'grab' }, 3, {}], 'by exact name');

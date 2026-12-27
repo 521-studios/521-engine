@@ -221,6 +221,18 @@
       "selections": []
     },
     {
+      "id": "monster_families/bestiary_2/worm_that_walks@monsters/claws_of_the_tyrant/garrholdion",
+      "creature": "monsters/claws_of_the_tyrant/garrholdion.json",
+      "template": "monster_families/bestiary_2/worm_that_walks.json",
+      "selections": []
+    },
+    {
+      "id": "monster_families/bestiary_2/worm_that_walks@monsters/monster_core/iron_hag",
+      "creature": "monsters/monster_core/iron_hag.json",
+      "template": "monster_families/bestiary_2/worm_that_walks.json",
+      "selections": []
+    },
+    {
       "id": "monster_families/bestiary/lich@monsters/bestiary/aasimar_redeemer",
       "creature": "monsters/bestiary/aasimar_redeemer.json",
       "template": "monster_families/bestiary/lich.json",
@@ -266,6 +278,12 @@
       "id": "monster_families/bestiary/lich@monsters/bestiary/soulbound_doll",
       "creature": "monsters/bestiary/soulbound_doll.json",
       "template": "monster_families/bestiary/lich.json",
+      "selections": []
+    },
+    {
+      "id": "monster_families/bestiary/vampire@monsters/monster_core/iron_hag",
+      "creature": "monsters/monster_core/iron_hag.json",
+      "template": "monster_families/bestiary/vampire.json",
       "selections": []
     },
     {
@@ -389,5 +407,5 @@
       "selections": []
     }
   ],
-  "go_commit": "8b7c84546329746b5eb1f0fa3562971ecfe9c2bb"
+  "go_commit": "f0bb42eeea53e93a26b14f2bf99b58dba232a6b3"
 }
