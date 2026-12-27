@@ -87,3 +87,17 @@ test('entryId, publishedEffects and mergeOverlay', () => {
   assert.deepEqual([merged.json, merged.effects[0], merged.effects.length], [elf, { target: 'hp', value: 6 }, 7], "the overlay's effects first");
   assert.throws(() => mergeOverlay(elf, { id: 'elf', effects: [add('languages', { id: 'elven' })] }), /elf: the overlay adds elven to languages, which the published record gives/);
 });
+
+test('the kind check on a new node sees modifiers added after it was first asked, and not ones removed since', () => {
+  const g = new DAG();
+  g.addNode('a');
+  g.addModifier({ source: 's', target: 'x', op: 'add', entry: { id: 'common' } });
+  assert.throws(() => g.addNode('x'), /only a list takes entries/);
+  g.removeModifiersBySource('s');
+  g.addNode('x');
+  g.addModifier({ source: 't', target: 'y', op: 'add', value: 1 });
+  assert.throws(() => g.addNode('y', { list: true }), /a list takes only entries/);
+  g.removeNode('x');
+  g.addModifier({ source: 'u', target: 'x', op: 'add', entry: { id: 'common' } });
+  assert.throws(() => g.addNode('x'), /only a list takes entries/);
+});

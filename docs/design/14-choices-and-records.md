@@ -316,10 +316,10 @@ Both have wildcards, `where`, `from` chains, Strikes with damage, and a proficie
 - a changed answer under 50 ms in the browser;
 - under 250 ms in goja on the Labs service.
 
-ares's goja times are scaled to the Labs service by 3.75 to 5.0. That ratio comes from one staging measurement on Ogre Warrior (2026-12-27):
+ares's goja times are scaled to the Labs service by ×3.75 at GOMAXPROCS=1 and ×5.05 at GOMAXPROCS=2, each paired with its own ares time. The factors come from one staging measurement on Ogre Warrior (2026-12-27):
 
 - Monster Lab at b0e3440 on staging, warm, no cache hits: 37.9 ms per bonus step. That's (21 steps − 1 step) / 20.
-- The same per-step path on ares (`replay.apply` → `engine.ApplyStep`): 10.1 ms at GOMAXPROCS=1 and 7.5 ms at GOMAXPROCS=2. Which applies depends on the GOMAXPROCS the Lambda's Go runtime picks.
+- The same per-step path on ares (`replay.apply` → `engine.ApplyStep`): 10.1 ms at GOMAXPROCS=1 and 7.5 ms at GOMAXPROCS=2, so 37.9 / 10.1 = 3.75 and 37.9 / 7.5 = 5.05. Which applies depends on the GOMAXPROCS the Lambda's Go runtime picks. The tables before PR 4's row mixed the factors, giving ranges; read them as rough.
 
 **First numbers** (#88, ares; medians of 15 runs, changed answer, in ms):
 
@@ -365,9 +365,18 @@ After 521-Architect's review the realistic build measured 32–46 ms in goja on 
 | Chromium 145 headless | 3.5 |
 | Chromium, CPU 4× slower | 7.2 |
 | goja on ares, GOMAXPROCS=1 / 2 | 44.6 / 31.6 |
-| goja on the Labs service, scaled | about 120–225 |
+| goja on the Labs service, scaled (P1 ×3.75 / P2 ×5.05) | about 167 / 160 |
 
 The document adds little: before Strikes and gear, goja measured 41.8 / 36.7.
+
+**After fc82.2** (list nodes, published list effects, `already_has`, `held`). Its first cut measured 53.2 ms at GOMAXPROCS=1 against main's 45.4. The goja profile showed two hotspots, both fixed: `#explain` called `Object.entries` on every modifier's `where`, even an absent one (a third of the profile; main had it too), and `addNode` scanned every modifier for one of the wrong kind (an eighth), now an index by exact target. `held`'s own `explain` of each list was under 1% and is left as it is. Five interleaved runs of main (cdad958) and the branch, ares under load from other sessions, medians of the five medians, changed answer:
+
+| | main | fc82.2 |
+|---|---|---|
+| goja on ares, GOMAXPROCS=1 / 2 | 51.3 / 41.0 | 48.4 / 48.3 |
+| goja on the Labs service, scaled | about 192 / 207 | about 182 / 244 |
+
+Single runs ranged from 35 to 56 ms in both trees (one branch outlier at 104). At P1 the branch is level with main; at P2 it is about 7 ms slower, which scales to about 244 ms, just under the 250 ms budget, so the next list work should time P2 first. The stress build has no pass mark; its replay measured 163 / 127 on main and 160 / 144 on the branch. Many cycles got faster with the `where` fix: 1,000 took 794 ms at P1 against main's 1,556.
 
 **Many cycles** (one record whose n effects each read their own target, so every one is dropped; the bench's `many_cycles`, ms):
 
