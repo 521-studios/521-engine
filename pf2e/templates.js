@@ -397,39 +397,51 @@ function applyAddModifier(rv, eff) {
   set(rv, [...(Array.isArray(get(rv)) ? get(rv) : []), { ...(isObject(eff.modifier) ? eff.modifier : {}) }]);
 }
 
-// remove_item: drops the strings and items named exactly eff.name.
+// remove_item: drops the strings and items named exactly eff.name, or any of eff.names (c6b6: one effect for a
+// family's ~170 living traits, the same as one remove_item per name). Never both, and names is a non-empty list of
+// strings, so a mistake fails instead of removing nothing.
+function removedNames(eff) {
+  if (eff.names === undefined) return [eff.name ?? ''];
+  if (eff.name !== undefined) throw new Error('remove_item: name and names together');
+  if (!Array.isArray(eff.names) || eff.names.length === 0 || !eff.names.every((n) => typeof n === 'string')) {
+    throw new Error('remove_item: names must be a non-empty list of strings');
+  }
+  return eff.names;
+}
+const named = (e, names) => (typeof e === 'string' ? names.has(e) : isObject(e) && typeof e.name === 'string' && names.has(e.name));
 function applyRemoveItem(rv, eff) {
+  const names = new Set(removedNames(eff));
   const arr = get(rv);
   if (!Array.isArray(arr)) return;
-  const name = eff.name ?? '';
-  set(rv, arr.filter((e) => (typeof e === 'string' ? e !== name : !isObject(e) || typeof e.name !== 'string' || e.name !== name)));
+  set(rv, arr.filter((e) => !named(e, names)));
 }
 
-// a2cw: whether a remove_item would find nothing to remove. A false conditional isn't missing; a target that
-// resolves to nothing, or to no list, is; with several lists (a wildcard), it's missing only if none has the name.
-// The name matches exactly, as remove_item's does.
-// A removal whose target can't be read isn't reported: this only reports, and applying it fails as it always has.
+// a2cw: the names a remove_item would find nothing to remove for, in its order (each of names, c6b6). A false
+// conditional misses none; a target that resolves to nothing, or to no list, misses all; with several lists (a
+// wildcard), a name is missing only if no list has it. Names match exactly, as remove_item's do.
+// A removal whose target or names can't be read isn't reported: this only reports, and applying it fails as it
+// always has.
 function removalMissing(statBlock, eff) {
   try {
     return removalMissingNow(statBlock, eff);
   } catch {
-    return false;
+    return [];
   }
 }
 function removalMissingNow(statBlock, eff) {
+  const names = removedNames(eff);
   const wild = typeof eff.target === 'string' && eff.target.includes('[*]');
-  if (!wild && !evaluateConditional(statBlock, eff.conditional)) return false;
+  if (!wild && !evaluateConditional(statBlock, eff.conditional)) return [];
   const resolved = resolvePath(statBlock, eff.target);
   const lists = wild ? resolved.filter((rv) => evaluateConditional(statBlock, eff.conditional, rv.index)) : resolved;
-  if (resolved.length > 0 && lists.length === 0) return false;
-  const name = eff.name ?? '';
-  return !lists.some((rv) => Array.isArray(get(rv)) && get(rv).some((e) => (typeof e === 'string' ? e === name : isObject(e) && e.name === name)));
+  if (resolved.length > 0 && lists.length === 0) return [];
+  return names.filter((n) => !lists.some((rv) => Array.isArray(get(rv)) && get(rv).some((e) => named(e, new Set([n])))));
 }
 // The names an option's removals would miss, in effect order, once each.
 function missingNames(statBlock, effects) {
   const names = [];
   for (const eff of effects) {
-    if (isObject(eff) && eff.operation === 'remove_item' && !names.includes(eff.name ?? '') && removalMissing(statBlock, eff)) names.push(eff.name ?? '');
+    if (isObject(eff) && eff.operation === 'remove_item') for (const n of removalMissing(statBlock, eff)) if (!names.includes(n)) names.push(n);
   }
   return names;
 }
@@ -1152,8 +1164,8 @@ function applySelections(working, rules, chosen, pool, sections, resolveSpell, p
     const before = patches?.snapshot(unitsOf(effects));
     for (const [i, eff] of effects.entries()) {
       let e = eff;
-      if (from[i] !== undefined && isObject(e) && e.operation === 'remove_item' && removalMissing(statBlock, e)) {
-        missing.push({ selection_id: choice.id, option_index: from[i], name: e.name ?? '', target: e.target ?? '' });
+      if (from[i] !== undefined && isObject(e) && e.operation === 'remove_item') {
+        for (const name of removalMissing(statBlock, e)) missing.push({ selection_id: choice.id, option_index: from[i], name, target: e.target ?? '' });
       }
       if (renames.size > 0 && typeof e.source === 'string' && e.source !== '') {
         let source = e.source;

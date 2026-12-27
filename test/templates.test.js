@@ -798,3 +798,34 @@ test('a2cw: an option replacing an ability the creature lacks is marked before t
   assert.equal(applyTemplateResult(wolf(), bad).patch_doc.selections[0].selection.options[0].missing, undefined);
   assert.throws(() => applyTemplateResult(wolf(), bad, [{ id: 'c0/e0', option_indices: [0] }]), /apply selection "c0\/e0"/);
 });
+
+// c6b6: remove_item takes names, a list, the same as one remove_item per name (exact match; a name the creature
+// lacks is skipped). name with names, or names that isn't a non-empty list of strings, is an error. In a picked
+// option, each missing name is its own missing-removal entry (a2cw).
+test('c6b6: remove_item with names removes each name exactly, and refuses a malformed list', () => {
+  const doc = () => ({ stat_block: { list: ['Grab', { name: 'Human' }, { name: 'human' }, { name: 'Humanoid' }, 3, {}] } });
+  const names = (list) => run(doc(), { operation: 'remove_item', target: '$.list', names: list }).list;
+  assert.deepEqual(names(['Grab', 'Human', 'Humanoid', 'Animal']), [{ name: 'human' }, 3, {}], 'each name exactly; Animal, missing, is skipped');
+  assert.deepEqual(names(['Human']), run(doc(), { operation: 'remove_item', target: '$.list', name: 'Human' }).list, 'one name is remove_item with name');
+  for (const [bad, why] of [[{ name: 'Grab', names: ['Human'] }, /name and names together/], [{ names: [] }, /non-empty list of strings/],
+    [{ names: ['Human', 3] }, /non-empty list of strings/], [{ names: 'Human' }, /non-empty list of strings/]]) {
+    assert.throws(() => run(doc(), { operation: 'remove_item', target: '$.list', ...bad }), why, JSON.stringify(bad));
+  }
+});
+
+test('c6b6: in a picked option, each name a names removal misses is marked and reported on its own', () => {
+  const wolf = () => data('monsters/monster_core/wolf.json');
+  const OA = '$.offense.offensive_actions';
+  const tpl = { name: 'Lister', monster_template: { changes: [{ change_category: 'abilities', effects: [{ operation: 'select', target: OA, selection: { options: [
+    { name: 'list', effects: [{ operation: 'remove_item', target: OA, names: ['Draconic Momentum', 'Pack Attack', 'pack attack'] }] },
+    { name: 'bad', effects: [{ operation: 'remove_item', target: OA, names: [] }] },
+  ] } }] }] } };
+  const { creature, patch_doc: pd } = applyTemplateResult(wolf(), tpl, [{ id: 'c0/e0', option_indices: [0] }]);
+  assert.ok(!creature.stat_block.offense.offensive_actions.some((a) => a.name === 'Pack Attack'));
+  assert.deepEqual(pd.selections[0].selection.options.map((o) => o.missing), [['Draconic Momentum', 'pack attack'], undefined], 'a malformed list is neither marked nor reported');
+  assert.deepEqual(pd.missing_removals, [
+    { selection_id: 'c0/e0', option_index: 0, name: 'Draconic Momentum', target: OA },
+    { selection_id: 'c0/e0', option_index: 0, name: 'pack attack', target: OA },
+  ]);
+  assert.throws(() => applyTemplateResult(wolf(), tpl, [{ id: 'c0/e0', option_indices: [1] }]), /apply selection "c0\/e0": remove_item: names must be a non-empty list of strings/);
+});
