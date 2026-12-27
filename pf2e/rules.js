@@ -60,6 +60,9 @@ export const ROAD_MAPS = {
 export const COMMON_LANGUAGES = ['common', 'draconic', 'dwarven', 'elven', 'fey', 'gnomish', 'goblin', 'halfling', 'jotun', 'orcish', 'sakvroth'];
 
 // A character's Speeds other than walking (fc82.6: a Climbing Animal's climb Speed); 0 is none.
+// A user effect on one of these with no bonus_type gets a hint (checkUserRecord's typed): an untyped Speed or
+// resistance stacks with everything (fc82.19).
+export const TYPED_TARGETS = ['speed', 'resistances.'];
 export const SPEEDS = ['climb', 'swim', 'fly', 'burrow'];
 // The damage types a character's resistance may name (Player Core p. 409). Two that apply to one instance of damage
 // don't add: "use only the highest applicable resistance value" (p. 408).

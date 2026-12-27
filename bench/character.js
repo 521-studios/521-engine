@@ -212,5 +212,13 @@ export function run({ now, runs = 15, warm = 3 }) {
     const steps = [{ kind: 'choice', id: '01BENCHLOOP', v: 1, params: { slot: 'root/pick', pick: { id: 'loop' } } }];
     return time(() => build(top, steps, () => loop, { registry }));
   };
-  return { realistic: measure('realistic'), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])) };
+  // The worst user-record build (fc82.19 part b, doc 14 §7): 20 user records at the 100-effect cap, 2,000 effects in
+  // all (the build-wide cap), every one in a cycle, so build() drops them all.
+  const userWorst = () => {
+    const top = { id: 'root', nodes: { x: { base: 0 } }, choices: Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, level: 1, from: { type: 'feat' } })) };
+    const loop = { id: 'user:loop', type: 'feat', repeatable: true, effects: Array.from({ length: 100 }, () => ({ target: 'x', from: 'x' })) };
+    const steps = top.choices.map((c, i) => ({ kind: 'choice', id: `01BENCHUSER${String(i).padStart(2, '0')}`, v: 1, params: { slot: `root/${c.id}`, pick: { id: 'user:loop' } } }));
+    return time(() => build(top, steps, () => loop, { registry }));
+  };
+  return { realistic: measure('realistic'), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst: userWorst() };
 }

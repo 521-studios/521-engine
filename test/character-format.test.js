@@ -123,8 +123,8 @@ test("a user-written class is listed by its { name, lab } ref", () => {
   const lab = { type: 'class', id: 'lab-1' };
   const steps = structuredClone(F1.steps);
   steps.find((s) => s.params.slot === 'root/class').params.pick = { json: { name: 'Duelist' }, lab };
-  const fighter = byKey.get(REFS.fighter.game_id);
-  const mine = { ...fighter, id: 'user:lab-1', name: 'Duelist', source: undefined, json: { name: 'Duelist' } };
+  // A user record is declarative (checkUserRecord): the class trait a feat slot reads, and no compute.
+  const mine = { id: 'user:lab-1', name: 'Duelist', type: 'class', json: { name: 'Duelist' }, nodes: { 'class.trait': { base: 0, data: { value: 'fighter' } } } };
   assert.deepEqual(write(steps, { 'lab-1': mine }).character.class, { name: 'Duelist', lab });
 });
 
