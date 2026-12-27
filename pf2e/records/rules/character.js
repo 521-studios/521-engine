@@ -1,0 +1,75 @@
+// pf2e:rules:character (labs.md §5): the root every character is the answers to. Its numbers, ranks and lists, the
+// proficiency each ranked number takes, and the slots every character has (doc 14 §1, §2). Ancestries, heritages,
+// backgrounds and classes fill it in through their overlays.
+import { PROFICIENCY } from '../../modules.js';
+import { SKILL_ATTRIBUTES } from '../../rules.js';
+
+const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const SKILLS = Object.keys(SKILL_ATTRIBUTES);
+const GROUPS = ['axe', 'bow', 'brawling', 'club', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'spear', 'sword'];
+// A rank node folds (doc 14 §3), so every rank the build reads is declared here, at untrained.
+const RANK = { base: 0, data: { fold: 'rank' } };
+const proficient = (target, rank) => ({ target, compute: PROFICIENCY, args: { rank } });
+const boosts = (id, level, count) => ({ id, level, count, distinct: true, options: ATTRIBUTES, effects: [{ target: 'attributes.{pick}', value: 1 }] });
+// feat_kind: the slot's kind, for the character document (an archetype feat in a class slot is a class feat).
+// A filter value { node: 'ancestry.trait' } reads the node's data.value (doc 14 §4).
+const ancestryFeat = (level) => ({ id: `ancestry-feat-${level}`, level, feat_kind: 'ancestry', from: { type: 'feat', traits: [{ node: 'ancestry.trait' }], level: { max: level } } });
+
+export default {
+  id: 'pf2e:rules:character', name: 'Character', type: 'rule',
+  stacking: { status: 'highest', circumstance: 'highest', item: 'highest' },
+  nodes: {
+    // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
+    // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
+    languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true },
+    level: { base: 1, pointer: '/stat_block/creature_type/level' },
+    ...Object.fromEntries(ATTRIBUTES.map((a) => [`attributes.${a}`, { base: 0, pointer: `/stat_block/statistics/${a}` }])),
+    ...Object.fromEntries(['perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'class_dc',
+      ...['unarmored', 'light', 'medium', 'heavy'].map((a) => `armor.${a}`),
+      ...['unarmed', 'simple', 'martial', 'advanced'].map((w) => `weapons.${w}`), ...GROUPS.map((g) => `weapon_groups.${g}`),
+      ...SKILLS.map((s) => `skills.${s}`)].map((n) => [`rank.${n}`, RANK])),
+    perception: { base: 0, pointer: '/stat_block/senses/perception/value' },
+    'saves.fortitude': { base: 0, pointer: '/stat_block/defense/saves/fort/value' },
+    'saves.reflex': { base: 0, pointer: '/stat_block/defense/saves/ref/value' },
+    'saves.will': { base: 0, pointer: '/stat_block/defense/saves/will/value' },
+    ac: { base: 10, pointer: '/stat_block/defense/ac/value' },
+    hp_max: { base: 0, pointer: '/stat_block/defense/hitpoints/0/hp' },
+    speed: { base: 0, pointer: '/stat_block/offense/speed/movement/0/value' },
+    class_dc: { base: 10, pointer: '/character/class_dc' },
+    // A skill's modifier; the host gives each one it lists a pointer (labs.md §7: the creature's skills list).
+    ...Object.fromEntries(SKILLS.map((s) => [`skills.${s}`, { base: 0 }])),
+  },
+  effects: [
+    { target: 'perception', from: 'attributes.wis', bonus_type: 'ability' },
+    proficient('perception', 'rank.perception'),
+    ...[['fortitude', 'con'], ['reflex', 'dex'], ['will', 'wis']].flatMap(([s, a]) => [
+      { target: `saves.${s}`, from: `attributes.${a}`, bonus_type: 'ability' },
+      proficient(`saves.${s}`, `rank.saves.${s}`),
+    ]),
+    proficient('class_dc', 'rank.class_dc'),
+    ...SKILLS.flatMap((s) => [
+      { target: `skills.${s}`, from: `attributes.${SKILL_ATTRIBUTES[s]}`, bonus_type: 'ability' },
+      proficient(`skills.${s}`, `rank.skills.${s}`),
+    ]),
+  ],
+  choices: [
+    { id: 'level', level: 1, number: { min: 1, max: 20 }, node: 'level' },
+    { id: 'ancestry', level: 1, from: { type: 'ancestry' } },
+    { id: 'heritage', level: 1, from: { type: 'heritage' } },
+    { id: 'background', level: 1, from: { type: 'background' } },
+    { id: 'class', level: 1, from: { type: 'class' } },
+    boosts('boosts-1', 1, 4), boosts('boosts-5', 5, 4),
+    ancestryFeat(1), ancestryFeat(5),
+  ],
+  // How a skill no record declared is built, once, when a pick or an effect with new: 'skill' first names it
+  // (doc 14 §2). {new} is the skill's name. A new skill is a Lore, so it uses Int.
+  expansions: {
+    skill: {
+      nodes: { 'rank.skills.{new}': RANK, 'skills.{new}': { base: 0 } },
+      effects: [
+        { target: 'skills.{new}', from: 'attributes.int', bonus_type: 'ability' },
+        proficient('skills.{new}', 'rank.skills.{new}'),
+      ],
+    },
+  },
+};

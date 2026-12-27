@@ -1,17 +1,16 @@
 // Hand-written records for the format 0.1 fighter (labs.md §13 step 3). They stand in for the overlays of labs.md §6,
 // which come later (§13 step 5), and carry only what this one build needs: a fighter's choices, grants and numbers.
 // The shapes are doc 14's (choices, grants, {pick}, ops rank and increase), so test/character-format.test.js can
-// replay a character file's steps through the DAG with them.
+// replay a character file's steps through the DAG with them. The root, pf2e:rules:character, is pf2e/records' own.
 import { createHash } from 'node:crypto';
-import { SKILL_ATTRIBUTES } from '../../../pf2e/rules.js';
-import { mergeOverlay } from '../../../pf2e/records.js';
+import { mergeOverlay, overlayFor } from '../../../pf2e/records.js';
+import { MODULES as PF2E_MODULES } from '../../../pf2e/modules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-const SKILLS = Object.keys(SKILL_ATTRIBUTES);
 const GROUPS = ['axe', 'bow', 'brawling', 'club', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'spear', 'sword'];
 
 // Compute modules, keyed cmp:<sha256 of a name> as the registry asks. Test-only, so a name stands in for the source.
-export const MODULES = {};
+export const MODULES = { ...PF2E_MODULES };
 const module = (name, fn) => {
   const id = `cmp:${createHash('sha256').update(name).digest('hex').slice(0, 12)}`;
   MODULES[id] = fn;
@@ -21,12 +20,6 @@ const module = (name, fn) => {
 // the nodes named, as a Strike's is the better of its category and its group.
 export const prof = (...ranks) => module(`prof:${ranks.join('|')}`, ({ graph }) => {
   const r = Math.max(...ranks.map((n) => graph.resolve(n)));
-  return r > 0 ? 2 * r + graph.resolve('level') : 0;
-});
-
-// The module a skill expansion names: it gets the effect's filled-in args (doc 14 §2), so one module serves every skill.
-export const PROFICIENCY = module('proficiency(args.rank)', ({ graph, args }) => {
-  const r = graph.resolve(args.rank);
   return r > 0 ? 2 * r + graph.resolve('level') : 0;
 });
 
@@ -67,72 +60,6 @@ const boosts = (id, level, count, options = ATTRIBUTES) => ({
 // feat_kind: the slot's kind, for the character document (an archetype feat in a class slot is a class feat).
 const feat = (id, level, filter, feat_kind) => ({ id, level, feat_kind, from: { type: 'feat', ...filter } });
 const skillIncrease = (id, level) => ({ id, level, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
-// A rank node folds (doc 14 §3), so every rank the build reads is declared here, at untrained.
-const RANK = { base: 0, data: { fold: 'rank' } };
-const rank = (names) => Object.fromEntries(names.map((n) => [`rank.${n}`, RANK]));
-
-// pf2e:rules:character (labs.md §5): the root every character is the answers to.
-const CHARACTER = {
-  id: 'pf2e:rules:character', name: 'Character', type: 'rule',
-  stacking: { status: 'highest', circumstance: 'highest', item: 'highest' },
-  nodes: {
-    // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
-    // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
-    languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true },
-    level: { base: 1, pointer: '/stat_block/creature_type/level' },
-    ...Object.fromEntries(ATTRIBUTES.map((a) => [`attributes.${a}`, { base: 0, pointer: `/stat_block/statistics/${a}` }])),
-    ...rank(['perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'class_dc',
-      ...['unarmored', 'light', 'medium', 'heavy'].map((a) => `armor.${a}`),
-      ...['unarmed', 'simple', 'martial', 'advanced'].map((w) => `weapons.${w}`), ...GROUPS.map((g) => `weapon_groups.${g}`),
-      ...SKILLS.map((s) => `skills.${s}`)]),
-    perception: { base: 0, pointer: '/stat_block/senses/perception/value' },
-    'saves.fortitude': { base: 0, pointer: '/stat_block/defense/saves/fort/value' },
-    'saves.reflex': { base: 0, pointer: '/stat_block/defense/saves/ref/value' },
-    'saves.will': { base: 0, pointer: '/stat_block/defense/saves/will/value' },
-    ac: { base: 10, pointer: '/stat_block/defense/ac/value' },
-    hp_max: { base: 0, pointer: '/stat_block/defense/hitpoints/0/hp' },
-    speed: { base: 0, pointer: '/stat_block/offense/speed/movement/0/value' },
-    class_dc: { base: 10, pointer: '/character/class_dc' },
-    // A skill's modifier; the host gives each one it lists a pointer (labs.md §7: the creature's skills list).
-    ...Object.fromEntries(SKILLS.map((s) => [`skills.${s}`, { base: 0 }])),
-  },
-  effects: [
-    { target: 'perception', from: 'attributes.wis', bonus_type: 'ability' },
-    { target: 'perception', compute: prof('rank.perception') },
-    ...[['fortitude', 'con'], ['reflex', 'dex'], ['will', 'wis']].flatMap(([s, a]) => [
-      { target: `saves.${s}`, from: `attributes.${a}`, bonus_type: 'ability' },
-      { target: `saves.${s}`, compute: prof(`rank.saves.${s}`) },
-    ]),
-    { target: 'class_dc', compute: prof('rank.class_dc') },
-    ...SKILLS.flatMap((s) => [
-      { target: `skills.${s}`, from: `attributes.${SKILL_ATTRIBUTES[s]}`, bonus_type: 'ability' },
-      { target: `skills.${s}`, compute: prof(`rank.skills.${s}`) },
-    ]),
-  ],
-  choices: [
-    { id: 'level', level: 1, number: { min: 1, max: 20 }, node: 'level' },
-    { id: 'ancestry', level: 1, from: { type: 'ancestry' } },
-    { id: 'heritage', level: 1, from: { type: 'heritage' } },
-    { id: 'background', level: 1, from: { type: 'background' } },
-    { id: 'class', level: 1, from: { type: 'class' } },
-    boosts('boosts-1', 1, 4), boosts('boosts-5', 5, 4),
-    feat('ancestry-feat-1', 1, { traits: [{ node: 'ancestry.trait' }], level: { max: 1 } }, 'ancestry'),
-    feat('ancestry-feat-5', 5, { traits: [{ node: 'ancestry.trait' }], level: { max: 5 } }, 'ancestry'),
-  ],
-  // How a skill no record declared is built, once, when a pick or an effect with new: 'skill' first names it
-  // (doc 14 §2). {new} is the skill's name. A new skill is a Lore, so it uses Int. args are filled in the same way
-  // and passed to the module, so one proficiency module serves every skill.
-  expansions: {
-    skill: {
-      nodes: { 'rank.skills.{new}': RANK, 'skills.{new}': { base: 0 } },
-      effects: [
-        { target: 'skills.{new}', from: 'attributes.int', bonus_type: 'ability' },
-        { target: 'skills.{new}', compute: PROFICIENCY, args: { rank: 'rank.skills.{new}' } },
-      ],
-    },
-  },
-};
-
 const HUMAN = {
   id: 'pf2e:ancestry:human', name: 'Human', type: 'ancestry', source: REFS.human,
   json: published('human', { ancestry: {
@@ -272,6 +199,6 @@ const STEEL_SHIELD = {
 
 // Each record with a published one goes through mergeOverlay, as a host's loadRecord does (doc 14 §6).
 export const RECORDS = [
-  CHARACTER, HUMAN, SKILLED_HUMAN, GUARD, FIGHTER, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, SCALE_MAIL, LONGSWORD, STEEL_SHIELD,
+  overlayFor({ id: 'pf2e:rules:character' }), HUMAN, SKILLED_HUMAN, GUARD, FIGHTER, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, SCALE_MAIL, LONGSWORD, STEEL_SHIELD,
   ...Object.entries(FEATS).map(([k, [level, traits]]) => plain(k, 'feat', { level, traits })),
 ].map(({ json, ...overlay }) => (json ? mergeOverlay(json, overlay) : overlay));
