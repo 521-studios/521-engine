@@ -8,8 +8,9 @@
 //                                                              one template on the five sample creatures, or on
 //                                                              every creature, with Go run now
 //   node tools/template-parity.mjs check --live --all          every template × every creature (slow)
-//   node tools/template-parity.mjs record [--golden] [--template <path>]... [--repin]
-//                                                              record Go's output as fixtures
+//   node tools/template-parity.mjs record [--golden] [--template <path>]... [--creature <path>]... [--repin]
+//                                                              record Go's output as fixtures: each template on
+//                                                              each --creature, or on the five samples
 //
 // Paths are relative to pfsrd2-data (PFSRD2_DATA, default ../pfsrd2-data), e.g.
 // monster_templates/monster_core/elite.json. Recording and --live need Go and a pfsrd2-data-api checkout
@@ -204,12 +205,13 @@ async function record(args) {
   }
   const fresh = [
     ...(args.golden ? goldenPairs() : []),
-    ...args.template.flatMap((t) => SAMPLE.map((c) => ({ id: pairId(t, c), creature: c, template: t, selections: [] }))),
+    ...args.template.flatMap((t) => (args.creature.length ? args.creature : SAMPLE).map((c) => ({ id: pairId(t, c), creature: c, template: t, selections: [] }))),
   ];
   const ids = new Set(fresh.map((p) => p.id));
   // A new pin re-records every pair, so no fixture is left from the old commit.
   if (args.repin) fresh.push(...index.pairs.filter((p) => !ids.has(p.id)));
   if (!fresh.length) throw new Error('record needs --golden, --template <path> or --repin');
+  if (args.creature.length && !args.template.length) throw new Error('--creature goes with --template');
   const [run, commit] = goRecorder();
   const results = await run(fresh.map((p) => ({ id: p.id, ...load(DATA, p) })));
   const missing = fresh.filter((p) => !results.has(p.id));
@@ -286,7 +288,7 @@ export async function check({ pair, live = false, template = [], all = false, cr
 }
 
 export function parseArgs(argv) {
-  const args = { template: [] };
+  const args = { template: [], creature: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -294,6 +296,7 @@ export function parseArgs(argv) {
       return argv[++i];
     };
     if (a === '--template') args.template.push(value());
+    else if (a === '--creature') args.creature.push(value());
     else if (a === '--pair') args.pair = value();
     else if (a === '--creatures') args.creatures = value();
     else if (['--live', '--all', '--golden', '--repin'].includes(a)) args[a.slice(2)] = true;
