@@ -370,7 +370,7 @@ After 521-Architect's review the realistic build measured 32–46 ms in goja on 
 
 The document adds little: before Strikes and gear, goja measured 41.8 / 36.7.
 
-**After fc82.2** (list nodes, published list effects, `already_has`, `held`). Its first cut measured 53.2 ms at GOMAXPROCS=1 against main's 45.4. The goja profile showed two hotspots, both fixed: `#explain` called `Object.entries` on every modifier's `where`, even an absent one (a third of the profile; main had it too), and `addNode` scanned every modifier for one of the wrong kind (an eighth), now an index by exact target. `held`'s own `explain` of each list was under 1% and is left as it is. Two sets of five interleaved runs of main (cdad958) and the branch, ares under load from other sessions (load about 5 to 6), medians of the five medians, changed answer:
+**After fc82.2** (list nodes, published list effects, `already_has`, `held`). Its first cut measured 53.2 ms at GOMAXPROCS=1 against main's 45.4. The goja profile, over the whole bench, showed two hotspots: `#explain` called `Object.entries` on every modifier's `where`, even an absent one (a third of that profile, mostly many_cycles; main had it too, and fc82.5 fixed it there, #106), and `addNode` scanned every modifier for one of the wrong kind (an eighth), now an index by exact target. `held`'s own `explain` of each list was under 1% and is left as it is. Two sets of five interleaved runs of main (cdad958) and the branch, ares under load from other sessions (load about 5 to 6), medians of the five medians, changed answer:
 
 | | main | fc82.2 | scaled, main → fc82.2 |
 |---|---|---|---|

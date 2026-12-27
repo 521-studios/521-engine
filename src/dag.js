@@ -472,8 +472,8 @@ export class DAG {
 
     const rank = isRank(node);
     const added = new Map(); // entry -> its place in the order the modifiers were added: the last set added wins
-    // One pass: Object.entries on every modifier's where was a third of a goja replay. An entry that reached a number
-    // by wildcard is listed, kept: false (fc82.2).
+    // One pass, skipping an absent where (fc82.5). An entry that reached a number by wildcard is listed, kept: false
+    // (fc82.2).
     const strays = [];
     const here = [];
     for (const m of this.#targeting(name)) {
