@@ -19,12 +19,13 @@ for (const [id, fn] of Object.entries(MODULES)) REGISTRY.addModule(id, fn);
 const LISTS = { languages: ['common', 'draconic', 'dwarven', 'elven', 'fey', 'gnomish', 'goblin', 'halfling', 'jotun', 'kholo', 'orcish', 'sakvroth', 'empyrean', 'necril'] };
 
 const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'] });
-const CAVERN = read('heritages/player_core/cavern_elf');
-const AIUVARIN = read('heritages/player_core/aiuvarin');
-const SKILLED = read('heritages/player_core/skilled_human');
-const records = new Map([ELF, HUMAN, ANIMAL, CAVERN, AIUVARIN, SKILLED].map((p) => [p['entry-id'], mergeOverlay(p, overlayFor({ entry_id: p['entry-id'] }))]));
+const HERITAGES = Object.fromEntries(['skilled_human', 'versatile_human', 'ancient_elf', 'arctic_elf', 'cavern_elf', 'seer_elf', 'whisper_elf',
+  'woodland_elf', 'aiuvarin'].map((h) => [h, read(`heritages/player_core/${h}`)]).concat([['dhampir', read('heritages/player_core_2/dhampir')]]));
+const { cavern_elf: CAVERN, aiuvarin: AIUVARIN, skilled_human: SKILLED } = HERITAGES;
+const records = new Map([ELF, HUMAN, ANIMAL, ...Object.values(HERITAGES)].map((p) => [p['entry-id'], mergeOverlay(p, overlayFor({ entry_id: p['entry-id'] }))]));
 // Stand-ins by id: ancestry feats, and a heritage giving a climb Speed and two cold resistances.
-for (const r of [{ id: 'elf-feat', type: 'feat', level: 1, traits: ['elf'] }, { id: 'human-feat', type: 'feat', level: 1, traits: ['human'] },
+for (const r of [{ id: 'elf-feat', type: 'feat', level: 1, traits: ['elf'] }, { id: 'toughness', type: 'feat', level: 1, traits: ['general'] },
+  { id: 'fighter-dedication', type: 'feat', level: 2, traits: ['archetype', 'dedication', 'multiclass'] }, { id: 'human-feat', type: 'feat', level: 1, traits: ['human'] },
   { id: 'aiuvarin-feat', type: 'feat', level: 1, traits: ['aiuvarin'] },
   // Two climb Speeds give the faster; an untyped increase adds to it.
   { id: 'climber', type: 'heritage', effects: [{ target: 'speed.climb', value: 20, bonus_type: 'speed' }, { target: 'speed.climb', value: 10, bonus_type: 'speed' },
@@ -33,10 +34,10 @@ const recordFor = (ref) => (ref?.id === ROOT.id ? ROOT : records.get(ref?.entry_
 let n = 0;
 const step = (slot, pick) => ({ kind: 'choice', id: `s${String(++n).padStart(3, '0')}`, v: 1, params: { slot, pick } });
 // A level 1 character of an ancestry, with more steps on its application (the ancestry step's id).
-function character(published, more = () => [], root = []) {
+function character(published, more = () => [], root = [], level = 1) {
   n = 0;
   const anc = step('root/ancestry', refOf(published));
-  const steps = [step('root/level', { number: 1 }), anc, ...more((slot, value) => step(`${anc.id}/${slot}`, { value })), ...root.map(([slot, pick]) => step(`root/${slot}`, pick))];
+  const steps = [step('root/level', { number: level }), anc, ...more((slot, value) => step(`${anc.id}/${slot}`, { value })), ...root.map(([slot, pick]) => step(`root/${slot}`, pick))];
   const r = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS });
   const v = (node) => r.graph.resolve(node);
   return { ...r, v, mine: r.open.filter((o) => o.startsWith(`${anc.id}/`)).map((o) => o.slice(anc.id.length + 1)).sort(), boosts: Object.fromEntries(['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => [a, v(`attributes.${a}`)])) };
@@ -136,4 +137,27 @@ test('the character document writes other Speeds and resistances as a monster\'s
   assert.deepEqual(doc.defense.hitpoints[0].resistances, [{ name: 'cold', value: 3, subtype: 'resistance', type: 'stat_block_section' }]);
   const plain = characterDocument(character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')]), { name: 'X' }).stat_block;
   assert.deepEqual([plain.offense.speed.movement.length, 'resistances' in plain.defense.hitpoints[0]], [1, false]);
+});
+
+// A character of the ancestry with a heritage, its ancestry's choices answered; more answers the heritage's.
+const HUMAN_ANSWERS = (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')];
+const ELF_ANSWERS = (s) => [s('boosts', 'str'), s('languages', 'kholo')];
+function withHeritage(ancestry, heritage, more = [], level = 1) {
+  const r = character(ancestry, ancestry === HUMAN ? HUMAN_ANSWERS : ELF_ANSWERS, [['heritage', refOf(HERITAGES[heritage])]], level);
+  if (!more.length) return r;
+  const app = r.applications.find((a) => a.slot === 'root/heritage').path;
+  n = 0;
+  const steps = [...r.steps.map((x) => x), ...more.map(([slot, pick]) => step(`${app}/${slot}`, pick))];
+  return { ...build(ROOT, steps.map(({ id, status, ...rest }) => ({ id, ...rest })), recordFor, { registry: REGISTRY, lists: LISTS }), app };
+}
+
+test('every heritage overlay names a published heritage, and its not_encoded rules are plain text', () => {
+  const ids = new Set(Object.values(HERITAGES).map((h) => h['entry-id']));
+  for (const h of Object.values(HERITAGES)) {
+    const o = overlayFor({ entry_id: h['entry-id'] });
+    assert.ok(o, `${h.name} has an overlay`);
+    assert.ok(ids.has(o.entry_id));
+    for (const t of o.not_encoded ?? []) assert.ok(typeof t === 'string' && t.length > 20, h.name);
+  }
+  assert.deepEqual(['seer_elf', 'whisper_elf', 'woodland_elf', 'arctic_elf', 'dhampir'].map((h) => overlayFor({ entry_id: HERITAGES[h]['entry-id'] }).not_encoded.length), [2, 2, 2, 1, 1]);
 });
