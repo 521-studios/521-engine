@@ -435,7 +435,9 @@ function removalMissingNow(statBlock, eff) {
   const resolved = resolvePath(statBlock, eff.target);
   const lists = wild ? resolved.filter((rv) => evaluateConditional(statBlock, eff.conditional, rv.index)) : resolved;
   if (resolved.length > 0 && lists.length === 0) return [];
-  return names.filter((n) => !lists.some((rv) => Array.isArray(get(rv)) && get(rv).some((e) => named(e, new Set([n])))));
+  const have = new Set(lists.flatMap((rv) => (Array.isArray(get(rv)) ? get(rv) : [])
+    .map((e) => (typeof e === 'string' ? e : isObject(e) && typeof e.name === 'string' ? e.name : undefined))));
+  return names.filter((n) => !have.has(n));
 }
 // The names an option's removals would miss, in effect order, once each.
 function missingNames(statBlock, effects) {
@@ -837,6 +839,8 @@ function applyEffectGroup(statBlock, effects) {
 // Go's containsWildcard counts [*] only; a filter target goes through applySingleEffect.
 function applyChange(statBlock, change, pool, sections) {
   const level = statBlock.creature_type?.level;
+  // A malformed remove_item fails before anything applies, even where its target resolves to nothing (c6b6).
+  for (const eff of change.effects ?? []) if (isObject(eff) && eff.operation === 'remove_item') removedNames(eff);
   for (const effects of groupEffects(change.effects ?? [])) {
     if (effects[0].operation === 'add_items') {
       for (const eff of effects) {

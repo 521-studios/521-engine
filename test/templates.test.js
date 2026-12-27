@@ -811,6 +811,9 @@ test('c6b6: remove_item with names removes each name exactly, and refuses a malf
     [{ names: ['Human', 3] }, /non-empty list of strings/], [{ names: 'Human' }, /non-empty list of strings/]]) {
     assert.throws(() => run(doc(), { operation: 'remove_item', target: '$.list', ...bad }), why, JSON.stringify(bad));
   }
+  assert.throws(() => run(doc(), { operation: 'remove_item', target: '$.nowhere', names: [] }), /non-empty list of strings/, 'malformed, even where the target resolves to nothing');
+  const lists = { stat_block: { groups: [{ list: [{ name: 'A' }, { name: 'B' }] }, { list: [{ name: 'B' }, { name: 'C' }] }] } };
+  assert.deepEqual(run(lists, { operation: 'remove_item', target: '$.groups[*].list', names: ['B', 'C'] }).groups, [{ list: [{ name: 'A' }] }, {}], 'a wildcard target: each list (one emptied loses its key, as with name)');
 });
 
 test('c6b6: in a picked option, each name a names removal misses is marked and reported on its own', () => {
@@ -819,10 +822,15 @@ test('c6b6: in a picked option, each name a names removal misses is marked and r
   const tpl = { name: 'Lister', monster_template: { changes: [{ change_category: 'abilities', effects: [{ operation: 'select', target: OA, selection: { options: [
     { name: 'list', effects: [{ operation: 'remove_item', target: OA, names: ['Draconic Momentum', 'Pack Attack', 'pack attack'] }] },
     { name: 'bad', effects: [{ operation: 'remove_item', target: OA, names: [] }] },
+    { name: 'twice', effects: [{ operation: 'remove_item', target: OA, names: ['Nope', 'Nope'] }] },
+    { name: 'both', effects: [{ operation: 'remove_item', target: OA, name: 'Nope', names: ['Nope'] }] },
   ] } }] }] } };
   const { creature, patch_doc: pd } = applyTemplateResult(wolf(), tpl, [{ id: 'c0/e0', option_indices: [0] }]);
   assert.ok(!creature.stat_block.offense.offensive_actions.some((a) => a.name === 'Pack Attack'));
-  assert.deepEqual(pd.selections[0].selection.options.map((o) => o.missing), [['Draconic Momentum', 'pack attack'], undefined], 'a malformed list is neither marked nor reported');
+  assert.deepEqual(pd.selections[0].selection.options.map((o) => o.missing), [['Draconic Momentum', 'pack attack'], undefined, ['Nope'], undefined],
+    'a malformed list is neither marked nor reported; a name listed twice is marked once');
+  assert.deepEqual(applyTemplateResult(wolf(), tpl, [{ id: 'c0/e0', option_indices: [2] }]).patch_doc.missing_removals.map((m) => m.name), ['Nope', 'Nope'], 'and reported each time, as two effects would be');
+  assert.throws(() => applyTemplateResult(wolf(), tpl, [{ id: 'c0/e0', option_indices: [3] }]), /apply selection "c0\/e0": remove_item: name and names together/);
   assert.deepEqual(pd.missing_removals, [
     { selection_id: 'c0/e0', option_index: 0, name: 'Draconic Momentum', target: OA },
     { selection_id: 'c0/e0', option_index: 0, name: 'pack attack', target: OA },
