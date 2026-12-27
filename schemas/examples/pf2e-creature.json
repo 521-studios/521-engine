@@ -19,14 +19,12 @@
       "on": true,
       "v": 1,
       "params": {
-        "template": {
-          "name": "Elite",
-          "entry_id": "a5a2a3d3-5a91-4fc2-9e03-44f2c03c80a4",
-          "game_id": "8eee65a0f6f8c10e3d45d51b8e1843a0",
-          "version": "1.0",
-          "book": "Monster Core",
-          "page": 6
-        },
+        "name": "Elite",
+        "entry_id": "a5a2a3d3-5a91-4fc2-9e03-44f2c03c80a4",
+        "game_id": "8eee65a0f6f8c10e3d45d51b8e1843a0",
+        "version": "1.0",
+        "book": "Monster Core",
+        "page": 6,
         "type": "monster_templates"
       }
     },

@@ -253,7 +253,9 @@ Sent to 521-architect for labs.md §7, which owns the format:
 
 - A step is `{ kind, id, on, v, params, group?, engine_version? }`. A `choice` step has `params: { slot, pick }`. `group` is Monster Lab's: steps that are one change share it, and replay ignores it.
 - An `equip` step has `params: { item }`, a published ref or a user-record copy, as a pick is. 0.1 has no runed items.
-- On a creature (Monster Lab's), an `equip` may take the place of an item the creature has: `params: { item, slot, replaces, replaced }`, where `replaces` is that item's lab id and `replaced` its ref. A `template` step has `params: { template, type, selections? }`: the template's ref, and `monster_templates` or `monster_families`. Monster Lab's other kinds (`bonus`, `add`, `set` and so on) keep their own params.
+- On a creature (Monster Lab's), an `equip` may take the place of an item the creature has: `params: { item, slot?, replaces?, replaced?, worn? }`. `replaces` is the old item's lab id, or a Strike's lab id for a weapon. `replaced` is the old item's ref and comes only with armor and shields (`slot` is `armor` or `shield`; a weapon has no slot). `worn` maps the lab ids of a creature's other suits of armor to their refs; an `unequip` may carry it too.
+- A `template` step's params are flat: `{ name, entry_id, game_id, version, book, page, type, selections? }`, the template's ref fields as ContentRef, Monster Lab and encounter-builder-web read them, with `type` `monster_templates` or `monster_families`. A from-scratch creature has a null base, and its first step is `roadmap`. Monster Lab's other kinds (`bonus`, `add`, `set` and so on) keep their own params.
+- Exports drop Monster Lab's `was` (a display label). Refs in other kinds (`add`'s `from`, `unequip`'s ref) carry `book` and `page` too, as every exported ref does.
 - A missing `on` means on. Exports carry only applied steps (labs.md §7), so they may leave it out.
 - `pick` is one of four things:
   - a published ref (`entry_id`, `game_id`, `version`, `name`, `book`, `page`);

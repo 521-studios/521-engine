@@ -37,7 +37,7 @@
       "minLength": 1
     },
     "base": {
-      "description": "null for a whole character. The published entry a creature starts from, or a record that offers choices, when the file holds only that record's answers.",
+      "description": "null for a whole character, or for a creature built from scratch (its first step is roadmap). Otherwise the published entry a creature starts from, or a record that offers choices, when the file holds only that record's answers.",
       "oneOf": [
         {
           "type": "null"
@@ -112,9 +112,42 @@
         "properties": {
           "json": {
             "$ref": "#/$defs/pf2e_creature"
-          },
-          "base": {
-            "$ref": "#/$defs/ref"
+          }
+        },
+        "if": {
+          "required": [
+            "steps"
+          ],
+          "properties": {
+            "steps": {
+              "minItems": 1,
+              "prefixItems": [
+                {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "roadmap"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "base": {
+              "type": "null"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "base": {
+              "$ref": "#/$defs/ref"
+            }
           }
         }
       }
@@ -311,7 +344,7 @@
       "additionalProperties": false
     },
     "equip_params": {
-      "description": "A weapon, armor or shield the character carries: a catalog item, or a user-written one as a copy (a Treasure Lab sword). Runed or otherwise changed items aren't in 0.1 yet. On a creature, it may take the place of an item the creature already has: replaces is that item's lab id, replaced its ref.",
+      "description": "A weapon, armor or shield the character carries: a catalog item, or a user-written one as a copy (a Treasure Lab sword). Runed or otherwise changed items aren't in 0.1 yet. On a creature, it may take the place of an item the creature already has: replaces is the old item's lab id, or a Strike's lab id for a weapon; replaced, the old item's ref, comes only with armor and shields. worn lists a creature's other suits of armor, by lab id.",
       "type": "object",
       "required": [
         "item"
@@ -328,10 +361,10 @@
           ]
         },
         "slot": {
+          "description": "Optional: armor or shield. A weapon has none.",
           "enum": [
             "armor",
-            "shield",
-            "weapon"
+            "shield"
           ]
         },
         "replaces": {
@@ -340,12 +373,19 @@
         },
         "replaced": {
           "$ref": "#/$defs/ref"
+        },
+        "worn": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ref"
+          }
         }
       },
       "additionalProperties": false,
       "if": {
         "required": [
-          "replaces"
+          "replaces",
+          "slot"
         ]
       },
       "then": {
@@ -958,15 +998,35 @@
       "additionalProperties": false
     },
     "template_params": {
-      "description": "A monster template or family applied to a creature, with its answered selections if it has any.",
+      "description": "A monster template or family applied to a creature: its ref's fields, flat (as ContentRef, Monster Lab and encounter-builder-web read them), its type, and its answered selections if it has any.",
       "type": "object",
       "required": [
-        "template",
+        "name",
+        "entry_id",
+        "game_id",
+        "version",
+        "book",
+        "page",
         "type"
       ],
       "properties": {
-        "template": {
-          "$ref": "#/$defs/ref"
+        "name": {
+          "$ref": "#/$defs/ref/properties/name"
+        },
+        "entry_id": {
+          "$ref": "#/$defs/ref/properties/entry_id"
+        },
+        "game_id": {
+          "$ref": "#/$defs/ref/properties/game_id"
+        },
+        "version": {
+          "$ref": "#/$defs/ref/properties/version"
+        },
+        "book": {
+          "$ref": "#/$defs/ref/properties/book"
+        },
+        "page": {
+          "$ref": "#/$defs/ref/properties/page"
         },
         "type": {
           "enum": [
