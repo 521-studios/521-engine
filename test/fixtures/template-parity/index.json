@@ -221,6 +221,12 @@
       "selections": []
     },
     {
+      "id": "monster_families/bestiary_2/vampire_vrykolakas@monsters/pathfinder_198_no_breath_to_cry/shrine_maiden",
+      "creature": "monsters/pathfinder_198_no_breath_to_cry/shrine_maiden.json",
+      "template": "monster_families/bestiary_2/vampire_vrykolakas.json",
+      "selections": []
+    },
+    {
       "id": "monster_families/bestiary_2/worm_that_walks@monsters/claws_of_the_tyrant/garrholdion",
       "creature": "monsters/claws_of_the_tyrant/garrholdion.json",
       "template": "monster_families/bestiary_2/worm_that_walks.json",
@@ -284,6 +290,12 @@
       "id": "monster_families/bestiary/vampire@monsters/monster_core/iron_hag",
       "creature": "monsters/monster_core/iron_hag.json",
       "template": "monster_families/bestiary/vampire.json",
+      "selections": []
+    },
+    {
+      "id": "monster_families/book_of_the_dead/vampire_jiang-shi@monsters/bestiary/cloaker",
+      "creature": "monsters/bestiary/cloaker.json",
+      "template": "monster_families/book_of_the_dead/vampire_jiang-shi.json",
       "selections": []
     },
     {
@@ -407,5 +419,5 @@
       "selections": []
     }
   ],
-  "go_commit": "f0bb42eeea53e93a26b14f2bf99b58dba232a6b3"
+  "go_commit": "e3fa62706df8ea83e338e67570e11a613c1d0040"
 }
