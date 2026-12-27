@@ -55,26 +55,19 @@ const source = (page) => ({
 const published = (key, rest = {}) => ({ name: REFS[key].name, sources: [source(REFS[key].page)], ...rest });
 
 const boosts = (id, level, count, options = ATTRIBUTES) => ({
-  id, level, count, distinct: true, options, effects: [{ target: 'attributes.{pick}', value: 1 }],
+  id, level, count, distinct: true, options, effects: [{ target: 'boosts.{pick}', value: 1 }],
 });
 // feat_kind: the slot's kind, for the character document (an archetype feat in a class slot is a class feat).
 const feat = (id, level, filter, feat_kind) => ({ id, level, feat_kind, from: { type: 'feat', ...filter } });
 const skillIncrease = (id, level) => ({ id, level, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
 const HUMAN = {
   id: 'pf2e:ancestry:human', name: 'Human', type: 'ancestry', source: REFS.human,
+  // Hit Points, Speed, boosts and additional languages come from these printed fields (mergeOverlay, fc82.6).
   json: published('human', { ancestry: {
+    hit_points: 8, speed: { movement: [{ movement_type: 'walk', value: 25 }] }, attribute_boosts: { free: 2 },
     sizes: ['Medium'], traits: [{ name: 'Human', type: 'trait' }, { name: 'Humanoid', type: 'trait' }],
     languages: { granted: [{ name: 'Common', subtype: 'language', type: 'stat_block_section' }], additional: { base: 1 } },
   } }),
-  // A filter value { node: 'ancestry.trait' } reads the node's data.value (doc 14 §4).
-  nodes: { 'ancestry.trait': { base: 0, data: { value: 'human' } } },
-  effects: [{ target: 'hp_max', value: 8 }, { target: 'speed', value: 25 }],
-  choices: [
-    boosts('boosts', 1, 2),
-    // Additional languages: 1 + Intelligence, at least 1 (the published record's additional.base).
-    { id: 'languages', level: 1, at: '/stat_block/statistics/languages', count: { node: 'attributes.int', plus: 1, min: 1 }, distinct: true, from: { list: 'languages' },
-      effects: [{ target: 'languages', op: 'add', entry: { id: '{pick}' } }] },
-  ],
 };
 
 const SKILLED_HUMAN = {
@@ -106,7 +99,7 @@ const FIGHTER = {
       .map(([n, value]) => ({ target: `rank.${n}`, op: 'rank', value })),
   ],
   choices: [
-    { id: 'key-attribute', level: 1, options: ['str', 'dex'], effects: [{ target: 'attributes.{pick}', value: 1 }, { target: 'class_dc', from: 'attributes.{pick}', bonus_type: 'ability' }] },
+    { id: 'key-attribute', level: 1, options: ['str', 'dex'], effects: [{ target: 'boosts.{pick}', value: 1 }, { target: 'class_dc', from: 'attributes.{pick}', bonus_type: 'ability' }] },
     { id: 'class-skill', level: 1, options: ['acrobatics', 'athletics'], effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
     { id: 'skills', level: 1, count: { node: 'attributes.int', plus: 3, min: 0 }, distinct: true, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
     feat('fighter-feat-1', 1, { traits: ['fighter'], level: { max: 1 } }, 'class'),
@@ -196,6 +189,9 @@ const STEEL_SHIELD = {
     hitpoints: { hardness: 5, hp: 20, break_threshold: 10 },
   } }),
 };
+
+// The stand-in Human's overlay, before mergeOverlay, for tests that change its published record.
+export const HUMAN_OVERLAY = (({ json, ...overlay }) => overlay)(HUMAN);
 
 // Each record with a published one goes through mergeOverlay, as a host's loadRecord does (doc 14 §6).
 export const RECORDS = [

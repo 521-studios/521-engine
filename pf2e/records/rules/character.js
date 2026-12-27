@@ -1,8 +1,8 @@
 // pf2e:rules:character (labs.md §5): the root every character is the answers to. Its numbers, ranks and lists, the
 // proficiency each ranked number takes, and the slots every character has (doc 14 §1, §2). Ancestries, heritages,
 // backgrounds and classes fill it in through their overlays.
-import { PROFICIENCY } from '../../modules.js';
-import { SKILL_ATTRIBUTES } from '../../rules.js';
+import { BOOSTED, PROFICIENCY } from '../../modules.js';
+import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from '../../rules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS = Object.keys(SKILL_ATTRIBUTES);
@@ -10,20 +10,31 @@ const GROUPS = ['axe', 'bow', 'brawling', 'club', 'flail', 'hammer', 'knife', 'p
 // A rank node folds (doc 14 §3), so every rank the build reads is declared here, at untrained.
 const RANK = { base: 0, data: { fold: 'rank' } };
 const proficient = (target, rank) => ({ target, compute: PROFICIENCY, args: { rank } });
-const boosts = (id, level, count) => ({ id, level, count, distinct: true, options: ATTRIBUTES, effects: [{ target: 'attributes.{pick}', value: 1 }] });
+// A boost or flaw counts on boosts.<attribute>, and the modifier is worked out from it (Player Core p. 19).
+const boosts = (id, level, count) => ({ id, level, count, distinct: true, options: ATTRIBUTES, effects: [{ target: 'boosts.{pick}', value: 1 }] });
 // feat_kind: the slot's kind, for the character document (an archetype feat in a class slot is a class feat).
 // A filter value { node: 'ancestry.trait' } reads the node's data.value (doc 14 §4).
-const ancestryFeat = (level) => ({ id: `ancestry-feat-${level}`, level, feat_kind: 'ancestry', from: { type: 'feat', traits: [{ node: 'ancestry.trait' }], level: { max: level } } });
+// An ancestry feat has a trait the ancestry.feat_traits list holds (fc82.6): the ancestry's name, and a versatile
+// heritage's own (Aiuvarin's aiuvarin and elf).
+const ancestryFeat = (level) => ({ id: `ancestry-feat-${level}`, level, feat_kind: 'ancestry', from: { type: 'feat', any_trait: { list: 'ancestry.feat_traits' }, level: { max: level } } });
+
 
 export default {
   id: 'pf2e:rules:character', name: 'Character', type: 'rule',
-  stacking: { status: 'highest', circumstance: 'highest', item: 'highest' },
+  // A granted resistance is bonus_type resistance: two to one type don't add, the highest counts (Player Core p. 408).
+  // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
+  // #115). An increase ("+10 feet") is untyped and adds on top.
+  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
-    languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true },
+    languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true }, 'ancestry.feat_traits': { list: true },
+    ...Object.fromEntries(SPEEDS.map((s) => [`speed.${s}`, { base: 0 }])),
+    // Every effect on one is a bonus_type resistance, so the highest counts.
+    ...Object.fromEntries(RESISTANCES.map((r) => [`resistances.${r}`, { base: 0 }])),
     level: { base: 1, pointer: '/stat_block/creature_type/level' },
     ...Object.fromEntries(ATTRIBUTES.map((a) => [`attributes.${a}`, { base: 0, pointer: `/stat_block/statistics/${a}` }])),
+    ...Object.fromEntries(ATTRIBUTES.map((a) => [`boosts.${a}`, { base: 0 }])),
     ...Object.fromEntries(['perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'class_dc',
       ...['unarmored', 'light', 'medium', 'heavy'].map((a) => `armor.${a}`),
       ...['unarmed', 'simple', 'martial', 'advanced'].map((w) => `weapons.${w}`), ...GROUPS.map((g) => `weapon_groups.${g}`),
@@ -40,6 +51,7 @@ export default {
     ...Object.fromEntries(SKILLS.map((s) => [`skills.${s}`, { base: 0 }])),
   },
   effects: [
+    ...ATTRIBUTES.map((a) => ({ target: `attributes.${a}`, compute: BOOSTED, args: { raw: `boosts.${a}` } })),
     { target: 'perception', from: 'attributes.wis', bonus_type: 'ability' },
     proficient('perception', 'rank.perception'),
     ...[['fortitude', 'con'], ['reflex', 'dex'], ['will', 'wis']].flatMap(([s, a]) => [
@@ -55,11 +67,14 @@ export default {
   choices: [
     { id: 'level', level: 1, number: { min: 1, max: 20 }, node: 'level' },
     { id: 'ancestry', level: 1, from: { type: 'ancestry' } },
-    { id: 'heritage', level: 1, from: { type: 'heritage' } },
+    // The ancestry's heritages and every versatile heritage, which names no ancestry (doc 14 §11).
+    { id: 'heritage', level: 1, from: { type: 'heritage', ancestry: { node: 'ancestry.trait' } } },
     { id: 'background', level: 1, from: { type: 'background' } },
     { id: 'class', level: 1, from: { type: 'class' } },
-    boosts('boosts-1', 1, 4), boosts('boosts-5', 5, 4),
-    ancestryFeat(1), ancestryFeat(5),
+    // Player Core p. 23 (ancestry feats at 1st and every 4 levels from 5th) and p. 19 (four boosts at 5th and every
+    // 5 levels after).
+    boosts('boosts-1', 1, 4), ...[5, 10, 15, 20].map((l) => boosts(`boosts-${l}`, l, 4)),
+    ...[1, 5, 9, 13, 17].map(ancestryFeat),
   ],
   // How a skill no record declared is built, once, when a pick or an effect with new: 'skill' first names it
   // (doc 14 §2). {new} is the skill's name. A new skill is a Lore, so it uses Int.

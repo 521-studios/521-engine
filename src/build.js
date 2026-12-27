@@ -350,8 +350,9 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
 
   function offList(c, pick, slot) {
     if ('value' in pick) {
-      if (c.options && !c.options.includes(pick.value)) return { reason: 'not in options' };
-      if (c.from?.list !== undefined) return listed(c.from.list, pick.value) !== undefined ? undefined : { reason: `not on list ${c.from.list}` };
+      if (c.from?.list !== undefined && listed(c.from.list, pick.value) === undefined) return { reason: `not on list ${c.from.list}` };
+      // access (fc82.6): print offers these and "any other … to which you have access", which is the GM's call.
+      if (c.options && !c.options.includes(pick.value)) return { reason: c.access ? 'needs access, ask your GM' : 'not in options' };
       return undefined;
     }
     const record = loadRecord(pick);
@@ -375,6 +376,16 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
         const need = (Array.isArray(want) ? want : [want]).map((t) => v(t)).filter((t) => t !== SKIP);
         const lacks = need.filter((t) => !(record.traits ?? []).includes(t));
         if (lacks.length) return { reason: `lacks traits ${lacks.join(', ')}` };
+      } else if (k === 'any_trait') {
+        // { list }: the record has a trait one of the list's entries names (fc82.6, ancestry.feat_traits).
+        const ids = graph.lists().includes(want?.list) ? graph.explain(want.list).resolved.map((e) => e.id) : undefined;
+        if (ids === undefined) { read({ slot }, want?.list); continue; }
+        if (!ids.length) return { reason: 'choose an ancestry first' };
+        if (!ids.some((t) => (record.traits ?? []).includes(t))) return { reason: `has no trait of ${want.list}` };
+      } else if (k === 'ancestry') {
+        // A heritage of the given ancestry, or a versatile one, which names none (fc82.6).
+        const a = v(want);
+        if (a !== SKIP && record.ancestry !== undefined && record.ancestry !== a) return { reason: `a heritage of ${record.ancestry}, not ${a}` };
       } else if (k === 'level') {
         const l = record.level ?? 0;
         const [min, max] = [v(want?.min, true), v(want?.max, true)];
@@ -387,7 +398,8 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
   // Open: each slot that exists with fewer answers than its count, and with some of its pool left.
   const open = [
     ...(top ? [] : ['root/level']),
-    ...slots.filter(([slot, c]) => slot !== 'root/level' && (answers.get(slot)?.length ?? 0) < (counts.get(slot) ?? 0)
+    // An optional choice (fc82.6: alternate boosts, voluntary flaws) is never waiting on an answer.
+    ...slots.filter(([slot, c]) => slot !== 'root/level' && !c.optional && (answers.get(slot)?.length ?? 0) < (counts.get(slot) ?? 0)
       && (c.pool === undefined || (left.get(c.pool) ?? 0) > 0)).map(([slot]) => slot),
   ];
 
