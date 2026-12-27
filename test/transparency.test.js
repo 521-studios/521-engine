@@ -31,7 +31,7 @@ const NEGATIVE = [
   { source: 'cursed', target: 'ac', value: -2 },
 ];
 
-function build(mods, base = 10, min = undefined) {
+function graphOf(mods, base = 10, min = undefined) {
   const dag = new DAG();
   dag.addNode('dex', { base: 3 });
   dag.addNode('rank', { base: 1 });
@@ -46,7 +46,7 @@ function build(mods, base = 10, min = undefined) {
 test('resolved equals the kept set (or the base) plus kept modifiers, and each suppressed one names its winner', () => {
   // With a data.min the floor clamps: from below the start (NEGATIVE) and up to the start plus bonuses (MODIFIERS).
   for (const [mods, base, min] of [[MODIFIERS, 10], [NEGATIVE, 0], [[...MODIFIERS, ...SETS], 10], [NEGATIVE, 0, -1], [MODIFIERS, 10, 100], [[...MODIFIERS, ...SETS], 10, 100]]) {
-    const e = build(mods, base, min).explain('ac');
+    const e = graphOf(mods, base, min).explain('ac');
     if (min !== undefined) assert.ok(e.modifiers.some((m) => m.op === 'floor' && m.kept), `the floor at ${min} clamps`);
     const set = e.modifiers.find((m) => m.op === 'set' && m.kept);
     assert.equal(e.resolved, e.modifiers.reduce((s, m) => (m.kept && m.op !== 'set' ? s + m.value : s), set ? set.value : e.base));
@@ -61,7 +61,7 @@ test('resolved equals the kept set (or the base) plus kept modifiers, and each s
 test('removing a modifier changes resolve() only if explain() listed it as kept', () => {
   const ALL = [...MODIFIERS, ...SETS];
   for (const min of [undefined, 100]) {
-    const full = build(ALL, 10, min);
+    const full = graphOf(ALL, 10, min);
     const before = full.resolve('ac');
     // Kept sources on ac and on every node it reads through from or a compute: a wildcard can reach ac via dex.
     const kept = new Set();
@@ -73,14 +73,14 @@ test('removing a modifier changes resolve() only if explain() listed it as kept'
     };
     walk('ac');
     for (const m of ALL) {
-      const changed = build(ALL.filter((x) => x !== m), 10, min).resolve('ac') !== before;
+      const changed = graphOf(ALL.filter((x) => x !== m), 10, min).resolve('ac') !== before;
       if (changed) assert.ok(kept.has(m.source), `${m.source} changed resolve() but explain() didn't show it kept`);
     }
   }
 });
 
 test('applyTo writes, at the pointer explain() reports, the value explain() resolves', () => {
-  const dag = build(MODIFIERS);
+  const dag = graphOf(MODIFIERS);
   dag.addNode('hp', { base: 20, pointer: '/hp/max' });
   dag.addNode('ac_ptr', { base: 0, pointer: '/defense/ac' });
   dag.addModifier({ source: 'ac', target: 'ac_ptr', from: 'ac' });
@@ -102,10 +102,10 @@ test('applyTo writes, at the pointer explain() reports, the value explain() reso
 });
 
 test('a where modifier shows in explain() exactly where it applies', () => {
-  const e = build(MODIFIERS).explain('ac');
+  const e = graphOf(MODIFIERS).explain('ac');
   assert.deepEqual(e.data, { attribute: 'dex' });
   const clumsy = e.modifiers.find((m) => m.source === 'clumsy');
   assert.deepEqual([clumsy.where, clumsy.kept], [{ attribute: 'dex' }, true]);
   assert.equal(e.modifiers.some((m) => m.source === 'enfeebled'), false);
-  assert.equal(build(MODIFIERS).explain('dex').modifiers.some((m) => m.source === 'clumsy'), false, 'dex has no data, so clumsy skips it');
+  assert.equal(graphOf(MODIFIERS).explain('dex').modifiers.some((m) => m.source === 'clumsy'), false, 'dex has no data, so clumsy skips it');
 });
