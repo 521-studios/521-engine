@@ -837,3 +837,22 @@ test('c6b6: in a picked option, each name a names removal misses is marked and r
   ]);
   assert.throws(() => applyTemplateResult(wolf(), tpl, [{ id: 'c0/e0', option_indices: [1] }]), /apply selection "c0\/e0": remove_item: names must be a non-empty list of strings/);
 });
+
+// 761r: add_item on a filtered target makes the missing list on every matching block, as [*] does, even when another
+// matching block already has one (King Merlokrep's first spell block missed its note). A Strike or a Rituals block
+// that the filter passes over, or that has no spells, is left alone.
+test('761r: add_item on a filter target adds to every matching block, making a missing list', () => {
+  const doc = () => ({ stat_block: { offense: { offensive_actions: [
+    { name: 'Jaws', attack: { name: 'jaws' } },
+    { name: 'Arcane Spells', spells: { spell_type: 'Spontaneous' } },
+    { name: 'Arcane Spells', spells: { spell_type: 'Spontaneous', notes: ['Signature Spells'] } },
+    { name: 'Rituals', spells: { spell_type: 'Rituals' } },
+  ] } } });
+  const target = "$.offense.offensive_actions[?(@.spells.spell_type != 'Rituals')].spells.notes";
+  const acts = run(doc(), { operation: 'add_item', target, item: 'N' }).offense.offensive_actions;
+  assert.deepEqual(acts.map((a) => a.spells?.notes), [undefined, ['N'], ['Signature Spells', 'N'], undefined]);
+  assert.deepEqual(acts[0], { name: 'Jaws', attack: { name: 'jaws' } }, 'a Strike gets no spells');
+  const none = doc();
+  delete none.stat_block.offense.offensive_actions[2].spells.notes;
+  assert.deepEqual(run(none, { operation: 'add_item', target, item: 'N' }).offense.offensive_actions.map((a) => a.spells?.notes), [undefined, ['N'], ['N'], undefined], 'as before when none has one');
+});
