@@ -181,10 +181,10 @@ So the host fetches that list in one batch, then calls `build`.
    - The applications collected are loaded into the graph sorted by level (§3: never below the parent's), then by application path, never in pass or stored order. A `set` and a rank fold depend on order (labs.md §5).
    - The other step kinds then run in stored order. They're Monster Lab's `bonus`, `set`, `add`, `remove`, `equip`, `template` and so on, today creature-document edits in `pf2e/apply.js`. Making them work on a character document is labs.md §13 step 3, out of scope here.
 6. **Check, once, after everything:** resolve the graph, then mark. A GM's bonus to Intelligence raises a count too, which is why this comes last.
-   - `over_count`: a choice holding more picks than its `count`.
-   - `over_pool`: the choices sharing a pool hold more picks than the pool. The latest in stored order, across all of them, carry the mark.
+   - `over_count`: a choice holding more picks than its `count`. The smallest step ids are kept and the rest marked (fc82.4).
+   - `over_pool`: the choices sharing a pool hold more picks than the pool. The picks with the smallest step ids, across all of them, are kept, and the rest carry the mark (fc82.4).
    - `off_list`: a pick outside `options` or failing `from` (§4).
-   - `not_distinct`: a repeated pick in a `distinct` choice.
+   - `not_distinct`: a repeated pick in a `distinct` choice, marked on every copy but the one with the smallest step id.
    - `repeated`: a second copy of a record that isn't `repeatable` (§1).
    - `node_conflict` and `superseded`: as above.
 
@@ -432,5 +432,5 @@ Together these took the stress build, as it was first generated, from 369 ms to 
   - `already_has` (fc82.1's duplicate): a pick adding an entry that a grant, or a pick with a smaller step id, already gave is marked on the pick, never the grant, and stays applied (Devon's rule). It works across choices and records, whatever the stored order, and appears when a later change (a new ancestry) grants a language already picked. A second pick of one value in one distinct slot is left to that slot's `not_distinct`.
   - `result.held` is every list's entries with their sources, so the Lab can hide what the character has.
   - The writer reads traits, languages and senses from `held`, each by its name, else its id in title case; a sense's `acuity` and `range` are written as a monster's in pfsrd2-data are (`modifiers: [{ name: 'imprecise', subtype: 'modifier' }]`, `range: { range: 30, text: '30 feet', unit: 'feet', subtype: 'range' }`). Of a vision family only the strongest shows (Darkvision hides Low-Light Vision, Greater Darkvision hides Darkvision); `held` keeps every entry.
-- **Known gaps in the document:** `not_distinct` and `over_count` mark the later picks in stored order, and §5 says the same of `over_pool`, against "stored order never decides a mark" above (found in fc82.2; not changed there). Spells keep a `rank`, not a `level`, so a choice's `level` filter can't read them; that matters once a choice offers spells.
+- **Known gaps in the document:** Spells keep a `rank`, not a `level`, so a choice's `level` filter can't read them; that matters once a choice offers spells.
 - **`h1hn.10`** (class levels on a creature) reads the same class records and is the first real test.

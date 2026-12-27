@@ -291,11 +291,10 @@ test('fc82.2: a language the character already has is marked on the pick, whatev
   assert.deepEqual(second.marks.map((m) => [m.code, m.step, m.by]), [['already_has', '01JG4ZA0000000000000000098', [`pf2e:ancestry:human@${LANG}`]]], 'two slots: the larger step id');
 
   const roomy = variant((a, o) => { o.choices.find((c) => c.id === 'languages').count = 2; });
-  // not_distinct marks the later pick in stored order (a known gap), so each order is checked on its own here.
   const sameSteps = [...F1.steps, pick('01JG4ZA0000000000000000098', 'languages', 'dwarven')];
   for (const order of [sameSteps, [...sameSteps].reverse()]) {
-    const same = build(ROOT, order, (ref) => roomy[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
-    assert.deepEqual(same.marks.map((m) => m.code), ['not_distinct'], 'one mark for one mistake: twice in one distinct slot');
+    const same = run(order, roomy);
+    assert.deepEqual(same.marks.map((m) => [m.code, m.step]), [['not_distinct', '01JG4ZA0000000000000000098']], 'one mark for one mistake: twice in one distinct slot, on the larger step id, in either stored order');
   }
 
   const taldane = run(steps('common'), {}, { ...LISTS, languages: ['dwarven', { id: 'common', name: 'Taldane' }] });

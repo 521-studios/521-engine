@@ -297,10 +297,12 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     return v === undefined ? undefined : Math.max(c.min ?? 0, v + (c.plus ?? 0));
   })());
   const slots = [...apps].flatMap(([path, { record }]) => (record.choices ?? []).filter((c) => (c.level ?? 0) <= level).map((c) => [`${path}/${c.id}`, choiceAt(path, c)]));
-  const pools = new Map(); // pool node -> applied steps across its choices, in stored order
+  const pools = new Map(); // pool node -> applied steps across its choices
   const counts = new Map();
   for (const [slot, c] of slots) {
-    const got = answers.get(slot) ?? [];
+    // Of picks past a count, a pool or a distinct value, the smallest step ids are kept and the rest marked: the most
+    // recent picks are the extra ones (Devon, labs.md §5), whatever the stored order (fc82.4).
+    const got = [...(answers.get(slot) ?? [])].sort((a, b) => cmp(a.id, b.id));
     const raw = c.pool !== undefined && c.count === undefined ? Infinity : countOf(slot, c.count);
     const count = raw === undefined || Number.isNaN(raw) ? undefined : Math.max(0, raw);
     counts.set(slot, count);
@@ -341,7 +343,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
   for (const [pool, { slots: named, got }] of pools) {
     const size = read({ slots: named }, pool);
     if (size === undefined) continue;
-    const ordered = on.filter((s) => got.includes(s));
+    const ordered = [...got].sort((a, b) => cmp(a.id, b.id));
     for (const s of ordered.slice(Math.max(0, size))) mark('over_pool', { step: s.id, slot: s.params.slot, pool, size });
     left.set(pool, size - ordered.length);
   }
