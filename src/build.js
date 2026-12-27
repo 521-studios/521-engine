@@ -314,20 +314,25 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     }
   }
   // Lists (fc82.2): what the character holds, for the Lab to hide; a pick that adds what a grant or an earlier pick
-  // (smaller step id) already gave is marked already_has, and stays applied. A pick already marked not_distinct in
-  // its slot isn't marked again. Two sources giving an entry's field differently mark list_conflict.
+  // (smaller step id) already gave is marked already_has, and stays applied. A second pick of one value in one distinct
+  // slot is that slot's not_distinct, so it isn't marked again (decided by value, never by which pick not_distinct
+  // marked). Two sources giving an entry's field differently mark list_conflict.
   const held = {};
   const pickOf = new Map(picks.map((p) => [`${apps.get(p.app).record.id}@${p.step.id}`, p]));
-  const twice = new Set(marks.filter((m) => m.code === 'not_distinct').map((m) => m.step));
+  const twice = (p, q) => p.slot === q.slot && p.value === q.value && p.choice.distinct;
   for (const list of graph.lists().sort()) {
     const { resolved, conflicts } = graph.explain(list);
     held[list] = resolved;
     for (const c of conflicts ?? []) mark('list_conflict', { list, id: c.id, field: c.field, app: owner.get(c.source)?.app });
     for (const entry of resolved) {
       const by = entry.sources.map((s) => pickOf.get(s));
-      const first = by.every(Boolean) ? [...by].sort((a, b) => cmp(a.step.id, b.step.id))[0] : undefined;
-      for (const p of new Set(by.filter((b) => b && b !== first && !twice.has(b.step.id)))) {
-        mark('already_has', { step: p.step.id, slot: p.slot, list, entry: entry.id, by: entry.sources.filter((s) => s !== `${apps.get(p.app).record.id}@${p.step.id}`) });
+      const grant = by.some((p) => p === undefined);
+      const ps = by.filter(Boolean);
+      const before = (p) => ps.filter((q) => cmp(q.step.id, p.step.id) < 0);
+      for (const p of new Set(ps)) {
+        if (!grant && before(p).length === 0) continue;
+        if (before(p).some((q) => twice(p, q))) continue;
+        mark('already_has', { step: p.step.id, slot: p.slot, list, entry: entry.id, by: entry.sources.filter((s) => pickOf.get(s) !== p) });
       }
     }
   }
