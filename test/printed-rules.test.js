@@ -429,6 +429,9 @@ test('armor specialization: a medium or heavy armor\'s group resistance, while i
   assert.match(armor('Plate', 'Heavy').not_encoded.at(-1), /potency rune/);
   assert.match(armor('Chain', 'Medium').not_encoded.at(-1), /critical hits by 4/);
   assert.match(armor('Wood', 'Heavy').not_encoded.at(-1), /piercing damage of 3 \(medium\) or 5 \(heavy\)/);
+  assert.match(armor('Chain', 'Medium').not_encoded.at(-1), /not below the damage rolled for the hit before doubling/);
+  assert.match(armor('Plate', 'Medium').not_encoded.at(-1), /^Armor specialization \(plate\), if you have it: /);
+  assert.equal(armor('Mithral Lace', 'Heavy').not_encoded.at(-1), 'Armor specialization (mithral lace), if you have it: its effect');
   const when = (v) => MODULES[WHEN_NODE]({ graph: { resolve: () => v }, args: { node: 'n', value: 2 } });
   assert.deepEqual([when(0), when(1)], [0, 2]);
   // The Fighter's Armor Expertise (11th) sets both categories.

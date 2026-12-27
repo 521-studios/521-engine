@@ -25,7 +25,7 @@ const SPECIALIZATION = {
   leather: { type: 'bludgeoning', medium: 1, heavy: 2 }, skeletal: { type: 'precision', medium: 3, heavy: 5 },
 };
 const SPECIALIZATION_TEXT = {
-  chain: 'Armor specialization (chain), if you have it: reduce the damage from critical hits by 4 (medium) or 6 (heavy) plus its potency rune',
+  chain: 'Armor specialization (chain), if you have it: reduce the damage from critical hits by 4 (medium) or 6 (heavy) plus its potency rune, but not below the damage rolled for the hit before doubling',
   wood: 'Armor specialization (wood), if you have it: a foe that critically hits you with a melee unarmed attack, or with any melee attack while adjacent, takes piercing damage of 3 (medium) or 5 (heavy) plus its potency rune',
 };
 
@@ -64,8 +64,8 @@ export function armorRules(published) {
     const spec = SPECIALIZATION[group];
     if (spec) {
       out.effects.push({ target: `resistances.${spec.type}`, compute: WHEN_NODE, args: { node: `armor_specialization.${category}`, value: spec[category] }, bonus_type: 'resistance' });
-      specText = `Armor specialization (${group}): its resistance would also add the armor's potency rune (runes aren't modelled yet)`;
-    } else specText = SPECIALIZATION_TEXT[group];
+      specText = `Armor specialization (${group}), if you have it: its resistance would also add the armor's potency rune (runes aren't modelled yet)`;
+    } else if (group) specText = SPECIALIZATION_TEXT[group] ?? `Armor specialization (${group}), if you have it: its effect`;
   }
   const check = d.check_penalty?.bonus_value;
   const changers = traits.filter((t) => CHECK_TRAITS.includes(t));
