@@ -1,0 +1,137 @@
+// fc82 step 4, PR 1 (doc 14 §9): how fast is a level-20 character? A generated build of about 120 applications,
+// 2,000 effects and 1,000 nodes, in roughly the shape of the format 0.1 fighter (test/fixtures/character), timed as
+// a full replay, a changed answer and one explain(). No real class data. Runs the same in Node
+// (tools/bench-character.mjs), goja (go run . bench) and a browser (tools/bench-browser.py).
+//
+// There is no build() or rank fold yet (PRs 2 and 3), so "replay" is load + one resolve of every node, and a rank is
+// a node whose grants stack as 'highest', as the #86 test's replay does. PRs 2 and 3 re-time with the real thing.
+import { DAG } from '../src/dag.js';
+import { Registry } from '../src/registry.js';
+
+const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const SKILLS = ['acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature',
+  'occultism', 'performance', 'religion', 'society', 'stealth', 'survival', 'thievery', 'lore_a', 'lore_b', 'lore_c', 'lore_d'];
+const SAVES = ['fortitude', 'reflex', 'will'];
+const TYPES = ['status', 'circumstance', 'item', 'untyped'];
+
+// mulberry32: the same build every run, everywhere.
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const PROF = 'cmp:b0';
+const modules = () => {
+  const r = new Registry();
+  // proficiency: rank 0 adds nothing, else 2 * rank + level, as pf2e's.
+  r.addModule(PROF, () => 0);
+  return r;
+};
+
+// The root: level, attributes, ranks, the numbers a stat block shows (with pointers), Strikes with damage.
+function root(doc) {
+  const nodes = { level: { base: 20, pointer: '/level' } };
+  doc.level = 20;
+  const effects = [];
+  const put = (name, base = 0, pointer = true, data) => {
+    if (pointer) doc[name] = base;
+    nodes[name] = { base, ...(pointer ? { pointer: `/${name}` } : {}), ...(data ? { data } : {}) };
+  };
+  ATTRS.forEach((a) => put(`attributes.${a}`, 0));
+  const ranked = [...SKILLS.map((s) => `skills.${s}`), ...SAVES.map((s) => `saves.${s}`), 'perception', 'class_dc', 'ac'];
+  ranked.forEach((n, i) => {
+    put(`rank.${n}`, 0, false);
+    put(n, n === 'ac' ? 10 : n === 'class_dc' ? 10 : 0, true, { attribute: ATTRS[i % 6], kind: n.split('.')[0] });
+    effects.push({ target: n, from: `attributes.${ATTRS[i % 6]}` }, { target: n, from: `rank.${n}` }, { target: n, from: 'level' });
+  });
+  for (const k of ['unarmed', 'simple', 'martial', 'advanced', 'unarmored', 'light', 'medium', 'heavy']) put(`rank.gear.${k}`, 0, false);
+  put('hp', 8);
+  effects.push({ target: 'hp', from: 'attributes.con' }, { target: 'hp', from: 'level' });
+  const damage = {};
+  for (let i = 0; i < 8; i++) {
+    put(`strike.s${i}.attack`, 0, true, { attribute: i % 2 ? 'dex' : 'str', kind: 'strike' });
+    effects.push({ target: `strike.s${i}.attack`, from: `attributes.${i % 2 ? 'dex' : 'str'}` }, { target: `strike.s${i}.attack`, from: 'rank.gear.martial' });
+    doc[`dmg${i}`] = [{ formula: '1d8', damage_type: 'slashing' }];
+    damage[`strike.s${i}.damage`] = { pointer: `/dmg${i}`, components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] };
+    effects.push({ target: `strike.s${i}.damage.0.flat`, from: 'attributes.str' });
+  }
+  // A few wildcards over every skill, read with where, as armor and conditions do.
+  effects.push({ target: 'skills.*', value: -1, bonus_type: 'status', where: { attribute: 'dex' } }, { target: 'skills.*', compute: PROF, where: { attribute: 'str' } });
+  return { id: 'root', stacking: { rank: 'highest', status: 'highest', circumstance: 'highest', item: 'highest' }, nodes, damage, effects };
+}
+
+// An application: a feat, a class feature, a boost. Its own nodes (some read others' nodes), rank grants,
+// typed bonuses, wildcards.
+function application(i, rand, prior) {
+  const id = `app${i}`;
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const nodes = {};
+  const effects = [];
+  for (let k = 0; k < 8; k++) nodes[`${id}.n${k}`] = { base: Math.floor(rand() * 5) };
+  for (let k = 0; k < 2; k++) effects.push({ target: `rank.${pick([...SKILLS.map((s) => `skills.${s}`), ...SAVES.map((s) => `saves.${s}`), 'perception'])}`, value: 1 + Math.floor(rand() * 4), bonus_type: 'rank' });
+  for (let k = 0; k < 8; k++) effects.push({ target: pick([...SKILLS.map((s) => `skills.${s}`), ...SAVES.map((s) => `saves.${s}`), 'ac', 'hp', 'perception']), value: 1 + Math.floor(rand() * 3), bonus_type: pick(TYPES) });
+  for (let k = 0; k < 3; k++) effects.push({ target: `${id}.n${k}`, from: prior.length ? pick(prior) : 'level' });
+  effects.push({ target: `${id}.n3`, from: `attributes.${pick(ATTRS)}` });
+  effects.push({ target: pick(['skills.*', 'saves.*', 'strike.*.attack']), value: 1, bonus_type: pick(TYPES), where: { attribute: pick(ATTRS) } });
+  effects.push({ target: pick(['hp', 'ac', 'perception']), from: `${id}.n4` });
+  if (i % 10 === 0) effects.push({ target: `attributes.${ATTRS[i % 6]}`, value: 1 });
+  return { id, nodes, effects };
+}
+
+// One build: the root, then n applications. change picks a different seed for one application (a changed answer).
+export function generate({ apps = 119, seed = 521, change } = {}) {
+  const doc = {};
+  const objs = [root(doc)];
+  const prior = [];
+  for (let i = 0; i < apps; i++) {
+    const app = application(i, rng(i === change ? seed * 7 + i : seed + i), prior);
+    objs.push(app);
+    prior.push(...Object.keys(app.nodes).slice(4));
+  }
+  return { doc, objs };
+}
+
+export function replay({ objs, doc }, registry) {
+  const g = new DAG();
+  for (const o of objs) g.load(o, registry);
+  const values = g.resolveAll();
+  g.applyTo(doc);
+  return { g, values };
+}
+
+const stats = (ms) => {
+  const s = [...ms].sort((a, b) => a - b);
+  return { median: s[Math.floor(s.length / 2)], max: s.at(-1), runs: s.length };
+};
+
+// now(): a millisecond clock. Times each step `runs` times after `warm` warm-up runs.
+export function run({ now, runs = 15, warm = 3 }) {
+  const registry = modules();
+  const base = generate();
+  const changed = generate({ change: 60 });
+  const size = { applications: base.objs.length, effects: 0, nodes: 0 };
+  for (const o of base.objs) size.effects += o.effects.length;
+  const { g, values } = replay(base, registry);
+  size.nodes = Object.keys(values).length;
+  const time = (fn) => {
+    for (let i = 0; i < warm; i++) fn();
+    const ms = [];
+    for (let i = 0; i < runs; i++) {
+      const t = now();
+      fn();
+      ms.push(now() - t);
+    }
+    return stats(ms);
+  };
+  return {
+    size,
+    replay: time(() => replay(base, registry)),
+    changed_answer: time(() => replay(changed, registry)),
+    explain: time(() => g.explain('skills.athletics')),
+  };
+}

@@ -127,3 +127,14 @@ test('load() is all or nothing: a bad effect leaves no nodes, modifiers or rules
   dag.addModifier({ source: 'b', target: 't', value: 1, bonus_type: 'status' });
   assert.equal(dag.resolve('t'), 3, 'status should still sum: the rule was rolled back');
 });
+
+test('a failed load keeps the nodes that were there before it, and the next resolve sees the rolled-back modifiers', () => {
+  const dag = new DAG();
+  dag.addNode('t', { base: 1 });
+  dag.addModifier({ source: 'a', target: 't', value: 2 });
+  assert.equal(dag.resolve('t'), 3);
+  assert.throws(() => dag.load({ id: 'o', nodes: { u: { base: 0 }, t: { base: 9 } }, effects: [{ target: 't', value: 5 }] }), /node t already exists/);
+  assert.equal(dag.hasNode('t'), true);
+  assert.equal(dag.hasNode('u'), false);
+  assert.equal(dag.resolve('t'), 3);
+});

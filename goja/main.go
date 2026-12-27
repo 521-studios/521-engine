@@ -2,6 +2,9 @@
 // pfsrd2-data-api embeds), so browser/goja parity is checked by CI, not by memory.
 //
 //	go run . <root>          the tests, then the parity pairs
+//	go run . bench [root] [--print]
+//	                         times bench/character.js (fc82, doc 14 §9) in goja; --print writes it as one script
+//	                         for a browser instead (tools/bench-browser.py), whose last statement defines Bench
 //	go run . bundle [root]   prints the engine as one goja script: its last statement defines Engine
 //	                         ({ applyTemplate, templateObject, applyOps, diff }), for pfsrd2-data-api (Phase 6)
 //
@@ -17,6 +20,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/dop251/goja"
 )
@@ -180,8 +184,57 @@ func runParity(root, bundle string) (int, []string) {
 	return int(r[0].(int64)), fails
 }
 
+// bench/character.js on the bundled engine, as one script that defines Bench ({ run }).
+func benchScript(root string) string {
+	b, err := os.ReadFile(filepath.Join(root, "bench", "character.js"))
+	if err != nil {
+		panic(err)
+	}
+	return "'use strict';\n" + buildBundle(root) + strip(string(b)) + "\nvar Bench = { run };\n"
+}
+
+func bench(args []string) {
+	root, print := ".", false
+	for _, a := range args {
+		if a == "--print" {
+			print = true
+		} else {
+			root = a
+		}
+	}
+	script := benchScript(root)
+	if print {
+		fmt.Print(script)
+		return
+	}
+	if f := os.Getenv("BENCH_PROFILE"); f != "" { // a pprof of the JS, for finding hotspots
+		w, err := os.Create(f)
+		if err != nil {
+			panic(err)
+		}
+		defer w.Close()
+		if err := goja.StartProfile(w); err != nil {
+			panic(err)
+		}
+		defer goja.StopProfile()
+	}
+	vm := goja.New()
+	start := time.Now()
+	vm.Set("__now", func() float64 { return float64(time.Since(start).Nanoseconds()) / 1e6 })
+	v, err := vm.RunScript("bench", script+"JSON.stringify(Object.assign({ where: 'goja' }, Bench.run({ now: __now })), null, 2)")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "bench: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Println(v.String())
+}
+
 func main() {
 	root := "."
+	if len(os.Args) > 1 && os.Args[1] == "bench" {
+		bench(os.Args[2:])
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "bundle" {
 		if len(os.Args) > 2 {
 			root = os.Args[2]

@@ -135,3 +135,19 @@ test('removeNode drops exact-target modifiers; a re-added node gets only the pat
   dag.addNode('a.b.c', { base: 0 });
   assert.equal(dag.resolve('a.b.c'), 5);
 });
+
+test('the target index follows every change: a modifier added, removed by source, or dropped with its node, after a resolve', () => {
+  const dag = new DAG();
+  ['s.a', 's.b'].forEach((n) => dag.addNode(n, { base: 1 }));
+  assert.equal(dag.resolve('s.a'), 1);
+  dag.addModifier({ source: 'w', target: 's.*', value: 2 });
+  dag.addModifier({ source: 'x', target: 's.a', op: 'set', value: 10 });
+  dag.addModifier({ source: 'y', target: 's.a', op: 'set', value: 7 });
+  assert.equal(dag.resolve('s.a'), 9, 'the last set added wins, wildcard after it in order');
+  assert.equal(dag.resolve('s.b'), 3);
+  dag.removeModifiersBySource('w');
+  assert.equal(dag.resolve('s.b'), 1);
+  dag.removeNode('s.a');
+  dag.addNode('s.a', { base: 4 });
+  assert.equal(dag.resolve('s.a'), 4);
+});
