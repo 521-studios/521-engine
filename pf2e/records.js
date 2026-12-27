@@ -2,7 +2,8 @@
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
 import { OVERLAYS } from './records/index.js';
-import { COMMON_LANGUAGES } from './rules.js';
+import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from './rules.js';
+import { CLASS_HP } from './modules.js';
 import { strikeRules } from './strikes.js';
 
 // The overlay for a ref: by its entry_id (a published record's), else its id (a rule's, such as pf2e:rules:character).
@@ -49,8 +50,9 @@ const boost = (target, n) => ({ target: `boosts.${target}`, value: n });
 // (or Hit Points by size, through the size choice), Speeds, its boosts and flaws with Player Core's alternate boosts
 // and voluntary flaws (p. 24), its additional languages, its size choice, and its name as ancestry.trait.
 export function printedRules(published) {
+  if (published?.class !== null && typeof published?.class === 'object' && !Array.isArray(published.class)) return classRules(published);
   const a = published?.ancestry;
-  if (a === null || typeof a !== 'object') return { nodes: {}, effects: [], choices: [] };
+  if (a === null || typeof a !== 'object') return { nodes: {}, effects: [], choices: [], not_encoded: [] };
   const nodes = {};
   const effects = [];
   const choices = [];
@@ -102,7 +104,80 @@ export function printedRules(published) {
     }
     choices.push({ id: 'size', level: 1, at: SIZE_AT, options: sizes, ...(bySize.length ? { effects: [{ target: 'hp_max', from: 'ancestry.{app}.hp.{pick}' }] } : {}) });
   }
-  return { nodes, effects, choices };
+  return { nodes, effects, choices, not_encoded: [] };
+}
+
+const RANK = { trained: 1, expert: 2, master: 3, legendary: 4 };
+// A class's printed proficiencies by their words (fc82.7); anything else is not_encoded, never a throw (labs.md §6).
+const PROFICIENCY_TARGETS = {
+  perception: ['perception'], fortitude: ['saves.fortitude'], reflex: ['saves.reflex'], will: ['saves.will'],
+  'all armor': ['armor.light', 'armor.medium', 'armor.heavy'], 'light armor': ['armor.light'], 'medium armor': ['armor.medium'],
+  'heavy armor': ['armor.heavy'], 'unarmored defense': ['armor.unarmored'],
+  'simple weapons': ['weapons.simple'], 'martial weapons': ['weapons.martial'], 'advanced weapons': ['weapons.advanced'], 'unarmed attacks': ['weapons.unarmed'],
+};
+// Features every class lists that the root or the class's slots already give.
+const GIVEN = new Set(['ancestry and background', 'attribute boosts', 'initial proficiencies', 'ancestry feat', 'skill feat', 'general feat', 'skill increase']);
+const feat = (id, level, traits, kind) => ({ id, level, feat_kind: kind, from: { type: 'feat', traits, level: { max: level } } });
+const rankUp = (n, value) => ({ target: `rank.${n}`, op: 'rank', value });
+
+// The rules a class's printed fields give (doc 14 §6, fc82.7): its Hit Points, key attribute, initial proficiencies,
+// class skills, and its feat and skill-increase slots at every level. Its other named features are the overlay's to
+// grant: `features` lists them (with their levels) for a test to check. What it can't read goes to not_encoded.
+function classRules(published) {
+  const c = published.class;
+  const cls = entryId(published.name);
+  const nodes = { 'class.trait': { base: 0, data: { value: cls } } };
+  const effects = [];
+  const choices = [];
+  const not_encoded = [];
+  if (Number.isFinite(c.hit_points?.value)) effects.push({ target: 'hp_max', compute: CLASS_HP, args: { hp: c.hit_points.value } });
+
+  // Key attribute: one is fixed, several a choice; or_other (the Rogue's racket) is the overlay's.
+  const keys = list(c.key_attribute?.attributes).map(attribute).filter(Boolean);
+  const keyEffects = (t) => [boost(t, 1), { target: 'class_dc', from: `attributes.${t}`, bonus_type: 'ability' }];
+  if (c.key_attribute?.or_other || !keys.length) not_encoded.push(`Key attribute: ${c.key_attribute?.text ?? 'not printed'}`);
+  else if (keys.length === 1) effects.push(...keyEffects(keys[0]));
+  else choices.push({ id: 'key-attribute', level: 1, options: keys, effects: keyEffects('{pick}') });
+
+  const p = c.proficiencies ?? {};
+  for (const group of ['perception', 'saving_throws', 'class_dc', 'defenses', 'attacks']) {
+    for (const e of list(p[group])) {
+      const name = String(e?.name ?? '').toLowerCase();
+      const rank = RANK[String(e?.rank ?? '').toLowerCase()];
+      const targets = group === 'class_dc' && /class dc$/.test(name) ? ['class_dc'] : PROFICIENCY_TARGETS[name];
+      if (String(e?.rank ?? '').toLowerCase() === 'untrained' && targets) continue; // the default
+      if (rank && targets) effects.push(...targets.map((t) => rankUp(t, rank)));
+      else not_encoded.push(`${e?.rank ?? ''} in ${e?.name ?? ''}`.trim());
+    }
+  }
+  // Skills by their words: "your choice of X or Y" is a choice, a plain skill name a fixed rank.
+  let n = 0;
+  for (const e of list(p.skills)) {
+    const name = String(e?.name ?? '').toLowerCase();
+    const rank = RANK[String(e?.rank ?? '').toLowerCase()];
+    const either = name.match(/^your choice of ([a-z]+) or ([a-z]+)$/);
+    if (rank && either && either.slice(1).every((s) => s in SKILL_ATTRIBUTES)) {
+      choices.push({ id: n++ ? `class-skill-${n}` : 'class-skill', level: 1, options: either.slice(1), effects: [rankUp('skills.{pick}', rank)] });
+    } else if (rank && name in SKILL_ATTRIBUTES) effects.push(rankUp(`skills.${name}`, rank));
+    else if (!(Number.isInteger(p.additional_skills) && /^a number of additional skills equal to/.test(name))) not_encoded.push(`${e?.rank ?? ''} in ${e?.name ?? ''}`.trim());
+  }
+  if (Number.isInteger(p.additional_skills)) {
+    choices.push({ id: 'skills', level: 1, count: { node: 'attributes.int', plus: p.additional_skills, min: 0 }, distinct: true, from: { list: 'skills' }, effects: [rankUp('skills.{pick}', 1)] });
+  }
+
+  // Slots at every level print gives (Player Core p. 37's table, the class's advancement).
+  const features = [];
+  for (const { level, features: names } of list(c.advancement?.levels)) {
+    for (const raw of list(names)) {
+      const f = String(raw).toLowerCase();
+      if (f === `${published.name.toLowerCase()} feat`) choices.push(feat(`${cls}-feat-${level}`, level, [cls], 'class'));
+      else if (f === 'skill feat') choices.push(feat(`skill-feat-${level}`, level, ['skill'], 'skill'));
+      else if (f === 'general feat') choices.push(feat(`general-feat-${level}`, level, ['general'], 'general'));
+      else if (f === 'skill increase') choices.push({ id: `skill-increase-${level}`, level, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
+      else if (!GIVEN.has(f)) features.push({ level, name: String(raw) });
+    }
+  }
+  return { nodes, effects, choices, not_encoded, features };
 }
 
 // The overlay's own effects come first, so a mark's effect index into them stays right. An overlay that adds an entry
@@ -129,6 +204,9 @@ export function mergeOverlay(published, overlay) {
   const again = (overlay.effects ?? []).find((e) => e?.entry && keys.has(`${e.target}\u0000${e.entry.id}`));
   if (again) throw new Error(`${overlay.id}: the overlay adds ${again.entry.id} to ${again.target}, which the published record gives`);
   const rules = printedRules(published);
+  // A named class feature print lists and the overlay doesn't grant is not_encoded, so nothing goes missing silently.
+  const granted = new Set((overlay.grants ?? []).map((g) => g?.feature));
+  for (const f of rules.features ?? []) if (!granted.has(f.name.toLowerCase())) rules.not_encoded.push(`${f.name} (level ${f.level})`);
   // An overlay that lists Strikes and writes none of their nodes gets them from the printed mode (fc82.6: the Fist).
   if (overlay.strikes && !Object.keys(overlay.nodes ?? {}).some((k) => k.startsWith('strikes.'))) {
     const strike = strikeRules(published, overlay.strikes);
@@ -147,11 +225,22 @@ export function mergeOverlay(published, overlay) {
     ...(rules.damage ? { damage: { ...rules.damage, ...overlay.damage } } : {}),
     effects: [...(overlay.effects ?? []), ...given, ...rules.effects],
     ...(rules.choices.length ? { choices: [...rules.choices, ...(overlay.choices ?? [])] } : {}),
+    ...(rules.not_encoded.length ? { not_encoded: [...(overlay.not_encoded ?? []), ...rules.not_encoded] } : {}),
   };
 }
 
 // A record of our own that carries its printed form as json (fc82.6: the animal attacks Howl of the Wild prints only
 // as a table) loads as a published one would; any other overlay loads as it is.
+// Every record of our own a host can offer a player (doc 14 §6), for it to filter as it filters the data API's records:
+// its ref and the fields a filter reads. The rules root isn't one.
+export function shippedRecords() {
+  return OVERLAYS.filter((o) => o.id && !o.entry_id && o.type !== 'rule').map((o) => {
+    const src = o.json?.sources?.[0];
+    const { book, page } = src ? { book: src.name, page: src.page } : (o.source ?? o.class ?? {});
+    return { ref: { id: o.id }, id: o.id, name: o.name ?? o.json?.name, type: o.type ?? o.json?.type, traits: ownRecord({ id: o.id }).traits ?? [], book, page };
+  });
+}
+
 export function ownRecord(ref) {
   const o = overlayFor(ref);
   if (!o?.json) return o;

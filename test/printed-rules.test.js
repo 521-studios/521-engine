@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
 import { MODULES } from '../pf2e/modules.js';
-import { mergeOverlay, overlayFor, ownRecord, printedRules } from '../pf2e/records.js';
+import { mergeOverlay, overlayFor, ownRecord, printedRules, shippedRecords } from '../pf2e/records.js';
 import { strikeRules } from '../pf2e/strikes.js';
 import { validate } from './helpers/json-schema.js';
 import { OVERLAYS } from '../pf2e/records/index.js';
@@ -118,7 +118,7 @@ test('Awakened Animal (Howl of the Wild): size is a choice, and Hit Points follo
 test('an overlay may not declare what print gives', () => {
   assert.throws(() => mergeOverlay(ELF, { id: 'x', choices: [{ id: 'languages' }] }), /declares choice languages/);
   assert.throws(() => mergeOverlay(ELF, { id: 'x', nodes: { 'ancestry.trait': { base: 0 } } }), /declares node ancestry.trait/);
-  assert.deepEqual(printedRules({ name: 'Cavern Elf', heritage: {} }), { nodes: {}, effects: [], choices: [] }, 'a heritage prints no rules');
+  assert.deepEqual(printedRules({ name: 'Cavern Elf', heritage: {} }), { nodes: {}, effects: [], choices: [], not_encoded: [] }, 'a heritage prints no rules');
 });
 
 test('the heritage choice: the ancestry\'s own heritages, by name, and every versatile heritage', () => {
@@ -279,11 +279,11 @@ test('every shipped overlay types its Speeds and resistances, unless listed as a
   assert.ok(OVERLAYS.length >= 27);
 });
 
-test('a Strike\'s proficiency is the better of its category and group, but an advanced weapon\'s is its category\'s alone', () => {
+test('a Strike\'s proficiency is the better of its category and group, but an advanced weapon\'s group rank is its own (weapon_groups_advanced)', () => {
   const weapon = (category) => ({ name: 'W', stat_block: { traits: [], statistics: { category }, offense: { weapon_modes: [{ subtype: 'melee', weapon_group: { name: 'Dart' }, damage: [] }] } } });
   const ranks = (category) => strikeRules(weapon(category), { melee: { mode: 'melee' } }).effects.find((e) => e.args).args.ranks;
-  assert.deepEqual([ranks('Martial'), ranks('Advanced')], [['rank.weapons.martial', 'rank.weapon_groups.dart'], ['rank.weapons.advanced']]);
-  assert.ok(ROOT.nodes['rank.weapon_groups.dart'], 'every group a published weapon names has a rank node');
+  assert.deepEqual([ranks('Martial'), ranks('Advanced')], [['rank.weapons.martial', 'rank.weapon_groups.dart'], ['rank.weapons.advanced', 'rank.weapon_groups_advanced.dart']]);
+  assert.ok(ROOT.nodes['rank.weapon_groups.dart'] && ROOT.nodes['rank.weapon_groups_advanced.dart'], 'every group a published weapon names has both rank nodes');
   assert.throws(() => strikeRules({ name: 'W', stat_block: { offense: { weapon_modes: [{ subtype: 'ranged' }] } } }, { r: { mode: 'ranged' } }), /only melee Strikes/);
 });
 
@@ -310,4 +310,45 @@ test('an Awakened Animal with our own records saves: its picks are shipped refs,
   }
   const params = (pick) => ({ slot: 'root/heritage', pick });
   for (const bad of [{ ...claw, extra: 1 }, { ...claw, id: 'claw' }, { id: 'pf2e:x', name: 'X' }]) assert.ok(validate(schema.$defs.choice_params, params(bad), schema).length > 0, JSON.stringify(bad));
+});
+
+test('the Fighter: its printed rules, every named feature up to 20th level granted, nothing left unread', () => {
+  const FIGHTER = read('classes/player_core/fighter');
+  const rules = printedRules(FIGHTER);
+  assert.deepEqual(rules.not_encoded, []);
+  const grants = overlayFor({ entry_id: FIGHTER['entry-id'] }).grants;
+  assert.deepEqual(rules.features.map((f) => f.name.toLowerCase()).sort(), grants.map((g) => g.feature).sort(), 'one grant per named feature');
+  for (const g of grants.filter((x) => x.ref.id)) assert.ok(ownRecord(g.ref), g.ref.id);
+  assert.deepEqual(mergeOverlay(FIGHTER, overlayFor({ entry_id: FIGHTER['entry-id'] })).not_encoded, undefined);
+  // Slots at every level print gives: class feats at 1 and every even level, skill feats at even levels, general feats
+  // at 3, 7, 11, 15, 19, skill increases at odd levels from 3.
+  const ids = rules.choices.map((c) => c.id);
+  assert.deepEqual([ids.filter((i) => i.startsWith('fighter-feat')).length, ids.filter((i) => i.startsWith('skill-feat')).length,
+    ids.filter((i) => i.startsWith('general-feat')).length, ids.filter((i) => i.startsWith('skill-increase')).length], [11, 10, 5, 9]);
+  assert.deepEqual(rules.effects.find((e) => e.target === 'hp_max').args, { hp: 10 });
+  // A feature print lists that the overlay doesn't grant is not_encoded, so it isn't lost.
+  const fewer = mergeOverlay(FIGHTER, { ...overlayFor({ entry_id: FIGHTER['entry-id'] }), grants: [] });
+  assert.equal(fewer.not_encoded.length, 16);
+  assert.ok(fewer.not_encoded.includes('versatile legend (level 19)'));
+});
+
+test('a class with one key attribute gives it as effects; one printed with or_other is the overlay\'s; unknown words are not_encoded', () => {
+  const cls = (key, extra = {}) => printedRules({ name: 'Test', class: { key_attribute: key, proficiencies: extra } });
+  const wizard = cls({ attributes: ['Intelligence'] });
+  assert.deepEqual([wizard.choices.length, wizard.effects.filter((e) => e.target !== 'hp_max')], [0, [{ target: 'boosts.int', value: 1 }, { target: 'class_dc', from: 'attributes.int', bonus_type: 'ability' }]]);
+  const rogue = cls({ attributes: ['Dexterity'], or_other: true, text: 'Dexterity or an option from rogue\'s racket.' });
+  assert.deepEqual([rogue.effects, rogue.not_encoded], [[], ['Key attribute: Dexterity or an option from rogue\'s racket.']]);
+  const odd = cls({ attributes: ['Strength'] }, { attacks: [{ name: 'the favored weapon of your deity', rank: 'trained' }], defenses: [{ name: 'all armor', rank: 'untrained' }],
+    skills: [{ name: 'Society and Warfare Lore', rank: 'trained' }, { name: 'your choice of Arcana or Nature', rank: 'trained' }, { name: 'Religion', rank: 'trained' }] });
+  assert.deepEqual(odd.not_encoded, ['trained in the favored weapon of your deity', 'trained in Society and Warfare Lore']);
+  assert.deepEqual(odd.choices.map((c) => [c.id, c.options]), [['class-skill', ['arcana', 'nature']]]);
+  assert.ok(odd.effects.some((e) => e.target === 'rank.skills.religion' && e.value === 1));
+});
+
+test('shippedRecords lists our own records with the fields a host filters on, the rules root left out', () => {
+  const all = shippedRecords();
+  assert.ok(!all.some((r) => r.id === 'pf2e:rules:character'));
+  for (const r of all) assert.ok(r.name && r.type && r.book && Number.isInteger(r.page) && Array.isArray(r.traits) && r.ref.id === r.id, r.id);
+  assert.deepEqual(all.find((r) => r.id === 'pf2e:animal-attack:claw'), { ref: { id: 'pf2e:animal-attack:claw' }, id: 'pf2e:animal-attack:claw', name: 'Claw', type: 'weapon', traits: ['agile', 'finesse', 'unarmed'], book: 'Howl of the Wild', page: 23 });
+  assert.equal(all.filter((r) => r.type === 'class_feature').length, 15);
 });

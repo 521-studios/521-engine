@@ -19,6 +19,9 @@ import awakenedAnimal from './ancestry/awakened_animal.js';
 import fist from './weapon/fist.js';
 import animalAttacks from './weapon/animal_attacks.js';
 import swimmingAnimalForms from './option/swimming_animal.js';
+import fighter from './class/fighter.js';
+import fighterFeatures from './class_feature/fighter.js';
 
 export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir,
-  climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, ...animalAttacks, ...swimmingAnimalForms];
+  climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, ...animalAttacks, ...swimmingAnimalForms,
+  fighter, ...fighterFeatures];

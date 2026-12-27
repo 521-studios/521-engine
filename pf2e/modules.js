@@ -33,8 +33,15 @@ const strikeProficiency = ({ graph, args }) => {
 // Finesse (Player Core p. 282): the attack uses Strength or Dexterity, whichever is better. Damage stays Strength.
 const finesse = ({ graph }) => Math.max(graph.resolve('attributes.str'), graph.resolve('attributes.dex'));
 
+// A class's Hit Points: its printed number plus Con, "at 1st level and every level thereafter" (the Fighter, Player Core p. 137).
+const classHp = ({ graph, args }) => (args.hp + graph.resolve('attributes.con')) * graph.resolve('level');
+
+// Unarmored (Armor Class, Player Core p. 271): Dex and unarmored proficiency count only while no armor is worn; armor gives its own.
+const whileUnarmored = ({ graph, args }) => (graph.resolve('armor.worn') > 0 ? 0 : graph.resolve(args.node));
+
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
-  'cmp:524521368d66': halfLevelMin1, 'cmp:dc73adc787cb': strikeProficiency, 'cmp:1f4dc005fb0e': finesse };
+  'cmp:524521368d66': halfLevelMin1, 'cmp:dc73adc787cb': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
+  'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
@@ -42,3 +49,5 @@ export const BOOSTED = 'cmp:ace8ac63bcab';
 export const HALF_LEVEL_MIN_1 = 'cmp:524521368d66';
 export const STRIKE_PROFICIENCY = 'cmp:dc73adc787cb';
 export const FINESSE = 'cmp:1f4dc005fb0e';
+export const CLASS_HP = 'cmp:63eecabb9533';
+export const WHILE_UNARMORED = 'cmp:71c41d23f5fe';

@@ -753,7 +753,7 @@
           "type": "integer"
         },
         "proficiencies": {
-          "description": "Ranks. skills and weapon_groups list only trained or better; skill keys are snake_case, Lores included (legal_lore). 0.1 has no spellcasting proficiencies, so a caster doesn't fit it yet.",
+          "description": "Ranks. skills, weapon_groups and weapon_groups_advanced list only trained or better; skill keys are snake_case, Lores included (legal_lore). 0.1 has no spellcasting proficiencies, so a caster doesn't fit it yet.",
           "type": "object",
           "required": [
             "perception",
@@ -840,7 +840,11 @@
               "additionalProperties": false
             },
             "weapon_groups": {
-              "description": "A rank for one weapon group's simple and martial weapons and unarmed attacks, as fighter weapon mastery gives (Player Core p. 139). It doesn't cover the group's advanced weapons, whose rank 0.1 doesn't record; a weapon the character carries has its real numbers in its Strike.",
+              "description": "A rank for one weapon group's simple and martial weapons and unarmed attacks, as fighter weapon mastery gives (Player Core p. 139). It doesn't cover the group's advanced weapons: see weapon_groups_advanced.",
+              "$ref": "#/$defs/ranks"
+            },
+            "weapon_groups_advanced": {
+              "description": "Optional: a rank for one weapon group's advanced weapons, as fighter weapon mastery gives (\"to expert with the advanced weapons in that group\", Player Core p. 139). Only trained or better is listed, and the key is absent when none is.",
               "$ref": "#/$defs/ranks"
             },
             "skills": {

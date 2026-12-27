@@ -1184,6 +1184,9 @@
         "weapon_groups": {
           "sword": 3
         },
+        "weapon_groups_advanced": {
+          "sword": 2
+        },
         "skills": {
           "acrobatics": 1,
           "athletics": 2,
