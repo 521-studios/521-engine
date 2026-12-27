@@ -168,7 +168,7 @@ export function replay({ root: top, steps, records }, registry) {
   if (result.marks.length || result.status !== 'done') throw new Error(`bench build: ${result.status}, ${JSON.stringify(result.marks.slice(0, 3))}`);
   const g = result.graph;
   const values = g.resolveAll();
-  return { g, values, doc: characterDocument(result, { name: 'Bench' }) };
+  return { g, values, doc: characterDocument(result, { name: 'Bench' }).json };
 }
 
 const stats = (ms) => {

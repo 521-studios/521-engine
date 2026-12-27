@@ -84,3 +84,13 @@ test('load() passes node data and where through', () => {
   dag.load({ id: 'enfeebled', effects: [{ target: 'athletics', where: { attribute: 'str' }, value: -1, bonus_type: 'status' }] });
   assert.equal(dag.resolve('athletics'), 3);
 });
+
+test('where against an array in data matches when the array includes the value (fc82.19)', () => {
+  const dag = new DAG();
+  dag.addNode('strikes.a.attack', { data: { traits: ['agile', 'finesse'] } });
+  dag.addNode('strikes.b.attack', { data: { traits: ['versatile'] } });
+  dag.addNode('strikes.c.attack', { data: { traits: 'agile' } });
+  dag.addModifier({ source: 'agile', target: 'strikes.*.attack', where: { traits: 'agile' }, value: 1 });
+  // The whole array never matches: where takes only plain values.
+  assert.deepEqual(['a', 'b', 'c'].map((s) => dag.resolve(`strikes.${s}.attack`)), [1, 0, 1]);
+});

@@ -2,7 +2,8 @@
 // a pf2e stat block plus the character section. The wrappers are fixed here; the facts (size, traits, languages,
 // sources) come from the published records the applications carry (record.json); the numbers come from the graph.
 // Every list is in a fixed order, whatever order the steps were stored in.
-import { gearEntry, gearKind, modeKind, raisedNote, shieldStats, strikeLabel, strikeTraits } from './apply.js';
+import { gearEntry, gearKind, raisedNote, shieldStats, strikeKind, strikeLabel, strikeTraits } from './apply.js';
+import { STRIKE_DATA } from './strikes.js';
 import { RARITY } from './records.js';
 import { RESISTANCES, SPEEDS } from './rules.js';
 
@@ -43,10 +44,28 @@ function sizeOf(app, ancestry, picks) {
   return picked ?? `${sizes.slice(0, -1).join(', ')}${sizes.length > 2 ? ',' : ''} or ${sizes.at(-1)}`;
 }
 
+// Returns { json, paths }. json is the document. paths (fc82.19) is its companion, never in the exported file: keyed by
+// JSON pointer into json, each value { app?, node? }: the application path (or paths) a part came from, and the node a
+// number is read from, for a host to show where it came from (explain(node), and the application's record).
 export function characterDocument(result, { name, license } = {}) {
   const { graph, applications, picks } = result;
   const has = new Set(graph.names());
   const value = (n) => (has.has(n) ? graph.resolve(n) : 0);
+  const paths = {};
+  const place = (pointer, fields) => { paths[pointer] = { ...paths[pointer], ...fields }; };
+  // A node's situational lines (against, doc 02), as pfsrd2 prints a creature's: "+2 status vs. emotion", the type left
+  // out when untyped. One per label, the difference it makes; a label that changes nothing isn't printed.
+  const situations = (n) => {
+    if (!has.has(n)) return [];
+    const resolved = graph.resolve(n);
+    return (graph.situational(n) ?? []).flatMap((x) => {
+      const lines = x.modifiers.filter((m) => m.against === x.against && m.kept);
+      const types = [...new Set(lines.map((m) => m.bonus_type))];
+      const change = x.resolved - resolved;
+      return change === 0 ? [] : [{ against: x.against, value: change, type: types.length === 1 && types[0] !== 'untyped' ? types[0] : undefined, sources: lines.map((m) => m.source).sort() }];
+    });
+  };
+  const note = (x, to = '') => section('modifier', { name: `${x.value < 0 ? x.value : `+${x.value}`}${x.type ? ` ${x.type}` : ''}${to} vs. ${x.against}` });
   // The application answering root/<slot>: the smallest step id if a slot was answered twice (marked by build()).
   const top = Object.fromEntries(TOP.map((t) => [t, applications.filter((a) => a.slot === `root/${t}`).sort((a, b) => cmp(a.path, b.path))[0]]));
   const ancestry = top.ancestry?.record.json?.ancestry ?? {};
@@ -57,19 +76,21 @@ export function characterDocument(result, { name, license } = {}) {
     for (const s of top[t]?.record.json?.sources ?? []) if (!sources.some((o) => o.name === s.name && o.page === s.page)) sources.push(s);
   }
   // Traits, languages and senses: the build's lists (fc82.2), each entry by its printed name, else its id in title case.
-  const held = (list) => (result.held?.[list] ?? []).map((e) => e.name ?? title(e.id));
-  const traits = held('traits').filter((t) => !RARITY.has(t.toLowerCase())).map((t) => ({ name: t, type: 'trait' }));
-  const languages = held('languages').map((l) => section('language', { name: l })).sort(byName('Common'));
+  // Each is [entry id, what's written], so paths can name the entry's sources (fc82.19).
+  const held = (list) => (result.held?.[list] ?? []).map((e) => [e.id, e.name ?? title(e.id)]);
+  const traitList = held('traits').filter(([, t]) => !RARITY.has(t.toLowerCase())).map(([id, t]) => [id, { name: t, type: 'trait' }]);
+  const languageList = held('languages').map(([id, l]) => [id, section('language', { name: l })]).sort(([, a], [, b]) => byName('Common')(a, b));
   // The strongest of a vision family shows; held keeps every entry.
-  const ids = new Set((result.held?.senses ?? []).map((e) => e.id));
+  const sensed = new Set((result.held?.senses ?? []).map((e) => e.id));
   const weaker = { low_light_vision: ['darkvision', 'greater_darkvision'], darkvision: ['greater_darkvision'] };
-  const senses = (result.held?.senses ?? []).filter((e) => !(weaker[e.id] ?? []).some((w) => ids.has(w)))
-    .map((e) => section('ability', {
+  const senseList = (result.held?.senses ?? []).filter((e) => !(weaker[e.id] ?? []).some((w) => sensed.has(w)))
+    .map((e) => [e.id, section('ability', {
       name: e.name ?? title(e.id), ability_type: 'special_sense',
       // As monsters in pfsrd2-data write "imprecise scent 30 feet": acuity a modifier, range in feet.
       ...(typeof e.acuity === 'string' ? { modifiers: [section('modifier', { name: e.acuity })] } : {}),
       ...(Number.isFinite(e.range) ? { range: section('range', { range: e.range, text: `${e.range} feet`, unit: 'feet' }) } : {}),
-    }));
+    })]);
+  const [traits, languages, senses] = [traitList, languageList, senseList].map((list) => list.map(([, x]) => x));
 
   const stat_block = {
     name, type: 'stat_block', sources,
@@ -112,6 +133,12 @@ export function characterDocument(result, { name, license } = {}) {
   for (const list of ['skills', 'weapon_groups', 'weapon_groups_advanced']) if (proficiencies[list]) proficiencies[list] = Object.fromEntries(Object.entries(proficiencies[list]).sort(([a], [b]) => cmp(a, b)));
 
   const key = picks.filter((p) => p.slot.endsWith('/key-attribute')).sort((a, b) => cmp(a.step, b.step))[0];
+  const feats = applications.filter((a) => a.record.type === 'feat')
+    .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), path: a.path }))
+    .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot, b.slot) || cmp(a.path, b.path));
+  const features = applications.filter((a) => a.record.type === 'class_feature')
+    .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name, path: a.path }))
+    .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || cmp(a.path, b.path));
   const character = {
     ...Object.fromEntries(TOP.map((t) => [t, top[t] ? refOf(top[t]) : null])),
     key_attribute: key?.value ?? null,
@@ -120,13 +147,11 @@ export function characterDocument(result, { name, license } = {}) {
     attribute_boosts: picks.filter((p) => (p.choice.effects ?? []).some((e) => e.target === 'boosts.{pick}'))
       .map((p) => ({ level: p.level, slot: p.slot, attribute: p.value }))
       .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || ATTRIBUTES.indexOf(a.attribute) - ATTRIBUTES.indexOf(b.attribute)),
-    feats: applications.filter((a) => a.record.type === 'feat')
-      .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), path: a.path }))
-      .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot, b.slot) || cmp(a.path, b.path)).map(({ path, ...f }) => f),
-    class_features: applications.filter((a) => a.record.type === 'class_feature')
-      .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name, path: a.path }))
-      .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || cmp(a.path, b.path)).map(({ path, ...f }) => f),
+    feats: feats.map(({ path, ...f }) => f),
+    class_features: features.map(({ path, ...f }) => f),
   };
+  const featApps = feats.map((f) => f.path);
+  const featureApps = features.map((f) => f.path);
 
   const doc = graph.applyTo({ name, type: 'character', ...(license ? { license } : {}), stat_block, character });
   const sb = doc.stat_block;
@@ -159,30 +184,81 @@ export function characterDocument(result, { name, license } = {}) {
       const mode = (item?.stat_block?.offense?.weapon_modes ?? []).find((m) => m?.subtype === s?.mode);
       // A mistake in the overlay, not in the build: say so.
       if (!mode) throw new Error(`${a.record.id}: Strike ${id} uses weapon mode ${JSON.stringify(s?.mode)}, which ${item?.name ?? 'its published record'} lacks`);
-      const at = modeKind(mode) === 'ranged' ? 'ranged' : s.kind ?? 'melee';
+      const at = strikeKind(mode, s);
       const n = `strikes.${a.path}.${id}`;
       const label = strikeLabel(at);
-      const damage = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.filter((c) => !c.passthrough) : [];
+      // The printed components first, then appended ones; a printed one's situational lines go in its notes.
+      const damage = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough) : [];
+      const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}`;
+      const attack = situations(`${n}.attack`);
       sb.offense.offensive_actions.push(section('offensive_action', {
         name: label, offensive_action_type: 'attack',
         attack: section('attack', {
           name: label, attack_type: at, weapon: String(item.name).toLowerCase(),
-          bonus: section('attack_bonus', { bonuses: ['attack', 'map2', 'map3'].map((k) => value(`${n}.${k}`)) }),
+          // modifiers: our one addition to pfsrd2's attack_bonus (doc 14), shaped as a save's.
+          bonus: section('attack_bonus', { bonuses: ['attack', 'map2', 'map3'].map((k) => value(`${n}.${k}`)), ...(attack.length ? { modifiers: attack.map((x) => note(x)) } : {}) }),
           // A component keeps its other fields (persistent, notes), as applyTo keeps an appended one's.
-          damage: damage.map(({ formula, type, source, count, die, flat, ...rest }) => section('attack_damage', { ...rest, formula, damage_type: type })),
+          // The Strike's data (group, traits…) is for where, not print (fc82.19).
+          damage: damage.map(([{ formula, type, source, count, die, flat, ...rest }, i]) => {
+            const notes = [rest.notes, ...(source === undefined ? situations(`${n}.damage.${i}.flat`) : []).map((x) => note(x).name)].filter(Boolean);
+            return section('attack_damage', {
+              ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k))), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });
+          }),
           traits: strikeTraits(item, mode, at),
         }),
       }));
+      place(where, { app: a.path });
+      ['attack', 'map2', 'map3'].forEach((k, i) => place(`${where}/attack/bonus/bonuses/${i}`, { app: a.path, node: `${n}.${k}` }));
+      damage.forEach((_, j) => place(`${where}/attack/damage/${j}/formula`, { app: a.path, node: `${n}.damage` }));
     }
   }
   // A shield adds AC only while raised: an AC note, as on a creature (the first shield equipped).
   const shield = equipped.find((a) => gearKind(a.record.json) === 'shield');
   const bonus = shield?.record.json.stat_block.defense?.ac_bonus?.bonus_value;
-  if (Number.isFinite(bonus)) sb.defense.ac.modifiers = [raisedNote(sb.defense.ac.value + bonus)];
+  const ac = [...situations('ac').map((x) => note(x)), ...(Number.isFinite(bonus) ? [raisedNote(sb.defense.ac.value + bonus)] : [])];
+  if (ac.length) sb.defense.ac.modifiers = ac;
+  const perception = situations('perception');
+  if (perception.length) sb.senses.perception.modifiers = perception.map((x) => note(x));
+  // Saves: one source giving all three the same value and label is "to all saves"; anything else is the one save's.
+  const SAVES = [['fort', 'saves.fortitude'], ['ref', 'saves.reflex'], ['will', 'saves.will']];
+  const bySave = SAVES.map(([, n]) => situations(n));
+  const same = (x) => JSON.stringify([x.against, x.value, x.type ?? null, x.sources]);
+  const all = bySave[0].filter((x) => x.sources.length === 1 && bySave.every((list) => list.some((y) => same(y) === same(x))));
+  if (all.length) sb.defense.saves.modifiers = all.map((x) => note(x, ' to all saves'));
+  SAVES.forEach(([k], i) => {
+    const own = bySave[i].filter((x) => !all.some((y) => same(y) === same(x)));
+    if (own.length) sb.defense.saves[k].modifiers = own.map((x) => note(x));
+  });
   // Skills: trained or better, by name; a Lore by its label (doc 14 §2), else its id in title case.
   sb.statistics.skills = Object.keys(proficiencies.skills).map((s) => {
     const label = graph.explain(`rank.skills.${s}`).data?.label;
-    return section('skill', { name: label && label !== s ? label : title(s), value: value(`skills.${s}`) });
-  }).sort((a, b) => cmp(a.name, b.name));
-  return doc;
+    const lines = situations(`skills.${s}`);
+    return [s, section('skill', { name: label && label !== s ? label : title(s), value: value(`skills.${s}`), ...(lines.length ? { modifiers: lines.map((x) => note(x)) } : {}) })];
+  }).sort(([, a], [, b]) => cmp(a.name, b.name)).map(([s, skill], i) => (place(`/stat_block/statistics/skills/${i}/value`, { node: `skills.${s}` }), skill));
+
+  // paths: every number a node writes, by its pointer; the rest by the application it came from.
+  for (const n of has) {
+    const p = graph.pointer(n);
+    if (p !== undefined && !p.startsWith('/stat_block/offense/speed/')) place(p, { node: n });
+  }
+  sb.offense.speed.movement.forEach((m, i) => place(`/stat_block/offense/speed/movement/${i}/value`, { node: m.movement_type === 'walk' ? 'speed' : `speed.${m.movement_type}` }));
+  (sb.defense.hitpoints[0].resistances ?? []).forEach((r, i) => place(`/stat_block/defense/hitpoints/0/resistances/${i}/value`, { node: `resistances.${r.name}` }));
+  const ranks = (o, pointer, node) => Object.entries(o).forEach(([k, v]) => (typeof v === 'object' ? ranks(v, `${pointer}/${k}`, `${node}.${k}`) : has.has(`${node}.${k}`) && place(`${pointer}/${k}`, { node: `${node}.${k}` })));
+  ranks(doc.character.proficiencies, '/character/proficiencies', 'rank');
+  for (const t of TOP) if (top[t]) place(`/character/${t}`, { app: top[t].path });
+  if (top.ancestry) place('/stat_block/creature_type/size', { app: top.ancestry.path });
+  const listed = (pointer, list) => list.forEach((app, i) => place(`${pointer}/${i}`, { app }));
+  listed('/character/feats', featApps);
+  listed('/character/class_features', featureApps);
+  listed('/stat_block/gear', equipped.map((a) => a.path));
+  // A list entry names every application (or pick's step) that adds it: its sources are '<record>@<app>'.
+  const appsOf = (list, id) => (result.held?.[list] ?? []).find((e) => e.id === id)?.sources.map((src) => src.slice(src.lastIndexOf('@') + 1));
+  for (const [list, written, pointer] of [['traits', traitList, '/stat_block/creature_type/traits'],
+    ['languages', languageList, '/stat_block/statistics/languages/languages'], ['senses', senseList, '/stat_block/senses/special_senses']]) {
+    written.forEach(([id], i) => {
+      const apps = appsOf(list, id) ?? [];
+      if (apps.length) place(`${pointer}/${i}`, { app: apps.length === 1 ? apps[0] : apps });
+    });
+  }
+  return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))) };
 }

@@ -437,6 +437,18 @@ export class DAG {
     }
   }
 
+  // A node's pointer, without resolving anything (the character document's paths, fc82.19).
+  pointer(name) {
+    return this.#nodes.get(name)?.pointer;
+  }
+
+  // A number node's situational totals (against), as explain() lists them, from the memo resolve() shares: the
+  // character document reads them for every save and skill (fc82.19). Undefined when it has none.
+  situational(name) {
+    const r = this.#explain(name, this.#memo());
+    return r.situational && copy(r.situational);
+  }
+
   explain(name) {
     return this.#damage.has(name) ? this.#explainDamage(name, new Map()) : this.#explain(name, new Map());
   }
@@ -473,11 +485,12 @@ export class DAG {
     const rank = isRank(node);
     const added = new Map(); // entry -> its place in the order the modifiers were added: the last set added wins
     // One pass, skipping an absent where (fc82.5). An entry that reached a number by wildcard is listed, kept: false
-    // (fc82.2).
+    // (fc82.2). A where value matches a data value equal to it, or an array that includes it (fc82.19: a Strike's traits).
     const strays = [];
     const here = [];
+    const matches = (d, v) => d === v || (Array.isArray(d) && d.includes(v));
     for (const m of this.#targeting(name)) {
-      if (m.where && !Object.entries(m.where).every(([k, v]) => node.data?.[k] === v)) continue;
+      if (m.where && !Object.entries(m.where).every(([k, v]) => matches(node.data?.[k], v))) continue;
       if (m.entry === undefined) here.push(m);
       else strays.push({ source: m.source, entry: copy(m.entry), ...(m.target !== name ? { target: m.target } : {}), kept: false, reason: `entry: ${name} is not a list` });
     }

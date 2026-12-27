@@ -268,3 +268,15 @@ test('on one node, a modifier with no where always applies, and one with where o
   }
   assert.deepEqual([g.resolve('a'), g.resolve('b')], [111, 101]);
 });
+
+test('pointer() reads a node\'s pointer without resolving; situational() matches explain() and is a copy (fc82.19)', () => {
+  const dag = new DAG();
+  dag.addNode('ac', { base: 10, pointer: '/ac' });
+  dag.addNode('x', { base: 1 });
+  dag.addModifier({ source: 's', target: 'ac', value: 2, bonus_type: 'status', against: 'fear' });
+  assert.deepEqual([dag.pointer('ac'), dag.pointer('x'), dag.pointer('nope')], ['/ac', undefined, undefined]);
+  assert.deepEqual(dag.situational('ac'), dag.explain('ac').situational);
+  assert.equal(dag.situational('x'), undefined);
+  dag.situational('ac')[0].resolved = 99;
+  assert.equal(dag.situational('ac')[0].resolved, 12);
+});
