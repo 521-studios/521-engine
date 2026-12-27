@@ -791,7 +791,12 @@ function groupEffects(effects) {
 function applySingleEffect(statBlock, effect) {
   const eff = withComputedValue(statBlock, effect);
   if (eff === undefined) return;
-  let resolved = resolvePath(statBlock, eff.target);
+  // add_item on a filtered target makes the missing list on every matching element, as [*] does, not only when no
+  // element has one yet (761r: King Merlokrep's first spell block missed its note).
+  // A filter as the last segment names elements, not a list to make, so it resolves as before.
+  const segs = typeof eff.target === 'string' ? segmentsOf(eff.target) : [];
+  const filtered = eff.operation === 'add_item' && segs.slice(0, -1).some(isFilter);
+  let resolved = filtered ? resolveOrCreate(statBlock, eff.target) : resolvePath(statBlock, eff.target);
   if (resolved.length === 0 && (eff.operation === 'add_item' || eff.operation === 'set_tradition_skill')) resolved = resolveOrCreate(statBlock, eff.target);
   if (resolved.length === 0 && !CREATES.has(eff.operation)) warn(`${eff.operation}: ${eff.target} resolves to nothing on this creature`);
   withTextBatch(() => { for (const rv of resolved) applyOperation(statBlock, rv, eff); });
