@@ -359,23 +359,30 @@ function applyAddItem(rv, eff) {
 }
 
 // A resistance or weakness over same-name ones (ovqs). Only the highest applies (Player Core), and each entry keeps
-// its own exceptions (its modifiers' names): one with the same exceptions is raised; an unconditional one drops
-// every same-name entry it matches or beats and joins; one with new exceptions joins, unless an unconditional entry
-// already matches or beats it.
-const exceptionsOf = (e) => (Array.isArray(e.modifiers) ? e.modifiers : []).map((m) => lowerOf(m?.name) ?? '').sort().join('\n');
-function addResistance(rv, arr, item, name) {
-  const named = (e) => isObject(e) && lowerOf(e.name) === name.toLowerCase();
-  const except = exceptionsOf(item);
-  const same = arr.find((e) => named(e) && exceptionsOf(e) === except);
-  if (same) {
-    if (isNumber(same.value) && item.value > same.value) same.value = item.value;
-    return;
+// its own modifiers. X covers Y when they share a name, X >= Y, and either their modifier sets are equal or X has
+// none and all of Y's are plain exceptions ('except silver'; not 'double resistance vs. non-magical' or 'see
+// Energy Ward'). An item something covers does nothing; else it raises the first entry with its modifiers, or
+// joins the end; then every other entry it covers goes. As Go's applyAddItem.
+const modsOf = (e) => (Array.isArray(e.modifiers) ? e.modifiers : []).map((m) => lowerOf(m?.name) ?? '').sort();
+const plainException = (m) => /^except\b[^;]*$/.test(m);
+function covers(x, y, name) {
+  if (!isObject(x) || lowerOf(x.name) !== name || !isNumber(x.value) || !isNumber(y.value) || x.value < y.value) return false;
+  const mx = modsOf(x), my = modsOf(y);
+  return mx.join('\n') === my.join('\n') || (mx.length === 0 && my.every(plainException));
+}
+function addResistance(rv, arr, item, addName) {
+  const name = addName.toLowerCase();
+  if (arr.some((e) => covers(e, item, name))) return;
+  const mods = modsOf(item).join('\n');
+  let kept = arr.find((e) => isObject(e) && lowerOf(e.name) === name && modsOf(e).join('\n') === mods);
+  if (kept) {
+    if (!isNumber(kept.value)) return;
+    kept.value = item.value;
+  } else {
+    kept = clone(item);
+    arr = [...arr, kept];
   }
-  if (except === '') {
-    set(rv, [...arr.filter((e) => !(named(e) && isNumber(e.value) && e.value <= item.value)), clone(item)]);
-  } else if (!arr.some((e) => named(e) && exceptionsOf(e) === '' && isNumber(e.value) && e.value >= item.value)) {
-    arr.push(clone(item));
-  }
+  set(rv, arr.filter((e) => e === kept || !covers(kept, e, name)));
 }
 
 // add_modifier: appends a copy of the modifier (no template uses it today).
