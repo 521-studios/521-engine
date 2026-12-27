@@ -1256,7 +1256,7 @@ function applyTemplateNow(creature, template, selections, resolveSpell, recorder
   if (becameUndead(creature.stat_block, statBlock)) {
     const before = patches?.snapshot(STRIP_UNITS);
     stripUndead(creature.stat_block, statBlock);
-    patches?.add(before, { change_category: 'undead', text: "- Remove the base creature's creature-type traits and abilities that need a living body." });
+    patches?.add(before, { change_category: 'undead', text: "- Remove the base creature's abilities that need a living body." });
   }
   if (patches && !patches.complete()) {
     warn('patch document: a step changed a part of the stat block it was not expected to; recording it again in full');
