@@ -77,12 +77,14 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     if (record === undefined) missing.set(keyOf(ref), ref);
     return record;
   };
-  const addApp = (path, record, at, chain = new Set()) => {
+  // from: how it came, for the character document: { ref, slot, via } (the ref fetched, the slot or grant path, and the
+  // choice or grant that brought it).
+  const addApp = (path, record, at, chain = new Set(), from = {}) => {
     if (apps.size >= CAP) {
       if (!marks.some((m) => m.code === 'too_many_applications')) mark('too_many_applications', { cap: CAP, at: path });
       return false;
     }
-    apps.set(path, { record, level: at, chain: new Set([...chain, record.id]) });
+    apps.set(path, { record, level: at, chain: new Set([...chain, record.id]), from });
     declare(record, path);
     for (const g of record.grants ?? []) {
       if ((g.level ?? 0) > level) continue;
@@ -91,7 +93,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       if (granted === null) mark('no_such_record', { app: gpath, ref: g.ref });
       if (!granted) continue;
       if (apps.get(path).chain.has(granted.id)) mark('grant_loop', { app: gpath, record: granted.id });
-      else addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain);
+      else addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { ref: g.ref, slot: gpath, via: g });
     }
     return true;
   };
@@ -117,7 +119,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       if (s.params.replaces !== undefined || s.params.worn !== undefined) return wait(s, 'replaces and worn are not supported yet'), false;
       const record = fetch(s.params.item);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
-      return addApp(s.id, record, 1) || capped();
+      return addApp(s.id, record, 1, undefined, { ref: s.params.item }) || capped();
     }
     if (s.kind !== 'choice') return wait(s, `${s.kind} steps are not supported yet`), false;
     const { slot, pick } = s.params ?? {};
@@ -140,7 +142,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     if (!('value' in pick)) {
       const record = fetch(pick);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
-      return addApp(s.id, record, at) || capped();
+      return addApp(s.id, record, at, undefined, { ref: pick, slot, via: choice }) || capped();
     }
     if (typeof pick.value !== 'string' || !NAME.test(pick.value)) return wait(s, 'not a valid name'), false;
     const effects = filled(choice.effects ?? [], '{pick}', pick.value);
@@ -360,8 +362,8 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     missing: [...missing.values()],
     graph,
     level,
-    applications: [...apps].map(([path, { record, level: at }]) => ({ path, record: record.id, level: at })),
-    picks: picks.map((p) => ({ step: p.step.id, slot: p.slot, value: p.value, level: p.level })),
+    applications: [...apps].map(([path, { record, level: at, from }]) => ({ path, record, level: at, ...from })),
+    picks: picks.map((p) => ({ step: p.step.id, slot: p.slot, value: p.value, level: p.level, choice: p.choice })),
     steps: steps.map((s) => ({ id: s.id, ...status.get(s.id) })),
     marks,
     open,

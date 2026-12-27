@@ -1,7 +1,7 @@
 // fc82 step 4, PR 3: build() and refsOf() (doc 14 §5), on small made-up records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { build, refsOf } from '../src/index.js';
+import { DAG, build, refsOf } from '../src/index.js';
 
 const ROOT = {
   id: 'root-record',
@@ -215,4 +215,24 @@ test('many cycles drop in few rounds; a missing pool names its choices; distinct
   const v = (version) => ({ entry_id: 'e1', version });
   const two = build(root, [choice('A', 'root/q', v('1.3')), choice('B', 'root/q', v('1.4'))], () => rec('f'));
   assert.deepEqual(two.marks, [{ code: 'repeated', app: 'B', record: 'f', first: 'A' }, { code: 'not_distinct', step: 'B', slot: 'root/q' }, { code: 'bad_reference', slots: ['root/p', 'root/q'], node: 'nope' }]);
+});
+
+// fc82 step 4 PR 4 (521-Architect, #92): each equipped weapon is its own Strike, so a weapon record puts {app} in
+// every node it owns, damage included.
+test('{app} in a pointer is one segment: a granted application path is escaped', () => {
+  const dag = new DAG();
+  dag.load({ id: 'fist', nodes: { 'strikes.{app}.attack': { base: 3, pointer: '/strikes/{app}' } } }, undefined, { app: 'root/x/fist' });
+  assert.deepEqual(dag.applyTo({ strikes: { 'root/x/fist': 0 } }), { strikes: { 'root/x/fist': 3 } });
+});
+
+test('two equipped daggers are two Strikes: no marks, and an effect on one leaves the other alone', () => {
+  const dagger = rec('dagger', { type: 'weapon', nodes: { 'strikes.{app}.attack': { base: 0 } },
+    damage: { 'strikes.{app}.damage': { pointer: '/strikes/{app}/damage', components: [{ count: 1, die: 4, flat: 0, type: 'piercing' }] } },
+    effects: [{ target: 'strikes.{app}.attack', value: 1, bonus_type: 'item' }, { target: 'strikes.{app}.damage.0.flat', from: 'a.x' }] });
+  const rune = rec('rune', { effects: [{ target: 'strikes.E1.attack', value: 2, bonus_type: 'status' }] });
+  const equip = (id) => ({ kind: 'equip', id, v: 1, params: { item: { id: 'dagger' } } });
+  const r = run({ dagger, rune }, [equip('E1'), equip('E2'), choice('R', 'root/pick', { id: 'rune' })]);
+  assert.deepEqual(r.marks, []);
+  assert.deepEqual([r.graph.resolve('strikes.E1.attack'), r.graph.resolve('strikes.E2.attack')], [3, 1]);
+  assert.deepEqual(r.graph.names().filter((n) => n.includes('damage.0.count')).sort(), ['strikes.E1.damage.0.count', 'strikes.E2.damage.0.count']);
 });

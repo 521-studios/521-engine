@@ -1,12 +1,13 @@
 // Format 0.1 (labs.md §7, §13 step 3): the schema, and a hand-made fighter at levels 1 and 5 replayed through the DAG.
 // The replay is the engine's build() (doc 14 §5, step 4 PR 3), over hand-written records in place of the host's
-// loadRecord.
+// loadRecord; each file's json is the character document pf2e/character.js writes from it (step 4 PR 4).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Registry, build } from '../src/index.js';
 import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
+import { SIZE_AT, characterDocument } from '../pf2e/character.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
 import { RECORDS, MODULES, REFS } from './fixtures/character/pf2e-records.js';
 
@@ -20,36 +21,16 @@ const recordFor = (ref) => byKey.get(ref.game_id ?? ref.id);
 
 // The engine's build() (doc 14 §5), with the hand-written records standing in for the host's loadRecord.
 const ROOT = byKey.get('pf2e:rules:character');
-const byId = new Map(RECORDS.map((r) => [r.id, r]));
 const REGISTRY = new Registry();
 for (const [id, fn] of Object.entries(MODULES)) REGISTRY.addModule(id, fn);
-const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES) };
+const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: ['common', 'draconic', 'dwarven', 'elven', 'gnomish'] };
 
 function replay(file) {
   const result = build(ROOT, file.steps, recordFor, { registry: REGISTRY, lists: LISTS });
-  const apps = new Map(result.applications.map((a) => [a.path, { record: byId.get(a.record), level: a.level }]));
-  const picks = result.picks.map((p) => {
-    const at = p.slot.lastIndexOf('/');
-    return { ...p, choice: apps.get(p.slot.slice(0, at)).record.choices.find((c) => c.id === p.slot.slice(at + 1)) };
-  });
   const waiting = file.steps.filter((s) => result.steps.find((r) => r.id === s.id).status === 'waiting');
-  return { ...result, dag: result.graph, apps, picks, waiting };
+  const doc = characterDocument(result, { name: file.json.name, license: file.json.license });
+  return { ...result, dag: result.graph, waiting, doc };
 }
-
-// A skill's and a rank's place in the file: the character document (step 4 PR 4) will write them; here they're read.
-function listed(file, dag) {
-  const json = file.json;
-  const out = {};
-  json.stat_block.statistics.skills.forEach((s) => (out[`skills.${slug(s.name)}`] = [s.value, dag.resolve(`skills.${slug(s.name)}`)]));
-  const walk = (o, prefix) => Object.entries(o).forEach(([k, v]) => (typeof v === 'object' ? walk(v, `${prefix}.${k}`) : (out[`${prefix}.${k}`] = [v, dag.resolve(`${prefix}.${k}`)])));
-  walk(json.character.proficiencies, 'rank');
-  return out;
-}
-
-const sorted = (list) => list.map((x) => JSON.stringify(x)).sort();
-// Feat kind by the choice or grant that brought it: the fighter's table names them.
-const KIND = [[/^ancestry-feat/, 'ancestry'], [/^(fighter-feat|class-feat)/, 'class'], [/^(skill-feat|quick-coercion)/, 'skill'], [/^(general-feat|shield-block)/, 'general']];
-const kindOf = (slot) => KIND.find(([re]) => re.test(slot.split('/').at(-1)))[1];
 
 test('the schema uses only keywords the test validator knows', () => checkKeywords(SCHEMA));
 
@@ -66,11 +47,10 @@ for (const [L, file] of Object.entries(EXAMPLES)) {
 
   test(`${L}: its steps all apply, in any order, and the engine gives back its numbers and its open choices`, () => {
     for (const steps of [file.steps, [...file.steps].reverse()]) {
-      const { dag, waiting, open, marks, status } = replay({ ...file, steps });
+      const { waiting, open, marks, status, doc } = replay({ ...file, steps });
       assert.deepEqual([status, marks], ['done', []]);
       assert.deepEqual(waiting.map((s) => s.params.slot), []);
-      assert.deepEqual(dag.applyTo(file.json), file.json);
-      for (const [name, [want, got]] of Object.entries(listed(file, dag))) assert.equal(got, want, name);
+      assert.deepEqual(doc, file.json);
       assert.deepEqual(open.sort(), file.open.map((o) => o.slot).sort());
     }
   });
@@ -85,29 +65,15 @@ for (const [L, file] of Object.entries(EXAMPLES)) {
     assert.deepEqual(file.json.stat_block.statistics.skills.map((s) => slug(s.name)).sort(), trained('rank.skills.'));
   });
 
-  test(`${L}: its character section is what its steps chose, and every ref is its record's`, () => {
-    const { apps, picks } = replay(file);
-    const c = file.json.character;
+  test(`${L}: every ref is its record's, and every Strike's damage is in the document`, () => {
     for (const s of file.steps) {
       const r = s.kind === 'equip' ? s.params.item : s.params.pick;
       if (r.game_id) assert.deepEqual(r, recordFor(r).source);
     }
-    const top = (choice) => file.steps.find((s) => s.params.slot === `root/${choice}`)?.params.pick ?? null;
-    assert.deepEqual([c.ancestry, c.heritage, c.background, c.class], ['ancestry', 'heritage', 'background', 'class'].map(top));
-    const boosts = picks.filter((p) => (p.choice.effects ?? []).some((e) => e.target === 'attributes.{pick}'))
-      .map((p) => ({ level: p.level, slot: p.slot, attribute: p.value }));
-    assert.deepEqual(sorted(c.attribute_boosts), sorted(boosts));
-    assert.equal(c.key_attribute, picks.find((p) => p.choice.id === 'key-attribute')?.value ?? null);
-    const feats = [...apps].filter(([, a]) => a.record.type === 'feat').map(([path, a]) => {
-      const slot = file.steps.find((s) => s.id === path)?.params.slot ?? path;
-      return { level: a.level, kind: kindOf(slot), slot, feat: a.record.source };
-    });
-    assert.deepEqual(sorted(c.feats), sorted(feats));
-    const features = [...apps].filter(([, a]) => a.record.type === 'class_feature').map(([slot, a]) => ({ level: a.level, slot, name: a.record.name }));
-    assert.deepEqual(sorted(c.class_features), sorted(features));
-    const ac = file.json.stat_block.defense.ac;
-    const shield = file.steps.some((s) => s.kind === 'equip' && s.params.item.game_id === REFS.steel_shield.game_id);
-    assert.deepEqual(ac.modifiers?.map((m) => m.name), shield ? [`${ac.value + 2} with shield raised`] : undefined);
+    // A damage node has no pointer (doc 14 §1), so a Strike the writer misses would be silent: count them.
+    const { dag, doc } = replay(file);
+    const damage = new Set(dag.names().filter((n) => n.startsWith('strikes.')).map((n) => n.replace(/\.damage\..*$/, '')).filter((n) => !n.match(/\.(attack|map2|map3)$/)));
+    assert.equal(doc.stat_block.offense.offensive_actions.length, damage.size);
   });
 }
 
@@ -130,6 +96,104 @@ test('the schema takes a user-written class and feat, and a group on a step', ()
   file.steps[4].params.pick = { json: { name: 'Duelist' }, lab: mine.lab };
   file.steps[5].group = file.steps[6].group = '01JG4ZB0000000000000000001';
   assert.deepEqual(validate(SCHEMA, file), []);
+});
+
+// The writer's own rules (step 4 PR 4, 521-architect), on variations of the level 1 fighter.
+const write = (steps, swap = {}) => {
+  const load = (ref) => swap[ref.game_id ?? ref.lab?.id ?? ref.id] ?? recordFor(ref);
+  const result = build(ROOT, steps, load, { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual([result.status, result.marks], ['done', []]);
+  return characterDocument(result, { name: 'X' });
+};
+const F1 = EXAMPLES['fighter-1'];
+
+test("an uncommon ancestry: its rarity isn't a trait of the character, who stays Common", () => {
+  const human = byKey.get(REFS.human.game_id);
+  const rare = structuredClone(human);
+  rare.json.ancestry.traits = [{ name: 'Uncommon', type: 'trait' }, ...rare.json.ancestry.traits];
+  const ct = write(F1.steps, { [REFS.human.game_id]: rare }).stat_block.creature_type;
+  assert.deepEqual([ct.rarity, ct.traits.map((t) => t.name), ct.creature_types], ['Common', ['Human', 'Humanoid'], ['Human', 'Humanoid']]);
+});
+
+test("a user-written class is listed by its { name, lab } ref", () => {
+  const lab = { type: 'class', id: 'lab-1' };
+  const steps = structuredClone(F1.steps);
+  steps.find((s) => s.params.slot === 'root/class').params.pick = { json: { name: 'Duelist' }, lab };
+  const fighter = byKey.get(REFS.fighter.game_id);
+  const mine = { ...fighter, id: 'user:lab-1', name: 'Duelist', source: undefined, json: { name: 'Duelist' } };
+  assert.deepEqual(write(steps, { 'lab-1': mine }).character.class, { name: 'Duelist', lab });
+});
+
+test('two equipped longswords are two Strikes and two gear entries, in step order', () => {
+  const steps = structuredClone(F1.steps);
+  const sword = steps.find((s) => s.params.item?.game_id === REFS.longsword.game_id);
+  steps.push({ ...structuredClone(sword), id: '01JG4ZA0000000000000000099' });
+  const sb = write(steps).stat_block;
+  assert.deepEqual(sb.offense.offensive_actions.map((a) => [a.attack.weapon, a.attack.bonus.bonuses, a.attack.damage[0].formula]), [['longsword', [9, 4, -1], '1d8+4'], ['longsword', [9, 4, -1], '1d8+4']]);
+  assert.deepEqual(sb.gear.map((g) => g.name), ['scale mail', 'longsword', 'steel shield', 'longsword']);
+});
+
+// 521-architect's and the review's cases on #98.
+const SWORD = REFS.longsword.game_id;
+const equip = (id, ref) => ({ kind: 'equip', id, v: 1, params: { item: ref } });
+
+test("an appended damage component keeps its other fields, as applyTo keeps them", () => {
+  const sword = byKey.get(SWORD);
+  const step = F1.steps.find((s) => s.params.item?.game_id === SWORD).id;
+  const flaming = { ...sword, effects: [...sword.effects, { target: 'strikes.{app}.melee.damage', op: 'append', value: { count: 1, die: 6, flat: 0, type: 'fire', persistent: true, notes: 'x' } }] };
+  const damage = write(F1.steps, { [SWORD]: flaming }).stat_block.offense.offensive_actions[0].attack.damage;
+  assert.equal(damage.length, 2, step);
+  assert.deepEqual(damage[1], { persistent: true, notes: 'x', formula: '1d6', damage_type: 'fire', subtype: 'attack_damage', type: 'stat_block_section' });
+});
+
+test('plain gear is listed: everything equipped that has a published record', () => {
+  const backpack = { id: 'pf2e:equipment:backpack', name: 'Backpack', type: 'equipment', json: { name: 'Backpack', aonid: 2, 'game-obj': 'Equipment', stat_block: {} } };
+  const sb = write([...F1.steps, equip('01JG4ZA0000000000000000098', { id: backpack.id })], { [backpack.id]: backpack }).stat_block;
+  assert.deepEqual(sb.gear.map((g) => g.name), ['scale mail', 'longsword', 'steel shield', 'backpack']);
+});
+
+test("a Strike whose weapon mode the published weapon lacks is the overlay's mistake: it throws", () => {
+  const ranged = { ...byKey.get(SWORD), strikes: { melee: { mode: 'ranged' } } };
+  assert.throws(() => write(F1.steps, { [SWORD]: ranged }), /pf2e:weapon:longsword: Strike melee uses weapon mode "ranged", which Longsword lacks/);
+});
+
+test('a granted weapon is a Strike too, and not gear; a rank node outside the schema stays out', () => {
+  const sword = byKey.get(SWORD);
+  const fighter = byKey.get(REFS.fighter.game_id);
+  const clawed = { ...fighter, grants: [...fighter.grants, { id: 'claws', level: 1, ref: { id: 'pf2e:test:claws' } }],
+    nodes: { ...fighter.nodes, 'rank.foo': { base: 1, data: { fold: 'rank' } }, 'rank.weapons.sword': { base: 1, data: { fold: 'rank' } } } };
+  const claws = { ...sword, id: 'pf2e:test:claws', name: 'Claws', json: { ...sword.json, name: 'Claws' } };
+  const doc = write(F1.steps, { [REFS.fighter.game_id]: clawed, 'pf2e:test:claws': claws });
+  assert.deepEqual(doc.stat_block.offense.offensive_actions.map((a) => a.attack.weapon), ['claws', 'longsword'], "by path: the class's grant (step 5) before the longsword (step 25)");
+  assert.deepEqual(doc.stat_block.gear.map((g) => g.name), ['scale mail', 'longsword', 'steel shield']);
+  assert.deepEqual([doc.character.proficiencies.foo, Object.keys(doc.character.proficiencies.weapons)], [undefined, ['unarmed', 'simple', 'martial', 'advanced']]);
+});
+
+// Size (Devon, #98): an ancestry that prints several sizes offers them as a choice, with no default (none is printed).
+test('a size the ancestry prints several of is a choice: open and shown as printed until answered', () => {
+  const human = byKey.get(REFS.human.game_id);
+  const sized = (sizes, choices = [{ id: 'size', level: 1, at: SIZE_AT, options: sizes.map((s) => s.toLowerCase()) }]) => {
+    const r = structuredClone(human);
+    r.json.ancestry.sizes = sizes;
+    r.choices = [...human.choices, ...choices];
+    return { [REFS.human.game_id]: r };
+  };
+  const ancestry = F1.steps.find((s) => s.params.slot === 'root/ancestry').id;
+  const pick = (value) => ({ kind: 'choice', id: '01JG4ZA0000000000000000097', v: 1, params: { slot: `${ancestry}/size`, pick: { value } } });
+  const run = (steps, swap) => {
+    const result = build(ROOT, steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+    return { result, size: characterDocument(result, { name: 'X' }).stat_block.creature_type.size };
+  };
+  const open = run(F1.steps, sized(['Medium', 'Small']));
+  assert.deepEqual([open.size, open.result.open], ['Medium or Small', [`${ancestry}/size`]], 'Automaton, Fleshwarp');
+  assert.equal(run(F1.steps, sized(['Tiny', 'Small', 'Medium', 'Large'])).size, 'Tiny, Small, Medium, or Large', 'Awakened Animal');
+  const small = run([...F1.steps, pick('small')], sized(['Medium', 'Small']));
+  assert.deepEqual([small.size, small.result.open, small.result.marks], ['Small', [], []]);
+  const huge = run([...F1.steps, pick('huge')], sized(['Medium', 'Small']));
+  assert.deepEqual([huge.size, huge.result.marks.map((m) => m.code)], ['Huge', ['off_list']], 'a size not printed stays applied, and marked');
+  const odd = run([...F1.steps, pick('enormous')], sized(['Medium', 'Small']));
+  assert.deepEqual([odd.size, odd.result.marks.map((m) => m.code)], ['Medium or Small', ['off_list']], 'not a size at all: the printed alternatives');
+  assert.throws(() => run(F1.steps, sized(['Medium', 'Small'], [])), /pf2e:ancestry:human: Human prints 2 sizes, so its overlay needs a choice at \/stat_block\/creature_type\/size/);
 });
 
 test('a waiting answer: a level 5 choice in a level 1 build does not apply', () => {

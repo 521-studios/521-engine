@@ -522,6 +522,28 @@
           "value": "society"
         }
       }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000041",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000002/languages",
+        "pick": {
+          "value": "dwarven"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000042",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000002/languages",
+        "pick": {
+          "value": "elven"
+        }
+      }
     }
   ],
   "json": {
@@ -638,6 +660,7 @@
         "size": "Medium",
         "rarity": "Common",
         "creature_types": [
+          "Human",
           "Humanoid"
         ],
         "traits": [
@@ -829,8 +852,9 @@
               ],
               "traits": [
                 {
-                  "name": "Versatile P",
-                  "type": "trait"
+                  "name": "Versatile",
+                  "type": "trait",
+                  "value": "P"
                 }
               ],
               "subtype": "attack",
@@ -847,17 +871,61 @@
         {
           "name": "scale mail",
           "subtype": "item",
-          "type": "stat_block_section"
+          "type": "stat_block_section",
+          "links": [
+            {
+              "alt": "scale mail",
+              "aonid": 45,
+              "game-obj": "Armor",
+              "name": "scale mail",
+              "type": "link"
+            }
+          ]
         },
         {
           "name": "longsword",
           "subtype": "item",
-          "type": "stat_block_section"
+          "type": "stat_block_section",
+          "links": [
+            {
+              "alt": "longsword",
+              "aonid": 386,
+              "game-obj": "Weapons",
+              "name": "longsword",
+              "type": "link"
+            }
+          ]
         },
         {
           "name": "steel shield",
           "subtype": "item",
-          "type": "stat_block_section"
+          "type": "stat_block_section",
+          "links": [
+            {
+              "alt": "steel shield",
+              "aonid": 19,
+              "game-obj": "Shields",
+              "name": "steel shield",
+              "type": "link"
+            }
+          ],
+          "modifiers": [
+            {
+              "name": "Hardness 5",
+              "subtype": "modifier",
+              "type": "stat_block_section"
+            },
+            {
+              "name": "HP 20",
+              "subtype": "modifier",
+              "type": "stat_block_section"
+            },
+            {
+              "name": "BT 10",
+              "subtype": "modifier",
+              "type": "stat_block_section"
+            }
+          ]
         }
       ]
     },
@@ -933,6 +1001,31 @@
       "attribute_boosts": [
         {
           "level": 1,
+          "slot": "01JG4ZA0000000000000000002/boosts",
+          "attribute": "str"
+        },
+        {
+          "level": 1,
+          "slot": "01JG4ZA0000000000000000002/boosts",
+          "attribute": "con"
+        },
+        {
+          "level": 1,
+          "slot": "01JG4ZA0000000000000000004/boost-free",
+          "attribute": "wis"
+        },
+        {
+          "level": 1,
+          "slot": "01JG4ZA0000000000000000004/boost-str-cha",
+          "attribute": "str"
+        },
+        {
+          "level": 1,
+          "slot": "01JG4ZA0000000000000000005/key-attribute",
+          "attribute": "str"
+        },
+        {
+          "level": 1,
           "slot": "root/boosts-1",
           "attribute": "str"
         },
@@ -950,31 +1043,6 @@
           "level": 1,
           "slot": "root/boosts-1",
           "attribute": "wis"
-        },
-        {
-          "level": 1,
-          "slot": "01JG4ZA0000000000000000002/boosts",
-          "attribute": "str"
-        },
-        {
-          "level": 1,
-          "slot": "01JG4ZA0000000000000000002/boosts",
-          "attribute": "con"
-        },
-        {
-          "level": 1,
-          "slot": "01JG4ZA0000000000000000004/boost-str-cha",
-          "attribute": "str"
-        },
-        {
-          "level": 1,
-          "slot": "01JG4ZA0000000000000000004/boost-free",
-          "attribute": "wis"
-        },
-        {
-          "level": 1,
-          "slot": "01JG4ZA0000000000000000005/key-attribute",
-          "attribute": "str"
         },
         {
           "level": 5,
@@ -1014,19 +1082,6 @@
         {
           "level": 1,
           "kind": "class",
-          "slot": "01JG4ZA0000000000000000021/class-feat",
-          "feat": {
-            "name": "Reactive Shield",
-            "entry_id": "720d754f-a20d-4e9b-9503-00bf372e6c6a",
-            "game_id": "e0d1b1a5f71fb9d3ac9ebd26d43673f7",
-            "version": "1.0",
-            "book": "Player Core",
-            "page": 140
-          }
-        },
-        {
-          "level": 1,
-          "kind": "class",
           "slot": "01JG4ZA0000000000000000005/fighter-feat-1",
           "feat": {
             "name": "Sudden Charge",
@@ -1035,6 +1090,19 @@
             "version": "1.0",
             "book": "Player Core",
             "page": 141
+          }
+        },
+        {
+          "level": 1,
+          "kind": "class",
+          "slot": "01JG4ZA0000000000000000021/class-feat",
+          "feat": {
+            "name": "Reactive Shield",
+            "entry_id": "720d754f-a20d-4e9b-9503-00bf372e6c6a",
+            "game_id": "e0d1b1a5f71fb9d3ac9ebd26d43673f7",
+            "version": "1.0",
+            "book": "Player Core",
+            "page": 140
           }
         },
         {
