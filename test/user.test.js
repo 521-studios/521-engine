@@ -89,6 +89,10 @@ test('review of #128: a granted user record is checked; a user node never takes 
     () => ({ id: 'user:z', type: 'feat', nodes: { a: { base: 999 } } }));
   assert.deepEqual([early.graph.resolve('a'), early.marks.map((m) => [m.code, m.app])], [0, [['node_conflict', 'A1']]]);
   assert.deepEqual(errs({ json: { sources: [null] } }), ['json/sources must be a list of { name, page }']);
+  assert.deepEqual([ok({ json: { ancestry: { sizes: ['Medium', 'Small'] } } }).ok, errs({ json: { ancestry: { sizes: [3] } } }).length], [true, 1]);
+  let reads = 0;
+  const shifty = { get effects() { reads += 1; return reads > 1 ? [{ target: 'a', compute: 'cmp:1' }] : []; } };
+  assert.deepEqual(errs(shifty), ['/effects: a getter, not plain data']);
   assert.deepEqual(errs({ effects: [{ target: 'd', op: 'append', value: { count: 1, die: 6, type: 'fire', persistent: true, formula: 'x', anything: 1 } }] }),
     ["effects/0: formula isn't allowed in an appended component", "effects/0: anything isn't allowed in an appended component"]);
   // A target that names nothing is marked (damage names and lists count as names; a prefix of one doesn't).

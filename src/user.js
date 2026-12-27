@@ -13,6 +13,7 @@ const NODE = ['base', 'data', 'list'];
 // An appended damage component: its dice and type, and what a printed component may carry (pfsrd2 attack_damage).
 const APPEND = ['count', 'die', 'flat', 'type', 'persistent', 'splash', 'notes'];
 
+const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // options.typed: target prefixes where an effect without a bonus_type gets a hint, not a refusal (pf2e: a Speed or a
@@ -40,6 +41,8 @@ export function checkUserRecord(given, { typed = [] } = {}) {
     if (typeof v === 'string' && v.length > USER_CAPS.string) bad(`${at}: a string over ${USER_CAPS.string} characters`);
     else if (typeof v === 'number' && !Number.isFinite(v)) bad(`${at}: not a finite number`);
     else if (v !== null && typeof v === 'object') {
+      // A getter could answer this check one way and build() another: only plain values (a record from JSON has none).
+      for (const k of Object.keys(v)) if (Object.getOwnPropertyDescriptor(v, k).get) return bad(`${at}/${k}: a getter, not plain data`), false;
       for (const [k, x] of Object.entries(v)) if (!walk(x, `${at}/${k}`, depth + 1)) return false;
     } else if (!['string', 'number', 'boolean'].includes(typeof v) && v !== null) bad(`${at}: not plain data`);
     return true;
@@ -89,5 +92,8 @@ export function checkUserRecord(given, { typed = [] } = {}) {
   // json is plain data the character document reads: its sources must be { name, page? } entries.
   const sources = record.json?.sources;
   if (sources !== undefined && !(Array.isArray(sources) && sources.every((x) => isObject(x) && typeof x.name === 'string'))) bad('json/sources must be a list of { name, page }');
+  // An ancestry's sizes, which the document's size choice reads: printed size names.
+  const sizes = record.json?.ancestry?.sizes;
+  if (sizes !== undefined && !(Array.isArray(sizes) && sizes.every((x) => typeof x === 'string' && SIZES.includes(x.toLowerCase())))) bad(`json/ancestry/sizes must be a list of ${SIZES.join(', ')}`);
   return { ok: errors.length === 0, errors, hints };
 }
