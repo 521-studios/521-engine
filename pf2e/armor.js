@@ -1,13 +1,12 @@
-// Armor from print (fc82.15): a published armor's rules, as pf2e/strikes.js gives a weapon's Strikes. Its check penalty is
-// text for now (fc82.16). Uses modules.js's exports only inside the function: goja bundles pf2e/*.js in name order.
-import { ARMOR_SPEED, DEX_CAP, PROFICIENCY, WHEN_NODE } from './modules.js';
-import { SPEEDS } from './rules.js';
+// Armor from print (fc82.15): a published armor's rules, as pf2e/strikes.js gives a weapon's Strikes. Uses modules.js's exports only inside the function: goja bundles pf2e/*.js in name order.
+import { ARMOR_CHECK, ARMOR_SPEED, DEX_CAP, PROFICIENCY, WHEN_NODE } from './modules.js';
+import { SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
 
 const CATEGORIES = ['unarmored', 'light', 'medium', 'heavy'];
 const SPEED_NODES = () => ['speed', ...SPEEDS.map((t) => `speed.${t}`)];
 const RARITIES = ['common', 'uncommon', 'rare', 'unique'];
-// Armor traits whose rules aren't built yet (Player Core and Treasure Vault), in a line each. Flexible, noisy and
-// aquadynamic change the check penalty, so they go in its line instead (fc82.16).
+// Armor traits whose rules aren't built yet (Player Core and Treasure Vault), in a line each. Flexible and noisy are
+// numbers on the check penalty (fc82.16).
 const TRAIT_TEXT = {
   bulwark: 'Bulwark: +3 in place of your Dex modifier on Reflex saves against damaging effects',
   ponderous: 'Ponderous: -1 to initiative, worse if you lack its Strength value',
@@ -16,8 +15,11 @@ const TRAIT_TEXT = {
   comfort: 'Comfort: you can rest normally while wearing it',
   inscribed: 'Inscribed: it can hold one scroll, activated with a free hand',
   adjusted: 'Adjusted: its adjustment is built in, as its entry describes',
+  aquadynamic: 'Aquadynamic: its check penalty doesn\'t apply to Acrobatics or Athletics checks in water or similar liquids; those numbers include it',
 };
-const CHECK_TRAITS = ['flexible', 'noisy', 'aquadynamic'];
+const CHECK_TRAITS = ['flexible', 'noisy'];
+// The Strength- and Dexterity-based skills, which take the check penalty.
+const CHECK_SKILLS = () => Object.keys(SKILL_ATTRIBUTES).filter((s) => ['str', 'dex'].includes(SKILL_ATTRIBUTES[s]));
 // Armor specialization (Player Core p. 272; wood, Treasure Vault p. 9): a flat resistance for medium and heavy armor, plus the
 // armor's potency rune, which isn't modelled yet. Chain and wood are text (fc82.11, fc82.13); light armor has none.
 const SPECIALIZATION = {
@@ -67,11 +69,20 @@ export function armorRules(published) {
       specText = `Armor specialization (${group}), if you have it: its resistance would also add the armor's potency rune (runes aren't modelled yet)`;
     } else if (group) specText = SPECIALIZATION_TEXT[group] ?? `Armor specialization (${group}), if you have it: its effect`;
   }
+  // Check penalty (Player Core p. 274), untyped, on each Strength- and Dexterity-based skill unless you meet its Strength
+  // value. Flexible: "You don't apply its check penalty to Acrobatics or Athletics checks." Noisy: it "applies to Stealth
+  // checks even if you have the required Strength modifier."
   const check = d.check_penalty?.bonus_value;
-  const changers = traits.filter((t) => CHECK_TRAITS.includes(t));
   if (Number.isFinite(check) && check < 0) {
-    out.not_encoded.push(`Check penalty ${check} to Strength- and Dexterity-based skill checks, unless you meet its Strength value${changers.length ? `; changed by its ${changers.join(' and ')} trait${changers.length > 1 ? 's' : ''}` : ''}`);
-  } else if (changers.length) out.not_encoded.push(`Its ${changers.join(' and ')} trait${changers.length > 1 ? 's' : ''}`);
+    const strength = sb.statistics?.strength_requirement?.remastered_value;
+    const skills = CHECK_SKILLS().filter((s) => !(traits.includes('flexible') && ['acrobatics', 'athletics'].includes(s)));
+    for (const s of skills) {
+      const args = Number.isFinite(strength) ? { penalty: check, strength } : { penalty: check };
+      if (s === 'stealth' && traits.includes('noisy')) args.always = true;
+      out.effects.push({ target: `skills.${s}`, compute: ARMOR_CHECK, args });
+    }
+    if (skills.includes('athletics')) out.not_encoded.push('The check penalty doesn\'t apply to Athletics checks with the attack trait, such as Grapple or Trip; the Athletics number includes it');
+  }
   // Every other trait with a rule is listed, a trait this file doesn't know by name, so a new one can't go missing.
   for (const t of traits) if (t !== 'hindering' && !CHECK_TRAITS.includes(t)) out.not_encoded.push(TRAIT_TEXT[t] ?? `The ${t} trait`);
   if (specText) out.not_encoded.push(specText);
