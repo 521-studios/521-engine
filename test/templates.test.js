@@ -878,3 +878,93 @@ test('761r: add_item on a filter target adds to every matching block, making a m
   const last = { stat_block: { list: ['a', 'b'] } };
   assert.deepEqual(run(last, { operation: 'add_item', target: "$.list[?(@ == 'a')]", item: 'N' }).list, [['N'], 'b'], 'a filter as the last segment resolves as before');
 });
+
+// mot5: printed DC rules ("the moderate DC for a creature of its level"), as pfsrd2-data-api's Go (api/fill-dc-mot5).
+test('value_from: moderate_spell_dc_for_level, dc_for_level (0..25) and "+ N" / "- N" after any piped operator (mot5)', () => {
+  const doc = (level) => ({ stat_block: { creature_type: { level }, statistics: { skills: [{ value: 9 }, { value: 14 }] }, defense: { ac: { value: 20 } } } });
+  const set = (value_from, level = 5, extra = {}) => run(doc(level), { operation: 'replace', target: '$.defense.ac.value', value_from, ...extra }).defense.ac.value;
+  assert.equal(set('$.creature_type.level | moderate_spell_dc_for_level'), 19);
+  assert.equal(set('$.creature_type.level | dc_for_level'), 20);
+  assert.equal(set('$.creature_type.level | dc_for_level', -1), 14, 'level -1 takes level 0: the book\'s table starts at 0');
+  assert.equal(set('$.creature_type.level | dc_for_level', 30), 50, 'past 25: the level 25 row');
+  assert.equal(set('$.creature_type.level | moderate_spell_dc_for_level', 30), 45, 'the other tables stop at 24');
+  assert.equal(set('$.creature_type.level | dc_for_level - 1'), 19, 'legacy Werecreature: the DC minus 1');
+  assert.equal(set('$.creature_type.level | dc_for_level + 2'), 22);
+  assert.equal(set('$.statistics.skills[*].value | max + 10'), 24, 'after max');
+  assert.equal(set('$.statistics.skills[*].value | min - 4'), 5, 'after min');
+  assert.equal(set('$.creature_type.level | dc_for_level - 1', 5, { minimum: 25 }), 25, 'then the minimum, last');
+  assert.equal(set('$.statistics.skills[*].value | max / 2'), 5, 'a divide is unchanged');
+  for (const bad of ['| max + x', '| max - -1', '| max + 2 / 3', '| max * 2']) {
+    assert.throws(() => set(`$.statistics.skills[*].value ${bad}`), /invalid offset|unknown value_from operator/, bad);
+  }
+  assert.equal(set('$.missing | max + 2'), 20, 'a source that matches nothing: skipped, no error');
+  const up = run(doc(5), { operation: 'adjustment', target: '$.creature_type.level', value: 1 }, { operation: 'replace', target: '$.defense.ac.value', value_from: '$.creature_type.level | dc_for_level' });
+  assert.equal(up.defense.ac.value, 22, 'the level is read when the effect runs: the level change first');
+});
+
+const save = (dc, type = 'Will') => ({ save_type: type, ...(dc === undefined ? {} : { dc }) });
+const ab = (name, ...saves) => ({ name, ability: { name, saving_throw: saves } });
+const dcs = (out) => out.offense.offensive_actions.map((a) => a.ability.saving_throw.map((s) => s.dc));
+const fillByName = (name, value_from = '$.creature_type.level | moderate_spell_dc_for_level', extra = {}) => ({
+  operation: 'fill', target: `$.offense.offensive_actions[?(@.name=='${name}')].ability.saving_throw[*].dc`, value_from, ...extra });
+
+test('fill: a key with no value (absent or null) gets one; a value, even 0, stays; nothing is made on the way (mot5)', () => {
+  const doc = () => ({ stat_block: { creature_type: { level: 5 }, defense: { ac: {}, hp: { value: null }, zero: { value: 0 }, n: 3 } } });
+  const fill = (target, value = 7) => run(doc(), { operation: 'fill', target, value }).defense;
+  assert.equal(fill('$.defense.ac.value').ac.value, 7, 'absent');
+  assert.equal(fill('$.defense.hp.value').hp.value, 7, 'null');
+  assert.equal(fill('$.defense.zero.value').zero.value, 0, 'an existing 0');
+  assert.deepEqual(fill('$.defense.missing.value').missing, undefined, 'a missing parent: skipped');
+  assert.equal(fill('$.defense.n.value').n, 3, 'a parent that is not an object: skipped');
+  assert.deepEqual(run(doc(), { operation: 'fill', target: '$.top', value: { a: 1 } }).top, { a: 1 }, 'a top-level key');
+  assert.throws(() => run(doc(), { operation: 'fill', target: '$.defense.list[*]', value: 1 }), /ends in a key/);
+  assert.throws(() => run(doc(), { operation: 'fill', target: '$.defense.ac.value' }), /needs a value or value_from/);
+});
+
+test('fill: every match a target reaches, Flat Checks left alone; the first effect with a value wins (mot5)', () => {
+  const doc = (...abilities) => ({ stat_block: { creature_type: { level: 5 }, offense: { offensive_actions: abilities } } });
+  assert.deepEqual(dcs(run(doc(ab('Breath', save(), save(undefined, 'Flat Check'), save(25))), fillByName('Breath'))), [[19, undefined, 25]]);
+  assert.deepEqual(dcs(run(doc(ab('Breath', save()), ab('Breath', save()), ab('Bite', save())), fillByName('Breath'))), [[19], [19], [undefined]],
+    'two same-named abilities, both empty: both filled');
+  assert.deepEqual(dcs(run(doc(ab('Breath', save(30)), ab('Breath', save())), fillByName('Breath'))), [[30], [19]], 'one with a DC, one without: only the empty one');
+  const wild = run(doc(ab('A', save()), ab('B', save(12))), { operation: 'fill', target: '$.offense.offensive_actions[*].ability.saving_throw[*].dc', value: 9 });
+  assert.deepEqual(dcs(wild), [[9], [12]], 'a [*] target');
+  const shared = run(doc(ab('Breath', save())), fillByName('Breath', '$.missing'), fillByName('Breath', '$.creature_type.level | dc_for_level'), fillByName('Breath', undefined, { value: 1 }));
+  assert.deepEqual(dcs(shared), [[20]], 'a source that finds nothing leaves the key to the next; the next with a value wins');
+});
+
+test('base_has_no_dc: the creature as the template received it has no save DC (mot5, Divine Warden)', () => {
+  const doc = (sb) => ({ stat_block: { creature_type: { level: 5 }, offense: { offensive_actions: [] }, ...sb } });
+  const grant = { operation: 'add_item', target: '$.offense.offensive_actions', item: ab('Divine Destruction', save()) };
+  const grant2 = { operation: 'add_item', target: '$.offense.offensive_actions', item: ab('Divine Smite', save()) };
+  const fill = { ...fillByName('Divine Destruction'), conditional: 'base_has_no_dc' };
+  const fill2 = { ...fillByName('Divine Smite'), conditional: 'base_has_no_dc' };
+  const filled = (sb, ...extra) => {
+    const out = run(doc(sb), grant, grant2, fill, fill2, ...extra);
+    return out.offense.offensive_actions.filter((a) => a.name.startsWith('Divine')).map((a) => a.ability.saving_throw[0].dc);
+  };
+  assert.deepEqual(filled({}), [19, 19], 'no DCs, two new DC abilities: both filled (the first fill does not stop the second)');
+  assert.deepEqual(filled({ defense: { automatic_abilities: [{ name: 'Aura', saving_throw: [save(10, 'Flat Check')] }] } }), [19, 19], 'only a Flat Check: filled');
+  assert.deepEqual(filled({ offense: { offensive_actions: [{ name: 'Spells', spells: { saving_throw: { dc: 20 } } }] } }), [undefined, undefined], 'only a spell DC: not filled');
+  assert.deepEqual(filled({ creature_type: { level: 5, knowledge: [{ dc: 20 }], family: { dc: 18 } } }), [19, 19], 'only knowledge DCs and a family\'s: filled');
+  for (const where of [{ defense: { automatic_abilities: [{ name: 'X', saving_throw: [save(20)] }] } }, { defense: { reactive_abilities: [{ name: 'X', saving_throw: [save(20)] }] } },
+    { interaction_abilities: [{ name: 'X', saving_throw: [save(20)] }] }, { offense: { offensive_actions: [ab('Bite', save(20))] } }]) {
+    assert.deepEqual(filled(where), [undefined, undefined], JSON.stringify(where));
+  }
+  const and = (cond) => run(doc({}), grant, { ...fillByName('Divine Destruction'), conditional: cond }).offense.offensive_actions[0].ability.saving_throw[0].dc;
+  assert.equal(and('base_has_no_dc && $.creature_type.level == 5'), 19, 'joined with a true term');
+  assert.equal(and('$.creature_type.level == 4 && base_has_no_dc'), undefined, 'joined with a false term');
+  assert.equal(and('base_has_no_dc==1'), undefined, 'only as a whole term');
+});
+
+test('base_has_no_dc in a select: offered by the base creature\'s answer, listed as written (mot5)', () => {
+  const doc = (dc) => ({ stat_block: { creature_type: { level: 5 }, offense: { offensive_actions: dc === undefined ? [] : [ab('Bite', save(dc))] } } });
+  const tpl = { name: 'S', monster_template: { changes: [
+    { change_category: 'grant', effects: [{ operation: 'add_item', target: '$.offense.offensive_actions', item: ab('Gaze', save(22)) }] },
+    { change_category: 'pick', effects: [{ operation: 'select', target: '$.offense.offensive_actions', conditional: 'base_has_no_dc',
+      selection: { options: [{ name: 'Glare', effects: [{ operation: 'adjustment', target: '$.creature_type.level', value: 1, conditional: 'base_has_no_dc' }] }] } }] },
+  ] } };
+  const none = applyTemplateResult(doc(), tpl);
+  assert.deepEqual(none.patch_doc.selections.map((s) => [s.id, s.conditional]), [['c1/e0', 'base_has_no_dc']], 'the base had no DC, though the grant added one');
+  assert.deepEqual(applyTemplateResult(doc(18), tpl).patch_doc.selections, [], 'the base had one: not offered');
+});

@@ -7,7 +7,8 @@
 // replace_highest_with, replace_one_die, set_reach, value_from and no_op (hgv6.3); set_moral_axis (3shq); add_item in full, add_modifier,
 // remove_item, remove_all_except, add_strike, value_from into an item, the undead strip, and add_items from the
 // template's ability pool or sections, set_tradition_skill, and selections with spell swaps and choose_skill
-// (hgv6.4).
+// (hgv6.4); fill, the dc_for_level and moderate_spell_dc_for_level tables, "| op ± N", and the base_has_no_dc
+// condition term (mot5).
 // templateObject() gives the same numeric changes as a game object, so explain() names the template on each.
 // Effects are data only: targets are JSONPath-like strings, conditionals a small comparison language, and
 // nothing in a template is evaluated as code.
@@ -16,7 +17,7 @@ import { DAG, Registry, diff } from '../src/index.js';
 import { convertCreature } from './convert.js';
 import { moveKnowledgeDcs } from './level.js';
 import { MODULES } from './modules.js';
-import { PF2E_STACKING } from './rules.js';
+import { LEVEL_DCS, PF2E_STACKING } from './rules.js';
 import { TABLES } from './tables.js';
 
 const REGISTRY = new Registry();
@@ -169,7 +170,23 @@ function filterCompare(actual, expected) {
   return actual < b ? -1 : actual > b ? 1 : 0;
 }
 
-// ---- conditionals: "default", "$.a.b <= 1", "x != null && y == null" ----
+// ---- conditionals: "default", "$.a.b <= 1", "x != null && y == null", "base_has_no_dc && ..." ----
+
+// base_has_no_dc is a whole condition term: the creature, as the template received it, has no DC in any save of its
+// abilities or spells (mot5; Divine Warden). Every other term reads the stat block as the changes so far left it.
+// Its answer is set for the length of one applyTemplate call, worked out before the first change and only when
+// some conditional uses it; outside a call it is false (Go settles it the same way, settleBaseTerms).
+const BASE_HAS_NO_DC = 'base_has_no_dc';
+let baseHasNoDc;
+const SAVE_PATHS = ['$.offense.offensive_actions[*].ability.saving_throw', '$.offense.offensive_actions[*].spells.saving_throw',
+  '$.defense.automatic_abilities[*].saving_throw', '$.defense.reactive_abilities[*].saving_throw', '$.interaction_abilities[*].saving_throw'];
+// A save list or one save (a spell list has one); a Flat Check's DC is fixed, not the creature's. Knowledge DCs and the
+// family's own text are not saves, so they never count.
+const anySaveDc = (saves) => (Array.isArray(saves) ? saves.some(anySaveDc) : isObject(saves) && isNumber(saves.dc) && saves.save_type !== 'Flat Check');
+const hasSaveDc = (statBlock) => SAVE_PATHS.some((path) => resolvePath(statBlock, path).some((rv) => anySaveDc(get(rv))));
+// Whether any conditional in v, a select's options included, has the term.
+const usesBase = (v) => (Array.isArray(v) ? v.some(usesBase) : isObject(v) && Object.entries(v).some(([k, x]) => (k === 'conditional' && typeof x === 'string'
+  ? x.split('&&').some((t) => t.trim() === BASE_HAS_NO_DC) : usesBase(x))));
 
 function evaluateConditional(statBlock, cond, index = -1) {
   cond = (cond ?? '').trim();
@@ -177,6 +194,7 @@ function evaluateConditional(statBlock, cond, index = -1) {
   return cond.split('&&').every((part) => evaluateSingle(statBlock, part.trim(), index));
 }
 function evaluateSingle(statBlock, cond, index) {
+  if (cond === BASE_HAS_NO_DC) return baseHasNoDc === true;
   for (const op of ['!=', '>=', '<=', '==', '>', '<']) {
     const at = cond.indexOf(` ${op} `);
     if (at < 0) continue;
@@ -689,28 +707,46 @@ const OPERATIONS = {
   replace_one_die: (statBlock, rv, eff) => applyReplaceOneDie(rv, eff),
   set_reach: (statBlock, rv, eff) => applySetReach(rv, eff),
   no_op: () => {},
+  // A key with no value (absent or null) gets one; one that has a value keeps it (mot5).
+  fill: (statBlock, rv, eff) => {
+    if (eff.value === undefined || eff.value === null) throw new Error('fill needs a value or value_from');
+    if (get(rv) === undefined || get(rv) === null) set(rv, clone(eff.value));
+  },
 };
 
-// ---- value_from: "<path>", "<path> / N", "<path> | max|min|<table>_for_level", "<path> | op / N" ----
+// ---- value_from: "<path>", "<path> / N", "<path> | max|min|<table>_for_level", "<path> | op / N", "<path> | op ± N" ----
 
 class ValueFromMissing extends Error {}
 class ValueFromShape extends Error {}
 // Go's tables for the *_for_level operators are pf2e/tables.js's (level -1 to 24); a spell attack is the DC - 8.
-const forLevel = (table, column, offset = 0) => (statBlock) => {
+// dc_for_level is the DCs by Level (rules.js), clamped to 0..25 as Go: the book's table starts at 0 (mot5).
+// The level is read when the effect runs, so a template's level change comes first.
+const byLevel = (row, low = -1, high = 24) => (statBlock) => {
   const level = resolveScalar(statBlock, '$.creature_type.level');
   if (level === undefined) throw new ValueFromMissing('no creature level');
   if (!isNumber(level)) throw new ValueFromShape('creature level is not numeric');
-  const t = TABLES[table];
-  return t.rows[Math.max(-1, Math.min(24, Math.trunc(level))) + 1][t.columns.indexOf(column)] + offset;
+  return row(Math.max(low, Math.min(high, Math.trunc(level))));
 };
+const forLevel = (table, column, offset = 0) => byLevel((l) => TABLES[table].rows[l + 1][TABLES[table].columns.indexOf(column)] + offset);
 const LEVEL_OPS = {
   high_for_level: forLevel('skill', 'high'),
   extreme_for_level: forLevel('skill', 'extreme'),
   high_spell_dc_for_level: forLevel('spell_dc', 'high'),
   extreme_spell_dc_for_level: forLevel('spell_dc', 'extreme'),
+  moderate_spell_dc_for_level: forLevel('spell_dc', 'moderate'),
   high_spell_attack_for_level: forLevel('spell_dc', 'high', -8),
   extreme_spell_attack_for_level: forLevel('spell_dc', 'extreme', -8),
+  dc_for_level: byLevel((l) => LEVEL_DCS[l + 1], 0, 25),
 };
+// "op + N" / "op - N" -> [op, ±N]; anything else -> [op, 0]. N is a non-negative number, and not with "/ N" (Go's splitPlus).
+function splitPlus(op) {
+  const space = op.indexOf(' ');
+  const rest = space < 0 ? '' : op.slice(space + 1).trim();
+  if (space < 0 || !/[+-]/.test(rest)) return [op, 0];
+  const n = parseRHS(rest.slice(1).trim());
+  if (!isNumber(n) || n < 0 || rest.includes('/') || (rest[0] !== '+' && rest[0] !== '-')) throw new Error(`invalid offset in value_from: ${op}`);
+  return [op.slice(0, space), rest[0] === '-' ? -n : n];
+}
 function aggregate(statBlock, path, op) {
   if (LEVEL_OPS[op]) return LEVEL_OPS[op](statBlock);
   if (op !== 'max' && op !== 'min') throw new Error(`unknown value_from operator: ${op}`);
@@ -732,13 +768,13 @@ function evaluateValueFrom(statBlock, expr, minimum) {
   const pipe = expr.lastIndexOf(' | ');
   if (pipe >= 0) {
     const path = expr.slice(0, pipe).trim();
-    const op = expr.slice(pipe + 3).trim();
+    const [op, plus] = splitPlus(expr.slice(pipe + 3).trim());
     const slash = op.indexOf(' / ');
     if (slash >= 0) {
       const divisor = divisorOf(op.slice(slash + 3)); // as Go: a bad divisor fails before the path is looked at
       return floor(toFive(aggregate(statBlock, path, op.slice(0, slash).trim()), divisor));
     }
-    return floor(aggregate(statBlock, path, op));
+    return floor(aggregate(statBlock, path, op) + plus);
   }
   const slash = expr.lastIndexOf(' / ');
   if (slash >= 0) {
@@ -777,7 +813,18 @@ function applyOperation(statBlock, rv, eff) {
   if (rv.key === 'dc' && rv.parent?.save_type === 'Flat Check') return;
   op(statBlock, rv, eff);
 }
-const ACCUMULATING = new Set(['add_item', 'remove_item', 'add_modifier']);
+const ACCUMULATING = new Set(['add_item', 'remove_item', 'add_modifier', 'fill']);
+
+// Where fill may write: the target's last key, there or not, on every object its parent path matches. Nothing on the
+// way is made (Go's resolveFill).
+function resolveFill(statBlock, target) {
+  const segments = segmentsOf(target);
+  const last = segments.at(-1);
+  if (last === undefined || last === '$' || last.startsWith('[')) throw new Error(`fill needs a target that ends in a key, got "${target}"`);
+  if (segments.length === 1) return [{ parent: statBlock, key: last, index: -1 }];
+  return resolveSegments(statBlock, segments.slice(0, -1), -1).filter((p) => isObject(get(p))).map((p) => ({ parent: get(p), key: last, index: p.index }));
+}
+const resolveFor = (operation) => (operation === 'fill' ? resolveFill : resolvePath);
 
 // ---- changes ----
 
@@ -800,7 +847,7 @@ function applySingleEffect(statBlock, effect) {
   // A filter as the last segment names elements, not a list to make, so it resolves as before.
   const segs = typeof eff.target === 'string' ? segmentsOf(eff.target) : [];
   const filtered = eff.operation === 'add_item' && segs.slice(0, -1).some(isFilter);
-  let resolved = filtered ? resolveOrCreate(statBlock, eff.target) : resolvePath(statBlock, eff.target);
+  let resolved = filtered ? resolveOrCreate(statBlock, eff.target) : resolveFor(eff.operation)(statBlock, eff.target);
   if (resolved.length === 0 && (eff.operation === 'add_item' || eff.operation === 'set_tradition_skill')) resolved = resolveOrCreate(statBlock, eff.target);
   if (resolved.length === 0 && !CREATES.has(eff.operation)) warn(`${eff.operation}: ${eff.target} resolves to nothing on this creature`);
   withTextBatch(() => { for (const rv of resolved) applyOperation(statBlock, rv, eff); });
@@ -809,7 +856,7 @@ function applySingleEffect(statBlock, effect) {
 // A wildcard target: each element takes every effect whose conditional holds there (adding), or the first.
 function applyWildcardEffects(statBlock, effects) {
   const { target, operation } = effects[0];
-  let resolved = resolvePath(statBlock, target);
+  let resolved = resolveFor(operation)(statBlock, target);
   if (operation === 'add_item') {
     const conditional = effects.some((e) => e.conditional && e.conditional !== 'default');
     resolved = conditional ? resolveOrCreateConditional(statBlock, target, effects) : resolveOrCreate(statBlock, target);
@@ -1267,6 +1314,16 @@ function applyTemplateNow(creature, template, selections, resolveSpell, recorder
   const statBlock = working.stat_block;
   if (!isObject(statBlock)) throw new Error('creature has no stat_block');
   const rules = rulesOf(template);
+  const saved = baseHasNoDc;
+  baseHasNoDc = usesBase(rules.changes) ? !hasSaveDc(statBlock) : undefined;
+  try {
+    return applyRulesNow(creature, template, selections, resolveSpell, working, patches, rules);
+  } finally {
+    baseHasNoDc = saved;
+  }
+}
+function applyRulesNow(creature, template, selections, resolveSpell, working, patches, rules) {
+  const statBlock = working.stat_block;
   const pool = abilityPool(rules);
   const changes = (rules.changes ?? []).length === 0 && pool.length > 0 ? [synthesizeAbilitiesChange(rules.abilities ?? [])] : rules.changes ?? [];
   if ((rules.changes ?? []).length > 0) warnUnconsumed(rules.changes, pool);
