@@ -61,6 +61,7 @@ test('compare: match, a diff, a known diff, and errors', () => {
   assert.equal(compare({ creature: a, patch_doc: pd }, { creature: a }).status, 'differs', 'an engine with no patch document');
   // a2cw: every pair is recorded from a Go with missing_removals, so a missing key is a difference again.
   assert.equal(compare({ creature: a, patch_doc: pd }, { creature: a, patch_doc: { ...structuredClone(pd), missing_removals: null } }).status, 'differs');
+  assert.equal(compare({ creature: a, patch_doc: { ...structuredClone(pd), missing_removals: [{ name: 'X' }] } }, { creature: a, patch_doc: { ...structuredClone(pd), missing_removals: null } }).status, 'differs', 'a recorded list against null');
   assert.equal(compare({ error: 'x' }, { error: 'y' }).status, 'both-error');
   assert.equal(compare({ error: 'x' }, { creature: a }).status, 'go-error');
   assert.equal(compare({ creature: a }, { error: 'y' }).status, 'engine-error');
