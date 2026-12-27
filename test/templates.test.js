@@ -880,7 +880,7 @@ test('761r: add_item on a filter target adds to every matching block, making a m
 });
 
 // mot5: printed DC rules ("the moderate DC for a creature of its level"), as pfsrd2-data-api's Go (api/fill-dc-mot5).
-test('value_from: moderate_spell_dc_for_level, dc_for_level (0..25) and "+ N" / "- N" after any piped operator (mot5)', () => {
+test('value_from: moderate_spell_dc_for_level, dc_for_level (-1..25) and "+ N" / "- N" after any piped operator (mot5)', () => {
   const doc = (level) => ({ stat_block: { creature_type: { level }, statistics: { skills: [{ value: 9 }, { value: 14 }] }, defense: { ac: { value: 20 } } } });
   const set = (value_from, level = 5, extra = {}) => run(doc(level), { operation: 'replace', target: '$.defense.ac.value', value_from, ...extra }).defense.ac.value;
   assert.equal(set('$.creature_type.level | moderate_spell_dc_for_level'), 19);
