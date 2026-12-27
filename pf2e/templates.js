@@ -720,7 +720,8 @@ class ValueFromMissing extends Error {}
 class ValueFromShape extends Error {}
 // Go's tables for the *_for_level operators are pf2e/tables.js's (level -1 to 24); a spell attack is the DC - 8.
 // dc_for_level is the DCs by Level (rules.js), clamped to -1..25. GM Core's table (p. 53) starts at 0; level -1 takes 13,
-// which the level -1 creatures print (65 of 66 Recall Knowledge DCs; pm-521-studios, 2026-12-27) (mot5).
+// as the printed creatures do: all 109 level -1 Recall Knowledge DCs without a rarity adjustment are 13 (the others are
+// 15, 18 and 23: +2, +5, +10) (mot5; pm-521-studios, 2026-12-27).
 // The level is read when the effect runs, so a template's level change comes first.
 const byLevel = (row, low = -1, high = 24) => (statBlock) => {
   const level = resolveScalar(statBlock, '$.creature_type.level');
