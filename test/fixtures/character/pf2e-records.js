@@ -174,7 +174,8 @@ const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:fighter:${id
 const FEATURES = [
   feature('reactive-strike', 'Reactive Strike'),
   feature('bravery', 'Bravery', { effects: [{ target: 'rank.saves.will', op: 'rank', value: 2 }] }),
-  // Fighter weapon mastery: master in one weapon group's simple and martial weapons (Player Core p. 143).
+  // Fighter weapon mastery: master in one weapon group's simple and martial weapons (Player Core p. 143). It also makes
+  // that group's advanced weapons expert; that rank isn't recorded in 0.1 (see the schema's weapon_groups), so it's left out.
   feature('weapon-mastery', 'Fighter Weapon Mastery', {
     choices: [{ id: 'group', level: 5, options: GROUPS, effects: [{ target: 'rank.weapon_groups.{pick}', op: 'rank', value: 3 }] }],
   }),

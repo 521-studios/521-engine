@@ -705,7 +705,7 @@
               "additionalProperties": false
             },
             "weapon_groups": {
-              "description": "A rank for one weapon group's simple, martial and unarmed attacks; its advanced weapons use the weapons.advanced rank. sword: 3 is master with simple and martial swords and expert (from weapons) with advanced ones, as fighter weapon mastery gives (Player Core p. 143).",
+              "description": "A rank for one weapon group's simple and martial weapons and unarmed attacks, as fighter weapon mastery gives (Player Core p. 143). It doesn't cover the group's advanced weapons, whose rank 0.1 doesn't record; a weapon the character carries has its real numbers in its Strike.",
               "$ref": "#/$defs/ranks"
             },
             "skills": {
