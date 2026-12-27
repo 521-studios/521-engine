@@ -59,7 +59,7 @@ export function printedRules(published) {
   }
   if (Number.isFinite(a.hit_points)) effects.push({ target: 'hp_max', value: a.hit_points });
   for (const m of list(a.speed?.movement)) {
-    if (Number.isFinite(m?.value) && typeof m.movement_type === 'string') effects.push({ target: m.movement_type === 'walk' ? 'speed' : `speed.${m.movement_type}`, value: m.value });
+    if (Number.isFinite(m?.value) && typeof m.movement_type === 'string') effects.push({ target: m.movement_type === 'walk' ? 'speed' : `speed.${m.movement_type}`, value: m.value, bonus_type: 'speed' });
   }
 
   // Boosts (Player Core p. 19, 24): the printed boosts and flaws read nodes that the alternate pick moves, so its two

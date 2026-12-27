@@ -21,7 +21,10 @@ const ancestryFeat = (level) => ({ id: `ancestry-feat-${level}`, level, feat_kin
 
 export default {
   id: 'pf2e:rules:character', name: 'Character', type: 'rule',
-  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest' },
+  // A granted resistance is bonus_type resistance: two to one type don't add, the highest counts (Player Core p. 408).
+  // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
+  // #115). An increase ("+10 feet") is untyped and adds on top.
+  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.

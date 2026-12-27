@@ -26,7 +26,9 @@ const records = new Map([ELF, HUMAN, ANIMAL, CAVERN, AIUVARIN, SKILLED].map((p) 
 // Stand-ins by id: ancestry feats, and a heritage giving a climb Speed and two cold resistances.
 for (const r of [{ id: 'elf-feat', type: 'feat', level: 1, traits: ['elf'] }, { id: 'human-feat', type: 'feat', level: 1, traits: ['human'] },
   { id: 'aiuvarin-feat', type: 'feat', level: 1, traits: ['aiuvarin'] },
-  { id: 'climber', type: 'heritage', effects: [{ target: 'speed.climb', value: 20 }, { target: 'resistances.cold', value: 1, bonus_type: 'resistance' }, { target: 'resistances.cold', value: 3, bonus_type: 'resistance' }] }]) records.set(r.id, r);
+  // Two climb Speeds give the faster; an untyped increase adds to it.
+  { id: 'climber', type: 'heritage', effects: [{ target: 'speed.climb', value: 20, bonus_type: 'speed' }, { target: 'speed.climb', value: 10, bonus_type: 'speed' },
+    { target: 'speed.climb', value: 5 }, { target: 'speed', value: 40, bonus_type: 'speed' }, { target: 'resistances.cold', value: 1, bonus_type: 'resistance' }, { target: 'resistances.cold', value: 3, bonus_type: 'resistance' }] }]) records.set(r.id, r);
 const recordFor = (ref) => (ref?.id === ROOT.id ? ROOT : records.get(ref?.entry_id ?? ref?.id) ?? null);
 let n = 0;
 const step = (slot, pick) => ({ kind: 'choice', id: `s${String(++n).padStart(3, '0')}`, v: 1, params: { slot, pick } });
@@ -44,7 +46,7 @@ const codes = (r) => r.marks.map((m) => [m.code, m.slot?.split('/')[1], m.reason
 test('Elf (Player Core): Hit Points 6, Speed 30, Dex and Int boosted, Con flawed, its name as ancestry.trait', () => {
   const { nodes, effects, choices } = printedRules(ELF);
   assert.deepEqual(effects.filter((e) => !e.target.startsWith('boosts.')), [
-    { target: 'ancestry.feat_traits', op: 'add', entry: { id: 'elf', name: 'Elf' } }, { target: 'hp_max', value: 6 }, { target: 'speed', value: 30 }]);
+    { target: 'ancestry.feat_traits', op: 'add', entry: { id: 'elf', name: 'Elf' } }, { target: 'hp_max', value: 6 }, { target: 'speed', value: 30, bonus_type: 'speed' }]);
   assert.equal(nodes['ancestry.trait'].data.value, 'elf');
   assert.deepEqual(choices.map((c) => c.id), ['boosts', 'alternate', 'alternate_boosts', 'voluntary_flaws', 'languages']);
   // A free boost may go to the flawed attribute, not to a boosted one; a voluntary flaw never doubles a flaw.
@@ -122,12 +124,15 @@ test('ancestry feats: a trait ancestry.feat_traits holds (the ancestry\'s name; 
   assert.deepEqual([human('human-feat'), human('elf-feat')], [[], [['off_list', 'ancestry-feat-1', 'has no trait of ancestry.feat_traits']]]);
   assert.deepEqual(codes(character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')], [['ancestry-feat-1', { id: 'aiuvarin-feat' }]])),
     [['off_list', 'ancestry-feat-1', 'has no trait of ancestry.feat_traits']], 'until a heritage adds aiuvarin');
+  n = 0;
+  const early = build(ROOT, [step('root/level', { number: 1 }), step('root/ancestry-feat-1', { id: 'human-feat' })], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(codes(early), [['off_list', 'ancestry-feat-1', 'choose an ancestry first']]);
 });
 
-test('the character document writes other Speeds and resistances as a monster\'s; the highest resistance counts', () => {
+test('the character document writes other Speeds and resistances as a monster\'s; the highest Speed or resistance counts, and an increase adds', () => {
   const r = character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')], [['heritage', { id: 'climber' }]]);
   const doc = characterDocument(r, { name: 'X' }).stat_block;
-  assert.deepEqual(doc.offense.speed.movement.map((m) => [m.movement_type, m.name, m.value]), [['walk', '25 feet', 25], ['climb', 'climb 20 feet', 20]]);
+  assert.deepEqual(doc.offense.speed.movement.map((m) => [m.movement_type, m.name, m.value]), [['walk', '40 feet', 40], ['climb', 'climb 25 feet', 25]]);
   assert.deepEqual(doc.defense.hitpoints[0].resistances, [{ name: 'cold', value: 3, subtype: 'resistance', type: 'stat_block_section' }]);
   const plain = characterDocument(character(HUMAN, (s) => [s('boosts', 'str'), s('boosts', 'int'), s('languages', 'elven')]), { name: 'X' }).stat_block;
   assert.deepEqual([plain.offense.speed.movement.length, 'resistances' in plain.defense.hitpoints[0]], [1, false]);
