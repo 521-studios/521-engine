@@ -35,11 +35,12 @@ An **application** is one use of a record in a build. Its id is a path:
 
 **Nodes a record adds.** Today `load()` refuses a node that already exists. Instead:
 
-- A node name may include `{app}`, which is filled with the application id: `feats.{app}.uses` (`load()` fills it in node names, targets, `from` and `args`; not yet in damage names, pointers or `where`). Such a node belongs to its one application and never clashes. A record uses it for state each copy must keep apart.
+- A node name may include `{app}`, which is filled with the application id: `feats.{app}.uses` (`load()` fills it in node and damage names and pointers, targets, `from` and `args`, and build() in a choice's (§2); not yet in `where`). Such a node belongs to its one application and never clashes. A record uses it for state each copy must keep apart.
 - A node without `{app}` is global. The first application to declare it, in load order (§5), creates it.
 - A later declaration of the same node shares it, whether from another copy of the same record or from a different record. If the later one gives a different `base` or `data`, its declaration is ignored and its application is marked `node_conflict` with both sources named. Its effects still apply.
 - Whether an expansion (§2) runs depends on the root alone: under `new`, it runs, once, unless the root itself declares the node. A node another record also declares is then shared by the rule above (the expansion loads at level 0, so it declares first, and a record giving a different `base` or `data` is marked `node_conflict`). So the result doesn't depend on which record applied first.
-- The same goes for damage nodes: two copies of one weapon share its damage node, and the second copy's effects still apply to it.
+- The same goes for damage nodes: a global damage node is shared, and a second declaration's effects still apply to it.
+- **A weapon is its own Strike** (521-architect, #92): two daggers can carry different runes and different edits. So a weapon record puts `{app}` in every node it owns, attack and damage, and in their pointers: `strikes.{app}.attack`, `strikes.{app}.damage` at `/…/strikes/{app}/…`. Wildcards such as `strikes.*.attack` still reach every copy, since `{app}` fills one segment. Two equipped daggers are then two Strikes, with no marks, and an effect on one leaves the other alone. Built in step 4 PR 4.
 - **A second copy of a record that isn't `repeatable`** is applied, shares the first copy's global nodes, and is marked `repeated` (labs.md §5: marked, never refused).
 
 ## 2. Choices become effects
@@ -266,7 +267,9 @@ checkUserRecord(record) → { ok: true } | { ok: false, errors: [...] }
 - **`expansions`** are refused: a user record can name an expansion with `new`, never declare one (§2).
 - **Choices and grants** are allowed, and so are `distinct`, `new`, `count`, `pool`, `options`, `from` and `number`. A grant names a published ref or another user record carried as a copy (labs.md §8).
 - **Ids:** a user record's id is `user:<lab id>`, set by the server, never taken from the copy. No account id travels in a shared or exported copy.
-- **Size caps:** records, effects, choices, string length and depth, the same numbers the import check uses.
+- **Size caps:** records, effects, choices, string length and depth, the same numbers the import check uses. Two of them have to be set before any host accepts user records, because a resolve that fails is dropped a cycle at a time (§5, §9):
+  - at most 100 effects in one user record, as a start;
+  - a limit on user-record effects across the whole build, since several bad records add up.
 
 A user record can target any existing node with a declarative effect, as a GM override can (doc 09). There's no privileged node to protect. What the check protects against is code running, a changed stacking rule, and sheer size. The `{pick}` rules (§2) keep an answer from writing outside the targets its record wrote, and §5 keeps a bad combination from losing the build.
 
