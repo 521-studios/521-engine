@@ -6,6 +6,8 @@ const FIGHTER = { name: 'Fighter', entry_id: '7ecfd54a-8eda-4731-83a6-9a3917d453
 const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:fighter:${id}`, name, type: 'class_feature', class: FIGHTER, feature: name, ...rest });
 const rank = (n, value) => ({ target: `rank.${n}`, op: 'rank', value });
 const each = (names, value) => names.map((n) => rank(n, value));
+// A save's success that becomes a critical success, with the printed sentence a host shows beside the save (fc82.11).
+const better = (save, id, text, traits) => ({ target: `degrees.saves.${save}`, op: 'add', entry: { id, from: 'success', to: 'critical_success', ...(traits ? { traits } : {}), text } });
 const ARMOR = ['armor.light', 'armor.medium', 'armor.heavy', 'armor.unarmored'];
 const WEAPONS = ['weapons.simple', 'weapons.martial', 'weapons.unarmed'];
 // One weapon group: its simple and martial weapons and unarmed attacks to one rank, its advanced weapons to another.
@@ -15,8 +17,8 @@ const group = (level, value, advanced, rest = {}) => ({ id: 'group', level, opti
 export default [
   feature('reactive-strike', 'Reactive Strike', { not_encoded: ['You gain the Reactive Strike reaction.'] }),
   feature('bravery', 'Bravery', {
-    effects: [rank('saves.will', 2)],
-    not_encoded: ['When you roll a success at a Will save against a fear effect, you get a critical success instead.', 'Anytime you gain the frightened condition, reduce its value by 1.'],
+    effects: [rank('saves.will', 2), better('will', 'bravery', 'When you roll a success at a Will save against a fear effect, you get a critical success instead.', ['fear'])],
+    not_encoded: ['Anytime you gain the frightened condition, reduce its value by 1.'],
   }),
   feature('weapon-mastery', 'Fighter Weapon Mastery', {
     choices: [group(5, 3, 2)],
@@ -24,14 +26,14 @@ export default [
   }),
   feature('battlefield-surveyor', 'Battlefield Surveyor', { effects: [rank('perception', 3)], not_encoded: ['+2 circumstance bonus to Perception checks for initiative.'] }),
   feature('weapon-specialization', 'Weapon Specialization', { effects: [{ target: 'weapon_specialization', op: 'rank', value: 1 }] }),
-  feature('battle-hardened', 'Battle Hardened', { effects: [rank('saves.fortitude', 3)], not_encoded: ['When you roll a success on a Fortitude save, you get a critical success instead.'] }),
+  feature('battle-hardened', 'Battle Hardened', { effects: [rank('saves.fortitude', 3), better('fortitude', 'battle-hardened', 'When you roll a success on a Fortitude save, you get a critical success instead.')] }),
   feature('combat-flexibility', 'Combat Flexibility', { not_encoded: ['During daily preparations, gain one fighter feat of 8th level or lower that you meet the prerequisites for and don\'t already have, until your next daily preparations.'] }),
   feature('armor-expertise', 'Armor Expertise', { effects: [...each(ARMOR, 2), ...['medium', 'heavy'].map((c) => ({ target: `armor_specialization.${c}`, op: 'rank', value: 1 }))] }),
   feature('fighter-expertise', 'Fighter Expertise', { effects: [rank('class_dc', 2)] }),
   feature('weapon-legend', 'Weapon Legend', { effects: [...each(WEAPONS, 3), rank('weapons.advanced', 2)], choices: [group(13, 4, 3, { optional: true, text: 'You can select one weapon group.' })] }),
   feature('greater-weapon-specialization', 'Greater Weapon Specialization', { effects: [{ target: 'weapon_specialization', op: 'rank', value: 2 }] }),
   feature('improved-flexibility', 'Improved Flexibility', { not_encoded: ['Combat flexibility gives two fighter feats: the first 8th level or lower, the second up to 14th level, and the first may meet the second\'s prerequisites.'] }),
-  feature('tempered-reflexes', 'Tempered Reflexes', { effects: [rank('saves.reflex', 3)], not_encoded: ['When you roll a success on a Reflex save, you get a critical success instead.'] }),
+  feature('tempered-reflexes', 'Tempered Reflexes', { effects: [rank('saves.reflex', 3), better('reflex', 'tempered-reflexes', 'When you roll a success on a Reflex save, you get a critical success instead.')] }),
   feature('armor-mastery', 'Armor Mastery', { effects: each(ARMOR, 3) }),
   feature('versatile-legend', 'Versatile Legend', { effects: [...each(WEAPONS, 4), rank('weapons.advanced', 3), rank('class_dc', 3)] }),
 ];

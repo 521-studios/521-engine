@@ -2,6 +2,7 @@
 // The replay is the engine's build() (doc 14 §5, step 4 PR 3), over hand-written records in place of the host's
 // loadRecord; each file's json is the character document pf2e/character.js writes from it (step 4 PR 4).
 import { test } from 'node:test';
+import { degreeOf } from '../pf2e/degrees.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -466,7 +467,20 @@ test('build() lists each application\'s not_encoded rules: the Fighter\'s Reacti
   const SCALE = REFS.scale_mail.entry_id; // its check penalty's attack-trait exception (fc82.16)
   assert.deepEqual(at(1).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:reactive-strike', SCALE].sort());
   assert.deepEqual(at(3).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:bravery', 'pf2e:class-feature:fighter:reactive-strike', SCALE].sort());
-  assert.match(at(3).find((x) => x.record.endsWith('bravery')).rules[0], /fear effect/);
+  assert.match(at(3).find((x) => x.record.endsWith('bravery')).rules[0], /frightened/);
+});
+
+test('save degree entries (fc82.11): a 9th-level Fighter holds Bravery on Will and Battle Hardened on Fortitude, with sources; Tempered Reflexes from 15th', () => {
+  const F5 = EXAMPLES['fighter-5'];
+  const held = (n) => build(ROOT, F5.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), recordFor, { registry: REGISTRY, lists: LISTS }).held;
+  const saves = (h) => ['fortitude', 'reflex', 'will'].map((s) => (h[`degrees.saves.${s}`] ?? []).map((e) => [e.id, e.from, e.to, e.traits, /^When you roll a success (at|on) a \w+ save/.test(e.text), e.sources.length]));
+  const one = (id, traits) => [[id, 'success', 'critical_success', traits, true, 1]];
+  assert.deepEqual(saves(held(9)), [one('battle-hardened'), [], one('bravery', ['fear'])]);
+  assert.deepEqual(saves(held(15)), [one('battle-hardened'), one('tempered-reflexes'), one('bravery', ['fear'])]);
+  assert.deepEqual(saves(held(2)), [[], [], []]);
+  // held's entries feed degreeOf as they are: a Will success against fear is critical, against anything else not.
+  const will = held(9)['degrees.saves.will'];
+  assert.deepEqual([['fear'], []].map((traits) => degreeOf({ total: 25, dc: 20, die: 10, adjustments: will, traits })), ['critical_success', 'success']);
 });
 
 test('weapon specialization: by each Strike\'s own rank from 7th level, greater from 15th, on the Longsword and the Fist', () => {
