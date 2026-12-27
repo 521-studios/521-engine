@@ -209,9 +209,9 @@
             "target": "$.offense.offensive_actions[*].ability.damage"
           },
           {
-            "item": "+4 damage (Elite, limited use)",
+            "item": "damage +2 at will or +4 limited use (Elite)",
             "operation": "add_item",
-            "target": "$.offense.offensive_actions[*].spells.notes"
+            "target": "$.offense.offensive_actions[?(@.spells.spell_type != 'Rituals')].spells.notes"
           }
         ],
         "subtype": "change",

@@ -1172,7 +1172,7 @@
           },
           "modifiers": [
             {
-              "name": "any one subcategory related to their job^ such as Alcohol Lore^ Baking Lore^ or Household Lore",
+              "name": "any one subcategory related to their job, such as Alcohol Lore, Baking Lore, or Household Lore",
               "subtype": "modifier",
               "type": "stat_block_section"
             }

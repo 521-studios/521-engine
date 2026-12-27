@@ -309,9 +309,9 @@
             "target": "$.offense.offensive_actions[*].ability.damage"
           },
           {
-            "item": "+2 damage (Vampire, Vrykolakas, limited use)",
+            "item": "damage +1 at will or +2 limited use (Vampire, Vrykolakas)",
             "operation": "add_item",
-            "target": "$.offense.offensive_actions[*].spells.notes"
+            "target": "$.offense.offensive_actions[?(@.spells.spell_type != 'Rituals')].spells.notes"
           }
         ],
         "subtype": "change",
@@ -345,6 +345,356 @@
             "name": "Humanoid",
             "operation": "remove_item",
             "target": "$.creature_type.traits"
+          },
+          {
+            "names": [
+              "Aasimar",
+              "Aberration",
+              "Aeon",
+              "Aesir",
+              "Agathion",
+              "Aiuvarin",
+              "Anadi",
+              "Android",
+              "Angel",
+              "Animal",
+              "Anugobu",
+              "Aphorite",
+              "Archon",
+              "Ardande",
+              "Asura",
+              "Athamaru",
+              "Automaton",
+              "Awakened Animal",
+              "Azarketi",
+              "Azata",
+              "Beast",
+              "Beastkin",
+              "Boggard",
+              "Bugbear",
+              "Caligni",
+              "Catfolk",
+              "Celestial",
+              "Centaur",
+              "Changeling",
+              "Charau-ka",
+              "Clockwork",
+              "Coatl",
+              "Conrasu",
+              "Construct",
+              "Couatl",
+              "Daemon",
+              "Demon",
+              "Dero",
+              "Devil",
+              "Dhampir",
+              "Dinosaur",
+              "Div",
+              "Dragon",
+              "Dragonblood",
+              "Dragonet",
+              "Dromaar",
+              "Drow",
+              "Duergar",
+              "Duskwalker",
+              "Dwarf",
+              "Elemental",
+              "Elf",
+              "Fetchling",
+              "Fey",
+              "Fiend",
+              "Fleshwarp",
+              "Formian",
+              "Fungus",
+              "Ganzi",
+              "Genie",
+              "Geniekin",
+              "Ghoran",
+              "Giant",
+              "Gigas",
+              "Girtablilu",
+              "Gnoll",
+              "Gnome",
+              "Goblin",
+              "Golem",
+              "Goloma",
+              "Gremlin",
+              "Grioth",
+              "Grippli",
+              "Hag",
+              "Half-Elf",
+              "Half-Orc",
+              "Halfling",
+              "Hantu",
+              "Hobgoblin",
+              "Hryngar",
+              "Hungerseed",
+              "Ifrit",
+              "Ikeshti",
+              "Inevitable",
+              "Jotunborn",
+              "Kaiju",
+              "Kami",
+              "Kashrishi",
+              "Kholo",
+              "Kitsune",
+              "Kobold",
+              "Kovintus",
+              "Leshy",
+              "Lilu",
+              "Lizardfolk",
+              "Locathah",
+              "Maftet",
+              "Merfolk",
+              "Minotaur",
+              "Monitor",
+              "Morlock",
+              "Mortic",
+              "Munavri",
+              "Munsahir",
+              "Naari",
+              "Nagaji",
+              "Nephilim",
+              "Nindoru",
+              "Nymph",
+              "Oni",
+              "Ooze",
+              "Orc",
+              "Oread",
+              "Paaridar",
+              "Petitioner",
+              "Phantom",
+              "Plant",
+              "Poppet",
+              "Protean",
+              "Psychopomp",
+              "Qlippoth",
+              "Rakshasa",
+              "Ratajin",
+              "Ratfolk",
+              "Reflection",
+              "Sahkil",
+              "Samsaran",
+              "Sarangay",
+              "Satyr",
+              "Sea Devil",
+              "Sedacthy",
+              "Serpentfolk",
+              "Seugathi",
+              "Shabti",
+              "Shade",
+              "Shisk",
+              "Shoony",
+              "Siktempora",
+              "Skelm",
+              "Skulk",
+              "Soulbound",
+              "Soulrider",
+              "Spriggan",
+              "Sprite",
+              "Stheno",
+              "Strix",
+              "Suli",
+              "Surki",
+              "Sylph",
+              "Talos",
+              "Tane",
+              "Tanggal",
+              "Tanuki",
+              "Tengu",
+              "Tiefling",
+              "Titan",
+              "Tripkee",
+              "Troll",
+              "Undine",
+              "Urdefhan",
+              "Vanara",
+              "Velstrac",
+              "Vishkanya",
+              "Wayang",
+              "Wraithvine",
+              "Wyrwood",
+              "Xulgath",
+              "Yaksha",
+              "Yaoguai"
+            ],
+            "operation": "remove_item",
+            "target": "$.creature_type.creature_types"
+          },
+          {
+            "names": [
+              "Aasimar",
+              "Aberration",
+              "Aeon",
+              "Aesir",
+              "Agathion",
+              "Aiuvarin",
+              "Anadi",
+              "Android",
+              "Angel",
+              "Animal",
+              "Anugobu",
+              "Aphorite",
+              "Archon",
+              "Ardande",
+              "Asura",
+              "Athamaru",
+              "Automaton",
+              "Awakened Animal",
+              "Azarketi",
+              "Azata",
+              "Beast",
+              "Beastkin",
+              "Boggard",
+              "Bugbear",
+              "Caligni",
+              "Catfolk",
+              "Celestial",
+              "Centaur",
+              "Changeling",
+              "Charau-ka",
+              "Clockwork",
+              "Coatl",
+              "Conrasu",
+              "Construct",
+              "Couatl",
+              "Daemon",
+              "Demon",
+              "Dero",
+              "Devil",
+              "Dhampir",
+              "Dinosaur",
+              "Div",
+              "Dragon",
+              "Dragonblood",
+              "Dragonet",
+              "Dromaar",
+              "Drow",
+              "Duergar",
+              "Duskwalker",
+              "Dwarf",
+              "Elemental",
+              "Elf",
+              "Fetchling",
+              "Fey",
+              "Fiend",
+              "Fleshwarp",
+              "Formian",
+              "Fungus",
+              "Ganzi",
+              "Genie",
+              "Geniekin",
+              "Ghoran",
+              "Giant",
+              "Gigas",
+              "Girtablilu",
+              "Gnoll",
+              "Gnome",
+              "Goblin",
+              "Golem",
+              "Goloma",
+              "Gremlin",
+              "Grioth",
+              "Grippli",
+              "Hag",
+              "Half-Elf",
+              "Half-Orc",
+              "Halfling",
+              "Hantu",
+              "Hobgoblin",
+              "Hryngar",
+              "Hungerseed",
+              "Ifrit",
+              "Ikeshti",
+              "Inevitable",
+              "Jotunborn",
+              "Kaiju",
+              "Kami",
+              "Kashrishi",
+              "Kholo",
+              "Kitsune",
+              "Kobold",
+              "Kovintus",
+              "Leshy",
+              "Lilu",
+              "Lizardfolk",
+              "Locathah",
+              "Maftet",
+              "Merfolk",
+              "Minotaur",
+              "Monitor",
+              "Morlock",
+              "Mortic",
+              "Munavri",
+              "Munsahir",
+              "Naari",
+              "Nagaji",
+              "Nephilim",
+              "Nindoru",
+              "Nymph",
+              "Oni",
+              "Ooze",
+              "Orc",
+              "Oread",
+              "Paaridar",
+              "Petitioner",
+              "Phantom",
+              "Plant",
+              "Poppet",
+              "Protean",
+              "Psychopomp",
+              "Qlippoth",
+              "Rakshasa",
+              "Ratajin",
+              "Ratfolk",
+              "Reflection",
+              "Sahkil",
+              "Samsaran",
+              "Sarangay",
+              "Satyr",
+              "Sea Devil",
+              "Sedacthy",
+              "Serpentfolk",
+              "Seugathi",
+              "Shabti",
+              "Shade",
+              "Shisk",
+              "Shoony",
+              "Siktempora",
+              "Skelm",
+              "Skulk",
+              "Soulbound",
+              "Soulrider",
+              "Spriggan",
+              "Sprite",
+              "Stheno",
+              "Strix",
+              "Suli",
+              "Surki",
+              "Sylph",
+              "Talos",
+              "Tane",
+              "Tanggal",
+              "Tanuki",
+              "Tengu",
+              "Tiefling",
+              "Titan",
+              "Tripkee",
+              "Troll",
+              "Undine",
+              "Urdefhan",
+              "Vanara",
+              "Velstrac",
+              "Vishkanya",
+              "Wayang",
+              "Wraithvine",
+              "Wyrwood",
+              "Xulgath",
+              "Yaksha",
+              "Yaoguai"
+            ],
+            "operation": "remove_item",
+            "target": "$.creature_type.traits"
           }
         ],
         "subtype": "change",
@@ -352,37 +702,460 @@
         "type": "stat_block_section"
       },
       {
-        "change_category": "hit_points",
-        "subtype": "change",
-        "text": "- **Burial Site Bound** A vrykolakas is bound to the place of its death or interment. It must return to this location once per week and bury itself in the earth for 24 hours, during which time it is paralyzed and can be beheaded. If it is unable to return to this site, it is reduced to 0 Hit Points and attempts to use Feral Corruption; if this host animal can't return to the burial site before the possession effect ends, the vrykolakas is destroyed and the animal host returns to normal.",
-        "type": "stat_block_section"
-      },
-      {
         "change_category": "abilities",
         "effects": [
           {
             "item": {
-              "ability_type": "automatic",
-              "name": "Vulnerable to Decapitation",
+              "ability_category": "special_sense",
+              "ability_type": "ability",
+              "link": {
+                "alt": "Darkvision",
+                "aonid": 12,
+                "game-obj": "MonsterAbilities",
+                "name": "Darkvision",
+                "type": "link"
+              },
+              "name": "Darkvision",
               "subtype": "ability",
-              "text": "A vrykolakas that is beheaded can't use its Feral Possession, and a beheaded corpse cannot rise as a vrykolakas.",
+              "type": "stat_block_section",
+              "universal_monster_ability": {
+                "ability_type": "universal_monster_ability",
+                "aonid": 12,
+                "edition": "legacy",
+                "entry-id": "e3667ada-aeec-41da-a6eb-5b9c79bc8ec2",
+                "game-id": "fbaadf5607a32287e723316e8772a2c6",
+                "game-obj": "MonsterAbilities",
+                "links": [
+                  {
+                    "alt": "darkvision",
+                    "aonid": 415,
+                    "game-obj": "Rules",
+                    "name": "darkvision",
+                    "type": "link"
+                  },
+                  {
+                    "alt": "darkness",
+                    "aonid": 409,
+                    "game-obj": "Rules",
+                    "name": "darkness",
+                    "type": "link"
+                  },
+                  {
+                    "alt": "dim light",
+                    "aonid": 408,
+                    "game-obj": "Rules",
+                    "name": "dim light",
+                    "type": "link"
+                  },
+                  {
+                    "alt": "darkness",
+                    "aonid": 59,
+                    "game-obj": "Spells",
+                    "name": "darkness",
+                    "type": "link"
+                  }
+                ],
+                "name": "Darkvision",
+                "sources": [
+                  {
+                    "link": {
+                      "alt": "Bestiary pg. 343",
+                      "aonid": 2,
+                      "game-obj": "Sources",
+                      "name": "Bestiary pg. 343",
+                      "type": "link"
+                    },
+                    "name": "Bestiary",
+                    "page": 343,
+                    "type": "source"
+                  }
+                ],
+                "text": "A monster with darkvision can see perfectly well in areas of darkness and dim light, though such vision is in black and white only. Some forms of magical darkness, such as a 4th-level *darkness* spell, block normal darkvision. A monster with greater darkvision, however, can see through even these forms of magical darkness.",
+                "type": "ability"
+              }
+            },
+            "operation": "add_items",
+            "target": "$.senses.special_senses"
+          },
+          {
+            "item": {
+              "ability_category": "interaction",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "Tracking",
+                  "aonid": 66,
+                  "game-obj": "Actions",
+                  "name": "Tracking",
+                  "type": "link"
+                }
+              ],
+              "name": "Swift Tracker",
+              "subtype": "ability",
+              "text": "The vrykolakas moves at full Speed while Tracking.",
               "type": "stat_block_section"
             },
-            "operation": "add_item",
-            "target": "$.defense.automatic_abilities"
-          }
-        ],
-        "subtype": "change",
-        "text": "- **Vulnerable to Decapitation** A vrykolakas that is beheaded can't use its Feral Possession, and a beheaded corpse cannot rise as a vrykolakas.",
-        "type": "stat_block_section"
-      },
-      {
-        "change_category": "abilities",
-        "effects": [
-          {
             "operation": "add_items",
-            "source": "$.sections[?(@.name=='Creating a Vrykolakas')].sections[?(@.name=='Basic Vrykolakas Abilities')].abilities",
+            "target": "$.interaction_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "hp_automatic",
+              "ability_type": "ability",
+              "link": {
+                "alt": "Negative Healing",
+                "aonid": 42,
+                "game-obj": "MonsterAbilities",
+                "name": "Negative Healing",
+                "type": "link"
+              },
+              "name": "Negative Healing",
+              "subtype": "ability",
+              "type": "stat_block_section",
+              "universal_monster_ability": {
+                "ability_type": "universal_monster_ability",
+                "aonid": 42,
+                "edition": "legacy",
+                "entry-id": "0386fa41-67e0-4b4d-a033-5a448ecb125f",
+                "game-id": "26efbc8d7d89662ed2ef5191e0001427",
+                "game-obj": "MonsterAbilities",
+                "name": "Negative Healing",
+                "sources": [
+                  {
+                    "link": {
+                      "alt": "Bestiary 2 pg. 305",
+                      "aonid": 32,
+                      "game-obj": "Sources",
+                      "name": "Bestiary 2 pg. 305",
+                      "type": "link"
+                    },
+                    "name": "Bestiary 2",
+                    "page": 305,
+                    "type": "source"
+                  }
+                ],
+                "text": "A creature with negative healing draws health from negative energy rather than positive energy. It is damaged by positive damage and is not healed by positive healing effects. It does not take negative damage, and it is healed by negative effects that heal undead.",
+                "type": "ability"
+              }
+            },
+            "operation": "add_items",
+            "target": "$.defense.hitpoints[*].automatic_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "reactive",
+              "ability_type": "ability",
+              "action_type": {
+                "name": "Free Action",
+                "subtype": "action_type",
+                "type": "stat_block_section"
+              },
+              "effect": "Unlike most other undead, a vrykolakas isn't destroyed when it reaches 0 HP. Instead, it attempts to cast its spirit into an animal within 100 feet, which must attempt a Will save (use a high DC for the vrykolakas's level from the Spell DC and Spell Attack Roll table). On a failure, the animal is possessed. This has the effects of the *possession* spell, but it lasts a number of days equal to the vrykolakas's level. This possession can't be counteracted with magic (though *remove curse* works against it normally).",
+              "links": [
+                {
+                  "alt": "animal",
+                  "aonid": 9,
+                  "game-obj": "Traits",
+                  "name": "animal",
+                  "type": "link"
+                },
+                {
+                  "alt": "Spell DC and Spell Attack Roll table",
+                  "aonid": 1020,
+                  "game-obj": "Rules",
+                  "name": "Spell DC and Spell Attack Roll table",
+                  "type": "link"
+                },
+                {
+                  "alt": "possession",
+                  "aonid": 225,
+                  "game-obj": "Spells",
+                  "name": "possession",
+                  "type": "link"
+                },
+                {
+                  "alt": "counteracted",
+                  "aonid": 371,
+                  "game-obj": "Rules",
+                  "name": "counteracted",
+                  "type": "link"
+                },
+                {
+                  "alt": "remove curse",
+                  "aonid": 250,
+                  "game-obj": "Spells",
+                  "name": "remove curse",
+                  "type": "link"
+                }
+              ],
+              "name": "Feral Corruption",
+              "range": {
+                "range": 100,
+                "subtype": "range",
+                "text": "within 100 feet",
+                "type": "stat_block_section",
+                "unit": "feet"
+              },
+              "subtype": "ability",
+              "traits": [
+                {
+                  "link": {
+                    "alt": "curse",
+                    "aonid": 38,
+                    "game-obj": "Traits",
+                    "name": "curse",
+                    "type": "link"
+                  },
+                  "name": "curse",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "divine",
+                    "aonid": 48,
+                    "game-obj": "Traits",
+                    "name": "divine",
+                    "type": "link"
+                  },
+                  "name": "divine",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "incapacitation",
+                    "aonid": 93,
+                    "game-obj": "Traits",
+                    "name": "incapacitation",
+                    "type": "link"
+                  },
+                  "name": "incapacitation",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "mental",
+                    "aonid": 106,
+                    "game-obj": "Traits",
+                    "name": "mental",
+                    "type": "link"
+                  },
+                  "name": "mental",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "necromancy",
+                    "aonid": 117,
+                    "game-obj": "Traits",
+                    "name": "necromancy",
+                    "type": "link"
+                  },
+                  "name": "necromancy",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "possession",
+                    "aonid": 129,
+                    "game-obj": "Traits",
+                    "name": "possession",
+                    "type": "link"
+                  },
+                  "name": "possession",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                }
+              ],
+              "trigger": "The vrykolakas is reduced to 0 Hit Points, and an animal is within 100 feet",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.defense.reactive_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "automatic",
+              "ability_type": "ability",
+              "name": "Vrykolakas Vulnerabilities",
+              "subtype": "ability",
+              "text": "Vrykolakas all have the following vulnerabilities. \n* **Burial Site Bound** A vrykolakas is bound to the place of its death or interment. It must return to this location once per week and bury itself in the earth for 24 hours, during which time it is paralyzed and can be beheaded. If it is unable to return to this site, it is reduced to 0 Hit Points and attempts to use Feral Corruption; if this host animal can't return to the burial site before the possession effect ends, the vrykolakas is destroyed and the animal host returns to normal.\n* **Vulnerable to Decapitation** A vrykolakas that is beheaded can't use its Feral Possession, and a beheaded corpse cannot rise as a vrykolakas.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
             "target": "$.defense.automatic_abilities"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "name": "Climb Speed",
+              "subtype": "ability",
+              "text": "A vrykolakas gains a climb Speed equal to one-half its land Speed.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "links": [
+                {
+                  "alt": "agile",
+                  "aonid": 170,
+                  "game-obj": "Traits",
+                  "name": "agile",
+                  "type": "link"
+                },
+                {
+                  "alt": "Strike Damage",
+                  "aonid": 1018,
+                  "game-obj": "Rules",
+                  "name": "Strike Damage",
+                  "type": "link"
+                }
+              ],
+              "name": "Claws",
+              "subtype": "ability",
+              "text": "If the base creature had hands, it gains an unarmed claw Strike that deals slashing damage and has the agile trait. Use the moderate damage for the creature's level on the Strike Damage table.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "name": "Fangs",
+              "subtype": "ability",
+              "text": "The teeth of the vrykolakas grow long, sharp, and deadly, granting it a fangs Strike: an unarmed attack that deals piercing damage and enables the use of its Drink Blood ability. Use the high damage for the creature's level on the Strike Damage table.",
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "action_type": {
+                "name": "One Action",
+                "subtype": "action_type",
+                "type": "stat_block_section"
+              },
+              "effect": "The vrykolakas sinks its fangs into that creature to drink its blood. This requires an Athletics check against the creature's Fortitude DC. On a success, the creature becomes drained 1, and the vrykolakas regains HP equal to 10% of its maximum HP, gaining any excess HP as temporary Hit Points. Drinking Blood from a creature that's already drained doesn't restore any HP to the vampire, but it increases the creature's drained condition value by 1. A vrykolakas can also consume blood that's been emptied into a vessel for sustenance, but it gains no HP from doing so.",
+              "links": [
+                {
+                  "alt": "Athletics",
+                  "aonid": 3,
+                  "game-obj": "Skills",
+                  "name": "Athletics",
+                  "type": "link"
+                },
+                {
+                  "alt": "drained 1",
+                  "aonid": 10,
+                  "game-obj": "Conditions",
+                  "name": "drained 1",
+                  "type": "link"
+                }
+              ],
+              "name": "Drink Blood",
+              "requirement": "The vrykolakas' last action was a successful fangs Strike",
+              "subtype": "ability",
+              "traits": [
+                {
+                  "link": {
+                    "alt": "divine",
+                    "aonid": 48,
+                    "game-obj": "Traits",
+                    "name": "divine",
+                    "type": "link"
+                  },
+                  "name": "divine",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                },
+                {
+                  "link": {
+                    "alt": "necromancy",
+                    "aonid": 117,
+                    "game-obj": "Traits",
+                    "name": "necromancy",
+                    "type": "link"
+                  },
+                  "name": "necromancy",
+                  "subtype": "trait",
+                  "type": "stat_block_section"
+                }
+              ],
+              "type": "stat_block_section"
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
+          },
+          {
+            "item": {
+              "ability_category": "offensive",
+              "ability_type": "ability",
+              "action_type": {
+                "name": "One Action",
+                "subtype": "action_type",
+                "type": "stat_block_section"
+              },
+              "link": {
+                "alt": "Rend",
+                "aonid": 30,
+                "game-obj": "MonsterAbilities",
+                "name": "Rend",
+                "type": "link"
+              },
+              "name": "Rend",
+              "subtype": "ability",
+              "text": "The vrykolakas gains the Rend action with its claws.",
+              "type": "stat_block_section",
+              "universal_monster_ability": {
+                "ability_type": "universal_monster_ability",
+                "action_type": {
+                  "name": "One Action",
+                  "subtype": "action_type",
+                  "type": "stat_block_section"
+                },
+                "aonid": 30,
+                "edition": "legacy",
+                "effect": "The monster automatically deals that Strike\u2019s damage again to the enemy.",
+                "entry-id": "bc168886-3ebd-4493-a756-ced5b53ce9f0",
+                "game-id": "8d0a751cabb8428977d34549d18b8904",
+                "game-obj": "MonsterAbilities",
+                "name": "Rend",
+                "requirement": "The monster hit the same enemy with two consecutive Strikes of the listed type in the same round.",
+                "sources": [
+                  {
+                    "link": {
+                      "alt": "Bestiary pg. 344",
+                      "aonid": 2,
+                      "game-obj": "Sources",
+                      "name": "Bestiary pg. 344",
+                      "type": "link"
+                    },
+                    "name": "Bestiary",
+                    "page": 344,
+                    "type": "source"
+                  }
+                ],
+                "text": "A Rend entry lists a Strike the monster has.",
+                "type": "ability"
+              }
+            },
+            "operation": "add_items",
+            "target": "$.offense.offensive_actions"
           }
         ],
         "subtype": "change",
@@ -1331,7 +2104,7 @@
               "ability_type": "ability",
               "name": "Vrykolakas Vulnerabilities",
               "subtype": "ability",
-              "text": "Vrykolakas all have the following vulnerabilities.",
+              "text": "Vrykolakas all have the following vulnerabilities. \n* **Burial Site Bound** A vrykolakas is bound to the place of its death or interment. It must return to this location once per week and bury itself in the earth for 24 hours, during which time it is paralyzed and can be beheaded. If it is unable to return to this site, it is reduced to 0 Hit Points and attempts to use Feral Corruption; if this host animal can't return to the burial site before the possession effect ends, the vrykolakas is destroyed and the animal host returns to normal.\n* **Vulnerable to Decapitation** A vrykolakas that is beheaded can't use its Feral Possession, and a beheaded corpse cannot rise as a vrykolakas.",
               "type": "stat_block_section"
             },
             {
@@ -1717,7 +2490,7 @@
               "type": "source"
             }
           ],
-          "text": "If the base creature becoming a vrykolakas has any abilities that specifically come from it being a living creature, it loses them. It also loses any traits that represented its life as a living creature, such as human and humanoid. You might also need to adjust abilities that conflict with the vrykolakas' theme. All vrykolakas gain the following abilities.   \n  \n**Darkvision**   \n  \n**Swift Tracker** The vrykolakas moves at full Speed while Tracking.   \n  \n**Negative Healing**   \n  \n**Immunities** death effects, disease, paralyzed, poison, sleep   \n  \n**Feral Corruption** [-] (curse, divine, incapacitation, mental, necromancy, possession) **Trigger** The vrykolakas is reduced to 0 Hit Points, and an animal is within 100 feet; **Effect** Unlike most other undead, a vrykolakas isn't destroyed when it reaches 0 HP. Instead, it attempts to cast its spirit into an animal within 100 feet, which must attempt a Will save (use a high DC for the vrykolakas's level from the Spell DC and Spell Attack Roll table). On a failure, the animal is possessed. This has the effects of the *possession* spell, but it lasts a number of days equal to the vrykolakas's level. This possession can't be counteracted with magic (though *remove curse* works against it normally).  \n  \n If the animal succeeds at its save, the vrykolakas can attempt to possess a different animal within 100 feet. If at any point an animal critically succeeds at its save or no animal is within 100 feet, the vrykolakas fails to possess anything and is destroyed.  \n  \n A vrykolakas possessing an animal seeks out its burial site (see Burial Site Bound below) immediately, burying itself there. While the vrykolakas is in this state of recovery, its animal host is paralyzed, and beheading it destroys the vrykolakas and kills its host. Removing the curse destroys the vrykolakas and returns the animal to normal. After 1d4 days, if the vrykolakas hasn't been destroyed, the animal dies and the vrykolakas rises in a new body that's identical to its previous one, formed from the animal's remains.   \n  \n**Vrykolakas Vulnerabilities** Vrykolakas all have the following vulnerabilities. **Climb Speed** A vrykolakas gains a climb Speed equal to one-half its land Speed.   \n  \n**Claws** If the base creature had hands, it gains an unarmed claw Strike that deals slashing damage and has the agile trait. Use the moderate damage for the creature's level on the Strike Damage table.   \n  \n**Fangs** The teeth of the vrykolakas grow long, sharp, and deadly, granting it a fangs Strike: an unarmed attack that deals piercing damage and enables the use of its Drink Blood ability. Use the high damage for the creature's level on the Strike Damage table.   \n  \n**Drink Blood** [#] (divine, necromancy) **Requirements** The vrykolakas' last action was a successful fangs Strike; **Effect** The vrykolakas sinks its fangs into that creature to drink its blood. This requires an Athletics check against the creature's Fortitude DC. On a success, the creature becomes drained 1, and the vrykolakas regains HP equal to 10% of its maximum HP, gaining any excess HP as temporary Hit Points. Drinking Blood from a creature that's already drained doesn't restore any HP to the vampire, but it increases the creature's drained condition value by 1. A vrykolakas can also consume blood that's been emptied into a vessel for sustenance, but it gains no HP from doing so.  \n  \n The target creature's drained condition value decreases by 1 per week. A blood transfusion, which requires a successful DC 20 Medicine check and sufficient blood or a blood donor, reduces the drained value by 1 after 10 minutes.   \n  \n**Rend** [#] The vrykolakas gains the Rend action with its claws.",
+          "text": "If the base creature becoming a vrykolakas has any abilities that specifically come from it being a living creature, it loses them. It also loses any traits that represented its life as a living creature, such as human and humanoid. You might also need to adjust abilities that conflict with the vrykolakas' theme. All vrykolakas gain the following abilities.   \n  \n**Darkvision**   \n  \n**Swift Tracker** The vrykolakas moves at full Speed while Tracking.   \n  \n**Negative Healing**   \n  \n**Immunities** death effects, disease, paralyzed, poison, sleep   \n  \n**Feral Corruption** [-] (curse, divine, incapacitation, mental, necromancy, possession) **Trigger** The vrykolakas is reduced to 0 Hit Points, and an animal is within 100 feet; **Effect** Unlike most other undead, a vrykolakas isn't destroyed when it reaches 0 HP. Instead, it attempts to cast its spirit into an animal within 100 feet, which must attempt a Will save (use a high DC for the vrykolakas's level from the Spell DC and Spell Attack Roll table). On a failure, the animal is possessed. This has the effects of the *possession* spell, but it lasts a number of days equal to the vrykolakas's level. This possession can't be counteracted with magic (though *remove curse* works against it normally).  \n  \n If the animal succeeds at its save, the vrykolakas can attempt to possess a different animal within 100 feet. If at any point an animal critically succeeds at its save or no animal is within 100 feet, the vrykolakas fails to possess anything and is destroyed.  \n  \n A vrykolakas possessing an animal seeks out its burial site (see Burial Site Bound below) immediately, burying itself there. While the vrykolakas is in this state of recovery, its animal host is paralyzed, and beheading it destroys the vrykolakas and kills its host. Removing the curse destroys the vrykolakas and returns the animal to normal. After 1d4 days, if the vrykolakas hasn't been destroyed, the animal dies and the vrykolakas rises in a new body that's identical to its previous one, formed from the animal's remains.   \n  \n**Vrykolakas Vulnerabilities** Vrykolakas all have the following vulnerabilities. \n* **Burial Site Bound** A vrykolakas is bound to the place of its death or interment. It must return to this location once per week and bury itself in the earth for 24 hours, during which time it is paralyzed and can be beheaded. If it is unable to return to this site, it is reduced to 0 Hit Points and attempts to use Feral Corruption; if this host animal can't return to the burial site before the possession effect ends, the vrykolakas is destroyed and the animal host returns to normal.\n* **Vulnerable to Decapitation** A vrykolakas that is beheaded can't use its Feral Possession, and a beheaded corpse cannot rise as a vrykolakas.\n**Climb Speed** A vrykolakas gains a climb Speed equal to one-half its land Speed.   \n  \n**Claws** If the base creature had hands, it gains an unarmed claw Strike that deals slashing damage and has the agile trait. Use the moderate damage for the creature's level on the Strike Damage table.   \n  \n**Fangs** The teeth of the vrykolakas grow long, sharp, and deadly, granting it a fangs Strike: an unarmed attack that deals piercing damage and enables the use of its Drink Blood ability. Use the high damage for the creature's level on the Strike Damage table.   \n  \n**Drink Blood** [#] (divine, necromancy) **Requirements** The vrykolakas' last action was a successful fangs Strike; **Effect** The vrykolakas sinks its fangs into that creature to drink its blood. This requires an Athletics check against the creature's Fortitude DC. On a success, the creature becomes drained 1, and the vrykolakas regains HP equal to 10% of its maximum HP, gaining any excess HP as temporary Hit Points. Drinking Blood from a creature that's already drained doesn't restore any HP to the vampire, but it increases the creature's drained condition value by 1. A vrykolakas can also consume blood that's been emptied into a vessel for sustenance, but it gains no HP from doing so.  \n  \n The target creature's drained condition value decreases by 1 per week. A blood transfusion, which requires a successful DC 20 Medicine check and sufficient blood or a blood donor, reduces the drained value by 1 after 10 minutes.   \n  \n**Rend** [#] The vrykolakas gains the Rend action with its claws.",
           "type": "section"
         },
         {
