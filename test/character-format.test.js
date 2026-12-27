@@ -130,7 +130,7 @@ test('two equipped longswords are two Strikes and two gear entries, in step orde
   const sword = steps.find((s) => s.params.item?.game_id === REFS.longsword.game_id);
   steps.push({ ...structuredClone(sword), id: '01JG4ZA0000000000000000099' });
   const sb = write(steps).stat_block;
-  assert.deepEqual(sb.offense.offensive_actions.map((a) => [a.attack.weapon, a.attack.bonus.bonuses, a.attack.damage[0].formula]), [['longsword', [9, 4, -1], '1d8+4'], ['longsword', [9, 4, -1], '1d8+4']]);
+  assert.deepEqual(sb.offense.offensive_actions.map((a) => [a.attack.weapon, a.attack.bonus.bonuses, a.attack.damage[0].formula]), [['longsword', [9, 4, -1], '1d8+4'], ['longsword', [9, 4, -1], '1d8+4'], ['fist', [9, 5, 1], '1d4+4']], 'the root\'s Fist last: root/fist sorts after the step ids');
   assert.deepEqual(sb.gear.map((g) => g.name), ['scale mail', 'longsword', 'steel shield', 'longsword']);
 });
 
@@ -165,7 +165,7 @@ test('a granted weapon is a Strike too, and not gear; a rank node outside the sc
     nodes: { ...fighter.nodes, 'rank.foo': { base: 1, data: { fold: 'rank' } }, 'rank.weapons.sword': { base: 1, data: { fold: 'rank' } } } };
   const claws = { ...sword, id: 'pf2e:test:claws', name: 'Claws', json: { ...sword.json, name: 'Claws' } };
   const doc = write(F1.steps, { [REFS.fighter.game_id]: clawed, 'pf2e:test:claws': claws });
-  assert.deepEqual(doc.stat_block.offense.offensive_actions.map((a) => a.attack.weapon), ['claws', 'longsword'], "by path: the class's grant (step 5) before the longsword (step 25)");
+  assert.deepEqual(doc.stat_block.offense.offensive_actions.map((a) => a.attack.weapon), ['claws', 'longsword', 'fist'], "by path: the class's grant (step 5) before the longsword (step 25), then the root's Fist");
   assert.deepEqual(doc.stat_block.gear.map((g) => g.name), ['scale mail', 'longsword', 'steel shield']);
   assert.deepEqual([doc.character.proficiencies.foo, Object.keys(doc.character.proficiencies.weapons)], [undefined, ['unarmed', 'simple', 'martial', 'advanced']]);
 });

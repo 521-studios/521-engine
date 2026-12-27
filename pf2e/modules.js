@@ -21,8 +21,24 @@ const boosted = ({ graph, args }) => {
   return r > 4 ? 4 + Math.floor((r - 4) / 2) : r;
 };
 
-export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted };
+// Arctic Elf (Player Core p. 47): cold resistance equal to half your level (minimum 1).
+const halfLevelMin1 = ({ graph }) => Math.max(1, Math.floor(graph.resolve('level') / 2));
+
+// A Strike's proficiency (Player Core p. 13): the better of its weapon category's and its group's ranks.
+const strikeProficiency = ({ graph, args }) => {
+  const r = Math.max(...args.ranks.map((n) => graph.resolve(n)));
+  return r > 0 ? 2 * r + graph.resolve('level') : 0;
+};
+
+// Finesse (Player Core p. 282): the attack uses Strength or Dexterity, whichever is better. Damage stays Strength.
+const finesse = ({ graph }) => Math.max(graph.resolve('attributes.str'), graph.resolve('attributes.dex'));
+
+export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
+  'cmp:524521368d66': halfLevelMin1, 'cmp:dc73adc787cb': strikeProficiency, 'cmp:1f4dc005fb0e': finesse };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
 export const BOOSTED = 'cmp:ace8ac63bcab';
+export const HALF_LEVEL_MIN_1 = 'cmp:524521368d66';
+export const STRIKE_PROFICIENCY = 'cmp:dc73adc787cb';
+export const FINESSE = 'cmp:1f4dc005fb0e';

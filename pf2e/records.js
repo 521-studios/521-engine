@@ -3,6 +3,7 @@
 // (fc82.2), so an overlay never repeats a printed field.
 import { OVERLAYS } from './records/index.js';
 import { COMMON_LANGUAGES } from './rules.js';
+import { strikeRules } from './strikes.js';
 
 // The overlay for a ref: by its entry_id (a published record's), else its id (a rule's, such as pf2e:rules:character).
 // null if there is none: such a record loads with no rules (§6). Indexed on first use, since goja's bundle defines
@@ -128,6 +129,13 @@ export function mergeOverlay(published, overlay) {
   const again = (overlay.effects ?? []).find((e) => e?.entry && keys.has(`${e.target}\u0000${e.entry.id}`));
   if (again) throw new Error(`${overlay.id}: the overlay adds ${again.entry.id} to ${again.target}, which the published record gives`);
   const rules = printedRules(published);
+  // An overlay that lists Strikes and writes none of their nodes gets them from the printed mode (fc82.6: the Fist).
+  if (overlay.strikes && !Object.keys(overlay.nodes ?? {}).some((k) => k.startsWith('strikes.'))) {
+    const strike = strikeRules(published, overlay.strikes);
+    Object.assign(rules.nodes, strike.nodes);
+    rules.effects.push(...strike.effects);
+    rules.damage = strike.damage;
+  }
   for (const [kind, ids] of [['node', Object.keys(rules.nodes)], ['choice', rules.choices.map((c) => c.id)]]) {
     const mine = kind === 'node' ? Object.keys(overlay.nodes ?? {}) : (overlay.choices ?? []).map((c) => c?.id);
     const both = ids.find((id) => mine.includes(id));
@@ -136,7 +144,17 @@ export function mergeOverlay(published, overlay) {
   return {
     ...overlay, json: published,
     ...(Object.keys(rules.nodes).length ? { nodes: { ...rules.nodes, ...overlay.nodes } } : {}),
+    ...(rules.damage ? { damage: { ...rules.damage, ...overlay.damage } } : {}),
     effects: [...(overlay.effects ?? []), ...given, ...rules.effects],
     ...(rules.choices.length ? { choices: [...rules.choices, ...(overlay.choices ?? [])] } : {}),
   };
+}
+
+// A record of our own that carries its printed form as json (fc82.6: the animal attacks Howl of the Wild prints only
+// as a table) loads as a published one would; any other overlay loads as it is.
+export function ownRecord(ref) {
+  const o = overlayFor(ref);
+  if (!o?.json) return o;
+  const { json, ...overlay } = o;
+  return mergeOverlay(json, overlay);
 }

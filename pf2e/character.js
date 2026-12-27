@@ -131,6 +131,8 @@ export function characterDocument(result, { name, license } = {}) {
   for (const m of sb.offense.speed.movement) m.name = `${m.value} feet`;
   // Other Speeds and resistances (fc82.6), as pfsrd2-data writes a monster's: "climb 20 feet"; cold 1 under hitpoints.
   for (const s of SPEEDS) if (value(`speed.${s}`) > 0) sb.offense.speed.movement.push(section('speed', { movement_type: s, name: `${s} ${value(`speed.${s}`)} feet`, value: value(`speed.${s}`) }));
+  // No land Speed (an aquatic animal's) is no walk entry, as pfsrd2-data writes a swimming monster's.
+  if (sb.offense.speed.movement.length > 1 && sb.offense.speed.movement[0].value <= 0) sb.offense.speed.movement.shift();
   const resistances = RESISTANCES.filter((r) => value(`resistances.${r}`) > 0).map((r) => section('resistance', { name: r, value: value(`resistances.${r}`) }));
   if (resistances.length) sb.defense.hitpoints[0].resistances = resistances;
 
@@ -147,6 +149,9 @@ export function characterDocument(result, { name, license } = {}) {
     sb.gear.push(entry);
   }
   for (const a of applications.filter((x) => x.record.strikes).sort(byPath)) {
+    // A grant shown only while a node is above 0 and nothing else applies its record (the root's Fist, which an
+    // animal attack replaces, or a picked Fist repeats).
+    if (typeof a.via?.shown_while === 'string' && (value(a.via.shown_while) <= 0 || applications.some((b) => b !== a && b.record.id === a.record.id))) continue;
     const item = a.record.json;
     for (const [id, s] of Object.entries(a.record.strikes)) {
       const mode = (item?.stat_block?.offense?.weapon_modes ?? []).find((m) => m?.subtype === s?.mode);

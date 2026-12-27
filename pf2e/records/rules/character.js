@@ -6,7 +6,8 @@ import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from '../../rules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS = Object.keys(SKILL_ATTRIBUTES);
-const GROUPS = ['axe', 'bow', 'brawling', 'club', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'spear', 'sword'];
+// Every weapon group a published weapon names.
+const GROUPS = ['axe', 'bomb', 'bow', 'brawling', 'club', 'crossbow', 'dart', 'firearm', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'sling', 'spear', 'sword'];
 // A rank node folds (doc 14 §3), so every rank the build reads is declared here, at untrained.
 const RANK = { base: 0, data: { fold: 'rank' } };
 const proficient = (target, rank) => ({ target, compute: PROFICIENCY, args: { rank } });
@@ -16,8 +17,11 @@ const boosts = (id, level, count) => ({ id, level, count, distinct: true, option
 // A filter value { node: 'ancestry.trait' } reads the node's data.value (doc 14 §4).
 // An ancestry feat has a trait the ancestry.feat_traits list holds (fc82.6): the ancestry's name, and a versatile
 // heritage's own (Aiuvarin's aiuvarin and elf).
-const ancestryFeat = (level) => ({ id: `ancestry-feat-${level}`, level, feat_kind: 'ancestry', from: { type: 'feat', any_trait: { list: 'ancestry.feat_traits' }, level: { max: level } } });
+const ancestryFeat = (level) => ({ id: `ancestry-feat-${level}`, level, feat_kind: 'ancestry', from: { type: 'feat', any_trait: { list: 'ancestry.feat_traits', empty: 'choose an ancestry first' }, level: { max: level } } });
 
+
+// Every character's Fist (Player Core p. 277), granted, shown while unarmed.fist is above 0: an animal attack replaces it.
+const FIST = { name: 'Fist', entry_id: 'c01d2f4d-3983-4fe9-b945-8dd4ebdb6673', game_id: '41420393d7c15ebb1be50bdddce737fc', book: 'Player Core', page: 277 };
 
 export default {
   id: 'pf2e:rules:character', name: 'Character', type: 'rule',
@@ -28,6 +32,7 @@ export default {
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
+    'unarmed.fist': { base: 1 },
     languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true }, 'ancestry.feat_traits': { list: true },
     ...Object.fromEntries(SPEEDS.map((s) => [`speed.${s}`, { base: 0 }])),
     // Every effect on one is a bonus_type resistance, so the highest counts.
@@ -76,6 +81,7 @@ export default {
     boosts('boosts-1', 1, 4), ...[5, 10, 15, 20].map((l) => boosts(`boosts-${l}`, l, 4)),
     ...[1, 5, 9, 13, 17].map(ancestryFeat),
   ],
+  grants: [{ id: 'fist', ref: FIST, shown_while: 'unarmed.fist' }],
   // How a skill no record declared is built, once, when a pick or an effect with new: 'skill' first names it
   // (doc 14 §2). {new} is the skill's name. A new skill is a Lore, so it uses Int.
   expansions: {

@@ -202,6 +202,35 @@
       },
       "additionalProperties": false
     },
+    "shipped_ref": {
+      "description": "A record 521 ships with the system rules (pf2e/records), for what print gives only as text or a table: Awakened Animal's animal attacks, Swimming Animal's forms. book and page let a reader without our records find what it stands for.",
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "book",
+        "page"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^pf2e:[a-z0-9:_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "book": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
     "step": {
       "description": "A step kind this format doesn't define is kept, and waits (labs.md §7).",
       "type": "object",
@@ -304,6 +333,9 @@
           "oneOf": [
             {
               "$ref": "#/$defs/ref"
+            },
+            {
+              "$ref": "#/$defs/shipped_ref"
             },
             {
               "description": "A value, such as a skill. name is shown for a value the player made up, such as a Lore.",
@@ -808,7 +840,7 @@
               "additionalProperties": false
             },
             "weapon_groups": {
-              "description": "A rank for one weapon group's simple and martial weapons and unarmed attacks, as fighter weapon mastery gives (Player Core p. 143). It doesn't cover the group's advanced weapons, whose rank 0.1 doesn't record; a weapon the character carries has its real numbers in its Strike.",
+              "description": "A rank for one weapon group's simple and martial weapons and unarmed attacks, as fighter weapon mastery gives (Player Core p. 139). It doesn't cover the group's advanced weapons, whose rank 0.1 doesn't record; a weapon the character carries has its real numbers in its Strike.",
               "$ref": "#/$defs/ranks"
             },
             "skills": {
