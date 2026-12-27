@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mergeOverlay, overlayFor } from '../../../pf2e/records.js';
 import { OVERLAYS } from '../../../pf2e/records/index.js';
-import { MODULES as PF2E_MODULES } from '../../../pf2e/modules.js';
+import { MODULES as PF2E_MODULES, WEAPON_SPECIALIZATION } from '../../../pf2e/modules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const GROUPS = ['axe', 'bow', 'brawling', 'club', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'spear', 'sword'];
@@ -145,6 +145,7 @@ const LONGSWORD = {
     { target: 'strikes.{app}.melee.map2', from: 'strikes.{app}.melee.attack' },
     { target: 'strikes.{app}.melee.map3', from: 'strikes.{app}.melee.attack' },
     { target: 'strikes.{app}.melee.damage.0.flat', from: 'attributes.str', bonus_type: 'ability' },
+    { target: 'strikes.{app}.melee.damage.0.flat', compute: WEAPON_SPECIALIZATION, args: { ranks: ['rank.weapons.martial', 'rank.weapon_groups.sword'] } },
   ],
 };
 // A shield's +2 counts only when raised; the sheet shows it as a note, not in AC.

@@ -463,3 +463,15 @@ test('build() lists each application\'s not_encoded rules: the Fighter\'s Reacti
   assert.deepEqual(at(3).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:bravery', 'pf2e:class-feature:fighter:reactive-strike']);
   assert.match(at(3).find((x) => x.record.endsWith('bravery')).rules[0], /fear effect/);
 });
+
+test('weapon specialization: by each Strike\'s own rank from 7th level, greater from 15th, on the Longsword and the Fist', () => {
+  const F5 = EXAMPLES['fighter-5'];
+  const flat = (n) => {
+    const g = build(ROOT, F5.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), recordFor, { registry: REGISTRY, lists: LISTS }).graph;
+    const strike = (re) => g.resolve(g.names().find((x) => re.test(x)));
+    return [strike(/^strikes\.root\/fist\.melee\.damage\.0\.flat$/), strike(/^strikes\.(?!root).*\.melee\.damage\.0\.flat$/)];
+  };
+  // Str +4. The Fist is expert (unarmed) until Weapon Legend makes it master at 13th; the Longsword is master from 5th
+  // (Fighter Weapon Mastery, swords).
+  assert.deepEqual([flat(5), flat(7), flat(15)], [[4, 4], [4 + 2, 4 + 3], [4 + 6, 4 + 6]]);
+});
