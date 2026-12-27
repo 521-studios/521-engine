@@ -1,0 +1,260 @@
+{
+  "format": "521-lab-record",
+  "format_version": "0.1",
+  "type": "character",
+  "system": "pf2e",
+  "name": "Unfinished",
+  "base": null,
+  "steps": [
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000002",
+      "v": 1,
+      "params": {
+        "slot": "root/ancestry",
+        "pick": {
+          "name": "Human",
+          "entry_id": "0ebdec94-d0fc-41f9-947e-5ee069cfbf06",
+          "game_id": "d93c1ebc7836c43872de3a8fbe3d508c",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 63
+        }
+      }
+    }
+  ],
+  "json": {
+    "name": "Unfinished",
+    "type": "character",
+    "license": {
+      "license": "Open RPG Creative license",
+      "name": "ORC Notice",
+      "sections": [
+        {
+          "name": "Attribution",
+          "sections": [
+            {
+              "name": "Player Core",
+              "text": "***Pathfinder Player Core*** © 2023 Paizo Inc., Designed by Logan Bonner, Jason Bulmahn, Stephen Radney-MacFarland, and Mark Seifter. Authors: Alexander Augunas, Kate Baker, Logan Bonner, Jason Bulmahn, Carlos Cabrera, Calder CaDavid, James Case, Eleanor Ferron, Steven Hammond, Joan Hong, Vanessa Hoskins, James Jacobs, Jenny Jarzabski, Erik Keith, Dustin Knight, Lyz Liddell, Luis Loza, Patchen Mortimer, Dennis Muldoon, Stephen Radney-MacFarland, Mikhail Rekun, David N. Ross, Michael Sayre, Mark Seifter, Kendra Leigh Speedling, Mark Thompson, Clark Valentine, Andrew White, Landon Winkler, and Linda Zayas-Palmer",
+              "type": "section"
+            }
+          ],
+          "text": "This product is based on the following Licensed Material:",
+          "type": "section"
+        },
+        {
+          "name": "Attributing us",
+          "sections": [
+            {
+              "name": "Pathfinder Open Reference",
+              "text": "© 2023 Masterwork Tools LLC, Authors: Devon Jones, Monica Jones.",
+              "type": "section"
+            }
+          ],
+          "text": "If you use our Licensed Material in your own published works, please credit us as follows:",
+          "type": "section"
+        },
+        {
+          "name": "Reserved Material",
+          "text": "Reserved Material elements in this product include, but may not be limited to: [none]",
+          "type": "section"
+        },
+        {
+          "name": "Expressly Designated Licensed Material",
+          "text": "The following elements are owned by the Licensor and would otherwise constitute Reserved Material and are hereby designated as Licensed Material: [None].",
+          "type": "section"
+        }
+      ],
+      "subtype": "license",
+      "text": "This product is licensed under the ORC License to be held in the Library of Congress and available online at various locations including paizo.com/orclicense, azoralaw.com/orclicense, and others. All warranties are disclaimed as set forth therein.",
+      "type": "section"
+    },
+    "stat_block": {
+      "name": "Unfinished",
+      "type": "stat_block",
+      "sources": [
+        {
+          "errata": {
+            "alt": "2.0",
+            "aonid": 216,
+            "game-obj": "Sources",
+            "name": "2.0",
+            "type": "link"
+          },
+          "link": {
+            "alt": "Player Core pg. 63",
+            "aonid": 216,
+            "game-obj": "Sources",
+            "name": "Player Core pg. 63",
+            "type": "link"
+          },
+          "name": "Player Core",
+          "page": 63,
+          "type": "source"
+        }
+      ],
+      "creature_type": {
+        "name": "creature_type",
+        "level": 1,
+        "size": "Medium",
+        "rarity": "Common",
+        "creature_types": [
+          "Humanoid"
+        ],
+        "traits": [
+          {
+            "name": "Human",
+            "type": "trait"
+          },
+          {
+            "name": "Humanoid",
+            "type": "trait"
+          }
+        ],
+        "subtype": "creature_type",
+        "type": "stat_block_section"
+      },
+      "senses": {
+        "perception": {
+          "value": 0,
+          "subtype": "perception",
+          "type": "stat_block_section"
+        },
+        "subtype": "senses",
+        "type": "stat_block_section"
+      },
+      "statistics": {
+        "str": 0,
+        "dex": 0,
+        "con": 0,
+        "int": 0,
+        "wis": 0,
+        "cha": 0,
+        "skills": [],
+        "subtype": "statistics",
+        "type": "stat_block_section"
+      },
+      "defense": {
+        "ac": {
+          "value": 10,
+          "subtype": "armor_class",
+          "type": "stat_block_section"
+        },
+        "saves": {
+          "fort": {
+            "name": "Fort",
+            "value": 0,
+            "subtype": "save",
+            "type": "stat_block_section"
+          },
+          "ref": {
+            "name": "Ref",
+            "value": 0,
+            "subtype": "save",
+            "type": "stat_block_section"
+          },
+          "will": {
+            "name": "Will",
+            "value": 0,
+            "subtype": "save",
+            "type": "stat_block_section"
+          },
+          "subtype": "saves",
+          "type": "stat_block_section"
+        },
+        "hitpoints": [
+          {
+            "hp": 8,
+            "subtype": "hitpoints",
+            "type": "stat_block_section"
+          }
+        ],
+        "subtype": "defense",
+        "type": "stat_block_section"
+      },
+      "offense": {
+        "speed": {
+          "movement": [
+            {
+              "movement_type": "walk",
+              "name": "25 feet",
+              "value": 25,
+              "subtype": "speed",
+              "type": "stat_block_section"
+            }
+          ],
+          "subtype": "speeds",
+          "type": "stat_block_section"
+        },
+        "offensive_actions": [],
+        "subtype": "offense",
+        "type": "stat_block_section"
+      },
+      "gear": []
+    },
+    "character": {
+      "ancestry": {
+        "name": "Human",
+        "entry_id": "0ebdec94-d0fc-41f9-947e-5ee069cfbf06",
+        "game_id": "d93c1ebc7836c43872de3a8fbe3d508c",
+        "version": "1.0",
+        "book": "Player Core",
+        "page": 63
+      },
+      "heritage": null,
+      "background": null,
+      "class": null,
+      "key_attribute": null,
+      "class_dc": 10,
+      "proficiencies": {
+        "perception": 0,
+        "saves": {
+          "fortitude": 0,
+          "reflex": 0,
+          "will": 0
+        },
+        "class_dc": 0,
+        "armor": {
+          "unarmored": 0,
+          "light": 0,
+          "medium": 0,
+          "heavy": 0
+        },
+        "weapons": {
+          "unarmed": 0,
+          "simple": 0,
+          "martial": 0,
+          "advanced": 0
+        },
+        "weapon_groups": {},
+        "skills": {}
+      },
+      "attribute_boosts": [],
+      "feats": [],
+      "class_features": []
+    }
+  },
+  "open": [
+    {
+      "slot": "root/level"
+    },
+    {
+      "slot": "root/heritage"
+    },
+    {
+      "slot": "root/background"
+    },
+    {
+      "slot": "root/class"
+    },
+    {
+      "slot": "root/boosts-1"
+    },
+    {
+      "slot": "root/ancestry-feat-1"
+    },
+    {
+      "slot": "01JG4ZA0000000000000000002/boosts"
+    }
+  ]
+}

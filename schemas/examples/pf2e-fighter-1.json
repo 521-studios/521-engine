@@ -1,0 +1,859 @@
+{
+  "format": "521-lab-record",
+  "format_version": "0.1",
+  "type": "character",
+  "system": "pf2e",
+  "name": "Brann Holt",
+  "base": null,
+  "steps": [
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000001",
+      "v": 1,
+      "params": {
+        "slot": "root/level",
+        "pick": {
+          "number": 1
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000002",
+      "v": 1,
+      "params": {
+        "slot": "root/ancestry",
+        "pick": {
+          "name": "Human",
+          "entry_id": "0ebdec94-d0fc-41f9-947e-5ee069cfbf06",
+          "game_id": "d93c1ebc7836c43872de3a8fbe3d508c",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 63
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000003",
+      "v": 1,
+      "params": {
+        "slot": "root/heritage",
+        "pick": {
+          "name": "Skilled Human",
+          "entry_id": "d8eeeb45-5435-4f0d-a2c6-25f836e6448d",
+          "game_id": "7aab2afb8dec6b71d0cbe9e1f6b432ed",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 63
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000004",
+      "v": 1,
+      "params": {
+        "slot": "root/background",
+        "pick": {
+          "name": "Guard",
+          "entry_id": "55812af6-55e0-4538-892c-1bf13a7d3855",
+          "game_id": "e0705eb51ca3a3c2de3dd17195b3a86f",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 86
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000005",
+      "v": 1,
+      "params": {
+        "slot": "root/class",
+        "pick": {
+          "name": "Fighter",
+          "entry_id": "7ecfd54a-8eda-4731-83a6-9a3917d45316",
+          "game_id": "c6ee5aaa5b9003079e9408e18e639f2b",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 136
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000006",
+      "v": 1,
+      "params": {
+        "slot": "root/boosts-1",
+        "pick": {
+          "value": "str"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000007",
+      "v": 1,
+      "params": {
+        "slot": "root/boosts-1",
+        "pick": {
+          "value": "dex"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000008",
+      "v": 1,
+      "params": {
+        "slot": "root/boosts-1",
+        "pick": {
+          "value": "con"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000009",
+      "v": 1,
+      "params": {
+        "slot": "root/boosts-1",
+        "pick": {
+          "value": "wis"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000010",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000002/boosts",
+        "pick": {
+          "value": "str"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000011",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000002/boosts",
+        "pick": {
+          "value": "con"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000012",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000004/boost-str-cha",
+        "pick": {
+          "value": "str"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000013",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000004/boost-free",
+        "pick": {
+          "value": "wis"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000014",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000004/lore",
+        "pick": {
+          "value": "legal_lore"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000015",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000005/key-attribute",
+        "pick": {
+          "value": "str"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000016",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000005/class-skill",
+        "pick": {
+          "value": "athletics"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000017",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000005/skills",
+        "pick": {
+          "value": "acrobatics"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000018",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000005/skills",
+        "pick": {
+          "value": "medicine"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000019",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000005/skills",
+        "pick": {
+          "value": "survival"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000020",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000003/skill",
+        "pick": {
+          "value": "stealth"
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000021",
+      "v": 1,
+      "params": {
+        "slot": "root/ancestry-feat-1",
+        "pick": {
+          "name": "Natural Ambition",
+          "entry_id": "4420f3da-a1ef-4f77-bb4c-025bcae8047d",
+          "game_id": "b65b86ca682c133f8773cdfc0c4ba213",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 64
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000022",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000021/class-feat",
+        "pick": {
+          "name": "Reactive Shield",
+          "entry_id": "720d754f-a20d-4e9b-9503-00bf372e6c6a",
+          "game_id": "e0d1b1a5f71fb9d3ac9ebd26d43673f7",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 140
+        }
+      }
+    },
+    {
+      "kind": "choice",
+      "id": "01JG4ZA0000000000000000023",
+      "v": 1,
+      "params": {
+        "slot": "01JG4ZA0000000000000000005/fighter-feat-1",
+        "pick": {
+          "name": "Sudden Charge",
+          "entry_id": "60805fce-38a8-4df4-aec6-d1b289a6e18d",
+          "game_id": "73817d300467d662885afa946489e95b",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 141
+        }
+      }
+    },
+    {
+      "kind": "equip",
+      "id": "01JG4ZA0000000000000000024",
+      "v": 1,
+      "params": {
+        "item": {
+          "name": "Scale Mail",
+          "entry_id": "b6cbea8d-254c-4550-af36-9267e3915101",
+          "game_id": "355874a3ee82aede102a257dc93eec28",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 273
+        }
+      }
+    },
+    {
+      "kind": "equip",
+      "id": "01JG4ZA0000000000000000025",
+      "v": 1,
+      "params": {
+        "item": {
+          "name": "Longsword",
+          "entry_id": "f1f26751-97ee-43e1-b46c-e37d23b14bbc",
+          "game_id": "f6e1f719db33c2eabd15f4c9bbb0c9a1",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 278
+        }
+      }
+    },
+    {
+      "kind": "equip",
+      "id": "01JG4ZA0000000000000000026",
+      "v": 1,
+      "params": {
+        "item": {
+          "name": "Steel Shield",
+          "entry_id": "7b81a7bb-bdf8-4c45-bb3a-ad5b7cde04e8",
+          "game_id": "b1bb53879e212d0294505979985c8041",
+          "version": "1.0",
+          "book": "Player Core",
+          "page": 274
+        }
+      }
+    }
+  ],
+  "json": {
+    "name": "Brann Holt",
+    "type": "character",
+    "license": {
+      "license": "Open RPG Creative license",
+      "name": "ORC Notice",
+      "sections": [
+        {
+          "name": "Attribution",
+          "sections": [
+            {
+              "name": "Player Core",
+              "text": "***Pathfinder Player Core*** © 2023 Paizo Inc., Designed by Logan Bonner, Jason Bulmahn, Stephen Radney-MacFarland, and Mark Seifter. Authors: Alexander Augunas, Kate Baker, Logan Bonner, Jason Bulmahn, Carlos Cabrera, Calder CaDavid, James Case, Eleanor Ferron, Steven Hammond, Joan Hong, Vanessa Hoskins, James Jacobs, Jenny Jarzabski, Erik Keith, Dustin Knight, Lyz Liddell, Luis Loza, Patchen Mortimer, Dennis Muldoon, Stephen Radney-MacFarland, Mikhail Rekun, David N. Ross, Michael Sayre, Mark Seifter, Kendra Leigh Speedling, Mark Thompson, Clark Valentine, Andrew White, Landon Winkler, and Linda Zayas-Palmer",
+              "type": "section"
+            }
+          ],
+          "text": "This product is based on the following Licensed Material:",
+          "type": "section"
+        },
+        {
+          "name": "Attributing us",
+          "sections": [
+            {
+              "name": "Pathfinder Open Reference",
+              "text": "© 2023 Masterwork Tools LLC, Authors: Devon Jones, Monica Jones.",
+              "type": "section"
+            }
+          ],
+          "text": "If you use our Licensed Material in your own published works, please credit us as follows:",
+          "type": "section"
+        },
+        {
+          "name": "Reserved Material",
+          "text": "Reserved Material elements in this product include, but may not be limited to: [none]",
+          "type": "section"
+        },
+        {
+          "name": "Expressly Designated Licensed Material",
+          "text": "The following elements are owned by the Licensor and would otherwise constitute Reserved Material and are hereby designated as Licensed Material: [None].",
+          "type": "section"
+        }
+      ],
+      "subtype": "license",
+      "text": "This product is licensed under the ORC License to be held in the Library of Congress and available online at various locations including paizo.com/orclicense, azoralaw.com/orclicense, and others. All warranties are disclaimed as set forth therein.",
+      "type": "section"
+    },
+    "stat_block": {
+      "name": "Brann Holt",
+      "type": "stat_block",
+      "sources": [
+        {
+          "errata": {
+            "alt": "2.0",
+            "aonid": 216,
+            "game-obj": "Sources",
+            "name": "2.0",
+            "type": "link"
+          },
+          "link": {
+            "alt": "Player Core pg. 63",
+            "aonid": 216,
+            "game-obj": "Sources",
+            "name": "Player Core pg. 63",
+            "type": "link"
+          },
+          "name": "Player Core",
+          "page": 63,
+          "type": "source"
+        },
+        {
+          "errata": {
+            "alt": "2.0",
+            "aonid": 216,
+            "game-obj": "Sources",
+            "name": "2.0",
+            "type": "link"
+          },
+          "link": {
+            "alt": "Player Core pg. 86",
+            "aonid": 216,
+            "game-obj": "Sources",
+            "name": "Player Core pg. 86",
+            "type": "link"
+          },
+          "name": "Player Core",
+          "page": 86,
+          "type": "source"
+        },
+        {
+          "errata": {
+            "alt": "2.0",
+            "aonid": 216,
+            "game-obj": "Sources",
+            "name": "2.0",
+            "type": "link"
+          },
+          "link": {
+            "alt": "Player Core pg. 136",
+            "aonid": 216,
+            "game-obj": "Sources",
+            "name": "Player Core pg. 136",
+            "type": "link"
+          },
+          "name": "Player Core",
+          "page": 136,
+          "type": "source"
+        }
+      ],
+      "creature_type": {
+        "name": "creature_type",
+        "level": 1,
+        "size": "Medium",
+        "rarity": "Common",
+        "creature_types": [
+          "Humanoid"
+        ],
+        "traits": [
+          {
+            "name": "Human",
+            "type": "trait"
+          },
+          {
+            "name": "Humanoid",
+            "type": "trait"
+          }
+        ],
+        "subtype": "creature_type",
+        "type": "stat_block_section"
+      },
+      "senses": {
+        "perception": {
+          "value": 7,
+          "subtype": "perception",
+          "type": "stat_block_section"
+        },
+        "subtype": "senses",
+        "type": "stat_block_section"
+      },
+      "statistics": {
+        "str": 4,
+        "dex": 1,
+        "con": 2,
+        "int": 0,
+        "wis": 2,
+        "cha": 0,
+        "skills": [
+          {
+            "name": "Acrobatics",
+            "value": 4,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Athletics",
+            "value": 7,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Intimidation",
+            "value": 3,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Legal Lore",
+            "value": 3,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Medicine",
+            "value": 5,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Stealth",
+            "value": 4,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Survival",
+            "value": 5,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          }
+        ],
+        "languages": {
+          "languages": [
+            {
+              "name": "Common",
+              "subtype": "language",
+              "type": "stat_block_section"
+            },
+            {
+              "name": "Dwarven",
+              "subtype": "language",
+              "type": "stat_block_section"
+            }
+          ],
+          "subtype": "languages",
+          "type": "stat_block_section"
+        },
+        "subtype": "statistics",
+        "type": "stat_block_section"
+      },
+      "defense": {
+        "ac": {
+          "value": 17,
+          "modifiers": [
+            {
+              "name": "19 with shield raised",
+              "subtype": "modifier",
+              "type": "stat_block_section"
+            }
+          ],
+          "subtype": "armor_class",
+          "type": "stat_block_section"
+        },
+        "saves": {
+          "fort": {
+            "name": "Fort",
+            "value": 7,
+            "subtype": "save",
+            "type": "stat_block_section"
+          },
+          "ref": {
+            "name": "Ref",
+            "value": 6,
+            "subtype": "save",
+            "type": "stat_block_section"
+          },
+          "will": {
+            "name": "Will",
+            "value": 5,
+            "subtype": "save",
+            "type": "stat_block_section"
+          },
+          "subtype": "saves",
+          "type": "stat_block_section"
+        },
+        "hitpoints": [
+          {
+            "hp": 20,
+            "subtype": "hitpoints",
+            "type": "stat_block_section"
+          }
+        ],
+        "subtype": "defense",
+        "type": "stat_block_section"
+      },
+      "offense": {
+        "speed": {
+          "movement": [
+            {
+              "movement_type": "walk",
+              "name": "25 feet",
+              "value": 25,
+              "subtype": "speed",
+              "type": "stat_block_section"
+            }
+          ],
+          "subtype": "speeds",
+          "type": "stat_block_section"
+        },
+        "offensive_actions": [
+          {
+            "name": "Melee",
+            "offensive_action_type": "attack",
+            "attack": {
+              "name": "Melee",
+              "attack_type": "melee",
+              "weapon": "longsword",
+              "bonus": {
+                "bonuses": [
+                  9,
+                  4,
+                  -1
+                ],
+                "subtype": "attack_bonus",
+                "type": "stat_block_section"
+              },
+              "damage": [
+                {
+                  "formula": "1d8+4",
+                  "damage_type": "slashing",
+                  "subtype": "attack_damage",
+                  "type": "stat_block_section"
+                }
+              ],
+              "traits": [
+                {
+                  "name": "Versatile P",
+                  "type": "trait"
+                }
+              ],
+              "subtype": "attack",
+              "type": "stat_block_section"
+            },
+            "subtype": "offensive_action",
+            "type": "stat_block_section"
+          }
+        ],
+        "subtype": "offense",
+        "type": "stat_block_section"
+      },
+      "gear": [
+        {
+          "name": "scale mail",
+          "subtype": "item",
+          "type": "stat_block_section"
+        },
+        {
+          "name": "longsword",
+          "subtype": "item",
+          "type": "stat_block_section"
+        },
+        {
+          "name": "steel shield",
+          "subtype": "item",
+          "type": "stat_block_section"
+        }
+      ]
+    },
+    "character": {
+      "ancestry": {
+        "name": "Human",
+        "entry_id": "0ebdec94-d0fc-41f9-947e-5ee069cfbf06",
+        "game_id": "d93c1ebc7836c43872de3a8fbe3d508c",
+        "version": "1.0",
+        "book": "Player Core",
+        "page": 63
+      },
+      "heritage": {
+        "name": "Skilled Human",
+        "entry_id": "d8eeeb45-5435-4f0d-a2c6-25f836e6448d",
+        "game_id": "7aab2afb8dec6b71d0cbe9e1f6b432ed",
+        "version": "1.0",
+        "book": "Player Core",
+        "page": 63
+      },
+      "background": {
+        "name": "Guard",
+        "entry_id": "55812af6-55e0-4538-892c-1bf13a7d3855",
+        "game_id": "e0705eb51ca3a3c2de3dd17195b3a86f",
+        "version": "1.0",
+        "book": "Player Core",
+        "page": 86
+      },
+      "class": {
+        "name": "Fighter",
+        "entry_id": "7ecfd54a-8eda-4731-83a6-9a3917d45316",
+        "game_id": "c6ee5aaa5b9003079e9408e18e639f2b",
+        "version": "1.0",
+        "book": "Player Core",
+        "page": 136
+      },
+      "key_attribute": "str",
+      "class_dc": 17,
+      "proficiencies": {
+        "perception": 2,
+        "saves": {
+          "fortitude": 2,
+          "reflex": 2,
+          "will": 1
+        },
+        "class_dc": 1,
+        "armor": {
+          "unarmored": 1,
+          "light": 1,
+          "medium": 1,
+          "heavy": 1
+        },
+        "weapons": {
+          "unarmed": 2,
+          "simple": 2,
+          "martial": 2,
+          "advanced": 1
+        },
+        "weapon_groups": {},
+        "skills": {
+          "acrobatics": 1,
+          "athletics": 1,
+          "intimidation": 1,
+          "legal_lore": 1,
+          "medicine": 1,
+          "stealth": 1,
+          "survival": 1
+        }
+      },
+      "attribute_boosts": [
+        {
+          "level": 1,
+          "slot": "root/boosts-1",
+          "attribute": "str"
+        },
+        {
+          "level": 1,
+          "slot": "root/boosts-1",
+          "attribute": "dex"
+        },
+        {
+          "level": 1,
+          "slot": "root/boosts-1",
+          "attribute": "con"
+        },
+        {
+          "level": 1,
+          "slot": "root/boosts-1",
+          "attribute": "wis"
+        },
+        {
+          "level": 1,
+          "slot": "01JG4ZA0000000000000000002/boosts",
+          "attribute": "str"
+        },
+        {
+          "level": 1,
+          "slot": "01JG4ZA0000000000000000002/boosts",
+          "attribute": "con"
+        },
+        {
+          "level": 1,
+          "slot": "01JG4ZA0000000000000000004/boost-str-cha",
+          "attribute": "str"
+        },
+        {
+          "level": 1,
+          "slot": "01JG4ZA0000000000000000004/boost-free",
+          "attribute": "wis"
+        },
+        {
+          "level": 1,
+          "slot": "01JG4ZA0000000000000000005/key-attribute",
+          "attribute": "str"
+        }
+      ],
+      "feats": [
+        {
+          "level": 1,
+          "kind": "ancestry",
+          "slot": "root/ancestry-feat-1",
+          "feat": {
+            "name": "Natural Ambition",
+            "entry_id": "4420f3da-a1ef-4f77-bb4c-025bcae8047d",
+            "game_id": "b65b86ca682c133f8773cdfc0c4ba213",
+            "version": "1.0",
+            "book": "Player Core",
+            "page": 64
+          }
+        },
+        {
+          "level": 1,
+          "kind": "class",
+          "slot": "01JG4ZA0000000000000000021/class-feat",
+          "feat": {
+            "name": "Reactive Shield",
+            "entry_id": "720d754f-a20d-4e9b-9503-00bf372e6c6a",
+            "game_id": "e0d1b1a5f71fb9d3ac9ebd26d43673f7",
+            "version": "1.0",
+            "book": "Player Core",
+            "page": 140
+          }
+        },
+        {
+          "level": 1,
+          "kind": "class",
+          "slot": "01JG4ZA0000000000000000005/fighter-feat-1",
+          "feat": {
+            "name": "Sudden Charge",
+            "entry_id": "60805fce-38a8-4df4-aec6-d1b289a6e18d",
+            "game_id": "73817d300467d662885afa946489e95b",
+            "version": "1.0",
+            "book": "Player Core",
+            "page": 141
+          }
+        },
+        {
+          "level": 1,
+          "kind": "skill",
+          "slot": "01JG4ZA0000000000000000004/quick-coercion",
+          "feat": {
+            "name": "Quick Coercion",
+            "entry_id": "219495b3-d356-4a13-9542-9f4d315bdc0c",
+            "game_id": "f79cb490e644e82bb3cad59913a5f795",
+            "version": "1.0",
+            "book": "Player Core",
+            "page": 260
+          }
+        },
+        {
+          "level": 1,
+          "kind": "general",
+          "slot": "01JG4ZA0000000000000000005/shield-block",
+          "feat": {
+            "name": "Shield Block",
+            "entry_id": "cbf01e14-deb2-4c12-8dd6-ed89c10e6f5c",
+            "game_id": "57a196f439c8ddbc5b0f51cca763b3c5",
+            "version": "1.0",
+            "book": "Player Core",
+            "page": 262
+          }
+        }
+      ],
+      "class_features": [
+        {
+          "level": 1,
+          "slot": "01JG4ZA0000000000000000005/reactive-strike",
+          "name": "Reactive Strike"
+        }
+      ]
+    }
+  },
+  "open": []
+}

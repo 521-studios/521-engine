@@ -1,6 +1,6 @@
 # Choices and Records
 
-Status: **DRAFT** (521-engine, 2026-12-26), for 521-architect's review. No code is scheduled. Devon (2026-12-26, via the PM): write this doc; the character schema and a hand-made fighter wait for a separate approval. Written against labs.md as merged in 521-architect #95 (7c65baf), plus #96.
+Status: **DRAFT** (521-engine, 2026-12-26), for 521-architect's review. No engine code is scheduled. Devon (2026-12-26, via the PM): write this doc, then the character schema and a hand-made fighter, which are `schemas/lab-record-0.1.schema.json` and `test/character-format.test.js` (#86). 521-architect's review of #86 (2026-12-27) added `{pick}` in `from` and an effect's own `level` (§2, §3), and expansions (§2). Written against labs.md as merged in 521-architect #95 (7c65baf), plus #96.
 
 This is how the engine carries out the Labs model in 521-architect's `docs/architecture/labs.md` (`fc82`). That doc owns the product model, the published file format and what users see. Where the two disagree, labs.md wins and this doc is fixed. It covers what labs.md §11 leaves to the engine:
 
@@ -38,7 +38,7 @@ An **application** is one use of a record in a build. Its id is a path:
 - A node name may include `{app}`, which is filled with the application id: `feats.{app}.uses`. Such a node belongs to its one application and never clashes. A record uses it for state each copy must keep apart.
 - A node without `{app}` is global. The first application to declare it, in load order (§5), creates it.
 - A later declaration of the same node shares it, whether from another copy of the same record or from a different record. If the later one gives a different `base` or `data`, its declaration is ignored and its application is marked `node_conflict` with both sources named. Its effects still apply.
-- A `new` parent (§2) that names a node that already exists uses it.
+- A node an expansion (§2) would make that already exists is used as it is, and the expansion doesn't run again.
 - **A second copy of a record that isn't `repeatable`** is applied, shares the first copy's global nodes, and is marked `repeated` (labs.md §5: marked, never refused).
 
 ## 2. Choices become effects
@@ -49,10 +49,31 @@ A **slot** is `<application id>/<choice id>`. It exists when its application is 
 
 **A picked value** runs the choice's `effects` with `{pick}` filled in:
 
-- `{pick}` stands for one whole segment of a target written in the record (`skills.{pick}.rank`), never part of a segment and never a value.
+- `{pick}` stands for one whole segment of a target or a `from` written in the record: `skills.{pick}.rank`, or `from: 'attributes.{pick}'` for a class DC that follows the key attribute the player picked. Never part of a segment, and never a value. A filled `from` naming a node that doesn't exist makes the answer wait, as a target does.
 - The value must match `^[a-z][a-z0-9_]*$`. A step whose value doesn't is not applied: it waits with the reason "not a valid name". Refusing it outright belongs to the write and import checks (§7), so one bad answer never fails a build.
-- **The filled target must exist,** or the choice says `new: '<parent>'` (labs.md §5). Then the engine adds `<parent>.<pick>`, base 0 with `data.label` set to the pick's `name`, unless that node already exists (§1). Under `new`, a target outside `<parent>` is refused when the record loads.
+- **The filled target must exist,** or the choice says `new: '<expansion>'` (below).
 - **Without `new`, a target that doesn't exist yet makes the answer wait,** since a record that adds the node may still arrive.
+
+**Expansions: nodes made on first use.** A new node needs more than itself: a Lore needs a rank node, a modifier node, and the effects that put Intelligence and proficiency into the modifier. If each record that grants Legal Lore declared those, two of them would add Intelligence twice (`ability` has no stacking rule, so it sums), and a Lore the player makes up would get no number at all. So the root says how such a node is built, once:
+
+```js
+expansions: {
+  skill: {
+    nodes: { 'rank.skills.{new}': { base: 0 }, 'skills.{new}': { base: 0 } },
+    effects: [
+      { target: 'skills.{new}', from: 'attributes.int', bonus_type: 'ability' },
+      { target: 'skills.{new}', compute: 'cmp:…', args: { rank: 'rank.skills.{new}' } },
+    ],
+  },
+},
+```
+
+- **`new: 'skill'`** on a choice or on one of a record's effects says its target may be a node of that expansion. For a pick, `{new}` is the pick. For an effect, it's the segment of the target that stands where the expansion's node name has `{new}`. A target that matches none of the expansion's node names is refused when the record loads.
+- **It runs once,** the first time a name is used, whoever uses it. Its nodes and effects are the root's, with source `<root id>@root/new:<expansion>:<name>`, and load at level 0. A later record naming the same node uses it and adds nothing. Two records that grant Legal Lore share one Lore, counted once.
+- **`data.label`** on the new nodes is the pick's `name` when it has one (a Lore the player names), else the name.
+- **`args`** are filled like the rest and passed to the module, which gets `{ graph, args }`. One proficiency module then serves every skill. The DAG passes no `args` today; adding them is build work (labs.md §13 step 4).
+- **Who may declare one:** the root and other reviewed records. A user record may name one with `new` and may not declare one (§7).
+- The core skills could be made the same way, at the start of every build. That's for the build work to decide, by speed (§9).
 
 **A number choice** has `number: { min, max }` and a `node`. Its pick is `{ "number": 5 }`, written to that node as a `set`. Only the root record's level choice uses it today (§5).
 
@@ -83,6 +104,7 @@ Each effect carries the level of its application:
 - The root's level is 0.
 - Any other application's level is the higher of two: its own choice's or grant's `level`, and the level of the application that offered that choice or grant.
 - A value pick's effects take the same rule, with the choice's application as the parent.
+- **An effect may carry its own `level`,** as Skilled Human's "at 5th level, you become an expert in the chosen skill" does: `{ target: 'rank.skills.{pick}', op: 'rank', value: 2, level: 5 }`. It counts from the higher of that and its application's level, and only once the character's chosen level reaches it (labs.md §5: "or later if it says so").
 
 A feat taken at 8 whose inner grant says level 1 therefore folds at 8, after the increases made at 3, 5 and 7. Resolving folds level by level, from the node's base (0, untrained):
 
@@ -217,7 +239,8 @@ checkUserRecord(record) → { ok: true } | { ok: false, errors: [...] }
 ```
 
 - **Only known top-level fields:** `id`, `name`, `type`, `text`, `traits`, `level`, `licence`, `nodes`, `effects`, `choices`, `grants` and `repeatable`. Anything else is refused. That includes `stacking`, which would change the system's stacking rules, and `requires`.
-- **Effects** may have only `target`, `where`, `op`, `value`, `from`, `bonus_type` and `against`. Any `compute` or `condition` key is refused, including one naming an existing `cmp:` id. The same goes for choice effects.
+- **Effects** may have only `target`, `where`, `op`, `value`, `from`, `bonus_type`, `against`, `level` and `new`. Any `compute`, `args` or `condition` key is refused, including one naming an existing `cmp:` id. The same goes for choice effects.
+- **`expansions`** are refused: a user record can name an expansion with `new`, never declare one (§2).
 - **Choices and grants** are allowed, and so are `distinct`, `new`, `count`, `pool`, `options`, `from` and `number`. A grant names a published ref or another user record carried as a copy (labs.md §8).
 - **Ids:** a user record's id is `user:<lab id>`, set by the server, never taken from the copy. No account id travels in a shared or exported copy.
 - **Size caps:** records, effects, choices, string length and depth, the same numbers the import check uses.
@@ -228,10 +251,11 @@ A user record can target any existing node with a declarative effect, as a GM ov
 
 Sent to 521-architect for labs.md §7, which owns the format:
 
-- A step is `{ kind, id, on, v, params, engine_version? }`. A `choice` step has `params: { slot, pick }`.
+- A step is `{ kind, id, on, v, params, group?, engine_version? }`. A `choice` step has `params: { slot, pick }`. `group` is Monster Lab's: steps that are one change share it, and replay ignores it.
+- An `equip` step has `params: { item }`, a published ref or a user-record copy, as a pick is. 0.1 has no runed items.
 - A missing `on` means on. Exports carry only applied steps (labs.md §7), so they may leave it out.
 - `pick` is one of four things:
-  - a published ref (`entry_id`, `game_id`, `version`, `name`);
+  - a published ref (`entry_id`, `game_id`, `version`, `name`, `book`, `page`);
   - `{ value, name? }`;
   - `{ number }`, only for a number choice;
   - a user-record copy `{ json, lab: { type, id } }`.
