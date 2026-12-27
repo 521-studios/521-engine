@@ -40,7 +40,9 @@ export class DAG {
   #modifiers = [];
   #rules = new Map();
   #damage = new Map();
+  #lists = new Set(); // list nodes (fc82.2): named entries, such as a character's languages, traits and senses
   #appends = [];
+  #exact = null; // #modifiers by exact target, for the kind checks when a node is added; null after a removal
   #byTarget = null; // #modifiers indexed for #explain: { exact: Map(target -> [i]), wild: Map(bucket -> [[i, segments]]) }; null when stale
   #resolved = null; // the explain memo resolve(), resolveAll() and applyTo() share, until the graph changes. Sound because a
   // compute module is a function of the graph alone (doc 06): nothing outside the graph can change a value.
@@ -51,17 +53,51 @@ export class DAG {
     this.#resolved = null;
   }
 
+  #push(m) {
+    this.#modifiers.push(m);
+    if (this.#exact) this.#exact.has(m.target) ? this.#exact.get(m.target).push(m) : this.#exact.set(m.target, [m]);
+  }
+
+  // The modifiers aimed at exactly name (a full scan per added node was an eighth of a goja replay).
+  #aimedAt(name) {
+    if (!this.#exact) {
+      this.#exact = new Map();
+      for (const m of this.#modifiers) this.#exact.has(m.target) ? this.#exact.get(m.target).push(m) : this.#exact.set(m.target, [m]);
+    }
+    return this.#exact.get(name) ?? [];
+  }
+
   #memo() {
     return (this.#resolved ??= new Map());
   }
 
   // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
+  // { list: true } declares a list node (fc82.2): no number, no pointer; effects add entries to it.
   addNode(name, opts) {
     this.#changed();
     const owner = this.#owner(name);
     if (owner) throw new Error(`node ${name} belongs to damage ${owner}`);
     if (this.#damage.has(name)) throw new Error(`node ${name} already exists as damage`);
-    this.#setNode(name, opts);
+    if (this.#lists.has(name)) throw new Error(`node ${name} already exists as a list`);
+    if (opts?.list === undefined) {
+      const wrong = this.#aimedAt(name).find((m) => m.entry !== undefined);
+      if (wrong) throw new Error(`node ${name}: ${wrong.source} already adds an entry to it; only a list takes entries`);
+      return this.#setNode(name, opts);
+    }
+    const { list, ...rest } = opts;
+    if (list !== true || Object.keys(rest).length) throw new Error(`list ${name} takes only list: true`);
+    if (this.#nodes.has(name)) throw new Error(`list ${name} already exists as a node`);
+    const wrong = this.#aimedAt(name).find((m) => m.entry === undefined);
+    if (wrong) throw new Error(`list ${name}: ${wrong.source} already has a ${wrong.op} on it; a list takes only entries`);
+    this.#lists.add(name);
+  }
+
+  hasList(name) {
+    return this.#lists.has(name);
+  }
+
+  lists() {
+    return [...this.#lists];
   }
 
   #setNode(name, { base = 0, pointer, data } = {}) {
@@ -73,7 +109,7 @@ export class DAG {
     if (data?.fold === 'rank') {
       if (!(Number.isInteger(base) && base >= 0 && base <= LEGENDARY)) throw new Error(`rank node ${name} needs a base from 0 to ${LEGENDARY}`);
       if (data.min !== undefined) throw new Error(`rank node ${name} takes no data.min: a rank folds, it doesn't stack`);
-      const wrong = this.#modifiers.find((m) => m.target === name && !m.dropped && !RANK_OPS.includes(m.op));
+      const wrong = this.#aimedAt(name).find((m) => !m.dropped && !RANK_OPS.includes(m.op));
       if (wrong) throw new Error(`rank node ${name}: ${wrong.source} already has op ${wrong.op} on it; a rank takes only rank and increase`);
     }
     this.#nodes.set(name, { base, pointer, data: copy(data) });
@@ -84,7 +120,7 @@ export class DAG {
   // <name>.<i>.count, .die and .flat; data is kept as is. { passthrough: true } is a host entry left alone.
   addDamage(name, { pointer, components }) {
     this.#changed();
-    if (this.#damage.has(name) || this.#nodes.has(name)) throw new Error(`damage ${name} already exists`);
+    if (this.#damage.has(name) || this.#nodes.has(name) || this.#lists.has(name)) throw new Error(`damage ${name} already exists`);
     // No pointer: a host places it and reads it through explain() (a character's Strikes, doc 14 §1).
     if (pointer !== undefined) this.#checkPointer(`damage ${name}`, pointer);
     const saved = new Map(this.#nodes);
@@ -170,7 +206,9 @@ export class DAG {
     const owner = this.#owner(name);
     if (owner) throw new Error(`node ${name} belongs to damage ${owner}; remove the damage`);
     this.#nodes.delete(name);
+    this.#lists.delete(name);
     this.#modifiers = this.#modifiers.filter((m) => m.target !== name);
+    this.#exact = null;
   }
 
   hasNode(name) {
@@ -180,10 +218,14 @@ export class DAG {
   // against: a label (string) for the situation it applies in ('ranged attacks', 'the flanker'). Such a modifier never
   // counts in resolve(); explain() lists the node's value in each situation (situational effects, sfc6.3).
   // level: the level the effect counts from (doc 14 §3); only a rank's fold reads it. args go to the compute module.
-  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against, level, effect }) {
+  // entry: an add to a list node, { id, name?, ...data } (fc82.2). instead: { has, in, entry }, the entry added in its
+  // place when list `in` has an entry with id `has` ('or darkvision if your ancestry already has low-light vision').
+  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against, level, effect, entry, instead }) {
     this.#changed();
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
+    if (entry !== undefined || instead !== undefined) return this.#addEntry({ source, target, op, value, from, compute, bonus_type, against, level, effect, entry, instead, where });
+    if (this.#lists.has(target)) throw new Error(`modifier ${source} on ${target}: a list takes only an add with an entry`);
     if (!['add', 'set', 'append', ...RANK_OPS].includes(op)) throw new Error(`modifier ${source} on ${target}: op ${op} is not supported`);
     if (level !== undefined && !(Number.isInteger(level) && level >= 0)) throw new Error(`modifier ${source} on ${target}: level must be a whole number, 0 or more`);
     if (effect !== undefined && !(Number.isInteger(effect) && effect >= 0)) throw new Error(`modifier ${source} on ${target}: effect must be an index, 0 or more`);
@@ -199,7 +241,7 @@ export class DAG {
         throw new Error(`modifier ${source} on ${target}: ${op === 'rank' ? `rank takes only a value from 0 to ${LEGENDARY}` : 'increase takes no value'}, and a level`);
       }
       if (node && !isRank(node)) throw new Error(`modifier ${source} on ${target}: op ${op} needs a rank node (data.fold 'rank')`);
-      this.#modifiers.push({ source, target, op, value, level });
+      this.#push({ source, target, op, value, level });
       return;
     }
     if (isRank(node)) throw new Error(`modifier ${source} on ${target}: a rank node takes only ops rank and increase, not ${op}`);
@@ -214,7 +256,29 @@ export class DAG {
     if (where !== undefined && !(isObject(where) && Object.values(where).every((v) => ['string', 'number', 'boolean'].includes(typeof v)))) {
       throw new Error(`modifier ${source} on ${target}: where must be an object of strings, numbers or booleans`);
     }
-    this.#modifiers.push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, level, effect });
+    this.#push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, level, effect });
+  }
+
+  #addEntry({ source, target, op, value, from, compute, bonus_type, against, level, effect, entry, instead, where }) {
+    // where is refused below: a list has no data.
+    const bad = (why) => new Error(`modifier ${source} on ${target}: ${why}`);
+    // sources is the field resolve() gives each entry, so an entry can't carry its own.
+    const ok = (e) => isObject(e) && typeof e.id === 'string' && e.id !== '' && (e.name === undefined || typeof e.name === 'string') && !Object.hasOwn(e, 'sources');
+    if (op !== 'add' || [value, from, compute, bonus_type, against, level].some((v) => v !== undefined)) throw bad('an entry is an add with only entry, instead and where');
+    if (!ok(entry)) throw bad('entry needs a non-empty string id, a string name if any, and no sources');
+    if (instead !== undefined) {
+      const { has, in: list, entry: other, ...rest } = isObject(instead) ? instead : {};
+      if (typeof has !== 'string' || has === '' || typeof list !== 'string' || list === '' || !ok(other) || Object.keys(rest).length) throw bad('instead needs has, in and entry');
+      // No cycles: a list that instead reads never itself takes an instead.
+      if (matches(target, list) || matches(list, target)) throw bad(`instead reads ${list}, the list it adds to`);
+      const reader = this.#modifiers.find((m) => m.instead !== undefined && (matches(m.target, list) || matches(list, m.target)));
+      if (reader) throw bad(`instead reads ${list}, which ${reader.source} adds to with an instead`);
+      const read = this.#modifiers.find((m) => m.instead !== undefined && (matches(target, m.instead.in) || matches(m.instead.in, target)));
+      if (read) throw bad(`${target} is read by ${read.source}'s instead, so it can't take one`);
+    }
+    if (this.#nodes.has(target) || this.#damage.has(target)) throw bad(`only a list takes an entry, and ${target} is not one`);
+    if (where !== undefined) throw bad('a list has no data for where to read');
+    this.#push({ source, target, op, entry: frozen(copy(entry)), ...(instead ? { instead: frozen(copy(instead)) } : {}), effect });
   }
 
   #addAppend({ source, target, value, from, compute, bonus_type, where, against }) {
@@ -242,6 +306,7 @@ export class DAG {
   removeModifiersBySource(source) {
     this.#changed();
     this.#modifiers = this.#modifiers.filter((m) => m.source !== source);
+    this.#exact = null;
     this.#appends = this.#appends.filter((a) => a.source !== source);
     this.#syncAppends();
   }
@@ -255,6 +320,7 @@ export class DAG {
     this.#rules.set(bonusType, { bonus: rule.bonus, penalty: rule.penalty });
   }
 
+  // A list resolves to its entries (fc82.2); resolveAll() and names() are the number nodes only.
   resolve(name) {
     if (this.#damage.has(name)) throw new Error(`${name} is damage, not a number`);
     return this.#explain(name, this.#memo()).resolved;
@@ -323,17 +389,18 @@ export class DAG {
     // was most of a replay).
     const whole = obj.damage !== undefined || (obj.effects ?? []).some((e) => e?.op === 'append');
     const saved = whole
-      ? [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules), new Map(this.#damage), [...this.#appends]]
-      : [this.#modifiers.length, new Map(this.#rules), new Set(Object.keys(obj.nodes ?? {}).filter((n) => this.#nodes.has(n)))];
+      ? [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules), new Map(this.#damage), [...this.#appends], new Set(this.#lists)]
+      : [this.#modifiers.length, new Map(this.#rules), new Set(Object.keys(obj.nodes ?? {}).filter((n) => this.#nodes.has(n) || this.#lists.has(n)))];
     try {
       this.#load(obj, registry, app === undefined ? obj.id : `${obj.id}@${app}`, level, fill);
     } catch (err) {
-      if (whole) [this.#nodes, this.#modifiers, this.#rules, this.#damage, this.#appends] = saved;
+      if (whole) [this.#nodes, this.#modifiers, this.#rules, this.#damage, this.#appends, this.#lists] = saved;
       else {
-        for (const name of Object.keys(obj.nodes ?? {})) if (!saved[2].has(name)) this.#nodes.delete(name);
+        for (const name of Object.keys(obj.nodes ?? {})) if (!saved[2].has(name)) this.#nodes.delete(name) || this.#lists.delete(name);
         this.#modifiers.length = saved[0];
         this.#rules = saved[1];
       }
+      this.#exact = null;
       this.#changed();
       throw err;
     }
@@ -349,7 +416,7 @@ export class DAG {
       }
     }
     for (const [name, node] of Object.entries(obj.nodes ?? {})) {
-      if (this.#nodes.has(name)) throw new Error(`${obj.id}: node ${name} already exists`);
+      if (this.#nodes.has(name) || this.#lists.has(name)) throw new Error(`${obj.id}: node ${name} already exists`);
       this.addNode(name, node);
     }
     for (const [name, damage] of Object.entries(obj.damage ?? {})) this.addDamage(name, damage);
@@ -361,6 +428,7 @@ export class DAG {
       const at = e.op === 'append' || (level === undefined && e.level === undefined) ? undefined : Math.max(level ?? 0, e.level ?? 0);
       const args = e.args === undefined ? undefined : JSON.parse(JSON.stringify(e.args), (k, v) => fill(v));
       const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, level: at, effect: e.op === 'append' ? undefined : i };
+      if (e.entry !== undefined || e.instead !== undefined) Object.assign(m, { entry: e.entry, instead: e.instead && { ...e.instead, in: fill(e.instead.in) }, level: undefined });
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
         Object.assign(m, { compute: registry.module(e.compute), module: e.compute });
@@ -398,15 +466,22 @@ export class DAG {
       const cycle = turn(nodes);
       throw fail('cycle', `cycle: ${[...path, name].join(' -> ')}`, { path: [...cycle, cycle[0]], sources: turn(edges) });
     }
+    if (this.#lists.has(name)) return this.#explainList(name, memo, path, via);
     const node = this.#nodes.get(name);
     if (!node) throw fail('unknown_node', `unknown node: ${name}`, { node: name });
 
     const rank = isRank(node);
     const added = new Map(); // entry -> its place in the order the modifiers were added: the last set added wins
-    const all = this.#targeting(name)
-      // An absent where is skipped: Object.entries on an empty object for every modifier was about half of the many_cycles
-      // bench in goja (1,000 cycles: 877 to about 460 ms on ares); realistic and stress don't change.
-      .filter((m) => !m.where || Object.entries(m.where).every(([k, v]) => node.data?.[k] === v))
+    // One pass, skipping an absent where (fc82.5). An entry that reached a number by wildcard is listed, kept: false
+    // (fc82.2).
+    const strays = [];
+    const here = [];
+    for (const m of this.#targeting(name)) {
+      if (m.where && !Object.entries(m.where).every(([k, v]) => node.data?.[k] === v)) continue;
+      if (m.entry === undefined) here.push(m);
+      else strays.push({ source: m.source, entry: copy(m.entry), ...(m.target !== name ? { target: m.target } : {}), kept: false, reason: `entry: ${name} is not a list` });
+    }
+    const all = here
       .map((m, i) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
         added.set(entry, i);
@@ -439,6 +514,7 @@ export class DAG {
       .sort((a, b) => cmp(a.source, b.source) || cmp(a.op ?? '', b.op ?? '') || cmp(a.from ?? '', b.from ?? '') || cmp(a.module ?? '', b.module ?? '') || cmp(a.bonus_type, b.bonus_type) || (a.value ?? 0) - (b.value ?? 0) || cmp(a.target ?? '', b.target ?? '') || cmp(JSON.stringify(a.where ?? {}), JSON.stringify(b.where ?? {})) || cmp(a.against ?? '', b.against ?? '') || (a.level ?? 0) - (b.level ?? 0) || cmp(JSON.stringify(a.args ?? {}), JSON.stringify(b.args ?? {})));
     if (rank) {
       const result = { node: name, base: node.base, ...this.#fold(node, all) };
+      result.modifiers.push(...strays);
       if (node.pointer !== undefined) result.pointer = node.pointer;
       result.data = copy(node.data);
       memo.set(name, result);
@@ -448,7 +524,7 @@ export class DAG {
     const misplaced = all.filter((m) => RANK_OPS.includes(m.op)).map((m) => ({ ...m, kept: false, reason: `${m.op}: ${name} is not a rank node` }));
     const lines = all.filter((m) => !RANK_OPS.includes(m.op));
     const { modifiers, resolved } = this.#total(node, lines.filter((m) => m.against === undefined), added);
-    modifiers.push(...misplaced);
+    modifiers.push(...misplaced, ...strays);
     const result = { node: name, base: node.base, modifiers, resolved };
     if (node.pointer !== undefined) result.pointer = node.pointer;
     if (node.data !== undefined) result.data = copy(node.data);
@@ -456,6 +532,42 @@ export class DAG {
     // and a status bonus that always applies count once.
     const labels = [...new Set(lines.map((m) => m.against).filter((a) => a !== undefined))].sort();
     if (labels.length) result.situational = labels.map((against) => ({ against, ...this.#total(node, lines.filter((m) => m.against === undefined || m.against === against), added) }));
+    memo.set(name, result);
+    return result;
+  }
+
+  // A list (fc82.2): its entries by id, each once, with every source that adds it, in the order they were added. The
+  // name and data come from the first source that gives each field, so a bare pick of 'common' and a grant of
+  // "Common" are one entry; two sources giving one field differently are listed in conflicts. An instead reads its
+  // list once that list resolves. A number effect that reached it by wildcard is listed, kept: false.
+  #explainList(name, memo, path, via) {
+    const lines = this.#targeting(name);
+    const byId = new Map();
+    const conflicts = [];
+    const modifiers = [];
+    for (const m of lines) {
+      if (m.entry === undefined) {
+        modifiers.push({ source: m.source, op: m.op, ...(m.target !== name ? { target: m.target } : {}), kept: false, reason: `${m.op}: ${name} is a list` });
+        continue;
+      }
+      let add = m.entry;
+      if (m.instead) {
+        const named = { source: m.source, target: m.target, ...(m.effect !== undefined ? { effect: m.effect } : {}) };
+        if (!this.#lists.has(m.instead.in)) throw fail('missing_node', `unknown list: ${m.instead.in} (read by ${m.source} on ${name})`, { node: m.instead.in, by: { ...named, node: name } });
+        const held = this.#explain(m.instead.in, memo, [...path, name], [...via, { ...named, instead: m.instead.in }]).resolved;
+        if (held.some((e) => e.id === m.instead.has)) add = m.instead.entry;
+      }
+      const { id, ...fields } = add;
+      const at = byId.get(id) ?? byId.set(id, { id, sources: [] }).get(id);
+      for (const [k, v] of Object.entries(fields)) {
+        if (!Object.hasOwn(at, k)) at[k] = copy(v);
+        else if (JSON.stringify(at[k]) !== JSON.stringify(v)) conflicts.push({ id, field: k, source: m.source });
+      }
+      at.sources.push(m.source);
+    }
+    const resolved = [...byId.values()].sort((a, b) => cmp(a.id, b.id));
+    const result = { node: name, list: true, resolved, modifiers };
+    if (conflicts.length) result.conflicts = conflicts;
     memo.set(name, result);
     return result;
   }

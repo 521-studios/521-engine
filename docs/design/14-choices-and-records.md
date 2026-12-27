@@ -246,8 +246,11 @@ labs.md §6 decided the shape: `.js` is what we write, JSON plus reviewed module
 - Under goja, `goja/main.go bundle` already concatenates `src/` and `pf2e/`, and it adds the generated module files the same way.
 - Neither ever compiles a string, and `test/no-eval.test.js` covers the new files too.
 
-**Merging with pfsrd2.** The host's `loadRecord` merges the published record (name, text, traits, level, licence) with its overlay (`choices`, `grants`, `effects`), using `mergeOverlay(published, overlayFor(ref))` from the engine. The overlay never repeats published text. The merged record carries the published record as `json`, which is where the character document reads size, traits, senses, languages, sources and a weapon's modes (PR 4).
+**Merging with pfsrd2.** The host's `loadRecord` merges the published record (name, text, traits, level, licence) with its overlay (`choices`, `grants`, `effects`), using `mergeOverlay(published, overlayFor(ref))` from the engine. The overlay never repeats published text. The merged record carries the published record as `json`, which is where the character document reads size, sources and a weapon's modes (PR 4).
+- **Built in fc82.2** (`pf2e/records.js`): `mergeOverlay(published, overlay)` returns the overlay with `json` set and, after the overlay's own effects (so a mark's effect index into them stays right), the list effects the published record's structured fields give (`publishedEffects`): an ancestry's granted languages to `languages`, its traits (rarity left out) to `traits`, and its senses to `senses` and to `ancestry.senses`. A heritage's printed traits are only ever a rarity (35 Uncommon, 3 Rare), so they give nothing. An overlay that adds an entry its published record already gives that list throws. Overlays add only what print gives as text: a dhampir's trait, a Cavern Elf's darkvision.
+- **Entry ids** come from the printed name (`entryId`): lower case, apostrophes dropped, any other run of punctuation or spaces one `_` ("D'ziriak" is `dziriak`, Mi-Go `mi_go`). No two of the 132 published languages or 582 traits share one. Not the aonid: 22 language names have two (Common is 1 and 155). Saved picks hold these ids, so the rule is fixed, and a host's lists use the same function.
 
+- `mergeOverlay` fills the record's own fields from print: `id` (the published `entry-id`, the primary key, which survives a corrected book or page; `game-id` if there is none, though all 16,022 character-building records have one), `name`, `type`, and `level` and trait ids (`entryId` of each name, as filters read them) from the record's type key (`feat`, `ancestry`, `spell`) or an item's `stat_block`. The overlay's own fields win. `null` or no overlay is a record with no rules.
 - A published record with no overlay loads with no effects. It shows its text, and explain() lists it as "not encoded" (labs.md §6).
 - An overlay that changes ships in a new engine bundle, so a step's `engine_version` identifies the overlay it was answered against. A waiting answer can say "the Fighter record no longer offers fighter-feat-2 (engine 0.9 → 0.10)".
 
@@ -264,7 +267,7 @@ checkUserRecord(record) → { ok: true } | { ok: false, errors: [...] }
 ```
 
 - **Only known top-level fields:** `id`, `name`, `type`, `text`, `traits`, `level`, `licence`, `nodes`, `effects`, `choices`, `grants` and `repeatable`. Anything else is refused. That includes `stacking`, which would change the system's stacking rules, and `requires`.
-- **Effects** may have only `target`, `where`, `op`, `value`, `from`, `bonus_type`, `against`, `level` and `new`. Any `compute`, `args` or `condition` key is refused, including one naming an existing `cmp:` id. The same goes for choice effects.
+- **Effects** may have only `target`, `where`, `op`, `value`, `from`, `bonus_type`, `against`, `level`, `new`, `entry` and `instead` (fc82.2's list effects, under the same size caps). Any `compute`, `args` or `condition` key is refused, including one naming an existing `cmp:` id. The same goes for choice effects.
 - **`expansions`** are refused: a user record can name an expansion with `new`, never declare one (§2).
 - **Choices and grants** are allowed, and so are `distinct`, `new`, `count`, `pool`, `options`, `from` and `number`. A grant names a published ref or another user record carried as a copy (labs.md §8).
 - **Ids:** a user record's id is `user:<lab id>`, set by the server, never taken from the copy. No account id travels in a shared or exported copy.
@@ -314,10 +317,9 @@ Both have wildcards, `where`, `from` chains, Strikes with damage, and a proficie
 - a changed answer under 50 ms in the browser;
 - under 250 ms in goja on the Labs service.
 
-ares's goja times are scaled to the Labs service by 3.75 to 5.0. That ratio comes from one staging measurement on Ogre Warrior (2026-12-27):
+ares's goja times are scaled to the Labs service by ×2.8 for a typical container and ×3.7 for a slow one, both against an ares time at GOMAXPROCS=2 and GOGC=400. monster-lab measured them on staging (2026-12-27): full replay per bonus step was 22.4 ms on a typical container and 30.1 ms on a slow one (2 of 6 containers were slow), against 8.04 ms on ares. They are estimates: they were measured on creature bonus steps, not character builds.
 
-- Monster Lab at b0e3440 on staging, warm, no cache hits: 37.9 ms per bonus step. That's (21 steps − 1 step) / 20.
-- The same per-step path on ares (`replay.apply` → `engine.ApplyStep`): 10.1 ms at GOMAXPROCS=1 and 7.5 ms at GOMAXPROCS=2. Which applies depends on the GOMAXPROCS the Lambda's Go runtime picks.
+The tables up to fc82.2 used earlier factors, ×3.75 at GOMAXPROCS=1 and ×5.05 at GOMAXPROCS=2, from one Ogre Warrior measurement. Those were too high: that run hit a slow container, and its ares time of 7.5 ms couldn't be reproduced (monster-lab measured 9.70). Read those scaled columns as high.
 
 **First numbers** (#88, ares; medians of 15 runs, changed answer, in ms):
 
@@ -363,9 +365,30 @@ After 521-Architect's review the realistic build measured 32–46 ms in goja on 
 | Chromium 145 headless | 3.5 |
 | Chromium, CPU 4× slower | 7.2 |
 | goja on ares, GOMAXPROCS=1 / 2 | 44.6 / 31.6 |
-| goja on the Labs service, scaled | about 120–225 |
+| goja on the Labs service, scaled (P1 ×3.75 / P2 ×5.05) | about 167 / 160 |
 
 The document adds little: before Strikes and gear, goja measured 41.8 / 36.7.
+
+**After fc82.2** (list nodes, published list effects, `already_has`, `held`). Its first cut measured 53.2 ms at GOMAXPROCS=1 against main's 45.4. The goja profile, over the whole bench, showed two hotspots: `#explain` called `Object.entries` on every modifier's `where`, even an absent one (a third of that profile, mostly many_cycles; main had it too, and fc82.5 fixed it there, #106), and `addNode` scanned every modifier for one of the wrong kind (an eighth), now an index by exact target. `held`'s own `explain` of each list was under 1% and is left as it is. Two sets of five interleaved runs of main (cdad958) and the branch, ares under load from other sessions (load about 5 to 6), medians of the five medians, changed answer:
+
+| | main | fc82.2 | scaled, main → fc82.2 |
+|---|---|---|---|
+| GOMAXPROCS=1, mine | 51.3 | 48.4 | 192 → 182 |
+| GOMAXPROCS=1, 521-Architect's | 49.0 | 53.2 | 184 → 200 |
+| GOMAXPROCS=2, mine | 41.0 | 48.3 | 207 → 244 |
+| GOMAXPROCS=2, 521-Architect's | 40.5 | 48.2 | 205 → 243 |
+
+Single runs ranged from 35 to 56 ms in both trees (one branch outlier at 104). At P1 the two sets disagree on which tree is faster, by about 4 ms each way. At P2 the branch is 7 to 8 ms slower in both, which scales to about 244 ms, just under the 250 ms budget, so the next list work should time P2 first. The list effects themselves don't explain it: the branch timed on main's bench file (no lists) and on its own measured the same at P1 (47.9 and 46.7) and, in six interleaved runs each, no slower at P2, and neither `#addEntry` nor `#explainList` shows in the profile. The gap is in the shared path at two threads, inside ares's noise for a single set of runs. The stress build has no pass mark; its replay measured 163 / 127 on main and 160 / 144 on the branch. Many cycles got faster with the `where` fix: 1,000 took 794 ms at P1 against main's 1,556.
+
+**fc82.2 re-timed** (at fe2f960, against main at 4149dbb; GOGC=400, GOMEMLIMIT=1GiB, GOMAXPROCS=2; six interleaved runs each; realistic changed answer, median of the medians; ares under load from other sessions):
+
+| | main | fc82.2 |
+|---|---|---|
+| goja on ares | 32.8 | 33.7 |
+| Labs service, typical (×2.8) | about 92 | about 94 |
+| Labs service, slow (×3.7) | about 121 | about 125 |
+
+Single runs ranged from 29 to 36 ms on main and 29 to 39 ms on the branch, so the 1 ms gap is inside the noise. Both trees are about half the 250 ms budget, even on a slow container. An earlier partial run at GOGC=100 gave about 42 / 40 ms.
 
 **Many cycles** (one record whose n effects each read their own target, so every one is dropped; the bench's `many_cycles`, ms):
 
@@ -404,5 +427,10 @@ Together these took the stress build, as it was first generated, from 369 ms to 
 - **The character document** is built in step 4 PR 4 (`pf2e/character.js`, `characterDocument(result, { name, license })`): the wrappers are fixed there, the facts come from the published records the applications carry, and the numbers from the graph. Every list has a fixed order, whatever order the steps were stored in: skills and languages by name (Common first), feats by level then kind then slot, boosts by level then slot then str to cha, class features by level then slot (then path, if a slot was answered twice), gear by step id, and Strikes by application path then the weapon's own order. Gear is every equipped item with a published record, a backpack too; Strikes come from every application whose overlay lists them, so a granted weapon (a heritage's claws) is a Strike but not gear. A Strike naming a mode its published weapon lacks is a mistake in the overlay, and the writer throws, naming the record, the Strike and the mode. A damage component keeps its other fields (persistent, notes). Rank nodes outside the schema's places stay out of `proficiencies`. An ancestry's or heritage's rarity is about access to it, not a trait, so it stays out of the character's traits and rarity stays Common. How creature-document steps apply to a character is still labs.md §13 step 3.
 - **Size is a choice where print gives several** (Devon, #98): Automaton and Fleshwarp print Medium or Small, and Awakened Animal Tiny to Large, with no default. Such an ancestry's overlay offers them as a choice at `/stat_block/creature_type/size` (`SIZE_AT`; options the lowercase sizes). Until it's answered the slot is open and the block shows the sizes as printed ("Medium or Small"); a pick of a size the ancestry doesn't print is marked `off_list` but stays applied, as any pick that no longer fits does (§5), so it shows if it's one of the six sizes; any other value keeps the printed sizes. An overlay that lacks the choice is a mistake, and the writer throws. An ancestry with one size gives it.
 - **Hit Points by size** (fc82.3): Awakened Animal prints its ancestry Hit Points by size (`hit_points_by_size`: Tiny or Small 6, Medium 8, Large 10). That needs no engine code (521-architect): options stay plain strings. Its overlay declares a node per printed size, `ancestry.{app}.hp.<size>` with the printed Hit Points as its base, and gives the sizes it doesn't print (Huge, Gargantuan) a node with base 0, so such a pick stays applied, marked `off_list`, and adds no Hit Points. A value that isn't one of the six sizes has no node and still waits. The size choice's effect is `{ target: 'hp_max', from: 'ancestry.{app}.hp.{pick}' }`; the ancestry has no Hit Points effect of its own, so until the choice is answered it gives none. `test/character-format.test.js` builds it with a stand-in record; Awakened Animal is the only ancestry in pfsrd2-data with Hit Points by size, and its overlay comes with step 5.
-- **Known gaps in the document:** Heritages give traits and senses only in their text (a dhampir's trait, a Cavern Elf's darkvision), which the writer can't see; they need list effects, out of scope today, and until then those overlays aren't complete. And a pick of a language the character already has (Common, on a Human) is accepted and then listed once, with no mark: such a language shouldn't be offered, or should be marked.
+- **Lists** (fc82.2): a character's languages, traits and senses are list nodes, `{ list: true }` on the root, beside number and damage nodes (`src/dag.js`). An effect `{ target, op: 'add', entry: { id, name?, ...data } }` adds an entry (a sense's data is `acuity`, such as `'imprecise'`, and `range` in feet; `sources` is refused, since `resolve` gives each entry its own); one id is one entry, with every source that adds it in load order (level, then application path, §5), and its name and data from the first source in that order that gives each field. So a bare pick of `common` shows the grant's "Common"; two sources giving a field differently mark `list_conflict`. `resolve(list)` gives the entries by id; `resolveAll()` and `names()` stay numbers only, so a `from`, `count` or `pool` naming a list is `bad_reference`. Kinds don't mix: an entry on a number, rank or damage node, a plain value on a list, or `where` on an entry is refused at load, and one that arrives by wildcard is listed `kept: false`. No remove op: nothing printed needs one yet.
+  - `instead: { has, in, entry }` adds `entry` in place of the effect's own when list `in` holds `has`: "or darkvision if your ancestry already has low-light vision" (14 heritage records, 11 names) reads `ancestry.senses`, not `senses`, since 16 feats give low-light vision and a feat's isn't the ancestry's. A list that an instead reads can't itself take an instead, so there are no cycles.
+  - `already_has` (fc82.1's duplicate): a pick adding an entry that a grant, or a pick with a smaller step id, already gave is marked on the pick, never the grant, and stays applied (Devon's rule). It works across choices and records, whatever the stored order, and appears when a later change (a new ancestry) grants a language already picked. A second pick of one value in one distinct slot is left to that slot's `not_distinct`.
+  - `result.held` is every list's entries with their sources, so the Lab can hide what the character has.
+  - The writer reads traits, languages and senses from `held`, each by its name, else its id in title case; a sense's `acuity` and `range` are written as a monster's in pfsrd2-data are (`modifiers: [{ name: 'imprecise', subtype: 'modifier' }]`, `range: { range: 30, text: '30 feet', unit: 'feet', subtype: 'range' }`). Of a vision family only the strongest shows (Darkvision hides Low-Light Vision, Greater Darkvision hides Darkvision); `held` keeps every entry.
+- **Known gaps in the document:** `not_distinct` and `over_count` mark the later picks in stored order, and §5 says the same of `over_pool`, against "stored order never decides a mark" above (found in fc82.2; not changed there). Spells keep a `rank`, not a `level`, so a choice's `level` filter can't read them; that matters once a choice offers spells.
 - **`h1hn.10`** (class levels on a creature) reads the same class records and is the first real test.

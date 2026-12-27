@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { Registry, build } from '../src/index.js';
 import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { SIZE_AT, characterDocument } from '../pf2e/character.js';
+import { mergeOverlay } from '../pf2e/records.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
 import { RECORDS, MODULES, REFS } from './fixtures/character/pf2e-records.js';
 
@@ -249,6 +250,92 @@ test('fc82.1: a language list entry may carry its printed name, and the document
   assert.deepEqual(junk.marks.map((m) => [m.code, m.reason]), [['off_list', 'not on list languages']], 'malformed entries match nothing');
 });
 
+// fc82.2: a character's languages, traits and senses are lists the build holds. A pick that adds what a grant, or an
+// earlier pick (smaller step id), already gave is marked already_has and stays applied, whatever the steps' order.
+test('fc82.2: a language the character already has is marked on the pick, whatever the order', () => {
+  const human = byKey.get(REFS.human.game_id);
+  const overlay = { ...human, effects: human.effects.filter((e) => e.entry === undefined) };
+  delete overlay.json;
+  const variant = (change) => {
+    const json = structuredClone(human.json);
+    const o = structuredClone(overlay);
+    change(json.ancestry, o);
+    return { [REFS.human.game_id]: mergeOverlay(json, o) };
+  };
+  const ANC = '01JG4ZA0000000000000000002';
+  const LANG = '01JG4ZA0000000000000000027';
+  const pick = (id, slot, value) => ({ kind: 'choice', id, v: 1, params: { slot: `${ANC}/${slot}`, pick: { value } } });
+  const steps = (value) => F1.steps.map((s) => (s.id === LANG ? pick(LANG, 'languages', value) : s));
+  const run = (st, swap = {}, lists = LISTS) => {
+    const both = [st, [...st].reverse()].map((order) => build(ROOT, order, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists }));
+    assert.deepEqual(both[1].marks, both[0].marks, 'the same marks in either order');
+    assert.deepEqual(both[1].held, both[0].held);
+    return both[0];
+  };
+  const ids = (r, list) => r.held[list].map((e) => e.id);
+  const docLanguages = (r) => characterDocument(r, { name: 'X' }).stat_block.statistics.languages.languages.map((l) => l.name);
+
+  const plain = run(F1.steps);
+  assert.deepEqual([plain.marks, ids(plain, 'languages'), ids(plain, 'traits'), plain.held.senses], [[], ['common', 'dwarven'], ['human', 'humanoid'], []]);
+  assert.deepEqual(plain.held.languages[0], { id: 'common', name: 'Common', sources: [`pf2e:ancestry:human@${ANC}`] });
+
+  const common = run(steps('common'));
+  assert.deepEqual(common.marks, [{ code: 'already_has', step: LANG, slot: `${ANC}/languages`, list: 'languages', entry: 'common', by: [`pf2e:ancestry:human@${ANC}`] }]);
+  assert.deepEqual([common.steps.find((s) => s.id === LANG).status, docLanguages(common)], ['applied', ['Common']], 'Common on a Human: applied, listed once, marked');
+
+  const granted = run(F1.steps, variant((a) => a.languages.granted.push({ name: 'Dwarven' })));
+  assert.deepEqual(granted.marks.map((m) => [m.code, m.step, m.entry]), [['already_has', LANG, 'dwarven']], 'picked, then granted by a changed ancestry');
+
+  const twoSlots = variant((a, o) => o.choices.push({ ...o.choices.find((c) => c.id === 'languages'), id: 'languages_b', count: 1 }));
+  const second = run([...F1.steps, pick('01JG4ZA0000000000000000098', 'languages_b', 'dwarven')], twoSlots);
+  assert.deepEqual(second.marks.map((m) => [m.code, m.step, m.by]), [['already_has', '01JG4ZA0000000000000000098', [`pf2e:ancestry:human@${LANG}`]]], 'two slots: the larger step id');
+
+  const roomy = variant((a, o) => { o.choices.find((c) => c.id === 'languages').count = 2; });
+  // not_distinct marks the later pick in stored order (a known gap), so each order is checked on its own here.
+  const sameSteps = [...F1.steps, pick('01JG4ZA0000000000000000098', 'languages', 'dwarven')];
+  for (const order of [sameSteps, [...sameSteps].reverse()]) {
+    const same = build(ROOT, order, (ref) => roomy[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+    assert.deepEqual(same.marks.map((m) => m.code), ['not_distinct'], 'one mark for one mistake: twice in one distinct slot');
+  }
+
+  const taldane = run(steps('common'), {}, { ...LISTS, languages: ['dwarven', { id: 'common', name: 'Taldane' }] });
+  assert.deepEqual(taldane.marks.map((m) => [m.code, m.field]), [['list_conflict', 'name'], ['already_has', undefined]]);
+  assert.deepEqual(docLanguages(taldane), ['Common'], 'the first source in load order gives the name');
+
+  const counted = run(F1.steps, variant((a, o) => { o.choices.find((c) => c.id === 'languages').count = { node: 'languages' }; }));
+  assert.deepEqual(counted.marks.map((m) => [m.code, m.node]), [['bad_reference', 'languages']], 'a count can\'t read a list');
+});
+
+test('fc82.2: a Cavern Elf shows only Darkvision, and held keeps Low-Light Vision too', () => {
+  const human = byKey.get(REFS.human.game_id);
+  const heritage = byKey.get(REFS.skilled_human.game_id);
+  const json = structuredClone(human.json);
+  json.ancestry.senses = [{ name: 'Low-Light Vision' }];
+  const overlay = { ...human, effects: human.effects.filter((e) => e.entry === undefined) };
+  delete overlay.json;
+  const swap = {
+    [REFS.human.game_id]: mergeOverlay(json, overlay),
+    [REFS.skilled_human.game_id]: { ...heritage, effects: [...(heritage.effects ?? []), { target: 'senses', op: 'add', entry: { id: 'darkvision', name: 'Darkvision' } }] },
+  };
+  const result = build(ROOT, F1.steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual([result.marks, result.held.senses.map((e) => e.id), result.held['ancestry.senses'].map((e) => e.id)], [[], ['darkvision', 'low_light_vision'], ['low_light_vision']]);
+  assert.deepEqual(characterDocument(result, { name: 'X' }).stat_block.senses.special_senses.map((s) => s.name), ['Darkvision']);
+});
+
+test("fc82.2: a sense's acuity and range are written as a monster's are (Sensate Gnome's imprecise scent 30 feet)", () => {
+  const heritage = byKey.get(REFS.skilled_human.game_id);
+  const scent = { id: 'scent', name: 'Scent', acuity: 'imprecise', range: 30 };
+  const swap = { [REFS.skilled_human.game_id]: { ...heritage, effects: [...(heritage.effects ?? []), { target: 'senses', op: 'add', entry: scent }] } };
+  const result = build(ROOT, F1.steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(result.held.senses.find((e) => e.id === 'scent'), { ...scent, sources: result.held.senses.find((e) => e.id === 'scent').sources });
+  assert.deepEqual(characterDocument(result, { name: 'X' }).stat_block.senses.special_senses.find((s) => s.name === 'Scent'), {
+    name: 'Scent', ability_type: 'special_sense',
+    modifiers: [{ name: 'imprecise', subtype: 'modifier', type: 'stat_block_section' }],
+    range: { range: 30, text: '30 feet', unit: 'feet', subtype: 'range', type: 'stat_block_section' },
+    subtype: 'ability', type: 'stat_block_section',
+  });
+});
+
 test('a waiting answer: a level 5 choice in a level 1 build does not apply', () => {
   const file = structuredClone(EXAMPLES['fighter-5']);
   file.steps[0].params.pick = { number: 1 };
@@ -318,4 +405,21 @@ test('creature: its json shows each step on the Ogre Warrior (level 3, AC 17, Co
   assert.equal(sb.defense.ac.value, 21, '17, +2 Elite, +1 the bonus, +1 Chain Mail (4) over Hide Armor (3)');
   const gear = JSON.stringify(sb).toLowerCase();
   assert.ok(gear.includes('chain mail') && !gear.includes('hide armor'));
+});
+
+test('fc82.2: a published feat with no overlay keeps its id, type, level and traits, so a build marks nothing', () => {
+  const plain = { sudden_charge: [1, ['Fighter', 'Flourish']], reactive_shield: [1, ['Fighter']], swipe: [4, ['Fighter', 'Flourish']],
+    cooperative_nature: [1, ['Human']], intimidating_glare: [1, ['General', 'Skill']] };
+  const swap = Object.fromEntries(Object.entries(plain).map(([k, [level, traits]], i) => [REFS[k].game_id, mergeOverlay({
+    name: REFS[k].name, type: 'feat', 'game-id': REFS[k].game_id, ...(k === 'reactive_shield' ? {} : { 'entry-id': REFS[k].entry_id }),
+    feat: { name: REFS[k].name, level, traits: traits.map((name) => ({ name, type: 'trait' })) },
+  }, i % 2 ? null : undefined)]));
+  const merged = swap[REFS.swipe.game_id];
+  assert.deepEqual([merged.id, merged.name, merged.type, merged.level, merged.traits], [REFS.swipe.entry_id, 'Swipe', 'feat', 4, ['fighter', 'flourish']]);
+  assert.equal(swap[REFS.reactive_shield.game_id].id, REFS.reactive_shield.game_id, 'no entry-id: the game id');
+  const F5 = EXAMPLES['fighter-5'];
+  const base = build(ROOT, F5.steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const bare = build(ROOT, F5.steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(base.marks, []);
+  assert.deepEqual(bare.marks, []);
 });

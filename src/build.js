@@ -11,10 +11,12 @@ const entryOf = (ref) => ref.entry_id ?? ref.game_id ?? ref.id ?? JSON.stringify
 const keyOf = (ref) => `${entryOf(ref)}@${ref.version ?? ''}`;
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const fill = (s, key, value) => (typeof s === 'string' ? s.replaceAll(key, () => value) : s);
-// A record's effects with key ({pick} or {new}) filled in target, from and args.
+// A record's effects with key ({pick} or {new}) filled in target, from, args and an entry's id (fc82.2).
+const filledEntry = (x, key, value) => (x === null || typeof x !== 'object' ? x : { ...x, id: fill(x.id, key, value) });
 const filled = (effects, key, value) => effects.map((e) => ({
   ...e, target: fill(e.target, key, value), ...(e.from !== undefined ? { from: fill(e.from, key, value) } : {}),
   ...(e.args !== undefined ? { args: JSON.parse(JSON.stringify(e.args), (k, v) => fill(v, key, value)) } : {}),
+  ...(e.entry !== undefined ? { entry: filledEntry(e.entry, key, value) } : {}),
 }));
 const own = (o, k) => (o !== null && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined);
 // What a choice takes: a number, a value (options, effects or a list), or else a record.
@@ -148,7 +150,10 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       return addApp(s.id, record, at, undefined, { ref: pick, slot, via: choice }) || capped();
     }
     if (typeof pick.value !== 'string' || !NAME.test(pick.value)) return wait(s, 'not a valid name'), false;
-    const effects = filled(choice.effects ?? [], '{pick}', pick.value);
+    // An entry a list pick adds takes the list's printed name, if it has one (fc82.1).
+    const named = choice.from?.list !== undefined ? listed(choice.from.list, pick.value)?.name : undefined;
+    const effects = filled(choice.effects ?? [], '{pick}', pick.value).map((e) => (typeof named === 'string' && e.entry?.id === pick.value && e.entry.name === undefined
+      ? { ...e, entry: { ...e.entry, name: named } } : e));
     // A target, or a from, that doesn't exist waits: a record that adds it may still arrive. Under new, the root's
     // expansion makes the target, once, unless the root itself declares it: so whether it runs depends on the root
     // alone, never on which other record has applied (a record declaring the node shares it, §1).
@@ -171,8 +176,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       ex.by = s.id;
       for (const d of Object.values(ex.obj.nodes)) d.data.label = pick.name ?? pick.value;
     }
-    const name = choice.from?.list !== undefined ? listed(choice.from.list, pick.value)?.name : undefined;
-    picks.push({ step: s, slot, choice, app: path, value: pick.value, level: at, effects, ...(typeof name === 'string' ? { name } : {}) });
+    picks.push({ step: s, slot, choice, app: path, value: pick.value, level: at, effects, ...(typeof named === 'string' ? { name: named } : {}) });
     return true;
   };
   const superseded = (s) => s.kind === 'choice' && s.params?.slot === 'root/level' && levelSteps.includes(s) && s !== top;
@@ -225,7 +229,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
         if (first.json !== json && !o.conflicts) mark('node_conflict', { app: o.app, node: n, with: first.app });
         return false;
       }));
-      const nodesOf = share(o.obj.nodes, 'node', (d) => [d.base ?? 0, d.data ?? null]);
+      const nodesOf = share(o.obj.nodes, 'node', (d) => [d.base ?? 0, d.data ?? null, d.list ?? false]);
       const damageOf = share(o.obj.damage, 'damage', (d) => d.components ?? null);
       o.conflicts = true; // marked once, on the first load
       try {
@@ -245,7 +249,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
   // are dropped together. Dropping an effect never makes a new failure, so the nodes already passed stay good, and
   // each round drops at least one effect, so this ends. The graph is built once: a dropped effect is removed in place.
   const graph = load();
-  const names = graph.names().sort();
+  const names = [...graph.names(), ...graph.lists()].sort(); // a list's instead reads another list (fc82.2)
   for (let from = 0; from < names.length;) {
     const failures = [];
     const taken = new Set();
@@ -309,6 +313,30 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       if (why) mark('off_list', { step: s.id, slot, ...why });
     }
   }
+  // Lists (fc82.2): what the character holds, for the Lab to hide; a pick that adds what a grant or an earlier pick
+  // (smaller step id) already gave is marked already_has, and stays applied. A second pick of one value in one distinct
+  // slot is that slot's not_distinct, so it isn't marked again (decided by value, never by which pick not_distinct
+  // marked). Two sources giving an entry's field differently mark list_conflict.
+  const held = {};
+  const pickOf = new Map(picks.map((p) => [`${apps.get(p.app).record.id}@${p.step.id}`, p]));
+  const twice = (p, q) => p.slot === q.slot && p.value === q.value && p.choice.distinct;
+  for (const list of graph.lists().sort()) {
+    const { resolved, conflicts } = graph.explain(list);
+    held[list] = resolved;
+    for (const c of conflicts ?? []) mark('list_conflict', { list, id: c.id, field: c.field, app: owner.get(c.source)?.app });
+    for (const entry of resolved) {
+      const by = entry.sources.map((s) => pickOf.get(s));
+      const grant = by.some((p) => p === undefined);
+      const ps = by.filter(Boolean);
+      const before = (p) => ps.filter((q) => cmp(q.step.id, p.step.id) < 0);
+      for (const p of new Set(ps)) {
+        if (!grant && before(p).length === 0) continue;
+        if (before(p).some((q) => twice(p, q))) continue;
+        mark('already_has', { step: p.step.id, slot: p.slot, list, entry: entry.id, by: entry.sources.filter((s) => pickOf.get(s) !== p) });
+      }
+    }
+  }
+
   const left = new Map();
   for (const [pool, { slots: named, got }] of pools) {
     const size = read({ slots: named }, pool);
@@ -371,5 +399,6 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     steps: steps.map((s) => ({ id: s.id, ...status.get(s.id) })),
     marks,
     open,
+    held,
   };
 }

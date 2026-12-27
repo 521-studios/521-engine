@@ -148,6 +148,12 @@ export function generate({ apps = 119, seed = 521, change, shape = 'stress' } = 
     objs.push(app);
     prior.push(...Object.keys(app.nodes).slice(4));
   }
+  // Lists (fc82.2), about what a character holds: 12 applications add a language, a trait or a sense each, as an
+  // ancestry's published fields and its feats would, and one sense is a heritage's 'or darkvision' instead.
+  top.nodes = { ...top.nodes, languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true } };
+  const LISTED = ['languages', 'traits', 'senses', 'languages', 'traits', 'languages', 'languages', 'traits', 'languages', 'ancestry.senses', 'languages', 'traits'];
+  LISTED.forEach((list, i) => objs[i + 1].effects.push({ target: list, op: 'add', entry: { id: `${list}_${i}`, name: `Entry ${i}` } }));
+  objs[13].effects.push({ target: 'senses', op: 'add', entry: { id: 'low_light_vision' }, instead: { has: 'ancestry.senses_9', in: 'ancestry.senses', entry: { id: 'darkvision' } } });
   const records = new Map(objs.slice(1).map((o) => [o.id, { ...o, type: 'feat' }]));
   for (let i = 0; i < EQUIPPED; i++) records.set(`weapon${i}`, weapon(i));
   top.choices = [{ id: 'level', level: 1, number: { min: 1, max: 20 }, node: 'level' }, ...objs.slice(1).map((o) => ({ id: `slot-${o.id}`, level: o.level, from: { type: 'feat' } }))];

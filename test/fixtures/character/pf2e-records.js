@@ -4,6 +4,7 @@
 // replay a character file's steps through the DAG with them.
 import { createHash } from 'node:crypto';
 import { SKILL_ATTRIBUTES } from '../../../pf2e/rules.js';
+import { mergeOverlay } from '../../../pf2e/records.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS = Object.keys(SKILL_ATTRIBUTES);
@@ -75,6 +76,9 @@ const CHARACTER = {
   id: 'pf2e:rules:character', name: 'Character', type: 'rule',
   stacking: { status: 'highest', circumstance: 'highest', item: 'highest' },
   nodes: {
+    // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
+    // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
+    languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true },
     level: { base: 1, pointer: '/stat_block/creature_type/level' },
     ...Object.fromEntries(ATTRIBUTES.map((a) => [`attributes.${a}`, { base: 0, pointer: `/stat_block/statistics/${a}` }])),
     ...rank(['perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'class_dc',
@@ -141,7 +145,8 @@ const HUMAN = {
   choices: [
     boosts('boosts', 1, 2),
     // Additional languages: 1 + Intelligence, at least 1 (the published record's additional.base).
-    { id: 'languages', level: 1, at: '/stat_block/statistics/languages', count: { node: 'attributes.int', plus: 1, min: 1 }, distinct: true, from: { list: 'languages' } },
+    { id: 'languages', level: 1, at: '/stat_block/statistics/languages', count: { node: 'attributes.int', plus: 1, min: 1 }, distinct: true, from: { list: 'languages' },
+      effects: [{ target: 'languages', op: 'add', entry: { id: '{pick}' } }] },
   ],
 };
 
@@ -265,7 +270,8 @@ const STEEL_SHIELD = {
   } }),
 };
 
+// Each record with a published one goes through mergeOverlay, as a host's loadRecord does (doc 14 §6).
 export const RECORDS = [
   CHARACTER, HUMAN, SKILLED_HUMAN, GUARD, FIGHTER, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, SCALE_MAIL, LONGSWORD, STEEL_SHIELD,
   ...Object.entries(FEATS).map(([k, [level, traits]]) => plain(k, 'feat', { level, traits })),
-];
+].map(({ json, ...overlay }) => (json ? mergeOverlay(json, overlay) : overlay));

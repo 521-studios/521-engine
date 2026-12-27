@@ -3,6 +3,7 @@
 // sources) come from the published records the applications carry (record.json); the numbers come from the graph.
 // Every list is in a fixed order, whatever order the steps were stored in.
 import { gearEntry, gearKind, modeKind, raisedNote, shieldStats, strikeLabel, strikeTraits } from './apply.js';
+import { RARITY } from './records.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const KINDS = ['ancestry', 'class', 'skill', 'general', 'archetype', 'bonus'];
@@ -14,7 +15,6 @@ const RANKS = {
   weapon_groups: {}, skills: {},
 };
 // An ancestry's or heritage's rarity is about access to it, not a trait of the character (521-architect, PR 4).
-const RARITY = new Set(['common', 'uncommon', 'rare', 'unique']);
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const section = (subtype, rest = {}) => ({ ...rest, subtype, type: 'stat_block_section' });
@@ -55,12 +55,20 @@ export function characterDocument(result, { name, license } = {}) {
   for (const t of TOP) {
     for (const s of top[t]?.record.json?.sources ?? []) if (!sources.some((o) => o.name === s.name && o.page === s.page)) sources.push(s);
   }
-  const traits = (ancestry.traits ?? []).filter((t) => !RARITY.has(String(t.name).toLowerCase())).map((t) => ({ name: t.name, type: 'trait' }));
-  const languages = [
-    ...(ancestry.languages?.granted ?? []).map((l) => l.name),
-    ...picks.filter((p) => p.choice.from?.list === 'languages').map((p) => p.name ?? title(p.value)),
-  ].filter((l, i, all) => all.indexOf(l) === i).map((l) => section('language', { name: l })).sort(byName('Common'));
-  const senses = (ancestry.senses ?? []).map((s) => section('ability', { name: s.name, ability_type: 'special_sense' }));
+  // Traits, languages and senses: the build's lists (fc82.2), each entry by its printed name, else its id in title case.
+  const held = (list) => (result.held?.[list] ?? []).map((e) => e.name ?? title(e.id));
+  const traits = held('traits').filter((t) => !RARITY.has(t.toLowerCase())).map((t) => ({ name: t, type: 'trait' }));
+  const languages = held('languages').map((l) => section('language', { name: l })).sort(byName('Common'));
+  // The strongest of a vision family shows; held keeps every entry.
+  const ids = new Set((result.held?.senses ?? []).map((e) => e.id));
+  const weaker = { low_light_vision: ['darkvision', 'greater_darkvision'], darkvision: ['greater_darkvision'] };
+  const senses = (result.held?.senses ?? []).filter((e) => !(weaker[e.id] ?? []).some((w) => ids.has(w)))
+    .map((e) => section('ability', {
+      name: e.name ?? title(e.id), ability_type: 'special_sense',
+      // As monsters in pfsrd2-data write "imprecise scent 30 feet": acuity a modifier, range in feet.
+      ...(typeof e.acuity === 'string' ? { modifiers: [section('modifier', { name: e.acuity })] } : {}),
+      ...(Number.isFinite(e.range) ? { range: section('range', { range: e.range, text: `${e.range} feet`, unit: 'feet' }) } : {}),
+    }));
 
   const stat_block = {
     name, type: 'stat_block', sources,
