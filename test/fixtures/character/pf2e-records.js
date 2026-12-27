@@ -51,10 +51,20 @@ export const REFS = {
   steel_shield: ref('Steel Shield', '7b81a7bb-bdf8-4c45-bb3a-ad5b7cde04e8', 'b1bb53879e212d0294505979985c8041', 'Player Core', 274),
 };
 
+// What the published record (pfsrd2-data) says, cut to what the character document reads: json, as a host serves it
+// with the overlay. A Player Core source, as pfsrd2-data writes it.
+const source = (page) => ({
+  errata: { alt: '2.0', aonid: 216, 'game-obj': 'Sources', name: '2.0', type: 'link' },
+  link: { alt: `Player Core pg. ${page}`, aonid: 216, 'game-obj': 'Sources', name: `Player Core pg. ${page}`, type: 'link' },
+  name: 'Player Core', page, type: 'source',
+});
+const published = (key, rest = {}) => ({ name: REFS[key].name, sources: [source(REFS[key].page)], ...rest });
+
 const boosts = (id, level, count, options = ATTRIBUTES) => ({
   id, level, count, distinct: true, options, effects: [{ target: 'attributes.{pick}', value: 1 }],
 });
-const feat = (id, level, filter) => ({ id, level, from: { type: 'feat', ...filter } });
+// feat_kind: the slot's kind, for the character document (an archetype feat in a class slot is a class feat).
+const feat = (id, level, filter, feat_kind) => ({ id, level, feat_kind, from: { type: 'feat', ...filter } });
 const skillIncrease = (id, level) => ({ id, level, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
 // A rank node folds (doc 14 §3), so every rank the build reads is declared here, at untrained.
 const RANK = { base: 0, data: { fold: 'rank' } };
@@ -102,8 +112,8 @@ const CHARACTER = {
     { id: 'background', level: 1, from: { type: 'background' } },
     { id: 'class', level: 1, from: { type: 'class' } },
     boosts('boosts-1', 1, 4), boosts('boosts-5', 5, 4),
-    feat('ancestry-feat-1', 1, { traits: [{ node: 'ancestry.trait' }], level: { max: 1 } }),
-    feat('ancestry-feat-5', 5, { traits: [{ node: 'ancestry.trait' }], level: { max: 5 } }),
+    feat('ancestry-feat-1', 1, { traits: [{ node: 'ancestry.trait' }], level: { max: 1 } }, 'ancestry'),
+    feat('ancestry-feat-5', 5, { traits: [{ node: 'ancestry.trait' }], level: { max: 5 } }, 'ancestry'),
   ],
   // How a skill no record declared is built, once, when a pick or an effect with new: 'skill' first names it
   // (doc 14 §2). {new} is the skill's name. A new skill is a Lore, so it uses Int. args are filled in the same way
@@ -121,14 +131,22 @@ const CHARACTER = {
 
 const HUMAN = {
   id: 'pf2e:ancestry:human', name: 'Human', type: 'ancestry', source: REFS.human,
+  json: published('human', { ancestry: {
+    sizes: ['Medium'], traits: [{ name: 'Human', type: 'trait' }, { name: 'Humanoid', type: 'trait' }],
+    languages: { granted: [{ name: 'Common', subtype: 'language', type: 'stat_block_section' }], additional: { base: 1 } },
+  } }),
   // A filter value { node: 'ancestry.trait' } reads the node's data.value (doc 14 §4).
   nodes: { 'ancestry.trait': { base: 0, data: { value: 'human' } } },
   effects: [{ target: 'hp_max', value: 8 }, { target: 'speed', value: 25 }],
-  choices: [boosts('boosts', 1, 2)],
+  choices: [
+    boosts('boosts', 1, 2),
+    // Additional languages: 1 + Intelligence, at least 1 (the published record's additional.base).
+    { id: 'languages', level: 1, at: '/stat_block/statistics/languages', count: { node: 'attributes.int', plus: 1, min: 1 }, distinct: true, from: { list: 'languages' } },
+  ],
 };
 
 const SKILLED_HUMAN = {
-  id: 'pf2e:heritage:skilled-human', name: 'Skilled Human', type: 'heritage', source: REFS.skilled_human,
+  id: 'pf2e:heritage:skilled-human', name: 'Skilled Human', type: 'heritage', source: REFS.skilled_human, json: published('skilled_human'),
   choices: [{
     id: 'skill', level: 1, from: { list: 'skills' },
     effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }, { target: 'rank.skills.{pick}', op: 'rank', value: 2, level: 5 }],
@@ -136,17 +154,17 @@ const SKILLED_HUMAN = {
 };
 
 const GUARD = {
-  id: 'pf2e:background:guard', name: 'Guard', type: 'background', source: REFS.guard,
+  id: 'pf2e:background:guard', name: 'Guard', type: 'background', source: REFS.guard, json: published('guard'),
   effects: [{ target: 'rank.skills.intimidation', op: 'rank', value: 1 }],
   choices: [
     boosts('boost-str-cha', 1, 1, ['str', 'cha']), boosts('boost-free', 1, 1),
     { id: 'lore', level: 1, options: ['legal_lore', 'warfare_lore'], new: 'skill', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
   ],
-  grants: [{ id: 'quick-coercion', level: 1, ref: REFS.quick_coercion }],
+  grants: [{ id: 'quick-coercion', level: 1, ref: REFS.quick_coercion, feat_kind: 'skill' }],
 };
 
 const FIGHTER = {
-  id: 'pf2e:class:fighter', name: 'Fighter', type: 'class', source: REFS.fighter,
+  id: 'pf2e:class:fighter', name: 'Fighter', type: 'class', source: REFS.fighter, json: published('fighter'),
   nodes: { 'class.trait': { base: 0, data: { value: 'fighter' } } },
   effects: [
     { target: 'hp_max', compute: module('fighter:hp', ({ graph }) => (10 + graph.resolve('attributes.con')) * graph.resolve('level')) },
@@ -159,17 +177,17 @@ const FIGHTER = {
     { id: 'key-attribute', level: 1, options: ['str', 'dex'], effects: [{ target: 'attributes.{pick}', value: 1 }, { target: 'class_dc', from: 'attributes.{pick}', bonus_type: 'ability' }] },
     { id: 'class-skill', level: 1, options: ['acrobatics', 'athletics'], effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
     { id: 'skills', level: 1, count: { node: 'attributes.int', plus: 3, min: 0 }, distinct: true, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
-    feat('fighter-feat-1', 1, { traits: ['fighter'], level: { max: 1 } }),
-    feat('fighter-feat-2', 2, { traits: ['fighter'], level: { max: 2 } }),
-    feat('fighter-feat-4', 4, { traits: ['fighter'], level: { max: 4 } }),
-    feat('skill-feat-2', 2, { traits: ['skill'], level: { max: 2 } }),
-    feat('skill-feat-4', 4, { traits: ['skill'], level: { max: 4 } }),
-    feat('general-feat-3', 3, { traits: ['general'], level: { max: 3 } }),
+    feat('fighter-feat-1', 1, { traits: ['fighter'], level: { max: 1 } }, 'class'),
+    feat('fighter-feat-2', 2, { traits: ['fighter'], level: { max: 2 } }, 'class'),
+    feat('fighter-feat-4', 4, { traits: ['fighter'], level: { max: 4 } }, 'class'),
+    feat('skill-feat-2', 2, { traits: ['skill'], level: { max: 2 } }, 'skill'),
+    feat('skill-feat-4', 4, { traits: ['skill'], level: { max: 4 } }, 'skill'),
+    feat('general-feat-3', 3, { traits: ['general'], level: { max: 3 } }, 'general'),
     skillIncrease('skill-increase-3', 3), skillIncrease('skill-increase-5', 5),
   ],
   grants: [
     { id: 'reactive-strike', level: 1, ref: { id: 'pf2e:class-feature:fighter:reactive-strike' } },
-    { id: 'shield-block', level: 1, ref: REFS.shield_block },
+    { id: 'shield-block', level: 1, ref: REFS.shield_block, feat_kind: 'general' },
     { id: 'bravery', level: 3, ref: { id: 'pf2e:class-feature:fighter:bravery' } },
     { id: 'weapon-mastery', level: 5, ref: { id: 'pf2e:class-feature:fighter:weapon-mastery' } },
   ],
@@ -189,7 +207,7 @@ const FEATURES = [
 
 const NATURAL_AMBITION = {
   id: 'pf2e:feat:natural-ambition', name: 'Natural Ambition', type: 'feat', source: REFS.natural_ambition, level: 1, traits: ['human'],
-  choices: [feat('class-feat', 1, { traits: [{ node: 'class.trait' }], level: { max: 1 } })],
+  choices: [feat('class-feat', 1, { traits: [{ node: 'class.trait' }], level: { max: 1 } }, 'class')],
 };
 const TOUGHNESS = { id: 'pf2e:feat:toughness', name: 'Toughness', type: 'feat', source: REFS.toughness, level: 1, traits: ['general'], effects: [{ target: 'hp_max', from: 'level' }] };
 // Feats whose effects aren't numbers on the sheet: a record with no effects (labs.md §6, "not encoded").
@@ -204,8 +222,11 @@ const FEATS = {
 
 // Gear. Scale mail: +3 item to AC, Dex cap +2, medium armor; Strength +2 meets its requirement, so its check and
 // Speed penalties don't apply (Player Core p. 274). Longsword: martial, sword group, 1d8 slashing.
+// The published item, cut to what the document reads (pfsrd2-data weapons, armor and shields, Player Core).
+const item = (key, aonid, obj, stat_block) => ({ name: REFS[key].name, aonid, 'game-obj': obj, stat_block });
 const SCALE_MAIL = {
   ...plain('scale_mail', 'armor'),
+  json: item('scale_mail', 45, 'Armor', { defense: { ac_bonus: { bonus_type: 'armor', bonus_value: 3, subtype: 'ac', type: 'bonus' } } }),
   effects: [
     { target: 'ac', value: 3, bonus_type: 'item' },
     { target: 'ac', compute: module('armor:dex-cap-2', ({ graph }) => Math.min(graph.resolve('attributes.dex'), 2)), bonus_type: 'ability' },
@@ -215,22 +236,34 @@ const SCALE_MAIL = {
 };
 const LONGSWORD = {
   ...plain('longsword', 'weapon'),
+  json: item('longsword', 386, 'Weapons', {
+    traits: [{ name: 'Versatile', value: 'P', type: 'trait' }],
+    offense: { weapon_modes: [{ subtype: 'melee', damage: [{ damage_type: 'slashing', dice_count: 1, die_size: 8, formula: '1d8' }] }] },
+  }),
+  // Each equipped weapon is its own Strike: {app} in every node (doc 14 §1). The character document places it.
+  strikes: { melee: { mode: 'melee' } },
   nodes: {
-    'strikes.longsword.attack': { base: 0, pointer: '/stat_block/offense/offensive_actions/0/attack/bonus/bonuses/0' },
-    'strikes.longsword.map2': { base: -5, pointer: '/stat_block/offense/offensive_actions/0/attack/bonus/bonuses/1' },
-    'strikes.longsword.map3': { base: -10, pointer: '/stat_block/offense/offensive_actions/0/attack/bonus/bonuses/2' },
+    'strikes.{app}.melee.attack': { base: 0 },
+    'strikes.{app}.melee.map2': { base: -5 },
+    'strikes.{app}.melee.map3': { base: -10 },
   },
-  damage: { 'strikes.longsword.damage': { pointer: '/stat_block/offense/offensive_actions/0/attack/damage', components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] } },
+  damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] } },
   effects: [
-    { target: 'strikes.longsword.attack', from: 'attributes.str', bonus_type: 'ability' },
-    { target: 'strikes.longsword.attack', compute: prof('rank.weapons.martial', 'rank.weapon_groups.sword') },
-    { target: 'strikes.longsword.map2', from: 'strikes.longsword.attack' },
-    { target: 'strikes.longsword.map3', from: 'strikes.longsword.attack' },
-    { target: 'strikes.longsword.damage.0.flat', from: 'attributes.str', bonus_type: 'ability' },
+    { target: 'strikes.{app}.melee.attack', from: 'attributes.str', bonus_type: 'ability' },
+    { target: 'strikes.{app}.melee.attack', compute: prof('rank.weapons.martial', 'rank.weapon_groups.sword') },
+    { target: 'strikes.{app}.melee.map2', from: 'strikes.{app}.melee.attack' },
+    { target: 'strikes.{app}.melee.map3', from: 'strikes.{app}.melee.attack' },
+    { target: 'strikes.{app}.melee.damage.0.flat', from: 'attributes.str', bonus_type: 'ability' },
   ],
 };
 // A shield's +2 counts only when raised; the sheet shows it as a note, not in AC.
-const STEEL_SHIELD = plain('steel_shield', 'shield');
+const STEEL_SHIELD = {
+  ...plain('steel_shield', 'shield'),
+  json: item('steel_shield', 19, 'Shields', { defense: {
+    ac_bonus: { bonus_type: 'shield', bonus_value: 2, subtype: 'ac', type: 'bonus' },
+    hitpoints: { hardness: 5, hp: 20, break_threshold: 10 },
+  } }),
+};
 
 export const RECORDS = [
   CHARACTER, HUMAN, SKILLED_HUMAN, GUARD, FIGHTER, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, SCALE_MAIL, LONGSWORD, STEEL_SHIELD,

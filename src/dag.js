@@ -85,7 +85,8 @@ export class DAG {
   addDamage(name, { pointer, components }) {
     this.#changed();
     if (this.#damage.has(name) || this.#nodes.has(name)) throw new Error(`damage ${name} already exists`);
-    this.#checkPointer(`damage ${name}`, pointer);
+    // No pointer: a host places it and reads it through explain() (a character's Strikes, doc 14 §1).
+    if (pointer !== undefined) this.#checkPointer(`damage ${name}`, pointer);
     const saved = new Map(this.#nodes);
     const nodes = [];
     try {
@@ -285,7 +286,8 @@ export class DAG {
     };
     const memo = this.#memo();
     for (const [name, { pointer }] of this.#nodes) if (pointer !== undefined) write(pointer, this.#explain(name, memo).resolved);
-    for (const name of this.#damage.keys()) {
+    for (const [name, { pointer: placed }] of this.#damage) {
+      if (placed === undefined) continue;
       const { pointer, components } = this.#explainDamage(name, memo);
       const hosted = this.#damage.get(name).components.length;
       components.slice(0, hosted).forEach((c, i) => c.passthrough || write(`${pointer}/${i}/formula`, c.formula));

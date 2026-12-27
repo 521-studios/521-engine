@@ -149,7 +149,7 @@ const SHIELD_BLOCK = {
 };
 const isShieldBlock = (a) => lower(a?.name) === 'shield block';
 const RAISED = /^(-?\d+) with shield raised$/;
-const raisedNote = (n) => ({ name: `${n} with shield raised`, subtype: 'modifier', type: 'stat_block_section' });
+export const raisedNote = (n) => ({ name: `${n} with shield raised`, subtype: 'modifier', type: 'stat_block_section' });
 function equipShield(out, item) {
   const ac = out.stat_block.defense?.ac;
   if (!Number.isFinite(ac?.value)) return { status: 'failed', reason: 'the creature has no AC to change' };
@@ -160,7 +160,7 @@ function equipShield(out, item) {
   if (!reactions.some(isShieldBlock)) reactions.push(copy(SHIELD_BLOCK));
   return { doc: out, status: 'applied' };
 }
-const shieldStats = (item) => {
+export const shieldStats = (item) => {
   const hp = item.stat_block.defense.hitpoints ?? {};
   return [['Hardness', hp.hardness], ['HP', hp.hp], ['BT', hp.break_threshold]].filter(([, v]) => Number.isFinite(v))
     .map(([k, v]) => ({ name: `${k} ${v}`, subtype: 'modifier', type: 'stat_block_section' }));
@@ -289,6 +289,21 @@ const templateDamage = (d) => isObject(d) && !d.damage_type && /^[+\-−–]\d+$
 // A runed weapon's gear entry links its runes too ('striking', then 'warhammer'), so any Weapons link counts.
 const weaponGear = (g) => !g.links?.length || g.links.some((l) => l?.['game-obj'] === 'Weapons');
 
+// A Strike's traits, for one of a catalog weapon's modes, and its label. Shared with the character document
+// (pf2e/character.js), so a character's Strike and a Monster Lab creature's read the same.
+export function strikeTraits(item, mode, kind) {
+  // A printed Strike never lists its weapon's rarity (none of the 9,140 in pfsrd2-data does).
+  const traits = copy(item.stat_block.traits ?? []).filter((t) => !RARITIES.includes(lower(t?.name)));
+  for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!traits.some((x) => lower(x?.name) === lower(t?.name))) traits.push(copy(t));
+  // A weapon entry writes a distance '20 ft.'; a printed Strike writes '20 feet' (760 of the 773 thrown, volley
+  // and scatter values in pfsrd2-data).
+  for (const t of traits) if (typeof t?.value === 'string') t.value = t.value.replace(/\b(\d+) ft\./g, '$1 feet');
+  if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
+  return traits;
+}
+export const strikeLabel = (kind) => (kind === 'melee' ? 'Melee' : 'Ranged');
+export const modeKind = (mode) => (mode?.subtype === 'ranged' ? 'ranged' : 'melee');
+
 // A new Strike, based on the Strike it replaces, else the creature's best printed Strike of the same kind (a weapon's if it has one):
 // the die, damage type and traits are the item's (less its rarity), and its attack attribute, Strength damage and runes are re-based.
 function equipWeapon(out, item, replaces) {
@@ -301,7 +316,7 @@ function equipWeapon(out, item, replaces) {
   const usableOf = (kind) => actions.filter(({ attack: a }) => a?.attack_type === kind && Number.isInteger(a.bonus?.bonuses?.[0]) && DICE.test(a.damage?.[0]?.formula ?? ''));
   // A combination weapon has a mode per kind (melee and ranged), each with its own damage, traits and range; each
   // becomes its own Strike, as printed creatures carry them (Ambrost Mugland's cane pistol).
-  const modes = item.stat_block.offense.weapon_modes.filter(isObject).map((mode) => ({ mode, kind: mode.subtype === 'ranged' ? 'ranged' : 'melee' }));
+  const modes = item.stat_block.offense.weapon_modes.filter(isObject).map((mode) => ({ mode, kind: modeKind(mode) }));
   if (modes.length === 0) return { status: 'failed', reason: `${item.name} has no weapon modes` };
   const swap = replaces === undefined ? -1 : actions.findIndex((x) => x.lab_id === replaces);
   if (replaces !== undefined && swap < 0) return { status: 'waiting', reason: `${nameOf(replaces)}: no longer on the creature` };
@@ -326,13 +341,7 @@ function equipWeapon(out, item, replaces) {
     const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
     const die = Number.isInteger(mode.damage?.[0]?.die_size) ? mode.damage[0].die_size : (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
     if (!die) return { reason: `${item.name} has no damage dice`, broken: true };
-    // A printed Strike never lists its weapon's rarity (none of the 9,140 in pfsrd2-data does).
-    const traits = copy(item.stat_block.traits ?? []).filter((t) => !RARITIES.includes(lower(t?.name)));
-    for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!traits.some((x) => lower(x?.name) === lower(t?.name))) traits.push(copy(t));
-    // A weapon entry writes a distance '20 ft.'; a printed Strike writes '20 feet' (760 of the 773 thrown, volley
-    // and scatter values in pfsrd2-data).
-    for (const t of traits) if (typeof t?.value === 'string') t.value = t.value.replace(/\b(\d+) ft\./g, '$1 feet');
-    if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
+    const traits = strikeTraits(item, mode, kind);
     const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
     const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
     const was = gearOf(ref) ?? { potency: 0, dice: 1 };
@@ -343,7 +352,7 @@ function equipWeapon(out, item, replaces) {
     const first = ref.bonus.bonuses[0] - attackAttr(ref.traits) + attackAttr(traits) - was.potency + runes.potency;
     const dice = Math.max(1, Number(count) - was.dice + runes.dice);
     const step = hasTrait(traits, 'agile') ? 4 : 5;
-    const label = kind === 'melee' ? 'Melee' : 'Ranged';
+    const label = strikeLabel(kind);
     return {
       ref,
       strike: {
@@ -397,14 +406,14 @@ function dropLinkedStrikes(out, entry) {
   offense.offensive_actions = offense.offensive_actions.filter(({ attack: a }) => !a || !linked.some((w) => wields(a.weapon, w)) || held(a.weapon));
 }
 
-const gearEntry = (item) => {
+export const gearEntry = (item) => {
   const { potency, dice, resilient } = itemRunes(item);
   const name = [potency ? `+${potency}` : '', tier(dice - 1, 'striking').trim(), tier(resilient, 'resilient').trim(), ...propertyRunes(item), lower(item.name)]
     .filter(Boolean).join(' ');
   return { links: [{ alt: name, aonid: item.aonid, 'game-obj': item['game-obj'], name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' };
 };
 
-const gearKind = (item) => {
+export const gearKind = (item) => {
   const { offense, defense, subtype } = item.stat_block;
   if (Array.isArray(offense?.weapon_modes) && offense.weapon_modes.length) return 'weapon';
   const bonus = defense?.ac_bonus;

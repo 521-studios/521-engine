@@ -40,7 +40,7 @@ An **application** is one use of a record in a build. Its id is a path:
 - A later declaration of the same node shares it, whether from another copy of the same record or from a different record. If the later one gives a different `base` or `data`, its declaration is ignored and its application is marked `node_conflict` with both sources named. Its effects still apply.
 - Whether an expansion (§2) runs depends on the root alone: under `new`, it runs, once, unless the root itself declares the node. A node another record also declares is then shared by the rule above (the expansion loads at level 0, so it declares first, and a record giving a different `base` or `data` is marked `node_conflict`). So the result doesn't depend on which record applied first.
 - The same goes for damage nodes: a global damage node is shared, and a second declaration's effects still apply to it.
-- **A weapon is its own Strike** (521-architect, #92): two daggers can carry different runes and different edits. So a weapon record puts `{app}` in every node it owns, attack and damage, and in their pointers: `strikes.{app}.attack`, `strikes.{app}.damage` at `/…/strikes/{app}/…`. Wildcards such as `strikes.*.attack` still reach every copy, since `{app}` fills one segment. Two equipped daggers are then two Strikes, with no marks, and an effect on one leaves the other alone. Built in step 4 PR 4.
+- **A weapon is its own Strike** (521-architect, #92): two daggers can carry different runes and different edits. So a weapon record puts `{app}` in every node it owns. Its overlay says which Strikes it has and which of the published record's `weapon_modes` each uses: `strikes: { melee: { mode: 'melee' }, thrown: { mode: 'melee', kind: 'ranged' } }` (18 published weapons have a melee and a ranged mode, and a dagger can be thrown). Its nodes are `strikes.{app}.<strike>.attack`, `.map2`, `.map3` and `.damage`, with no pointers: the character document places each Strike (PR 4). The name, traits, range and damage type come from the published record, through the same code Monster Lab's equip uses. Wildcards such as `strikes.*.melee.attack` still reach every copy, since `{app}` fills one segment. Two equipped daggers are then two Strikes, with no marks, and an effect on one leaves the other alone. Built in step 4 PR 4: `load()` fills `{app}` in damage names and in pointers, and a damage node may have no pointer (`applyTo` skips it; the host reads it through `explain()`).
 - **A second copy of a record that isn't `repeatable`** is applied, shares the first copy's global nodes, and is marked `repeated` (labs.md §5: marked, never refused).
 
 ## 2. Choices become effects
@@ -203,7 +203,8 @@ So the host fetches that list in one batch, then calls `build`.
 
 - **Options.** `registry` holds the compute modules; `lists` the lists a filter may name (`{ skills: [...] }`). A list the build wasn't given holds nothing, so a pick from it is `off_list`.
 - **More marks.** `no_such_record` (a grant whose record is `null`), `grant_loop` (the skipped deeper grant, step 2), `too_many_applications` (the cap), and `bad_record` (an application whose record the DAG refuses to load; the rest of the build goes on).
-- **The result** also has `level` and `picks` (the value and number picks applied: `{ step, slot, value, level }`), for the character document (PR 4).
+- **The result** also has `level` and `picks` (the value and number picks applied: `{ step, slot, value, level, choice }`), for the character document (PR 4). Since PR 4 each of `applications` is `{ path, record, level, ref, slot, via }`: the record itself, the ref that brought it, the slot or grant path, and the choice or grant (`via`), so the document looks nothing up twice.
+- **`feat_kind`** on a choice or a grant is the kind of feat its slot holds (`ancestry`, `class`, `skill`, `general`, `archetype` or `bonus`), so an archetype feat in a class slot is a class feat. build() ignores it; the character document reads it, and lists a feat whose slot has none as `bonus`.
 - **A value pick's application** is its step id, so its effects' source is `<the choice's record id>@<step id>`, and a dropped effect names the step. An expansion's is `root/new:<expansion>:<name>`.
 - **An equip step** adds its item as an application at level 1, named by the step id. Its `worn`, `replaces` and slots, and the other Monster Lab step kinds, aren't built: such a step waits with the reason "<kind> steps are not supported yet" (step 5).
 - **A filter value `{ node: name }`** reads that node's `data.value`, a string: a Human declares `ancestry.trait` with `data: { value: 'human' }`. A node the build doesn't have marks the choice `bad_reference`, and that filter isn't checked.
@@ -245,7 +246,7 @@ labs.md §6 decided the shape: `.js` is what we write, JSON plus reviewed module
 - Under goja, `goja/main.go bundle` already concatenates `src/` and `pf2e/`, and it adds the generated module files the same way.
 - Neither ever compiles a string, and `test/no-eval.test.js` covers the new files too.
 
-**Merging with pfsrd2.** The host's `loadRecord` merges the published record (name, text, traits, level, licence) with its overlay (`choices`, `grants`, `effects`), using `mergeOverlay(published, overlayFor(ref))` from the engine. The overlay never repeats published text.
+**Merging with pfsrd2.** The host's `loadRecord` merges the published record (name, text, traits, level, licence) with its overlay (`choices`, `grants`, `effects`), using `mergeOverlay(published, overlayFor(ref))` from the engine. The overlay never repeats published text. The merged record carries the published record as `json`, which is where the character document reads size, traits, senses, languages, sources and a weapon's modes (PR 4).
 
 - A published record with no overlay loads with no effects. It shows its text, and explain() lists it as "not encoded" (labs.md §6).
 - An overlay that changes ships in a new engine bundle, so a step's `engine_version` identifies the overlay it was answered against. A waiting answer can say "the Fighter record no longer offers fighter-feat-2 (engine 0.9 → 0.10)".
@@ -270,6 +271,7 @@ checkUserRecord(record) → { ok: true } | { ok: false, errors: [...] }
 - **Size caps:** records, effects, choices, string length and depth, the same numbers the import check uses. Two of them have to be set before any host accepts user records, because a resolve that fails is dropped a cycle at a time (§5, §9):
   - at most 100 effects in one user record, as a start;
   - a limit on user-record effects across the whole build, since several bad records add up.
+- **`json`** isn't a known field yet, so a user-written ancestry can't give a size, senses or languages. A user pick's `ref.json` is the whole record, not this field. When user records are built, allow `json` as plain data under the same size and depth caps.
 
 A user record can target any existing node with a declarative effect, as a GM override can (doc 09). There's no privileged node to protect. What the check protects against is code running, a changed stacking rule, and sheer size. The `{pick}` rules (§2) keep an answer from writing outside the targets its record wrote, and §5 keeps a bad combination from losing the build.
 
@@ -353,6 +355,18 @@ PR 3 stops if the realistic build is over 170 ms in goja on the Labs service bef
 
 After 521-Architect's review the realistic build measured 32–46 ms in goja on ares (GOMAXPROCS 2 / 1, with ares under load from other sessions): about 120–230 ms scaled. That's inside 250 ms, but the top of the range leaves PR 4's document little room, so PR 4 times it first.
 
+**After PR 4** (each replay is `build()` and then the character document, with four equipped weapons for it to place; ares under load from other sessions):
+
+| | Realistic, changed answer |
+|---|---|
+| Node 26 | 2.6 |
+| Chromium 145 headless | 3.5 |
+| Chromium, CPU 4× slower | 7.2 |
+| goja on ares, GOMAXPROCS=1 / 2 | 44.6 / 31.6 |
+| goja on the Labs service, scaled | about 120–225 |
+
+The document adds little: before Strikes and gear, goja measured 41.8 / 36.7.
+
 **Many cycles** (one record whose n effects each read their own target, so every one is dropped; the bench's `many_cycles`, ms):
 
 | n | Node 26 | goja on ares, GOMAXPROCS=1 / 2 | Labs service, scaled |
@@ -387,5 +401,6 @@ Together these took the stress build, as it was first generated, from 369 ms to 
 ## 11. Not decided here
 
 - **Devon decided** (2026-12-26, via the PM): a pick that no longer fits stays applied and flagged (§5), and choices can spend from shared pools (§2).
-- **The character document** (what `json` looks like, and how creature-document steps apply to it) is labs.md §13 step 3, waiting for approval.
+- **The character document** is built in step 4 PR 4 (`pf2e/character.js`, `characterDocument(result, { name, license })`): the wrappers are fixed there, the facts come from the published records the applications carry, and the numbers from the graph. Every list has a fixed order, whatever order the steps were stored in: skills and languages by name (Common first), feats by level then kind then slot, boosts by level then slot then str to cha, class features by level then slot, gear and Strikes by step id then the weapon's own order. An ancestry's or heritage's rarity is about access to it, not a trait, so it stays out of the character's traits and rarity stays Common. How creature-document steps apply to a character is still labs.md §13 step 3.
+- **Known gaps in the document:** Automaton, Fleshwarp and Awakened Animal print more than one size, and the writer takes the first (Tiny for an Awakened Animal), so size must become a choice before any of them gets an overlay. Heritages give traits and senses only in their text (a dhampir's trait, a Cavern Elf's darkvision), which the writer can't see; they need list effects, out of scope today, and until then those overlays aren't complete.
 - **`h1hn.10`** (class levels on a creature) reads the same class records and is the first real test.

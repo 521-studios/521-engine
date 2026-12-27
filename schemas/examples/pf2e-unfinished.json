@@ -99,6 +99,7 @@
         "size": "Medium",
         "rarity": "Common",
         "creature_types": [
+          "Human",
           "Humanoid"
         ],
         "traits": [
@@ -132,7 +133,18 @@
         "cha": 0,
         "skills": [],
         "subtype": "statistics",
-        "type": "stat_block_section"
+        "type": "stat_block_section",
+        "languages": {
+          "languages": [
+            {
+              "name": "Common",
+              "subtype": "language",
+              "type": "stat_block_section"
+            }
+          ],
+          "subtype": "languages",
+          "type": "stat_block_section"
+        }
       },
       "defense": {
         "ac": {
@@ -255,6 +267,9 @@
     },
     {
       "slot": "01JG4ZA0000000000000000002/boosts"
+    },
+    {
+      "slot": "01JG4ZA0000000000000000002/languages"
     }
   ]
 }

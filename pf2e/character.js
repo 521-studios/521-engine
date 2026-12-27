@@ -1,0 +1,141 @@
+// The character document (format 0.1, labs.md §7 and §13 step 3; doc 14, step 4 PR 4): build()'s result written as
+// a pf2e stat block plus the character section. The wrappers are fixed here; the facts (size, traits, languages,
+// sources) come from the published records the applications carry (record.json); the numbers come from the graph.
+// Every list is in a fixed order, whatever order the steps were stored in.
+import { gearEntry, gearKind, modeKind, raisedNote, shieldStats, strikeLabel, strikeTraits } from './apply.js';
+
+const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const KINDS = ['ancestry', 'class', 'skill', 'general', 'archetype', 'bonus'];
+const TOP = ['ancestry', 'heritage', 'background', 'class'];
+// Ranks the character section always lists; skills and weapon groups list only trained or better (the schema).
+const RANKS = {
+  perception: 0, saves: { fortitude: 0, reflex: 0, will: 0 }, class_dc: 0,
+  armor: { unarmored: 0, light: 0, medium: 0, heavy: 0 }, weapons: { unarmed: 0, simple: 0, martial: 0, advanced: 0 },
+  weapon_groups: {}, skills: {},
+};
+// An ancestry's or heritage's rarity is about access to it, not a trait of the character (521-architect, PR 4).
+const RARITY = new Set(['common', 'uncommon', 'rare', 'unique']);
+
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const section = (subtype, rest = {}) => ({ ...rest, subtype, type: 'stat_block_section' });
+const title = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+// Names by name, Common first (languages).
+const byName = (first) => (a, b) => (b.name === first) - (a.name === first) || cmp(a.name, b.name);
+
+// The ref the character section shows: a published ref as the step had it, or a user-written record's { name, lab }.
+const refOf = (a) => (a.ref?.lab ? { name: a.record.name ?? a.ref.json?.name, lab: a.ref.lab } : a.ref);
+
+export function characterDocument(result, { name, license } = {}) {
+  const { graph, applications, picks } = result;
+  const has = new Set(graph.names());
+  const value = (n) => (has.has(n) ? graph.resolve(n) : 0);
+  // The application answering root/<slot>: the smallest step id if a slot was answered twice (marked by build()).
+  const top = Object.fromEntries(TOP.map((t) => [t, applications.filter((a) => a.slot === `root/${t}`).sort((a, b) => cmp(a.path, b.path))[0]]));
+  const ancestry = top.ancestry?.record.json?.ancestry ?? {};
+
+  const sources = [];
+  for (const t of TOP) {
+    for (const s of top[t]?.record.json?.sources ?? []) if (!sources.some((o) => o.name === s.name && o.page === s.page)) sources.push(s);
+  }
+  const traits = (ancestry.traits ?? []).filter((t) => !RARITY.has(String(t.name).toLowerCase())).map((t) => ({ name: t.name, type: 'trait' }));
+  const languages = [
+    ...(ancestry.languages?.granted ?? []).map((l) => l.name),
+    ...picks.filter((p) => p.choice.from?.list === 'languages').map((p) => title(p.value)),
+  ].filter((l, i, all) => all.indexOf(l) === i).map((l) => section('language', { name: l })).sort(byName('Common'));
+  const senses = (ancestry.senses ?? []).map((s) => section('ability', { name: s.name, ability_type: 'special_sense' }));
+
+  const stat_block = {
+    name, type: 'stat_block', sources,
+    creature_type: section('creature_type', {
+      name: 'creature_type', level: 0, size: ancestry.sizes?.[0] ?? 'Medium', rarity: 'Common',
+      // As on every monster in pfsrd2-data: each trait name but size, rarity and alignment, which a character's traits lack.
+      creature_types: traits.map((t) => t.name), traits,
+    }),
+    senses: section('senses', { perception: section('perception', { value: 0 }), ...(senses.length ? { special_senses: senses } : {}) }),
+    statistics: section('statistics', {
+      ...Object.fromEntries(ATTRIBUTES.map((a) => [a, 0])), skills: [],
+      ...(languages.length ? { languages: section('languages', { languages }) } : {}),
+    }),
+    defense: section('defense', {
+      ac: section('armor_class', { value: 0 }),
+      saves: section('saves', Object.fromEntries([['fort', 'Fort'], ['ref', 'Ref'], ['will', 'Will']].map(([k, n]) => [k, section('save', { name: n, value: 0 })]))),
+      hitpoints: [section('hitpoints', { hp: 0 })],
+    }),
+    offense: section('offense', {
+      speed: section('speeds', { movement: [section('speed', { movement_type: 'walk', name: '', value: 0 })] }),
+      offensive_actions: [],
+    }),
+    gear: [],
+  };
+
+  const proficiencies = JSON.parse(JSON.stringify(RANKS)); // goja has no structuredClone
+  for (const n of has) {
+    if (!n.startsWith('rank.')) continue;
+    const keys = n.slice(5).split('.');
+    const parent = keys.slice(0, -1).reduce((o, k) => o?.[k], proficiencies);
+    const r = graph.resolve(n);
+    if (parent && typeof parent === 'object' && (r > 0 || Object.hasOwn(parent, keys.at(-1)))) parent[keys.at(-1)] = r;
+  }
+  for (const list of ['skills', 'weapon_groups']) proficiencies[list] = Object.fromEntries(Object.entries(proficiencies[list]).sort(([a], [b]) => cmp(a, b)));
+
+  const key = picks.filter((p) => p.slot.endsWith('/key-attribute')).sort((a, b) => cmp(a.step, b.step))[0];
+  const character = {
+    ...Object.fromEntries(TOP.map((t) => [t, top[t] ? refOf(top[t]) : null])),
+    key_attribute: key?.value ?? null,
+    class_dc: 0,
+    proficiencies,
+    attribute_boosts: picks.filter((p) => (p.choice.effects ?? []).some((e) => e.target === 'attributes.{pick}'))
+      .map((p) => ({ level: p.level, slot: p.slot, attribute: p.value }))
+      .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || ATTRIBUTES.indexOf(a.attribute) - ATTRIBUTES.indexOf(b.attribute)),
+    feats: applications.filter((a) => a.record.type === 'feat')
+      .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a) }))
+      .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot, b.slot)),
+    class_features: applications.filter((a) => a.record.type === 'class_feature')
+      .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name }))
+      .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot)),
+  };
+
+  const doc = graph.applyTo({ name, type: 'character', ...(license ? { license } : {}), stat_block, character });
+  const sb = doc.stat_block;
+  for (const m of sb.offense.speed.movement) m.name = `${m.value} feet`;
+
+  // Gear and Strikes: each equipped item, by step id. A weapon's Strikes are in its overlay's order (strikes: { <id>:
+  // { mode, kind } }); the printed parts come from its published record, the numbers from its nodes (doc 14 §1).
+  const equipped = applications.filter((a) => a.slot === undefined && a.path !== 'root' && a.record.json?.stat_block)
+    .sort((a, b) => cmp(a.path, b.path));
+  for (const a of equipped) {
+    const item = a.record.json;
+    const kind = gearKind(item);
+    if (!kind) continue;
+    const entry = gearEntry(item);
+    if (kind === 'shield' && shieldStats(item).length) entry.modifiers = shieldStats(item);
+    sb.gear.push(entry);
+    for (const [id, s] of Object.entries(a.record.strikes ?? {})) {
+      const mode = (item.stat_block.offense?.weapon_modes ?? []).find((m) => m?.subtype === s.mode);
+      if (!mode) continue;
+      const at = modeKind(mode) === 'ranged' ? 'ranged' : s.kind ?? 'melee';
+      const n = `strikes.${a.path}.${id}`;
+      const label = strikeLabel(at);
+      const damage = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.filter((c) => !c.passthrough) : [];
+      sb.offense.offensive_actions.push(section('offensive_action', {
+        name: label, offensive_action_type: 'attack',
+        attack: section('attack', {
+          name: label, attack_type: at, weapon: String(item.name).toLowerCase(),
+          bonus: section('attack_bonus', { bonuses: ['attack', 'map2', 'map3'].map((k) => value(`${n}.${k}`)) }),
+          damage: damage.map((c) => section('attack_damage', { formula: c.formula, damage_type: c.type })),
+          traits: strikeTraits(item, mode, at),
+        }),
+      }));
+    }
+  }
+  // A shield adds AC only while raised: an AC note, as on a creature (the first shield equipped).
+  const shield = equipped.find((a) => gearKind(a.record.json) === 'shield');
+  const bonus = shield?.record.json.stat_block.defense?.ac_bonus?.bonus_value;
+  if (Number.isFinite(bonus)) sb.defense.ac.modifiers = [raisedNote(sb.defense.ac.value + bonus)];
+  // Skills: trained or better, by name; a Lore by its label (doc 14 §2), else its id in title case.
+  sb.statistics.skills = Object.keys(proficiencies.skills).map((s) => {
+    const label = graph.explain(`rank.skills.${s}`).data?.label;
+    return section('skill', { name: label && label !== s ? label : title(s), value: value(`skills.${s}`) });
+  }).sort((a, b) => cmp(a.name, b.name));
+  return doc;
+}

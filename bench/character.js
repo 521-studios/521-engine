@@ -4,10 +4,12 @@
 // (tools/bench-character.mjs), goja (go run . bench) and a browser (tools/bench-browser.py).
 //
 // Since PR 3 "replay" is build() (doc 14 §5): the root has a slot for each application, a step picks each one, and
-// build() runs its passes, loads, resolves and checks; then applyTo. Ranks fold level by level (doc 14 §3), and one
-// proficiency module serves every ranked number through its args.
+// build() runs its passes, loads, resolves and checks. Since PR 4 replay ends with the character document
+// (pf2e/character.js), as a host's would, with four equipped weapons for it to place. Ranks fold level by
+// level (doc 14 §3), and one proficiency module serves every ranked number through its args.
 import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
+import { characterDocument } from '../pf2e/character.js';
 
 const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS = ['acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature',
@@ -39,14 +41,21 @@ export const modules = () => {
   return r;
 };
 
+// Where the character document keeps each number the root points at.
+const SAVE = { fortitude: 'fort', reflex: 'ref', will: 'will' };
+const PLACE = {
+  level: '/stat_block/creature_type/level', ac: '/stat_block/defense/ac/value', hp: '/stat_block/defense/hitpoints/0/hp',
+  perception: '/stat_block/senses/perception/value', class_dc: '/character/class_dc',
+  ...Object.fromEntries(ATTRS.map((a) => [`attributes.${a}`, `/stat_block/statistics/${a}`])),
+  ...Object.fromEntries(SAVES.map((s) => [`saves.${s}`, `/stat_block/defense/saves/${SAVE[s]}/value`])),
+};
+
 // The root: level, attributes, ranks, the numbers a stat block shows (with pointers), Strikes with damage.
-function root(doc) {
-  const nodes = { level: { base: 1, pointer: '/level' } };
-  doc.level = 1;
+function root() {
+  const nodes = { level: { base: 1, pointer: PLACE.level } };
   const effects = [];
   const put = (name, base = 0, pointer = true, data) => {
-    if (pointer) doc[name] = base;
-    nodes[name] = { base, ...(pointer ? { pointer: `/${name}` } : {}), ...(data ? { data } : {}) };
+    nodes[name] = { base, ...(pointer && PLACE[name] ? { pointer: PLACE[name] } : {}), ...(data ? { data } : {}) };
   };
   ATTRS.forEach((a) => put(`attributes.${a}`, 0));
   RANKED.forEach((n, i) => {
@@ -64,8 +73,7 @@ function root(doc) {
   for (let i = 0; i < 8; i++) {
     put(`strike.s${i}.attack`, 0, true, { attribute: i % 2 ? 'dex' : 'str', kind: 'strike' });
     effects.push({ target: `strike.s${i}.attack`, from: `attributes.${i % 2 ? 'dex' : 'str'}` }, { target: `strike.s${i}.attack`, compute: PROF, args: { rank: 'rank.gear.martial' } });
-    doc[`dmg${i}`] = [{ formula: '1d8', damage_type: 'slashing' }];
-    damage[`strike.s${i}.damage`] = { pointer: `/dmg${i}`, components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] };
+    damage[`strike.s${i}.damage`] = { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] };
     effects.push({ target: `strike.s${i}.damage.0.flat`, from: 'attributes.str' });
   }
   // A few wildcards over every skill, read with where, as armor and conditions do.
@@ -107,12 +115,32 @@ function application(i, rand, prior, shape) {
   return { id, level: 1 + Math.floor(i / 6), nodes, effects };
 }
 
+// An equipped weapon, as the fighter fixture's longsword: its own Strike (doc 14 §1), placed by the character
+// document from its published record.
+const EQUIPPED = 4;
+const weapon = (i) => ({
+  id: `weapon${i}`, name: 'Longsword', type: 'weapon',
+  json: { name: 'Longsword', aonid: 386, 'game-obj': 'Weapons', stat_block: {
+    traits: [{ name: 'Versatile', value: 'P', type: 'trait' }],
+    offense: { weapon_modes: [{ subtype: 'melee', damage: [{ damage_type: 'slashing', dice_count: 1, die_size: 8, formula: '1d8' }] }] },
+  } },
+  strikes: { melee: { mode: 'melee' } },
+  nodes: { 'strikes.{app}.melee.attack': { base: 0 }, 'strikes.{app}.melee.map2': { base: -5 }, 'strikes.{app}.melee.map3': { base: -10 } },
+  damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] } },
+  effects: [
+    { target: 'strikes.{app}.melee.attack', from: 'attributes.str' },
+    { target: 'strikes.{app}.melee.attack', compute: PROF, args: { rank: 'rank.gear.martial' } },
+    { target: 'strikes.{app}.melee.map2', from: 'strikes.{app}.melee.attack' },
+    { target: 'strikes.{app}.melee.map3', from: 'strikes.{app}.melee.attack' },
+    { target: 'strikes.{app}.melee.damage.0.flat', from: 'attributes.str' },
+  ],
+});
+
 // One build: the root, then n applications of a shape. change picks a different seed for one application (a changed
 // answer).
 // The root gets a level choice and a slot per application; the steps answer level 20 and pick each application.
 export function generate({ apps = 119, seed = 521, change, shape = 'stress' } = {}) {
-  const doc = {};
-  const top = root(doc);
+  const top = root();
   const objs = [top];
   const prior = [];
   for (let i = 0; i < apps; i++) {
@@ -121,19 +149,20 @@ export function generate({ apps = 119, seed = 521, change, shape = 'stress' } = 
     prior.push(...Object.keys(app.nodes).slice(4));
   }
   const records = new Map(objs.slice(1).map((o) => [o.id, { ...o, type: 'feat' }]));
+  for (let i = 0; i < EQUIPPED; i++) records.set(`weapon${i}`, weapon(i));
   top.choices = [{ id: 'level', level: 1, number: { min: 1, max: 20 }, node: 'level' }, ...objs.slice(1).map((o) => ({ id: `slot-${o.id}`, level: o.level, from: { type: 'feat' } }))];
   const step = (i, slot, pick) => ({ kind: 'choice', id: `01BENCH${String(i).padStart(19, '0')}`, v: 1, params: { slot, pick } });
-  const steps = [step(0, 'root/level', { number: 20 }), ...objs.slice(1).map((o, i) => step(i + 1, `root/slot-${o.id}`, { id: o.id }))];
-  return { doc, objs, root: top, steps, records };
+  const steps = [step(0, 'root/level', { number: 20 }), ...objs.slice(1).map((o, i) => step(i + 1, `root/slot-${o.id}`, { id: o.id })),
+    ...Array.from({ length: EQUIPPED }, (_, i) => ({ kind: 'equip', id: `01BENCHW${String(i).padStart(18, '0')}`, v: 1, params: { item: { id: `weapon${i}` } } }))];
+  return { objs, root: top, steps, records };
 }
 
-export function replay({ root: top, steps, records, doc }, registry) {
+export function replay({ root: top, steps, records }, registry) {
   const result = build(top, steps, (ref) => records.get(ref.id), { registry });
   if (result.marks.length || result.status !== 'done') throw new Error(`bench build: ${result.status}, ${JSON.stringify(result.marks.slice(0, 3))}`);
   const g = result.graph;
   const values = g.resolveAll();
-  g.applyTo(doc);
-  return { g, values };
+  return { g, values, doc: characterDocument(result, { name: 'Bench' }) };
 }
 
 const stats = (ms) => {
