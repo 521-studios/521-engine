@@ -367,6 +367,8 @@ test('add_item: a resistance keeps its own exceptions; only the highest counts (
   assert.deepEqual(add([r(5), r(3, 'except silver')], r(4, 'except silver')), [r(5), r(3, 'except silver')], 'covered before any raise');
   assert.deepEqual(add([r(3, 'except adamantine'), r(7, 'except silver')], r(5)), [r(7, 'except silver'), r(5)]);
   assert.deepEqual(add([r(5, 'except silver')], r(5)), [r(5)], 'an equal value covers');
+  const fire = { name: 'fire', subtype: 'resistance', value: 5 };
+  assert.deepEqual(add([r(3), fire], r(7)), [r(7), fire], 'other names untouched');
   assert.deepEqual(add(['physical'], r(5)), ['physical'], 'a string of that name: nothing, as before');
   const w = (value, ...except) => ({ ...r(value, ...except), name: 'silver', subtype: 'weakness' });
   assert.deepEqual(add([w(5, 'except fire')], w(10)), [w(10)], 'a weakness alike');

@@ -366,7 +366,7 @@ function applyAddItem(rv, eff) {
 const modsOf = (e) => (Array.isArray(e.modifiers) ? e.modifiers : []).map((m) => lowerOf(m?.name) ?? '').sort();
 const plainException = (m) => /^except\b[^;]*$/.test(m);
 function covers(x, y, name) {
-  if (!isObject(x) || lowerOf(x.name) !== name || !isNumber(x.value) || !isNumber(y.value) || x.value < y.value) return false;
+  if (!isObject(x) || !isObject(y) || lowerOf(x.name) !== name || lowerOf(y.name) !== name || !isNumber(x.value) || !isNumber(y.value) || x.value < y.value) return false;
   const mx = modsOf(x), my = modsOf(y);
   return mx.join('\n') === my.join('\n') || (mx.length === 0 && my.every(plainException));
 }
