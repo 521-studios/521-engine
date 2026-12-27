@@ -855,4 +855,6 @@ test('761r: add_item on a filter target adds to every matching block, making a m
   const none = doc();
   delete none.stat_block.offense.offensive_actions[2].spells.notes;
   assert.deepEqual(run(none, { operation: 'add_item', target, item: 'N' }).offense.offensive_actions.map((a) => a.spells?.notes), [undefined, ['N'], ['N'], undefined], 'as before when none has one');
+  const last = { stat_block: { list: ['a', 'b'] } };
+  assert.deepEqual(run(last, { operation: 'add_item', target: "$.list[?(@ == 'a')]", item: 'N' }).list, [['N'], 'b'], 'a filter as the last segment resolves as before');
 });
