@@ -6,7 +6,8 @@ import { USER_CAPS, checkUserRecord } from './user.js';
 
 const CAP = 2000; // applications; a guess, to be set by measuring (doc 14 §9)
 // A user-written record (doc 14 §7): a copy a step carries ({ json, lab }), or one the server named user:<lab id>.
-const isUser = (record, ref) => ref?.lab !== undefined || (typeof record?.id === 'string' && record.id.startsWith('user:'));
+// Any ref that carries its record as json is a user's copy, whatever its id or lab (521-Architect, #128).
+const isUser = (record, ref) => ref?.json !== undefined || ref?.lab !== undefined || (typeof record?.id === 'string' && record.id.startsWith('user:'));
 const NAME = /^[a-z][a-z0-9_]*$/;
 const isRef = (pick) => pick !== null && typeof pick === 'object' && !('value' in pick) && !('number' in pick);
 // An entry, whatever its version (distinct); and a ref, which pins a version (refsOf fetches each version).

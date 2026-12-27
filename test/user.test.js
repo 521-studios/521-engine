@@ -98,3 +98,15 @@ test('review of #128: a granted user record is checked; a user node never takes 
   // A target that names nothing is marked (damage names and lists count as names; a prefix of one doesn't).
   assert.deepEqual(run({ q: user('q', [{ target: 'a.x', value: 1 }]) }, [pick('S1', 'p', 'q')]).marks.map((m) => m.node), ['a.x']);
 });
+
+test("521-Architect's review of #128: a json copy with no lab is a user's; field shapes and number sizes are checked", () => {
+  // A pick that carries its record as json, with no lab and a non-user id, is still checked.
+  const homebrew = { id: 'homebrew', effects: [{ target: 'a', compute: 'cmp:1' }] };
+  const r = build(ROOT, [{ kind: 'choice', id: 'S1', v: 1, params: { slot: 'root/p', pick: { json: homebrew } } }], () => homebrew);
+  assert.deepEqual(r.steps[0], { id: 'S1', status: 'waiting', reason: "not a valid user record: effects/0: compute isn't allowed in a user record" });
+  assert.deepEqual(errs({ traits: { a: 1 }, name: null }), ['name has the wrong shape', 'traits has the wrong shape']);
+  assert.deepEqual(errs({ choices: [{ id: 3, options: 'x' }], grants: [{ id: 'g', level: 'one', ref: {} }], effects: [{ target: 'a', from: 5 }] }),
+    ['effects/0: from has the wrong shape', 'choices/0: id has the wrong shape', 'choices/0: options has the wrong shape', 'grants/0: level has the wrong shape']);
+  assert.deepEqual(errs({ effects: [{ target: 'ac', value: 1e308 }] }), [`/effects/0/value: a number past ${USER_CAPS.number}`]);
+  assert.equal(ok({ effects: [{ target: 'ac', value: -USER_CAPS.number }] }).ok, true);
+});

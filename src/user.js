@@ -3,7 +3,7 @@
 // rule ever arrives from a user, and no record is big enough to stall a build.
 
 // Starting caps (doc 14 §7), to be revisited with real records. build: user effects across one build (521-Architect).
-export const USER_CAPS = { build: 2000, effects: 100, choices: 50, grants: 50, nodes: 100, string: 20000, depth: 16, bytes: 256 * 1024 };
+export const USER_CAPS = { build: 2000, number: 1000000, effects: 100, choices: 50, grants: 50, nodes: 100, string: 20000, depth: 16, bytes: 256 * 1024 };
 
 const FIELDS = ['id', 'name', 'type', 'text', 'traits', 'level', 'licence', 'license', 'nodes', 'effects', 'choices', 'grants', 'repeatable', 'json', 'not_encoded'];
 const EFFECT = ['target', 'where', 'op', 'value', 'from', 'bonus_type', 'against', 'level', 'new', 'entry', 'instead'];
@@ -15,6 +15,22 @@ const APPEND = ['count', 'die', 'flat', 'type', 'persistent', 'splash', 'notes']
 
 const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// The shape of each field build() and the character document read, so a bad one is refused here and never throws there
+// (521-Architect: traits: { a: 1 } threw in build()).
+const str = (v) => typeof v === 'string';
+const int = (v) => Number.isInteger(v);
+const strings = (v) => Array.isArray(v) && v.every(str);
+const SHAPES = {
+  id: str, name: str, type: str, text: str, traits: strings, level: int, licence: (v) => isObject(v) || str(v), license: (v) => isObject(v) || str(v),
+  nodes: isObject, effects: Array.isArray, choices: Array.isArray, grants: Array.isArray, repeatable: (v) => typeof v === 'boolean', json: isObject, not_encoded: strings,
+};
+const EFFECT_SHAPES = { target: str, op: str, from: str, bonus_type: str, against: str, situation: str, level: int, new: str, where: isObject, entry: isObject, instead: isObject };
+const CHOICE_SHAPES = {
+  id: str, name: str, text: str, level: int, count: (v) => int(v) || isObject(v), pool: str, options: Array.isArray, from: isObject, number: isObject, node: str,
+  distinct: (v) => typeof v === 'boolean', new: str, effects: Array.isArray, optional: (v) => typeof v === 'boolean', access: (v) => typeof v === 'boolean', at: str, typical: Array.isArray,
+};
+const GRANT_SHAPES = { id: str, level: int, ref: isObject };
+const shaped = (o, shapes, at, bad) => { for (const [k, ok] of Object.entries(shapes)) if (o[k] !== undefined && !ok(o[k])) bad(`${at}${k} has the wrong shape`); };
 
 // options.typed: target prefixes where an effect without a bonus_type gets a hint, not a refusal (pf2e: a Speed or a
 // resistance, whose untyped adds stack where a typed one wouldn't). Returns { ok, errors, hints }.
@@ -40,6 +56,7 @@ export function checkUserRecord(given, { typed = [] } = {}) {
     if (depth > USER_CAPS.depth) return bad(`${at}: nested deeper than ${USER_CAPS.depth}`), false;
     if (typeof v === 'string' && v.length > USER_CAPS.string) bad(`${at}: a string over ${USER_CAPS.string} characters`);
     else if (typeof v === 'number' && !Number.isFinite(v)) bad(`${at}: not a finite number`);
+    else if (typeof v === 'number' && Math.abs(v) > USER_CAPS.number) bad(`${at}: a number past ${USER_CAPS.number}`);
     else if (v !== null && typeof v === 'object') {
       // A getter could answer this check one way and build() another: only plain values (a record from JSON has none).
       for (const k of Object.keys(v)) if (Object.getOwnPropertyDescriptor(v, k).get) return bad(`${at}/${k}: a getter, not plain data`), false;
@@ -51,6 +68,8 @@ export function checkUserRecord(given, { typed = [] } = {}) {
   if (!walk(given, '', 0)) return { ok: false, errors, hints };
 
   for (const k of Object.keys(record)) if (!FIELDS.includes(k)) bad(`unknown field ${k}`);
+  shaped(record, SHAPES, '', bad);
+  if (errors.length) return { ok: false, errors, hints };
   const list = (k, cap) => {
     const v = record[k];
     if (v === undefined) return [];
@@ -65,6 +84,7 @@ export function checkUserRecord(given, { typed = [] } = {}) {
   };
   const effect = (e, at) => {
     if (!keys(e, EFFECT, at)) return;
+    shaped(e, EFFECT_SHAPES, `${at}: `, bad);
     if (e.op === 'append' && isObject(e.value)) for (const k of Object.keys(e.value)) if (!APPEND.includes(k)) bad(`${at}: ${k} isn't allowed in an appended component`);
     if (typeof e.target !== 'string' || e.target === '') bad(`${at}: needs a target`);
     else if (e.bonus_type === undefined && (e.op ?? 'add') === 'add' && e.entry === undefined && typed.some((p) => e.target.startsWith(p))) {
@@ -75,12 +95,17 @@ export function checkUserRecord(given, { typed = [] } = {}) {
   let choiceEffects = 0;
   list('choices', USER_CAPS.choices).forEach((c, i) => {
     if (!keys(c, CHOICE, `choices/${i}`)) return;
+    shaped(c, CHOICE_SHAPES, `choices/${i}: `, bad);
     if (c.effects !== undefined && !Array.isArray(c.effects)) return bad(`choices/${i}: effects must be a list`);
     (c.effects ?? []).forEach((e, j) => effect(e, `choices/${i}/effects/${j}`));
     choiceEffects += c.effects?.length ?? 0;
   });
   if (choiceEffects > USER_CAPS.effects) bad(`${choiceEffects} choice effects, over ${USER_CAPS.effects}`);
-  list('grants', USER_CAPS.grants).forEach((g, i) => keys(g, GRANT, `grants/${i}`) && !isObject(g.ref) && bad(`grants/${i}: needs a ref`));
+  list('grants', USER_CAPS.grants).forEach((g, i) => {
+    if (!keys(g, GRANT, `grants/${i}`)) return;
+    if (!isObject(g.ref)) bad(`grants/${i}: needs a ref`);
+    shaped(g, GRANT_SHAPES, `grants/${i}: `, bad);
+  });
   if (record.nodes !== undefined) {
     if (!isObject(record.nodes)) bad('nodes must be an object');
     else {
