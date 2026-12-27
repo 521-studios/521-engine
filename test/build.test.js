@@ -93,10 +93,13 @@ test('a cycle drops its effects and marks their applications; a missing read dro
 
 test('counts, pools, options, filters and distinct only mark; open lists what is left', () => {
   const records = { f: rec('f', { level: 1 }), g: rec('g', { level: 1 }), k: rec('k', { type: 'spell' }), u: rec('u') };
-  const r = run(records, [
+  const steps = [
     choice('A', 'root/feat-a', { id: 'f' }), choice('B', 'root/feat-b', { id: 'g' }), choice('C', 'root/feat-a', { id: 'u' }),
     choice('D', 'root/pick', { id: 'k' }), choice('E', 'root/boost', { value: 'x' }), choice('F', 'root/boost', { value: 'x' }), choice('G', 'root/boost', { value: 'y' }),
-  ]);
+  ];
+  // The smallest step ids are kept and the most recent marked, whatever the stored order (fc82.4, labs.md §5).
+  const [r, back] = [steps, [...steps].reverse()].map((order) => run(records, order));
+  assert.deepEqual(back.marks, r.marks);
   const by = (code) => r.marks.filter((m) => m.code === code).map((m) => m.step);
   assert.deepEqual(by('over_pool'), ['C']);
   assert.deepEqual(by('off_list'), ['D']);
