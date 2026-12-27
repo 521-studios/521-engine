@@ -352,7 +352,15 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     if ('value' in pick) {
       if (c.from?.list !== undefined && listed(c.from.list, pick.value) === undefined) return { reason: `not on list ${c.from.list}` };
       // access (fc82.6): print offers these and "any other … to which you have access", which is the GM's call.
-      if (c.options && !c.options.includes(pick.value)) return { reason: c.access ? 'needs access, ask your GM' : 'not in options' };
+      if (c.options) {
+        const opt = c.options.find((o) => (typeof o === 'string' ? o : o?.id) === pick.value);
+        if (opt === undefined) return { reason: c.access ? 'needs access, ask your GM' : 'not in options' };
+        // An option { id, when: { node, min?, max? } } is on the list while the node is within the inclusive range
+        // (fc82.6.1); access doesn't reach it. A missing node is bad_reference, and the when isn't checked.
+        const w = typeof opt === 'object' ? opt.when : undefined;
+        const at = w ? read({ slot }, w.node) : undefined;
+        if (at !== undefined && ((w.min !== undefined && at < w.min) || (w.max !== undefined && at > w.max))) return { reason: 'not in options' };
+      }
       return undefined;
     }
     const record = loadRecord(pick);

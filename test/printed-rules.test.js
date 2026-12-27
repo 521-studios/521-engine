@@ -61,7 +61,7 @@ test('Elf (Player Core): Hit Points 6, Speed 30, Dex and Int boosted, Con flawed
   assert.deepEqual(choices.map((c) => c.id), ['boosts', 'alternate', 'alternate_boosts', 'voluntary_flaws', 'languages']);
   // A free boost may go to the flawed attribute, not to a boosted one; a voluntary flaw never doubles a flaw.
   assert.deepEqual(choices[0].options, ['str', 'con', 'wis', 'cha']);
-  assert.deepEqual(choices[3].options, ['str', 'dex', 'int', 'wis', 'cha']);
+  assert.deepEqual(choices[3].options, ['str', 'dex', { id: 'con', when: { node: 'ancestry.boosts.flaw', min: 0 } }, 'int', 'wis', 'cha']);
   // The printed choices, then Player Core's common languages (p. 89).
   assert.deepEqual(choices[4].options.slice(0, 7), ['draconic', 'empyrean', 'fey', 'gnomish', 'goblin', 'kholo', 'orcish']);
   assert.ok(choices[4].options.includes('sakvroth') && choices[4].count.plus === 0 && choices[4].count.min === 0);
@@ -87,10 +87,18 @@ test('voluntary flaws (Player Core p. 24): optional, each -1, never on an attrib
   const flawed = character(ELF, (s) => [s('boosts', 'wis'), s('voluntary_flaws', 'str'), s('voluntary_flaws', 'cha')]);
   assert.deepEqual([codes(flawed), flawed.boosts], [[], { str: -1, dex: 1, con: -1, int: 1, wis: 1, cha: -1 }]);
   assert.deepEqual(codes(character(ELF, (s) => [s('boosts', 'wis'), s('voluntary_flaws', 'con')])), [['off_list', 'voluntary_flaws', 'not in options']]);
-  // Known false mark (PR B): under the alternate boosts the printed Con flaw is gone, so a voluntary Con flaw is legal,
-  // but the options are fixed, so it is still marked. It applies: Con -1.
+  // Under the alternate boosts the printed Con flaw is gone, so a voluntary Con flaw is legal (fc82.6.1): Con -1, no mark.
   const alt = character(ELF, (s) => [s('alternate', 'alternate'), s('alternate_boosts', 'str'), s('alternate_boosts', 'dex'), s('voluntary_flaws', 'con')]);
-  assert.deepEqual([codes(alt), alt.boosts.con], [[['off_list', 'voluntary_flaws', 'not in options']], -1]);
+  assert.deepEqual([codes(alt), alt.boosts.con], [[], -1]);
+  // The end state decides, not the step order: the flaw stored before the alternate.
+  const first = character(ELF, (s) => [s('voluntary_flaws', 'con'), s('alternate', 'alternate'), s('alternate_boosts', 'str'), s('alternate_boosts', 'dex')]);
+  assert.deepEqual([codes(first), first.boosts.con], [[], -1]);
+  // The alternate switched off brings the printed flaw, and the mark, back.
+  const off = character(ELF, (s) => [s('boosts', 'wis'), { ...s('alternate', 'alternate'), on: false }, s('voluntary_flaws', 'con')]);
+  assert.deepEqual([codes(off), off.boosts.con], [[['off_list', 'voluntary_flaws', 'not in options']], -2]);
+  // Still one flaw per attribute: two voluntary Con flaws are not_distinct.
+  const twice = character(ELF, (s) => [s('alternate', 'alternate'), s('alternate_boosts', 'str'), s('alternate_boosts', 'dex'), s('voluntary_flaws', 'con'), s('voluntary_flaws', 'con')]);
+  assert.deepEqual(codes(twice), [['not_distinct', 'voluntary_flaws']]);
 });
 
 test('Human (Player Core): two free boosts to any attributes; 1 + Int languages, any other needs access', () => {
