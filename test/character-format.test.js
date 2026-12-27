@@ -206,6 +206,12 @@ test('creature: the file matches the schema, and it starts from a published crea
   const old = structuredClone(CREATURE);
   old.steps.find((s) => s.kind === 'equip').params = { name: 'Chain Mail', slot: 'armor' };
   assert.notDeepEqual(validate(SCHEMA, old), [], 'an equip names its item by ref');
+  const untyped = structuredClone(CREATURE);
+  delete untyped.steps[0].params.type;
+  assert.notDeepEqual(validate(SCHEMA, untyped), [], 'a template step says whether it is a template or a family');
+  const orphan = structuredClone(CREATURE);
+  delete orphan.steps.find((s) => s.kind === 'equip').params.replaced;
+  assert.notDeepEqual(validate(SCHEMA, orphan), [], 'replaces comes with the ref of what it replaces');
 });
 
 test('creature: every ref hashes to its game_id from its book, page and name', () => {
@@ -219,7 +225,10 @@ test('creature: every ref hashes to its game_id from its book, page and name', (
 
 test('creature: its json shows each step on the Ogre Warrior (level 3, AC 17, Common, Hide Armor)', () => {
   const sb = CREATURE.json.stat_block;
+  assert.deepEqual(CREATURE.steps.map((s) => s.kind), ['template', 'bonus', 'add', 'equip']);
   assert.equal(CREATURE.json.name, CREATURE.name);
+  assert.equal(CREATURE.json.sources[0].page, CREATURE.base.page);
+  assert.equal(sb.defense.hitpoints[0].hp, 65, 'Elite at level 4: 50 + 15');
   assert.equal(sb.creature_type.level, 4, 'Elite: one level up');
   assert.equal(sb.creature_type.rarity, 'Rare');
   assert.ok(sb.creature_type.traits.some((t) => t.name === 'Rare'));

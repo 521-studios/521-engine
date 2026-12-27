@@ -342,7 +342,17 @@
           "$ref": "#/$defs/ref"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "required": [
+          "replaces"
+        ]
+      },
+      "then": {
+        "required": [
+          "replaced"
+        ]
+      }
     },
     "attribute": {
       "enum": [
