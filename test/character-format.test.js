@@ -455,11 +455,15 @@ test('unarmored AC: Dex and unarmored defense while no armor is worn; armor repl
   const worn = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists: LISTS });
   assert.equal(worn.graph.resolve('armor.unarmored_bonus'), 3);
   assert.equal(worn.graph.resolve('ac'), F1.json.stat_block.defense.ac.value, 'in scale mail: the example\'s AC, unchanged');
+  // Scale mail's check penalty (-2, Strength +2) is on the graph, and the Fighter's Strength +4 meets it (fc82.16).
+  const athletics = worn.graph.explain('skills.athletics').modifiers.map((m) => m.value);
+  assert.equal(worn.graph.resolve('skills.athletics'), bare.graph.resolve('skills.athletics'));
+  assert.equal(athletics.length, bare.graph.explain('skills.athletics').modifiers.length + 1, 'explain() shows the penalty, at 0');
 });
 
-test('build() lists each application\'s not_encoded rules: the Fighter\'s Reactive Strike, Bravery from 3rd level, and the armor\'s check penalty', () => {
+test('build() lists each application\'s not_encoded rules: the Fighter\'s Reactive Strike, Bravery from 3rd level, and the armor\'s attack-trait line', () => {
   const at = (n) => build(ROOT, F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), recordFor, { registry: REGISTRY, lists: LISTS }).not_encoded;
-  const SCALE = REFS.scale_mail.entry_id; // its check penalty, text for now (fc82.16)
+  const SCALE = REFS.scale_mail.entry_id; // its check penalty's attack-trait exception (fc82.16)
   assert.deepEqual(at(1).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:reactive-strike', SCALE].sort());
   assert.deepEqual(at(3).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:bravery', 'pf2e:class-feature:fighter:reactive-strike', SCALE].sort());
   assert.match(at(3).find((x) => x.record.endsWith('bravery')).rules[0], /fear effect/);

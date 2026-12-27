@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
-import { MODULES, STRIKE_PROFICIENCY, WEAPON_SPECIALIZATION, WHEN_NODE } from '../pf2e/modules.js';
+import { ARMOR_CHECK, MODULES, STRIKE_PROFICIENCY, WEAPON_SPECIALIZATION, WHEN_NODE } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, printedRules, shippedRecords } from '../pf2e/records.js';
 import { strikeRules } from '../pf2e/strikes.js';
 import { validate } from './helpers/json-schema.js';
@@ -384,7 +384,7 @@ test('armor from print: Full Plate\'s rules and its modules, with no overlay (fc
   assert.deepEqual(by('armor.worn'), [{ target: 'armor.worn', value: 1 }]);
   assert.deepEqual(by('ac').map((e) => e.value ?? e.args), [6, { cap: 0 }, { rank: 'rank.armor.heavy' }]);
   assert.deepEqual(['speed', 'speed.climb', 'speed.swim', 'speed.fly', 'speed.burrow'].map((t) => by(t)[0]?.args), Array(5).fill({ penalty: -10, strength: 4 }));
-  assert.match(plate.not_encoded[0], /^Check penalty -3/);
+  assert.match(plate.not_encoded[0], /^The check penalty doesn't apply to Athletics checks with the attack trait/);
   const run = (id, nodes, args) => MODULES[id]({ graph: { resolve: (n) => nodes[n] }, args });
   const speedMod = by('speed')[0].compute;
   assert.deepEqual([run(speedMod, { 'attributes.str': 4 }, { penalty: -10, strength: 4 }), run(speedMod, { 'attributes.str': 3 }, { penalty: -10, strength: 4 }),
@@ -403,14 +403,43 @@ test('armor traits: Hindering is -5 on every Speed whatever the Strength; other 
     const total = (str) => on.reduce((sum, e) => sum + (e.compute ? MODULES[e.compute]({ graph: { resolve: () => str }, args: e.args }) : e.value), 0);
     assert.deepEqual([total(4), total(0)], [-5 - 5, -10 - 5], s);
   }
-  assert.deepEqual(bastion.not_encoded.map((t) => t.split(':')[0].split(' ')[0]), ['Check', 'Bulwark', 'Entrench', 'Armor']);
+  assert.deepEqual(bastion.not_encoded.map((t) => t.split(':')[0].split(' ')[0]), ['The', 'Bulwark', 'Entrench', 'Armor']);
   const armor = (traits, extra = {}) => mergeOverlay({ name: 'X', type: 'armor', stat_block: { subtype: 'armor', traits: traits.map((name) => ({ name })),
     statistics: { category: 'Medium' }, defense: { check_penalty: { bonus_value: -2 }, ...extra } } }, null);
-  assert.deepEqual(armor(['Uncommon', 'Noisy', 'Zany']).not_encoded, ['Check penalty -2 to Strength- and Dexterity-based skill checks, unless you meet its Strength value; changed by its noisy trait', 'The zany trait']);
+  assert.deepEqual(armor(['Uncommon', 'Noisy', 'Zany']).not_encoded.slice(1), ['The zany trait']);
   // No printed Strength value: never met, and nothing in args for JSON to turn into null.
   const unmet = armor([], { speed_penalty: { bonus_value: -10 } }).effects.find((e) => e.target === 'speed');
   assert.deepEqual(unmet.args, { penalty: -10 });
   assert.equal(MODULES[unmet.compute]({ graph: { resolve: () => 9 }, args: JSON.parse(JSON.stringify(unmet.args)) }), -10);
+});
+
+test('armor check penalty: on Athletics, Acrobatics, Stealth and Thievery unless you meet its Strength value; flexible, noisy and aquadynamic (fc82.16)', () => {
+  const run = (rules, str) => Object.fromEntries(rules.effects.filter((e) => e.compute === ARMOR_CHECK)
+    .map((e) => [e.target, MODULES[e.compute]({ graph: { resolve: () => str }, args: JSON.parse(JSON.stringify(e.args)) })]));
+  const ATTACK = /^The check penalty doesn't apply to Athletics checks with the attack trait, such as Grapple or Trip; the Athletics number includes it$/;
+  // Full Plate: -3, Strength +4. Lore and the other skills take nothing; the penalty is untyped.
+  const plate = mergeOverlay(read('armor/player_core/full_plate'), null);
+  const all = (v) => ({ 'skills.acrobatics': v, 'skills.athletics': v, 'skills.stealth': v, 'skills.thievery': v });
+  assert.deepEqual([run(plate, 3), run(plate, 4)], [all(-3), all(0)]);
+  assert.ok(plate.effects.filter((e) => e.compute === ARMOR_CHECK).every((e) => e.bonus_type === undefined));
+  assert.equal(plate.not_encoded.filter((t) => ATTACK.test(t)).length, 1);
+  // Chain Mail, flexible and noisy (Player Core): -2, Strength +3. Nothing on Acrobatics or Athletics, so no attack-trait line;
+  // Thievery drops at its Strength value and Stealth stays.
+  const chain = mergeOverlay(read('armor/player_core/chain_mail'), null);
+  assert.deepEqual([run(chain, 2), run(chain, 3)], [{ 'skills.stealth': -2, 'skills.thievery': -2 }, { 'skills.stealth': -2, 'skills.thievery': 0 }]);
+  assert.ok(!chain.not_encoded.some((t) => ATTACK.test(t) || /flexible|noisy/i.test(t)));
+  const armor = (traits) => mergeOverlay({ name: 'X', type: 'armor', stat_block: { subtype: 'armor', traits: traits.map((name) => ({ name })),
+    statistics: { category: 'Medium', strength_requirement: { remastered_value: 2 } }, defense: { check_penalty: { bonus_value: -1 } } } }, null);
+  // Aquadynamic: a line that says what the numbers do.
+  assert.deepEqual(run(armor(['Aquadynamic']), 0), all(-1));
+  assert.ok(armor(['Aquadynamic']).not_encoded.includes('Aquadynamic: its check penalty doesn\'t apply to Acrobatics or Athletics checks in water or similar liquids; those numbers include it'));
+  // No printed Strength value (no published suit with a check penalty lacks one): never met, and nothing in args for JSON to turn into null.
+  const unmet = mergeOverlay({ name: 'X', type: 'armor', stat_block: { subtype: 'armor', statistics: { category: 'Light' }, defense: { check_penalty: { bonus_value: -1 } } } }, null);
+  assert.deepEqual(unmet.effects.find((e) => e.target === 'skills.athletics').args, { penalty: -1 });
+  assert.deepEqual(run(unmet, 9), all(-1));
+  // No check penalty: no effect and no attack-trait line.
+  const clothes = mergeOverlay(read('armor/player_core/explorers_clothing'), null);
+  assert.ok(!clothes.effects.some((e) => e.compute === ARMOR_CHECK) && !clothes.not_encoded.some((t) => ATTACK.test(t)));
 });
 
 test('armor specialization: a medium or heavy armor\'s group resistance, while its category\'s node is set; chain and wood as text', () => {
