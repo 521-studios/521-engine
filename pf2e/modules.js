@@ -14,7 +14,15 @@ const proficiency = ({ graph, args }) => {
   return r > 0 ? 2 * r + graph.resolve('level') : 0;
 };
 
-export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency };
+// An attribute modifier from its boosts less its flaws (Player Core p. 19): a boost to a modifier already +4 or higher
+// is a partial boost, and two of them raise it by 1. Flaws come at 1st level, before any boost can pass +4.
+const boosted = ({ graph, args }) => {
+  const r = graph.resolve(args.raw);
+  return r > 4 ? 4 + Math.floor((r - 4) / 2) : r;
+};
+
+export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
+export const BOOSTED = 'cmp:ace8ac63bcab';

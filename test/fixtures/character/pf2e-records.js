@@ -55,7 +55,7 @@ const source = (page) => ({
 const published = (key, rest = {}) => ({ name: REFS[key].name, sources: [source(REFS[key].page)], ...rest });
 
 const boosts = (id, level, count, options = ATTRIBUTES) => ({
-  id, level, count, distinct: true, options, effects: [{ target: 'attributes.{pick}', value: 1 }],
+  id, level, count, distinct: true, options, effects: [{ target: 'boosts.{pick}', value: 1 }],
 });
 // feat_kind: the slot's kind, for the character document (an archetype feat in a class slot is a class feat).
 const feat = (id, level, filter, feat_kind) => ({ id, level, feat_kind, from: { type: 'feat', ...filter } });
@@ -106,7 +106,7 @@ const FIGHTER = {
       .map(([n, value]) => ({ target: `rank.${n}`, op: 'rank', value })),
   ],
   choices: [
-    { id: 'key-attribute', level: 1, options: ['str', 'dex'], effects: [{ target: 'attributes.{pick}', value: 1 }, { target: 'class_dc', from: 'attributes.{pick}', bonus_type: 'ability' }] },
+    { id: 'key-attribute', level: 1, options: ['str', 'dex'], effects: [{ target: 'boosts.{pick}', value: 1 }, { target: 'class_dc', from: 'attributes.{pick}', bonus_type: 'ability' }] },
     { id: 'class-skill', level: 1, options: ['acrobatics', 'athletics'], effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
     { id: 'skills', level: 1, count: { node: 'attributes.int', plus: 3, min: 0 }, distinct: true, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
     feat('fighter-feat-1', 1, { traits: ['fighter'], level: { max: 1 } }, 'class'),

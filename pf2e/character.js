@@ -114,7 +114,7 @@ export function characterDocument(result, { name, license } = {}) {
     key_attribute: key?.value ?? null,
     class_dc: 0,
     proficiencies,
-    attribute_boosts: picks.filter((p) => (p.choice.effects ?? []).some((e) => e.target === 'attributes.{pick}'))
+    attribute_boosts: picks.filter((p) => (p.choice.effects ?? []).some((e) => e.target === 'boosts.{pick}'))
       .map((p) => ({ level: p.level, slot: p.slot, attribute: p.value }))
       .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || ATTRIBUTES.indexOf(a.attribute) - ATTRIBUTES.indexOf(b.attribute)),
     feats: applications.filter((a) => a.record.type === 'feat')

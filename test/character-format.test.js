@@ -422,3 +422,25 @@ test('fc82.2: a published feat with no overlay keeps its id, type, level and tra
   assert.deepEqual(base.marks, []);
   assert.deepEqual(bare.marks, []);
 });
+
+test('a boost past +4 is a partial boost: two raise the modifier by 1 (Player Core p. 19)', () => {
+  // fighter-5 has Str +4 from four boosts. At level 20, each later boost slot adds one more to Str.
+  const file = EXAMPLES['fighter-5'];
+  const steps = file.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: 20 } } } : s));
+  const str = (n) => {
+    const more = ['boosts-10', 'boosts-15', 'boosts-20'].slice(0, n)
+      .map((slot) => ({ kind: 'choice', id: `test-${slot}`, v: 1, params: { slot: `root/${slot}`, pick: { value: 'str' } } }));
+    const { graph, marks } = build(ROOT, [...steps, ...more], recordFor, { registry: REGISTRY, lists: LISTS });
+    assert.deepEqual(marks, []);
+    return [graph.resolve('boosts.str'), graph.resolve('attributes.str')];
+  };
+  assert.deepEqual([0, 1, 2, 3].map(str), [[4, 4], [5, 4], [6, 5], [7, 5]]);
+});
+
+test('slots past 5th: a level 10 build lists the 9th-level ancestry feat and the 10th-level boosts as open', () => {
+  const file = EXAMPLES['fighter-5'];
+  const steps = file.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: 10 } } } : s));
+  const { open } = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const root = open.filter((o) => o.startsWith('root/'));
+  assert.deepEqual(root.sort(), ['root/ancestry-feat-9', 'root/boosts-10']);
+});
