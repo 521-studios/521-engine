@@ -1,0 +1,37 @@
+// Published records and their overlays (doc 14 §6). A host's loadRecord returns mergeOverlay(published, overlay):
+// the overlay's rules, the published record as json, and the effects the published record's structured fields give
+// (fc82.2), so an overlay never repeats a printed field.
+
+// An entry's id from its printed name: lower case, apostrophes dropped, any other run of punctuation or spaces one
+// '_' ("D'ziriak" is dziriak, Mi-Go is mi_go). Saved picks hold these ids, so the rule is fixed: no two of the 132
+// published languages or 582 traits share one. The host's lists use it too.
+export const entryId = (name) => String(name).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
+// Rarity is about access to an ancestry or heritage, not a trait of the character.
+export const RARITY = new Set(['common', 'uncommon', 'rare', 'unique']);
+
+const add = (target, name) => ({ target, op: 'add', entry: { id: entryId(name), name } });
+
+// The list effects a published record's structured fields give: an ancestry's granted languages, its traits (rarity
+// left out) and its senses, which go to ancestry.senses too, for a heritage's "or darkvision if your ancestry already
+// has low-light vision". A heritage's printed traits are only ever a rarity, so they give nothing.
+export function publishedEffects(published) {
+  const a = published?.ancestry;
+  if (a === null || typeof a !== 'object') return [];
+  const names = (list) => (Array.isArray(list) ? list : []).map((x) => x?.name).filter((n) => typeof n === 'string' && n !== '');
+  return [
+    ...names(a.languages?.granted).map((n) => add('languages', n)),
+    ...names(a.traits).filter((n) => !RARITY.has(n.toLowerCase())).map((n) => add('traits', n)),
+    ...names(a.senses).flatMap((n) => [add('senses', n), add('ancestry.senses', n)]),
+  ];
+}
+
+// The overlay's own effects come first, so a mark's effect index into them stays right. An overlay that adds an entry
+// the published record already gives that list is a mistake.
+export function mergeOverlay(published, overlay = {}) {
+  const given = publishedEffects(published);
+  const keys = new Set(given.map((e) => `${e.target}\u0000${e.entry.id}`));
+  const again = (overlay.effects ?? []).find((e) => e?.entry && keys.has(`${e.target}\u0000${e.entry.id}`));
+  if (again) throw new Error(`${overlay.id}: the overlay adds ${again.entry.id} to ${again.target}, which the published record gives`);
+  return { ...overlay, json: published, effects: [...(overlay.effects ?? []), ...given] };
+}
