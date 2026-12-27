@@ -201,7 +201,9 @@ So the host fetches that list in one batch, then calls `build`.
 
 **A resolve that fails loses only its cause, never the build.** User records may use `from`, so two records that each pass the user check can together form a cycle (A reads y into x, B reads x into y), and `DAG.resolve` throws on a cycle. Likewise a count, pool, filter or `from` can name a node that doesn't exist. Since step 4 PR 2, the error says what failed, so build() can drop it: `code: 'cycle'` with `path` (the nodes, first and last the same, starting from the smallest name whichever node the resolve began at) and `sources` (for each node, the effect that reads the next: `{ source, target, effect, from }` or `{ source, target, effect, module }`); `code: 'missing_node'` with `node` and `by: { source, target, effect, node }`; `code: 'unknown_node'` for a name resolved directly. `effect` is the effect's index in its record's `effects`, so one application's two like effects are told apart; `source` names the application, and an effect added outside a record has no `effect`. On a rank node, an effect that isn't a rank op is only listed, never evaluated, so it can't fail a resolve. build() resolves nodes in name order, so the same build drops the same effects. In the end check:
 
-- **A cycle:** the effects on the cycle are dropped. Each application that owned one is marked `cycle`, with the path, and the graph resolves again. Each round drops at least one effect, so this ends.
+- **A cycle:** the effects on the cycle are dropped, and the graph resolves again. Each round drops at least one effect, so this ends. Since fc82.19 each application that lost any is marked `cycle` once, `{ app, effects, path }`: the indices of every effect it lost, and the first path found as an example.
+- **A cycle with a user effect in it** (fc82.19, 521-Architect) drops user effects only: every user effect with a `from` whose target and `from` are both nodes on the cycle's path, at once. Published effects stay, so a homemade "Dexterity from AC" never takes the real Dexterity out of AC. The path comes from the resolve, so it runs through what a compute module reads as well as through `from`: a cycle through a published module (user "Strength from attack", where the attack's module reads Strength) is found the same way and drops in the same round. Every user effect named in the cycle is among those dropped, so the round always makes progress. Published records have no cycles among themselves; one that does drops the effects the cycle names, as before.
+- **A user effect reading a node that doesn't exist** is marked `bad_reference` and dropped before any resolve, all at once, not one failure a scan.
 - **A missing node read by an effect:** that effect is dropped and its application is marked `bad_reference`.
 - **A missing node read by a count, pool or filter:** that choice is marked `bad_reference` and its count, pool or filter isn't checked.
 
@@ -222,7 +224,7 @@ So the host fetches that list in one batch, then calls `build`.
 - **`refsOf` keys a ref by entry and `version`**, so it fetches each version a build names. `distinct` and `repeated` go by the entry, whatever its version.
 - **Inherited names are plain names:** an expansion or a list called `constructor` is looked up as the record's own key only.
 - **A missing pool node** is marked `bad_reference` with `slots`, every choice that names the pool.
-- **Many failures in one resolve.** build() builds the graph once. It scans the nodes in name order and collects every failure whose effects no earlier failure in that scan named; those effects are marked dropped in the graph (`DAG.removeEffect`), and the scan goes on from the first failed node. Dropping an effect never makes a new failure, so the nodes already passed stay good. Independent cycles drop together; a node whose many effects each read itself drops one per scan (§9).
+- **Many failures in one resolve.** build() builds the graph once. It scans the nodes in name order and collects every failure whose effects no earlier failure in that scan named; those effects are marked dropped in the graph (`DAG.removeEffect`), and the scan goes on from the first failed node. Dropping an effect never makes a new failure, so the nodes already passed stay good. Independent cycles drop together; a node whose many effects each read itself drops one per scan (§9), unless they are user effects, which go in one round (fc82.19). `DAG.removeEffects(pairs)` drops many in one pass over the modifiers: one pass each was itself n², about 400 ms for 2,000 in goja.
 - **Not built yet:** `new` on a record's own effect (only on a choice), and an error from a compute module that isn't a cycle or a missing node, which still fails the build: a reviewed module that throws is a bug to fix, not an answer to drop.
 
 **The browser and goja agree** only when both run the same engine bundle and get the same records. A ref pins a schema version, and an entry can change under it, so `loadRecord` is the place to pin harder if that matters (content-ref.md, entry ids). A step's `engine_version` is what explain() shows when two runs disagree.
@@ -296,7 +298,7 @@ checkUserRecord(record) → { ok: true } | { ok: false, errors: [...] }
 - **`expansions`** are refused: a user record can name an expansion with `new`, never declare one (§2).
 - **Choices and grants** are allowed, and so are `distinct`, `new`, `count`, `pool`, `options`, `from` and `number`. A grant names a published ref or another user record carried as a copy (labs.md §8).
 - **Ids:** a user record's id is `user:<lab id>`, set by the server, never taken from the copy. No account id travels in a shared or exported copy.
-- **Size caps:** records, effects, choices, string length and depth, the same numbers the import check uses. Two of them have to be set before any host accepts user records, because a resolve that fails is dropped a cycle at a time (§5, §9):
+- **Size caps:** records, effects, choices, string length and depth, the same numbers the import check uses. Two of them have to be set before any host accepts user records, because a resolve that fails was dropped a cycle at a time (§5, §9; since fc82.19 a user record's go at once, timed in §9):
   - at most 100 effects in one user record, as a start;
   - a limit on user-record effects across the whole build, since several bad records add up.
 - **`json`** isn't a known field yet, so a user-written ancestry can't give a size, senses or languages. A user pick's `ref.json` is the whole record, not this field. When user records are built, allow `json` as plain data under the same size and depth caps.
@@ -443,6 +445,16 @@ The nodes nearly all belong to the root, which now has both ranks for 17 weapon 
 | 100 | 1.7 | 17.6 / 14.2 | about 55–90 |
 | 400 | 7.1 | 188.8 / 145.6 | about 550–950 |
 | 1,000 | 25.2 | 1,173 / 907 | about 3,400–5,900 |
+
+**The user-record worst cases** (fc82.19, 521-Architect; the bench's `user_worst`): 20 user records at the 100-effect cap, so 2,000 user effects, the build-wide cap. `self_cycles`: every one `x from x`. `module_cycles`: every one `str from atk`, where a published compute module makes `atk` from `str`. `missing`: every one reads a node that doesn't exist. goja on ares, GOGC=400, GOMAXPROCS=2, 15 runs, median (max), load about 3 to 5; Labs scaled ×2.8 typical and ×3.7 slow (§9):
+
+| Case | Node (ms) | goja (ms) | Labs, typical | Labs, slow |
+|---|---|---|---|---|
+| self_cycles | 6.2 | 43 (51) | 121 | 160 |
+| module_cycles | 2.6 | 47 (57) | 131 | 174 |
+| missing | 2.9 | 45 (50) | 126 | 167 |
+
+All three fit the 250 ms budget, so the cap stays at 2,000. Before fc82.19, self_cycles took 1,996 ms in goja: cycles dropped one a scan, and each drop scanned every modifier. A published record with many cycles on one node (`many_cycles`) is still n², 1,000 taking about 700 ms, since published records are reviewed and have none.
 
 Before the review a dropped cycle reloaded the whole graph: 1,000 took 1,486 ms in Node. Now the graph is built once and a dropped effect is marked in place. One scan drops every independent failure, but a node whose effects all read themselves gives one cycle per scan, and each scan reads that node's effects again, so the time grows with n². **User records need a cap** (§7): at most 100 effects a record keeps one bad record's worst case near 90 ms on the Labs service. Several bad records add up, which the import check (§7) should refuse before a build sees them. fc82.5 skips an absent `where` instead of calling `Object.entries` on an empty object for every modifier, which halves it in goja: 1,000 cycles went from 877 to about 460 ms on ares. The table's goja and Labs columns were measured before fc82.5. Realistic and stress don't change, and in the realistic build no hotspot stands out: the time is spread over the DAG's load and resolve. A source index for `removeEffect` and a cache of each node's modifiers were tried and left out: neither moved a number.
 

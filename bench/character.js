@@ -31,6 +31,7 @@ function rng(seed) {
 // Proficiency, as the #86 fighter's: 0 untrained, else 2 x rank + level, read through graph.resolve.
 const RANKED = [...SKILLS.map((s) => `skills.${s}`), ...SAVES.map((s) => `saves.${s}`), 'perception', 'class_dc', 'ac'];
 const PROF = 'cmp:b0';
+const READS_STR = 'cmp:b1'; // a published module the user-record worst case cycles through (fc82.19)
 const RANK = { fold: 'rank' };
 export const modules = () => {
   const r = new Registry();
@@ -38,6 +39,7 @@ export const modules = () => {
     const rank = graph.resolve(args.rank);
     return rank > 0 ? 2 * rank + graph.resolve('level') : 0;
   });
+  r.addModule(READS_STR, ({ graph }) => graph.resolve('str') + 1);
   return r;
 };
 
@@ -212,13 +214,20 @@ export function run({ now, runs = 15, warm = 3 }) {
     const steps = [{ kind: 'choice', id: '01BENCHLOOP', v: 1, params: { slot: 'root/pick', pick: { id: 'loop' } } }];
     return time(() => build(top, steps, () => loop, { registry }));
   };
-  // The worst user-record build (fc82.19 part b, doc 14 §7): 20 user records at the 100-effect cap, 2,000 effects in
-  // all (the build-wide cap), every one in a cycle, so build() drops them all.
-  const userWorst = () => {
-    const top = { id: 'root', nodes: { x: { base: 0 } }, choices: Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, level: 1, from: { type: 'feat' } })) };
-    const loop = { id: 'user:loop', type: 'feat', repeatable: true, effects: Array.from({ length: 100 }, () => ({ target: 'x', from: 'x' })) };
+  // The worst user-record builds (fc82.19, doc 14 §7): 20 user records at the 100-effect cap, 2,000 effects in all
+  // (the build-wide cap): every one in a cycle on one node; every one in a cycle through a published module; and every
+  // one reading a node that doesn't exist. build() drops or marks them all.
+  const userWorst = (effect) => {
+    const top = { id: 'root', nodes: { x: { base: 0 }, str: { base: 2 }, atk: { base: 0 } }, effects: [{ target: 'atk', compute: READS_STR }],
+      choices: Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, level: 1, from: { type: 'feat' } })) };
+    const loop = { id: 'user:loop', type: 'feat', repeatable: true, effects: Array.from({ length: 100 }, (_, j) => effect(j)) };
     const steps = top.choices.map((c, i) => ({ kind: 'choice', id: `01BENCHUSER${String(i).padStart(2, '0')}`, v: 1, params: { slot: `root/${c.id}`, pick: { id: 'user:loop' } } }));
     return time(() => build(top, steps, () => loop, { registry }));
   };
-  return { realistic: measure('realistic'), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst: userWorst() };
+  const user_worst = {
+    self_cycles: userWorst(() => ({ target: 'x', from: 'x' })),
+    module_cycles: userWorst(() => ({ target: 'str', from: 'atk' })),
+    missing: userWorst((j) => ({ target: 'x', from: `nowhere.${j}` })),
+  };
+  return { realistic: measure('realistic'), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst };
 }

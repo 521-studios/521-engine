@@ -110,3 +110,41 @@ test("521-Architect's review of #128: a json copy with no lab is a user's; field
   assert.deepEqual(errs({ effects: [{ target: 'ac', value: 1e308 }] }), [`/effects/0/value: a number past ${USER_CAPS.number}`]);
   assert.equal(ok({ effects: [{ target: 'ac', value: -USER_CAPS.number }] }).ok, true);
 });
+
+// Cycles and missing reads in user records (fc82.19, 521-Architect): user edges go, published ones stay, all at once.
+import { Registry } from '../src/index.js';
+const REG = new Registry();
+REG.addModule('cmp:5e1f', ({ graph }) => graph.resolve('str') + 1);
+const BODY = {
+  id: 'root', nodes: { str: { base: 2 }, dex: { base: 3 }, ac: { base: 10 }, atk: { base: 0 }, x: { base: 0 } },
+  effects: [{ target: 'ac', from: 'dex' }, { target: 'atk', compute: 'cmp:5e1f' }],
+  choices: Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, level: 1, from: { type: 'feat' } })),
+};
+const many = (records) => {
+  const steps = records.map((_, i) => pick(`S${String(i).padStart(2, '0')}`, `p${i}`, `r${i}`));
+  return build(BODY, steps, (ref) => records[Number(ref.lab.id.slice(1))], { registry: REG });
+};
+
+test('a user effect closing a cycle with published ones is dropped, and the published ones stay: "Dexterity from AC" leaves AC alone', () => {
+  const r = many([user('r0', [{ target: 'dex', from: 'ac' }, { target: 'dex', value: 1 }])]);
+  assert.deepEqual(r.marks, [{ code: 'cycle', app: 'S00', effects: [0], path: ['ac', 'dex', 'ac'] }]);
+  assert.deepEqual([r.graph.resolve('dex'), r.graph.resolve('ac')], [4, 14], 'the published ac from dex stays, and the user +1 counts');
+});
+
+test('2,000 user cycles drop in one round, one mark each record: on one node, two nodes, and through a published module', () => {
+  const recs = (effects) => Array.from({ length: 20 }, (_, i) => user(`r${i}`, Array.from({ length: 100 }, () => effects)));
+  for (const [effects, node, value] of [[{ target: 'x', from: 'x' }, 'x', 0], [{ target: 'str', from: 'atk' }, 'atk', 3]]) {
+    const r = many(recs(effects));
+    assert.deepEqual([r.marks.length, r.marks.every((m) => m.code === 'cycle' && m.effects.length === 100)], [20, true]);
+    assert.equal(r.graph.resolve(node), value, 'the module still reads the real Strength');
+  }
+  const pair = many([user('r0', [{ target: 'x', from: 'str' }, { target: 'str', from: 'x' }, { target: 'str', value: 1 }])]);
+  assert.deepEqual(pair.marks.map((m) => [m.code, m.effects]), [['cycle', [0, 1]]]);
+  assert.equal(pair.graph.resolve('atk'), 4);
+});
+
+test('2,000 user reads of a missing node are marked bad_reference before any resolve; the rest applies', () => {
+  const r = many(Array.from({ length: 20 }, (_, i) => user(`r${i}`, Array.from({ length: 100 }, (__, j) => ({ target: 'x', from: `nowhere.${j}` })))));
+  assert.equal(r.marks.filter((m) => m.code === 'bad_reference').length, 2000);
+  assert.equal(r.graph.resolve('x'), 0);
+});
