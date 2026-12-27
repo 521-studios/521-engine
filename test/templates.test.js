@@ -877,6 +877,10 @@ test('761r: add_item on a filter target adds to every matching block, making a m
   assert.deepEqual(run(none, { operation: 'add_item', target, item: 'N' }).offense.offensive_actions.map((a) => a.spells?.notes), [undefined, ['N'], ['N'], undefined], 'as before when none has one');
   const last = { stat_block: { list: ['a', 'b'] } };
   assert.deepEqual(run(last, { operation: 'add_item', target: "$.list[?(@ == 'a')]", item: 'N' }).list, [['N'], 'b'], 'a filter as the last segment resolves as before');
+  const nested = { stat_block: { g: [{ k: 1, l: ['a', 'b'] }, { k: 2, l: ['c'] }] } };
+  assert.deepEqual(run(nested, { operation: 'add_item', target: "$.g[?(@.k == 1)].l[?(@ == 'a')]", item: 'N' }).g[0].l, [['N'], 'b'], 'and under an earlier filter too (2g2h)');
+  assert.deepEqual(run(nested, { operation: 'add_item', target: '$.g[?(@.k == 1)].l[0]', item: 'N' }).g[0].l, [['N'], 'b'], 'a last [N] names an element too');
+  assert.deepEqual(run(nested, { operation: 'add_item', target: "$.g[?(@.k == 2)].l[?(@ == 'zzz')]", item: 'N' }).g, nested.stat_block.g, 'a last filter that matches nothing: nothing made');
 });
 
 // oi7i: add_items on a [*] or filter target makes the missing list on every matching block, as 761r does for add_item.
