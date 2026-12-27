@@ -101,3 +101,9 @@ test('the kind check on a new node sees modifiers added after it was first asked
   g.addModifier({ source: 'u', target: 'x', op: 'add', entry: { id: 'common' } });
   assert.throws(() => g.addNode('x'), /only a list takes entries/);
 });
+
+test('an instead that reads the list it adds to is refused when added', () => {
+  const g = new DAG();
+  g.addNode('senses', { list: true });
+  assert.throws(() => g.addModifier({ source: 's', target: 'senses', op: 'add', entry: { id: 'a' }, instead: { has: 'b', in: 'senses', entry: { id: 'c' } } }), /the list it adds to/);
+});

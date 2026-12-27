@@ -269,6 +269,7 @@ export class DAG {
       const { has, in: list, entry: other, ...rest } = isObject(instead) ? instead : {};
       if (typeof has !== 'string' || has === '' || typeof list !== 'string' || list === '' || !ok(other) || Object.keys(rest).length) throw bad('instead needs has, in and entry');
       // No cycles: a list that instead reads never itself takes an instead.
+      if (matches(target, list) || matches(list, target)) throw bad(`instead reads ${list}, the list it adds to`);
       const reader = this.#modifiers.find((m) => m.instead !== undefined && (matches(m.target, list) || matches(list, m.target)));
       if (reader) throw bad(`instead reads ${list}, which ${reader.source} adds to with an instead`);
       const read = this.#modifiers.find((m) => m.instead !== undefined && (matches(target, m.instead.in) || matches(m.instead.in, target)));
