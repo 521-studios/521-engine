@@ -28,7 +28,7 @@ export function publishedEffects(published) {
 
 // The overlay's own effects come first, so a mark's effect index into them stays right. An overlay that adds an entry
 // the published record already gives that list is a mistake.
-// The record's own fields come from print: its id (the entry's game id), name, type, level and trait ids (as filters
+// The record's own fields come from print: its id (the entry id, the primary key, which survives a corrected book or page; else the game id), name, type, level and trait ids (as filters
 // read them, rarity kept). A feat keeps its level and traits under feat, an ancestry under ancestry, an item under
 // stat_block. The overlay's own fields win; null or no overlay is a record with no rules (§6).
 export function mergeOverlay(published, overlay) {
@@ -36,7 +36,7 @@ export function mergeOverlay(published, overlay) {
   const body = published?.[published?.type] ?? published?.stat_block;
   const traits = (Array.isArray(body?.traits) ? body.traits : []).map((t) => t?.name).filter((n) => typeof n === 'string' && n !== '').map(entryId);
   const own = {
-    ...(published?.['game-id'] !== undefined ? { id: published['game-id'] } : {}),
+    ...((published?.['entry-id'] ?? published?.['game-id']) !== undefined ? { id: published['entry-id'] ?? published['game-id'] } : {}),
     ...(typeof published?.name === 'string' ? { name: published.name } : {}),
     ...(typeof published?.type === 'string' ? { type: published.type } : {}),
     ...(Number.isInteger(body?.level) ? { level: body.level } : {}),

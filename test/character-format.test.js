@@ -411,11 +411,12 @@ test('fc82.2: a published feat with no overlay keeps its id, type, level and tra
   const plain = { sudden_charge: [1, ['Fighter', 'Flourish']], reactive_shield: [1, ['Fighter']], swipe: [4, ['Fighter', 'Flourish']],
     cooperative_nature: [1, ['Human']], intimidating_glare: [1, ['General', 'Skill']] };
   const swap = Object.fromEntries(Object.entries(plain).map(([k, [level, traits]], i) => [REFS[k].game_id, mergeOverlay({
-    name: REFS[k].name, type: 'feat', 'game-id': REFS[k].game_id,
+    name: REFS[k].name, type: 'feat', 'game-id': REFS[k].game_id, ...(k === 'reactive_shield' ? {} : { 'entry-id': REFS[k].entry_id }),
     feat: { name: REFS[k].name, level, traits: traits.map((name) => ({ name, type: 'trait' })) },
   }, i % 2 ? null : undefined)]));
   const merged = swap[REFS.swipe.game_id];
-  assert.deepEqual([merged.id, merged.name, merged.type, merged.level, merged.traits], [REFS.swipe.game_id, 'Swipe', 'feat', 4, ['fighter', 'flourish']]);
+  assert.deepEqual([merged.id, merged.name, merged.type, merged.level, merged.traits], [REFS.swipe.entry_id, 'Swipe', 'feat', 4, ['fighter', 'flourish']]);
+  assert.equal(swap[REFS.reactive_shield.game_id].id, REFS.reactive_shield.game_id, 'no entry-id: the game id');
   const F5 = EXAMPLES['fighter-5'];
   const base = build(ROOT, F5.steps, recordFor, { registry: REGISTRY, lists: LISTS });
   const bare = build(ROOT, F5.steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
