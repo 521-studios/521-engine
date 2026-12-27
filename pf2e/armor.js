@@ -64,7 +64,7 @@ export function armorRules(published) {
     const spec = SPECIALIZATION[group];
     if (spec) {
       out.effects.push({ target: `resistances.${spec.type}`, compute: WHEN_NODE, args: { node: `armor_specialization.${category}`, value: spec[category] }, bonus_type: 'resistance' });
-      specText = `Armor specialization (${group}): its resistance also adds the armor's potency rune`;
+      specText = `Armor specialization (${group}): its resistance would also add the armor's potency rune (runes aren't modelled yet)`;
     } else specText = SPECIALIZATION_TEXT[group];
   }
   const check = d.check_penalty?.bonus_value;
