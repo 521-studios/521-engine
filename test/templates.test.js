@@ -879,6 +879,30 @@ test('761r: add_item on a filter target adds to every matching block, making a m
   assert.deepEqual(run(last, { operation: 'add_item', target: "$.list[?(@ == 'a')]", item: 'N' }).list, [['N'], 'b'], 'a filter as the last segment resolves as before');
 });
 
+// oi7i: add_items on a [*] or filter target makes the missing list on every matching block, as 761r does for add_item.
+// Orochi's body block had no list and its head block had one, so a granted HP ability went on the head only.
+test('oi7i: add_items on a [*] or filter target gives every matching block the list it lacks', () => {
+  const orochi = () => ({ stat_block: { defense: { hitpoints: [
+    { name: 'body', hp: 400 },
+    { name: 'head', hp: 60, automatic_abilities: [{ name: 'Multiple Heads' }] },
+  ] } } });
+  const heal = { name: 'Void Healing', ability_category: 'hp_automatic' };
+  const names = (out) => out.defense.hitpoints.map((h) => h.automatic_abilities?.map((a) => a.name));
+  const add = (doc, target, item = heal) => names(run(doc, { operation: 'add_items', target, item }));
+  assert.deepEqual(add(orochi(), '$.defense.hitpoints[*].automatic_abilities'), [['Void Healing'], ['Multiple Heads', 'Void Healing']], '[*]: the body too');
+  assert.deepEqual(add(orochi(), "$.defense.hitpoints[?(@.hp > 50)].automatic_abilities"), [['Void Healing'], ['Multiple Heads', 'Void Healing']], 'a filter: the same');
+  assert.deepEqual(add(orochi(), "$.defense.hitpoints[?(@.name == 'body')].automatic_abilities"), [['Void Healing'], ['Multiple Heads']], 'a block the filter passes over gets no list');
+  const has = orochi();
+  has.stat_block.defense.hitpoints[1].automatic_abilities.push({ name: 'Void Healing' });
+  assert.deepEqual(add(has, '$.defense.hitpoints[*].automatic_abilities'), [['Void Healing'], ['Multiple Heads', 'Void Healing']], 'a block that has it already does not get it twice');
+  const both = { stat_block: { defense: { hitpoints: [{ name: 'body', hp: 400 }, { name: 'head', hp: 60 }] } } };
+  assert.deepEqual(add(both, '$.defense.hitpoints[*].automatic_abilities'), [['Void Healing'], ['Void Healing']], 'as before when none has one');
+  const lists = () => ({ stat_block: { g: [{ l: ['a', 'b'] }, { l: ['c'] }] } });
+  for (const target of ['$.g[*].l[*]', "$.g[*].l[?(@ == 'a')]"]) {
+    assert.doesNotThrow(() => run(lists(), { operation: 'add_items', target, item: 'N' }), `${target}: a last [*] or filter names elements, as before`);
+  }
+});
+
 // mot5: printed DC rules ("the moderate DC for a creature of its level"), as pfsrd2-data-api's Go (api/fill-dc-mot5).
 test('value_from: moderate_spell_dc_for_level, dc_for_level (-1..25) and "+ N" / "- N" after any piped operator (mot5)', () => {
   const doc = (level) => ({ stat_block: { creature_type: { level }, statistics: { skills: [{ value: 9 }, { value: 14 }] }, defense: { ac: { value: 20 } } } });
