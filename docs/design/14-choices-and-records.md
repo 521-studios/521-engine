@@ -446,22 +446,24 @@ The nodes nearly all belong to the root, which now has both ranks for 17 weapon 
 | 400 | 7.1 | 188.8 / 145.6 | about 550–950 |
 | 1,000 | 25.2 | 1,173 / 907 | about 3,400–5,900 |
 
-**The user-record worst cases** (fc82.19, 521-Architect; the bench's `user_worst`, sized from `USER_CAPS`): user records at the 100-effect cap up to the build cap, `USER_CAPS.reads` of their effects reading, the rest plain adds. `self_cycles`: the reads all `x from x`. `module_cycles`: `str from atk`, where a published compute module makes `atk` from `str`. `missing`: each reads a node that doesn't exist. `chain`: a chain of reads ending in the module. `long_cycle`: one cycle through every read. `random`: random edges over 100 nodes. `wildcards`: as many reads of `w.*` over 100 nodes as the pairs cap lets in beside the plain adds. goja on ares, GOGC=400, GOMAXPROCS=2, 15 runs, median (max), load about 6; Labs scaled ×2.8 typical and ×3.7 slow (§9).
+**The user-record worst cases** (fc82.19, 521-Architect; the bench's `user_worst`, sized from `USER_CAPS`): user records at the 100-effect cap up to the build cap, `USER_CAPS.reads` of their effects reading, the rest plain adds. `self_cycles`: the reads all `x from x`. `module_cycles`: `str from atk`, where a published compute module makes `atk` from `str`. `missing`: each reads a node that doesn't exist. `chain`: a chain of reads ending in the module. `long_cycle`: one cycle through every read. `random`: random edges over 100 nodes. `wildcards`: as many reads of `w.*` over 100 nodes as the pairs cap lets in beside the plain adds. goja on ares, GOGC=400, GOMAXPROCS=2, 15 runs, median (max), load about 10; Labs scaled ×2.8 typical and ×3.7 slow (§9).
 
 Architect's starting caps, 200 reads and 20,000 pairs, timed far over the budget: `random` 323 ms and `wildcards` 297 ms in goja, so about 900 ms on Labs. At 2,000 user effects, the plain adds alone (`missing`, whose reads drop at once) took 73 ms. The caps are now 1,000 user effects, 50 reads and 2,500 pairs (521-Architect, 2026-12-27). `realistic_long_cycle` is the long cycle on top of the realistic character, with the document written; the others start from three nodes:
 
 | Case (build 1,000, reads 50, pairs 2,500) | goja (ms) | Labs, typical | Labs, slow |
 |---|---|---|---|
-| self_cycles | 35 (43) | 98 | 130 |
-| module_cycles | 41 (47) | 115 | 152 |
-| missing | 35 (45) | 98 | 130 |
-| chain | 39 (49) | 109 | 144 |
-| long_cycle | 77 (88) | 216 | 285 |
-| random | 62 (86) | 174 | 229 |
-| wildcards | 53 (66) | 148 | 196 |
-| realistic_long_cycle | 158 (185) | 442 | 585 |
+| self_cycles | 35 (49) | 98 | 130 |
+| module_cycles | 40 (48) | 112 | 148 |
+| missing | 33 (38) | 92 | 122 |
+| chain | 36 (47) | 101 | 133 |
+| long_cycle | 49 (56) | 137 | 181 |
+| random | 75 (77) | 210 | 278 |
+| wildcards | 68 (70) | 190 | 252 |
+| realistic_long_cycle | 83 (102) | 232 | 307 |
 
-The 250 ms budget is for real characters. These caps are against a hostile one: a 50-node loop has to be written on purpose, and it slows only its own character. 521-Architect accepts going over the budget there and keeps 50 reads, since 25 saved little and could pinch a real homebrew class; no cleverer algorithm. The aim is to keep such a character under about half a second on Labs. realistic_long_cycle, timed here at load about 6, is over that on a slow request; Architect timed the same case at 99 ms. A 200-long user chain on a 100-long published one fits the stack in node and goja (a test), so the reads cap is about time, not the stack. Before fc82.19, self_cycles took 1,996 ms in goja: cycles dropped one a scan, and each drop scanned every modifier. A published record with many cycles on one node (`many_cycles`) is still n², 1,000 taking about 700 ms, since published records are reviewed and have none.
+Load about 10. The cycle scan skips the nodes of a cycle already found in its round, which come back in the next round (521-Architect): before that a 50-node loop was found 50 times, and realistic_long_cycle took 158 ms (long_cycle 77). random was 62 then, 64 and 75 in two runs now; a side-by-side in Node showed no difference, so it's load.
+
+The 250 ms budget is for real characters. These caps are against a hostile one: a 50-node loop has to be written on purpose, and it slows only its own character. 521-Architect accepts going over the budget there and keeps 50 reads, since 25 saved little and could pinch a real homebrew class; no cleverer algorithm. The aim is to keep such a character under about half a second on Labs. A 200-long user chain on a 100-long published one fits the stack in node and goja (a test), so the reads cap is about time, not the stack. Before fc82.19, self_cycles took 1,996 ms in goja: cycles dropped one a scan, and each drop scanned every modifier. A published record with many cycles on one node (`many_cycles`) is still n², 1,000 taking about 700 ms, since published records are reviewed and have none.
 
 Before the review a dropped cycle reloaded the whole graph: 1,000 took 1,486 ms in Node. Now the graph is built once and a dropped effect is marked in place. One scan drops every independent failure, but a node whose effects all read themselves gives one cycle per scan, and each scan reads that node's effects again, so the time grows with n². **User records need a cap** (§7): at most 100 effects a record keeps one bad record's worst case near 90 ms on the Labs service. Several bad records add up, which the import check (§7) should refuse before a build sees them. fc82.5 skips an absent `where` instead of calling `Object.entries` on an empty object for every modifier, which halves it in goja: 1,000 cycles went from 877 to about 460 ms on ares. The table's goja and Labs columns were measured before fc82.5. Realistic and stress don't change, and in the realistic build no hotspot stands out: the time is spread over the DAG's load and resolve. A source index for `removeEffect` and a cache of each node's modifiers were tried and left out: neither moved a number.
 

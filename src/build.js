@@ -337,11 +337,16 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const failures = [];
     const taken = new Set();
     let first = names.length;
+    // A node on a cycle found this round finds the same cycle again: skip it. The next round starts at first, before
+    // every skipped node, so each is resolved again then (521-Architect: a 50-node loop was found 50 times).
+    const looped = new Set();
     for (let i = from; i < names.length; i++) {
+      if (looped.has(names[i])) continue;
       try {
         graph.resolve(names[i]);
       } catch (e) {
         if (e.code !== 'cycle' && e.code !== 'missing_node') throw e;
+        if (e.code === 'cycle') e.path.forEach((n) => looped.add(n));
         const culprits = e.code === 'cycle' ? e.sources : [e.by];
         const keys = culprits.map((c) => `${c.source}#${c.effect}`);
         if (keys.some((k) => taken.has(k))) continue;
