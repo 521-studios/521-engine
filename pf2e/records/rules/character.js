@@ -31,6 +31,9 @@ export default {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
     'unarmed.fist': { base: 1 },
+    // Weapon specialization's tier, not a proficiency: 0 none, 1 weapon specialization, 2 greater. It folds as a rank
+    // does, so the higher feature wins whatever the order.
+    'weapon_specialization': RANK,
     // How many suits of armor are worn: each armor overlay adds 1, and the unarmored numbers count only at 0.
     'armor.worn': { base: 0 },
     'armor.unarmored_bonus': { base: 0 },

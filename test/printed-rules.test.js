@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
-import { MODULES } from '../pf2e/modules.js';
+import { MODULES, STRIKE_PROFICIENCY, WEAPON_SPECIALIZATION } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, printedRules, shippedRecords } from '../pf2e/records.js';
 import { strikeRules } from '../pf2e/strikes.js';
 import { validate } from './helpers/json-schema.js';
@@ -361,4 +361,19 @@ test('shippedRecords lists our own records with the fields a host filters on, th
   }
   assert.deepEqual(all.find((r) => r.id === 'pf2e:animal-attack:claw'), { ref: { id: 'pf2e:animal-attack:claw', name: 'Claw', book: 'Howl of the Wild', page: 23 }, id: 'pf2e:animal-attack:claw', name: 'Claw', type: 'weapon', traits: ['agile', 'finesse', 'unarmed'], book: 'Howl of the Wild', page: 23 });
   assert.equal(all.filter((r) => r.type === 'class_feature').length, 15);
+});
+
+test('weapon specialization reads the Strike\'s own ranks: nothing when trained, an advanced weapon\'s group rank its own', () => {
+  const spec = MODULES[WEAPON_SPECIALIZATION];
+  const at = (tier, nodes) => (ranks) => spec({ graph: { resolve: (n) => (n === 'weapon_specialization' ? tier : nodes[n] ?? 0) }, args: { ranks } });
+  const fighter = at(1, { 'rank.weapons.martial': 2, 'rank.weapons.advanced': 1, 'rank.weapon_groups.sword': 3, 'rank.weapon_groups_advanced.sword': 2 });
+  assert.equal(fighter(['rank.weapons.advanced', 'rank.weapon_groups_advanced.dart']), 0, 'trained gets nothing');
+  assert.equal(fighter(['rank.weapons.advanced', 'rank.weapon_groups_advanced.sword']), 2, 'an advanced sword is expert by its own group rank');
+  assert.equal(fighter(['rank.weapons.martial', 'rank.weapon_groups.sword']), 3);
+  assert.equal(at(0, { 'rank.weapons.martial': 4 })(['rank.weapons.martial']), 0, 'no feature, no damage');
+  assert.equal(at(2, { 'rank.weapons.martial': 4 })(['rank.weapons.martial']), 8);
+  // A Strike from print adds it with the same ranks as its attack.
+  const { effects } = strikeRules(read('weapons/player_core/fist'), { melee: { mode: 'melee' } });
+  const [attack, dmg] = [effects.find((e) => e.compute === STRIKE_PROFICIENCY), effects.find((e) => e.compute === WEAPON_SPECIALIZATION)];
+  assert.deepEqual(dmg, { target: 'strikes.{app}.melee.damage.0.flat', compute: WEAPON_SPECIALIZATION, args: attack.args });
 });

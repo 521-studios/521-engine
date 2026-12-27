@@ -39,9 +39,14 @@ const classHp = ({ graph, args }) => (args.hp + graph.resolve('attributes.con'))
 // Unarmored (Armor Class, Player Core p. 271): Dex and unarmored proficiency count only while no armor is worn; armor gives its own.
 const whileUnarmored = ({ graph, args }) => (graph.resolve('armor.worn') > 0 ? 0 : graph.resolve(args.node));
 
+// Weapon specialization (the Fighter, Player Core p. 139; 20 classes print it): extra damage by the Strike's rank,
+// 2/3/4 at expert/master/legendary, and 4/6/8 with greater weapon specialization; nothing below expert.
+const weaponSpecialization = ({ graph, args }) => [[0, 0, 0, 0, 0], [0, 0, 2, 3, 4], [0, 0, 4, 6, 8]][graph.resolve('weapon_specialization')]?.[Math.max(...args.ranks.map((n) => graph.resolve(n)))] ?? 0;
+
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:dc73adc787cb': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
-  'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored };
+  'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
+  'cmp:1082ca427a81': weaponSpecialization };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
@@ -51,3 +56,4 @@ export const STRIKE_PROFICIENCY = 'cmp:dc73adc787cb';
 export const FINESSE = 'cmp:1f4dc005fb0e';
 export const CLASS_HP = 'cmp:63eecabb9533';
 export const WHILE_UNARMORED = 'cmp:71c41d23f5fe';
+export const WEAPON_SPECIALIZATION = 'cmp:1082ca427a81';
