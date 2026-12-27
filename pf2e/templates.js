@@ -301,17 +301,22 @@ function flushText() {
   }
 }
 
+// minimum on a plain adjustment (9ll5): "increase by 10 feet or to 40 feet, whichever is higher" floors an increase at
+// the minimum; "reduce by 10 feet, to a minimum of 15 feet" floors a reduction there, but never raises a value already
+// under it. With value_from, minimum belongs to the computed value (withComputedValue), not the result.
 function applyAdjustment(statBlock, rv, eff) {
   const adj = eff.value;
   if (!isNumber(adj)) throw new Error(`adjustment value is not numeric: ${adj}`);
+  const minimum = eff.value_from === undefined && isNumber(eff.minimum) ? eff.minimum : undefined;
+  const floor = (was, v) => (minimum === undefined ? v : Math.max(v, adj < 0 ? Math.min(was, minimum) : minimum));
   const cap = (v) => (isNumber(eff.maximum) && v > eff.maximum ? eff.maximum : v);
   const current = get(rv);
   if (isNumber(current)) {
-    const next = cap(current + adj);
+    const next = cap(floor(current, current + adj));
     set(rv, next);
     updateSiblingText(statBlock, eff.target, rv, current, next);
   } else if (Array.isArray(current)) {
-    current.forEach((v, i) => { if (isNumber(v)) current[i] = cap(v + adj); });
+    current.forEach((v, i) => { if (isNumber(v)) current[i] = cap(floor(v, v + adj)); });
   } else {
     throw new Error(`cannot adjust a non-number at ${eff.target}`);
   }

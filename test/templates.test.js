@@ -742,3 +742,20 @@ test('1exr: a template leaves a flat check\'s DC and its text alone', () => {
   const set = applyTemplate(doc, T({ operation: 'replace', target: '$.offense.offensive_actions[*].ability.saving_throw[*].dc', value: 30 }));
   assert.deepEqual(set.stat_block.offense.offensive_actions.at(-1).ability.saving_throw.map((st) => st.dc), [15, 30], 'replace too');
 });
+
+// 9ll5: minimum on a plain adjustment, as the vampire families print it (examples from pm-masterwork-tools' 5sr2 audit).
+test('adjustment minimum: an increase reaches the minimum; a reduction stops at it, but never raises a lower Speed', () => {
+  const walk = "$.offense.speed.movement[?(@.movement_type=='walk')].value";
+  const speed = (feet, value, minimum) => {
+    const doc = goblin();
+    Object.assign(doc.stat_block.offense.speed.movement[0], { value: feet, name: `${feet} feet` });
+    const m = run(doc, { operation: 'adjustment', target: walk, value, minimum }).offense.speed.movement[0];
+    return [m.value, m.name];
+  };
+  assert.deepEqual(speed(25, 10, 40), [40, '40 feet'], 'Vrykolakas on Shrine Maiden: by 10 or to 40, whichever is higher');
+  assert.deepEqual(speed(35, 10, 40), [45, '45 feet'], 'Vrykolakas: 35 + 10 is already over 40');
+  assert.deepEqual(speed(20, 5, 30), [30, '30 feet'], 'Nosferatu: by 5 or to 30');
+  assert.deepEqual(speed(20, -10, 15), [15, '15 feet'], 'Jiang-shi: reduce by 10, to a minimum of 15');
+  assert.deepEqual(speed(30, -10, 15), [20, '20 feet'], 'Jiang-shi: a reduction over the minimum is the plain one');
+  assert.deepEqual(speed(10, -10, 15), [10, '10 feet'], 'Jiang-shi on walk 10: a reduction never raises it to 15');
+});
