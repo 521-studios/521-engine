@@ -198,7 +198,8 @@ function itemRunes(item) {
     const dice = mode.damage?.[0]?.dice_count;
     return { potency: itemBonus(mode.modifiers, 'attack'), dice: Number.isInteger(dice) && dice > 0 ? dice : 1, resilient: 0 };
   }
-  return { potency: itemBonus(sb.defense.modifiers, 'ac'), dice: 1, resilient: itemBonus(sb.defense.modifiers, 'save') };
+  // Not a weapon: armor or a shield, or a character's plain gear (a backpack), which has no defense.
+  return { potency: itemBonus(sb.defense?.modifiers, 'ac'), dice: 1, resilient: itemBonus(sb.defense?.modifiers, 'save') };
 }
 const GRADES = 'lesser|moderate|greater|major|true';
 // A composed item's property runes (data API /items/apply records them in stat_block.runes), lowercased.

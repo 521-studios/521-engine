@@ -1,7 +1,7 @@
 // fc82 step 4, PR 3: build() and refsOf() (doc 14 §5), on small made-up records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { build, refsOf } from '../src/index.js';
+import { DAG, build, refsOf } from '../src/index.js';
 
 const ROOT = {
   id: 'root-record',
@@ -219,6 +219,12 @@ test('many cycles drop in few rounds; a missing pool names its choices; distinct
 
 // fc82 step 4 PR 4 (521-Architect, #92): each equipped weapon is its own Strike, so a weapon record puts {app} in
 // every node it owns, damage included.
+test('{app} in a pointer is one segment: a granted application path is escaped', () => {
+  const dag = new DAG();
+  dag.load({ id: 'fist', nodes: { 'strikes.{app}.attack': { base: 3, pointer: '/strikes/{app}' } } }, undefined, { app: 'root/x/fist' });
+  assert.deepEqual(dag.applyTo({ strikes: { 'root/x/fist': 0 } }), { strikes: { 'root/x/fist': 3 } });
+});
+
 test('two equipped daggers are two Strikes: no marks, and an effect on one leaves the other alone', () => {
   const dagger = rec('dagger', { type: 'weapon', nodes: { 'strikes.{app}.attack': { base: 0 } },
     damage: { 'strikes.{app}.damage': { pointer: '/strikes/{app}/damage', components: [{ count: 1, die: 4, flat: 0, type: 'piercing' }] } },

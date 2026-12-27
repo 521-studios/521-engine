@@ -133,6 +133,42 @@ test('two equipped longswords are two Strikes and two gear entries, in step orde
   assert.deepEqual(sb.gear.map((g) => g.name), ['scale mail', 'longsword', 'steel shield', 'longsword']);
 });
 
+// 521-architect's and the review's cases on #98.
+const SWORD = REFS.longsword.game_id;
+const equip = (id, ref) => ({ kind: 'equip', id, v: 1, params: { item: ref } });
+
+test("an appended damage component keeps its other fields, as applyTo keeps them", () => {
+  const sword = byKey.get(SWORD);
+  const step = F1.steps.find((s) => s.params.item?.game_id === SWORD).id;
+  const flaming = { ...sword, effects: [...sword.effects, { target: 'strikes.{app}.melee.damage', op: 'append', value: { count: 1, die: 6, flat: 0, type: 'fire', persistent: true, notes: 'x' } }] };
+  const damage = write(F1.steps, { [SWORD]: flaming }).stat_block.offense.offensive_actions[0].attack.damage;
+  assert.equal(damage.length, 2, step);
+  assert.deepEqual(damage[1], { persistent: true, notes: 'x', formula: '1d6', damage_type: 'fire', subtype: 'attack_damage', type: 'stat_block_section' });
+});
+
+test('plain gear is listed: everything equipped that has a published record', () => {
+  const backpack = { id: 'pf2e:equipment:backpack', name: 'Backpack', type: 'equipment', json: { name: 'Backpack', aonid: 2, 'game-obj': 'Equipment', stat_block: {} } };
+  const sb = write([...F1.steps, equip('01JG4ZA0000000000000000098', { id: backpack.id })], { [backpack.id]: backpack }).stat_block;
+  assert.deepEqual(sb.gear.map((g) => g.name), ['scale mail', 'longsword', 'steel shield', 'backpack']);
+});
+
+test("a Strike whose weapon mode the published weapon lacks is the overlay's mistake: it throws", () => {
+  const ranged = { ...byKey.get(SWORD), strikes: { melee: { mode: 'ranged' } } };
+  assert.throws(() => write(F1.steps, { [SWORD]: ranged }), /pf2e:weapon:longsword: Strike melee uses weapon mode "ranged", which Longsword lacks/);
+});
+
+test('a granted weapon is a Strike too, and not gear; a rank node outside the schema stays out', () => {
+  const sword = byKey.get(SWORD);
+  const fighter = byKey.get(REFS.fighter.game_id);
+  const clawed = { ...fighter, grants: [...fighter.grants, { id: 'claws', level: 1, ref: { id: 'pf2e:test:claws' } }],
+    nodes: { ...fighter.nodes, 'rank.foo': { base: 1, data: { fold: 'rank' } }, 'rank.weapons.sword': { base: 1, data: { fold: 'rank' } } } };
+  const claws = { ...sword, id: 'pf2e:test:claws', name: 'Claws', json: { ...sword.json, name: 'Claws' } };
+  const doc = write(F1.steps, { [REFS.fighter.game_id]: clawed, 'pf2e:test:claws': claws });
+  assert.deepEqual(doc.stat_block.offense.offensive_actions.map((a) => a.attack.weapon), ['claws', 'longsword'], "by path: the class's grant (step 5) before the longsword (step 25)");
+  assert.deepEqual(doc.stat_block.gear.map((g) => g.name), ['scale mail', 'longsword', 'steel shield']);
+  assert.deepEqual([doc.character.proficiencies.foo, Object.keys(doc.character.proficiencies.weapons)], [undefined, ['unarmed', 'simple', 'martial', 'advanced']]);
+});
+
 test('a waiting answer: a level 5 choice in a level 1 build does not apply', () => {
   const file = structuredClone(EXAMPLES['fighter-5']);
   file.steps[0].params.pick = { number: 1 };

@@ -303,14 +303,17 @@ export class DAG {
   // A game object: its stacking rules, nodes, damage nodes and effects (ops add, set, append, rank and increase).
   // Effects take the object's id as source; a compute names a module in the registry.
   // app: the application id (doc 14 §1). Effects' source becomes <id>@<app>, and {app} in a node's or damage's name or
-  // pointer, a target, a from or args is filled with it. level: the application's level; an effect counts from the higher of it and its own level (§3).
+  // pointer, a target, a from or args is filled with it. level: the application's level; an effect counts from the
+  // higher of it and its own level (§3).
   // All or nothing: if any part throws, the DAG is left as it was.
   load(obj, registry, { app, level } = {}) {
     if (app !== undefined && (typeof app !== 'string' || app === '')) throw new Error(`${obj.id}: app must be a non-empty string`);
     if (level !== undefined && !(Number.isInteger(level) && level >= 0)) throw new Error(`${obj.id}: level must be a whole number, 0 or more`);
     const fill = (s) => (app === undefined || typeof s !== 'string' || !s.includes('{app}') ? s : s.replaceAll('{app}', () => app));
     // {app} in a node's or damage's name and pointer: each copy of a record gets its own, in the graph and the document.
-    const own = (list) => Object.fromEntries(Object.entries(list).map(([n, v]) => [fill(n), v?.pointer?.includes?.('{app}') ? { ...v, pointer: fill(v.pointer) } : v]));
+    // In a pointer the path is one segment, so its / and ~ are escaped (RFC 6901): a granted item's is root/x/fist.
+    const segment = app?.replaceAll('~', '~0').replaceAll('/', '~1');
+    const own = (list) => Object.fromEntries(Object.entries(list).map(([n, v]) => [fill(n), v?.pointer?.includes?.('{app}') ? { ...v, pointer: v.pointer.replaceAll('{app}', () => segment) } : v]));
     const mine = (list) => app !== undefined && Object.entries(list ?? {}).some(([n, v]) => n.includes('{app}') || v?.pointer?.includes?.('{app}'));
     if (mine(obj.nodes)) obj = { ...obj, nodes: own(obj.nodes) };
     if (mine(obj.damage)) obj = { ...obj, damage: own(obj.damage) };

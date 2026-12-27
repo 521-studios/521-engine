@@ -71,10 +71,14 @@ export function characterDocument(result, { name, license } = {}) {
   const proficiencies = JSON.parse(JSON.stringify(RANKS)); // goja has no structuredClone
   for (const n of has) {
     if (!n.startsWith('rank.')) continue;
+    // Only the schema's places: a rank RANKS lists, or a trained skill or weapon group. Any other rank node stays out.
     const keys = n.slice(5).split('.');
     const parent = keys.slice(0, -1).reduce((o, k) => o?.[k], proficiencies);
+    const k = keys.at(-1);
+    const listed = keys.length === 2 && (keys[0] === 'skills' || keys[0] === 'weapon_groups');
+    if (!parent || typeof parent !== 'object' || typeof parent[k] === 'object') continue;
     const r = graph.resolve(n);
-    if (parent && typeof parent === 'object' && (r > 0 || Object.hasOwn(parent, keys.at(-1)))) parent[keys.at(-1)] = r;
+    if (Object.hasOwn(parent, k) || (listed && r > 0)) parent[k] = r;
   }
   for (const list of ['skills', 'weapon_groups']) proficiencies[list] = Object.fromEntries(Object.entries(proficiencies[list]).sort(([a], [b]) => cmp(a, b)));
 
@@ -88,31 +92,35 @@ export function characterDocument(result, { name, license } = {}) {
       .map((p) => ({ level: p.level, slot: p.slot, attribute: p.value }))
       .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || ATTRIBUTES.indexOf(a.attribute) - ATTRIBUTES.indexOf(b.attribute)),
     feats: applications.filter((a) => a.record.type === 'feat')
-      .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a) }))
-      .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot, b.slot)),
+      .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), path: a.path }))
+      .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot, b.slot) || cmp(a.path, b.path)).map(({ path, ...f }) => f),
     class_features: applications.filter((a) => a.record.type === 'class_feature')
-      .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name }))
-      .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot)),
+      .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name, path: a.path }))
+      .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || cmp(a.path, b.path)).map(({ path, ...f }) => f),
   };
 
   const doc = graph.applyTo({ name, type: 'character', ...(license ? { license } : {}), stat_block, character });
   const sb = doc.stat_block;
   for (const m of sb.offense.speed.movement) m.name = `${m.value} feet`;
 
-  // Gear and Strikes: each equipped item, by step id. A weapon's Strikes are in its overlay's order (strikes: { <id>:
-  // { mode, kind } }); the printed parts come from its published record, the numbers from its nodes (doc 14 §1).
-  const equipped = applications.filter((a) => a.slot === undefined && a.path !== 'root' && a.record.json?.stat_block)
-    .sort((a, b) => cmp(a.path, b.path));
+  // Gear: everything equipped (an equip step's application) that has a published record, by step id. Strikes: every
+  // application whose overlay lists them, equipped or granted (a heritage's claws), by application path (so by the
+  // step that brought it, a grant under its record's step), then the overlay's order
+  // (strikes: { <id>: { mode, kind } }). The printed parts come from the published record, the numbers from its
+  // nodes (doc 14 §1).
+  const byPath = (a, b) => cmp(a.path, b.path);
+  const equipped = applications.filter((a) => a.slot === undefined && a.path !== 'root' && a.record.json?.stat_block).sort(byPath);
   for (const a of equipped) {
-    const item = a.record.json;
-    const kind = gearKind(item);
-    if (!kind) continue;
-    const entry = gearEntry(item);
-    if (kind === 'shield' && shieldStats(item).length) entry.modifiers = shieldStats(item);
+    const entry = gearEntry(a.record.json);
+    if (gearKind(a.record.json) === 'shield' && shieldStats(a.record.json).length) entry.modifiers = shieldStats(a.record.json);
     sb.gear.push(entry);
-    for (const [id, s] of Object.entries(a.record.strikes ?? {})) {
-      const mode = (item.stat_block.offense?.weapon_modes ?? []).find((m) => m?.subtype === s.mode);
-      if (!mode) continue;
+  }
+  for (const a of applications.filter((x) => x.record.strikes).sort(byPath)) {
+    const item = a.record.json;
+    for (const [id, s] of Object.entries(a.record.strikes)) {
+      const mode = (item?.stat_block?.offense?.weapon_modes ?? []).find((m) => m?.subtype === s?.mode);
+      // A mistake in the overlay, not in the build: say so.
+      if (!mode) throw new Error(`${a.record.id}: Strike ${id} uses weapon mode ${JSON.stringify(s?.mode)}, which ${item?.name ?? 'its published record'} lacks`);
       const at = modeKind(mode) === 'ranged' ? 'ranged' : s.kind ?? 'melee';
       const n = `strikes.${a.path}.${id}`;
       const label = strikeLabel(at);
@@ -122,7 +130,8 @@ export function characterDocument(result, { name, license } = {}) {
         attack: section('attack', {
           name: label, attack_type: at, weapon: String(item.name).toLowerCase(),
           bonus: section('attack_bonus', { bonuses: ['attack', 'map2', 'map3'].map((k) => value(`${n}.${k}`)) }),
-          damage: damage.map((c) => section('attack_damage', { formula: c.formula, damage_type: c.type })),
+          // A component keeps its other fields (persistent, notes), as applyTo keeps an appended one's.
+          damage: damage.map(({ formula, type, source, count, die, flat, ...rest }) => section('attack_damage', { ...rest, formula, damage_type: type })),
           traits: strikeTraits(item, mode, at),
         }),
       }));
