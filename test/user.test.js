@@ -1,0 +1,78 @@
+// fc82.19 part b: checkUserRecord (doc 14 §7), and what build() does with user records.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { USER_CAPS, build, checkUserRecord } from '../src/index.js';
+import { TYPED_TARGETS } from '../pf2e/rules.js';
+
+const ok = (r, opts) => checkUserRecord(r, opts);
+const errs = (r) => checkUserRecord(r).errors;
+
+test('a declarative record passes: effects, choices, grants, nodes, and json as plain data; text alone is enough', () => {
+  const r = {
+    id: 'user:lab-1', name: 'Gift of the sky', type: 'feat', text: 'A god gave you wings.', traits: ['divine'], level: 5,
+    nodes: { 'gift.uses': { base: 1, data: { note: 'once a day' } } },
+    effects: [{ target: 'speed.fly', value: 30, bonus_type: 'speed' }, { target: 'saves.*', value: 1, bonus_type: 'status', against: 'fear' },
+      { target: 'strikes.*.*.attack', value: 2, where: { group: 'hammer' } }, { target: 'languages', op: 'add', entry: { id: 'aquan' } }],
+    choices: [{ id: 'skill', level: 5, options: ['athletics', 'acrobatics'], effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }],
+    grants: [{ id: 'more', level: 5, ref: { json: { name: 'More' }, lab: { type: 'feat', id: 'lab-2' } } }],
+    json: { name: 'Gift of the sky', anything: [{ deep: { enough: true } }] },
+  };
+  assert.deepEqual(ok(r), { ok: true, errors: [], hints: [] });
+  assert.deepEqual(ok({ name: 'A blessing', text: 'Luck follows you.' }), { ok: true, errors: [], hints: [] });
+});
+
+test('code, stacking and expansions are refused, in effects and choice effects alike', () => {
+  assert.deepEqual(errs({ stacking: {}, expansions: {}, requires: 'x' }), ['unknown field stacking', 'unknown field expansions', 'unknown field requires']);
+  assert.deepEqual(errs({ effects: [{ target: 'a', compute: 'cmp:abc' }, { target: 'a', value: 1, condition: 'cmp:x', args: {} }] }),
+    ["effects/0: compute isn't allowed in a user record", "effects/1: condition isn't allowed in a user record", "effects/1: args isn't allowed in a user record"]);
+  assert.deepEqual(errs({ choices: [{ id: 'c', effects: [{ target: 'a', compute: 'cmp:abc' }], stacking: 1 }] }),
+    ["choices/0: stacking isn't allowed", "choices/0/effects/0: compute isn't allowed in a user record"]);
+  assert.deepEqual(errs({ nodes: { a: { base: 1, pointer: '/stat_block/name' } } }), ["nodes/a: pointer isn't allowed"]);
+  assert.deepEqual(errs({ effects: [{ value: 1 }], grants: [{ id: 'g' }] }), ['effects/0: needs a target', 'grants/0: needs a ref']);
+  assert.deepEqual(errs([]), ['a record must be an object']);
+});
+
+test('size caps: effects in a record, string length, depth, non-finite numbers, the whole size', () => {
+  const effects = (n) => Array.from({ length: n }, () => ({ target: 'a', value: 1 }));
+  assert.equal(ok({ effects: effects(USER_CAPS.effects) }).ok, true);
+  assert.deepEqual(errs({ effects: effects(USER_CAPS.effects + 1) }), [`${USER_CAPS.effects + 1} effects, over ${USER_CAPS.effects}`]);
+  assert.deepEqual(errs({ text: 'x'.repeat(USER_CAPS.string + 1) }), [`/text: a string over ${USER_CAPS.string} characters`]);
+  let deep = 1;
+  for (let i = 0; i < USER_CAPS.depth + 1; i++) deep = { deep };
+  assert.match(errs({ json: deep })[0], /nested deeper than 16/);
+  assert.deepEqual(errs({ effects: [{ target: 'a', value: Infinity }] }), ['/effects/0/value: not a finite number']);
+  assert.match(errs({ json: { big: Array.from({ length: 20 }, () => 'y'.repeat(USER_CAPS.string)) } })[0], /bytes, over/);
+});
+
+test('an untyped add to a Speed or a resistance gets a hint, not a refusal', () => {
+  const r = { effects: [{ target: 'speed.fly', value: 10 }, { target: 'resistances.fire', value: 5 }, { target: 'speed.fly', value: 30, bonus_type: 'speed' }, { target: 'ac', value: 1 }] };
+  const { ok: passed, hints } = ok(r, { typed: TYPED_TARGETS });
+  assert.equal(passed, true);
+  assert.deepEqual(hints.map((h) => h.split(':')[0]), ['effects/0', 'effects/1']);
+});
+
+// build() and user records: a small root, user records picked by { json, lab } refs.
+const ROOT = { id: 'root', nodes: { a: { base: 0 }, b: { base: 0 } }, choices: ['p', 'q', 'r'].map((id) => ({ id, level: 1, from: { type: 'feat' } })) };
+const user = (id, effects) => ({ id: `user:${id}`, type: 'feat', name: id, effects });
+const pick = (id, slot, lab) => ({ kind: 'choice', id, v: 1, params: { slot: `root/${slot}`, pick: { json: { name: lab }, lab: { type: 'feat', id: lab } } } });
+const run = (records, steps, opts) => build(ROOT, steps, (ref) => records[ref.lab?.id], opts);
+
+test('a user record that fails the check waits with its errors; a target that names nothing is bad_reference, alone', () => {
+  const r = run({ x: user('x', [{ target: 'a', compute: 'cmp:x' }]), y: user('y', [{ target: 'nowhere.at.all', value: 1 }, { target: 'b', value: 2 }]) },
+    [pick('S1', 'p', 'x'), pick('S2', 'q', 'y')]);
+  assert.deepEqual(r.steps.find((s) => s.id === 'S1'), { id: 'S1', status: 'waiting', reason: "not a valid user record: effects/0: compute isn't allowed in a user record" });
+  assert.deepEqual(r.marks, [{ code: 'bad_reference', app: 'S2', effect: 0, node: 'nowhere.at.all' }]);
+  assert.equal(r.graph.resolve('b'), 2);
+});
+
+test('user effects across the build: from the record that passes the cap on, none load and each is marked: the newest step ids, whatever the order', () => {
+  const records = { x: user('x', [{ target: 'a', value: 1 }, { target: 'a', value: 1 }]), y: user('y', [{ target: 'a', value: 10 }, { target: 'a', value: 10 }]), z: user('z', [{ target: 'b', value: 1 }]) };
+  const steps = [pick('S1', 'p', 'x'), pick('S2', 'q', 'y'), pick('S3', 'r', 'z')];
+  for (const order of [steps, [...steps].reverse()]) {
+    const r = run(records, order, { userCap: 3 });
+    assert.deepEqual(r.marks, [{ code: 'too_many_user_effects', app: 'S2', cap: 3 }, { code: 'too_many_user_effects', app: 'S3', cap: 3 }]);
+    assert.deepEqual([r.graph.resolve('a'), r.graph.resolve('b')], [2, 0], 'S3 would fit, but is newer than S2');
+    assert.equal(r.steps.every((s) => s.status === 'applied'), true, 'the entry stays, only its effects go');
+  }
+  assert.equal(USER_CAPS.build, 2000);
+});

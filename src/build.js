@@ -2,8 +2,11 @@
 // Passes are structural (slots, loads, node names) and never resolve; the graph resolves once, at the end, and every
 // count, pool, filter and repeat only marks. A failed resolve drops its cause and resolves again, never the build.
 import { DAG } from './dag.js';
+import { USER_CAPS, checkUserRecord } from './user.js';
 
 const CAP = 2000; // applications; a guess, to be set by measuring (doc 14 §9)
+// A user-written record (doc 14 §7): a copy a step carries ({ json, lab }), or one the server named user:<lab id>.
+const isUser = (record, ref) => ref?.lab !== undefined || (typeof record?.id === 'string' && record.id.startsWith('user:'));
 const NAME = /^[a-z][a-z0-9_]*$/;
 const isRef = (pick) => pick !== null && typeof pick === 'object' && !('value' in pick) && !('number' in pick);
 // An entry, whatever its version (distinct); and a ref, which pins a version (refsOf fetches each version).
@@ -49,7 +52,7 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
 // loadRecord(ref): the record, null (no such record) or undefined (not fetched yet). options: registry (compute
 // modules), lists ({ skills: [...] }: the lists a filter may name; an entry is an id, or { id, name } where the id
 // alone can't give the printed name: 'mi_go' is "Mi-Go" (fc82.1)).
-export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
+export function build(root, steps, loadRecord, { registry, lists = {}, userCap = USER_CAPS.build } = {}) {
   const listed = (list, id) => (typeof id !== 'string' ? undefined
     : (own(lists, list) ?? []).find((e) => (typeof e === 'string' ? e : typeof e?.id === 'string' ? e.id : undefined) === id));
   const marks = [];
@@ -90,7 +93,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       if (!marks.some((m) => m.code === 'too_many_applications')) mark('too_many_applications', { cap: CAP, at: path });
       return false;
     }
-    apps.set(path, { record, level: at, chain: new Set([...chain, record.id]), from });
+    apps.set(path, { record, level: at, chain: new Set([...chain, record.id]), from, user: isUser(record, from.ref) });
     declare(record, path);
     for (const g of record.grants ?? []) {
       if ((g.level ?? 0) > level) continue;
@@ -119,6 +122,13 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
   const expansions = new Map(); // '<expansion>:<name>' -> its object
   const wait = (s, reason) => status.set(s.id, { status: 'waiting', reason });
   const whyOf = (s) => (typeof s.params?.why === 'string' ? s.params.why : undefined);
+  // A user record that fails checkUserRecord waits with its errors: nothing of it loads.
+  const userOk = (s, record, ref) => {
+    if (!isUser(record, ref)) return true;
+    const { ok, errors } = checkUserRecord(record);
+    if (!ok) wait(s, `not a valid user record: ${errors.join('; ')}`);
+    return ok;
+  };
   const tryStep = (s) => {
     const capped = () => (wait(s, 'too many applications'), false);
     if (s.kind === 'equip') {
@@ -126,6 +136,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
       if (s.params.replaces !== undefined || s.params.worn !== undefined) return wait(s, 'replaces and worn are not supported yet'), false;
       const record = fetch(s.params.item);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
+      if (!userOk(s, record, s.params.item)) return false;
       return addApp(s.id, record, 1, undefined, { how: 'equipped', ref: s.params.item, why: whyOf(s) }) || capped();
     }
     if (s.kind !== 'choice') return wait(s, `${s.kind} steps are not supported yet`), false;
@@ -149,6 +160,7 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
     if (!('value' in pick)) {
       const record = fetch(pick);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
+      if (!userOk(s, record, pick)) return false;
       return addApp(s.id, record, at, undefined, { how: 'picked', ref: pick, slot, via: choice, parent: path, why: whyOf(s) }) || capped();
     }
     if (typeof pick.value !== 'string' || !NAME.test(pick.value)) return wait(s, 'not a valid name'), false;
@@ -205,15 +217,27 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
 
   // Load in a fixed order: by level, then by application path (doc 14 §5, step 5). A global node a second
   // application declares is shared; a different base or data marks node_conflict.
-  const objects = [
-    ...[...apps].map(([path, { record, level: at }]) => ({ app: path, level: at, obj: record })),
+  const unsorted = [
+    ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: record, user })),
     ...expansions.values(),
-    ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects } })),
-  ].sort((a, b) => a.level - b.level || cmp(a.app, b.app))
-    .map(({ app, level: at, obj }) => {
+    ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user })),
+  ];
+  // User effects across the build (doc 14 §7): counted in application path order, so by step id whatever the stored
+  // order. From the record that would pass the cap on, each loads none of its effects and is marked: the newest go.
+  let userEffects = 0;
+  for (const o of unsorted.filter((x) => x.user).sort((a, b) => cmp(a.app, b.app))) {
+    const n = o.obj.effects?.length ?? 0;
+    if (userEffects + n > userCap) {
+      userEffects = Infinity;
+      mark('too_many_user_effects', { app: o.app, cap: userCap });
+      o.obj = { ...o.obj, effects: [] };
+    } else userEffects += n;
+  }
+  const objects = unsorted.sort((a, b) => a.level - b.level || cmp(a.app, b.app))
+    .map(({ app, level: at, obj, user }) => {
       // Effects above the character's level don't count yet; index keeps each one's place in its record (§5).
       const index = (obj.effects ?? []).flatMap((e, i) => ((e.level ?? 0) <= level ? [i] : []));
-      return { app, level: at, obj: { ...obj, effects: index.map((i) => obj.effects[i]) }, index };
+      return { app, level: at, obj: { ...obj, effects: index.map((i) => obj.effects[i]) }, index, user };
     });
   const owner = new Map(objects.map((o) => [`${o.obj.id}@${o.app}`, o]));
 
@@ -251,6 +275,17 @@ export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
   // are dropped together. Dropping an effect never makes a new failure, so the nodes already passed stay good, and
   // each round drops at least one effect, so this ends. The graph is built once: a dropped effect is removed in place.
   const graph = load();
+  // A user effect whose target names nothing in the build is marked and does nothing; the rest of its record applies.
+  // (A published record's is the overlay's mistake, caught by its own tests.)
+  const known = new Set([...graph.names(), ...graph.lists()]);
+  const prefixes = new Set([...known].flatMap((n) => n.split('.').slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join('.'))));
+  for (const o of objects) {
+    if (!o.user || o.bad) continue;
+    o.obj.effects.forEach((e, i) => {
+      const t = fill(e.target, '{app}', o.app);
+      if (typeof t === 'string' && !t.includes('*') && !known.has(t) && !prefixes.has(t)) mark('bad_reference', { app: o.app, effect: o.index[i], node: t });
+    });
+  }
   const names = [...graph.names(), ...graph.lists()].sort(); // a list's instead reads another list (fc82.2)
   for (let from = 0; from < names.length;) {
     const failures = [];
