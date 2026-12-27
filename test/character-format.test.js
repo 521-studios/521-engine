@@ -196,6 +196,41 @@ test('a size the ancestry prints several of is a choice: open and shown as print
   assert.throws(() => run(F1.steps, sized(['Medium', 'Small'], [])), /pf2e:ancestry:human: Human prints 2 sizes, so its overlay needs a choice at \/stat_block\/creature_type\/size/);
 });
 
+// fc82.3: an ancestry whose Hit Points depend on its size (Awakened Animal: Tiny or Small 6, Medium 8, Large 10, its
+// published hit_points_by_size) needs no engine code (521-architect). Its overlay declares a node per printed size,
+// plus base 0 for the sizes it doesn't print, so an off-list pick stays applied (§5); the size choice adds the picked
+// size's node to hp_max. Until it's answered, the ancestry gives no Hit Points.
+test('fc82.3: a size choice sets the ancestry Hit Points the record prints for that size', () => {
+  const human = byKey.get(REFS.human.game_id);
+  const animal = structuredClone(human);
+  animal.json.ancestry.sizes = ['Tiny', 'Small', 'Medium', 'Large'];
+  animal.json.ancestry.hit_points_by_size = [{ hit_points: 6, sizes: ['Tiny', 'Small'] }, { hit_points: 8, sizes: ['Medium'] }, { hit_points: 10, sizes: ['Large'] }];
+  animal.nodes = { ...human.nodes, 'ancestry.{app}.hp.huge': { base: 0 }, 'ancestry.{app}.hp.gargantuan': { base: 0 },
+    ...Object.fromEntries(animal.json.ancestry.hit_points_by_size.flatMap(({ hit_points, sizes }) => sizes.map((size) => [`ancestry.{app}.hp.${size.toLowerCase()}`, { base: hit_points }]))) };
+  animal.effects = human.effects.filter((e) => e.target !== 'hp_max');
+  animal.choices = [...human.choices, { id: 'size', level: 1, at: SIZE_AT, options: ['tiny', 'small', 'medium', 'large'],
+    effects: [{ target: 'hp_max', from: 'ancestry.{app}.hp.{pick}' }] }];
+  const ancestry = F1.steps.find((s) => s.params.slot === 'root/ancestry').id;
+  const pick = (value) => ({ kind: 'choice', id: '01JG4ZA0000000000000000097', v: 1, params: { slot: `${ancestry}/size`, pick: { value } } });
+  const run = (steps, swap = {}) => {
+    const result = build(ROOT, steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+    const sb = characterDocument(result, { name: 'X' }).stat_block;
+    return { result, size: sb.creature_type.size, hp: sb.defense.hitpoints[0].hp };
+  };
+  const swap = { [REFS.human.game_id]: animal };
+  const human8 = run(F1.steps).hp;
+  assert.deepEqual([run(F1.steps, swap).hp, run(F1.steps, swap).result.open], [human8 - 8, [`${ancestry}/size`]], 'open: no ancestry Hit Points');
+  for (const [size, hp] of [['tiny', 6], ['small', 6], ['medium', 8], ['large', 10]]) {
+    const r = run([...F1.steps, pick(size)], swap);
+    assert.deepEqual([r.size, r.hp, r.result.marks], [size[0].toUpperCase() + size.slice(1), human8 - 8 + hp, []], size);
+  }
+  const huge = run([...F1.steps, pick('huge')], swap);
+  assert.deepEqual([huge.size, huge.hp, huge.result.open, huge.result.marks.map((m) => m.code), huge.result.steps.at(-1).status],
+    ['Huge', human8 - 8, [], ['off_list'], 'applied'], 'a size not printed stays applied and marked, with no ancestry Hit Points');
+  const odd = run([...F1.steps, pick('enormous')], swap).result;
+  assert.deepEqual([odd.open, odd.steps.at(-1)], [[`${ancestry}/size`], { id: '01JG4ZA0000000000000000097', status: 'waiting', reason: `no node ancestry.${ancestry}.hp.enormous` }], 'not a size at all: waits');
+});
+
 test('a waiting answer: a level 5 choice in a level 1 build does not apply', () => {
   const file = structuredClone(EXAMPLES['fighter-5']);
   file.steps[0].params.pick = { number: 1 };
