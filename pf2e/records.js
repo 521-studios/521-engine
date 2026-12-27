@@ -217,6 +217,7 @@ export function mergeOverlay(published, overlay) {
     const strike = strikeRules(published, overlay.strikes);
     Object.assign(rules.nodes, strike.nodes);
     rules.effects.push(...strike.effects);
+    rules.not_encoded.push(...strike.not_encoded);
     rules.damage = strike.damage;
   }
   for (const [kind, ids] of [['node', Object.keys(rules.nodes)], ['choice', rules.choices.map((c) => c.id)]]) {

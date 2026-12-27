@@ -34,6 +34,9 @@ export default {
     // Weapon specialization's tier, not a proficiency: 0 none, 1 weapon specialization, 2 greater. It folds as a rank
     // does, so the higher feature wins whatever the order.
     'weapon_specialization': RANK,
+    // A grant of critical specialization for Strikes at master or better (0 or 1): the Fighter's Weapon Mastery. Each
+    // Strike reads it with its own ranks (pf2e/strikes.js, fc82.17).
+    'critical_specialization.master': RANK,
     // Whether armor specialization applies to medium and heavy armor (0 or 1): a class feature sets it, and each armor
     // reads its own category's (pf2e/armor.js).
     'armor_specialization.medium': RANK, 'armor_specialization.heavy': RANK,

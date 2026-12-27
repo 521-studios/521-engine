@@ -476,3 +476,22 @@ test('armor specialization: a medium or heavy armor\'s group resistance, while i
   assert.deepEqual(expertise.effects.filter((e) => e.target.startsWith('armor_specialization')).map((e) => [e.target, e.op, e.value]),
     [['armor_specialization.medium', 'rank', 1], ['armor_specialization.heavy', 'rank', 1]]);
 });
+
+test('critical specialization from print (fc82.17): each weapon\'s Strike carries its group and the printed effect; Weapon Mastery grants it at master', () => {
+  const STRIKE = { melee: { mode: 'melee' } };
+  const node = (rules) => Object.entries(rules.nodes).find(([k]) => k.endsWith('.critical_specialization'));
+  for (const [w, group] of [['fist', 'brawling'], ['longsword', 'sword'], ['sawtooth_saber', 'sword']]) {
+    const json = read(`weapons/player_core/${w}`);
+    const [name, { base, data }] = node(strikeRules(json, STRIKE));
+    assert.deepEqual([name, base, data], ['strikes.{app}.melee.critical_specialization', 0, { group, text: json.stat_block.offense.weapon_modes[0].weapon_group.text }], w);
+    assert.ok(data.text.length > 40, w);
+  }
+  const printed = strikeRules(read('weapons/player_core/longsword'), STRIKE);
+  // No printed effect: no text in data, and a line naming the group.
+  const bare = strikeRules({ name: 'W', stat_block: { offense: { weapon_modes: [{ subtype: 'melee', weapon_group: { name: 'Pick' } }] } } }, STRIKE);
+  assert.deepEqual([node(bare)[1].data, bare.not_encoded], [{ group: 'pick' }, ['Critical specialization (pick): its effect isn\'t printed on this weapon']]);
+  const mastery = OVERLAYS.find((o) => o.id === 'pf2e:class-feature:fighter:weapon-mastery');
+  assert.deepEqual([mastery.effects, mastery.not_encoded], [[{ target: 'critical_specialization.master', op: 'rank', value: 1 }], undefined]);
+  const run = (rank, granted) => MODULES[printed.effects.at(-1).compute]({ graph: { resolve: (n) => (n === 'critical_specialization.master' ? granted : n.startsWith('rank.weapon_groups') ? rank : 0) }, args: printed.effects.at(-1).args });
+  assert.deepEqual([run(2, 1), run(3, 1), run(4, 1), run(4, 0)], [0, 1, 1, 0]);
+});
