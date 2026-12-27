@@ -59,6 +59,12 @@ function splitPath(path) {
 }
 const segmentsOf = (path) => splitPath(path.replace(/^\$\./, ''));
 const isFilter = (seg) => seg.startsWith('[?(') && seg.endsWith(')]');
+// Whether an add target makes the list it lacks on every block an earlier segment matches (761r, oi7i): its last
+// segment is a key, and some earlier one passes test. A last [*], filter or [N] names elements, not a list to make (2g2h).
+const makesLists = (target, test) => {
+  const segs = segmentsOf(target);
+  return segs.length > 0 && !segs.at(-1).startsWith('[') && segs.slice(0, -1).some(test);
+};
 
 // A resolved location: parent (object or array), key, and index, the innermost wildcard's position (-1 if none).
 const get = (rv) => rv.parent[rv.key];
@@ -846,10 +852,8 @@ function applySingleEffect(statBlock, effect) {
   if (eff === undefined) return;
   // add_item on a filtered target makes the missing list on every matching element, as [*] does, not only when no
   // element has one yet (761r: King Merlokrep's first spell block missed its note).
-  // A filter (or [*]) as the last segment names elements, not a list to make, so it resolves as before, under an earlier
-  // filter too (2g2h).
-  const segs = typeof eff.target === 'string' ? segmentsOf(eff.target) : [];
-  const filtered = eff.operation === 'add_item' && segs.length > 0 && !isFilter(segs.at(-1)) && segs.at(-1) !== '[*]' && segs.slice(0, -1).some(isFilter);
+  // A [*] target goes through applyWildcardEffects instead.
+  const filtered = eff.operation === 'add_item' && typeof eff.target === 'string' && makesLists(eff.target, isFilter);
   let resolved = filtered ? resolveOrCreate(statBlock, eff.target) : resolveFor(eff.operation)(statBlock, eff.target);
   if (resolved.length === 0 && (eff.operation === 'add_item' || eff.operation === 'set_tradition_skill')) resolved = resolveOrCreate(statBlock, eff.target);
   if (resolved.length === 0 && !CREATES.has(eff.operation)) warn(`${eff.operation}: ${eff.target} resolves to nothing on this creature`);
@@ -1000,9 +1004,7 @@ function applyAddItems(statBlock, effect, pool, sections) {
     // On a [*] or filter target every matching block gets the list it lacks, not only when none has one (oi7i, as 761r
     // for add_item: Orochi's body had no list, its head had one, so the body got nothing). A filter as the last segment
     // names elements, not a list to make. collectPoolItems never gives an empty list of items, so no list made here stays empty.
-    const segs = segmentsOf(target);
-    const named = (seg) => seg === '[*]' || isFilter(seg);
-    const many = !named(segs.at(-1) ?? '') && segs.slice(0, -1).some(named);
+    const many = makesLists(target, (seg) => seg === '[*]' || isFilter(seg));
     let resolved = many ? resolveOrCreate(statBlock, target) : resolvePath(statBlock, target);
     if (resolved.length === 0) resolved = resolveOrCreate(statBlock, target);
     if (resolved.length === 0) throw new Error(`add_items target "${target}" does not resolve and cannot be created`);
