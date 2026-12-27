@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { diff } from '../src/index.js';
-import { applyStep, proseSpan, tagItems, untagItems } from '../pf2e/apply.js';
+import { applyStep, damageWordsSpan, proseSpan, tagItems, untagItems } from '../pf2e/apply.js';
 
 // A small Wolf-shaped creature (pfsrd2 schema 1.4), inline so the suite also runs under goja.
 const wolf = () => ({
@@ -700,4 +700,50 @@ test('tvdz: damage with a formula goes before the first entry that is only an ef
   assert.deepEqual(show(add(doc([dmg('3d10+13', 'bludgeoning'), dmg('1d6', 'evil'), grab]), dmg('1d6', 'bleed'))), ['3d10+13', '1d6', '1d6', 'Grab'], 'before Grab');
   assert.deepEqual(show(add(doc([dmg('3d10+13', 'bludgeoning')]), dmg('1d6', 'bleed'))), ['3d10+13', '1d6'], 'with no effect, at the end');
   assert.deepEqual(show(add(doc([dmg('3d10+13', 'bludgeoning'), grab]), { effect: 'Push', subtype: 'attack_damage', type: 'stat_block_section' })), ['3d10+13', 'Grab', 'Push'], 'an effect goes last');
+});
+
+// h1hn.65: a set damage type or persistence changes the words that say the entry, where they're said exactly once.
+test('h1hn.65: setting an ability damage type or persistence rewords its text, and damageWordsSpan says where', () => {
+  const D = `${BREATH}/damage/@base.spirit.0`;
+  const set = (t, value) => step('set', { target: t, value });
+  const pulse = breather('Deals 2d6+2 spirit damage (DC 41 basic Will save).', [41], ['2d6+2']);
+  const mental = ability(apply(pulse, set(`${D}/damage_type`, 'mental')));
+  assert.deepEqual([mental.text, mental.damage[0].damage_type], ['Deals 2d6+2 mental damage (DC 41 basic Will save).', 'mental']);
+  const lasting = ability(apply(pulse, set(`${D}/persistent`, true)));
+  assert.equal(lasting.text, 'Deals 2d6+2 persistent spirit damage (DC 41 basic Will save).');
+  assert.equal(ability(apply(apply(pulse, set(`${D}/persistent`, true)), set(`${D}/persistent`, false))).text, ability(pulse).text, 'and back');
+  assert.equal(ability(apply(apply(pulse, set(`${D}/persistent`, true)), set(`${D}/damage_type`, 'fire'))).text, 'Deals 2d6+2 persistent fire damage (DC 41 basic Will save).');
+  assert.deepEqual(damageWordsSpan(ability(pulse), ability(pulse).damage[0]), { field: 'text', start: 6, end: 18 });
+  const crit = breather('Deals 2d6 spirit.', [41], ['2d6']);
+  ability(crit).critical_failure = 'Takes 2d6 spirit and is stunned.';
+  assert.deepEqual(damageWordsSpan(ability(crit), ability(crit).damage[0]), null, 'said twice across the prose');
+  assert.equal(ability(apply(crit, set(`${D}/damage_type`, 'fire'))).text, 'Deals 2d6 spirit.', 'left alone');
+  for (const [text, why] of [['Deals 2d6 damage of the spirit kind.', 'not said'], ['Deals 12d6 spirit.', 'not a whole formula']]) {
+    const doc = breather(text, [41], ['2d6']);
+    assert.equal(damageWordsSpan(ability(doc), ability(doc).damage[0]), null, why);
+    assert.equal(ability(apply(doc, set(`${D}/damage_type`, 'fire'))).text, text, why);
+  }
+  const shared = breather('Deals 2d6 spirit, then 2d6 spirit.', [41], ['2d6', '2d6']);
+  assert.equal(damageWordsSpan(ability(shared), ability(shared).damage[1]), null, 'another entry says the same');
+  assert.equal(ability(apply(shared, set(`${D}/damage_type`, 'fire'))).text, 'Deals 2d6 spirit, then 2d6 spirit.');
+  for (const [text, formula] of [['Deals 1d6+4 spirit.', '4'], ['Deals 1d6+2d6 spirit.', '2d6']]) {
+    const doc = breather(text, [41], [formula]);
+    assert.equal(damageWordsSpan(ability(doc), ability(doc).damage[0]), null, `${formula} is not the tail of a longer formula`);
+    assert.equal(ability(apply(doc, set(`${D}/damage_type`, 'fire'))).text, text);
+  }
+  const ball = breather('Deals 2d6 spiritball.', [41], ['2d6']);
+  assert.equal(damageWordsSpan(ability(ball), ability(ball).damage[0]), null, 'not the start of a longer word');
+  const staged = breather('Breathes.', [41], ['2d6']);
+  ability(staged).stages = [{ text: 'Stage 1 2d6 spirit damage (1 round)' }];
+  assert.equal(ability(apply(staged, set(`${D}/damage_type`, 'poison'))).stages[0].text, 'Stage 1 2d6 poison damage (1 round)', 'a stage');
+  const pair = breather('Deals 2d6 spirit and 2d6 fire.', [41], ['2d6', '2d6']);
+  ability(pair).damage[1].damage_type = 'fire';
+  assert.equal(ability(apply(pair, set(`${D}/damage_type`, 'fire'))).text, 'Deals 2d6 spirit and 2d6 fire.', "not onto another entry's words");
+  const both = breather('Deals 1d6 spirit and 1d6 persistent spirit.', [41], ['1d6', '1d6']);
+  ability(both).damage[1].persistent = true;
+  assert.equal(ability(apply(both, set(`${D}/damage_type`, 'cold'))).text, 'Deals 1d6 cold and 1d6 persistent spirit.', 'plain and persistent are told apart');
+  const attack = base();
+  attack.stat_block.offense.offensive_actions[0].attack.text = 'Bites for 1d6+2 piercing.';
+  const out = apply(attack, set(`${JAWS}/attack/damage/@base.piercing.0/damage_type`, 'slashing'));
+  assert.equal(out.stat_block.offense.offensive_actions[0].attack.text, 'Bites for 1d6+2 piercing.', "a Strike's text isn't an ability's prose");
 });
