@@ -6,7 +6,8 @@ import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from '../../rules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS = Object.keys(SKILL_ATTRIBUTES);
-const GROUPS = ['axe', 'bow', 'brawling', 'club', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'spear', 'sword'];
+// Every weapon group a published weapon names.
+const GROUPS = ['axe', 'bomb', 'bow', 'brawling', 'club', 'crossbow', 'dart', 'firearm', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'sling', 'spear', 'sword'];
 // A rank node folds (doc 14 §3), so every rank the build reads is declared here, at untrained.
 const RANK = { base: 0, data: { fold: 'rank' } };
 const proficient = (target, rank) => ({ target, compute: PROFICIENCY, args: { rank } });

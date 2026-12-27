@@ -124,6 +124,7 @@ func buildBundle(root string) string {
 	return bundle.String()
 }
 
+var helperImport = regexp.MustCompile(`(?m)^import .* from '\./helpers/([\w-]+\.js)';$`)
 var recordImport = regexp.MustCompile(`(?m)^import (\w+) from '\./([^']+)';\n?`)
 var exportDefault = regexp.MustCompile(`(?m)^export default `)
 
@@ -323,6 +324,14 @@ func main() {
 			vm.Set("__read", reader(vm, filepath.Dir(abs)))
 			prelude = fsShim
 			src = strings.ReplaceAll(src, "import.meta.url", "'file://"+abs+"'")
+		}
+		// A test's own helpers (test/helpers/*.js, plain JS with no imports) go in ahead of it.
+		for _, m := range helperImport.FindAllStringSubmatch(src, -1) {
+			h, err := os.ReadFile(filepath.Join(filepath.Dir(f), "helpers", m[1]))
+			if err != nil {
+				panic(err)
+			}
+			prelude += module(string(h))
 		}
 		script := "'use strict';\n" + shim + prelude + bundle + strip(src) + "\n__tests"
 		v, err := vm.RunScript(name, script)

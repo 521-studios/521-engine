@@ -14,12 +14,15 @@ export function strikeRules(json, strikes) {
     if (!mode || mode.subtype !== 'melee') throw new Error(`${json?.name}: Strike ${name} needs a printed melee mode; only melee Strikes are built from print`);
     const traits = [...(sb.traits ?? []), ...(mode.traits ?? [])].map((t) => lower(t?.name));
     const agile = traits.includes('agile');
+    const category = lower(sb.statistics?.category);
     const n = `strikes.{app}.${name}`;
     Object.assign(out.nodes, { [`${n}.attack`]: { base: 0 }, [`${n}.map2`]: { base: agile ? -4 : -5 }, [`${n}.map3`]: { base: agile ? -8 : -10 } });
     out.damage[`${n}.damage`] = { components: (mode.damage ?? []).map((d) => ({ count: d.dice_count, die: d.die_size, flat: 0, type: d.damage_type })) };
     out.effects.push(
       traits.includes('finesse') ? { target: `${n}.attack`, compute: FINESSE, bonus_type: 'ability' } : { target: `${n}.attack`, from: 'attributes.str', bonus_type: 'ability' },
-      { target: `${n}.attack`, compute: STRIKE_PROFICIENCY, args: { ranks: [`rank.weapons.${lower(sb.statistics?.category)}`, `rank.weapon_groups.${id(mode.weapon_group?.name)}`] } },
+      // A group's rank covers its simple and martial weapons and unarmed attacks, not its advanced weapons (fighter weapon
+      // mastery, Player Core p. 139, ranks those separately), so an advanced weapon uses its category's alone.
+      { target: `${n}.attack`, compute: STRIKE_PROFICIENCY, args: { ranks: [`rank.weapons.${category}`, ...(category === 'advanced' ? [] : [`rank.weapon_groups.${id(mode.weapon_group?.name)}`])] } },
       { target: `${n}.map2`, from: `${n}.attack` },
       { target: `${n}.map3`, from: `${n}.attack` },
       { target: `${n}.damage.0.flat`, from: 'attributes.str', bonus_type: 'ability' },

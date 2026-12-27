@@ -7,6 +7,8 @@ import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, printedRules } from '../pf2e/records.js';
+import { strikeRules } from '../pf2e/strikes.js';
+import { validate } from './helpers/json-schema.js';
 import { OVERLAYS } from '../pf2e/records/index.js';
 import { characterDocument } from '../pf2e/character.js';
 
@@ -19,7 +21,8 @@ const REGISTRY = new Registry();
 for (const [id, fn] of Object.entries(MODULES)) REGISTRY.addModule(id, fn);
 const LISTS = { languages: ['common', 'draconic', 'dwarven', 'elven', 'fey', 'gnomish', 'goblin', 'halfling', 'jotun', 'kholo', 'orcish', 'sakvroth', 'empyrean', 'necril'] };
 
-const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'] });
+// A published ref as a saved file holds it (format 0.1).
+const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'], version: '1.0', book: p.sources[0].name, page: p.sources[0].page });
 const HERITAGES = Object.fromEntries(['skilled_human', 'versatile_human', 'ancient_elf', 'arctic_elf', 'cavern_elf', 'seer_elf', 'whisper_elf',
   'woodland_elf', 'aiuvarin'].map((h) => [h, read(`heritages/player_core/${h}`)]).concat([['dhampir', read('heritages/player_core_2/dhampir')]]));
 const { cavern_elf: CAVERN, aiuvarin: AIUVARIN, skilled_human: SKILLED } = HERITAGES;
@@ -37,7 +40,8 @@ for (const r of [{ id: 'elf-feat', type: 'feat', level: 1, traits: ['elf'] }, { 
 // A published record by entry id, a stand-in by id, else one of our own (the animal attacks, Swimming Animal's forms).
 const recordFor = (ref) => (ref?.id === ROOT.id ? ROOT : records.get(ref?.entry_id ?? ref?.id) ?? ownRecord(ref) ?? null);
 let n = 0;
-const step = (slot, pick) => ({ kind: 'choice', id: `s${String(++n).padStart(3, '0')}`, v: 1, params: { slot, pick } });
+// Step ids are ULIDs, as a saved file's are, counting up.
+const step = (slot, pick) => ({ kind: 'choice', id: `01JG4ZA${String(++n).padStart(19, '0')}`, v: 1, params: { slot, pick } });
 // A level 1 character of an ancestry, with more steps on its application (the ancestry step's id).
 function character(published, more = () => [], root = [], level = 1) {
   n = 0;
@@ -165,7 +169,7 @@ function pc(ancestry, heritage, { level = 1, anc = ANSWERS.get(ancestry), her = 
   for (const [slot, pick] of root) put(`root/${slot}`, pick);
   const r = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: { ...LISTS, skills: ['acrobatics', 'athletics', 'stealth'] } });
   const doc = characterDocument(r, { name: 'X' }).stat_block;
-  return { ...r, doc, v: (node) => r.graph.resolve(node), codes: codes(r), held: (list) => r.held[list].map((e) => e.id).sort(),
+  return { ...r, input: steps, doc, v: (node) => r.graph.resolve(node), codes: codes(r), held: (list) => r.held[list].map((e) => e.id).sort(),
     strikes: doc.offense.offensive_actions.map((x) => x.attack), speeds: doc.offense.speed.movement.map((m) => `${m.movement_type} ${m.value}`) };
 }
 const value = (v) => ({ value: v });
@@ -205,6 +209,9 @@ test('versatile heritages: Aiuvarin opens elf and aiuvarin feats; Dhampir sees i
   assert.deepEqual([aiuvarin.held('traits'), aiuvarin.held('senses'), aiuvarin.held('ancestry.feat_traits')],
     [['aiuvarin', 'elf', 'human', 'humanoid'], ['low_light_vision'], ['aiuvarin', 'elf', 'human']]);
   for (const f of ['human-feat', 'elf-feat', 'aiuvarin-feat']) assert.deepEqual(pc(HUMAN, AIUVARIN, { root: [['ancestry-feat-1', { id: f }]] }).codes, [], f);
+  const elf = pc(ELF, AIUVARIN);
+  assert.deepEqual([elf.codes, elf.held('traits'), elf.held('senses'), elf.held('ancestry.feat_traits')],
+    [[], ['aiuvarin', 'elf', 'humanoid'], ['low_light_vision'], ['aiuvarin', 'elf']], 'on an Elf: elf and low-light vision once each');
   assert.deepEqual(pc(HUMAN, HERITAGES.dhampir).held('senses'), ['low_light_vision'], 'a Human has no low-light vision');
   assert.deepEqual(pc(ELF, HERITAGES.dhampir).doc.senses.special_senses.map((x) => x.name), ['Darkvision'], 'an Elf has');
   assert.ok(pc(ELF, HERITAGES.dhampir).held('traits').includes('dhampir'));
@@ -250,9 +257,9 @@ test('animal heritages give their Speeds; Swimming Animal is aquatic or water-dw
   const sp = (h, her = []) => pc(ANIMAL, ANIMAL_HERITAGES[h], { her: [['attack', atk('jaws')], ...her] });
   assert.deepEqual(['climbing_animal', 'flying_animal', 'running_animal'].map((h) => sp(h).speeds), [['walk 20', 'climb 20'], ['walk 20'], ['walk 30']]);
   const aquatic = sp('swimming_animal', [['form', { id: 'pf2e:option:swimming-animal:aquatic' }]]);
-  assert.deepEqual([aquatic.codes, aquatic.speeds, aquatic.held('traits').includes('aquatic')], [[], ['walk 0', 'swim 30'], true]);
+  assert.deepEqual([aquatic.codes, aquatic.speeds, aquatic.held('traits').includes('aquatic')], [[], ['swim 30'], true]);
   const water = (land) => sp('swimming_animal', [['form', { id: 'pf2e:option:swimming-animal:water-dwelling' }, land ? [['land', value(land)]] : []]]);
-  assert.deepEqual([water('yes').speeds, water('no').speeds, water('yes').codes], [['walk 20', 'swim 20'], ['walk 0', 'swim 20'], []]);
+  assert.deepEqual([water('yes').speeds, water('no').speeds, water('yes').codes], [['walk 20', 'swim 20'], ['swim 20'], []]);
   assert.ok(water().open.some((o) => o.endsWith('/land')), 'whether it moves on land waits for an answer');
   assert.ok(sp('swimming_animal').open.some((o) => o.endsWith('/form')));
   assert.deepEqual(sp('swimming_animal', [['form', { id: 'pf2e:option:swimming-animal:aquatic' }]]).held('traits').includes('water_dwelling'), false);
@@ -270,4 +277,37 @@ test('every shipped overlay types its Speeds and resistances, unless listed as a
     }
   }
   assert.ok(OVERLAYS.length >= 27);
+});
+
+test('a Strike\'s proficiency is the better of its category and group, but an advanced weapon\'s is its category\'s alone', () => {
+  const weapon = (category) => ({ name: 'W', stat_block: { traits: [], statistics: { category }, offense: { weapon_modes: [{ subtype: 'melee', weapon_group: { name: 'Dart' }, damage: [] }] } } });
+  const ranks = (category) => strikeRules(weapon(category), { melee: { mode: 'melee' } }).effects.find((e) => e.args).args.ranks;
+  assert.deepEqual([ranks('Martial'), ranks('Advanced')], [['rank.weapons.martial', 'rank.weapon_groups.dart'], ['rank.weapons.advanced']]);
+  assert.ok(ROOT.nodes['rank.weapon_groups.dart'], 'every group a published weapon names has a rank node');
+  assert.throws(() => strikeRules({ name: 'W', stat_block: { offense: { weapon_modes: [{ subtype: 'ranged' }] } } }, { r: { mode: 'ranged' } }), /only melee Strikes/);
+});
+
+test('an Awakened Animal with our own records saves: its picks are shipped refs, and the whole file validates', () => {
+  const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
+  const ship = (id, name, page) => ({ id, name, book: 'Howl of the Wild', page });
+  const claw = ship('pf2e:animal-attack:claw', 'Claw', 23);
+  const aquatic = ship('pf2e:option:swimming-animal:aquatic', 'Aquatic', 24);
+  const water = ship('pf2e:option:swimming-animal:water-dwelling', 'Water-dwelling', 24);
+  // As a host saves it: the steps, the document and the open slots (the license is the examples').
+  const license = JSON.parse(readFileSync(new URL('../schemas/examples/pf2e-fighter-1.json', import.meta.url), 'utf8')).json.license;
+  const save = (r) => ({
+    format: '521-lab-record', format_version: '0.1', type: 'character', system: 'pf2e', name: 'X', base: null,
+    steps: r.input, json: characterDocument(r, { name: 'X', license }), open: r.open.map((slot) => ({ slot })),
+  });
+  const cases = [
+    [[['attack', claw], ['form', aquatic]], ['claw'], ['swim 30']],
+    [[['attack', claw], ['form', water, [['land', value('yes')]]]], ['claw'], ['walk 20', 'swim 20']],
+  ];
+  for (const [her, strikes, speeds] of cases) {
+    const r = pc(ANIMAL, ANIMAL_HERITAGES.swimming_animal, { her });
+    assert.deepEqual([r.codes, r.strikes.map((x) => x.weapon), r.speeds], [[], strikes, speeds]);
+    assert.deepEqual(validate(schema, save(r)), [], JSON.stringify(her));
+  }
+  const params = (pick) => ({ slot: 'root/heritage', pick });
+  for (const bad of [{ ...claw, extra: 1 }, { ...claw, id: 'claw' }, { id: 'pf2e:x', name: 'X' }]) assert.ok(validate(schema.$defs.choice_params, params(bad), schema).length > 0, JSON.stringify(bad));
 });
