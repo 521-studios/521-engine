@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Registry, build } from '../src/index.js';
 import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
-import { characterDocument } from '../pf2e/character.js';
+import { SIZE_AT, characterDocument } from '../pf2e/character.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
 import { RECORDS, MODULES, REFS } from './fixtures/character/pf2e-records.js';
 
@@ -167,6 +167,31 @@ test('a granted weapon is a Strike too, and not gear; a rank node outside the sc
   assert.deepEqual(doc.stat_block.offense.offensive_actions.map((a) => a.attack.weapon), ['claws', 'longsword'], "by path: the class's grant (step 5) before the longsword (step 25)");
   assert.deepEqual(doc.stat_block.gear.map((g) => g.name), ['scale mail', 'longsword', 'steel shield']);
   assert.deepEqual([doc.character.proficiencies.foo, Object.keys(doc.character.proficiencies.weapons)], [undefined, ['unarmed', 'simple', 'martial', 'advanced']]);
+});
+
+// Size (Devon, #98): an ancestry that prints several sizes offers them as a choice, with no default (none is printed).
+test('a size the ancestry prints several of is a choice: open and shown as printed until answered', () => {
+  const human = byKey.get(REFS.human.game_id);
+  const sized = (sizes, choices = [{ id: 'size', level: 1, at: SIZE_AT, options: sizes.map((s) => s.toLowerCase()) }]) => {
+    const r = structuredClone(human);
+    r.json.ancestry.sizes = sizes;
+    r.choices = [...human.choices, ...choices];
+    return { [REFS.human.game_id]: r };
+  };
+  const ancestry = F1.steps.find((s) => s.params.slot === 'root/ancestry').id;
+  const pick = (value) => ({ kind: 'choice', id: '01JG4ZA0000000000000000097', v: 1, params: { slot: `${ancestry}/size`, pick: { value } } });
+  const run = (steps, swap) => {
+    const result = build(ROOT, steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+    return { result, size: characterDocument(result, { name: 'X' }).stat_block.creature_type.size };
+  };
+  const open = run(F1.steps, sized(['Medium', 'Small']));
+  assert.deepEqual([open.size, open.result.open], ['Medium or Small', [`${ancestry}/size`]], 'Automaton, Fleshwarp');
+  assert.equal(run(F1.steps, sized(['Tiny', 'Small', 'Medium', 'Large'])).size, 'Tiny, Small, Medium, or Large', 'Awakened Animal');
+  const small = run([...F1.steps, pick('small')], sized(['Medium', 'Small']));
+  assert.deepEqual([small.size, small.result.open, small.result.marks], ['Small', [], []]);
+  const huge = run([...F1.steps, pick('huge')], sized(['Medium', 'Small']));
+  assert.deepEqual([huge.size, huge.result.marks.map((m) => m.code)], ['Medium or Small', ['off_list']], 'a size not printed is marked, not shown');
+  assert.throws(() => run(F1.steps, sized(['Medium', 'Small'], [])), /pf2e:ancestry:human: Human prints 2 sizes, so its overlay needs a choice at \/stat_block\/creature_type\/size/);
 });
 
 test('a waiting answer: a level 5 choice in a level 1 build does not apply', () => {

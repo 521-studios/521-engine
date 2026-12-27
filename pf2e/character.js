@@ -25,6 +25,20 @@ const byName = (first) => (a, b) => (b.name === first) - (a.name === first) || c
 // The ref the character section shows: a published ref as the step had it, or a user-written record's { name, lab }.
 const refOf = (a) => (a.ref?.lab ? { name: a.record.name ?? a.ref.json?.name, lab: a.ref.lab } : a.ref);
 
+// Size (Devon, #98): one printed size is the character's. An ancestry that prints several (Automaton, Fleshwarp: Medium
+// or Small; Awakened Animal: Tiny to Large) gives no default, so its overlay must offer them as a choice at
+// SIZE_AT; until it's answered the block shows them as printed ('Medium or Small'), and build() lists the slot open.
+export const SIZE_AT = '/stat_block/creature_type/size';
+function sizeOf(app, ancestry, picks) {
+  const sizes = Array.isArray(ancestry.sizes) ? ancestry.sizes : [];
+  if (sizes.length <= 1) return sizes[0] ?? 'Medium';
+  const choice = (app.record.choices ?? []).find((c) => c.at === SIZE_AT);
+  if (!choice) throw new Error(`${app.record.id}: ${app.record.json?.name ?? app.record.name ?? 'the ancestry'} prints ${sizes.length} sizes, so its overlay needs a choice at ${SIZE_AT}`);
+  const pick = picks.filter((p) => p.slot === `${app.path}/${choice.id}`).sort((a, b) => cmp(a.step, b.step))[0];
+  const picked = pick && sizes.find((s) => s.toLowerCase() === pick.value);
+  return picked ?? `${sizes.slice(0, -1).join(', ')}${sizes.length > 2 ? ',' : ''} or ${sizes.at(-1)}`;
+}
+
 export function characterDocument(result, { name, license } = {}) {
   const { graph, applications, picks } = result;
   const has = new Set(graph.names());
@@ -32,6 +46,7 @@ export function characterDocument(result, { name, license } = {}) {
   // The application answering root/<slot>: the smallest step id if a slot was answered twice (marked by build()).
   const top = Object.fromEntries(TOP.map((t) => [t, applications.filter((a) => a.slot === `root/${t}`).sort((a, b) => cmp(a.path, b.path))[0]]));
   const ancestry = top.ancestry?.record.json?.ancestry ?? {};
+  const size = sizeOf(top.ancestry, ancestry, picks);
 
   const sources = [];
   for (const t of TOP) {
@@ -47,7 +62,7 @@ export function characterDocument(result, { name, license } = {}) {
   const stat_block = {
     name, type: 'stat_block', sources,
     creature_type: section('creature_type', {
-      name: 'creature_type', level: 0, size: ancestry.sizes?.[0] ?? 'Medium', rarity: 'Common',
+      name: 'creature_type', level: 0, size, rarity: 'Common',
       // As on every monster in pfsrd2-data: each trait name but size, rarity and alignment, which a character's traits lack.
       creature_types: traits.map((t) => t.name), traits,
     }),
