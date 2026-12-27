@@ -256,3 +256,15 @@ test('resolve() shares its results until the graph changes: a new stacking rule 
   dag.load({ id: 'o', effects: [{ target: 'b', value: 1 }] });
   assert.deepEqual(dag.resolveAll(), { b: 6, a: 7 });
 });
+
+test('on one node, a modifier with no where always applies, and one with where only when the data matches (fc82.5)', () => {
+  const g = new DAG();
+  g.addNode('a', { data: { kind: 'x' } });
+  g.addNode('b', { data: { kind: 'y' } });
+  for (const t of ['a', 'b']) {
+    g.addModifier({ source: 'plain', target: t, value: 1 });
+    g.addModifier({ source: 'only-x', target: t, value: 10, where: { kind: 'x' } });
+    g.addModifier({ source: 'empty', target: t, value: 100, where: {} });
+  }
+  assert.deepEqual([g.resolve('a'), g.resolve('b')], [111, 101]);
+});
