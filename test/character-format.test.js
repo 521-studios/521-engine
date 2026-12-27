@@ -521,6 +521,10 @@ test('critical specialization (fc82.17): Weapon Mastery from 5th covers a master
   // A grant by group needs no module: a wildcard with where on the node's data.
   const brawler = (r) => (r.id === 'pf2e:shield:steel-shield' ? { ...r, effects: [...(r.effects ?? []), { target: 'strikes.*.*.critical_specialization', value: 1, where: { group: 'brawling' } }] } : r);
   assert.deepEqual(crit(at(4, brawler)).map(([v]) => v), [1, 0]);
+  // Master in swords without Weapon Mastery grants nothing: the grant's node, not the rank alone.
+  const master = (r) => (r.id === 'pf2e:shield:steel-shield' ? { ...r, effects: [...(r.effects ?? []), { target: 'rank.weapon_groups.sword', op: 'rank', value: 3 }] } : r);
+  const g4 = at(4, master);
+  assert.deepEqual([g4.resolve('rank.weapon_groups.sword'), crit(g4).map(([v]) => v)], [3, [0, 0]]);
 });
 
 // Armor from print (fc82.15), on the level 1 fighter: Str +4, Dex +1, trained in every armor, Speed 25.
