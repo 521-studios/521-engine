@@ -322,6 +322,20 @@ test('fc82.2: a Cavern Elf shows only Darkvision, and held keeps Low-Light Visio
   assert.deepEqual(characterDocument(result, { name: 'X' }).stat_block.senses.special_senses.map((s) => s.name), ['Darkvision']);
 });
 
+test("fc82.2: a sense's acuity and range are written as a monster's are (Sensate Gnome's imprecise scent 30 feet)", () => {
+  const heritage = byKey.get(REFS.skilled_human.game_id);
+  const scent = { id: 'scent', name: 'Scent', acuity: 'imprecise', range: 30 };
+  const swap = { [REFS.skilled_human.game_id]: { ...heritage, effects: [...(heritage.effects ?? []), { target: 'senses', op: 'add', entry: scent }] } };
+  const result = build(ROOT, F1.steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(result.held.senses.find((e) => e.id === 'scent'), { ...scent, sources: result.held.senses.find((e) => e.id === 'scent').sources });
+  assert.deepEqual(characterDocument(result, { name: 'X' }).stat_block.senses.special_senses.find((s) => s.name === 'Scent'), {
+    name: 'Scent', ability_type: 'special_sense',
+    modifiers: [{ name: 'imprecise', subtype: 'modifier', type: 'stat_block_section' }],
+    range: { range: 30, text: '30 feet', unit: 'feet', subtype: 'range', type: 'stat_block_section' },
+    subtype: 'ability', type: 'stat_block_section',
+  });
+});
+
 test('a waiting answer: a level 5 choice in a level 1 build does not apply', () => {
   const file = structuredClone(EXAMPLES['fighter-5']);
   file.steps[0].params.pick = { number: 1 };
@@ -391,4 +405,20 @@ test('creature: its json shows each step on the Ogre Warrior (level 3, AC 17, Co
   assert.equal(sb.defense.ac.value, 21, '17, +2 Elite, +1 the bonus, +1 Chain Mail (4) over Hide Armor (3)');
   const gear = JSON.stringify(sb).toLowerCase();
   assert.ok(gear.includes('chain mail') && !gear.includes('hide armor'));
+});
+
+test('fc82.2: a published feat with no overlay keeps its id, type, level and traits, so a build marks nothing', () => {
+  const plain = { sudden_charge: [1, ['Fighter', 'Flourish']], reactive_shield: [1, ['Fighter']], swipe: [4, ['Fighter', 'Flourish']],
+    cooperative_nature: [1, ['Human']], intimidating_glare: [1, ['General', 'Skill']] };
+  const swap = Object.fromEntries(Object.entries(plain).map(([k, [level, traits]], i) => [REFS[k].game_id, mergeOverlay({
+    name: REFS[k].name, type: 'feat', 'game-id': REFS[k].game_id,
+    feat: { name: REFS[k].name, level, traits: traits.map((name) => ({ name, type: 'trait' })) },
+  }, i % 2 ? null : undefined)]));
+  const merged = swap[REFS.swipe.game_id];
+  assert.deepEqual([merged.id, merged.name, merged.type, merged.level, merged.traits], [REFS.swipe.game_id, 'Swipe', 'feat', 4, ['fighter', 'flourish']]);
+  const F5 = EXAMPLES['fighter-5'];
+  const base = build(ROOT, F5.steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const bare = build(ROOT, F5.steps, (ref) => swap[ref.game_id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(base.marks, []);
+  assert.deepEqual(bare.marks, []);
 });

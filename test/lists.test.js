@@ -107,3 +107,14 @@ test('an instead that reads the list it adds to is refused when added', () => {
   g.addNode('senses', { list: true });
   assert.throws(() => g.addModifier({ source: 's', target: 'senses', op: 'add', entry: { id: 'a' }, instead: { has: 'b', in: 'senses', entry: { id: 'c' } } }), /the list it adds to/);
 });
+
+test('damage is refused on a list name; an entry field named constructor merges like any other; sources is refused', () => {
+  const g = new DAG();
+  g.addNode('l', { list: true });
+  assert.throws(() => g.addDamage('l', { components: [] }), /damage l already exists/);
+  g.addModifier({ source: 'a', target: 'l', op: 'add', entry: { id: 'x', constructor: 'c' } });
+  g.addModifier({ source: 'b', target: 'l', op: 'add', entry: { id: 'x', constructor: 'c' } });
+  const { resolved, conflicts } = g.explain('l');
+  assert.deepEqual([resolved, conflicts], [[{ id: 'x', sources: ['a', 'b'], constructor: 'c' }], undefined]);
+  assert.throws(() => g.addModifier({ source: 'c', target: 'l', op: 'add', entry: { id: 'y', sources: ['z'] } }), /no sources/);
+});

@@ -120,7 +120,7 @@ export class DAG {
   // <name>.<i>.count, .die and .flat; data is kept as is. { passthrough: true } is a host entry left alone.
   addDamage(name, { pointer, components }) {
     this.#changed();
-    if (this.#damage.has(name) || this.#nodes.has(name)) throw new Error(`damage ${name} already exists`);
+    if (this.#damage.has(name) || this.#nodes.has(name) || this.#lists.has(name)) throw new Error(`damage ${name} already exists`);
     // No pointer: a host places it and reads it through explain() (a character's Strikes, doc 14 §1).
     if (pointer !== undefined) this.#checkPointer(`damage ${name}`, pointer);
     const saved = new Map(this.#nodes);
@@ -262,9 +262,10 @@ export class DAG {
   #addEntry({ source, target, op, value, from, compute, bonus_type, against, level, effect, entry, instead, where }) {
     // where is refused below: a list has no data.
     const bad = (why) => new Error(`modifier ${source} on ${target}: ${why}`);
-    const ok = (e) => isObject(e) && typeof e.id === 'string' && e.id !== '' && (e.name === undefined || typeof e.name === 'string');
+    // sources is the field resolve() gives each entry, so an entry can't carry its own.
+    const ok = (e) => isObject(e) && typeof e.id === 'string' && e.id !== '' && (e.name === undefined || typeof e.name === 'string') && !Object.hasOwn(e, 'sources');
     if (op !== 'add' || [value, from, compute, bonus_type, against, level].some((v) => v !== undefined)) throw bad('an entry is an add with only entry, instead and where');
-    if (!ok(entry)) throw bad('entry needs a non-empty string id, and a string name if any');
+    if (!ok(entry)) throw bad('entry needs a non-empty string id, a string name if any, and no sources');
     if (instead !== undefined) {
       const { has, in: list, entry: other, ...rest } = isObject(instead) ? instead : {};
       if (typeof has !== 'string' || has === '' || typeof list !== 'string' || list === '' || !ok(other) || Object.keys(rest).length) throw bad('instead needs has, in and entry');
@@ -559,7 +560,7 @@ export class DAG {
       const { id, ...fields } = add;
       const at = byId.get(id) ?? byId.set(id, { id, sources: [] }).get(id);
       for (const [k, v] of Object.entries(fields)) {
-        if (!(k in at)) at[k] = copy(v);
+        if (!Object.hasOwn(at, k)) at[k] = copy(v);
         else if (JSON.stringify(at[k]) !== JSON.stringify(v)) conflicts.push({ id, field: k, source: m.source });
       }
       at.sources.push(m.source);

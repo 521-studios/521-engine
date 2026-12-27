@@ -63,7 +63,12 @@ export function characterDocument(result, { name, license } = {}) {
   const ids = new Set((result.held?.senses ?? []).map((e) => e.id));
   const weaker = { low_light_vision: ['darkvision', 'greater_darkvision'], darkvision: ['greater_darkvision'] };
   const senses = (result.held?.senses ?? []).filter((e) => !(weaker[e.id] ?? []).some((w) => ids.has(w)))
-    .map((e) => section('ability', { name: e.name ?? title(e.id), ability_type: 'special_sense' }));
+    .map((e) => section('ability', {
+      name: e.name ?? title(e.id), ability_type: 'special_sense',
+      // As monsters in pfsrd2-data write "imprecise scent 30 feet": acuity a modifier, range in feet.
+      ...(typeof e.acuity === 'string' ? { modifiers: [section('modifier', { name: e.acuity })] } : {}),
+      ...(Number.isFinite(e.range) ? { range: section('range', { range: e.range, text: `${e.range} feet`, unit: 'feet' }) } : {}),
+    }));
 
   const stat_block = {
     name, type: 'stat_block', sources,
