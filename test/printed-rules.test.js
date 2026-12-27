@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
-import { MODULES, STRIKE_PROFICIENCY, WEAPON_SPECIALIZATION } from '../pf2e/modules.js';
+import { MODULES, STRIKE_PROFICIENCY, WEAPON_SPECIALIZATION, WHEN_NODE } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, printedRules, shippedRecords } from '../pf2e/records.js';
 import { strikeRules } from '../pf2e/strikes.js';
 import { validate } from './helpers/json-schema.js';
@@ -403,7 +403,7 @@ test('armor traits: Hindering is -5 on every Speed whatever the Strength; other 
     const total = (str) => on.reduce((sum, e) => sum + (e.compute ? MODULES[e.compute]({ graph: { resolve: () => str }, args: e.args }) : e.value), 0);
     assert.deepEqual([total(4), total(0)], [-5 - 5, -10 - 5], s);
   }
-  assert.deepEqual(bastion.not_encoded.map((t) => t.split(':')[0].split(' ')[0]), ['Check', 'Bulwark', 'Entrench']);
+  assert.deepEqual(bastion.not_encoded.map((t) => t.split(':')[0].split(' ')[0]), ['Check', 'Bulwark', 'Entrench', 'Armor']);
   const armor = (traits, extra = {}) => mergeOverlay({ name: 'X', type: 'armor', stat_block: { subtype: 'armor', traits: traits.map((name) => ({ name })),
     statistics: { category: 'Medium' }, defense: { check_penalty: { bonus_value: -2 }, ...extra } } }, null);
   assert.deepEqual(armor(['Uncommon', 'Noisy', 'Zany']).not_encoded, ['Check penalty -2 to Strength- and Dexterity-based skill checks, unless you meet its Strength value; changed by its noisy trait', 'The zany trait']);
@@ -411,4 +411,31 @@ test('armor traits: Hindering is -5 on every Speed whatever the Strength; other 
   const unmet = armor([], { speed_penalty: { bonus_value: -10 } }).effects.find((e) => e.target === 'speed');
   assert.deepEqual(unmet.args, { penalty: -10 });
   assert.equal(MODULES[unmet.compute]({ graph: { resolve: () => 9 }, args: JSON.parse(JSON.stringify(unmet.args)) }), -10);
+});
+
+test('armor specialization: a medium or heavy armor\'s group resistance, while its category\'s node is set; chain and wood as text', () => {
+  const armor = (group, category) => mergeOverlay({ name: 'X', type: 'armor', stat_block: { subtype: 'armor', statistics: { category }, defense: { armor_group: { name: group } } } }, null);
+  const spec = (group, category) => armor(group, category).effects.find((e) => e.compute === WHEN_NODE);
+  assert.deepEqual(['Plate', 'Composite', 'Leather', 'Skeletal'].flatMap((g) => ['Medium', 'Heavy'].map((c) => {
+    const e = spec(g, c);
+    return [e.target, e.args.node, e.args.value, e.bonus_type];
+  })), [
+    ['resistances.slashing', 'armor_specialization.medium', 1, 'resistance'], ['resistances.slashing', 'armor_specialization.heavy', 2, 'resistance'],
+    ['resistances.piercing', 'armor_specialization.medium', 1, 'resistance'], ['resistances.piercing', 'armor_specialization.heavy', 2, 'resistance'],
+    ['resistances.bludgeoning', 'armor_specialization.medium', 1, 'resistance'], ['resistances.bludgeoning', 'armor_specialization.heavy', 2, 'resistance'],
+    ['resistances.precision', 'armor_specialization.medium', 3, 'resistance'], ['resistances.precision', 'armor_specialization.heavy', 5, 'resistance'],
+  ]);
+  assert.equal(spec('Plate', 'Light'), undefined, 'light armor has none');
+  assert.match(armor('Plate', 'Heavy').not_encoded.at(-1), /potency rune/);
+  assert.match(armor('Chain', 'Medium').not_encoded.at(-1), /critical hits by 4/);
+  assert.match(armor('Wood', 'Heavy').not_encoded.at(-1), /piercing damage of 3 \(medium\) or 5 \(heavy\)/);
+  assert.match(armor('Chain', 'Medium').not_encoded.at(-1), /not below the damage rolled for the hit before doubling/);
+  assert.match(armor('Plate', 'Medium').not_encoded.at(-1), /^Armor specialization \(plate\), if you have it: /);
+  assert.equal(armor('Mithral Lace', 'Heavy').not_encoded.at(-1), 'Armor specialization (mithral lace), if you have it: its effect');
+  const when = (v) => MODULES[WHEN_NODE]({ graph: { resolve: () => v }, args: { node: 'n', value: 2 } });
+  assert.deepEqual([when(0), when(1)], [0, 2]);
+  // The Fighter's Armor Expertise (11th) sets both categories.
+  const expertise = OVERLAYS.find((o) => o.id === 'pf2e:class-feature:fighter:armor-expertise');
+  assert.deepEqual(expertise.effects.filter((e) => e.target.startsWith('armor_specialization')).map((e) => [e.target, e.op, e.value]),
+    [['armor_specialization.medium', 'rank', 1], ['armor_specialization.heavy', 'rank', 1]]);
 });

@@ -26,7 +26,7 @@ export default [
   feature('weapon-specialization', 'Weapon Specialization', { effects: [{ target: 'weapon_specialization', op: 'rank', value: 1 }] }),
   feature('battle-hardened', 'Battle Hardened', { effects: [rank('saves.fortitude', 3)], not_encoded: ['When you roll a success on a Fortitude save, you get a critical success instead.'] }),
   feature('combat-flexibility', 'Combat Flexibility', { not_encoded: ['During daily preparations, gain one fighter feat of 8th level or lower that you meet the prerequisites for and don\'t already have, until your next daily preparations.'] }),
-  feature('armor-expertise', 'Armor Expertise', { effects: each(ARMOR, 2), not_encoded: ['You gain the armor specialization effects of medium and heavy armor.'] }),
+  feature('armor-expertise', 'Armor Expertise', { effects: [...each(ARMOR, 2), ...['medium', 'heavy'].map((c) => ({ target: `armor_specialization.${c}`, op: 'rank', value: 1 }))] }),
   feature('fighter-expertise', 'Fighter Expertise', { effects: [rank('class_dc', 2)] }),
   feature('weapon-legend', 'Weapon Legend', { effects: [...each(WEAPONS, 3), rank('weapons.advanced', 2)], choices: [group(13, 4, 3, { optional: true, text: 'You can select one weapon group.' })] }),
   feature('greater-weapon-specialization', 'Greater Weapon Specialization', { effects: [{ target: 'weapon_specialization', op: 'rank', value: 2 }] }),

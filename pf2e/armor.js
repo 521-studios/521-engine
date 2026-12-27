@@ -1,6 +1,6 @@
 // Armor from print (fc82.15): a published armor's rules, as pf2e/strikes.js gives a weapon's Strikes. Its check penalty is
 // text for now (fc82.16). Uses modules.js's exports only inside the function: goja bundles pf2e/*.js in name order.
-import { ARMOR_SPEED, DEX_CAP, PROFICIENCY } from './modules.js';
+import { ARMOR_SPEED, DEX_CAP, PROFICIENCY, WHEN_NODE } from './modules.js';
 import { SPEEDS } from './rules.js';
 
 const CATEGORIES = ['unarmored', 'light', 'medium', 'heavy'];
@@ -18,6 +18,16 @@ const TRAIT_TEXT = {
   adjusted: 'Adjusted: its adjustment is built in, as its entry describes',
 };
 const CHECK_TRAITS = ['flexible', 'noisy', 'aquadynamic'];
+// Armor specialization (Player Core p. 272; wood, Treasure Vault p. 9): a flat resistance for medium and heavy armor, plus the
+// armor's potency rune, which isn't modelled yet. Chain and wood are text (fc82.11, fc82.13); light armor has none.
+const SPECIALIZATION = {
+  plate: { type: 'slashing', medium: 1, heavy: 2 }, composite: { type: 'piercing', medium: 1, heavy: 2 },
+  leather: { type: 'bludgeoning', medium: 1, heavy: 2 }, skeletal: { type: 'precision', medium: 3, heavy: 5 },
+};
+const SPECIALIZATION_TEXT = {
+  chain: 'Armor specialization (chain), if you have it: reduce the damage from critical hits by 4 (medium) or 6 (heavy) plus its potency rune, but not below the damage rolled for the hit before doubling',
+  wood: 'Armor specialization (wood), if you have it: a foe that critically hits you with a melee unarmed attack, or with any melee attack while adjacent, takes piercing damage of 3 (medium) or 5 (heavy) plus its potency rune',
+};
 
 // Its AC item bonus, Dex cap and proficiency in its category, its Speed penalty on every Speed, and 1 on armor.worn, so
 // the root's unarmored numbers stop counting. Explorer's Clothing (category unarmored) uses unarmored defense and still
@@ -47,6 +57,16 @@ export function armorRules(published) {
   // Hindering: "a -5 penalty to all your Speeds (to a minimum of a 5-foot Speed). This is separate from and in addition
   // to the armor's Speed penalty", and Strength doesn't reduce it.
   if (traits.includes('hindering')) for (const s of SPEED_NODES()) out.effects.push({ target: s, value: -5 });
+  // Armor specialization, while its category's node (set by a class feature such as Armor Expertise) is above 0.
+  const group = String(d.armor_group?.name ?? '').toLowerCase();
+  let specText;
+  if (category === 'medium' || category === 'heavy') {
+    const spec = SPECIALIZATION[group];
+    if (spec) {
+      out.effects.push({ target: `resistances.${spec.type}`, compute: WHEN_NODE, args: { node: `armor_specialization.${category}`, value: spec[category] }, bonus_type: 'resistance' });
+      specText = `Armor specialization (${group}), if you have it: its resistance would also add the armor's potency rune (runes aren't modelled yet)`;
+    } else if (group) specText = SPECIALIZATION_TEXT[group] ?? `Armor specialization (${group}), if you have it: its effect`;
+  }
   const check = d.check_penalty?.bonus_value;
   const changers = traits.filter((t) => CHECK_TRAITS.includes(t));
   if (Number.isFinite(check) && check < 0) {
@@ -54,5 +74,6 @@ export function armorRules(published) {
   } else if (changers.length) out.not_encoded.push(`Its ${changers.join(' and ')} trait${changers.length > 1 ? 's' : ''}`);
   // Every other trait with a rule is listed, a trait this file doesn't know by name, so a new one can't go missing.
   for (const t of traits) if (t !== 'hindering' && !CHECK_TRAITS.includes(t)) out.not_encoded.push(TRAIT_TEXT[t] ?? `The ${t} trait`);
+  if (specText) out.not_encoded.push(specText);
   return out;
 }

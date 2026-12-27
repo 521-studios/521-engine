@@ -34,6 +34,9 @@ export default {
     // Weapon specialization's tier, not a proficiency: 0 none, 1 weapon specialization, 2 greater. It folds as a rank
     // does, so the higher feature wins whatever the order.
     'weapon_specialization': RANK,
+    // Whether armor specialization applies to medium and heavy armor (0 or 1): a class feature sets it, and each armor
+    // reads its own category's (pf2e/armor.js).
+    'armor_specialization.medium': RANK, 'armor_specialization.heavy': RANK,
     // How many suits of armor are worn: each armor adds 1 (pf2e/armor.js), and the unarmored numbers count only at 0. You
     // wear one suit, so more is marked over_max (fc82.8). Explorer's Clothing counts too, so a "while unarmored" class
     // feature must read something else.
