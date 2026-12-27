@@ -897,6 +897,10 @@ test('oi7i: add_items on a [*] or filter target gives every matching block the l
   assert.deepEqual(add(has, '$.defense.hitpoints[*].automatic_abilities'), [['Void Healing'], ['Multiple Heads', 'Void Healing']], 'a block that has it already does not get it twice');
   const both = { stat_block: { defense: { hitpoints: [{ name: 'body', hp: 400 }, { name: 'head', hp: 60 }] } } };
   assert.deepEqual(add(both, '$.defense.hitpoints[*].automatic_abilities'), [['Void Healing'], ['Void Healing']], 'as before when none has one');
+  const lists = () => ({ stat_block: { g: [{ l: ['a', 'b'] }, { l: ['c'] }] } });
+  for (const target of ['$.g[*].l[*]', "$.g[*].l[?(@ == 'a')]"]) {
+    assert.doesNotThrow(() => run(lists(), { operation: 'add_items', target, item: 'N' }), `${target}: a last [*] or filter names elements, as before`);
+  }
 });
 
 // mot5: printed DC rules ("the moderate DC for a creature of its level"), as pfsrd2-data-api's Go (api/fill-dc-mot5).
