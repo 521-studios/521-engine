@@ -106,10 +106,41 @@ test('a failed resolve throws with a code: cycle with its path and sources, a mi
   dag.load({ id: 'B', effects: [{ target: 'y', from: 'x' }] });
   dag.addModifier({ source: 'C', target: 'a', from: 'x' });
   const cycle = (() => { try { dag.resolve('a'); } catch (e) { return e; } })();
-  assert.deepEqual([cycle.code, cycle.path, cycle.sources], ['cycle', ['x', 'y', 'x'], ['A@P', 'B']]);
+  assert.deepEqual([cycle.code, cycle.path, cycle.sources], ['cycle', ['x', 'y', 'x'], [{ source: 'A@P', target: 'x', from: 'y' }, { source: 'B', target: 'y', from: 'x' }]]);
   assert.match(cycle.message, /^cycle: a -> x -> y -> x$/);
+  // Started from y, the same cycle reads the same: from its smallest node.
+  const again = (() => { try { dag.resolve('y'); } catch (e) { return e; } })();
+  assert.deepEqual([again.path, again.sources], [cycle.path, cycle.sources]);
   dag.removeModifiersBySource('B');
   dag.addModifier({ source: 'D', target: 'y', from: 'nowhere' });
   assert.throws(() => dag.resolve('a'), (e) => e.code === 'missing_node' && e.node === 'nowhere' && e.by.source === 'D' && e.by.node === 'y');
   assert.throws(() => dag.resolve('zzz'), (e) => e.code === 'unknown_node' && e.node === 'zzz');
+});
+
+test('an append loads with a level, and {app} is filled in args', () => {
+  const reg = new Registry();
+  reg.addModule('cmp:02', ({ graph, args }) => graph.resolve(args.uses));
+  const dag = new DAG();
+  dag.addNode('t');
+  dag.addDamage('strike', { pointer: '/d', components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] });
+  dag.load({ id: 'f', nodes: { 'f.{app}.uses': { base: 3 } }, effects: [
+    { target: 't', compute: 'cmp:02', args: { uses: 'f.{app}.uses' } },
+    { target: 'strike', op: 'append', value: { count: 1, die: 6, type: 'fire' } },
+  ] }, reg, { app: 'A$&', level: 3 });
+  assert.equal(dag.resolve('t'), 3);
+  assert.ok(dag.hasNode('f.A$&.uses'), 'an app id is used as is, $ and all');
+  assert.equal(dag.explain('strike').formula, '1d8 slashing plus 1d6 fire');
+  assert.throws(() => dag.load({ id: 'g', effects: [{ target: 't', value: 1, level: '3' }] }), /level must be a whole number/);
+});
+
+test('in one level, the highest grant counts and the lower one is listed as changing nothing', () => {
+  const dag = build([[{ id: 'root', nodes: rankNode }, {}], [{ id: 'a', effects: [grant(1)] }, { app: 'A', level: 1 }], [{ id: 'z', effects: [grant(3)] }, { app: 'Z', level: 1 }]]);
+  assert.equal(dag.resolve('rank.skills.athletics'), 3);
+  assert.deepEqual(dag.explain('rank.skills.athletics').modifiers.filter((m) => !m.kept).map((m) => m.source), ['a@A']);
+});
+
+test('a load that fails leaves no {app} node behind', () => {
+  const dag = new DAG();
+  assert.throws(() => dag.load({ id: 'f', nodes: { 'f.{app}.n': { base: 0 } }, effects: [{ target: 'f.{app}.n', op: 'nope' }] }, undefined, { app: 'A' }));
+  assert.equal(dag.hasNode('f.A.n'), false);
 });

@@ -292,7 +292,7 @@ export class DAG {
   load(obj, registry, { app, level } = {}) {
     if (app !== undefined && (typeof app !== 'string' || app === '')) throw new Error(`${obj.id}: app must be a non-empty string`);
     if (level !== undefined && !(Number.isInteger(level) && level >= 0)) throw new Error(`${obj.id}: level must be a whole number, 0 or more`);
-    const fill = (s) => (app === undefined || typeof s !== 'string' || !s.includes('{app}') ? s : s.replaceAll('{app}', app));
+    const fill = (s) => (app === undefined || typeof s !== 'string' || !s.includes('{app}') ? s : s.replaceAll('{app}', () => app));
     if (app !== undefined && Object.keys(obj.nodes ?? {}).some((n) => n.includes('{app}'))) {
       obj = { ...obj, nodes: obj.nodes && Object.fromEntries(Object.entries(obj.nodes).map(([n, v]) => [fill(n), v])) };
     }
@@ -335,8 +335,11 @@ export class DAG {
     for (const e of obj.effects ?? []) {
       if (!['add', 'set', 'append', ...RANK_OPS].includes(e.op ?? 'add')) throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
       if (e.condition !== undefined) throw new Error(`${obj.id}: conditions are not supported yet`);
-      const at = level === undefined && e.level === undefined ? undefined : Math.max(level ?? 0, e.level ?? 0);
-      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args: e.args, bonus_type: e.bonus_type, where: e.where, against: e.against, level: at };
+      if (e.level !== undefined && !(Number.isInteger(e.level) && e.level >= 0)) throw new Error(`${obj.id}: effect on ${e.target}: level must be a whole number, 0 or more`);
+      // An append has no level: it adds a damage component, which no fold reads.
+      const at = e.op === 'append' || (level === undefined && e.level === undefined) ? undefined : Math.max(level ?? 0, e.level ?? 0);
+      const args = e.args === undefined ? undefined : JSON.parse(JSON.stringify(e.args), (k, v) => fill(v));
+      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, level: at };
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
         Object.assign(m, { compute: registry.module(e.compute), module: e.compute });
@@ -361,13 +364,18 @@ export class DAG {
     return { node: name, pointer, formula, components: parts };
   }
 
-  // path: the nodes being resolved that led here; via[i]: the source of the modifier on path[i] that reads the next one.
+  // path: the nodes being resolved that led here; via[i]: the modifier on path[i] that reads the next one. A cycle is
+  // reported from its smallest node name, so it reads the same whichever node the resolve started at.
   #explain(name, memo, path = [], via = []) {
     if (memo.has(name)) return memo.get(name);
     const start = path.indexOf(name);
     if (start !== -1) {
-      const cycle = [...path.slice(start), name];
-      throw fail('cycle', `cycle: ${[...path, name].join(' -> ')}`, { path: cycle, sources: via.slice(start) });
+      const nodes = path.slice(start);
+      const edges = via.slice(start);
+      const k = nodes.indexOf([...nodes].sort()[0]);
+      const turn = (list) => [...list.slice(k), ...list.slice(0, k)];
+      const cycle = turn(nodes);
+      throw fail('cycle', `cycle: ${[...path, name].join(' -> ')}`, { path: [...cycle, cycle[0]], sources: turn(edges) });
     }
     const node = this.#nodes.get(name);
     if (!node) throw fail('unknown_node', `unknown node: ${name}`, { node: name });
@@ -381,7 +389,8 @@ export class DAG {
         if (m.op !== 'add') entry.op = m.op;
         const read = (n) => {
           if (!this.#nodes.has(n)) throw fail('missing_node', `unknown node: ${n} (read by ${m.source} on ${name})`, { node: n, by: { source: m.source, target: m.target, node: name } });
-          return this.#explain(n, memo, [...path, name], [...via, m.source]).resolved;
+          const edge = { source: m.source, target: m.target, ...(m.from !== undefined ? { from: m.from } : { module: m.module }) };
+          return this.#explain(n, memo, [...path, name], [...via, edge]).resolved;
         };
         if (m.from !== undefined) Object.assign(entry, { value: read(m.from), from: m.from });
         else if (m.op === 'increase') entry.value = 1;
@@ -390,7 +399,7 @@ export class DAG {
           const reads = [];
           const value = m.compute({ graph: { resolve: (n) => (reads.push(n), read(n)) }, ...(m.args ? { args: m.args } : {}) });
           if (!Number.isFinite(value)) throw new Error(`compute for ${name} from ${m.source} returned ${value}, not a finite number`);
-          Object.assign(entry, { value }, m.module === undefined ? {} : { module: m.module }, m.args ? { args: m.args } : {}, { reads });
+          Object.assign(entry, { value }, m.module === undefined ? {} : { module: m.module }, m.args ? { args: { ...m.args } } : {}, { reads });
         }
         if (m.level !== undefined) entry.level = m.level;
         if (m.target !== name) entry.target = m.target;
@@ -435,7 +444,8 @@ export class DAG {
     for (const level of levels) {
       const here = modifiers.filter((m) => m.kept && (m.level ?? 0) === level);
       const sources = [];
-      for (const m of here.filter((x) => x.op === 'rank')) {
+      // The highest grant first, so a lower one at the same level is the one listed as changing nothing.
+      for (const m of here.filter((x) => x.op === 'rank').sort((a, b) => b.value - a.value)) {
         if (m.value > rank) {
           rank = m.value;
           sources.push(m.source);
