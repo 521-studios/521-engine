@@ -317,10 +317,9 @@ Both have wildcards, `where`, `from` chains, Strikes with damage, and a proficie
 - a changed answer under 50 ms in the browser;
 - under 250 ms in goja on the Labs service.
 
-ares's goja times are scaled to the Labs service by ×3.75 at GOMAXPROCS=1 and ×5.05 at GOMAXPROCS=2, each paired with its own ares time. The factors come from one staging measurement on Ogre Warrior (2026-12-27):
+ares's goja times are scaled to the Labs service by ×2.8 for a typical container and ×3.7 for a slow one, both against an ares time at GOMAXPROCS=2 and GOGC=400. monster-lab measured them on staging (2026-12-27): full replay per bonus step was 22.4 ms on a typical container and 30.1 ms on a slow one (2 of 6 containers were slow), against 8.04 ms on ares. They are estimates: they were measured on creature bonus steps, not character builds.
 
-- Monster Lab at b0e3440 on staging, warm, no cache hits: 37.9 ms per bonus step. That's (21 steps − 1 step) / 20.
-- The same per-step path on ares (`replay.apply` → `engine.ApplyStep`): 10.1 ms at GOMAXPROCS=1 and 7.5 ms at GOMAXPROCS=2, so 37.9 / 10.1 = 3.75 and 37.9 / 7.5 = 5.05. Which applies depends on the GOMAXPROCS the Lambda's Go runtime picks. The tables before PR 4's row mixed the factors, giving ranges; read them as rough.
+The tables up to fc82.2 used earlier factors, ×3.75 at GOMAXPROCS=1 and ×5.05 at GOMAXPROCS=2, from one Ogre Warrior measurement. Those were too high: that run hit a slow container, and its ares time of 7.5 ms couldn't be reproduced (monster-lab measured 9.70). Read those scaled columns as high.
 
 **First numbers** (#88, ares; medians of 15 runs, changed answer, in ms):
 
@@ -380,6 +379,16 @@ The document adds little: before Strikes and gear, goja measured 41.8 / 36.7.
 | GOMAXPROCS=2, 521-Architect's | 40.5 | 48.2 | 205 → 243 |
 
 Single runs ranged from 35 to 56 ms in both trees (one branch outlier at 104). At P1 the two sets disagree on which tree is faster, by about 4 ms each way. At P2 the branch is 7 to 8 ms slower in both, which scales to about 244 ms, just under the 250 ms budget, so the next list work should time P2 first. The list effects themselves don't explain it: the branch timed on main's bench file (no lists) and on its own measured the same at P1 (47.9 and 46.7) and, in six interleaved runs each, no slower at P2, and neither `#addEntry` nor `#explainList` shows in the profile. The gap is in the shared path at two threads, inside ares's noise for a single set of runs. The stress build has no pass mark; its replay measured 163 / 127 on main and 160 / 144 on the branch. Many cycles got faster with the `where` fix: 1,000 took 794 ms at P1 against main's 1,556.
+
+**fc82.2 re-timed** (at fe2f960, against main at 4149dbb; GOGC=400, GOMEMLIMIT=1GiB, GOMAXPROCS=2; six interleaved runs each; realistic changed answer, median of the medians; ares under load from other sessions):
+
+| | main | fc82.2 |
+|---|---|---|
+| goja on ares | 32.8 | 33.7 |
+| Labs service, typical (×2.8) | about 92 | about 94 |
+| Labs service, slow (×3.7) | about 121 | about 125 |
+
+Single runs ranged from 29 to 36 ms on main and 29 to 39 ms on the branch, so the 1 ms gap is inside the noise. Both trees are about half the 250 ms budget, even on a slow container. An earlier partial run at GOGC=100 gave about 42 / 40 ms.
 
 **Many cycles** (one record whose n effects each read their own target, so every one is dropped; the bench's `many_cycles`, ms):
 
