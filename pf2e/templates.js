@@ -372,6 +372,7 @@ function covers(x, y, name) {
 }
 function addResistance(rv, arr, item, addName) {
   const name = addName.toLowerCase();
+  if (!arr.some((e) => isObject(e) && lowerOf(e.name) === name)) return; // only a string of that name: as before
   if (arr.some((e) => covers(e, item, name))) return;
   const mods = modsOf(item).join('\n');
   let kept = arr.find((e) => isObject(e) && lowerOf(e.name) === name && modsOf(e).join('\n') === mods);

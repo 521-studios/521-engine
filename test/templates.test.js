@@ -364,6 +364,12 @@ test('add_item: a resistance keeps its own exceptions; only the highest counts (
   assert.deepEqual(add([ghost], r(15)), [ghost, r(15)], 'not a plain exception: it stays beside the new one');
   assert.deepEqual(add([r(5, 'see Energy Ward')], r(10)), [r(5, 'see Energy Ward'), r(10)], 'nor a pointer to an ability');
   assert.deepEqual(add([r(3), r(5, 'except silver')], r(7)), [r(7)], 'raised, then it drops what it now covers (stacked templates)');
+  assert.deepEqual(add([r(5), r(3, 'except silver')], r(4, 'except silver')), [r(5), r(3, 'except silver')], 'covered before any raise');
+  assert.deepEqual(add([r(3, 'except adamantine'), r(7, 'except silver')], r(5)), [r(7, 'except silver'), r(5)]);
+  assert.deepEqual(add([r(5, 'except silver')], r(5)), [r(5)], 'an equal value covers');
+  assert.deepEqual(add(['physical'], r(5)), ['physical'], 'a string of that name: nothing, as before');
+  const w = (value, ...except) => ({ ...r(value, ...except), name: 'silver', subtype: 'weakness' });
+  assert.deepEqual(add([w(5, 'except fire')], w(10)), [w(10)], 'a weakness alike');
   assert.deepEqual(add([{ name: 'physical', subtype: 'resistance' }], r(7)), [{ name: 'physical', subtype: 'resistance' }], 'no value to raise: as before');
 });
 
