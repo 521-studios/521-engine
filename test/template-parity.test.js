@@ -119,8 +119,8 @@ test('check wires the engine, Go errors and known.json through each pair', async
 test('parseArgs reads the modes and refuses what it does not know', () => {
   assert.deepEqual(parseArgs(['--live', '--template', 'a.json', '--template', 'b.json', '--creatures', 'all']), { template: ['a.json', 'b.json'], creature: [], live: true, creatures: 'all' });
   assert.deepEqual(parseArgs(['--template', 'a.json', '--creature', 'm/x.json']), { template: ['a.json'], creature: ['m/x.json'] });
-  assert.deepEqual(parseArgs(['--pair', 'x@y']), { template: [], pair: 'x@y' });
-  assert.deepEqual(parseArgs(['--golden', '--repin', '--all']), { template: [], golden: true, repin: true, all: true });
+  assert.deepEqual(parseArgs(['--pair', 'x@y']), { template: [], creature: [], pair: 'x@y' });
+  assert.deepEqual(parseArgs(['--golden', '--repin', '--all']), { template: [], creature: [], golden: true, repin: true, all: true });
   assert.throws(() => parseArgs(['--template']), /--template needs a value/);
   assert.throws(() => parseArgs(['--nope']), /unknown argument --nope/);
 });
