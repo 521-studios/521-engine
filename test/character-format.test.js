@@ -245,6 +245,8 @@ test('fc82.1: a language list entry may carry its printed name, and the document
   const plain = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists });
   assert.equal(plain.picks.find((p) => p.slot === slot).name, undefined, 'a bare id carries no name; the writer title-cases it');
   assert.equal(build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS }).marks[0]?.code, 'off_list', 'not on the list');
+  const junk = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: { ...LISTS, languages: [null, 5, {}, { name: 'Mi-Go' }, ...LISTS.languages] } });
+  assert.deepEqual(junk.marks.map((m) => [m.code, m.reason]), [['off_list', 'not on list languages']], 'malformed entries match nothing');
 });
 
 test('a waiting answer: a level 5 choice in a level 1 build does not apply', () => {

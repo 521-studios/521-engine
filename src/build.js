@@ -48,7 +48,8 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
 // modules), lists ({ skills: [...] }: the lists a filter may name; an entry is an id, or { id, name } where the id
 // alone can't give the printed name: 'mi_go' is "Mi-Go" (fc82.1)).
 export function build(root, steps, loadRecord, { registry, lists = {} } = {}) {
-  const listed = (list, id) => (own(lists, list) ?? []).find((e) => (typeof e === 'string' ? e : e?.id) === id);
+  const listed = (list, id) => (typeof id !== 'string' ? undefined
+    : (own(lists, list) ?? []).find((e) => (typeof e === 'string' ? e : typeof e?.id === 'string' ? e.id : undefined) === id));
   const marks = [];
   const mark = (code, fields) => marks.push({ code, ...fields });
   const missing = new Map();
