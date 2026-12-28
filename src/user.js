@@ -109,7 +109,9 @@ export function checkUserRecord(given, { typed = [] } = {}) {
   const appends = (Array.isArray(record.effects) ? record.effects : []).map((e, i) => [e, i]).filter(([e]) => isObject(e) && e.op === 'append' && str(e.target));
   const meet = (a, b) => {
     const [x, y] = [a.split('.'), b.split('.')];
-    return x.length === y.length && x.every((p, k) => p === y[k] || p === '*' || y[k] === '*');
+    // {app} isn't filled yet here: it may be any application, so it meets anything, as '*' does.
+    const any = (p) => p === '*' || p.includes('{app}');
+    return x.length === y.length && x.every((p, k) => p === y[k] || any(p) || any(y[k]));
   };
   appends.forEach(([e, i], n) => {
     if (appends.slice(0, n).some(([f]) => (f.id ?? null) === (e.id ?? null) && meet(f.target, e.target))) bad(`effects/${i}: two appends need distinct ids`);

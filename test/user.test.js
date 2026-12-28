@@ -261,6 +261,7 @@ test('two appends from one record (fc82.25): distinct ids where they can meet; o
   assert.deepEqual(checkUserRecord({ name: 'x', effects: [fire, cold] }).errors, ['effects/1: two appends need distinct ids']);
   assert.deepEqual(checkUserRecord({ name: 'x', effects: [fire, { ...cold, target: 'strikes.t.melee.damage' }] }).errors, [], 'different Strikes');
   assert.deepEqual(checkUserRecord({ name: 'x', effects: [{ ...fire, target: 'strikes.*.*.damage' }, cold] }).errors, ['effects/1: two appends need distinct ids']);
+  assert.deepEqual(checkUserRecord({ name: 'x', effects: [{ ...fire, target: 'strikes.{app}.melee.damage' }, cold] }).errors, ['effects/1: two appends need distinct ids'], '{app} meets anything');
   assert.deepEqual(checkUserRecord({ name: 'x', effects: [{ target: 'ac', value: 1, id: 'a' }] }).errors, ['effects/0: id is a plain name, on an append only']);
   assert.deepEqual(checkUserRecord({ name: 'x', effects: [{ ...fire, id: 'A#1' }] }).errors, ['effects/0: id is a plain name, on an append only']);
 });
