@@ -390,9 +390,19 @@ function graded(published, variant) {
   };
 }
 
-// A feat printed as one you can take more than once (126 of 7,838 in pfsrd2-data; the 6 other "this feat again"
-// sentences are about using it again).
-const REPEATABLE = /\byou can (?:select|take|choose) this feat (?:more than once|multiple times|again)\b|\bif you (?:select|take|choose) this feat (?:again|more than once|multiple times)\b|\beach time you (?:select|take|choose) this feat\b/i;
+// A feat printed as one you can take more than once (fc82.39; 185 of 7,838 in pfsrd2-data). The 6 other "this feat
+// again" sentences are about using it again, and "You gain the Multilingual skill feat twice" grants another feat.
+// A printed limit is a number: "a second time" or "twice" 2, "a third time" 3, "up to five times" 5. A level the
+// later copies need ("a second time if you're 14th level or higher") isn't read, as prerequisites aren't.
+const REPEATABLE = /\byou can (?:select|take|choose) this (?:ancestry )?feat (?:more than once|multiple times|again|a second time|twice|up to (\w+) times)\b|\b(?:if|when) you (?:select|take|choose) this feat (?:again|more than once|multiple times)\b|\beach time you (?:select|take|choose) this feat\b/i;
+const TIMES = { two: 2, three: 3, four: 4, five: 5 };
+const repeatable = (text) => {
+  const m = REPEATABLE.exec(text);
+  if (!m) return undefined;
+  if (m[1]) return TIMES[m[1].toLowerCase()] ?? true;
+  if (/this (?:ancestry )?feat (?:a second time|twice)/i.test(m[0])) return /\ba third time\b/i.test(text) ? 3 : 2;
+  return true;
+};
 
 export function mergeOverlay(published, overlay, { variant } = {}) {
   // A published feat or heritage with no overlay and not reviewed as needing nothing says so (fc82.39), so a sheet
@@ -412,7 +422,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(traits.length ? { traits } : {}),
     // A heritage's ancestry, by name (fc82.6): the remastered and legacy Elf are different records.
     ...(typeof published?.heritage?.ancestry?.name === 'string' ? { ancestry: entryId(published.heritage.ancestry.name) } : {}),
-    ...(published?.type === 'feat' && REPEATABLE.test(JSON.stringify(body ?? null)) ? { repeatable: true } : {}),
+    ...((r) => (r ? { repeatable: r } : {}))(published?.type === 'feat' ? repeatable(JSON.stringify(body ?? null)) : undefined),
   };
   overlay = { ...own, ...overlay };
   const given = publishedEffects(published);

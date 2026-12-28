@@ -931,12 +931,23 @@ test('unread feats and heritages say so; a reviewed one or one with an overlay d
   assert.deepEqual([tough.effects, tough.not_encoded], [[{ target: 'hp_max', from: 'level' }], ['Toughness: "You reduce the DC of recovery checks by 1." No recovery check DC on the sheet']]);
 });
 
-test('repeatable comes from the printed "you can select this feat more than once" (126 of 7,838 feats)', () => {
+test('repeatable comes from print, with its limit where print gives one (185 of 7,838 feats)', () => {
   const rep = (text) => mergeOverlay({ name: 'F', type: 'feat', feat: { name: 'F', text } }, { id: 'x' }).repeatable ?? false;
   assert.equal(rep('Special You can select this feat more than once. Each time, choose a different skill.'), true);
   assert.equal(rep('Special You can take this feat multiple times, choosing a different advanced warden spell each time.'), true);
   assert.equal(rep('At 8th level, you can take this feat again.'), true);
   assert.equal(rep('If you take this feat again, choose a different settlement.'), true);
+  // A printed limit (521-Architect's wordings): a second time or twice is 2, a third time 3, up to N times N.
+  assert.equal(rep('You can select this feat a second time if you are 14th level or higher.'), 2); // Deeper Dabbler
+  assert.equal(rep("You can select this feat a second time if you're 14th level or higher, and a third time if you're 18th level or higher."), 3); // Major Lesson
+  assert.equal(rep('You can select this feat up to three times.'), 3); // Mercy
+  assert.equal(rep('You can select this feat up to five times.'), 5); // Skill Mastery
+  assert.equal(rep('You can take this feat twice, gaining its benefits each time.'), 2); // Officer's Education
+  assert.equal(rep('If your ancestry has neither low-light vision nor darkvision, you can take this ancestry feat a second time to gain darkvision.'), 2); // Aquatic Eyes
+  assert.equal(rep('You can take this ancestry feat multiple times, choosing a different metal each time.'), true); // Precious Alloys
+  assert.equal(rep('When you take this feat again, choose a different settlement.'), true); // Settlement Scholastics
+  // Granting another feat twice isn't taking this one twice (Linguist Dedication).
+  assert.equal(rep('You gain the Multilingual skill feat twice.'), false);
   // Using it again isn't taking it again.
   assert.equal(rep("You are fatigued until the end of your next turn, and you can't use this feat again until the end of your next turn."), false);
   assert.equal(rep('After using the reaction, you cannot use this feat again for 10 minutes.'), false);

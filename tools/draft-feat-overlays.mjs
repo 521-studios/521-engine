@@ -3,10 +3,10 @@
 // draft is moved into pf2e/records/feat/ by hand, or the feat goes on pf2e/records/review/no_rules.js.
 //   node tools/draft-feat-overlays.mjs <pfsrd2-data> <out dir> [--book player_core] [--traits General,Fighter,Human,Elf] [--max-level 5]
 // It prints how many feats in scope, and in the whole book, are read in full, read in part, need nothing, or aren't read.
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { overlayFor } from '../pf2e/records.js';
+import { mergeOverlay, overlayFor } from '../pf2e/records.js';
 import { NO_RULES } from '../pf2e/records/index.js';
 
 const args = process.argv.slice(2);
@@ -16,9 +16,11 @@ const traits = opt('traits', 'General,Fighter,Human,Elf').split(',').map((t) => 
 const maxLevel = Number(opt('max-level', '5'));
 const [data, out] = args;
 if (!data || !out) { console.error('usage: draft-feat-overlays.mjs <pfsrd2-data> <out dir> [--book b] [--traits a,b] [--max-level n]'); process.exit(2); }
-const repo = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const rel = relative(repo, resolve(out));
-if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) {
+// The out dir, through any symlink: its nearest existing folder's real path, plus the rest.
+const real = (p) => (existsSync(p) ? realpathSync(p) : join(real(dirname(p)), p.slice(dirname(p).length)));
+const repo = realpathSync(fileURLToPath(new URL('..', import.meta.url)));
+const rel = relative(repo, real(resolve(out)));
+if (!(rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))) {
   console.error(`refusing to write inside the repo (${resolve(out)}): drafts are reviewed by hand, never loaded`); process.exit(2);
 }
 
@@ -32,17 +34,21 @@ const FAMILIES = [
   ['spell', /\b(?:innate spells?|cantrips?|cast [^.]* as an? (?:innate|divine|arcane|occult|primal) spell)\b/i],
   ['choice', /\b(?:choose|of your choice|select)\b/i],
 ];
-const REPEATS = /\byou can (?:select|take|choose) this feat (?:more than once|multiple times|again)\b/i;
 const sentences = (t) => String(t ?? '').split(/(?<=[.!?])\s+(?=[A-Z])/).map((s) => s.trim()).filter(Boolean);
 const kindOf = (s) => FAMILIES.find(([, re]) => re.test(s))?.[0];
 const id = (name) => String(name).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-const status = (entry) => (NO_RULES.some((r) => r.entry_id === entry) ? 'needs nothing'
-  : ((o) => (!o ? 'not read' : o.not_encoded?.length ? 'read in part' : 'read in full'))(overlayFor({ entry_id: entry })));
+// As a sheet shows it: the merged record, so a line print adds counts too.
+const status = (j) => {
+  if (NO_RULES.some((r) => r.entry_id === j['entry-id'])) return 'needs nothing';
+  const o = overlayFor({ entry_id: j['entry-id'] });
+  return !o ? 'not read' : mergeOverlay(j, o).not_encoded?.length ? 'read in part' : 'read in full';
+};
 
 const dir = join(data, 'feats', book);
 const feats = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
 const inScope = (j) => (j.feat?.level ?? 99) <= maxLevel && (j.feat?.traits ?? []).some((t) => traits.includes(String(t?.name).toLowerCase()));
-const counts = (list) => list.reduce((c, j) => ({ ...c, [status(j['entry-id'])]: (c[status(j['entry-id'])] ?? 0) + 1 }), {});
+const counts = (list) => list.reduce((c, j) => ({ ...c, [status(j)]: (c[status(j)] ?? 0) + 1 }), {});
+const flat = (s) => s.replace(/\s+/g, ' ').replace(/\*\//g, '* /'); // one comment line each
 
 mkdirSync(out, { recursive: true });
 const kinds = {};
@@ -50,21 +56,24 @@ let drafted = 0;
 for (const j of feats.filter(inScope)) {
   const hits = sentences(j.feat.text).map((s) => [kindOf(s), s]).filter(([k]) => k);
   for (const [k] of hits) kinds[k] = (kinds[k] ?? 0) + 1;
-  if (!hits.length || status(j['entry-id']) !== 'not read') continue;
+  if (!hits.length || status(j) !== 'not read') continue;
+  if (!j['entry-id']) { console.error(`${j.name}: no entry-id, not drafted`); continue; }
+  // Two feats of one name in a book (a reprint's other class): the second file takes its entry-id.
+  const file = join(out, `${id(j.name)}.js`);
+  const path = existsSync(file) ? join(out, `${id(j.name)}_${j['entry-id'].slice(0, 8)}.js`) : file;
   const src = j.sources?.[0];
   const action = j.feat.action_type?.name;
   const lines = [
-    `// ${j.name} (${src?.name ?? book} p. ${src?.page ?? '?'})${action ? `, ${action}` : ''}. DRAFT: review every line against print.`,
+    `// ${flat(j.name)} (${src?.name ?? book} p. ${src?.page ?? '?'})${action ? `, ${action}` : ''}. DRAFT: review every line against print.`,
     ...(action ? ['// An action: what stays inside it needs nothing; a number it raises for a while is a switch, off by default.'] : []),
-    ...(REPEATS.test(JSON.stringify(j.feat)) ? ['// Repeatable: mergeOverlay reads that from print.'] : []),
     'export default {',
     `  entry_id: '${j['entry-id']}',`,
-    ...hits.map(([k, s]) => `  // TODO ${k}: "${s.replace(/\*\//g, '* /')}"`),
+    ...hits.map(([k, s]) => `  // TODO ${k}: "${flat(s)}"`),
     ...(/increase your maximum hit points by your level/i.test(j.feat.text) ? ["  effects: [{ target: 'hp_max', from: 'level' }],"] : []),
     '};',
     '',
   ];
-  writeFileSync(join(out, `${id(j.name)}.js`), lines.join('\n'));
+  writeFileSync(path, lines.join('\n'));
   drafted++;
 }
 console.log(JSON.stringify({ book, traits, max_level: maxLevel, drafted, sentences: kinds, scope: { feats: feats.filter(inScope).length, ...counts(feats.filter(inScope)) }, book_total: { feats: feats.length, ...counts(feats) } }, null, 1));

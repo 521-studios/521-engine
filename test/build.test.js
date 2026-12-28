@@ -74,6 +74,12 @@ test('a grant loop is skipped and marked; a second copy of a record that is not 
   assert.equal(r.graph.resolve('a.h'), 1, 'the second copy shares the node');
 });
 
+test('repeatable as a number (fc82.39, "up to three times"): copies past it are marked repeated, the rest aren\'t', () => {
+  const many = (n) => ({ three: rec('three', { grants: ['a', 'b', 'c'].map((id) => ({ id, level: 1, ref: { id: 'h' } })) }), h: rec('h', { repeatable: n }) });
+  const marks = (n) => codes(run(many(n), [choice('A', 'root/pick', { id: 'three' })]));
+  assert.deepEqual([marks(3), marks(2), marks(true), marks(undefined)], [[], ['repeated'], [], ['repeated', 'repeated']]);
+});
+
 test('a global node declared again with a different base is marked node_conflict, and its effects still apply', () => {
   const records = { h: rec('h', { nodes: { 'a.x': { base: 7 } }, effects: [{ target: 'a.x', value: 2 }] }) };
   const r = run(records, [choice('A', 'root/pick', { id: 'h' })]);

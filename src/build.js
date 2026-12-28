@@ -325,14 +325,18 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     });
   }
 
-  // repeated: every copy of a record that isn't repeatable after the first in load order (level, then path).
+  // repeated: every copy of a record past what its `repeatable` allows, in load order (level, then path): true is
+  // any number, a number that many copies (fc82.39: "up to three times"), anything else one.
   const copies = new Map();
   // Equipped items aren't counted: owning two daggers isn't a rules problem.
   const equipped = new Set(on.filter((s) => s.kind === 'equip').map((s) => s.id));
   for (const [path, a] of [...apps].sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
     if (!equipped.has(path)) copies.set(a.record.id, [...(copies.get(a.record.id) ?? []), path]);
   }
-  for (const [record, [first, ...rest]] of copies) if (!apps.get(first).record.repeatable) for (const path of rest) mark('repeated', { app: path, record, first });
+  for (const [record, [first, ...rest]] of copies) {
+    const r = apps.get(first).record.repeatable;
+    for (const path of rest.slice(r === true ? Infinity : Number.isInteger(r) && r > 1 ? r - 1 : 0)) mark('repeated', { app: path, record, first });
+  }
 
   // Crossed out (fc82.20, labs.md §5): an application that was granted, picked or given, whole or one line of its record.
   // The application stays, with its choices, answers and grants; only its own effects stop counting, before the user
