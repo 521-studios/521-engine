@@ -18,11 +18,12 @@ import swimmingAnimal from './heritage/swimming_animal.js';
 import awakenedAnimal from './ancestry/awakened_animal.js';
 import fist from './weapon/fist.js';
 import fistLegacy from './weapon/fist_legacy.js';
+import shieldBash from './weapon/shield_bash.js';
 import animalAttacks from './weapon/animal_attacks.js';
 import swimmingAnimalForms from './option/swimming_animal.js';
 import fighter from './class/fighter.js';
 import fighterFeatures from './class_feature/fighter.js';
 
 export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir,
-  climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, fistLegacy, ...animalAttacks, ...swimmingAnimalForms,
+  climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, fistLegacy, ...shieldBash, ...animalAttacks, ...swimmingAnimalForms,
   fighter, ...fighterFeatures];

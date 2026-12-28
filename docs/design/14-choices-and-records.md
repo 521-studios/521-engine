@@ -166,6 +166,8 @@ The engine never searches. It sees only records that were picked or granted, whi
 
 So the host fetches that list in one batch, then calls `build`.
 
+One exception (fc82.35): a published shield grants Shield Bash from print, by its edition, so that grant exists only once the shield is loaded. A host calls `refsOf` again after each fetch, passing a `loadRecord` that returns what it has, until it lists nothing new. Until then `build` reports the bash as missing and the build unfinished, which is correct.
+
 - If `build` still reports `missing` (an index that changed in between), the build is `unfinished`, not a set of waiting answers. A network failure never looks like a changed character (labs.md §5).
 - `null` is different: the answer waits with the reason "no such record".
 
@@ -223,7 +225,7 @@ So the host fetches that list in one batch, then calls `build`.
 - **A value pick's application** is its step id, so its effects' source is `<the choice's record id>@<step id>`, and a dropped effect names the step. An expansion's is `root/new:<expansion>:<name>`.
 - **An equip step** adds its item as an application at level 1, named by the step id. Its `worn`, `replaces` and slots, and the other Monster Lab step kinds, aren't built: such a step waits with the reason "<kind> steps are not supported yet" (step 5).
 - **A filter value `{ node: name }`** reads that node's `data.value`, a string: a Human declares `ancestry.trait` with `data: { value: 'human' }`. A node the build doesn't have marks the choice `bad_reference`, and that filter isn't checked.
-- **`refsOf`** walks the grants of every record `loadRecord` already returns; with an overlay bundle (§6) that is every published record.
+- **`refsOf`** walks the grants of every record `loadRecord` already returns; with an overlay bundle (§6) that is every published record, except a grant from print (a shield's Shield Bash), which needs the record itself: call it again until nothing new.
 - **Waits, not failures.** A step with no slot string or no pick object waits as "malformed step". A pick of the wrong shape waits ("this slot takes a record pick", a value pick or a number pick): a choice with `number` takes a number; one with `options`, `effects` or a `from.list` takes a value; any other takes a record. An equip step with `replaces` or `worn` waits as not supported yet, so a swap never leaves both items on. A number pick outside its choice's `min`..`max`, or on a choice that isn't a number choice, waits too, as a value that isn't a name does; so a level of 99 doesn't count. A pick past the application cap waits as "too many applications".
 - **Stored order never decides a mark or a label.** Equal level answers: the smallest step id counts. `repeated` marks every copy, by record id, after the first in load order (level, then path); two versions of one entry are one record here, and an equipped item is never marked: owning two daggers isn't a rules problem. An expansion's `data.label` is the name of its pick with the smallest step id.
 - **A filter value that can't be read** (`{ node }` missing) marks its choice `bad_reference` once, and only that part of the filter is skipped. A `level` bound may be `{ node }` too, read as a number.

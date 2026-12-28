@@ -7,3 +7,4 @@ Also (fc82.31), from pfsrd2-data at 4550874b32: Player Core's Reactive Shield (a
 Also (fc82.32), from pfsrd2-data at 4550874b32: Player Core shortbow, composite shortbow (propulsive), longbow (volley), crossbow (reload 1) and dagger (thrown, finesse) in weapons/player_core/.
 Also (fc82.33), from pfsrd2-data at 4550874b32: Player Core blowgun (flat damage), alchemical bomb (damage 'varies') and javelin (a ranged mode with Thrown), and Guns & Gears' dagger pistol (a combination weapon) in weapons/.
 Also (fc82.33 review), from pfsrd2-data at 4550874b32: the Core Rulebook Fist (legacy) in weapons/core_rulebook/.
+Also (fc82.35), from pfsrd2-data at 4550874b32: Player Core and Core Rulebook steel shields and Shield Bash, Player Core Shield Boss, and Treasure Vault (Remastered) Klar, Meteor Shield and Dart Shield.
