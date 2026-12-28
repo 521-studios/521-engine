@@ -332,6 +332,22 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "note"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/note_params"
+              }
+            }
+          }
         }
       ]
     },
@@ -720,7 +736,8 @@
         "attribute_boosts",
         "feats",
         "class_features",
-        "given"
+        "given",
+        "notes"
       ],
       "properties": {
         "ancestry": {
@@ -984,6 +1001,31 @@
             },
             "additionalProperties": false
           }
+        },
+        "notes": {
+          "description": "Each applied note, by step id.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "step",
+              "on",
+              "text"
+            ],
+            "properties": {
+              "step": {
+                "$ref": "#/$defs/ulid"
+              },
+              "on": {
+                "$ref": "#/$defs/note_on"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false
@@ -1218,6 +1260,73 @@
         },
         "step": {
           "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "note_on": {
+      "description": "What the note is about, by name, never by a place on the sheet: an application, a number node, or a list entry.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "app"
+          ],
+          "properties": {
+            "app": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "node"
+          ],
+          "properties": {
+            "node": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "list",
+            "entry"
+          ],
+          "properties": {
+            "list": {
+              "type": "string",
+              "minLength": 1
+            },
+            "entry": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "note_params": {
+      "description": "A note (fc82.19, labs.md §3): text about something on the character. It changes no number; a note whose subject is gone waits. Edited in place.",
+      "type": "object",
+      "required": [
+        "on",
+        "text"
+      ],
+      "properties": {
+        "on": {
+          "$ref": "#/$defs/note_on"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false

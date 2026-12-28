@@ -36,6 +36,14 @@ const KIND = {
   superseded: 'info', already_has: 'info',
 };
 const ASK = 'needs access, ask your GM';
+// A note's subject: exactly one of { app }, { node } or { list, entry }, each a non-empty string, and its text.
+const noteOn = (p) => {
+  const on = p?.on;
+  if (on === null || typeof on !== 'object' || typeof p.text !== 'string' || p.text === '') return undefined;
+  const keys = Object.keys(on).sort().join();
+  const ok = (k) => typeof on[k] === 'string' && on[k] !== '';
+  return (keys === 'app' && ok('app')) || (keys === 'node' && ok('node')) || (keys === 'entry,list' && ok('list') && ok('entry')) ? on : undefined;
+};
 const slotOf = (slot) => [slot.slice(0, slot.lastIndexOf('/')), slot.slice(slot.lastIndexOf('/') + 1)];
 
 // Every record the build can need, for the host to fetch in one batch: the steps' picks and items, and the grants of
@@ -179,6 +187,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (['weapon', 'armor', 'shield'].includes(record.type)) return wait(s, 'use equip'), false;
       return addApp(s.id, record, at, undefined, { how: 'given', ref: inline(r) ? undefined : r, why: whyOf(s) }) || capped();
     }
+    // A note (fc82.19, labs.md §3): text about an application, a number or a list entry. It changes nothing; its subject is
+    // checked once the build is done, and a note whose subject is gone waits like any step.
+    if (s.kind === 'note') return noteOn(s.params) ? true : (wait(s, 'malformed step'), false);
     if (s.kind !== 'choice') return wait(s, `${s.kind} steps are not supported yet`), false;
     const { slot, pick } = s.params ?? {};
     if (typeof slot !== 'string' || !slot.includes('/') || pick === null || typeof pick !== 'object') return wait(s, 'malformed step'), false;
@@ -566,6 +577,18 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     }
   }
 
+  // Notes: each applied one whose subject is here, by step id; one whose subject is gone waits.
+  const listNames = new Set(graph.lists());
+  const notes = [];
+  for (const s of [...on].filter((x) => x.kind === 'note' && status.get(x.id)?.status === 'applied').sort((a, b) => cmp(a.id, b.id))) {
+    const { app, node, list, entry } = s.params.on;
+    const gone = app !== undefined ? !apps.has(app) && `no application ${app}`
+      : node !== undefined ? !Object.hasOwn(values, node) && `no number ${node}`
+        : (!listNames.has(list) || !graph.resolve(list).some((e) => e.id === entry)) && `no entry ${entry} in ${list}`;
+    if (gone) wait(s, gone);
+    else notes.push({ step: s.id, on: { ...s.params.on }, text: s.params.text });
+  }
+
   // Not in the book (fc82.19 c, Devon: red until a GM approves it): a give of a published or shipped record is given; a
   // user-written record, however it came, is homemade, one mark for its application (what it grants is under it).
   for (const [path, { from, user }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
@@ -601,6 +624,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     picks: picks.map((p) => ({ step: p.step.id, slot: p.slot, value: p.value, ...(p.name ? { name: p.name } : {}), level: p.level, choice: p.choice })),
     steps: steps.map((s) => ({ id: s.id, ...status.get(s.id) })),
     marks,
+    notes,
     open,
     held,
   };

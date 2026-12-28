@@ -158,6 +158,8 @@ export function characterDocument(result, { name, license } = {}) {
     class_features: features.map(({ path, ...f }) => f),
     // Everything put on the character without a slot (fc82.19 c): by level, then step id. A given feat or class feature
     // is in feats or class_features too, with no slot.
+    // Notes (fc82.19, labs.md §3): by step id, each naming what it's about, never a place on the sheet.
+    notes: (result.notes ?? []).map((n) => ({ step: n.step, on: n.on, text: n.text })),
     given: givenApps.map((a) => {
       const name = a.record.name ?? a.record.json?.name;
       const text = a.record.text ?? a.record.json?.text;
@@ -275,6 +277,32 @@ export function characterDocument(result, { name, license } = {}) {
       const apps = [...new Set(appsOf(list, id) ?? [])].sort();
       if (apps.length) place(`${pointer}/${i}`, { app: apps.length === 1 ? apps[0] : apps });
     });
+  }
+  // rule (fc82.19, labs.md §3): on a number, the parts that count in it from an application a rule mark names, or from
+  // one under it (what a homemade record grants), each { app, value } with the marked application; a rank's { app }.
+  // Direct parts only: a homemade +1 to Dexterity marks Dexterity, not each save that reads it. A Strike's later
+  // attacks follow the first. A host colours the number red until every app in rule is approved, then blue.
+  const marked = new Set((result.marks ?? []).filter((m) => m.kind === 'rule').flatMap((m) => [m.app, m.step, ...(m.apps ?? [])]).filter((x) => x !== undefined));
+  const parentOf = new Map(applications.map((a) => [a.path, a.parent]));
+  const ruled = (app) => {
+    for (let at = app, seen = 0; at !== undefined && seen < 64; at = parentOf.get(at), seen++) if (marked.has(at)) return at;
+    return undefined;
+  };
+  const numbers = new Set([...has, ...graph.damages()]);
+  if (marked.size) {
+    for (const p of Object.values(paths)) {
+      const node = p.node?.replace(/\.map[23]$/, '.attack');
+      if (!numbers.has(node)) continue;
+      const seen = new Set();
+      const rule = graph.parts(node).flatMap(({ source, value }) => {
+        const app = ruled(source.slice(source.lastIndexOf('@') + 1));
+        const part = app === undefined ? undefined : { app, ...(value !== undefined ? { value } : {}) };
+        if (part === undefined || (value === undefined && seen.has(app))) return [];
+        seen.add(app);
+        return [part];
+      });
+      if (rule.length) p.rule = rule;
+    }
   }
   return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))) };
 }
