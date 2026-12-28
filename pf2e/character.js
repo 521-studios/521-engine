@@ -399,7 +399,8 @@ function write(result, { name, license } = {}, graph, drawn) {
   // Direct parts only: a homemade +1 to Dexterity marks Dexterity, not each save that reads it. A Strike's later
   // attacks follow the first. A host colours the number red until every app in rule is approved, then blue.
   // A crossed-out line isn't counted, so its mark reddens nothing else of the record (521-Architect, fc82.20).
-  const marked = new Set((result.marks ?? []).filter((m) => m.kind === 'rule' && m.code !== 'crossed_out').flatMap((m) => [m.app, m.step, ...(m.apps ?? [])]).filter((x) => x !== undefined));
+  // An off_book mark (fc82.28) reddens only its own node, below.
+  const marked = new Set((result.marks ?? []).filter((m) => m.kind === 'rule' && m.code !== 'crossed_out' && m.code !== 'off_book').flatMap((m) => [m.app, m.step, ...(m.apps ?? [])]).filter((x) => x !== undefined));
   const parentOf = new Map(applications.map((a) => [a.path, a.parent]));
   // Every marked application on the way up through parent, nearest first: a number stays red until all are approved
   // (521-Architect: a pick into a homemade record's slot needs the record approved too).
@@ -430,6 +431,14 @@ function write(result, { name, license } = {}, graph, drawn) {
         return [{ apps, ...(value !== undefined ? { value } : {}), ...(op ? { op } : {}) }];
       });
       if (rule.length) p.rule = rule;
+    }
+  }
+  // off_book (fc82.28, 521-Architect): the parts of its own node that come from its application, and nothing else.
+  for (const m of (result.marks ?? []).filter((x) => x.code === 'off_book' && numbers.has(x.node))) {
+    const parts = graph.parts(m.node).filter(({ source }) => source.slice(source.lastIndexOf('@') + 1) === m.app);
+    if (!parts.length) continue;
+    for (const p of Object.values(paths).filter((x) => x.node === m.node)) {
+      p.rule = [...(p.rule ?? []).filter((x) => !(x.apps.length === 1 && x.apps[0] === m.app)), ...parts.map(({ value }) => ({ apps: [m.app], ...(value !== undefined ? { value } : {}) }))];
     }
   }
   // A part of an application crossed out whole (a feat, a class feature, a Strike and its numbers) says so: crossed, the step.

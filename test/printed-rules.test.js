@@ -12,6 +12,7 @@ import { validate } from './helpers/json-schema.js';
 import { OVERLAYS } from '../pf2e/records/index.js';
 import { characterDocument, play } from '../pf2e/character.js';
 import { refsOf } from '../src/build.js';
+import { checkUserRecord } from '../src/user.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const ELF = read('ancestries/player_core/elf');
@@ -754,4 +755,64 @@ test('Seer Elf\'s detect magic: Arcane Innate Spells, a cantrip at half the leve
   assert.deepEqual(spells(mine)[0].spells.spell_list[0].spells.map((s) => s.name), ['detect magic']);
   assert.equal(characterDocument(again(seer), { name: 'X' }).skipped, undefined);
   assert.ok(!overlayFor({ entry_id: HERITAGES.seer_elf['entry-id'] }).not_encoded, 'nothing left as text');
+});
+
+// Energy-resistant and energy-absorbing runes on armor (fc82.28, 521-Architect's design on the bead), from the staging item
+// apply with choices (published/composed).
+test('resistance runes: the chosen type at 5 or 10; unchosen adds nothing; off-book and repeated types are breaks; a different kind of rune may repeat a type', () => {
+  const rules = (f) => mergeOverlay(read(`composed/${f}`), null);
+  const res = (r) => r.effects.filter((e) => e.target.startsWith('resistances.') && e.compute === undefined).map((e) => [e.target, e.value, e.bonus_type]);
+  const fc = rules('chain_mail_fire_greater_cold');
+  assert.deepEqual(res(fc), [['resistances.fire', 5, 'resistance'], ['resistances.cold', 10, 'resistance']]);
+  assert.equal(fc.breaks, undefined);
+  const none = rules('chain_mail_energy_resistant_unchosen');
+  assert.deepEqual(res(none), []);
+  assert.ok(none.not_encoded.includes('Property rune energy-resistant: its damage type isn\'t chosen, so it adds no resistance'));
+  assert.deepEqual(rules('chain_mail_sonic').breaks.map((b) => [b.id, b.node]), [['energy-resistant:sonic', 'resistances.sonic']]);
+  assert.deepEqual(res(rules('chain_mail_sonic')), [['resistances.sonic', 5, 'resistance']], 'kept, not refused');
+  const force = read('composed/chain_mail_sonic');
+  force.stat_block.runes.find((r) => r.choices).choices = { damage_type: 'force' };
+  assert.deepEqual(mergeOverlay(force, null).breaks.map((b) => b.id), ['energy-resistant:force'], 'a new answer is a new id: an approval lapses');
+  assert.deepEqual(rules('chain_mail_fire_fire').breaks.map((b) => b.id), ['energy-resistant:fire:twice']);
+  assert.deepEqual(rules('chain_mail_fire_fire_sonic').breaks.map((b) => b.id), ['energy-resistant:fire:twice', 'energy-resistant:sonic']);
+  const cross = rules('chain_mail_resistant_fire_absorbing_fire');
+  assert.equal(cross.breaks, undefined, 'each rune speaks only of its own kind');
+  assert.ok(cross.not_encoded.some((t) => /^Property rune energy-absorbing: its reaction/.test(t)));
+  const abs = rules('chain_mail_greater_energy_absorbing_acid');
+  assert.deepEqual(res(abs), [['resistances.acid', 10, 'resistance']]);
+  // Not a single word: not chosen.
+  const odd = read('composed/chain_mail_sonic');
+  odd.stat_block.runes.find((r) => r.choices).choices = { damage_type: ['fire', 'cold'] };
+  assert.deepEqual(res(mergeOverlay(odd, null)), []);
+});
+
+test('resistance runes on a character: higher of two of one type counts; an off-book type reddens only its own resistance, with an off_book mark whose id carries the answer', () => {
+  const CHAIN = read('armor/player_core/chain_mail');
+  const ref = refOf(CHAIN);
+  const wear = (file) => {
+    const { input } = pc(HUMAN);
+    const steps = [...input, { kind: 'equip', id: '01JG4ZE0000000000000000011', v: 1, params: { item: { base: ref, modifications: [effect(POTENCY)], json: {} } } }];
+    return build(ROOT, steps, (r) => (r?.base ? mergeOverlay(read(`composed/${file}`), null) : recordFor(r)), { registry: REGISTRY, lists: LISTS });
+  };
+  const fire2 = wear('chain_mail_fire_fire');
+  assert.equal(fire2.graph.resolve('resistances.fire'), 5);
+  const sonic = wear('chain_mail_sonic');
+  const off = sonic.marks.filter((m) => m.code === 'off_book');
+  assert.deepEqual(off.map(({ code, kind, app, id, node }) => ({ code, kind, app, id, node })), [{ code: 'off_book', kind: 'rule', app: '01JG4ZE0000000000000000011', id: 'energy-resistant:sonic', node: 'resistances.sonic' }]);
+  const { paths } = characterDocument(sonic, { name: 'X' });
+  const red = Object.entries(paths).filter(([, p]) => p.rule).map(([k, p]) => [p.node, p.rule]);
+  assert.deepEqual(red, [['resistances.sonic', [{ apps: ['01JG4ZE0000000000000000011'], value: 5 }]]], 'not AC, not the saves');
+  const two = wear('chain_mail_fire_fire_sonic').marks.filter((m) => m.code === 'off_book').map((m) => m.id);
+  assert.deepEqual(two, ['energy-resistant:fire:twice', 'energy-resistant:sonic']);
+  assert.deepEqual(wear('chain_mail_resistant_fire_absorbing_fire').marks.filter((m) => m.code === 'off_book'), []);
+});
+
+test('resistance runes: the composed ref\'s key includes choices, sorted, so a fire suit and a cold suit are two fetches; a user record can\'t declare breaks', () => {
+  const ref = refOf(read('armor/player_core/chain_mail'));
+  const mod = (choices) => ({ kind: 'item_effect', id: 'm', v: 1, params: { game_id: 'er', version: '1.0', grade: 8, price_mode: 'add', choices } });
+  const fetched = (...cs) => refsOf(ROOT, cs.map((c, k) => ({ kind: 'equip', id: `01JG4ZE000000000000000001${k}`, v: 1, params: { item: { base: ref, modifications: [mod(c)], json: {} } } }))).filter((x) => x.base).length;
+  assert.equal(fetched({ damage_type: 'fire' }, { damage_type: 'cold' }), 2);
+  assert.equal(fetched({ b: 'x', damage_type: 'fire' }, { damage_type: 'fire', b: 'x' }), 1, 'key order doesn\'t matter');
+  assert.equal(fetched({ damage_type: 'fire' }, { damage_type: 'fire' }), 1);
+  assert.ok(checkUserRecord({ name: 'x', breaks: [{ id: 'a', node: 'ac', text: 't' }] }).errors.includes('unknown field breaks'));
 });

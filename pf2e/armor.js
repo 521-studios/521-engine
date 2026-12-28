@@ -1,7 +1,7 @@
 // Armor from print (fc82.15): a published armor's rules, as pf2e/strikes.js gives a weapon's Strikes. Uses modules.js's exports only inside the function: goja bundles pf2e/*.js in name order.
 import { ARMOR_CHECK, ARMOR_SPEED, DEX_CAP, PROFICIENCY, WHEN_NODE } from './modules.js';
-import { SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
-import { baseRune, itemRunes, propertyRunes } from './apply.js';
+import { ARMOR_RESISTANCE_RUNES, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
+import { baseRune, itemRunes, propertyRuneEntries } from './apply.js';
 
 const CATEGORIES = ['unarmored', 'light', 'medium', 'heavy'];
 const SPEED_NODES = () => ['speed', ...SPEEDS.map((t) => `speed.${t}`)];
@@ -38,13 +38,33 @@ export function armorRules(published) {
   const sb = published?.stat_block;
   const d = sb?.defense ?? {};
   const category = String(sb?.statistics?.category ?? '').toLowerCase();
-  const out = { nodes: {}, effects: [], choices: [], not_encoded: [] };
+  const out = { nodes: {}, effects: [], choices: [], not_encoded: [], breaks: [] };
   // Runes (a composed item, fc82.27, from the data API's item apply): potency raises the armor's own item bonus to AC
   // ("Increase the armor's item bonus to AC by 1", GM Core p. 226, Core Rulebook p. 581), resilient is an item bonus to
   // saves (same pages). Property runes aren't encoded yet (bd fc82.28): each is listed.
   const { potency, resilient } = itemRunes(published);
-  for (const r of propertyRunes(published)) {
-    out.not_encoded.push(baseRune(r) === 'fortification'
+  // A resistance rune (fc82.28): the type the crafter chose, kept even off the book's list (a rule break, red on its own
+  // resistance); the same type twice within one kind is a break too, and the higher counts. Unchosen: nothing added.
+  const seen = new Map(); // `${kind}:${type}` -> times
+  for (const { name: r, choices } of propertyRuneEntries(published)) {
+    const kind = baseRune(r);
+    const table = Object.hasOwn(ARMOR_RESISTANCE_RUNES, kind) ? ARMOR_RESISTANCE_RUNES[kind] : undefined;
+    if (table) {
+      const t = choices?.damage_type;
+      const type = typeof t === 'string' && /^[a-z]+$/i.test(t.trim()) ? t.trim().toLowerCase() : undefined;
+      if (table.text) out.not_encoded.push(`Property rune ${r}: ${table.text}`);
+      if (type === undefined) { out.not_encoded.push(`Property rune ${r}: its damage type isn't chosen, so it adds no resistance`); continue; }
+      const node = `resistances.${type}`;
+      const value = r === kind ? table.value : table.greater;
+      if (RESISTANCES.includes(type)) out.effects.push({ target: node, value, bonus_type: 'resistance' });
+      else out.not_encoded.push(`Property rune ${r} (${type}): there's no ${type} resistance on the sheet`);
+      if (!table.types.includes(type)) out.breaks.push({ id: `${kind}:${type}`, node, text: `${r}: ${type} isn't one of the types the rune lists (${table.types.join(', ')})` });
+      const n = (seen.get(`${kind}:${type}`) ?? 0) + 1;
+      seen.set(`${kind}:${type}`, n);
+      if (n === 2) out.breaks.push({ id: `${kind}:${type}:twice`, node, text: `Two ${kind} runes give ${type}: each must give a different damage type` });
+      continue;
+    }
+    out.not_encoded.push(kind === 'fortification'
       ? `Property rune ${r}: its flat check on a critical hit isn't encoded, and it raises the Strength the armor needs, so the check and Speed penalties shown may be too small`
       : `Property rune ${r}: not encoded`);
   }

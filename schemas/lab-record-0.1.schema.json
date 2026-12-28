@@ -1477,6 +1477,16 @@
                     "add",
                     "set"
                   ]
+                },
+                "choices": {
+                  "description": "What the crafter chose (fc82.28; content-ref.md): e.g. { damage_type: 'fire' }. The data API checks its limits (up to 8 keys; a string of 1 to 100 bytes, or a list of 1 to 20 such strings); this schema checks the shape.",
+                  "type": "object",
+                  "additionalProperties": {
+                    "oneOf": [
+                      { "type": "string", "minLength": 1 },
+                      { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+                    ]
+                  }
                 }
               }
             }

@@ -19,7 +19,9 @@ const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 // Only an object base with a list of modifications is composed; any other ref keys as before, so nothing here throws.
 const composed = (ref) => isObj(ref) && isObj(ref.base) && Array.isArray(ref.modifications);
 const effectKey = (m) => (!isObj(m) ? [JSON.stringify(m)] : m.kind === 'item_effect' && isObj(m.params)
-  ? [m.params.entry_id ?? m.params.game_id, m.params.version ?? '', m.params.grade ?? '', m.params.price_mode ?? 'add']
+  ? [m.params.entry_id ?? m.params.game_id, m.params.version ?? '', m.params.grade ?? '', m.params.price_mode ?? 'add',
+    // What the crafter chose (fc82.28): keys sorted, so a fire suit and a cold suit are two fetches.
+    ...(isObj(m.params.choices) ? [JSON.stringify(Object.keys(m.params.choices).sort().map((k) => [k, m.params.choices[k]]))] : [])]
   : [m.effect_entry_id ?? m.effect_game_id, '', m.grade ?? '', m.price_mode ?? 'add']);
 // Why a composed ref can't apply, or undefined: malformed, or an element this engine doesn't support yet.
 const composedFault = (ref) => {
@@ -51,7 +53,7 @@ const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s
 // Each mark's kind (fc82.19, 521-Architect): rule, a departure from the book a GM may approve (red until then); ask, a
 // pick that needs the GM's say on access; fault, something wrong with the records or the build; info, nothing broken.
 const KIND = {
-  off_list: 'rule', over_count: 'rule', over_pool: 'rule', over_max: 'rule', not_distinct: 'rule', repeated: 'rule', given: 'rule', homemade: 'rule', crossed_out: 'rule',
+  off_list: 'rule', off_book: 'rule', over_count: 'rule', over_pool: 'rule', over_max: 'rule', not_distinct: 'rule', repeated: 'rule', given: 'rule', homemade: 'rule', crossed_out: 'rule',
   superseded: 'info', already_has: 'info',
 };
 const ASK = 'needs access, ask your GM';
@@ -694,6 +696,13 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   for (const [path, { from, user }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
     if (user && from.how !== 'granted') mark('homemade', { app: path });
     else if (from.how === 'given') mark('given', { app: path });
+  }
+  // A printed record's own rule breaks (fc82.28, 521-Architect): { id, node, text } each, an off_book mark that reddens only
+  // its node. Its id carries the answer, so an approval lapses when the answer changes. A user record can't declare them
+  // (checkUserRecord refuses the field); it's homemade already.
+  for (const [path, { record, user }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
+    if (user || !Array.isArray(record.breaks)) continue;
+    for (const b of record.breaks) if (isObj(b) && typeof b.id === 'string' && typeof b.node === 'string') mark('off_book', { app: path, id: b.id, node: b.node, ...(typeof b.text === 'string' ? { text: b.text } : {}) });
   }
   // Every mark names its kind; one about a step, or a step's application, carries the step's why.
   const byId = new Map(steps.map((s) => [s.id, s]));
