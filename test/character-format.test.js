@@ -1384,6 +1384,9 @@ test('ranged Strikes: a shortbow attacks with Dex and adds no Str to damage; a c
   // Negative Str: all of it.
   assert.deepEqual([-2, -1, 0, 1, 3, 4].map((s) => MODULES[PROPULSIVE]({ graph: { resolve: () => s } })), [-2, -1, 0, 0, 1, 2]);
   const xbow = weaponAs('crossbow', { ranged: { mode: 'ranged' } });
+  // A Backpack Ballista reloads in a minute (yf4yg): the unit goes in the value.
+  const ballista = bare('guns__gears/backpack_ballista');
+  assert.deepEqual(characterDocument(ballista.result, { name: 'X' }).json.stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'backpack ballista').attack.traits.filter((t) => t.name === 'Reload').map((t) => t.value), ['1 minute']);
   assert.deepEqual(xbow.actions[0].attack.traits.filter((t) => ['Range', 'Reload'].includes(t.name)).map((t) => [t.name, t.value]), [['Range', 'increment 120 feet'], ['Reload', '1']]);
   // Enfeebled leaves the shortbow alone; clumsy lowers its attack.
   assert.deepEqual([deltaOf(bow.result, [{ name: 'enfeebled', value: 2 }])[bow.n('ranged.attack')], deltaOf(bow.result, [{ name: 'clumsy', value: 2 }])[bow.n('ranged.attack')]], [undefined, -2]);

@@ -297,7 +297,9 @@ const weaponGear = (g) => !g.links?.length || g.links.some((l) => l?.['game-obj'
 
 // A Strike's traits, for one of a catalog weapon's modes, and its label. Shared with the character document
 // (pf2e/character.js), so a character's Strike and a Monster Lab creature's read the same.
-export function strikeTraits(item, mode, kind) {
+// Reload (yf4yg, 521-Architect), after Range as print writes it: the number for 'action' or no unit, else the value and
+// unit ('1 minute', a Backpack Ballista's). A character's from 1 (#151); a creature's from 0 (zero), as most printed bows have it.
+export function strikeTraits(item, mode, kind, { zero = false } = {}) {
   // A printed Strike never lists its weapon's rarity (none of the 9,140 in pfsrd2-data does).
   const traits = copy(item.stat_block.traits ?? []).filter((t) => !RARITIES.includes(lower(t?.name)));
   for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!traits.some((x) => lower(x?.name) === lower(t?.name))) traits.push(copy(t));
@@ -305,6 +307,10 @@ export function strikeTraits(item, mode, kind) {
   // and scatter values in pfsrd2-data).
   for (const t of traits) if (typeof t?.value === 'string') t.value = t.value.replace(/\b(\d+) ft\./g, '$1 feet');
   if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range} feet` });
+  const r = mode.reload;
+  if (kind === 'ranged' && Number.isInteger(r?.value) && r.value >= (zero ? 0 : 1)) {
+    traits.push({ name: 'Reload', value: r.unit === undefined || r.unit === null || r.unit === 'action' ? String(r.value) : `${r.value} ${r.unit}` });
+  }
   return traits;
 }
 export const strikeLabel = (kind) => (kind === 'melee' ? 'Melee' : 'Ranged');
@@ -350,7 +356,7 @@ function equipWeapon(out, item, replaces) {
     const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
     const die = Number.isInteger(mode.damage?.[0]?.die_size) ? mode.damage[0].die_size : (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
     if (!die) return { reason: `${item.name} has no damage dice`, broken: true };
-    const traits = strikeTraits(item, mode, kind);
+    const traits = strikeTraits(item, mode, kind, { zero: true });
     const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
     const flat = Number(refFlat) - strDamage(kind, ref.traits, str) + strDamage(kind, traits, str);
     const was = gearOf(ref) ?? { potency: 0, dice: 1 };
