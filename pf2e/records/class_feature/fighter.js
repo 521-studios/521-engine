@@ -15,7 +15,8 @@ const group = (level, value, advanced, rest = {}) => ({ id: 'group', level, opti
   effects: [rank('weapon_groups.{pick}', value), rank('weapon_groups_advanced.{pick}', advanced)] });
 
 export default [
-  feature('reactive-strike', 'Reactive Strike', { not_encoded: ['You gain the Reactive Strike reaction.'] }),
+  // "You gain the Reactive Strike reaction": the action, Player Core p. 138 (fc82.13).
+  feature('reactive-strike', 'Reactive Strike', { effects: [{ target: 'abilities.reactive', op: 'add', entry: { id: 'reactive_strike', name: 'Reactive Strike', aonid: 2256, game_obj: 'Actions' } }] }),
   feature('bravery', 'Bravery', {
     effects: [rank('saves.will', 2), better('will', 'bravery', 'When you roll a success at a Will save against a fear effect, you get a critical success instead.', ['fear'])],
     not_encoded: ['Anytime you gain the frightened condition, reduce its value by 1.'],
