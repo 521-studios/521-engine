@@ -922,3 +922,8 @@ test('reload on a creature: a shortbow Reload 0, a crossbow Reload 1, a Backpack
   assert.deepEqual(tail(pub('guns__gears/backpack_ballista')), [['Range', 'increment 180 feet'], ['Reload', '1 minute']]);
   assert.deepEqual(tail(pub('player_core/javelin')), [['Range', 'increment 30 feet']], 'a thrown weapon with no reload value');
 });
+
+// A shield with no AC bonus isn't a shield to equip: the step fails, never throws (review of #158).
+test('a shield-subtype item with no AC bonus fails the equip cleanly', () => {
+  assert.deepEqual(reason(warrior(), step('equip', { item: { name: 'Odd', aonid: 1, 'game-obj': 'Shields', stat_block: { subtype: 'shield' } } }))[0], 'failed');
+});

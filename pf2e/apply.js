@@ -432,7 +432,8 @@ export const gearEntry = (item) => {
 export const gearKind = (item) => {
   const { offense, defense, subtype } = item.stat_block;
   // A shield first: one whose traits attack carries weapon modes (fc82.36).
-  if (subtype === 'shield') return 'shield';
+  // One with no AC bonus falls through, so an equip fails cleanly (review of #158).
+  if (subtype === 'shield' && isObject(defense?.ac_bonus)) return 'shield';
   if (Array.isArray(offense?.weapon_modes) && offense.weapon_modes.length) return 'weapon';
   const bonus = defense?.ac_bonus;
   if (!isObject(bonus)) return undefined;
