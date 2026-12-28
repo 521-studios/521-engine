@@ -354,10 +354,15 @@ function write(result, { name, license } = {}, graph, drawn) {
     if (!m.has(e.name.toLowerCase())) m.set(e.name.toLowerCase(), e); // one spell twice in a tradition: listed once, the first
   }
   const rank = Math.ceil(value('level') / 2);
+  // Every tradition's block carries the spell attack and DC (fc82.32), as a printed creature's does.
+  const dc = value('spells.innate_dc');
   for (const t of TRADITIONS.filter((x) => innate[x])) {
     const name = `${title(t)} Innate Spells`;
+    const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}/spells`;
+    place(`${where}/saving_throw/dc`, { node: 'spells.innate_dc' });
+    place(`${where}/spell_attack`, { node: 'spells.innate_attack' });
     sb.offense.offensive_actions.push(section('offensive_action', { name, offensive_action_type: 'spells', spells: section('spells', {
-      name, spell_tradition: title(t), spell_type: 'Innate Spells',
+      name, saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: value('spells.innate_attack'), spell_tradition: title(t), spell_type: 'Innate Spells',
       spell_list: [section('spell_list', { cantrips: true, level: rank, level_text: `(${ordinal(rank)})`, spells: [...innate[t].values()].map((e) => section('spell', {
         name: e.name, count: 1, links: [{ alt: e.name, aonid: e.aonid, 'game-obj': 'Spells', name: e.name, type: 'link' }],
       })) })],

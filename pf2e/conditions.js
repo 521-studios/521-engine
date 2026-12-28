@@ -10,8 +10,8 @@ const NODES = {
     saves: ['saving_throws.*'], reflex: ['saving_throws.reflex'], attacks: ['attacks.*.bonus'], speeds: ['speed.*'], damage: ['attacks.*.damage.*.flat'] },
   // A character's land Speed is the node speed, its others speed.<type>. Its nodes carry data.attribute (fc82.29 part 2)
   // but for the class DC, whose key attribute is chosen, and a finesse attack, whose is the better: CHARACTER_LINES.
-  character: { checks: ['ac', 'perception', 'saves.*', 'skills.*', 'strikes.*.*.attack', 'class_dc'], ac: ['ac'], perception: ['perception'], skills: ['skills.*'],
-    saves: ['saves.*'], reflex: ['saves.reflex'], attacks: ['strikes.*.*.attack'], speeds: ['speed', 'speed.*'], damage: ['strikes.*.*.damage.*.flat'] },
+  character: { checks: ['ac', 'perception', 'saves.*', 'skills.*', 'strikes.*.*.attack', 'class_dc', 'spells.innate_attack', 'spells.innate_dc'], ac: ['ac'], perception: ['perception'], skills: ['skills.*'],
+    saves: ['saves.*'], reflex: ['saves.reflex'], attacks: ['strikes.*.*.attack', 'spells.innate_attack'], speeds: ['speed', 'speed.*'], damage: ['strikes.*.*.damage.*.flat'] },
 };
 export const CHECKS_AND_DCS = NODES.creature.checks;
 

@@ -209,6 +209,9 @@ export function mergeOverlay(published, overlay) {
   const again = (overlay.effects ?? []).find((e) => e?.entry && keys.has(`${e.target}\u0000${e.entry.id}`));
   if (again) throw new Error(`${overlay.id}: the overlay adds ${again.entry.id} to ${again.target}, which the published record gives`);
   const rules = printedRules(published);
+  // A DC that's "your class DC or spell DC, whichever is higher", or "the higher of", or "class DC or your spell DC"
+  // (about 200 records in pfsrd2-data), has no node yet (fc82.32).
+  if (/class DC or (?:your )?spell DC/i.test(JSON.stringify(published ?? null))) rules.not_encoded.push('A DC of your class DC or spell DC, whichever is higher: not on the sheet');
   // A named class feature print lists and the overlay doesn't grant is not_encoded, so nothing goes missing silently.
   const granted = new Set((overlay.grants ?? []).map((g) => g?.feature));
   for (const f of rules.features ?? []) if (!granted.has(f.name.toLowerCase())) rules.not_encoded.push(`${f.name} (level ${f.level})`);
