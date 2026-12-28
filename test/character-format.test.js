@@ -1336,14 +1336,18 @@ test('reactions from print: Shield Block and Reactive Shield linked after Reacti
   // Crossing out Shield Block takes its row; its feat row stays, struck through.
   const crossed = build(ROOT, [...F1.steps, cross(G(5), { app: app('pf2e:feat:shield-block') })], recordFor, { registry: REGISTRY, lists: LISTS });
   assert.deepEqual(characterDocument(crossed, { name: 'X' }).json.stat_block.defense.reactive_abilities.map((a) => a.name), ['Reactive Strike', 'Reactive Shield']);
-  // A person's record can't carry a printed feat body with a reaction inside: it's theirs, not print's.
-  const mine = build(ROOT, [...F1.steps, give(G(6), { json: { name: 'Mine', type: 'feat', feat: { action_type: { name: 'Reaction' }, abilities: [{ name: 'Sneaky', action_type: { name: 'Reaction' }, trigger: 'x' }] } } })], recordFor, { registry: REGISTRY, lists: LISTS });
-  // The user check refuses a record with a printed body (feat), so the give waits; character.js skips user apps too.
-  assert.equal(mine.steps.find((x) => x.id === G(6)).status, 'waiting');
+  // A person's record the host loads (a lab ref) passes the user check with a json of its own, as print's would look;
+  // it's theirs, not print's, so it gives no reaction (the user guard in character.js is the only defense here).
+  const MINE = { id: 'user:mine', name: 'Mine', type: 'feat', json: { name: 'Mine', type: 'feat', aonid: 9, 'game-obj': 'Feats',
+    feat: { action_type: { name: 'Reaction' }, abilities: [{ name: 'Sneaky', action_type: { name: 'Reaction' }, trigger: 'x' }] } } };
+  const mine = build(ROOT, [...F1.steps, give(G(6), { lab: { id: 'mine' }, name: 'Mine' })], (x) => (x.lab?.id === 'mine' ? MINE : recordFor(x)), { registry: REGISTRY, lists: LISTS });
+  assert.ok(mine.applications.some((a) => a.record.id === 'user:mine' && a.user), 'applied, as a person\'s');
   assert.deepEqual(characterDocument(mine, { name: 'X' }).json.stat_block.defense.reactive_abilities.map((a) => a.name), ['Reactive Strike', 'Reactive Shield', 'Shield Block']);
   // A Free Action without a trigger isn't a reaction.
-  const free = { ...ROLL, feat: { ...ROLL.feat, abilities: [{ ...ROLL.feat.abilities[0], action_type: { name: 'Free Action' }, trigger: undefined }] } };
-  const freeRec = { ...mergeOverlay(free, null), id: 'pub:free' };
-  const noTrigger = build(ROOT, [...F1.steps, give(G(7), ref(ROLL))], (x) => (x.game_id === ROLL['game-id'] ? freeRec : recordFor(x)), { registry: REGISTRY, lists: LISTS });
-  assert.ok(!characterDocument(noTrigger, { name: 'X' }).json.stat_block.defense.reactive_abilities.some((a) => a.name === 'Plummeting Roll'));
+  for (const trigger of [undefined, '', '  ', 'You fall.']) {
+    const free = { ...ROLL, feat: { ...ROLL.feat, abilities: [{ ...ROLL.feat.abilities[0], action_type: { name: 'Free Action' }, trigger }] } };
+    const freeRec = { ...mergeOverlay(free, null), id: 'pub:free' };
+    const b = build(ROOT, [...F1.steps, give(G(7), ref(ROLL))], (x) => (x.game_id === ROLL['game-id'] ? freeRec : recordFor(x)), { registry: REGISTRY, lists: LISTS });
+    assert.equal(characterDocument(b, { name: 'X' }).json.stat_block.defense.reactive_abilities.some((a) => a.name === 'Plummeting Roll'), trigger === 'You fall.', JSON.stringify(trigger));
+  }
 });
