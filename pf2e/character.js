@@ -55,6 +55,7 @@ export function characterDocument(result, { name, license } = {}) {
   const value = (n) => (has.has(n) ? graph.resolve(n) : 0);
   const paths = {};
   const place = (pointer, fields) => { paths[pointer] = { ...paths[pointer], ...fields }; };
+  const component = new Map(); // a damage formula's pointer -> its component in the damage node, for paths.rule
   // A node's situational lines (against, doc 02), as pfsrd2 prints a creature's: "+2 status vs. emotion", the type left
   // out when untyped. One per label, the difference it makes; a label that changes nothing isn't printed.
   const situations = (n) => {
@@ -226,7 +227,10 @@ export function characterDocument(result, { name, license } = {}) {
       }));
       place(where, { app: a.path });
       ['attack', 'map2', 'map3'].forEach((k, i) => place(`${where}/attack/bonus/bonuses/${i}`, { app: a.path, node: `${n}.${k}` }));
-      damage.forEach((_, j) => place(`${where}/attack/damage/${j}/formula`, { app: a.path, node: `${n}.damage` }));
+      damage.forEach(([, i], j) => {
+        place(`${where}/attack/damage/${j}/formula`, { app: a.path, node: `${n}.damage` });
+        component.set(`${where}/attack/damage/${j}/formula`, i);
+      });
     }
   }
   // A shield adds AC only while raised: an AC note, as on a creature (the first shield equipped).
@@ -290,13 +294,22 @@ export function characterDocument(result, { name, license } = {}) {
   };
   const numbers = new Set([...has, ...graph.damages()]);
   if (marked.size) {
-    for (const p of Object.values(paths)) {
-      const node = p.node?.replace(/\.map[23]$/, '.attack');
-      if (!numbers.has(node)) continue;
+    const damageParts = new Map(); // a damage node's parts, once each
+    for (const [pointer, p] of Object.entries(paths)) {
+      if (!numbers.has(p.node)) continue;
+      let parts;
+      if (component.has(pointer)) {
+        if (!damageParts.has(p.node)) damageParts.set(p.node, graph.parts(p.node));
+        parts = damageParts.get(p.node).filter((x) => x.component === component.get(pointer));
+      } else if (/\.map[23]$/.test(p.node)) {
+        // A later attack: the first's parts, and its own but for the line that reads the first.
+        const first = p.node.replace(/\.map[23]$/, '.attack');
+        parts = [...graph.parts(first), ...graph.parts(p.node).filter((x) => x.from !== first)];
+      } else parts = graph.parts(p.node);
       const seen = new Set();
-      const rule = graph.parts(node).flatMap(({ source, value }) => {
+      const rule = parts.flatMap(({ source, value, op }) => {
         const app = ruled(source.slice(source.lastIndexOf('@') + 1));
-        const part = app === undefined ? undefined : { app, ...(value !== undefined ? { value } : {}) };
+        const part = app === undefined ? undefined : { app, ...(value !== undefined ? { value } : {}), ...(op ? { op } : {}) };
         if (part === undefined || (value === undefined && seen.has(app))) return [];
         seen.add(app);
         return [part];

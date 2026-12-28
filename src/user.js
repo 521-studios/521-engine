@@ -90,6 +90,8 @@ export function checkUserRecord(given, { typed = [] } = {}) {
     if (!keys(e, EFFECT, at)) return;
     shaped(e, EFFECT_SHAPES, `${at}: `, bad);
     if (e.against !== undefined && e.situation !== undefined) bad(`${at}: against or situation, not both`);
+    // An append takes only its component (DAG #addAppend): refused here, so the step waits rather than applying with a fault.
+    if (e.op === 'append') for (const k of ['from', 'bonus_type', 'where', 'against', 'situation', 'level']) if (e[k] !== undefined) bad(`${at}: an append takes no ${k}`);
     if (e.op === 'append' && isObject(e.value)) for (const k of Object.keys(e.value)) if (!APPEND.includes(k)) bad(`${at}: ${k} isn't allowed in an appended component`);
     if (typeof e.target !== 'string' || e.target === '') bad(`${at}: needs a target`);
     else if (e.bonus_type === undefined && (e.op ?? 'add') === 'add' && e.entry === undefined && typed.some((p) => e.target.startsWith(p))) {

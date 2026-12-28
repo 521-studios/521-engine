@@ -583,7 +583,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   for (const s of [...on].filter((x) => x.kind === 'note' && status.get(x.id)?.status === 'applied').sort((a, b) => cmp(a.id, b.id))) {
     const { app, node, list, entry } = s.params.on;
     const gone = app !== undefined ? !apps.has(app) && `no application ${app}`
-      : node !== undefined ? !Object.hasOwn(values, node) && `no number ${node}`
+      : node !== undefined ? !Object.hasOwn(values, node) && !graph.damages().includes(node) && `no number ${node}`
         : (!listNames.has(list) || !graph.resolve(list).some((e) => e.id === entry)) && `no entry ${entry} in ${list}`;
     if (gone) wait(s, gone);
     else notes.push({ step: s.id, on: { ...s.params.on }, text: s.params.text });

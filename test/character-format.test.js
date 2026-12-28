@@ -844,3 +844,16 @@ test('paths.rule follows grants: what a homemade record grants is red under it',
   const { paths } = characterDocument(r, { name: 'X' });
   assert.deepEqual(Object.values(paths).filter((p) => p.rule).map((p) => [p.node, p.rule]), [['hp_max', [{ app: G(1), value: 1 }]]]);
 });
+
+test('review of #131: a damage formula names only its own component\'s parts; map2 keeps its own; a set says so; a note can name a damage', () => {
+  const sw = F1.steps.find((s) => s.params.item?.game_id === SWORD).id;
+  const damageNode = (paths) => Object.entries(paths).filter(([, p]) => p.node?.startsWith(`strikes.${sw}.`) && p.node.endsWith('.damage'));
+  const fire = giveBuild([give(G(1), { json: { name: 'Fire', effects: [{ target: `strikes.${sw}.melee.damage`, op: 'append', value: { count: 1, die: 6, flat: 0, type: 'fire' } },
+    { target: 'strikes.*.*.map2', where: { group: 'sword' }, value: 1 }, { target: 'ac', op: 'set', value: 30 }] } }), note(G(2), { node: `strikes.${sw}.melee.damage` })]);
+  const { paths, json } = characterDocument(fire, { name: 'X' });
+  assert.deepEqual(damageNode(paths).map(([k, p]) => [k.split('/').at(-2), p.rule]), [['0', undefined], ['1', [{ app: G(1) }]]]);
+  const map2 = Object.values(paths).find((p) => p.node === `strikes.${sw}.melee.map2`);
+  assert.deepEqual(map2.rule, [{ app: G(1), value: 1 }]);
+  assert.deepEqual(Object.values(paths).find((p) => p.node === 'ac').rule, [{ app: G(1), value: 30, op: 'set' }]);
+  assert.deepEqual(json.character.notes.map((n) => n.on), [{ node: `strikes.${sw}.melee.damage` }]);
+});
