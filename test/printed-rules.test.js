@@ -868,3 +868,43 @@ test('a person\'s automatic ability: a bad entry is skipped and reported; a text
   assert.deepEqual(doc.json.stat_block.defense.automatic_abilities.map((a) => [a.name, a.text]), [['Gills', 'You breathe water.'], ['Gills', 'Other gills.']], 'same name, other text: both; same text: once');
   assert.deepEqual(doc.skipped.map((s) => [s.id, s.why]), [['b', 'no name'], ['c', 'no known place'], ['d', 'no known game_obj'], ['e', 'no text'], ['f', 'no printed ability'], ['g', 'no aonid']]);
 });
+
+// Innate spell attack and DC (fc82.32, 521-Architect; Player Core p. 298): trained, expert from 12th, Charisma.
+test('innate spells carry the spell attack and DC on every tradition\'s block, with paths; expert from 12th; frightened lowers both, prone the attack only; proficiencies unchanged', () => {
+  const lists = { ...LISTS, skills: ['acrobatics', 'athletics', 'stealth'] };
+  const at = (level, more = []) => build(ROOT, [...pc(ELF, HERITAGES.seer_elf, { level }).input, ...more], recordFor, { registry: REGISTRY, lists });
+  const r = at(1);
+  const v = (x, n) => x.graph.resolve(n);
+  const cha = v(r, 'attributes.cha');
+  assert.deepEqual([v(r, 'spells.innate_attack'), v(r, 'spells.innate_dc')], [cha + 3, 10 + cha + 3], 'trained: 2 + level 1');
+  const [a11, a12] = [at(11), at(12)].map((x) => v(x, 'spells.innate_attack'));
+  assert.equal(a12 - a11, 1 + 2, 'a level and expert');
+  // A second tradition: every block carries both, each with its path.
+  const give = { kind: 'give', id: '01JG4ZG0000000000000000077', v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'spells.innate', op: 'add', entry: { id: 'divine:guidance', name: 'guidance', tradition: 'divine', cantrip: true, aonid: 1520 } }] } } } };
+  const two = at(1, [give]);
+  const { json, paths } = characterDocument(two, { name: 'X' });
+  const actions = json.stat_block.offense.offensive_actions;
+  const blocks = actions.map((a, i) => [a, i]).filter(([a]) => a.offensive_action_type === 'spells');
+  assert.deepEqual(blocks.map(([a]) => [a.name, a.spells.spell_attack, a.spells.saving_throw]), ['Arcane', 'Divine'].map((t) => [`${t} Innate Spells`, cha + 3,
+    { dc: 13 + cha, text: `DC ${13 + cha}`, subtype: 'save_dc', type: 'stat_block_section' }]));
+  for (const [, i] of blocks) assert.deepEqual([paths[`/stat_block/offense/offensive_actions/${i}/spells/spell_attack`].node, paths[`/stat_block/offense/offensive_actions/${i}/spells/saving_throw/dc`].node], ['spells.innate_attack', 'spells.innate_dc']);
+  // Conditions, through play().
+  const delta = (conds) => {
+    const p = play(two, { conditions: conds });
+    const s = p.drawn.stat_block.offense.offensive_actions[blocks[0][1]].spells;
+    return [s.spell_attack - cha - 3, s.saving_throw.dc - 13 - cha, s.saving_throw.text === `DC ${s.saving_throw.dc}`];
+  };
+  assert.deepEqual(delta([{ name: 'frightened', value: 1 }]), [-1, -1, true]);
+  assert.deepEqual(delta([{ name: 'prone' }]), [-2, 0, true]);
+  assert.deepEqual(delta([{ name: 'stupefied', value: 2 }]), [-2, -2, true]);
+  assert.deepEqual(delta([{ name: 'clumsy', value: 2 }]), [0, 0, true]);
+  // Its rank isn't a proficiency the sheet lists.
+  const woodland = build(ROOT, pc(ELF, HERITAGES.woodland_elf).input, recordFor, { registry: REGISTRY, lists });
+  assert.deepEqual(json.character.proficiencies, characterDocument(woodland, { name: 'X' }).json.character.proficiencies);
+});
+
+test('a DC of "your class DC or spell DC, whichever is higher" is not_encoded (fc82.32)', () => {
+  const feat = (text) => mergeOverlay({ name: 'F', type: 'feat', feat: { name: 'F', text } }, { id: 'x' }).not_encoded ?? [];
+  assert.deepEqual(feat('A basic Reflex save against your class DC or spell DC, whichever is higher.').length, 1);
+  assert.deepEqual(feat('A basic Reflex save against your class DC.'), []);
+});

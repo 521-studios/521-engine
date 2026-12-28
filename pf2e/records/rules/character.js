@@ -1,7 +1,7 @@
 // pf2e:rules:character (labs.md §5): the root every character is the answers to. Its numbers, ranks and lists, the
 // proficiency each ranked number takes, and the slots every character has (doc 14 §1, §2). Ancestries, heritages,
 // backgrounds and classes fill it in through their overlays.
-import { BOOSTED, PROFICIENCY, WHILE_UNARMORED } from '../../modules.js';
+import { BOOSTED, FROM_LEVEL, PROFICIENCY, WHILE_UNARMORED } from '../../modules.js';
 import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, WEAPON_GROUPS } from '../../rules.js';
 import { VALUED_CONDITIONS } from '../../conditions.js';
 
@@ -87,6 +87,13 @@ export default {
     // A penalty never takes a Speed below 5 feet, and a Speed of 0 stays 0 (data.min; "Penalties can't reduce your Speeds below 5 feet", Player Core p. 420).
     speed: { base: 0, data: { min: 5 }, pointer: '/stat_block/offense/speed/movement/0/value' },
     class_dc: { base: 10, pointer: '/character/class_dc' },
+    // Innate spells (fc82.32, Player Core p. 298): "When you gain an innate spell, you become trained in the spell attack
+    // modifier and spell DC statistics. At 12th level, these proficiencies increase to expert. Unless noted otherwise,
+    // Charisma is your spellcasting attribute modifier for innate spells." The rank is outside rank.*, so it isn't in
+    // proficiencies; character.js writes the numbers only on an innate spells block.
+    'spells.innate_rank': { base: 1 },
+    'spells.innate_attack': { base: 0, data: { attribute: 'cha' } },
+    'spells.innate_dc': { base: 10, data: { attribute: 'cha' } },
     // A skill's modifier; the host gives each one it lists a pointer (labs.md §7: the creature's skills list).
     ...Object.fromEntries(SKILLS.map((s) => [`skills.${s}`, { base: 0, data: { attribute: SKILL_ATTRIBUTES[s] } }])),
   },
@@ -103,6 +110,8 @@ export default {
       proficient(`saves.${s}`, `rank.saves.${s}`),
     ]),
     proficient('class_dc', 'rank.class_dc'),
+    { target: 'spells.innate_rank', compute: FROM_LEVEL, args: { level: 12, value: 1 } },
+    ...['spells.innate_attack', 'spells.innate_dc'].flatMap((n) => [{ target: n, from: 'attributes.cha', bonus_type: 'ability' }, proficient(n, 'spells.innate_rank')]),
     ...SKILLS.flatMap((s) => [
       { target: `skills.${s}`, from: `attributes.${SKILL_ATTRIBUTES[s]}`, bonus_type: 'ability' },
       proficient(`skills.${s}`, `rank.skills.${s}`),

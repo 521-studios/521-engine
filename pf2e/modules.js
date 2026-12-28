@@ -83,6 +83,8 @@ const finesseEnfeebled = ({ graph, args }) => {
 const drainedHpCharacter = ({ graph, args }) => -Math.max(1, graph.resolve('level')) * args.value;
 // Propulsive (Player Core p. 283): half your Strength modifier to damage if it's positive, all of it if it's negative.
 const propulsive = ({ graph }) => { const s = graph.resolve('attributes.str'); return s > 0 ? Math.floor(s / 2) : s; };
+// A value from a level on (fc82.32: innate spell proficiency is expert from 12th, Player Core p. 298).
+const fromLevel = ({ graph, args }) => (graph.resolve('level') >= args.level ? args.value : 0);
 
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:dc73adc787cb': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
@@ -90,7 +92,8 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:1082ca427a81': weaponSpecialization,
   'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed,
   'cmp:447aa816e94c': whenNode, 'cmp:0e2e86c1d44b': criticalSpecialization, 'cmp:98740d49e2f6': armorCheck,
-  'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive };
+  'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
+  'cmp:9a9f6d7a2dbd': fromLevel };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
@@ -110,3 +113,4 @@ export const FINESSE_CLUMSY = 'cmp:d52e2cb5e2b4';
 export const FINESSE_ENFEEBLED = 'cmp:2cc420320f42';
 export const DRAINED_HP_CHARACTER = 'cmp:4f4994b40d66';
 export const PROPULSIVE = 'cmp:9b916efabf3c';
+export const FROM_LEVEL = 'cmp:9a9f6d7a2dbd';
