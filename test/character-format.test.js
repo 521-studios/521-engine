@@ -154,6 +154,27 @@ test("an appended damage component keeps its other fields, as applyTo keeps them
   assert.deepEqual(damage[1], { persistent: true, notes: 'x', formula: '1d6', damage_type: 'fire', subtype: 'attack_damage', type: 'stat_block_section' });
 });
 
+// fc82.21: the document is the default state, every switch off. Runes aren't in 0.1, so fixture records stand in.
+test('a keyed component is a note on the first printed one, never in the damage list; a keyed count is its component\'s formula in that situation', () => {
+  const sword = byKey.get(SWORD);
+  const t = 'strikes.{app}.melee.damage';
+  const runed = { ...sword, effects: [...sword.effects,
+    { target: t, op: 'append', against: 'undead', value: { count: 1, die: 6, type: 'vitality', persistent: true } },
+    { target: t, op: 'append', value: { count: 1, die: 4, type: 'spirit' } },
+    { target: `${t}.${sword.id}@{app}.count`, value: 1, against: 'unholy targets' },
+    { target: `${t}.0.die`, value: 2, situation: 'while raging' },
+    { target: `${t}.0.flat`, value: 2, situation: 'while raging' },
+    { target: `${t}.0.flat`, value: 1, against: 'giants' }] };
+  // The vitality append and the spirit one share a source, so the spirit one goes on a second record.
+  const holy = { ...runed, effects: runed.effects.filter((e) => e.value?.type !== 'spirit') };
+  const damage = write(F1.steps, { [SWORD]: holy }).stat_block.offense.offensive_actions[0].attack.damage;
+  assert.deepEqual(damage.map((d) => [d.formula, d.damage_type, d.notes]),
+    [['1d8+4', 'slashing', '1d10+6 while raging, +1 vs. giants, +1d6 persistent vitality vs. undead']], 'die and flat in one situation are one formula');
+  const spirit = { ...runed, effects: runed.effects.filter((e) => e.against !== 'undead') };
+  const both = write(F1.steps, { [SWORD]: spirit }).stat_block.offense.offensive_actions[0].attack.damage;
+  assert.deepEqual(both.map((d) => [d.formula, d.damage_type, d.notes]), [['1d8+4', 'slashing', '1d10+6 while raging, +1 vs. giants'], ['1d4', 'spirit', '2d4 vs. unholy targets']]);
+});
+
 test('plain gear is listed: everything equipped that has a published record', () => {
   const backpack = { id: 'pf2e:equipment:backpack', name: 'Backpack', type: 'equipment', json: { name: 'Backpack', aonid: 2, 'game-obj': 'Equipment', stat_block: {} } };
   const sb = write([...F1.steps, equip('01JG4ZA0000000000000000098', { id: backpack.id })], { [backpack.id]: backpack }).stat_block;

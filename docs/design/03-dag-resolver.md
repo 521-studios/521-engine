@@ -145,7 +145,8 @@ class DAG {
                               // explain() lists the nodes a compute read. op 'set' replaces the base:
                               // the last set added wins, and add modifiers stack on top of it.
                               // where: { key: value } applies it only to target nodes whose data matches.
-                              // against: 'label' (an add only) makes it situational: never in resolve(), see explain()
+                              // against or situation: 'label' (an add, or an append, fc82.21) makes it situational:
+                              // never in resolve(), see explain() and view()
                               // op 'append' on a damage node adds a component (doc 13)
                               // ops 'rank' (value 0-4) and 'increase' only on a rank node; level: when it counts (doc 14 §3)
   removeModifiersBySource(sourceId)
@@ -159,11 +160,18 @@ class DAG {
   resolve(name)               // resolve a single node, returning its value; throws for a damage node, and with a code
                               // ('cycle', 'missing_node', 'unknown_node') when it can't (doc 14 §5)
   explain(name)               // a node's base, data, modifiers (with any where; a data.min floor is a line of its own) and resolved value;
-                              // with situational modifiers, situational: [{ against, resolved, modifiers }], one per label
-                              // (sorted): the node's own modifiers and that label's, stacked together, so a situational
+                              // with situational modifiers, situational: [{ against, situation?, resolved, modifiers }], one
+                              // per switch (sorted; a label compares trimmed and ignoring case, spelled as the first source
+                              // in sorted order writes it; against and situation with one label are two): the node's own
+                              // modifiers and that switch's, stacked together, so a situational
                               // status bonus and one that always applies count once. A node reading another reads its value.
                               // a damage node's formula and components
   resolveAll()                // resolve the entire graph
+  view([{ against } | { situation }])  // fc82.21: a read-only view with those switches on, its own memo; same nodes and
+                              // modifiers. A keyed line or appended component counts while its key is on, through the one
+                              // total, so stacking is right; from and compute reads go through the view. Its situational()
+                              // lists only the keys that are off, on top of what's on; parts() includes lines that are on.
+                              // With nothing on it equals the graph. Make another after the graph changes.
   getResolved()               // return all resolved values as a plain object
 
   // Stacking rules

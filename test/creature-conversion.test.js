@@ -163,5 +163,5 @@ test('a relative printed situational line becomes an effect with against; absolu
   ]);
   const dag = load(doc);
   assert.deepEqual(diff(doc, dag.applyTo(doc)), [], 'the printed numbers, unchanged');
-  assert.deepEqual(dag.explain('saving_throws.will').situational.map((x) => [x.against, x.resolved]), [['Shove, Trip, or being knocked prone', 22], ['death effects', 19], ['fear', 22], ['fire', 21], ['magic', 21], ['mental', 24], ['occult', 22]]);
+  assert.deepEqual(dag.explain('saving_throws.will').situational.map((x) => [x.against, x.resolved]), [['death effects', 19], ['fear', 22], ['fire', 21], ['magic', 21], ['mental', 24], ['occult', 22], ['Shove, Trip, or being knocked prone', 22]]);
 });
