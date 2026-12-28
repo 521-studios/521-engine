@@ -118,7 +118,11 @@ function write(result, { name, license } = {}, graph, drawn) {
   // Traits, languages and senses: the build's lists (fc82.2), each entry by its printed name, else its id in title case.
   // Each is [entry id, what's written], so paths can name the entry's sources (fc82.19).
   const held = (list) => (result.held?.[list] ?? []).map((e) => [e.id, e.name ?? title(e.id)]);
-  const traitList = held('traits').filter(([, t]) => !RARITY.has(t.toLowerCase())).map(([id, t]) => [id, { name: t, type: 'trait' }]);
+  // A trait entry with its published ids (aonid, game_id, entry_id) carries them, as pfsrd2-data writes a trait (fc82.14).
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const traitList = (result.held?.traits ?? []).map((e) => [e.id, e.name ?? title(e.id), e]).filter(([, t]) => !RARITY.has(t.toLowerCase()))
+    .map(([id, t, e]) => [id, { name: t, type: 'trait', ...(Number.isInteger(e.aonid) && /^[0-9a-f]{32}$/.test(e.game_id ?? '') && UUID.test(e.entry_id ?? '')
+      ? { 'game-obj': 'Traits', 'game-id': e.game_id, 'entry-id': e.entry_id, link: { alt: t, aonid: e.aonid, 'game-obj': 'Traits', name: t, type: 'link' } } : {}) }]);
   const languageList = held('languages').map(([id, l]) => [id, section('language', { name: l })]).sort(([, a], [, b]) => byName('Common')(a, b));
   // The strongest of a vision family shows; held keeps every entry.
   const sensed = new Set((result.held?.senses ?? []).map((e) => e.id));
@@ -348,11 +352,12 @@ function write(result, { name, license } = {}, graph, drawn) {
   // pfsrd2-data writes a creature's: its name, the reaction and its link (the link is the rules, as a printed creature has
   // it). A person's record can add here, so only a link to a known kind of record is written; the rest is skipped, reported.
   const LINKED = ['Actions', 'Feats', 'MonsterAbilities'];
+  // pfsrd2's ability name: 2 characters or more, a word character among them (creature.schema 1.4).
+  const unnamed = (e) => typeof e.name !== 'string' || e.name.trim().length < 2 || !/\w/.test(e.name);
   const reactions = [];
   const linked = new Set(); // one reaction from two sources (two ids, one link): written once
   for (const e of result.held?.['abilities.reactive'] ?? []) {
-    // pfsrd2's ability name: 2 characters or more, a word character among them (creature.schema 1.4).
-    const why = typeof e.name !== 'string' || e.name.trim().length < 2 || !/\w/.test(e.name) ? 'no name' : !LINKED.includes(e.game_obj) ? 'no known game_obj'
+    const why = unnamed(e) ? 'no name' : !LINKED.includes(e.game_obj) ? 'no known game_obj'
       : !Number.isInteger(e.aonid) ? 'no aonid' : undefined;
     if (why) { skipped.push({ list: 'abilities.reactive', id: e.id, why }); continue; }
     if (linked.has(`${e.game_obj}:${e.aonid}`)) continue;
@@ -361,6 +366,31 @@ function write(result, { name, license } = {}, graph, drawn) {
       links: [{ alt: e.name.trim(), aonid: e.aonid, 'game-obj': e.game_obj, name: e.name.trim(), type: 'link' }] }));
   }
   if (reactions.length) (sb.defense.reactive_abilities ??= []).push(...reactions);
+
+  // Automatic abilities (fc82.14, 521-Architect): rules that change no number, on the sheet where a printed creature has
+  // them. Each { id, name } with a link (aonid, game_obj), its text, or printed: true, the text of the printed ability of
+  // that name on the record that adds it. on: 'hitpoints' puts it on the Hit Points line (void healing). After chain and
+  // wood's abilities, whose paths keep their indexes. A bad entry is skipped and reported.
+  const autos = { hitpoints: [], defense: [] };
+  const seen = new Set();
+  for (const e of result.held?.['abilities.automatic'] ?? []) {
+    const link = e.aonid !== undefined || e.game_obj !== undefined;
+    const from = e.printed === true ? (e.sources ?? []).map((src) => applications.find((a) => a.path === src.slice(src.lastIndexOf('@') + 1)))
+      .map((a) => a?.record.json?.[a.record.type]?.abilities?.find((x) => x?.name === e.name && typeof x.text === 'string')).find(Boolean) : undefined;
+    const why = unnamed(e) ? 'no name' : ![undefined, 'hitpoints'].includes(e.on) ? 'no known place'
+      : link && !LINKED.includes(e.game_obj) ? 'no known game_obj' : link && !Number.isInteger(e.aonid) ? 'no aonid'
+        : e.printed === true && !from ? 'no printed ability' : !link && !from && (typeof e.text !== 'string' || !e.text.trim()) ? 'no text' : undefined;
+    if (why) { skipped.push({ list: 'abilities.automatic', id: e.id, why }); continue; }
+    const name = e.name.trim();
+    const key = link ? `${e.game_obj}:${e.aonid}` : `${e.on}:${name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const links = [...(link ? [{ alt: name, aonid: e.aonid, 'game-obj': e.game_obj, name, type: 'link' }] : []), ...(from?.links ?? [])];
+    const text = from?.text ?? (typeof e.text === 'string' && e.text.trim() ? e.text.trim() : undefined);
+    autos[e.on ?? 'defense'].push(section('ability', { name, ability_type: 'automatic', ...(text ? { text } : {}), ...(links.length ? { links } : {}) }));
+  }
+  if (autos.hitpoints.length) (sb.defense.hitpoints[0].automatic_abilities ??= []).push(...autos.hitpoints);
+  if (autos.defense.length) (sb.defense.automatic_abilities ??= []).push(...autos.defense);
 
   // A shield adds AC only while raised: an AC note, as on a creature (the first shield equipped).
   const shield = equipped.find((a) => gearKind(a.record.json) === 'shield');

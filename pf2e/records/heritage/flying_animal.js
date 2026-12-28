@@ -6,9 +6,10 @@ export default {
   entry_id: 'd93ea507-e165-4afc-b0d3-143d8d5826cd',
   effects: [
     { target: 'speed', value: 20, bonus_type: 'speed' },
+    // Print gives the rule no name, so it takes the heritage's (521-Architect, fc82.14).
+    { target: 'abilities.automatic', op: 'add', entry: { id: 'flying_animal', name: 'Flying Animal', text: 'You can still slow your descent, so you take no damage from falling, regardless of the distance you fall.' } },
   ],
   choices: [
     animalAttack(['beak', 'claw', 'jaws', 'talon', 'wing']),
   ],
-  not_encoded: ['You can still slow your descent, so you take no damage from falling, regardless of the distance you fall.'],
 };

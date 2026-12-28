@@ -8,6 +8,7 @@ export default {
     add('traits', 'dhampir', 'Dhampir'),
     add('senses', 'low_light_vision', 'Low-Light Vision', { instead: { has: 'low_light_vision', in: 'ancestry.senses', entry: { id: 'darkvision', name: 'Darkvision' } } }),
     add('ancestry.feat_traits', 'dhampir', 'Dhampir'),
+    // "You have the void healing ability": on the Hit Points line, linked, as Monster Core's undead have it (fc82.14).
+    { target: 'abilities.automatic', op: 'add', entry: { id: 'void_healing', name: 'void healing', aonid: 83, game_obj: 'MonsterAbilities', on: 'hitpoints' } },
   ],
-  not_encoded: ['You have the void healing ability: you are harmed by vitality damage and healed by void effects as if you were undead.'],
 };

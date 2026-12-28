@@ -193,8 +193,7 @@ test('every heritage overlay names a published heritage, and its not_encoded rul
     assert.ok(ids.has(o.entry_id));
     for (const t of o.not_encoded ?? []) assert.ok(typeof t === 'string' && t.length > 20, h.name);
   }
-  assert.deepEqual(['seer_elf', 'whisper_elf', 'woodland_elf', 'arctic_elf', 'dhampir', 'flying_animal'].map((h) => (overlayFor({ entry_id: HERITAGES[h]['entry-id'] }).not_encoded ?? []).length), [0, 2, 2, 1, 1, 1]);
-  assert.equal(overlayFor({ entry_id: ANIMAL['entry-id'] }).not_encoded.length, 2, 'Awakened Form and Awakened Mind');
+  assert.deepEqual(['seer_elf', 'whisper_elf', 'woodland_elf', 'arctic_elf', 'dhampir', 'flying_animal'].map((h) => (overlayFor({ entry_id: HERITAGES[h]['entry-id'] }).not_encoded ?? []).length), [0, 2, 2, 1, 0, 0], 'dhampir and flying animal: on the sheet (fc82.14)');
 });
 
 test('Human heritages: Skilled Human is trained, then expert at 5th; Versatile Human takes a general feat', () => {
@@ -826,4 +825,45 @@ test('resistance runes: the composed ref\'s key includes choices, sorted, so a f
   assert.equal(fetched({ b: 'x', damage_type: 'fire' }, { damage_type: 'fire', b: 'x' }), 1, 'key order doesn\'t matter');
   assert.equal(fetched({ damage_type: 'fire' }, { damage_type: 'fire' }), 1);
   assert.ok(checkUserRecord({ name: 'x', breaks: [{ id: 'a', node: 'ac', text: 't' }] }).errors.includes('unknown field breaks'));
+});
+
+// Rules that change no number, on the sheet where a printed creature has them (fc82.14, 521-Architect).
+test('void healing on the Hit Points line, linked; the Awakened abilities with the printed text; Flying Animal and Water-dwelling by name; the aquatic trait linked, no Aquatic ability', () => {
+  const autos = (p) => (p.doc.defense.automatic_abilities ?? []).map((a) => a.name);
+  const dh = pc(HUMAN, HERITAGES.dhampir);
+  assert.deepEqual(dh.doc.defense.hitpoints[0].automatic_abilities, [{ name: 'void healing', ability_type: 'automatic', subtype: 'ability', type: 'stat_block_section',
+    links: [{ alt: 'void healing', aonid: 83, 'game-obj': 'MonsterAbilities', name: 'void healing', type: 'link' }] }].map((a) => ({ ...a })));
+  assert.deepEqual(autos(dh), [], 'on the Hit Points line and nowhere else');
+  const jaws = [['attack', atk('jaws')]];
+  const animal = pc(ANIMAL, ANIMAL_HERITAGES.flying_animal, { her: jaws });
+  const printed = Object.fromEntries(ANIMAL.ancestry.abilities.map((a) => [a.name, a]));
+  for (const n of ['Awakened Form', 'Awakened Mind']) {
+    const a = animal.doc.defense.automatic_abilities.find((x) => x.name === n);
+    assert.deepEqual([a.text, a.links], [printed[n].text, printed[n].links], n);
+  }
+  assert.deepEqual(autos(animal), ['Awakened Form', 'Awakened Mind', 'Flying Animal']);
+  const swim = (form) => pc(ANIMAL, ANIMAL_HERITAGES.swimming_animal, { her: [...jaws, ['form', { id: `pf2e:option:swimming-animal:${form}` }, form === 'water-dwelling' ? [['land', value('no')]] : []]] });
+  const aquatic = swim('aquatic');
+  assert.deepEqual(aquatic.doc.creature_type.traits.find((t) => t.name === 'Aquatic'), { name: 'Aquatic', type: 'trait', 'game-obj': 'Traits',
+    'game-id': '978beb291b7b1c2b3bd65e46fa769e12', 'entry-id': '39079c38-3252-4884-b6fd-ca734419be16', link: { alt: 'Aquatic', aonid: 533, 'game-obj': 'Traits', name: 'Aquatic', type: 'link' } });
+  assert.deepEqual(autos(aquatic), ['Awakened Form', 'Awakened Mind']);
+  assert.deepEqual(swim('water-dwelling').doc.defense.automatic_abilities.at(-1).text, 'You can hold your breath underwater for 10 minutes before needing air.');
+  for (const o of ['pf2e:option:swimming-animal:aquatic', 'pf2e:option:swimming-animal:water-dwelling']) assert.equal(recordFor({ id: o }).not_encoded, undefined, o);
+  assert.equal(overlayFor({ entry_id: ANIMAL['entry-id'] }).not_encoded, undefined);
+  // Crossing out the heritage takes its ability.
+  const h = dh.applications.find((a) => a.slot === 'root/heritage');
+  const crossed = build(ROOT, [...dh.input, { kind: 'cross', id: '01JG4ZZ0000000000000000001', v: 1, params: { on: { app: h.path } } }], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.equal(characterDocument(crossed, { name: 'X' }).json.stat_block.defense.hitpoints[0].automatic_abilities, undefined);
+});
+
+test('a person\'s automatic ability: a bad entry is skipped and reported; a text one is written', () => {
+  const add = (entry) => ({ target: 'abilities.automatic', op: 'add', entry });
+  const base = pc(HUMAN);
+  const steps = [...base.input, { kind: 'give', id: '01JG4ZZ0000000000000000002', v: 1, params: { record: { json: { name: 'Mine', effects: [
+    add({ id: 'a', name: 'Gills', text: 'You breathe water.' }), add({ id: 'b', name: '!!', text: 'x' }), add({ id: 'c', name: 'Odd', text: 'x', on: 'speed' }),
+    add({ id: 'd', name: 'Bad Link', aonid: 1, game_obj: 'javascript:' }), add({ id: 'e', name: 'Blank' }), add({ id: 'f', name: 'Ghost', printed: true }),
+  ] } } } }];
+  const doc = characterDocument(build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS }), { name: 'X' });
+  assert.deepEqual(doc.json.stat_block.defense.automatic_abilities.map((a) => [a.name, a.text]), [['Gills', 'You breathe water.']]);
+  assert.deepEqual(doc.skipped.map((s) => [s.id, s.why]), [['b', 'no name'], ['c', 'no known place'], ['d', 'no known game_obj'], ['e', 'no text'], ['f', 'no printed ability']]);
 });
