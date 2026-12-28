@@ -53,7 +53,7 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
 // loadRecord(ref): the record, null (no such record) or undefined (not fetched yet). options: registry (compute
 // modules), lists ({ skills: [...] }: the lists a filter may name; an entry is an id, or { id, name } where the id
 // alone can't give the printed name: 'mi_go' is "Mi-Go" (fc82.1)).
-export function build(root, steps, loadRecord, { registry, lists = {}, userCap = USER_CAPS.build } = {}) {
+export function build(root, steps, loadRecord, { registry, lists = {}, userCap = USER_CAPS.build, userReads = USER_CAPS.reads, userPairs = USER_CAPS.pairs } = {}) {
   const listed = (list, id) => (typeof id !== 'string' ? undefined
     : (own(lists, list) ?? []).find((e) => (typeof e === 'string' ? e : typeof e?.id === 'string' ? e.id : undefined) === id));
   const marks = [];
@@ -187,9 +187,12 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     }
     if (expansion && !expansions.has(expansion)) {
       const nodesOf = Object.fromEntries(Object.entries(x.nodes).map(([n, d]) => [fill(n, '{new}', pick.value), { ...d, data: { ...d.data } }]));
-      expansions.set(expansion, { app: `root/new:${expansion}`, level: 0, obj: { id: root.id, nodes: nodesOf, effects: filled(x.effects ?? [], '{new}', pick.value) } });
+      expansions.set(expansion, { app: `root/new:${expansion}`, level: 0, obj: { id: root.id, nodes: nodesOf, effects: filled(x.effects ?? [], '{new}', pick.value) }, user: app.user });
       for (const n of Object.keys(nodesOf)) nodes.add(n);
     }
+    // An expansion counts toward the user caps only if every pick that makes it is a user record's: a published pick
+    // of the same Lore clears the flag, whichever came first (521-Architect, #129).
+    if (expansion && !app.user) expansions.get(expansion).user = false;
     // data.label: the name of the pick with the smallest step id, so stored order doesn't matter.
     const ex = expansion && expansions.get(expansion);
     if (ex && !(ex.by < s.id)) {
@@ -228,16 +231,37 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     ...expansions.values(),
     ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user })),
   ];
-  // User effects across the build (doc 14 §7): counted in application path order, so by step id whatever the stored
-  // order. From the record that would pass the cap on, each loads none of its effects and is marked: the newest go.
-  let userEffects = 0;
+  // User effects across the build (doc 14 §7), under three caps: effects; effects that read (a from), whose chains and
+  // cycles cost the most; and effect-node pairs once wildcards are matched, counted without building them (521-Architect).
+  // Counted in application path order, so by step id whatever the stored order. From the record that would pass a cap
+  // on, each loads none of its effects and is marked: the newest go.
+  const caps = { effects: userCap, reads: userReads, pairs: userPairs };
+  const used = { effects: 0, reads: 0, pairs: 0 };
+  const matched = new Map(); // wildcard target -> how many nodes it reaches
+  const reach = (t) => {
+    if (typeof t !== 'string' || !t.includes('*')) return 1;
+    if (!matched.has(t)) {
+      const want = t.split('.');
+      let n = 0;
+      for (const name of nodes) {
+        const have = name.split('.');
+        if (have.length === want.length && want.every((w, k) => (w === '*' ? have[k] !== '' : w === have[k]))) n++;
+      }
+      matched.set(t, n);
+    }
+    return matched.get(t);
+  };
+  let over = false;
   for (const o of unsorted.filter((x) => x.user).sort((a, b) => cmp(a.app, b.app))) {
-    const n = o.obj.effects?.length ?? 0;
-    if (userEffects + n > userCap) {
-      userEffects = Infinity;
-      mark('too_many_user_effects', { app: o.app, cap: userCap });
+    const effects = o.obj.effects ?? [];
+    const cost = { effects: effects.length, reads: effects.filter((e) => e.from !== undefined).length, pairs: effects.reduce((n, e) => n + reach(fill(e.target, '{app}', o.app)), 0) };
+    const limit = over ? used.limit : Object.keys(caps).find((k) => used[k] + cost[k] > caps[k]);
+    if (limit) {
+      over = true;
+      used.limit = limit;
+      mark('too_many_user_effects', { app: o.app, limit, cap: caps[limit] });
       o.obj = { ...o.obj, effects: [] };
-    } else userEffects += n;
+    } else for (const k of Object.keys(caps)) used[k] += cost[k];
   }
   // User records load after every published one, so a node both declare is always the published record's (a user
   // record can't take over a published node's base or data, only add effects to it).
@@ -285,24 +309,44 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const graph = load();
   // A user effect whose target names nothing in the build is marked and does nothing; the rest of its record applies.
   // (A published record's is the overlay's mistake, caught by its own tests.)
-  const known = new Set([...graph.names(), ...graph.lists(), ...graph.damages()]);
+  const numbers = new Set(graph.names());
+  const unread = [];
+  const known = new Set([...numbers, ...graph.lists(), ...graph.damages()]);
   for (const o of objects) {
     if (!o.user || o.bad) continue;
     o.obj.effects.forEach((e, i) => {
       const t = fill(e.target, '{app}', o.app);
       if (typeof t === 'string' && !t.includes('*') && !known.has(t)) mark('bad_reference', { app: o.app, effect: o.index[i], node: t });
+      // A from that names no number node is dropped here, all at once, not one resolve at a time (fc82.19).
+      const f = fill(e.from, '{app}', o.app);
+      if (typeof f === 'string' && !numbers.has(f)) {
+        unread.push([`${o.obj.id}@${o.app}`, i]);
+        mark('bad_reference', { app: o.app, effect: o.index[i], node: f });
+      }
     });
   }
+  graph.removeEffects(unread);
+  // Cycles (fc82.19): one mark per application, with the first path found as an example.
+  const cycles = new Map(); // app -> { path, effects }
+  const cycled = (o, effect, path) => {
+    if (!cycles.has(o.app)) cycles.set(o.app, { path, effects: new Set() });
+    cycles.get(o.app).effects.add(o.index[effect]);
+  };
   const names = [...graph.names(), ...graph.lists()].sort(); // a list's instead reads another list (fc82.2)
   for (let from = 0; from < names.length;) {
     const failures = [];
     const taken = new Set();
     let first = names.length;
+    // A node on a cycle found this round finds the same cycle again: skip it. The next round starts at first, before
+    // every skipped node, so each is resolved again then (521-Architect: a 50-node loop was found 50 times).
+    const looped = new Set();
     for (let i = from; i < names.length; i++) {
+      if (looped.has(names[i])) continue;
       try {
         graph.resolve(names[i]);
       } catch (e) {
         if (e.code !== 'cycle' && e.code !== 'missing_node') throw e;
+        if (e.code === 'cycle') e.path.forEach((n) => looped.add(n));
         const culprits = e.code === 'cycle' ? e.sources : [e.by];
         const keys = culprits.map((c) => `${c.source}#${c.effect}`);
         if (keys.some((k) => taken.has(k))) continue;
@@ -311,15 +355,39 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         first = Math.min(first, i);
       }
     }
+    const drop = [];
     for (const [e, culprits] of failures) {
+      // A cycle with a user effect in it drops the user effects on it, and every other user effect that reads from a
+      // node on its path into another: so a homemade "Strength from AC" never takes the real Dexterity out of AC, and
+      // 2,000 user cycles through one node go in one round, not one a round (521-Architect). Published records have no
+      // cycles among themselves; one that does drops the effects the cycle names.
+      let dropped = false;
+      if (e.code === 'cycle' && culprits.some((c) => owner.get(c.source)?.user)) {
+        const on = new Set(e.path);
+        for (const n of on) {
+          for (const m of graph.effectsOn(n)) {
+            const o = owner.get(m.source);
+            if (!o?.user || m.from === undefined || !on.has(m.from)) continue;
+            drop.push([m.source, m.effect]);
+            cycled(o, m.effect, e.path);
+            dropped = true;
+          }
+        }
+        // Each user effect named in the cycle is one of those, so this always drops; the check keeps the loop finite
+        // should that ever not hold.
+        if (dropped) continue;
+      }
       for (const { source, effect } of culprits) {
         const o = owner.get(source);
-        graph.removeEffect(source, effect);
-        mark(e.code === 'cycle' ? 'cycle' : 'bad_reference', { app: o.app, effect: o.index[effect], ...(e.code === 'cycle' ? { path: e.path } : { node: e.node }) });
+        drop.push([source, effect]);
+        if (e.code === 'cycle') cycled(o, effect, e.path);
+        else mark('bad_reference', { app: o.app, effect: o.index[effect], node: e.node });
       }
     }
+    graph.removeEffects(drop);
     from = first;
   }
+  for (const [app, { path, effects }] of [...cycles].sort(([a], [b]) => cmp(a, b))) mark('cycle', { app, effects: [...effects].sort((a, b) => a - b), path });
   const values = graph.resolveAll();
 
   // The end check (doc 14 §5, step 6): counts, pools, filters, distinct. A count, pool or filter that reads a node

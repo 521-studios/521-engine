@@ -301,10 +301,25 @@ export class DAG {
     }
   }
 
+  // The live effects on a node, where included: { source, effect, from } (build()'s cycle drop, fc82.19).
+  effectsOn(name) {
+    const data = this.#nodes.get(name)?.data;
+    const matches = (d, v) => d === v || (Array.isArray(d) && d.includes(v));
+    return this.#targeting(name).filter((m) => !m.where || Object.entries(m.where).every(([k, v]) => matches(data?.[k], v)))
+      .map((m) => ({ source: m.source, effect: m.effect, from: m.from }));
+  }
+
   // One loaded effect: build() drops an effect that fails a resolve (doc 14 §5). It's marked dropped, not removed,
   // so the target index stands: a build dropping many cycles one at a time doesn't rebuild it each time.
   removeEffect(source, effect) {
-    for (const m of this.#modifiers) if (m.source === source && m.effect === effect) m.dropped = true;
+    this.removeEffects([[source, effect]]);
+  }
+
+  // Many at once, in one pass over the modifiers: build() drops up to 2,000 user effects together (fc82.19).
+  removeEffects(pairs) {
+    if (!pairs.length) return;
+    const keys = new Set(pairs.map(([source, effect]) => `${source}#${effect}`));
+    for (const m of this.#modifiers) if (m.effect !== undefined && keys.has(`${m.source}#${m.effect}`)) m.dropped = true;
     this.#resolved = null;
   }
 

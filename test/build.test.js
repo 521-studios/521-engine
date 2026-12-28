@@ -87,7 +87,7 @@ test('a cycle drops its effects and marks their applications; a missing read dro
     q: rec('q', { effects: [{ target: 'a.y', from: 'a.x' }, { target: 'a.y', from: 'nowhere' }] }),
   };
   const r = run(records, [choice('A', 'root/feat-a', { id: 'p' }), choice('B', 'root/feat-b', { id: 'q' })]);
-  assert.deepEqual(r.marks.map(({ code, app, effect }) => [code, app, effect]).sort(), [['bad_reference', 'B', 1], ['cycle', 'A', 1], ['cycle', 'B', 0]]);
+  assert.deepEqual(r.marks.map(({ code, app, effect, effects }) => [code, app, effect ?? effects]).sort(), [['bad_reference', 'B', 1], ['cycle', 'A', [1]], ['cycle', 'B', [0]]]);
   assert.deepEqual([r.graph.resolve('a.x'), r.graph.resolve('a.y')], [1, 0]);
 });
 
@@ -212,8 +212,8 @@ test('many cycles drop in few rounds; a missing pool names its choices; distinct
   const n = 400;
   const records = { loop: rec('loop', { effects: Array.from({ length: n }, () => ({ target: 'a.x', from: 'a.x' })) }) };
   const r = run(records, [choice('A', 'root/pick', { id: 'loop' })]);
-  assert.equal(r.marks.filter((m) => m.code === 'cycle').length, n);
-  assert.deepEqual(r.marks.map((m) => m.effect).slice(0, 3), [0, 1, 2]);
+  // One mark for the application, every effect listed (fc82.19).
+  assert.deepEqual(r.marks.map(({ code, app, effects, path }) => [code, app, effects.length, effects.slice(0, 3), path]), [['cycle', 'A', n, [0, 1, 2], ['a.x', 'a.x']]]);
   const root = { ...ROOT, choices: [{ id: 'p', level: 1, pool: 'nope', options: ['x'], effects: [{ target: 'a.{pick}', value: 1 }] }, { id: 'q', level: 1, pool: 'nope', distinct: true, from: { type: 'feat' } }] };
   const v = (version) => ({ entry_id: 'e1', version });
   const two = build(root, [choice('A', 'root/q', v('1.3')), choice('B', 'root/q', v('1.4'))], () => rec('f'));

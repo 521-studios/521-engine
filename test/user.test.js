@@ -70,11 +70,11 @@ test('user effects across the build: from the record that passes the cap on, non
   const steps = [pick('S1', 'p', 'x'), pick('S2', 'q', 'y'), pick('S3', 'r', 'z')];
   for (const order of [steps, [...steps].reverse()]) {
     const r = run(records, order, { userCap: 3 });
-    assert.deepEqual(r.marks, [{ code: 'too_many_user_effects', app: 'S2', cap: 3 }, { code: 'too_many_user_effects', app: 'S3', cap: 3 }]);
+    assert.deepEqual(r.marks, [{ code: 'too_many_user_effects', app: 'S2', limit: 'effects', cap: 3 }, { code: 'too_many_user_effects', app: 'S3', limit: 'effects', cap: 3 }]);
     assert.deepEqual([r.graph.resolve('a'), r.graph.resolve('b')], [2, 0], 'S3 would fit, but is newer than S2');
     assert.equal(r.steps.every((s) => s.status === 'applied'), true, 'the entry stays, only its effects go');
   }
-  assert.equal(USER_CAPS.build, 2000);
+  assert.equal(USER_CAPS.build, 1000);
 });
 
 test('review of #128: a granted user record is checked; a user node never takes over a published one; json.sources and appends are shaped', () => {
@@ -104,9 +104,95 @@ test("521-Architect's review of #128: a json copy with no lab is a user's; field
   const homebrew = { id: 'homebrew', effects: [{ target: 'a', compute: 'cmp:1' }] };
   const r = build(ROOT, [{ kind: 'choice', id: 'S1', v: 1, params: { slot: 'root/p', pick: { json: homebrew } } }], () => homebrew);
   assert.deepEqual(r.steps[0], { id: 'S1', status: 'waiting', reason: "not a valid user record: effects/0: compute isn't allowed in a user record" });
-  assert.deepEqual(errs({ traits: { a: 1 }, name: null }), ['name has the wrong shape', 'traits has the wrong shape']);
+  assert.deepEqual(errs({ traits: { a: 1 }, name: null }), ['traits has the wrong shape', 'name has the wrong shape']);
   assert.deepEqual(errs({ choices: [{ id: 3, options: 'x' }], grants: [{ id: 'g', level: 'one', ref: {} }], effects: [{ target: 'a', from: 5 }] }),
     ['effects/0: from has the wrong shape', 'choices/0: id has the wrong shape', 'choices/0: options has the wrong shape', 'grants/0: level has the wrong shape']);
   assert.deepEqual(errs({ effects: [{ target: 'ac', value: 1e308 }] }), [`/effects/0/value: a number past ${USER_CAPS.number}`]);
   assert.equal(ok({ effects: [{ target: 'ac', value: -USER_CAPS.number }] }).ok, true);
+});
+
+// Cycles and missing reads in user records (fc82.19, 521-Architect): user edges go, published ones stay, all at once.
+import { Registry } from '../src/index.js';
+const REG = new Registry();
+REG.addModule('cmp:5e1f', ({ graph }) => graph.resolve('str') + 1);
+const BODY = {
+  id: 'root', nodes: { str: { base: 2 }, dex: { base: 3 }, ac: { base: 10 }, atk: { base: 0 }, x: { base: 0 } },
+  effects: [{ target: 'ac', from: 'dex' }, { target: 'atk', compute: 'cmp:5e1f' }],
+  choices: Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, level: 1, from: { type: 'feat' } })),
+};
+// The build and reads caps are lifted here, so the drops themselves are what's tested.
+const many = (records, caps = { userReads: 2000, userCap: 2000 }) => {
+  const steps = records.map((_, i) => pick(`S${String(i).padStart(2, '0')}`, `p${i}`, `r${i}`));
+  return build(BODY, steps, (ref) => records[Number(ref.lab.id.slice(1))], { registry: REG, ...caps });
+};
+
+test('a user effect closing a cycle with published ones is dropped, and the published ones stay: "Dexterity from AC" leaves AC alone', () => {
+  const r = many([user('r0', [{ target: 'dex', from: 'ac' }, { target: 'dex', value: 1 }])]);
+  assert.deepEqual(r.marks, [{ code: 'cycle', app: 'S00', effects: [0], path: ['ac', 'dex', 'ac'] }]);
+  assert.deepEqual([r.graph.resolve('dex'), r.graph.resolve('ac')], [4, 14], 'the published ac from dex stays, and the user +1 counts');
+});
+
+test('2,000 user cycles drop in one round, one mark each record: on one node, two nodes, and through a published module', () => {
+  const recs = (effects) => Array.from({ length: 20 }, (_, i) => user(`r${i}`, Array.from({ length: 100 }, () => effects)));
+  for (const [effects, node, value] of [[{ target: 'x', from: 'x' }, 'x', 0], [{ target: 'str', from: 'atk' }, 'atk', 3]]) {
+    const r = many(recs(effects));
+    assert.deepEqual([r.marks.length, r.marks.every((m) => m.code === 'cycle' && m.effects.length === 100)], [20, true]);
+    assert.equal(r.graph.resolve(node), value, 'the module still reads the real Strength');
+  }
+  const pair = many([user('r0', [{ target: 'x', from: 'str' }, { target: 'str', from: 'x' }, { target: 'str', value: 1 }])]);
+  assert.deepEqual(pair.marks.map((m) => [m.code, m.effects]), [['cycle', [0, 1]]]);
+  assert.equal(pair.graph.resolve('atk'), 4);
+});
+
+test('2,000 user reads of a missing node are marked bad_reference before any resolve; the rest applies', () => {
+  const r = many(Array.from({ length: 20 }, (_, i) => user(`r${i}`, Array.from({ length: 100 }, (__, j) => ({ target: 'x', from: `nowhere.${j}` })))));
+  assert.equal(r.marks.filter((m) => m.code === 'bad_reference').length, 2000);
+  assert.equal(r.graph.resolve('x'), 0);
+});
+
+test('two more build-wide caps: user effects that read, and effect-node pairs once wildcards match, counted the same way', () => {
+  assert.deepEqual([USER_CAPS.build, USER_CAPS.reads, USER_CAPS.pairs], [1000, 50, 2500]);
+  // 300 reads in three records: the third passes 200, so it and everything after load nothing.
+  const reads = Array.from({ length: 3 }, (_, i) => user(`r${i}`, Array.from({ length: 100 }, () => ({ target: 'x', from: 'str' }))));
+  const r = many([...reads, user('r3', [{ target: 'x', value: 1 }])], { userReads: 200 });
+  assert.deepEqual(r.marks.filter((m) => m.code === 'too_many_user_effects').map((m) => [m.app, m.limit, m.cap]), [['S02', 'reads', 200], ['S03', 'reads', 200]]);
+  assert.equal(r.graph.resolve('x'), 2 * 100 * 2, 'two records of 100 reads of Strength 2');
+  // A wildcard counts once per node it reaches: '*' reaches the root's five nodes, so 3 effects are 15 pairs.
+  const w = many([user('r0', [{ target: '*', value: 1 }, { target: '*', value: 1 }]), user('r1', [{ target: '*', value: 1 }])], { userPairs: 12 });
+  assert.deepEqual(w.marks.filter((m) => m.code === 'too_many_user_effects').map((m) => [m.app, m.limit]), [['S01', 'pairs']]);
+});
+
+test('a 200-long user chain (four times the reads cap) on top of a 100-long published one resolves and fits the stack (node and goja)', () => {
+  const pub = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`p.n${i}`, { base: i === 99 ? 1 : 0 }]));
+  const root = { ...BODY, nodes: { ...BODY.nodes, ...pub }, effects: [...BODY.effects, ...Array.from({ length: 99 }, (_, i) => ({ target: `p.n${i}`, from: `p.n${i + 1}` }))] };
+  const nodes = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`c.n${i}`, { base: 0 }]));
+  const chain = Array.from({ length: 200 }, (_, i) => ({ target: `c.n${i}`, from: i === 199 ? 'p.n0' : `c.n${i + 1}` }));
+  // 100 nodes and 100 effects a record at most: each record declares half the chain's nodes and makes half its edges.
+  const half = (k) => Object.fromEntries(Object.entries(nodes).slice(k * 100, k * 100 + 100));
+  const records = [0, 1].map((k) => ({ ...user(`r${k}`, chain.slice(k * 100, k * 100 + 100)), nodes: half(k) }));
+  const steps = records.map((_, i) => pick(`S${i}`, `p${i}`, `r${i}`));
+  const r = build(root, steps, (ref) => records[Number(ref.lab.id.slice(1))], { registry: REG, userReads: 200 });
+  assert.deepEqual([r.marks.filter((m) => m.code !== 'homemade'), r.graph.resolve('c.n0')], [[], 1]);
+});
+
+test("a user record's choice effects count toward the user caps", () => {
+  const rec = { ...user('r0', [{ target: 'x', value: 1 }]), choices: [{ id: 'c', level: 1, options: ['a'], effects: [{ target: 'x', from: 'str' }, { target: 'x', from: 'str' }] }] };
+  const steps = [pick('S00', 'p0', 'r0'), { kind: 'choice', id: 'S01', v: 1, params: { slot: 'S00/c', pick: { value: 'a' } } }];
+  const r = build(BODY, steps, () => rec, { registry: REG, userReads: 1 });
+  assert.deepEqual(r.marks.filter((m) => m.code === 'too_many_user_effects').map((m) => [m.app, m.limit]), [['S01', 'reads']]);
+  assert.equal(r.graph.resolve('x'), 1, 'the record\'s own +1 stays; the pick\'s two reads go');
+});
+
+test('an expansion a published pick also makes is not a user one, in either stored order (521-Architect, #129)', () => {
+  const root = { ...BODY, expansions: { lore: { nodes: { 'lore.{new}': { base: 0 } }, effects: [{ target: 'lore.{new}', value: 7 }] } },
+    choices: [...BODY.choices, { id: 'pl', level: 1, new: 'lore', effects: [{ target: 'lore.{pick}', value: 1 }] }] };
+  const rec = { ...user('r0', [{ target: 'x', value: 1 }]), choices: [{ id: 'c', level: 1, new: 'lore', effects: [{ target: 'lore.{pick}', value: 1 }] }] };
+  const steps = [pick('S00', 'p0', 'r0'), { kind: 'choice', id: 'S01', v: 1, params: { slot: 'S00/c', pick: { value: 'sea' } } },
+    { kind: 'choice', id: 'S02', v: 1, params: { slot: 'root/pl', pick: { value: 'sea' } } }];
+  const sea = (order) => {
+    const r = build(root, order.map((i) => steps[i]), () => rec, { registry: REG, userCap: 2 });
+    return [r.graph.resolve('lore.sea'), r.marks.filter((m) => m.code === 'too_many_user_effects')];
+  };
+  assert.deepEqual(sea([0, 1, 2]), [9, []]);
+  assert.deepEqual(sea([2, 0, 1]), [9, []]);
 });
