@@ -663,7 +663,29 @@
           }
         ],
         "subtype": "defense",
-        "type": "stat_block_section"
+        "type": "stat_block_section",
+        "reactive_abilities": [
+          {
+            "name": "Reactive Strike",
+            "ability_type": "reactive",
+            "action_type": {
+              "name": "Reaction",
+              "subtype": "action_type",
+              "type": "stat_block_section"
+            },
+            "links": [
+              {
+                "alt": "Reactive Strike",
+                "aonid": 2256,
+                "game-obj": "Actions",
+                "name": "Reactive Strike",
+                "type": "link"
+              }
+            ],
+            "subtype": "ability",
+            "type": "stat_block_section"
+          }
+        ]
       },
       "offense": {
         "speed": {

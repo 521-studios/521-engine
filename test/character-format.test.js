@@ -505,11 +505,11 @@ test('unarmored AC: Dex and unarmored defense while no armor is worn; armor repl
   assert.equal(athletics.length, bare.graph.explain('skills.athletics').modifiers.length + 1, 'explain() shows the penalty, at 0');
 });
 
-test('build() lists each application\'s not_encoded rules: the Fighter\'s Reactive Strike, Bravery from 3rd level, and the armor\'s attack-trait line', () => {
+test('build() lists each application\'s not_encoded rules: Bravery from 3rd level and the armor\'s attack-trait line; Reactive Strike is on the sheet (fc82.13)', () => {
   const at = (n) => build(ROOT, F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), recordFor, { registry: REGISTRY, lists: LISTS }).not_encoded;
   const SCALE = REFS.scale_mail.entry_id; // its check penalty's attack-trait exception (fc82.16)
-  assert.deepEqual(at(1).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:reactive-strike', SCALE].sort());
-  assert.deepEqual(at(3).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:bravery', 'pf2e:class-feature:fighter:reactive-strike', SCALE].sort());
+  assert.deepEqual(at(1).map((x) => x.record).sort(), [SCALE]);
+  assert.deepEqual(at(3).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:bravery', SCALE].sort());
   assert.match(at(3).find((x) => x.record.endsWith('bravery')).rules[0], /frightened/);
 });
 
@@ -1107,4 +1107,22 @@ test('every skill is on the sheet, trained or not (fc82.30): an untrained skill 
   const given = build(ROOT, [...F1.steps, { kind: 'give', id: '01JG4ZG0000000000000000066', v: 1, params: { record: { json: { name: 'Charm', effects: [{ target: 'skills.warfare_lore', value: 1, bonus_type: 'item' }] } } } }], recordFor, { registry: REGISTRY, lists: LISTS });
   assert.deepEqual(lores(given), ['legal_lore']);
   assert.ok(given.marks.some((m) => m.code === 'bad_reference' && m.node === 'skills.warfare_lore'));
+});
+
+test('Reactive Strike (fc82.13): under reactive_abilities with its link, as a printed creature has it; a bad entry from a person\'s record is skipped and reported; crossing out the feature takes it', () => {
+  const r = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const { json, skipped } = characterDocument(r, { name: 'X' });
+  assert.deepEqual(json.stat_block.defense.reactive_abilities, [{ name: 'Reactive Strike', ability_type: 'reactive', action_type: { name: 'Reaction', subtype: 'action_type', type: 'stat_block_section' },
+    links: [{ alt: 'Reactive Strike', aonid: 2256, 'game-obj': 'Actions', name: 'Reactive Strike', type: 'link' }], subtype: 'ability', type: 'stat_block_section' }]);
+  assert.equal(skipped, undefined);
+  const add = (entry) => ({ target: 'abilities.reactive', op: 'add', entry });
+  const mine = build(ROOT, [...F1.steps, give(G(1), { json: { name: 'Mine', effects: [add({ id: 'evil', name: 'Evil', aonid: 1, game_obj: 'javascript:' }), add({ id: 'reactive_strike_2', name: 'Reactive Strike', aonid: 2256, game_obj: 'Actions' })] } })], recordFor, { registry: REGISTRY, lists: LISTS });
+  const doc = characterDocument(mine, { name: 'X' });
+  assert.deepEqual(doc.skipped, [{ list: 'abilities.reactive', id: 'evil', why: 'no known game_obj' }]);
+  assert.deepEqual(doc.json.stat_block.defense.reactive_abilities.map((a) => a.name), ['Reactive Strike'], 'one link, written once');
+  const feature = r.applications.find((a) => a.record.id === 'pf2e:class-feature:fighter:reactive-strike');
+  const crossed = build(ROOT, [...F1.steps, cross(G(2), { app: feature.path })], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.equal(characterDocument(crossed, { name: 'X' }).json.stat_block.defense.reactive_abilities, undefined);
+  // A non-fighter (the unfinished example, no class yet) has none.
+  assert.equal(EXAMPLES.unfinished.json.stat_block.defense.reactive_abilities, undefined);
 });
