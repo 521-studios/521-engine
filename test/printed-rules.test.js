@@ -289,7 +289,7 @@ test('every shipped overlay types its Speeds and resistances, unless listed as a
 });
 
 test('a Strike\'s proficiency is the better of its category and group, but an advanced weapon\'s group rank is its own (weapon_groups_advanced)', () => {
-  const weapon = (category) => ({ name: 'W', stat_block: { traits: [], statistics: { category }, offense: { weapon_modes: [{ subtype: 'melee', weapon_group: { name: 'Dart' }, damage: [] }] } } });
+  const weapon = (category) => ({ name: 'W', stat_block: { traits: [], statistics: { category }, offense: { weapon_modes: [{ subtype: 'melee', weapon_group: { name: 'Dart' }, damage: [{ damage_type: 'piercing', dice_count: 1, die_size: 4, formula: '1d4' }] }] } } });
   const ranks = (category) => strikeRules(weapon(category), { melee: { mode: 'melee' } }).effects.find((e) => e.args).args.ranks;
   assert.deepEqual([ranks('Martial'), ranks('Advanced')], [['rank.weapons.martial', 'rank.weapon_groups.dart'], ['rank.weapons.advanced', 'rank.weapon_groups_advanced.dart']]);
   assert.ok(ROOT.nodes['rank.weapon_groups.dart'] && ROOT.nodes['rank.weapon_groups_advanced.dart'], 'every group a published weapon names has both rank nodes');
@@ -492,7 +492,7 @@ test('critical specialization from print (fc82.17): each weapon\'s Strike carrie
   }
   const printed = strikeRules(read('weapons/player_core/longsword'), STRIKE);
   // No printed effect: no text in data, and a line naming the group.
-  const bare = strikeRules({ name: 'W', stat_block: { offense: { weapon_modes: [{ subtype: 'melee', weapon_group: { name: 'Pick' } }] } } }, STRIKE);
+  const bare = strikeRules({ name: 'W', stat_block: { offense: { weapon_modes: [{ subtype: 'melee', weapon_group: { name: 'Pick' }, damage: [{ damage_type: 'piercing', dice_count: 1, die_size: 4, formula: '1d4' }] }] } } }, STRIKE);
   assert.deepEqual([node(bare)[1].data, bare.not_encoded], [{ group: 'pick' }, ['Critical specialization (pick): its effect isn\'t printed on this weapon']]);
   const mastery = OVERLAYS.find((o) => o.id === 'pf2e:class-feature:fighter:weapon-mastery');
   assert.deepEqual([mastery.effects, mastery.not_encoded], [[{ target: 'critical_specialization.master', op: 'rank', value: 1 }], undefined]);
