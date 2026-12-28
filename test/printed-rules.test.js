@@ -625,3 +625,17 @@ test('runes: the order of steps doesn\'t change the result; runed armor says wha
   plate.stat_block.runes = [{ form: 'property', name: 'Slick' }];
   assert.deepEqual(mergeOverlay(plate, null).not_encoded.slice(0, 3), ['Armor potency +1: not in AC yet', 'Resilient rune (+1 to saves): not in the saves yet', 'Property rune slick: not encoded']);
 });
+
+test('review of #136: malformed composed refs wait, never throw; a composed pick waits; refsOf skips them', () => {
+  const bad = [{ base: { base: null, modifications: [] }, modifications: [{ effect_game_id: 'x' }], json: {} }, { base: { game_id: 'a', base: 1 }, modifications: [{ effect_game_id: 'x' }], json: {} },
+    { base: swordRef, modifications: [null], json: {} }, { base: swordRef, modifications: [{ kind: 'item_effect' }], json: {} }, { base: null, modifications: [], json: {} }, { base: {}, modifications: 'x', json: {} }];
+  const w = runed(bad);
+  assert.deepEqual(bad.map((_, k) => w.r.steps.find((s) => s.id === w.id(k)).reason),
+    // The second's base is a plain ref with a stray key: it's fetched as one.
+    ['not supported yet', undefined, 'not supported yet', 'not supported yet', 'malformed step', 'malformed step']);
+  assert.deepEqual(refsOf(ROOT, w.steps.slice(-bad.length)).filter((x) => 'base' in x), [bad[1]], 'only the one that applies');
+  const pick = { kind: 'choice', id: '01JG4ZG0000000000000000009', v: 1, params: { slot: 'root/ancestry', pick: composedRef([STRIKING]) } };
+  const p = runed([], { more: [pick] });
+  assert.equal(p.r.steps.find((s) => s.id === pick.id).reason, 'a composed item goes in an equip step');
+  assert.deepEqual(refsOf(ROOT, [pick]).filter((x) => 'base' in x), []);
+});

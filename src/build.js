@@ -16,13 +16,15 @@ const isRef = (pick) => pick !== null && typeof pick === 'object' && !('value' i
 // the older { effect_game_id, … } Encounter Builder still writes. Its key is its base's and, in order, each effect's
 // entry, version, grade and price_mode, never its json, ids, names or prices, so two copies of one sword are one fetch.
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-const composed = (ref) => isObj(ref) && Object.hasOwn(ref, 'base');
-const effectKey = (m) => (m.kind === 'item_effect'
+// Only an object base with a list of modifications is composed; any other ref keys as before, so nothing here throws.
+const composed = (ref) => isObj(ref) && isObj(ref.base) && Array.isArray(ref.modifications);
+const effectKey = (m) => (!isObj(m) ? [JSON.stringify(m)] : m.kind === 'item_effect' && isObj(m.params)
   ? [m.params.entry_id ?? m.params.game_id, m.params.version ?? '', m.params.grade ?? '', m.params.price_mode ?? 'add']
   : [m.effect_entry_id ?? m.effect_game_id, '', m.grade ?? '', m.price_mode ?? 'add']);
 // Why a composed ref can't apply, or undefined: malformed, or an element this engine doesn't support yet.
 const composedFault = (ref) => {
-  if (!isObj(ref.base) || !Array.isArray(ref.modifications) || ref.modifications.length === 0) return 'malformed step';
+  if (ref.modifications.length === 0) return 'malformed step';
+  if (composed(ref.base) || Object.hasOwn(ref.base, 'modifications')) return 'not supported yet'; // a composed base
   const ok = (m) => isObj(m) && m.json === undefined && m.lab === undefined && (m.kind === 'item_effect'
     ? isObj(m.params) && [m.params.entry_id, m.params.game_id].some((x) => typeof x === 'string' && x !== '')
     : m.kind === undefined && [m.effect_entry_id, m.effect_game_id].some((x) => typeof x === 'string' && x !== ''));
@@ -44,7 +46,7 @@ const own = (o, k) => (o !== null && typeof o === 'object' && Object.hasOwn(o, k
 const kindOf = (c) => (c.number ? 'number' : c.options || c.effects || c.from?.list !== undefined ? 'value' : 'record');
 const SKIP = Symbol('skip'); // a filter value that can't be read: not checked
 // A give's record (fc82.19 c): a ref the host fetches, or { json } written in the step itself, which isn't fetched.
-const inline = (r) => r !== null && typeof r === 'object' && 'json' in r && r.lab === undefined;
+const inline = (r) => r !== null && typeof r === 'object' && 'json' in r && r.lab === undefined && !composed(r);
 const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s.params.record : undefined);
 // Each mark's kind (fc82.19, 521-Architect): rule, a departure from the book a GM may approve (red until then); ask, a
 // pick that needs the GM's say on access; fault, something wrong with the records or the build; info, nothing broken.
@@ -89,7 +91,9 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
   visit(root);
   for (const s of steps) {
     const item = s.params?.item;
-    const ref = s.kind === 'equip' ? (composed(item) && composedFault(item) ? undefined : item) : s.kind === 'give' ? givenRef(s) : isRef(s.params?.pick) ? s.params.pick : undefined;
+    const badItem = isObj(item) && Object.hasOwn(item, 'base') && (!composed(item) || composedFault(item));
+    const ref = s.kind === 'equip' ? (badItem ? undefined : item) : s.kind === 'give' ? givenRef(s)
+      : isRef(s.params?.pick) && !composed(s.params.pick) ? s.params.pick : undefined;
     if (ref && !refs.has(keyOf(ref))) {
       refs.set(keyOf(ref), ref);
       visit(loadRecord(ref), ref);
@@ -193,6 +197,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (s.params?.item === null || typeof s.params?.item !== 'object') return wait(s, 'malformed step'), false;
       if (s.params.replaces !== undefined || s.params.worn !== undefined) return wait(s, 'replaces and worn are not supported yet'), false;
       if (composed(s.params.item) && composedFault(s.params.item)) return wait(s, composedFault(s.params.item)), false;
+      if (Object.hasOwn(s.params.item, 'base') && !composed(s.params.item)) return wait(s, 'malformed step'), false;
       const record = fetch(s.params.item);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
       if (!userOk(s, record, s.params.item)) return false;
@@ -241,6 +246,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       return true;
     }
     if (!('value' in pick)) {
+      if (composed(pick)) return wait(s, 'a composed item goes in an equip step'), false;
       const record = fetch(pick);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
       if (!userOk(s, record, pick)) return false;

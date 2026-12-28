@@ -40,13 +40,15 @@ export function strikeRules(json, strikes) {
     const components = (mode.damage ?? []).map((d) => ({ count: d.dice_count, die: d.die_size, flat: 0, type: d.damage_type, ...data }));
     // Runes (fc82.23), from a composed item (the data API's item apply): striking is already the mode's dice_count,
     // potency an item bonus to attack, and each property rune its own component, declared here with its switch.
-    const { potency } = itemRunes(json);
+    // The Strike's own mode's potency (a two-mode weapon prints it on each).
+    const { potency } = itemRunes({ stat_block: { offense: { weapon_modes: [mode] } } });
     const runeLines = [];
     for (const name of propertyRunes(json)) {
       const base = baseRune(name);
       const grade = name.slice(0, name.length - base.length).trim();
       const editions = json.edition === 'legacy' ? ['legacy', 'remastered'] : ['remastered', 'legacy'];
-      // ponytail: a rune's edition isn't on the composed item, so the weapon's is tried first, then the other.
+      // ponytail: a rune's edition isn't on the composed item, so the weapon's is tried first, then the other; holy and
+      // unholy, in both, take the weapon's. Read the rune's own edition once the item apply records it.
       const r = editions.map((e) => CHARACTER_RUNE_DAMAGE[e]).find((t) => Object.hasOwn(t, base))?.[base];
       if (!r) { out.not_encoded.push(`Property rune ${name}: not encoded, so it adds nothing to the sheet`); continue; }
       const { count, die, type, more, grades, whole, ...rest } = { ...r, ...(r.grades?.[grade] ?? {}) };
