@@ -91,6 +91,8 @@ export default {
     // modifier and spell DC statistics. At 12th level, these proficiencies increase to expert. Unless noted otherwise,
     // Charisma is your spellcasting attribute modifier for innate spells." The rank is outside rank.*, so it isn't in
     // proficiencies; character.js writes the numbers only on an innate spells block.
+    // When casters come, a spellcaster's rank and this are the higher of the two, never added (521-Architect): the +1
+    // from 12th is an add today, so it must change then.
     'spells.innate_rank': { base: 1 },
     'spells.innate_attack': { base: 0, data: { attribute: 'cha' } },
     'spells.innate_dc': { base: 10, data: { attribute: 'cha' } },

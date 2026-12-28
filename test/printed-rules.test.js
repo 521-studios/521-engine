@@ -877,8 +877,8 @@ test('innate spells carry the spell attack and DC on every tradition\'s block, w
   const v = (x, n) => x.graph.resolve(n);
   const cha = v(r, 'attributes.cha');
   assert.deepEqual([v(r, 'spells.innate_attack'), v(r, 'spells.innate_dc')], [cha + 3, 10 + cha + 3], 'trained: 2 + level 1');
-  const [a11, a12] = [at(11), at(12)].map((x) => v(x, 'spells.innate_attack'));
-  assert.equal(a12 - a11, 1 + 2, 'a level and expert');
+  // Trained at 11th (2 + 11), expert at 12th (4 + 12).
+  assert.deepEqual([at(11), at(12)].map((x) => [v(x, 'spells.innate_attack') - cha, v(x, 'spells.innate_dc') - cha]), [[13, 23], [16, 26]]);
   // A second tradition: every block carries both, each with its path.
   const give = { kind: 'give', id: '01JG4ZG0000000000000000077', v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'spells.innate', op: 'add', entry: { id: 'divine:guidance', name: 'guidance', tradition: 'divine', cantrip: true, aonid: 1520 } }] } } } };
   const two = at(1, [give]);
@@ -906,5 +906,7 @@ test('innate spells carry the spell attack and DC on every tradition\'s block, w
 test('a DC of "your class DC or spell DC, whichever is higher" is not_encoded (fc82.32)', () => {
   const feat = (text) => mergeOverlay({ name: 'F', type: 'feat', feat: { name: 'F', text } }, { id: 'x' }).not_encoded ?? [];
   assert.deepEqual(feat('A basic Reflex save against your class DC or spell DC, whichever is higher.').length, 1);
+  assert.deepEqual(feat('A Will save against the higher of your class DC or spell DC.').length, 1);
+  assert.deepEqual(feat('A Fortitude save against your class DC or your spell DC.').length, 1);
   assert.deepEqual(feat('A basic Reflex save against your class DC.'), []);
 });
