@@ -1251,12 +1251,16 @@ test('attribute conditions in play(): clumsy, enfeebled, stupefied, drained and 
   assert.equal(delta([{ name: 'enfeebled', value: 4 }])[0][fist], -3, 'Dex +1 is better than Str 0');
   // The main damage drops by 2; its formula shows it.
   const formula = (p) => p.drawn.stat_block.offense.offensive_actions.map((a) => a.attack.damage[0].formula);
-  assert.notDeepEqual(formula(pe), formula(play(r)));
+  const flat = (f) => Number(/([+-]\d+)$/.exec(f)?.[1] ?? 0);
+  assert.deepEqual(formula(pe).map(flat), formula(play(r)).map((f) => flat(f) - 2));
   const [st, ps] = delta([{ name: 'stupefied', value: 1 }]);
   assert.deepEqual(['saves.will', 'perception', 'skills.legal_lore'].map((n) => st[n]), [-1, -1, -1]);
   assert.deepEqual([st.class_dc, st['saves.fortitude'], why(ps, 'skills.legal_lore')], [undefined, undefined, ['stupefied']]);
   const [dr] = delta([{ name: 'drained', value: 2 }]);
   assert.deepEqual([dr['saves.fortitude'], dr.hp_max], [-2, -2], 'max HP down by level 1 times 2');
+  const four = build(ROOT, F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: 4 } } } : s)), recordFor, { registry: REGISTRY, lists: LISTS });
+  const hp = Object.entries(play(four, { conditions: [{ name: 'drained', value: 2 }] }).paths).find(([, x]) => x.node === 'hp_max')[1].play;
+  assert.deepEqual(hp.parts, [{ source: 'pf2e:condition:drained', value: -8, condition: 'drained' }], 'level 4 times 2');
   const [enc, pn] = delta([{ name: 'encumbered' }]);
   assert.deepEqual([enc.ac, enc.speed], [-1, -10]);
   assert.deepEqual(why(pn, 'ac'), ['encumbered']);
