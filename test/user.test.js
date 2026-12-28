@@ -252,3 +252,15 @@ test('review of #133: a wildcard line counts its pairs on the numbers appends ma
   assert.deepEqual(run(53), [['S01', 'pairs']]);
   assert.deepEqual(run(54), []);
 });
+
+test('two appends from one record (fc82.25): distinct ids where they can meet; old names otherwise; a wildcard meets an exact one', () => {
+  const fire = { target: 'strikes.s.melee.damage', op: 'append', value: { count: 1, die: 6, type: 'fire' } };
+  const cold = { ...fire, value: { count: 1, die: 6, type: 'cold' } };
+  assert.deepEqual(checkUserRecord({ name: 'x', effects: [fire, { ...cold, id: 'cold' }] }).errors, []);
+  assert.deepEqual(checkUserRecord({ name: 'x', effects: [{ ...fire, id: 'a' }, { ...cold, id: 'a' }] }).errors, ['effects/1: two appends need distinct ids']);
+  assert.deepEqual(checkUserRecord({ name: 'x', effects: [fire, cold] }).errors, ['effects/1: two appends need distinct ids']);
+  assert.deepEqual(checkUserRecord({ name: 'x', effects: [fire, { ...cold, target: 'strikes.t.melee.damage' }] }).errors, [], 'different Strikes');
+  assert.deepEqual(checkUserRecord({ name: 'x', effects: [{ ...fire, target: 'strikes.*.*.damage' }, cold] }).errors, ['effects/1: two appends need distinct ids']);
+  assert.deepEqual(checkUserRecord({ name: 'x', effects: [{ target: 'ac', value: 1, id: 'a' }] }).errors, ['effects/0: id is a plain name, on an append only']);
+  assert.deepEqual(checkUserRecord({ name: 'x', effects: [{ ...fire, id: 'A#1' }] }).errors, ['effects/0: id is a plain name, on an append only']);
+});

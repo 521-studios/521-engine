@@ -9,7 +9,7 @@
 export const USER_CAPS = { build: 1000, reads: 50, pairs: 2500, appends: 100, number: 1000000, effects: 100, choices: 50, grants: 50, nodes: 100, string: 20000, depth: 16, bytes: 256 * 1024 };
 
 const FIELDS = ['id', 'name', 'type', 'text', 'traits', 'level', 'licence', 'license', 'nodes', 'effects', 'choices', 'grants', 'repeatable', 'json', 'not_encoded'];
-const EFFECT = ['target', 'where', 'op', 'value', 'from', 'bonus_type', 'against', 'situation', 'level', 'new', 'entry', 'instead'];
+const EFFECT = ['target', 'where', 'op', 'value', 'from', 'bonus_type', 'against', 'situation', 'level', 'new', 'entry', 'instead', 'id'];
 const CHOICE = ['id', 'name', 'text', 'level', 'count', 'pool', 'options', 'from', 'number', 'node', 'distinct', 'new', 'effects', 'optional', 'access', 'at', 'typical'];
 const GRANT = ['id', 'level', 'ref'];
 const NODE = ['base', 'data', 'list'];
@@ -96,6 +96,7 @@ export function checkUserRecord(given, { typed = [] } = {}) {
     // An append takes only its component and a key (DAG #addAppend, fc82.21): the rest is refused here, so the step
     // waits rather than applying with a fault.
     if (e.op === 'append') for (const k of ['from', 'bonus_type', 'where', 'level']) if (e[k] !== undefined) bad(`${at}: an append takes no ${k}`);
+    if (e.id !== undefined && (e.op !== 'append' || !str(e.id) || !/^[a-z][a-z0-9_]*$/.test(e.id))) bad(`${at}: id is a plain name, on an append only`);
     if (e.op === 'append' && isObject(e.value)) for (const k of Object.keys(e.value)) if (!APPEND.includes(k)) bad(`${at}: ${k} isn't allowed in an appended component`);
     if (typeof e.target !== 'string' || e.target === '') bad(`${at}: needs a target`);
     else if (e.bonus_type === undefined && (e.op ?? 'add') === 'add' && e.entry === undefined && typed.some((p) => e.target.startsWith(p))) {
@@ -103,6 +104,16 @@ export function checkUserRecord(given, { typed = [] } = {}) {
     }
   };
   list('effects', USER_CAPS.effects).forEach((e, i) => effect(e, `effects/${i}`));
+  // Two appends that can reach one damage need distinct ids (fc82.25, 521-Architect): targets meet when they have as many
+  // segments and each pair is equal or one is '*'; a missing id counts as one id, so one of the two may go without.
+  const appends = (Array.isArray(record.effects) ? record.effects : []).map((e, i) => [e, i]).filter(([e]) => isObject(e) && e.op === 'append' && str(e.target));
+  const meet = (a, b) => {
+    const [x, y] = [a.split('.'), b.split('.')];
+    return x.length === y.length && x.every((p, k) => p === y[k] || p === '*' || y[k] === '*');
+  };
+  appends.forEach(([e, i], n) => {
+    if (appends.slice(0, n).some(([f]) => (f.id ?? null) === (e.id ?? null) && meet(f.target, e.target))) bad(`effects/${i}: two appends need distinct ids`);
+  });
   let choiceEffects = 0;
   list('choices', USER_CAPS.choices).forEach((c, i) => {
     if (!keys(c, CHOICE, `choices/${i}`)) return;

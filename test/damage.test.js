@@ -160,3 +160,19 @@ test('a declared damage component may carry a switch (fc82.23): off until it is 
   assert.throws(() => new DAG().addDamage('p', { pointer: '/x', components: [{ count: 1, die: 6, flat: 0, type: 'fire', against: 'undead' }] }), /needs a damage with no pointer/);
   assert.throws(() => new DAG().addDamage('q', { components: [{ count: 1, die: 6, flat: 0, type: 'fire', against: 'a', situation: 'b' }] }), /one non-empty label/);
 });
+
+test('append ids (fc82.25): one source appends twice with distinct ids; the same id twice is an error; an id is a plain name, on an append only', () => {
+  const g = new DAG();
+  g.addDamage('d', { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] });
+  g.load({ id: 'r', effects: [{ target: 'd', op: 'append', value: { count: 1, die: 6, type: 'fire' } }, { target: 'd', op: 'append', id: 'cold', value: { count: 1, die: 6, type: 'cold' } }] });
+  assert.equal(g.explain('d').formula, '1d8 slashing plus 1d6 fire plus 1d6 cold');
+  assert.ok(g.names().includes('d.r#cold.count') && g.names().includes('d.r.count'));
+  const h = new DAG();
+  h.addDamage('d', { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] });
+  assert.throws(() => h.load({ id: 'r', effects: [{ target: 'd', op: 'append', id: 'a', value: { count: 1, die: 6, type: 'fire' } }, { target: 'd', op: 'append', id: 'a', value: { count: 1, die: 6, type: 'cold' } }] }), /r#a appends to it twice/);
+  assert.throws(() => h.addModifier({ source: 's', target: 'd', op: 'append', id: 'A-1', value: { count: 1, die: 6, type: 'fire' } }), /plain name/);
+  assert.throws(() => h.addModifier({ source: 's', target: 'd.0.flat', value: 1, id: 'a' }), /only an append takes an id/);
+  // A removed source takes both its appends.
+  g.removeModifiersBySource('r');
+  assert.equal(g.explain('d').formula, '1d8 slashing');
+});

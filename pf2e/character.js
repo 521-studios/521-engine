@@ -4,7 +4,7 @@
 // Every list is in a fixed order, whatever order the steps were stored in.
 import { gearEntry, gearKind, raisedNote, shieldStats, strikeKind, strikeLabel, strikeTraits } from './apply.js';
 import { STRIKE_DATA } from './strikes.js';
-import { damageFormula, switchKey } from '../src/index.js';
+import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY } from './records.js';
 import { RESISTANCES, SPEEDS } from './rules.js';
 
@@ -252,7 +252,7 @@ function write(result, { name, license } = {}, graph, drawn) {
       // plus that one".
       const keyed = drawn ? [] : all.filter(([c]) => c.against !== undefined).flatMap(([c, i]) => {
         const view = graph.view([sw(c)]);
-        const on = Object.fromEntries(PARTS.map((p) => [p, view.explain(`${n}.damage.${c.source ?? i}.${p}`)]));
+        const on = Object.fromEntries(PARTS.map((p) => [p, view.explain(`${n}.damage.${c.source !== undefined ? appendSegment(c.source, c.id) : i}.${p}`)]));
         const s = bySwitch(on);
         const tail = c.notes ? ` (${c.notes})` : '';
         const own = formulaFrom(on, s);
@@ -272,7 +272,7 @@ function write(result, { name, license } = {}, graph, drawn) {
           // A component keeps its other fields (persistent, notes), as applyTo keeps an appended one's.
           // The Strike's data (group, traits…) is for where, not print (fc82.19).
           damage: damage.map(([c, i], j) => {
-            const { formula, type, source, count, die, flat, against, situation, off, ...rest } = c;
+            const { formula, type, source, id, count, die, flat, against, situation, off, ...rest } = c;
             // A switch on its count or die is its formula in that situation, "2d4 vs. unholy targets"; one on its flat
             // alone is "+2 vs. undead". A switch on both is the one formula.
             const s = bySwitch(c);
@@ -282,7 +282,7 @@ function write(result, { name, license } = {}, graph, drawn) {
               const f = formulaFrom(c, s, k);
               return f === formula ? [] : [[k, `${f} ${vs(x)}`]];
             });
-            const flats = situations(`${n}.damage.${source ?? i}.flat`).filter((x) => !onDice(s, keyOf(x)));
+            const flats = situations(`${n}.damage.${source !== undefined ? appendSegment(source, id) : i}.flat`).filter((x) => !onDice(s, keyOf(x)));
             const notes = [rest.notes, ...dice.map(([, t]) => t), ...flats.map((x) => note(x).name), ...(j === 0 ? keyed : [])].filter(Boolean);
             return section('attack_damage', {
               ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k) && k !== 'rune')), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });

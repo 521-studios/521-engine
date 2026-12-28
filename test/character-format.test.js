@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Registry, build, refsOf } from '../src/index.js';
 import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
-import { SIZE_AT, characterDocument } from '../pf2e/character.js';
+import { SIZE_AT, characterDocument, play } from '../pf2e/character.js';
 import { mergeOverlay } from '../pf2e/records.js';
 import { strikeRules } from '../pf2e/strikes.js';
 import { CRITICAL_SPECIALIZATION } from '../pf2e/modules.js';
@@ -996,4 +996,33 @@ test('cross: an append line crossed out while another line targets its count: no
   assert.ok(!small.marks.some((m) => m.code === 'too_many_user_effects'));
   const over = build(ROOT, [...F1.steps, gift], recordFor, { registry: REGISTRY, lists: LISTS, userAppends: 0 });
   assert.ok(over.marks.some((m) => m.code === 'too_many_user_effects'));
+});
+
+// Two appends from one record (fc82.25).
+test('two appends: a homemade sword with 1d6 fire and 1d6 cold builds with both; a line or a switch on one; crossing one out leaves the other', () => {
+  const sw = F1.steps.find((s) => s.params.item?.game_id === SWORD).id;
+  const d = `strikes.${sw}.melee.damage`;
+  const fire = { target: d, op: 'append', value: { count: 1, die: 6, type: 'fire' } };
+  const cold = { target: d, op: 'append', id: 'cold', value: { count: 1, die: 6, type: 'cold' }, against: 'undead' };
+  const src = `user:give:${G(1)}@${G(1)}`;
+  const line = { target: `${d}.${src}#cold.count`, value: 1 };
+  const r = giveBuild([give(G(1), { json: { name: 'Frostfire', effects: [fire, cold, line] } })]);
+  assert.deepEqual(r.marks.map((m) => m.code), ['homemade']);
+  const parts = r.graph.explain(d).components.slice(1);
+  assert.deepEqual(parts.map((c) => [c.formula, c.type, c.id, c.off]), [['1d6', 'fire', undefined, undefined], ['2d6', 'cold', 'cold', true]]);
+  assert.ok(r.graph.names().includes(`${d}.${src}.count`), 'the one without an id keeps its old names');
+  const { json } = characterDocument(r, { name: 'X' });
+  const strike = json.stat_block.offense.offensive_actions.find((a) => a.attack.damage.length > 1).attack;
+  assert.deepEqual(strike.damage.map((x) => x.damage_type), ['slashing', 'fire']);
+  assert.match(strike.damage[0].notes, /\+2d6 cold vs\. undead/);
+  assert.ok(!JSON.stringify(json).includes('"id":"cold"'), 'the id stays out of the document');
+  const vs = play(r, { on: [{ against: 'undead' }] });
+  assert.deepEqual(Object.entries(vs.paths).filter(([, p]) => p.node === d).length, 3);
+  // Crossing out the cold append orphans only its own line: no bad_reference, fire stays.
+  const x = giveBuild([give(G(1), { json: { name: 'Frostfire', effects: [fire, cold, line] } }), cross(G(2), { app: G(1), line: cold })]);
+  assert.deepEqual(x.marks.map((m) => m.code).sort(), ['crossed_out', 'homemade']);
+  assert.deepEqual(x.graph.explain(d).components.slice(1).map((c) => c.type), ['fire']);
+  // Without distinct ids the record waits with the reason.
+  const w = giveBuild([give(G(1), { json: { name: 'Twice', effects: [fire, { ...fire, value: { count: 1, die: 6, type: 'cold' } }] } })]);
+  assert.equal(w.steps.find((s) => s.id === G(1)).reason, 'not a valid user record: effects/1: two appends need distinct ids');
 });
