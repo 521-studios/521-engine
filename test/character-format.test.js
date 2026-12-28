@@ -1126,3 +1126,41 @@ test('Reactive Strike (fc82.13): under reactive_abilities with its link, as a pr
   // A non-fighter (the unfinished example, no class yet) has none.
   assert.equal(EXAMPLES.unfinished.json.stat_block.defense.reactive_abilities, undefined);
 });
+
+// Daily feats (fc82.13 b, 521-Architect): Combat Flexibility (9th) and Improved Flexibility (15th) each carry a fighter
+// feat slot with daily: true.
+test('Combat Flexibility: a daily fighter feat slot, 8th or lower; Improved Flexibility a second, 14th or lower; open but daily; the feat says daily; a changed pick takes the old one away; crossing out the feature leaves the choice', () => {
+  const F5 = EXAMPLES['fighter-5'];
+  const TENTH = { id: 'pf2e:feat:test-tenth', name: 'Tenth', type: 'feat', level: 10, traits: ['fighter'], effects: [{ target: 'hp_max', value: 7 }] };
+  const load = (ref) => (ref?.id === TENTH.id ? TENTH : recordFor(ref));
+  const at = (n, more = []) => build(ROOT, [...F5.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), ...more], load, { registry: REGISTRY, lists: LISTS });
+  const flex = (r, id) => r.applications.find((a) => a.record.id === `pf2e:class-feature:fighter:${id}`)?.path;
+  const nine = at(9);
+  const slot = `${flex(nine, 'combat-flexibility')}/feat`;
+  assert.ok(nine.open.includes(slot) && nine.daily.includes(slot), 'open, and daily');
+  assert.equal(flex(nine, 'improved-flexibility'), undefined);
+  const pick = (id, ref, s = slot) => ({ kind: 'choice', id, v: 1, params: { slot: s, pick: ref } });
+  const SWIPE = REFS.swipe;
+  const swiped = at(9, [pick('01JG4ZD0000000000000000001', SWIPE)]);
+  assert.deepEqual([swiped.daily, swiped.marks.filter((m) => m.code === 'off_list')], [[], []]);
+  const { json } = characterDocument(swiped, { name: F5.json.name, license: F5.json.license });
+  const daily = json.character.feats.filter((f) => f.daily);
+  assert.deepEqual(daily.map((f) => [f.feat.name, f.level, f.kind]), [['Swipe', 9, 'class']]);
+  assert.deepEqual(validate(SCHEMA, { ...F5, steps: [...F5.steps, pick('01JG4ZD0000000000000000001', SWIPE)], json }), []);
+  // A 10th-level feat doesn't fit the first slot.
+  const tenth = at(9, [pick('01JG4ZD0000000000000000001', { id: TENTH.id })]);
+  assert.ok(tenth.marks.some((m) => m.code === 'off_list' && m.slot === slot));
+  // Changing the pick (a later step on the slot replaces it, as any pick) takes the old feat and what it gave away.
+  const before = at(9).graph.resolve('hp_max');
+  const changed = at(9, [{ ...pick('01JG4ZD0000000000000000001', { id: TENTH.id }), params: { slot, pick: SWIPE } }]);
+  assert.equal(changed.graph.resolve('hp_max'), before);
+  assert.ok(!changed.applications.some((a) => a.record.id === TENTH.id));
+  // 15th: both slots, the second 14th or lower.
+  const fifteen = at(15);
+  const second = `${flex(fifteen, 'improved-flexibility')}/feat`;
+  assert.deepEqual([fifteen.daily.includes(slot), fifteen.daily.includes(second)], [true, true]);
+  assert.ok(!at(15, [pick('01JG4ZD0000000000000000002', { id: TENTH.id }, second)]).marks.some((m) => m.code === 'off_list'));
+  // Crossing out Combat Flexibility leaves the choice (fc82.20: a crossed-out record's choices stay).
+  const crossed = at(9, [pick('01JG4ZD0000000000000000001', SWIPE), cross(G(3), { app: flex(nine, 'combat-flexibility') })]);
+  assert.ok(crossed.applications.some((a) => a.record.name === 'Swipe'));
+});

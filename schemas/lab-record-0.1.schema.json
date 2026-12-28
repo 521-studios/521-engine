@@ -71,6 +71,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "daily": {
+            "description": "A choice whose pick is meant to change at daily preparations (fc82.13): listed while unanswered, but not counted as unfinished.",
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -965,6 +969,10 @@
               },
               "feat": {
                 "$ref": "#/$defs/record_ref"
+              },
+              "daily": {
+                "description": "From a daily pick (Combat Flexibility, fc82.13): it can change at the next daily preparations.",
+                "const": true
               }
             },
             "additionalProperties": false
