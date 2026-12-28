@@ -46,7 +46,8 @@ export function strikeRules(json, strikes) {
     const mode = (sb?.offense?.weapon_modes ?? []).find((m) => m?.subtype === s?.mode);
     if (!mode) throw new Error(`${json?.name}: Strike ${name} needs a printed ${s?.mode} mode`);
     const printedDamage = (mode.damage ?? []).map(dice).filter(Boolean);
-    if (!printedDamage.length) { out.not_encoded.push(`${json?.name} (${mode.subtype}): no printed damage, so no Strike`); continue; }
+    // A bomb's mode (pf2e/bombs.js) is attack_only: thrown with an attack roll whatever its damage (Glue Bomb has none).
+    if (!printedDamage.length && !mode.attack_only) { out.not_encoded.push(`${json?.name} (${mode.subtype}): no printed damage, so no Strike`); continue; }
     out.strikes[name] = s;
     const printed = [...(sb.traits ?? []), ...(mode.traits ?? [])];
     const traits = printed.map((t) => lower(t?.name));
@@ -63,17 +64,25 @@ export function strikeRules(json, strikes) {
     if (!text) out.not_encoded.push(`Critical specialization (${lower(group.name) || 'no group'}): its effect isn't printed on this weapon`);
     out.nodes[`${n}.critical_specialization`] = { base: 0, data: { group: id(group.name), ...(text ? { text } : {}) } };
     // Rarity is about access, not the weapon (a printed Strike never lists it).
-    const data = { group: id(group.name), weapon: id(json.name), category, traits: [...new Set(traits.filter((t) => !RARITIES.includes(t)).map(traitId))], kind: strikeKind(mode, s) };
+    const data = { group: id(group.name), weapon: id(json.name), category, traits: [...new Set([...traits.filter((t) => !RARITIES.includes(t)).map(traitId), ...(mode.data_traits ?? [])])], kind: strikeKind(mode, s) };
     // data.attribute (fc82.29): the attack's, Dexterity if ranged (kind before finesse: a thrown finesse dagger is Dex),
     // else Strength, unless finesse picks the better (conditions.js's own lines then); the main damage component's,
     // Strength when Strength goes to damage. Never map2 or map3, which read the attack.
     const ranged = data.kind === 'ranged';
     const finesse = !ranged && traits.includes('finesse');
     const attackAttr = ranged ? 'dex' : 'str';
-    const strDamage = !ranged || data.traits.includes('thrown') ? 'full' : data.traits.includes('propulsive') ? 'propulsive' : undefined;
-    Object.assign(out.nodes, { [`${n}.attack`]: { base: 0, data: finesse ? data : { ...data, attribute: attackAttr } }, [`${n}.map2`]: { base: agile ? -4 : -5, data }, [`${n}.map3`]: { base: agile ? -8 : -10, data } });
     const typed = (mode.damage ?? []).filter(dice);
-    const components = typed.map((d, i) => ({ ...dice(d), type: d.damage_type, ...data, ...(i === 0 && strDamage ? { attribute: 'str' } : {}) }));
+    // The main damage is the first component unless that's persistent or splash (an Acid Flask's); Strength and weapon
+    // specialization go on it. Splash takes Strength off (the Splash trait, GM Core p. 244), trait or printed splash damage.
+    const main = typed.length > 0 && !typed[0].persistent && !typed[0].splash;
+    if (typed.length && !main) out.not_encoded.push(`Weapon specialization: ${json?.name} prints no main damage, so it isn't on the sheet`);
+    const splash = data.traits.includes('splash') || typed.some((d) => d.splash);
+    const strDamage = !main || splash ? undefined : !ranged || data.traits.includes('thrown') ? 'full' : data.traits.includes('propulsive') ? 'propulsive' : undefined;
+    Object.assign(out.nodes, { [`${n}.attack`]: { base: 0, data: finesse ? data : { ...data, attribute: attackAttr } }, [`${n}.map2`]: { base: agile ? -4 : -5, data }, [`${n}.map3`]: { base: agile ? -8 : -10, data } });
+    // A component keeps persistent and splash (its words), a limited target as its switch ("to nindorus"), and nonlethal
+    // as a note (pfsrd2's attack_damage has no field for it).
+    const components = typed.map((d, i) => ({ ...dice(d), type: d.damage_type, ...(d.persistent ? { persistent: true } : {}), ...(d.splash ? { splash: true } : {}),
+      ...(d.against ? { against: d.against } : {}), ...(d.nonlethal ? { notes: 'nonlethal' } : {}), ...data, ...(i === 0 && strDamage ? { attribute: 'str' } : {}) }));
     // Volley (Player Core p. 284): -2 to attacks against a target within its distance, a switch read from the trait's value.
     const volley = printed.find((t) => traitId(t?.name) === 'volley');
     const feet = volley && /(\d+)\s*(?:ft\.?|feet)/i.exec(`${volley.name} ${volley.value ?? ''}`)?.[1];
@@ -81,7 +90,8 @@ export function strikeRules(json, strikes) {
     // Runes (fc82.23), from a composed item (the data API's item apply): striking is already the mode's dice_count,
     // potency an item bonus to attack, and each property rune its own component, declared here with its switch.
     // The Strike's own mode's potency (a two-mode weapon prints it on each).
-    const { potency } = itemRunes({ stat_block: { offense: { weapon_modes: [mode] } } });
+    // A bomb's item bonus is its grade's (pf2e/bombs.js item_bonus): it takes no runes.
+    const potency = itemRunes({ stat_block: { offense: { weapon_modes: [mode] } } }).potency || (Number.isInteger(mode.item_bonus) ? mode.item_bonus : 0);
     const runeLines = [];
     for (const name of propertyRunes(json)) {
       const base = baseRune(name);
@@ -105,7 +115,7 @@ export function strikeRules(json, strikes) {
       { target: `${n}.map3`, from: `${n}.attack` },
       ...(strDamage === 'full' ? [{ target: `${n}.damage.0.flat`, from: 'attributes.str', bonus_type: 'ability' }] : []),
       ...(strDamage === 'propulsive' ? [{ target: `${n}.damage.0.flat`, compute: PROPULSIVE, bonus_type: 'ability' }] : []),
-      { target: `${n}.damage.0.flat`, compute: WEAPON_SPECIALIZATION, args: { ranks } },
+      ...(main ? [{ target: `${n}.damage.0.flat`, compute: WEAPON_SPECIALIZATION, args: { ranks } }] : []),
       { target: `${n}.critical_specialization`, compute: CRITICAL_SPECIALIZATION, args: { ranks, min: 3, node: 'critical_specialization.master' } },
       ...(potency > 0 ? [{ target: `${n}.attack`, value: potency, bonus_type: 'item' }] : []),
       ...(feet ? [{ target: `${n}.attack`, value: -2, situation: `target within ${feet} feet` }] : []),

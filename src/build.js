@@ -33,7 +33,11 @@ const composedFault = (ref) => {
   return ref.modifications.every(ok) ? undefined : 'not supported yet';
 };
 const entryOf = (ref) => (composed(ref) ? keyOf(ref) : ref.entry_id ?? ref.game_id ?? ref.id ?? JSON.stringify(ref));
-const keyOf = (ref) => (composed(ref) ? `${keyOf(ref.base)}+${JSON.stringify(ref.modifications.map(effectKey))}` : `${entryOf(ref)}@${ref.version ?? ''}`);
+// A grade (fc82.34: an equip's variant, "Alchemist's Fire (Moderate)") is its own fetch: the host merges that grade.
+const keyOf = (ref) => (composed(ref) ? `${keyOf(ref.base)}+${JSON.stringify(ref.modifications.map(effectKey))}` : `${entryOf(ref)}@${ref.version ?? ''}`)
+  + (typeof ref?.variant === 'string' ? `#${JSON.stringify(ref.variant)}` : '');
+// An equip's item, with its grade on the ref when the step names one; undefined when the grade isn't a non-empty string.
+const equipRef = (p) => (p?.variant === undefined ? p?.item : typeof p.variant === 'string' && p.variant !== '' && isObj(p.item) ? { ...p.item, variant: p.variant } : undefined);
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const fill = (s, key, value) => (typeof s === 'string' ? s.replaceAll(key, () => value) : s);
 // A record's effects with key ({pick} or {new}) filled in target, from, args and an entry's id (fc82.2).
@@ -94,7 +98,7 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
   for (const s of steps) {
     const item = s.params?.item;
     const badItem = isObj(item) && Object.hasOwn(item, 'base') && (!composed(item) || composedFault(item));
-    const ref = s.kind === 'equip' ? (badItem ? undefined : item) : s.kind === 'give' ? givenRef(s)
+    const ref = s.kind === 'equip' ? (badItem ? undefined : equipRef(s.params)) : s.kind === 'give' ? givenRef(s)
       : isRef(s.params?.pick) && !composed(s.params.pick) ? s.params.pick : undefined;
     if (ref && !refs.has(keyOf(ref))) {
       refs.set(keyOf(ref), ref);
@@ -200,10 +204,14 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (s.params.replaces !== undefined || s.params.worn !== undefined) return wait(s, 'replaces and worn are not supported yet'), false;
       if (composed(s.params.item) && composedFault(s.params.item)) return wait(s, composedFault(s.params.item)), false;
       if (Object.hasOwn(s.params.item, 'base') && !composed(s.params.item)) return wait(s, 'malformed step'), false;
-      const record = fetch(s.params.item);
+      const ref = equipRef(s.params);
+      if (!ref) return wait(s, 'malformed step'), false;
+      const record = fetch(ref);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
-      if (!userOk(s, record, s.params.item)) return false;
-      return addApp(s.id, record, 1, undefined, { how: 'equipped', ref: s.params.item, why: whyOf(s) }) || capped();
+      // A record the host merged for a grade it doesn't print says why (fc82.34).
+      if (typeof record.waits === 'string') return wait(s, record.waits), false;
+      if (!userOk(s, record, ref)) return false;
+      return addApp(s.id, record, 1, undefined, { how: 'equipped', ref, why: whyOf(s) }) || capped();
     }
     if (s.kind === 'give') {
       // { level?, why?, record }: a record put on the character without a slot. Its application is the step id.

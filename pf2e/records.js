@@ -5,6 +5,7 @@ import { OVERLAYS } from './records/index.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from './rules.js';
 import { CLASS_HP } from './modules.js';
 import { defaultStrikes, strikeRules } from './strikes.js';
+import { bombMode, bombVariant, isBomb } from './bombs.js';
 import { armorRules } from './armor.js';
 
 // The overlay for a ref: by its entry_id (a published record's), else its id (a rule's, such as pf2e:rules:character).
@@ -209,8 +210,29 @@ function classRules(published) {
 // The record's own fields come from print: its id (the entry id, the primary key, which survives a corrected book or page; else the game id), name, type, level and trait ids (as filters
 // read them, rarity kept). A feat keeps its level and traits under feat, an ancestry under ancestry, an item under
 // stat_block. The overlay's own fields win; null or no overlay is a record with no rules (§6).
-export function mergeOverlay(published, overlay) {
+// The grade an equip names (fc82.34, 521-Architect): the variant's exact printed name ("Alchemist's Fire (Moderate)"),
+// passed on the ref; the gear entry and Strike take its name. An unknown one makes the step wait (waits). A bomb's grade
+// is read into a ranged weapon mode (pf2e/bombs.js); several grades and none named: no Strike, and a line to choose.
+function graded(published, variant) {
+  const names = (published?.stat_block?.variants ?? []).map((v) => v?.name).filter((x) => typeof x === 'string');
+  if (variant !== undefined && !names.includes(variant)) return { json: published, waits: `${published?.name} has no grade ${JSON.stringify(variant)}` };
+  const named = variant !== undefined ? { ...published, name: variant } : published;
+  if (!isBomb(published)) return { json: named };
+  const g = bombVariant(published, variant);
+  if (g.choose) return { json: named, repeatable: true, not_encoded: [`Choose a grade (${g.choose.join(', ')}): no Strike until one is named`] };
+  const { mode, not_encoded } = bombMode(published, g.variant);
+  const sb = published.stat_block;
+  return {
+    json: { ...published, name: g.variant.name ?? published.name, stat_block: { ...sb, statistics: { ...sb.statistics, category: 'Martial' }, offense: { ...sb.offense, weapon_modes: [mode] } } },
+    // Bombs are consumables: two grades, or two of one, are both carried.
+    repeatable: true, strikes: { ranged: { mode: 'ranged' } }, not_encoded,
+  };
+}
+
+export function mergeOverlay(published, overlay, { variant } = {}) {
   overlay ??= {};
+  const grade = graded(published, variant);
+  published = grade.json;
   const body = published?.[published?.type] ?? published?.stat_block;
   const traits = (Array.isArray(body?.traits) ? body.traits : []).map((t) => t?.name).filter((n) => typeof n === 'string' && n !== '').map(entryId);
   const own = {
@@ -236,7 +258,8 @@ export function mergeOverlay(published, overlay) {
   for (const f of rules.features ?? []) if (!granted.has(f.name.toLowerCase())) rules.not_encoded.push(`${f.name} (level ${f.level})`);
   // An overlay that lists Strikes and writes none of their nodes gets them from the printed mode (fc82.6: the Fist).
   // A published weapon whose overlay lists none gets its Strikes from print (fc82.33); an overlay's own win whole.
-  const strikes = overlay.strikes ?? (published?.type === 'weapon' ? defaultStrikes(published) : undefined);
+  const strikes = overlay.strikes ?? grade.strikes ?? (published?.type === 'weapon' ? defaultStrikes(published) : undefined);
+  rules.not_encoded.push(...(grade.not_encoded ?? []));
   let built;
   if (strikes && !Object.keys(overlay.nodes ?? {}).some((k) => k.startsWith('strikes.'))) {
     const strike = strikeRules(published, strikes);
@@ -255,6 +278,7 @@ export function mergeOverlay(published, overlay) {
   const { strikes: _listed, ...rest } = overlay;
   return {
     ...rest, json: published,
+    ...(grade.waits ? { waits: grade.waits } : {}), ...(grade.repeatable && rest.repeatable === undefined ? { repeatable: true } : {}),
     ...(built ? (Object.keys(built).length ? { strikes: built } : {}) : overlay.strikes ? { strikes: overlay.strikes } : {}),
     ...(Object.keys(rules.nodes).length ? { nodes: { ...rules.nodes, ...overlay.nodes } } : {}),
     ...(rules.damage ? { damage: { ...rules.damage, ...overlay.damage } } : {}),

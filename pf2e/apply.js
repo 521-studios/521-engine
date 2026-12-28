@@ -8,6 +8,7 @@ import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
 import { WEAPONS } from './weapons.js';
 import { averageDamage, defaultRank, moveKnowledgeDcs, proficiency, rate } from './level.js';
+import { isBomb } from './bombs.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -415,7 +416,8 @@ function dropLinkedStrikes(out, entry) {
 }
 
 export const gearEntry = (item) => {
-  const { potency, dice, resilient } = itemRunes(item);
+  // A bomb takes no runes (GM Core p. 244): its grade's dice aren't striking.
+  const { potency, dice, resilient } = isBomb(item) ? { potency: 0, dice: 1, resilient: 0 } : itemRunes(item);
   const name = [potency ? `+${potency}` : '', tier(dice - 1, 'striking').trim(), tier(resilient, 'resilient').trim(), ...propertyRunes(item), lower(item.name)]
     .filter(Boolean).join(' ');
   return { links: [{ alt: name, aonid: item.aonid, 'game-obj': item['game-obj'], name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' };
