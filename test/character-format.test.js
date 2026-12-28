@@ -1056,6 +1056,9 @@ test('chain and wood specialization: an ability with its number (spec + potency)
   // An equal given bonus with chain on: still the armor's name, whichever line is kept.
   const tie = armorAs('chain_mail', atLevel(11, [give(G(1), { json: { name: 'Charm', effects: [{ target: 'armor_specialization.critical_reduction', value: 4, bonus_type: 'armor_specialization' }] } })]));
   assert.deepEqual(abilities(tie).map((x) => [x.name, x.value]), [['Armor Specialization (chain)', 4]]);
+  // An untyped given bonus on top (typing over the number makes one): 4 + 2, still the armor's name.
+  const over = armorAs('chain_mail', atLevel(11, [give(G(1), { json: { name: 'Typed over', effects: [{ target: 'armor_specialization.critical_reduction', value: 2 }] } })]));
+  assert.deepEqual(abilities(over).map((x) => [x.name, x.value]), [['Armor Specialization (chain)', 6]]);
   // Crossing out Armor Expertise takes the ability away.
   const expertise = chain.applications.find((x) => x.record?.id === 'pf2e:class-feature:fighter:armor-expertise');
   assert.ok(expertise, 'Armor Expertise is applied at 11th');
