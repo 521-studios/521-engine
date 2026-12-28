@@ -1113,17 +1113,17 @@ test('every skill is on the sheet, trained or not (fc82.30): an untrained skill 
 test('Reactive Strike (fc82.13): under reactive_abilities with its link, as a printed creature has it; a bad entry from a person\'s record is skipped and reported; crossing out the feature takes it', () => {
   const r = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists: LISTS });
   const { json, skipped } = characterDocument(r, { name: 'X' });
-  assert.deepEqual(json.stat_block.defense.reactive_abilities, [{ name: 'Reactive Strike', ability_type: 'reactive', action_type: { name: 'Reaction', subtype: 'action_type', type: 'stat_block_section' },
+  assert.deepEqual(json.stat_block.defense.reactive_abilities.slice(0, 1), [{ name: 'Reactive Strike', ability_type: 'reactive', action_type: { name: 'Reaction', subtype: 'action_type', type: 'stat_block_section' },
     links: [{ alt: 'Reactive Strike', aonid: 2256, 'game-obj': 'Actions', name: 'Reactive Strike', type: 'link' }], subtype: 'ability', type: 'stat_block_section' }]);
   assert.equal(skipped, undefined);
   const add = (entry) => ({ target: 'abilities.reactive', op: 'add', entry });
   const mine = build(ROOT, [...F1.steps, give(G(1), { json: { name: 'Mine', effects: [add({ id: 'evil', name: 'Evil', aonid: 1, game_obj: 'javascript:' }), add({ id: 'bang', name: '!!', aonid: 2, game_obj: 'Actions' }), add({ id: 'reactive_strike_2', name: 'Reactive Strike', aonid: 2256, game_obj: 'Actions' })] } })], recordFor, { registry: REGISTRY, lists: LISTS });
   const doc = characterDocument(mine, { name: 'X' });
   assert.deepEqual(doc.skipped, [{ list: 'abilities.reactive', id: 'bang', why: 'no name' }, { list: 'abilities.reactive', id: 'evil', why: 'no known game_obj' }]);
-  assert.deepEqual(doc.json.stat_block.defense.reactive_abilities.map((a) => a.name), ['Reactive Strike'], 'one link, written once');
+  assert.deepEqual(doc.json.stat_block.defense.reactive_abilities.map((a) => a.name), ['Reactive Strike', 'Reactive Shield', 'Shield Block'], 'one link, written once');
   const feature = r.applications.find((a) => a.record.id === 'pf2e:class-feature:fighter:reactive-strike');
   const crossed = build(ROOT, [...F1.steps, cross(G(2), { app: feature.path })], recordFor, { registry: REGISTRY, lists: LISTS });
-  assert.equal(characterDocument(crossed, { name: 'X' }).json.stat_block.defense.reactive_abilities, undefined);
+  assert.deepEqual(characterDocument(crossed, { name: 'X' }).json.stat_block.defense.reactive_abilities.map((a) => a.name), ['Reactive Shield', 'Shield Block']);
   // A non-fighter (the unfinished example, no class yet) has none.
   assert.equal(EXAMPLES.unfinished.json.stat_block.defense.reactive_abilities, undefined);
 });
@@ -1305,4 +1305,45 @@ test('enfeebled lowers only a Strike\'s main damage component: a property rune\'
   g.load(condition('enfeebled', 2, {}, { nodes: 'character' }), reg);
   assert.deepEqual([g.resolve('strikes.x.melee.damage.0.flat'), g.resolve('strikes.x.melee.damage.1.flat')], [-2, 0]);
   assert.deepEqual(rules.damage['strikes.{app}.melee.damage'].components.map((c) => c.attribute), ['str']);
+});
+
+// Reactions from print (fc82.31, 521-Architect): a feat printed as a Reaction (or a triggered Free Action) linked, and
+// the ones printed inside a feat, heritage or background copied whole; each row's paths name the applications.
+test('reactions from print: Shield Block and Reactive Shield linked after Reactive Strike; inner ones from a feat, heritage and background copied; paths name the apps; once per reaction; a crossed-out feat and a person\'s record give none', () => {
+  const r = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const { json, paths } = characterDocument(r, { name: 'X' });
+  const rows = json.stat_block.defense.reactive_abilities;
+  assert.deepEqual(rows.map((a) => [a.name, a.links?.[0]['game-obj'], a.links?.[0].aonid]), [['Reactive Strike', 'Actions', 2256], ['Reactive Shield', 'Feats', 4772], ['Shield Block', 'Feats', 5212]]);
+  const app = (id) => r.applications.find((a) => a.record.id === id).path;
+  assert.deepEqual([0, 1, 2].map((i) => paths[`/stat_block/defense/reactive_abilities/${i}`]?.app),
+    [app('pf2e:class-feature:fighter:reactive-strike'), app('pf2e:feat:reactive-shield'), app('pf2e:feat:shield-block')]);
+  // Printed inside a record: copied whole, as reactive.
+  const pub = (p) => read(`./fixtures/character/published/${p}.json`);
+  const ROLL = pub('feats/player_core_2/plummeting_roll');
+  const ELFBANE = pub('heritages/player_core_2/elfbane_hobgoblin');
+  const APOTHEOSIS = pub('backgrounds/myth-speakers_players_guide/student_of_apotheosis');
+  const recs = Object.fromEntries([ROLL, ELFBANE, APOTHEOSIS].map((j) => [j['game-id'], { ...mergeOverlay(j, null), id: `pub:${j['game-id']}` }]));
+  const ref = (j) => ({ game_id: j['game-id'] });
+  const load = (x) => recs[x.game_id] ?? recordFor(x);
+  const inner = build(ROOT, [...F1.steps, give(G(1), ref(ROLL)), give(G(2), ref(ELFBANE)), give(G(3), ref(APOTHEOSIS)), give(G(4), ref(ROLL))], load, { registry: REGISTRY, lists: LISTS });
+  const doc = characterDocument(inner, { name: 'X' });
+  const got = doc.json.stat_block.defense.reactive_abilities;
+  const printed = [ROLL.feat.abilities[0], ELFBANE.heritage.abilities[0], ...APOTHEOSIS.background.abilities];
+  for (const p of printed) assert.deepEqual(got.find((a) => a.name === p.name), { ...p, ability_type: 'reactive' }, p.name);
+  assert.equal(got.filter((a) => a.name === 'Plummeting Roll').length, 1, 'the feat given twice: written once');
+  const i = got.findIndex((a) => a.name === 'Plummeting Roll');
+  assert.deepEqual(doc.paths[`/stat_block/defense/reactive_abilities/${i}`].app, [G(1), G(4)], 'both gives');
+  // Crossing out Shield Block takes its row; its feat row stays, struck through.
+  const crossed = build(ROOT, [...F1.steps, cross(G(5), { app: app('pf2e:feat:shield-block') })], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(characterDocument(crossed, { name: 'X' }).json.stat_block.defense.reactive_abilities.map((a) => a.name), ['Reactive Strike', 'Reactive Shield']);
+  // A person's record can't carry a printed feat body with a reaction inside: it's theirs, not print's.
+  const mine = build(ROOT, [...F1.steps, give(G(6), { json: { name: 'Mine', type: 'feat', feat: { action_type: { name: 'Reaction' }, abilities: [{ name: 'Sneaky', action_type: { name: 'Reaction' }, trigger: 'x' }] } } })], recordFor, { registry: REGISTRY, lists: LISTS });
+  // The user check refuses a record with a printed body (feat), so the give waits; character.js skips user apps too.
+  assert.equal(mine.steps.find((x) => x.id === G(6)).status, 'waiting');
+  assert.deepEqual(characterDocument(mine, { name: 'X' }).json.stat_block.defense.reactive_abilities.map((a) => a.name), ['Reactive Strike', 'Reactive Shield', 'Shield Block']);
+  // A Free Action without a trigger isn't a reaction.
+  const free = { ...ROLL, feat: { ...ROLL.feat, abilities: [{ ...ROLL.feat.abilities[0], action_type: { name: 'Free Action' }, trigger: undefined }] } };
+  const freeRec = { ...mergeOverlay(free, null), id: 'pub:free' };
+  const noTrigger = build(ROOT, [...F1.steps, give(G(7), ref(ROLL))], (x) => (x.game_id === ROLL['game-id'] ? freeRec : recordFor(x)), { registry: REGISTRY, lists: LISTS });
+  assert.ok(!characterDocument(noTrigger, { name: 'X' }).json.stat_block.defense.reactive_abilities.some((a) => a.name === 'Plummeting Roll'));
 });

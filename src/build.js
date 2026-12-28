@@ -726,8 +726,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     missing: [...missing.values()],
     graph,
     level,
-    applications: [...apps].map(([path, { record, level: at, from }]) => ({ path, record, level: at,
-      ...Object.fromEntries(Object.entries(from).filter(([, v]) => v !== undefined)) })),
+    // user: a person's own record (doc 14 §7), whose json is theirs, not print's (fc82.31).
+    applications: [...apps].map(([path, { record, level: at, from, user }]) => ({ path, record, level: at,
+      ...Object.fromEntries(Object.entries(from).filter(([, v]) => v !== undefined)), ...(user ? { user: true } : {}) })),
     // Each application's printed rules its record leaves out (doc 14 §6), for a host to show beside the character.
     not_encoded: [...apps].filter(([, { record }]) => Array.isArray(record.not_encoded) && record.not_encoded.length)
       .map(([path, { record }]) => ({ app: path, record: record.id, rules: [...record.not_encoded] })),
