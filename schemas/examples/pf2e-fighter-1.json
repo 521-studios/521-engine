@@ -505,8 +505,32 @@
             "type": "stat_block_section"
           },
           {
+            "name": "Arcana",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
             "name": "Athletics",
             "value": 7,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Crafting",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Deception",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Diplomacy",
+            "value": 0,
             "subtype": "skill",
             "type": "stat_block_section"
           },
@@ -529,6 +553,36 @@
             "type": "stat_block_section"
           },
           {
+            "name": "Nature",
+            "value": 2,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Occultism",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Performance",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Religion",
+            "value": 2,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Society",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
             "name": "Stealth",
             "value": 4,
             "subtype": "skill",
@@ -537,6 +591,12 @@
           {
             "name": "Survival",
             "value": 5,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Thievery",
+            "value": 1,
             "subtype": "skill",
             "type": "stat_block_section"
           }
@@ -563,15 +623,15 @@
       "defense": {
         "ac": {
           "value": 17,
+          "subtype": "armor_class",
+          "type": "stat_block_section",
           "modifiers": [
             {
               "name": "19 with shield raised",
               "subtype": "modifier",
               "type": "stat_block_section"
             }
-          ],
-          "subtype": "armor_class",
-          "type": "stat_block_section"
+          ]
         },
         "saves": {
           "fort": {
@@ -647,8 +707,8 @@
               "traits": [
                 {
                   "name": "Versatile",
-                  "type": "trait",
-                  "value": "P"
+                  "value": "P",
+                  "type": "trait"
                 }
               ],
               "subtype": "attack",
@@ -860,9 +920,6 @@
       },
       "gear": [
         {
-          "name": "scale mail",
-          "subtype": "item",
-          "type": "stat_block_section",
           "links": [
             {
               "alt": "scale mail",
@@ -871,12 +928,12 @@
               "name": "scale mail",
               "type": "link"
             }
-          ]
+          ],
+          "name": "scale mail",
+          "subtype": "item",
+          "type": "stat_block_section"
         },
         {
-          "name": "longsword",
-          "subtype": "item",
-          "type": "stat_block_section",
           "links": [
             {
               "alt": "longsword",
@@ -885,12 +942,12 @@
               "name": "longsword",
               "type": "link"
             }
-          ]
+          ],
+          "name": "longsword",
+          "subtype": "item",
+          "type": "stat_block_section"
         },
         {
-          "name": "steel shield",
-          "subtype": "item",
-          "type": "stat_block_section",
           "links": [
             {
               "alt": "steel shield",
@@ -900,6 +957,9 @@
               "type": "link"
             }
           ],
+          "name": "steel shield",
+          "subtype": "item",
+          "type": "stat_block_section",
           "modifiers": [
             {
               "name": "Hardness 5",
