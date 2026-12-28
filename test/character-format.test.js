@@ -1152,6 +1152,7 @@ test('Combat Flexibility: a daily fighter feat slot, 8th or lower; Improved Flex
   assert.ok(tenth.marks.some((m) => m.code === 'off_list' && m.slot === slot));
   // Changing the pick (a later step on the slot replaces it, as any pick) takes the old feat and what it gave away.
   const before = at(9).graph.resolve('hp_max');
+  assert.equal(tenth.graph.resolve('hp_max'), before + 7, 'the first pick\'s line counts');
   const changed = at(9, [{ ...pick('01JG4ZD0000000000000000001', { id: TENTH.id }), params: { slot, pick: SWIPE } }]);
   assert.equal(changed.graph.resolve('hp_max'), before);
   assert.ok(!changed.applications.some((a) => a.record.id === TENTH.id));
