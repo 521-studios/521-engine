@@ -437,7 +437,7 @@ test('armor check penalty: on Athletics, Acrobatics, Stealth and Thievery unless
   // Thievery drops at its Strength value and Stealth stays.
   const chain = mergeOverlay(read('armor/player_core/chain_mail'), null);
   assert.deepEqual([run(chain, 2), run(chain, 3)], [{ 'skills.stealth': -2, 'skills.thievery': -2 }, { 'skills.stealth': -2, 'skills.thievery': 0 }]);
-  assert.ok(!chain.not_encoded.some((t) => ATTACK.test(t) || /flexible|noisy/i.test(t)));
+  assert.ok(!(chain.not_encoded ?? []).some((t) => ATTACK.test(t) || /flexible|noisy/i.test(t)));
   const armor = (traits) => mergeOverlay({ name: 'X', type: 'armor', stat_block: { subtype: 'armor', traits: traits.map((name) => ({ name })),
     statistics: { category: 'Medium', strength_requirement: { remastered_value: 2 } }, defense: { check_penalty: { bonus_value: -1 } } } }, null);
   // Aquadynamic: a line that says what the numbers do.
@@ -452,7 +452,7 @@ test('armor check penalty: on Athletics, Acrobatics, Stealth and Thievery unless
   assert.ok(!clothes.effects.some((e) => e.compute === ARMOR_CHECK) && !clothes.not_encoded.some((t) => ATTACK.test(t)));
 });
 
-test('armor specialization: a medium or heavy armor\'s group resistance, while its category\'s node is set; chain and wood as text', () => {
+test('armor specialization: a medium or heavy armor\'s group resistance, while its category\'s node is set; chain and wood as numbers for a critical hit', () => {
   const armor = (group, category) => mergeOverlay({ name: 'X', type: 'armor', stat_block: { subtype: 'armor', statistics: { category }, defense: { armor_group: { name: group } } } }, null);
   const spec = (group, category) => armor(group, category).effects.find((e) => e.compute === WHEN_NODE);
   assert.deepEqual(['Plate', 'Composite', 'Leather', 'Skeletal'].flatMap((g) => ['Medium', 'Heavy'].map((c) => {
@@ -466,9 +466,12 @@ test('armor specialization: a medium or heavy armor\'s group resistance, while i
   ]);
   assert.equal(spec('Plate', 'Light'), undefined, 'light armor has none');
   assert.ok(!(armor('Plate', 'Heavy').not_encoded ?? []).some((t) => /potency/.test(t)), 'the potency is in the number now (fc82.27)');
-  assert.match(armor('Chain', 'Medium').not_encoded.at(-1), /critical hits by 4/);
-  assert.match(armor('Wood', 'Heavy').not_encoded.at(-1), /piercing damage of 3 \(medium\) or 5 \(heavy\)/);
-  assert.match(armor('Chain', 'Medium').not_encoded.at(-1), /not below the damage rolled for the hit before doubling/);
+  // Chain and wood: a number on their own node, not text (fc82.18).
+  assert.deepEqual(['Chain', 'Wood'].flatMap((g) => ['Medium', 'Heavy'].map((c) => [spec(g, c).target, spec(g, c).args.value, spec(g, c).bonus_type])), [
+    ['armor_specialization.critical_reduction', 4, 'armor_specialization'], ['armor_specialization.critical_reduction', 6, 'armor_specialization'],
+    ['armor_specialization.critical_retaliation', 3, 'armor_specialization'], ['armor_specialization.critical_retaliation', 5, 'armor_specialization'],
+  ]);
+  assert.equal(armor('Chain', 'Medium').not_encoded, undefined);
   assert.equal(armor('Mithral Lace', 'Heavy').not_encoded.at(-1), 'Armor specialization (mithral lace), if you have it: its effect');
   const when = (v) => MODULES[WHEN_NODE]({ graph: { resolve: () => v }, args: { node: 'n', value: 2 } });
   assert.deepEqual([when(0), when(1)], [0, 2]);

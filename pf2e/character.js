@@ -217,6 +217,24 @@ function write(result, { name, license } = {}, graph, drawn) {
   if (sb.offense.speed.movement.length > 1 && sb.offense.speed.movement[0].value <= 0) sb.offense.speed.movement.shift();
   const resistances = RESISTANCES.filter((r) => value(`resistances.${r}`) > 0).map((r) => section('resistance', { name: r, value: value(`resistances.${r}`) }));
   if (resistances.length) sb.defense.hitpoints[0].resistances = resistances;
+  // Chain and wood armor specialization (fc82.18, Core Rulebook p. 275, Treasure Vault p. 9): an ability with its number,
+  // named for the armor when an armor's line counts in the node, and for the effect when only a given bonus does.
+  const armorApps = new Set(applications.filter((a) => a.how === 'equipped' && a.record.json?.stat_block && gearKind(a.record.json) === 'armor').map((a) => a.path));
+  // An armor's line counts when it reaches the node's number: an equal given bonus may be the one kept, and it's still the armor's.
+  const fromArmor = (n, v) => graph.explain(n).modifiers.some((m) => m.value === v && armorApps.has(String(m.source).slice(String(m.source).lastIndexOf('@') + 1)));
+  const critical = [];
+  for (const [n, group, other, text, extra] of [
+    ['armor_specialization.critical_reduction', 'chain', 'Critical damage reduction',
+      (v) => `Reduce the damage from critical hits against you by ${v}. This can't reduce the damage to less than the damage rolled for the hit before doubling for a critical hit.`, () => ({})],
+    ['armor_specialization.critical_retaliation', 'wood', 'Critical retaliation',
+      // The type goes in damage, as pfsrd2's ability schema has it (additionalProperties false: no damage_type on an ability).
+      (v) => `If a foe critically hits you with a melee unarmed attack or critically hits you with any melee attack while adjacent to you, it takes ${v} piercing damage.`,
+      (v) => ({ damage: [section('attack_damage', { formula: String(v), damage_type: 'piercing' })] })],
+  ]) {
+    const v = value(n);
+    if (v > 0) critical.push([n, section('ability', { ability_type: 'automatic', name: fromArmor(n, v) ? `Armor Specialization (${group})` : other, text: text(v), value: v, ...extra(v) })]);
+  }
+  if (critical.length) (sb.defense.automatic_abilities ??= []).push(...critical.map(([, a]) => a));
 
   // Gear: everything equipped (an equip step's application) that has a published record, by step id. Strikes: every
   // application whose overlay lists them, equipped or granted (a heritage's claws), by application path (so by the
@@ -330,6 +348,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   }
   sb.offense.speed.movement.forEach((m, i) => place(`/stat_block/offense/speed/movement/${i}/value`, { node: m.movement_type === 'walk' ? 'speed' : `speed.${m.movement_type}` }));
   (sb.defense.hitpoints[0].resistances ?? []).forEach((r, i) => place(`/stat_block/defense/hitpoints/0/resistances/${i}/value`, { node: `resistances.${r.name}` }));
+  critical.forEach(([n, a]) => place(`/stat_block/defense/automatic_abilities/${sb.defense.automatic_abilities.indexOf(a)}/value`, { node: n }));
   const ranks = (o, pointer, node) => Object.entries(o).forEach(([k, v]) => (typeof v === 'object' ? ranks(v, `${pointer}/${k}`, `${node}.${k}`) : has.has(`${node}.${k}`) && place(`${pointer}/${k}`, { node: `${node}.${k}` })));
   ranks(doc.character.proficiencies, '/character/proficiencies', 'rank');
   for (const t of TOP) if (top[t]) place(`/character/${t}`, { app: top[t].path });

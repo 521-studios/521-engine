@@ -26,7 +26,7 @@ export default {
   // A granted resistance is bonus_type resistance: two to one type don't add, the highest counts (Player Core p. 408).
   // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
   // #115). An increase ("+10 feet") is untyped and adds on top.
-  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest' },
+  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', armor_specialization: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
@@ -40,6 +40,9 @@ export default {
     // Whether armor specialization applies to medium and heavy armor (0 or 1): a class feature sets it, and each armor
     // reads its own category's (pf2e/armor.js).
     'armor_specialization.medium': RANK, 'armor_specialization.heavy': RANK,
+    // Chain's and wood's numbers for when you're critically hit (fc82.18): bonus_type armor_specialization, the highest
+    // counts. character.js shows each as an automatic ability; the consumer applies it.
+    'armor_specialization.critical_reduction': { base: 0 }, 'armor_specialization.critical_retaliation': { base: 0 },
     // How many suits of armor are worn: each armor adds 1 (pf2e/armor.js), and the unarmored numbers count only at 0. You
     // wear one suit, so more is marked over_max (fc82.8). Explorer's Clothing counts too, so a "while unarmored" class
     // feature must read something else.
