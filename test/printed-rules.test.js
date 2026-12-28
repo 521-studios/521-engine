@@ -412,7 +412,8 @@ test('armor traits: Hindering is -5 on every Speed whatever the Strength; other 
     const total = (str) => on.reduce((sum, e) => sum + (e.compute ? MODULES[e.compute]({ graph: { resolve: () => str }, args: e.args }) : e.value), 0);
     assert.deepEqual([total(4), total(0)], [-5 - 5, -10 - 5], s);
   }
-  assert.deepEqual(bastion.not_encoded.map((t) => t.split(':')[0].split(' ')[0]), ['The', 'Bulwark', 'Entrench', 'Armor']);
+  // Its plate specialization is in the number now, potency included (fc82.27): no line for it.
+  assert.deepEqual(bastion.not_encoded.map((t) => t.split(':')[0].split(' ')[0]), ['The', 'Bulwark', 'Entrench']);
   const armor = (traits, extra = {}) => mergeOverlay({ name: 'X', type: 'armor', stat_block: { subtype: 'armor', traits: traits.map((name) => ({ name })),
     statistics: { category: 'Medium' }, defense: { check_penalty: { bonus_value: -2 }, ...extra } } }, null);
   assert.deepEqual(armor(['Uncommon', 'Noisy', 'Zany']).not_encoded.slice(1), ['The zany trait']);
@@ -464,11 +465,10 @@ test('armor specialization: a medium or heavy armor\'s group resistance, while i
     ['resistances.precision', 'armor_specialization.medium', 3, 'resistance'], ['resistances.precision', 'armor_specialization.heavy', 5, 'resistance'],
   ]);
   assert.equal(spec('Plate', 'Light'), undefined, 'light armor has none');
-  assert.match(armor('Plate', 'Heavy').not_encoded.at(-1), /potency rune/);
+  assert.ok(!(armor('Plate', 'Heavy').not_encoded ?? []).some((t) => /potency/.test(t)), 'the potency is in the number now (fc82.27)');
   assert.match(armor('Chain', 'Medium').not_encoded.at(-1), /critical hits by 4/);
   assert.match(armor('Wood', 'Heavy').not_encoded.at(-1), /piercing damage of 3 \(medium\) or 5 \(heavy\)/);
   assert.match(armor('Chain', 'Medium').not_encoded.at(-1), /not below the damage rolled for the hit before doubling/);
-  assert.match(armor('Plate', 'Medium').not_encoded.at(-1), /^Armor specialization \(plate\), if you have it: /);
   assert.equal(armor('Mithral Lace', 'Heavy').not_encoded.at(-1), 'Armor specialization (mithral lace), if you have it: its effect');
   const when = (v) => MODULES[WHEN_NODE]({ graph: { resolve: () => v }, args: { node: 'n', value: 2 } });
   assert.deepEqual([when(0), when(1)], [0, 2]);
@@ -620,10 +620,10 @@ test('runes: the order of steps doesn\'t change the result; runed armor says wha
     return JSON.stringify([r.marks, r.graph.resolveAll(), characterDocument(r, { name: 'X' })]);
   });
   assert.equal(docs[0], docs[1]);
+  // A property rune on armor is listed; its potency and resilient count (fc82.27).
   const plate = read('armor/player_core/full_plate');
-  plate.stat_block.defense.modifiers = [{ bonus_type: 'item', bonus_value: 1, subtype: 'ac', type: 'bonus' }, { bonus_type: 'item', bonus_value: 1, subtype: 'save', type: 'bonus' }];
   plate.stat_block.runes = [{ form: 'property', name: 'Slick' }];
-  assert.deepEqual(mergeOverlay(plate, null).not_encoded.slice(0, 3), ['Armor potency +1: not in AC yet', 'Resilient rune (+1 to saves): not in the saves yet', 'Property rune slick: not encoded']);
+  assert.ok(mergeOverlay(plate, null).not_encoded.includes('Property rune slick: not encoded'));
 });
 
 test('review of #136: malformed composed refs wait, never throw; a composed pick waits; refsOf skips them', () => {
@@ -638,4 +638,55 @@ test('review of #136: malformed composed refs wait, never throw; a composed pick
   const p = runed([], { more: [pick] });
   assert.equal(p.r.steps.find((s) => s.id === pick.id).reason, 'a composed item goes in an equip step');
   assert.deepEqual(refsOf(ROOT, [pick]).filter((x) => 'base' in x), []);
+});
+
+// Runes on a character's armor (fc82.27, 521-Architect's design on the bead), from the staging item apply (published/composed).
+test('armor runes: potency raises the armor\'s own item bonus; resilient is an item bonus to saves; specialization adds the potency', () => {
+  const plain = mergeOverlay(read('armor/player_core/full_plate'), null);
+  const runedPlate = mergeOverlay(read('composed/full_plate_potency_resilient'), null);
+  const by = (r, t) => r.effects.filter((e) => e.target === t);
+  assert.deepEqual(by(runedPlate, 'ac').map((e) => [e.value ?? e.args, e.bonus_type]), [[7, 'item'], ...by(plain, 'ac').slice(1).map((e) => [e.value ?? e.args, e.bonus_type])]);
+  assert.deepEqual(['fortitude', 'reflex', 'will'].map((x) => by(runedPlate, `saves.${x}`)), ['fortitude', 'reflex', 'will'].map((x) => [{ target: `saves.${x}`, value: 1, bonus_type: 'item' }]));
+  assert.ok(!runedPlate.not_encoded.some((t) => /potency|resilient/i.test(t)));
+  assert.equal(runedPlate.effects.find((e) => e.compute === WHEN_NODE).args.value, 3, 'plate, heavy: 2 + potency 1');
+  // Explorer's Clothing has no AC item bonus of its own and still takes the rune: unarmored defense, +1 item.
+  const clothes = mergeOverlay(read('composed/explorers_clothing_potency'), null);
+  assert.deepEqual(clothes.effects.filter((e) => e.target === 'ac').map((e) => e.value ?? e.args), [1, { cap: 5 }, { rank: 'rank.armor.unarmored' }]);
+  // A legacy suit, from the Core Rulebook's runes.
+  const legacy = mergeOverlay(read('composed/legacy_full_plate_potency_resilient'), null);
+  assert.deepEqual([by(legacy, 'ac')[0].value, by(legacy, 'saves.will')[0].value], [7, 1]);
+  // Fortification: listed, with what it may leave off the penalties.
+  const fort = mergeOverlay(read('composed/full_plate_potency_fortification'), null);
+  assert.ok(fort.not_encoded.some((t) => /^Property rune fortification: its flat check on a critical hit isn't encoded, and it raises the Strength the armor needs/.test(t)));
+  // An unknown category returns early, and still says what the runes would add.
+  const odd = mergeOverlay({ ...read('composed/full_plate_potency_resilient'), stat_block: { ...read('composed/full_plate_potency_resilient').stat_block, statistics: { category: 'Odd' } } }, null);
+  assert.deepEqual(odd.not_encoded, ['Armor category Odd', 'Armor potency +1: not in AC', 'Resilient rune (+1 to saves): not in the saves']);
+});
+
+test('armor runes on a character: AC and saves up by 1 over plain full plate; another item bonus to saves doesn\'t stack; two suits count the higher, marked', () => {
+  const PLATE_PUB = read('armor/player_core/full_plate');
+  const plateRef = refOf(PLATE_PUB);
+  const RUNED = read('composed/full_plate_potency_resilient');
+  const SHIELD = read('composed/steel_shield_reinforcing_minor');
+  const wear = (items, more = []) => {
+    const { input } = pc(HUMAN);
+    const steps = [...input, ...items.map((item, k) => ({ kind: 'equip', id: `01JG4ZE00000000000000000${k}${k}`, v: 1, params: { item } })), ...more];
+    const load = (ref) => (ref?.base ? mergeOverlay(ref.base.game_id === plateRef.game_id ? RUNED : SHIELD, null) : ref?.game_id === plateRef.game_id ? mergeOverlay(PLATE_PUB, null) : recordFor(ref));
+    return build(ROOT, steps, load, { registry: REGISTRY, lists: LISTS });
+  };
+  const runed = { base: plateRef, modifications: [effect(POTENCY), effect(STRIKING)], json: {} };
+  const [plain, r] = [wear([plateRef]), wear([runed])];
+  const v = (x, n) => x.graph.resolve(n);
+  assert.deepEqual(['ac', 'saves.fortitude', 'saves.reflex', 'saves.will'].map((n) => v(r, n) - v(plain, n)), [1, 1, 1, 1]);
+  const cloak = { kind: 'give', id: '01JG4ZG0000000000000000001', v: 1, params: { record: { json: { name: 'Cloak', effects: [{ target: 'saves.will', value: 1, bonus_type: 'item' }] } } } };
+  assert.equal(v(wear([runed], [cloak]), 'saves.will'), v(r, 'saves.will'), 'item bonuses don\'t stack');
+  const two = wear([runed, plateRef]);
+  assert.deepEqual([v(two, 'ac'), v(two, 'saves.will')], [v(r, 'ac'), v(r, 'saves.will')]);
+  assert.ok(two.marks.some((m) => m.code === 'over_max'));
+  // The data API names the composed item Full Plate; the gear entry carries its runes.
+  const doc = characterDocument(r, { name: 'X' });
+  assert.ok(JSON.stringify(doc.json.stat_block).includes('+1 resilient full plate'));
+  // A reinforced shield's Hardness and HP come from the composed item, as printed.
+  const shield = wear([{ base: { name: 'Steel Shield', game_id: 'x', version: '1.0' }, modifications: [effect(STRIKING)], json: {} }]);
+  assert.match(JSON.stringify(characterDocument(shield, { name: 'X' }).json.stat_block.gear), /Hardness 8/i);
 });

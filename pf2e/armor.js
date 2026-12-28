@@ -1,7 +1,7 @@
 // Armor from print (fc82.15): a published armor's rules, as pf2e/strikes.js gives a weapon's Strikes. Uses modules.js's exports only inside the function: goja bundles pf2e/*.js in name order.
 import { ARMOR_CHECK, ARMOR_SPEED, DEX_CAP, PROFICIENCY, WHEN_NODE } from './modules.js';
 import { SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
-import { itemRunes, propertyRunes } from './apply.js';
+import { baseRune, itemRunes, propertyRunes } from './apply.js';
 
 const CATEGORIES = ['unarmored', 'light', 'medium', 'heavy'];
 const SPEED_NODES = () => ['speed', ...SPEEDS.map((t) => `speed.${t}`)];
@@ -40,17 +40,25 @@ export function armorRules(published) {
   const d = sb?.defense ?? {};
   const category = String(sb?.statistics?.category ?? '').toLowerCase();
   const out = { nodes: {}, effects: [], choices: [], not_encoded: [] };
-  // Runed armor (a composed item, fc82.23) isn't counted yet: say what's left out, so nobody's AC is quietly low.
+  // Runes (a composed item, fc82.27, from the data API's item apply): potency raises the armor's own item bonus to AC
+  // ("Increase the armor's item bonus to AC by 1", GM Core p. 226, Core Rulebook p. 581), resilient is an item bonus to
+  // saves (same pages). Property runes aren't encoded yet (bd fc82.28): each is listed.
   const { potency, resilient } = itemRunes(published);
-  if (potency > 0) out.not_encoded.push(`Armor potency +${potency}: not in AC yet`);
-  if (resilient > 0) out.not_encoded.push(`Resilient rune (+${resilient} to saves): not in the saves yet`);
-  for (const r of propertyRunes(published)) out.not_encoded.push(`Property rune ${r}: not encoded`);
+  for (const r of propertyRunes(published)) {
+    out.not_encoded.push(baseRune(r) === 'fortification'
+      ? `Property rune ${r}: its flat check on a critical hit isn't encoded, and it raises the Strength the armor needs, so the check and Speed penalties shown may be too small`
+      : `Property rune ${r}: not encoded`);
+  }
   if (!CATEGORIES.includes(category)) {
     out.not_encoded.push(`Armor category ${sb?.statistics?.category ?? 'not printed'}`);
+    if (potency > 0) out.not_encoded.push(`Armor potency +${potency}: not in AC`);
+    if (resilient > 0) out.not_encoded.push(`Resilient rune (+${resilient} to saves): not in the saves`);
     return out;
   }
+  for (const s of ['fortitude', 'reflex', 'will']) if (resilient > 0) out.effects.push({ target: `saves.${s}`, value: resilient, bonus_type: 'item' });
   out.effects.push({ target: 'armor.worn', value: 1 });
-  if (Number.isFinite(d.ac_bonus?.bonus_value) && d.ac_bonus.bonus_value !== 0) out.effects.push({ target: 'ac', value: d.ac_bonus.bonus_value, bonus_type: 'item' });
+  const item = (Number.isFinite(d.ac_bonus?.bonus_value) ? d.ac_bonus.bonus_value : 0) + potency;
+  if (item !== 0) out.effects.push({ target: 'ac', value: item, bonus_type: 'item' });
   const cap = d.dex_cap?.bonus_cap;
   out.effects.push(Number.isFinite(cap) ? { target: 'ac', compute: DEX_CAP, args: { cap }, bonus_type: 'ability' } : { target: 'ac', from: 'attributes.dex', bonus_type: 'ability' });
   out.effects.push({ target: 'ac', compute: PROFICIENCY, args: { rank: `rank.armor.${category}` } });
@@ -71,8 +79,10 @@ export function armorRules(published) {
   if (category === 'medium' || category === 'heavy') {
     const spec = SPECIALIZATION[group];
     if (spec) {
-      out.effects.push({ target: `resistances.${spec.type}`, compute: WHEN_NODE, args: { node: `armor_specialization.${category}`, value: spec[category] }, bonus_type: 'resistance' });
-      specText = `Armor specialization (${group}), if you have it: its resistance would also add the armor's potency rune (runes aren't modelled yet)`;
+      // Each group's resistance adds the armor's potency rune: plate's "equal to 1 + the value of the armor's potency rune
+      // for medium armor, or 2 + the value of the armor's potency rune for heavy armor" (Player Core p. 272), skeletal's 3
+      // and 5 (Treasure Vault p. 8).
+      out.effects.push({ target: `resistances.${spec.type}`, compute: WHEN_NODE, args: { node: `armor_specialization.${category}`, value: spec[category] + potency }, bonus_type: 'resistance' });
     } else if (group) specText = SPECIALIZATION_TEXT[group] ?? `Armor specialization (${group}), if you have it: its effect`;
   }
   // Check penalty (Player Core p. 274), untyped, on each Strength- and Dexterity-based skill unless you meet its Strength
