@@ -288,9 +288,12 @@ export function characterDocument(result, { name, license } = {}) {
   // attacks follow the first. A host colours the number red until every app in rule is approved, then blue.
   const marked = new Set((result.marks ?? []).filter((m) => m.kind === 'rule').flatMap((m) => [m.app, m.step, ...(m.apps ?? [])]).filter((x) => x !== undefined));
   const parentOf = new Map(applications.map((a) => [a.path, a.parent]));
+  // Every marked application on the way up through parent, nearest first: a number stays red until all are approved
+  // (521-Architect: a pick into a homemade record's slot needs the record approved too).
   const ruled = (app) => {
-    for (let at = app, seen = 0; at !== undefined && seen < 64; at = parentOf.get(at), seen++) if (marked.has(at)) return at;
-    return undefined;
+    const found = [];
+    for (let at = app, seen = 0; at !== undefined && seen < 64; at = parentOf.get(at), seen++) if (marked.has(at)) found.push(at);
+    return found;
   };
   const numbers = new Set([...has, ...graph.damages()]);
   if (marked.size) {
@@ -308,11 +311,10 @@ export function characterDocument(result, { name, license } = {}) {
       } else parts = graph.parts(p.node);
       const seen = new Set();
       const rule = parts.flatMap(({ source, value, op }) => {
-        const app = ruled(source.slice(source.lastIndexOf('@') + 1));
-        const part = app === undefined ? undefined : { app, ...(value !== undefined ? { value } : {}), ...(op ? { op } : {}) };
-        if (part === undefined || (value === undefined && seen.has(app))) return [];
-        seen.add(app);
-        return [part];
+        const apps = ruled(source.slice(source.lastIndexOf('@') + 1));
+        if (!apps.length || (value === undefined && seen.has(apps.join()))) return [];
+        seen.add(apps.join());
+        return [{ apps, ...(value !== undefined ? { value } : {}), ...(op ? { op } : {}) }];
       });
       if (rule.length) p.rule = rule;
     }
