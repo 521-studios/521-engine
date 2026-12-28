@@ -382,11 +382,12 @@ function write(result, { name, license } = {}, graph, drawn) {
         : e.printed === true && !from ? 'no printed ability' : !link && !from && (typeof e.text !== 'string' || !e.text.trim()) ? 'no text' : undefined;
     if (why) { skipped.push({ list: 'abilities.automatic', id: e.id, why }); continue; }
     const name = e.name.trim();
-    const key = link ? `${e.game_obj}:${e.aonid}` : `${e.on}:${name}`;
+    const text = from?.text ?? (typeof e.text === 'string' && e.text.trim() ? e.text.trim() : undefined);
+    // One ability from two sources is written once: the same place and link, or the same place, name and text.
+    const key = JSON.stringify([e.on ?? 'defense', link ? [e.game_obj, e.aonid] : [name, text]]);
     if (seen.has(key)) continue;
     seen.add(key);
-    const links = [...(link ? [{ alt: name, aonid: e.aonid, 'game-obj': e.game_obj, name, type: 'link' }] : []), ...(from?.links ?? [])];
-    const text = from?.text ?? (typeof e.text === 'string' && e.text.trim() ? e.text.trim() : undefined);
+    const links = [...(link ? [{ alt: name, aonid: e.aonid, 'game-obj': e.game_obj, name, type: 'link' }] : []), ...structuredClone(from?.links ?? [])];
     autos[e.on ?? 'defense'].push(section('ability', { name, ability_type: 'automatic', ...(text ? { text } : {}), ...(links.length ? { links } : {}) }));
   }
   if (autos.hitpoints.length) (sb.defense.hitpoints[0].automatic_abilities ??= []).push(...autos.hitpoints);

@@ -832,7 +832,7 @@ test('void healing on the Hit Points line, linked; the Awakened abilities with t
   const autos = (p) => (p.doc.defense.automatic_abilities ?? []).map((a) => a.name);
   const dh = pc(HUMAN, HERITAGES.dhampir);
   assert.deepEqual(dh.doc.defense.hitpoints[0].automatic_abilities, [{ name: 'void healing', ability_type: 'automatic', subtype: 'ability', type: 'stat_block_section',
-    links: [{ alt: 'void healing', aonid: 83, 'game-obj': 'MonsterAbilities', name: 'void healing', type: 'link' }] }].map((a) => ({ ...a })));
+    links: [{ alt: 'void healing', aonid: 83, 'game-obj': 'MonsterAbilities', name: 'void healing', type: 'link' }] }]);
   assert.deepEqual(autos(dh), [], 'on the Hit Points line and nowhere else');
   const jaws = [['attack', atk('jaws')]];
   const animal = pc(ANIMAL, ANIMAL_HERITAGES.flying_animal, { her: jaws });
@@ -861,9 +861,10 @@ test('a person\'s automatic ability: a bad entry is skipped and reported; a text
   const base = pc(HUMAN);
   const steps = [...base.input, { kind: 'give', id: '01JG4ZZ0000000000000000002', v: 1, params: { record: { json: { name: 'Mine', effects: [
     add({ id: 'a', name: 'Gills', text: 'You breathe water.' }), add({ id: 'b', name: '!!', text: 'x' }), add({ id: 'c', name: 'Odd', text: 'x', on: 'speed' }),
-    add({ id: 'd', name: 'Bad Link', aonid: 1, game_obj: 'javascript:' }), add({ id: 'e', name: 'Blank' }), add({ id: 'f', name: 'Ghost', printed: true }),
+    add({ id: 'd', name: 'Bad Link', aonid: 1, game_obj: 'javascript:' }), add({ id: 'e', name: 'Blank' }), add({ id: 'f', name: 'Ghost', printed: true }), add({ id: 'g', name: 'No Id', game_obj: 'Actions', aonid: 'x' }),
+    add({ id: 'h', name: 'Gills', text: 'Other gills.' }), add({ id: 'i', name: 'Gills', text: 'You breathe water.' }),
   ] } } } }];
   const doc = characterDocument(build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS }), { name: 'X' });
-  assert.deepEqual(doc.json.stat_block.defense.automatic_abilities.map((a) => [a.name, a.text]), [['Gills', 'You breathe water.']]);
-  assert.deepEqual(doc.skipped.map((s) => [s.id, s.why]), [['b', 'no name'], ['c', 'no known place'], ['d', 'no known game_obj'], ['e', 'no text'], ['f', 'no printed ability']]);
+  assert.deepEqual(doc.json.stat_block.defense.automatic_abilities.map((a) => [a.name, a.text]), [['Gills', 'You breathe water.'], ['Gills', 'Other gills.']], 'same name, other text: both; same text: once');
+  assert.deepEqual(doc.skipped.map((s) => [s.id, s.why]), [['b', 'no name'], ['c', 'no known place'], ['d', 'no known game_obj'], ['e', 'no text'], ['f', 'no printed ability'], ['g', 'no aonid']]);
 });
