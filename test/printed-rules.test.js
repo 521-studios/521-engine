@@ -293,7 +293,7 @@ test('a Strike\'s proficiency is the better of its category and group, but an ad
   const ranks = (category) => strikeRules(weapon(category), { melee: { mode: 'melee' } }).effects.find((e) => e.args).args.ranks;
   assert.deepEqual([ranks('Martial'), ranks('Advanced')], [['rank.weapons.martial', 'rank.weapon_groups.dart'], ['rank.weapons.advanced', 'rank.weapon_groups_advanced.dart']]);
   assert.ok(ROOT.nodes['rank.weapon_groups.dart'] && ROOT.nodes['rank.weapon_groups_advanced.dart'], 'every group a published weapon names has both rank nodes');
-  assert.throws(() => strikeRules({ name: 'W', stat_block: { offense: { weapon_modes: [{ subtype: 'ranged' }] } } }, { r: { mode: 'ranged' } }), /only melee Strikes/);
+  assert.throws(() => strikeRules({ name: 'W', stat_block: { offense: { weapon_modes: [{ subtype: 'melee' }] } } }, { r: { mode: 'ranged' } }), /needs a printed ranged mode/);
 });
 
 test('an Awakened Animal with our own records saves: its picks are shipped refs, and the whole file validates', () => {
