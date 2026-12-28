@@ -6,3 +6,4 @@ Also (fc82.28), from the same route on 2026-12-28 with the `choices` query (pfsr
 Also (fc82.31), from pfsrd2-data at 4550874b32: Player Core's Reactive Shield (a feat printed as a Reaction), Player Core 2's Plummeting Roll (a feat with a reaction inside) and Elfbane Hobgoblin (a heritage with one), and Myth-Speakers Player's Guide's Student of Apotheosis (a background with a reaction and a triggered free action).
 Also (fc82.32), from pfsrd2-data at 4550874b32: Player Core shortbow, composite shortbow (propulsive), longbow (volley), crossbow (reload 1) and dagger (thrown, finesse) in weapons/player_core/.
 Also (fc82.33), from pfsrd2-data at 4550874b32: Player Core blowgun (flat damage), alchemical bomb (damage 'varies') and javelin (a ranged mode with Thrown), and Guns & Gears' dagger pistol (a combination weapon) in weapons/.
+Also (fc82.33 review), from pfsrd2-data at 4550874b32: the Core Rulebook Fist (legacy) in weapons/core_rulebook/.

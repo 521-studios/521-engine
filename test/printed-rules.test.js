@@ -29,9 +29,10 @@ const HERITAGES = Object.fromEntries(['skilled_human', 'versatile_human', 'ancie
   'woodland_elf', 'aiuvarin'].map((h) => [h, read(`heritages/player_core/${h}`)]).concat([['dhampir', read('heritages/player_core_2/dhampir')]]));
 const { cavern_elf: CAVERN, aiuvarin: AIUVARIN, skilled_human: SKILLED } = HERITAGES;
 const FIST = read('weapons/player_core/fist');
+const FIST_LEGACY = read('weapons/core_rulebook/fist');
 const ANIMAL_HERITAGES = Object.fromEntries(['climbing_animal', 'flying_animal', 'running_animal', 'swimming_animal'].map((h) => [h, read(`heritages/howl_of_the_wild/${h}`)]));
 Object.assign(HERITAGES, ANIMAL_HERITAGES);
-const records = new Map([ELF, HUMAN, ANIMAL, FIST, ...Object.values(HERITAGES)].map((p) => [p['entry-id'], mergeOverlay(p, overlayFor({ entry_id: p['entry-id'] }))]));
+const records = new Map([ELF, HUMAN, ANIMAL, FIST, FIST_LEGACY, ...Object.values(HERITAGES)].map((p) => [p['entry-id'], mergeOverlay(p, overlayFor({ entry_id: p['entry-id'] }))]));
 // Stand-ins by id: ancestry feats, and a heritage giving a climb Speed and two cold resistances.
 for (const r of [{ id: 'elf-feat', type: 'feat', level: 1, traits: ['elf'] }, { id: 'toughness', type: 'feat', level: 1, traits: ['general'] },
   { id: 'fighter-dedication', type: 'feat', level: 2, traits: ['archetype', 'dedication', 'multiclass'] }, { id: 'human-feat', type: 'feat', level: 1, traits: ['human'] },
@@ -256,6 +257,9 @@ test('an animal attack replaces the Fist; picking Fist keeps one; unanswered, th
   assert.deepEqual([claw.codes, claw.strikes.map((x) => x.weapon), claw.v('unarmed.fist')], [[], ['claw'], 0]);
   const fist = climb(refOf(FIST));
   assert.deepEqual([fist.codes, fist.strikes.map((x) => x.weapon)], [[], ['fist']]);
+  // The Core Rulebook's Fist (legacy, no overlay before fc82.33's review): picked, one Fist, its own.
+  const old = climb(refOf(FIST_LEGACY));
+  assert.deepEqual([old.codes, old.strikes.map((x) => x.weapon), old.v('unarmed.fist')], [[], ['fist'], 0]);
   const open = climb();
   assert.deepEqual([open.strikes.map((x) => x.weapon), open.open.some((o) => o.endsWith('/attack'))], [['fist'], true]);
   assert.deepEqual(pc(HUMAN).strikes.map((x) => [x.weapon, x.bonus.bonuses, x.damage[0].formula]), [['fist', [1, -3, -7], '1d4+1']], 'every character has a Fist');
