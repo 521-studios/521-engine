@@ -62,7 +62,7 @@ function shieldRules(published) {
   const traits = (published.stat_block.traits ?? []).filter((t) => typeof t?.name === 'string');
   const not_encoded = traits.filter((t) => SHIELD_ATTACK_TRAITS.includes(t.name.toLowerCase()))
     .map((t) => `${t.name}${t.value ? ` ${t.value}` : ''}: its attack isn't on the sheet`);
-  return { nodes: {}, effects: [], choices: [], not_encoded, grants: [{ id: 'bash', ref: SHIELD_BASH[published.edition === 'legacy' ? 'legacy' : 'remastered'] }] };
+  return { nodes: {}, effects: [], choices: [], not_encoded, grants: [{ id: 'bash', ref: { ...SHIELD_BASH[published.edition === 'legacy' ? 'legacy' : 'remastered'] } }] };
 }
 
 // The rules an ancestry's printed fields give (doc 14 §6, fc82.6), so its overlay never repeats a number: Hit Points
