@@ -25,7 +25,7 @@ const int = (v) => Number.isInteger(v);
 const strings = (v) => Array.isArray(v) && v.every(str);
 const SHAPES = {
   id: str, name: str, type: str, text: str, traits: strings, level: int, licence: (v) => isObject(v) || str(v), license: (v) => isObject(v) || str(v),
-  nodes: isObject, effects: Array.isArray, choices: Array.isArray, grants: Array.isArray, repeatable: (v) => typeof v === 'boolean', json: isObject, not_encoded: strings,
+  nodes: isObject, effects: Array.isArray, choices: Array.isArray, grants: Array.isArray, repeatable: (v) => typeof v === 'boolean' || (Number.isInteger(v) && v >= 2), json: isObject, not_encoded: strings,
 };
 const EFFECT_SHAPES = { target: str, op: str, from: str, bonus_type: str, against: str, situation: str, level: int, new: str, where: isObject, entry: isObject, instead: isObject };
 const CHOICE_SHAPES = {
