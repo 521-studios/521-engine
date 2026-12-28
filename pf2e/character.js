@@ -336,14 +336,12 @@ function write(result, { name, license } = {}, graph, drawn) {
   const rank = Math.ceil(value('level') / 2);
   for (const t of TRADITIONS.filter((x) => innate[x])) {
     const name = `${title(t)} Innate Spells`;
-    const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}`;
     sb.offense.offensive_actions.push(section('offensive_action', { name, offensive_action_type: 'spells', spells: section('spells', {
       name, spell_tradition: title(t), spell_type: 'Innate Spells',
       spell_list: [section('spell_list', { cantrips: true, level: rank, level_text: `(${ordinal(rank)})`, spells: [...innate[t].values()].map((e) => section('spell', {
         name: e.name, count: 1, links: [{ alt: e.name, aonid: e.aonid, 'game-obj': 'Spells', name: e.name, type: 'link' }],
       })) })],
     }) }));
-    place(`${where}/spells/spell_list/0/level`, { node: 'level' });
   }
 
   // A shield adds AC only while raised: an AC note, as on a creature (the first shield equipped).
