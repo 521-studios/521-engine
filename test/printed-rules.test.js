@@ -789,19 +789,28 @@ test('resistance runes: the chosen type at 5 or 10; unchosen adds nothing; off-b
 test('resistance runes on a character: higher of two of one type counts; an off-book type reddens only its own resistance, with an off_book mark whose id carries the answer', () => {
   const CHAIN = read('armor/player_core/chain_mail');
   const ref = refOf(CHAIN);
-  const wear = (file) => {
+  const wear = (file, more = [], change = (x) => x) => {
     const { input } = pc(HUMAN);
-    const steps = [...input, { kind: 'equip', id: '01JG4ZE0000000000000000011', v: 1, params: { item: { base: ref, modifications: [effect(POTENCY)], json: {} } } }];
-    return build(ROOT, steps, (r) => (r?.base ? mergeOverlay(read(`composed/${file}`), null) : recordFor(r)), { registry: REGISTRY, lists: LISTS });
+    const steps = [...input, { kind: 'equip', id: '01JG4ZE0000000000000000011', v: 1, params: { item: { base: ref, modifications: [effect(POTENCY)], json: {} } } }, ...more];
+    return build(ROOT, steps, (r) => (r?.base ? mergeOverlay(change(read(`composed/${file}`)), null) : recordFor(r)), { registry: REGISTRY, lists: LISTS });
   };
   const fire2 = wear('chain_mail_fire_fire');
   assert.equal(fire2.graph.resolve('resistances.fire'), 5);
+  // Fire and greater fire: the higher counts (and it's still a break: one kind, one type twice).
+  const greater = wear('chain_mail_fire_fire', [], (j) => { j.stat_block.runes.filter((r) => r.choices)[1].name = 'Energy-Resistant (Greater)'; return j; });
+  assert.equal(greater.graph.resolve('resistances.fire'), 10);
+  assert.deepEqual(greater.marks.filter((m) => m.code === 'off_book').map((m) => m.id), ['energy-resistant:fire:twice']);
   const sonic = wear('chain_mail_sonic');
   const off = sonic.marks.filter((m) => m.code === 'off_book');
   assert.deepEqual(off.map(({ code, kind, app, id, node }) => ({ code, kind, app, id, node })), [{ code: 'off_book', kind: 'rule', app: '01JG4ZE0000000000000000011', id: 'energy-resistant:sonic', node: 'resistances.sonic' }]);
   const { paths } = characterDocument(sonic, { name: 'X' });
   const red = Object.entries(paths).filter(([, p]) => p.rule).map(([k, p]) => [p.node, p.rule]);
   assert.deepEqual(red, [['resistances.sonic', [{ apps: ['01JG4ZE0000000000000000011'], value: 5 }]]], 'not AC, not the saves');
+  assert.deepEqual(Object.values(play(sonic).paths).filter((p) => p.rule).map((p) => p.node), ['resistances.sonic'], 'play() draws the same red');
+  // Equipment can't be crossed out, so its break can't outlive its line.
+  const line = { target: 'resistances.sonic', value: 5, bonus_type: 'resistance' };
+  const crossed = wear('chain_mail_sonic', [{ kind: 'cross', id: '01JG4ZG0000000000000000099', v: 1, params: { on: { app: '01JG4ZE0000000000000000011', line } } }]);
+  assert.equal(crossed.steps.at(-1).reason, 'turn off its equip step');
   const two = wear('chain_mail_fire_fire_sonic').marks.filter((m) => m.code === 'off_book').map((m) => m.id);
   assert.deepEqual(two, ['energy-resistant:fire:twice', 'energy-resistant:sonic']);
   assert.deepEqual(wear('chain_mail_resistant_fire_absorbing_fire').marks.filter((m) => m.code === 'off_book'), []);

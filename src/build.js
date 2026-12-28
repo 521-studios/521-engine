@@ -702,6 +702,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // (checkUserRecord refuses the field); it's homemade already.
   for (const [path, { record, user }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
     if (user || !Array.isArray(record.breaks)) continue;
+    // Equipment can't be crossed out (a cross waits: turn off its equip step), so a break always still counts.
     for (const b of record.breaks) if (isObj(b) && typeof b.id === 'string' && typeof b.node === 'string') mark('off_book', { app: path, id: b.id, node: b.node, ...(typeof b.text === 'string' ? { text: b.text } : {}) });
   }
   // Every mark names its kind; one about a step, or a step's application, carries the step's why.
