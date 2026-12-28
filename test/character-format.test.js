@@ -13,7 +13,7 @@ import { condition } from '../pf2e/conditions.js';
 import { DAG } from '../src/dag.js';
 import { mergeOverlay } from '../pf2e/records.js';
 import { strikeRules } from '../pf2e/strikes.js';
-import { CRITICAL_SPECIALIZATION } from '../pf2e/modules.js';
+import { CRITICAL_SPECIALIZATION, PROPULSIVE } from '../pf2e/modules.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
 import { LONGSWORD, RECORDS, MODULES, REFS, HUMAN_OVERLAY } from './fixtures/character/pf2e-records.js';
 
@@ -632,11 +632,11 @@ test('a Strike from print carries its data on attack, map2, map3 and every damag
   assert.deepEqual(['attack', 'map2', 'map3'].map((k) => rules.nodes[`strikes.{app}.melee.${k}`].data), [POI_DATA, POI_DATA, POI_DATA]);
   assert.deepEqual(rules.damage['strikes.{app}.melee.damage'].components, [
     { count: 1, die: 4, flat: 0, type: 'bludgeoning', ...POI_DATA, attribute: 'str' }, { count: 1, die: 4, flat: 0, type: 'fire', ...POI_DATA }]);
-  // 'Deadly d8' is deadly, 'Thrown 20 ft.' thrown; a Strike the overlay uses as ranged is ranged.
+  // 'Deadly d8' is deadly, 'Thrown 20 ft.' thrown; a Strike the overlay uses as ranged is ranged, and attacks with Dex (fc82.32).
   const odd = { name: 'Odd Knife', stat_block: { traits: [{ name: 'Rare' }, { name: 'Deadly d8' }], statistics: { category: 'Simple' },
     offense: { weapon_modes: [{ subtype: 'melee', traits: [{ name: 'Thrown 20 ft.' }, { name: 'Deadly', value: 'd8' }], weapon_group: { name: 'Knife' } }] } } };
   assert.deepEqual(strikeRules(odd, { thrown: { mode: 'melee', kind: 'ranged' } }).nodes['strikes.{app}.thrown.attack'].data,
-    { group: 'knife', weapon: 'odd_knife', category: 'simple', traits: ['deadly', 'thrown'], kind: 'ranged', attribute: 'str' });
+    { group: 'knife', weapon: 'odd_knife', category: 'simple', traits: ['deadly', 'thrown'], kind: 'ranged', attribute: 'dex' });
 });
 
 test('a bonus by where on Strike data: damage.0 takes a damage bonus once; an attack bonus lands once and flows into map2 and map3', () => {
@@ -1277,7 +1277,7 @@ test('a finesse attack under every mix of frightened, sickened, clumsy, enfeeble
     const g = new DAG();
     g.load({ id: 'root', stacking: { status: 'highest' }, nodes: { 'attributes.str': { base: str }, 'attributes.dex': { base: dex }, class_dc: { base: 0 }, hp_max: { base: 0 }, level: { base: 1 },
       ...Object.fromEntries(['clumsy', 'frightened', 'sickened'].map((k) => [`condition_value.${k}`, { base: 0 }])), ...Object.fromEntries(['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => [`key_attribute.${a}`, { base: 0 }])),
-      'strikes.x.melee.attack': { base: 0, data: { traits: ['finesse'] } } },
+      'strikes.x.melee.attack': { base: 0, data: { traits: ['finesse'], kind: 'melee' } } },
     effects: [{ target: 'strikes.x.melee.attack', compute: FIN, bonus_type: 'ability' }] }, reg);
     for (const [name, value] of conds) g.load(condition(name, value, {}, { nodes: 'character' }), reg);
     return g.resolve('strikes.x.melee.attack');
@@ -1350,4 +1350,63 @@ test('reactions from print: Shield Block and Reactive Shield linked after Reacti
     const b = build(ROOT, [...F1.steps, give(G(7), ref(ROLL))], (x) => (x.game_id === ROLL['game-id'] ? freeRec : recordFor(x)), { registry: REGISTRY, lists: LISTS });
     assert.equal(characterDocument(b, { name: 'X' }).json.stat_block.defense.reactive_abilities.some((a) => a.name === 'Plummeting Roll'), trigger === 'You fall.', JSON.stringify(trigger));
   }
+});
+
+// Ranged Strikes from print (fc82.32, 521-Architect), on the level 1 fighter (Str +4, Dex +1, expert in simple and
+// martial weapons: +5), each weapon in the Longsword's place. Player Core weapons from pfsrd2-data.
+const weaponAs = (file, strikes) => {
+  const json = read(`./fixtures/character/published/weapons/player_core/${file}.json`);
+  const rec = { ...mergeOverlay(json, { id: `pf2e:weapon:${file}`, type: 'weapon', strikes }), source: { game_id: json['game-id'] } };
+  const result = build(ROOT, F1.steps, (ref) => (ref.game_id === SWORD ? rec : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual([result.status, result.marks], ['done', []]);
+  const step = F1.steps.find((s) => s.params.item?.game_id === SWORD).id;
+  const actions = characterDocument(result, { name: 'X' }).json.stat_block.offense.offensive_actions.filter((a) => a.attack.weapon !== 'fist');
+  return { result, g: result.graph, n: (id) => `strikes.${step}.${id}`, actions };
+};
+const deltaOf = (r, conds) => {
+  const p = play(r, { conditions: conds });
+  const get = (ptr) => ptr.split('/').slice(1).reduce((o, k) => o?.[k.replaceAll('~1', '/').replaceAll('~0', '~')], p.drawn);
+  const d = {};
+  for (const [ptr, x] of Object.entries(p.paths)) if (x.play && typeof x.play.from === 'number') d[x.node] = get(ptr) - x.play.from;
+  return d;
+};
+
+test('ranged Strikes: a shortbow attacks with Dex and adds no Str to damage; a composite shortbow adds half Str (propulsive); Range, and Reload only from 1', () => {
+  const bow = weaponAs('shortbow', { ranged: { mode: 'ranged' } });
+  assert.deepEqual(bow.actions.map((a) => [a.name, a.attack.bonus.bonuses, a.attack.damage.map((d) => d.formula)]), [['Ranged', [6, 1, -4], ['1d6']]]);
+  assert.equal(bow.g.explain(bow.n('ranged.attack')).data.attribute, 'dex');
+  assert.equal(bow.g.explain(bow.n('ranged.damage.0.flat')).data.attribute, undefined, 'no Str to damage, so enfeebled leaves it');
+  assert.deepEqual(bow.actions[0].attack.traits.filter((t) => ['Range', 'Reload'].includes(t.name)).map((t) => [t.name, t.value]), [['Range', 'increment 60 feet']], 'reload 0 writes nothing');
+  const comp = weaponAs('composite_shortbow', { ranged: { mode: 'ranged' } });
+  assert.deepEqual(comp.actions[0].attack.damage.map((d) => d.formula), ['1d6+2']);
+  assert.equal(comp.g.explain(comp.n('ranged.damage.0.flat')).data.attribute, 'str');
+  // Negative Str: all of it.
+  assert.deepEqual([-2, -1, 0, 1, 3, 4].map((s) => MODULES[PROPULSIVE]({ graph: { resolve: () => s } })), [-2, -1, 0, 0, 1, 2]);
+  const xbow = weaponAs('crossbow', { ranged: { mode: 'ranged' } });
+  assert.deepEqual(xbow.actions[0].attack.traits.filter((t) => ['Range', 'Reload'].includes(t.name)).map((t) => [t.name, t.value]), [['Range', 'increment 120 feet'], ['Reload', '1']]);
+  // Enfeebled leaves the shortbow alone; clumsy lowers its attack.
+  assert.deepEqual([deltaOf(bow.result, [{ name: 'enfeebled', value: 2 }])[bow.n('ranged.attack')], deltaOf(bow.result, [{ name: 'clumsy', value: 2 }])[bow.n('ranged.attack')]], [undefined, -2]);
+});
+
+test('a thrown dagger attacks with Dex (not finesse\'s better), adds full Str to damage; clumsy 2 is exactly -2 on it, enfeebled leaves its attack', () => {
+  const d = weaponAs('dagger', { melee: { mode: 'melee' }, thrown: { mode: 'melee', kind: 'ranged' } });
+  assert.deepEqual(d.actions.map((a) => [a.name, a.attack.bonus.bonuses, a.attack.damage[0].formula]), [['Melee', [9, 5, 1], '1d4+4'], ['Ranged', [6, 2, -2], '1d4+4']]);
+  assert.deepEqual(['melee', 'thrown'].map((k) => d.g.explain(d.n(`${k}.attack`)).data.attribute), [undefined, 'dex']);
+  const cl = deltaOf(d.result, [{ name: 'clumsy', value: 2 }]);
+  assert.deepEqual([cl[d.n('thrown.attack')], cl[d.n('melee.attack')]], [-2, undefined], 'the finesse line selects melee only; Str +4 still wins in melee');
+  const en = deltaOf(d.result, [{ name: 'enfeebled', value: 2 }]);
+  assert.deepEqual([en[d.n('thrown.attack')], en[d.n('melee.attack')]], [undefined, -2]);
+});
+
+test('volley is a switch, off by default: -2 on the attack and both later attacks within 30 feet; an unreadable distance is not encoded', () => {
+  const lb = weaponAs('longbow', { ranged: { mode: 'ranged' } });
+  const keys = ['attack', 'map2', 'map3'].map((k) => lb.n(`ranged.${k}`));
+  const off = keys.map((k) => lb.g.resolve(k));
+  const view = lb.g.view([{ situation: 'target within 30 feet' }]);
+  assert.deepEqual(keys.map((k, i) => view.resolve(k) - off[i]), [-2, -2, -2]);
+  assert.deepEqual(lb.actions[0].attack.bonus.bonuses, off, 'the document is the default state');
+  const json = read('./fixtures/character/published/weapons/player_core/longbow.json');
+  json.stat_block.traits.find((t) => t.name === 'Volley').value = 'close';
+  const rules = strikeRules(json, { ranged: { mode: 'ranged' } });
+  assert.deepEqual([rules.not_encoded.filter((x) => x.startsWith('Volley')).length, rules.effects.some((e) => e.situation)], [1, false]);
 });

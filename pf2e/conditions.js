@@ -20,7 +20,8 @@ export const CHECKS_AND_DCS = NODES.creature.checks;
 // finesse attack's share (modules.js finesseClumsy and finesseEnfeebled; clumsy's own type, so encumbered's 1 and
 // clumsy's count once).
 const ON = { clumsy: ['dex'], enfeebled: ['str'], stupefied: ['int', 'wis', 'cha'], drained: ['con'], encumbered: ['dex'] };
-const FINESSE_ATTACK = { target: 'strikes.*.*.attack', where: { traits: 'finesse' } };
+// A melee finesse attack only: a thrown finesse dagger's attack is Dex, which data.attribute covers (fc82.32).
+const FINESSE_ATTACK = { target: 'strikes.*.*.attack', where: { traits: 'finesse', kind: 'melee' } };
 const STACKING = { condition_value: 'highest', finesse_clumsy: 'highest' };
 function characterLines(key, v) {
   const clumsy = key === 'encumbered' ? 'clumsy' : key;

@@ -1,7 +1,8 @@
-// A melee Strike from a weapon's printed mode (fc82.6): its die and damage type, agile's -4 and -8 and finesse's
-// better of Strength and Dexterity (Player Core p. 282), and proficiency in its category or its group, whichever is
-// better. Each application is its own Strike: {app} in every node (doc 14 §1). The character document places it.
-import { CRITICAL_SPECIALIZATION, FINESSE, STRIKE_PROFICIENCY, WEAPON_SPECIALIZATION } from './modules.js';
+// A Strike from a weapon's printed mode (fc82.6, ranged fc82.32): its die and damage type, agile's -4 and -8, its
+// attack attribute (Player Core p. 282: Dexterity for a ranged Strike, a thrown one included; finesse's better of
+// Strength and Dexterity in melee), Strength to damage in melee, for thrown, and half for propulsive (p. 283), volley's
+// -2 as a switch, and proficiency in its category or its group, whichever is better. Each application is its own Strike: {app} in every node (doc 14 §1). The character document places it.
+import { CRITICAL_SPECIALIZATION, FINESSE, PROPULSIVE, STRIKE_PROFICIENCY, WEAPON_SPECIALIZATION } from './modules.js';
 import { RARITIES, baseRune, itemRunes, propertyRunes, strikeKind } from './apply.js';
 import { CHARACTER_RUNE_DAMAGE } from './rules.js';
 
@@ -20,8 +21,9 @@ export function strikeRules(json, strikes) {
   const out = { nodes: {}, damage: {}, effects: [], not_encoded: [] };
   for (const [name, s] of Object.entries(strikes ?? {})) {
     const mode = (sb?.offense?.weapon_modes ?? []).find((m) => m?.subtype === s?.mode);
-    if (!mode || mode.subtype !== 'melee') throw new Error(`${json?.name}: Strike ${name} needs a printed melee mode; only melee Strikes are built from print`);
-    const traits = [...(sb.traits ?? []), ...(mode.traits ?? [])].map((t) => lower(t?.name));
+    if (!mode) throw new Error(`${json?.name}: Strike ${name} needs a printed ${s?.mode} mode`);
+    const printed = [...(sb.traits ?? []), ...(mode.traits ?? [])];
+    const traits = printed.map((t) => lower(t?.name));
     const agile = traits.includes('agile');
     const category = lower(sb.statistics?.category);
     const n = `strikes.{app}.${name}`;
@@ -36,11 +38,19 @@ export function strikeRules(json, strikes) {
     out.nodes[`${n}.critical_specialization`] = { base: 0, data: { group: id(group.name), ...(text ? { text } : {}) } };
     // Rarity is about access, not the weapon (a printed Strike never lists it).
     const data = { group: id(group.name), weapon: id(json.name), category, traits: [...new Set(traits.filter((t) => !RARITIES.includes(t)).map(traitId))], kind: strikeKind(mode, s) };
-    // data.attribute (fc82.29): the attack's, Strength, unless finesse picks the better (conditions.js's own lines then);
-    // the main damage component's, Strength. Never map2 or map3, which read the attack.
-    const finesse = traits.includes('finesse');
-    Object.assign(out.nodes, { [`${n}.attack`]: { base: 0, data: finesse ? data : { ...data, attribute: 'str' } }, [`${n}.map2`]: { base: agile ? -4 : -5, data }, [`${n}.map3`]: { base: agile ? -8 : -10, data } });
-    const components = (mode.damage ?? []).map((d, i) => ({ count: d.dice_count, die: d.die_size, flat: 0, type: d.damage_type, ...data, ...(i === 0 ? { attribute: 'str' } : {}) }));
+    // data.attribute (fc82.29): the attack's, Dexterity if ranged (kind before finesse: a thrown finesse dagger is Dex),
+    // else Strength, unless finesse picks the better (conditions.js's own lines then); the main damage component's,
+    // Strength when Strength goes to damage. Never map2 or map3, which read the attack.
+    const ranged = data.kind === 'ranged';
+    const finesse = !ranged && traits.includes('finesse');
+    const attackAttr = ranged ? 'dex' : 'str';
+    const strDamage = !ranged || data.traits.includes('thrown') ? 'full' : data.traits.includes('propulsive') ? 'propulsive' : undefined;
+    Object.assign(out.nodes, { [`${n}.attack`]: { base: 0, data: finesse ? data : { ...data, attribute: attackAttr } }, [`${n}.map2`]: { base: agile ? -4 : -5, data }, [`${n}.map3`]: { base: agile ? -8 : -10, data } });
+    const components = (mode.damage ?? []).map((d, i) => ({ count: d.dice_count, die: d.die_size, flat: 0, type: d.damage_type, ...data, ...(i === 0 && strDamage ? { attribute: 'str' } : {}) }));
+    // Volley (Player Core p. 284): -2 to attacks against a target within its distance, a switch read from the trait's value.
+    const volley = printed.find((t) => traitId(t?.name) === 'volley');
+    const feet = volley && /(\d+)\s*(?:ft\.?|feet)/i.exec(`${volley.name} ${volley.value ?? ''}`)?.[1];
+    if (volley && !feet) out.not_encoded.push(`Volley: its distance isn't printed on this weapon, so its -2 isn't on the sheet`);
     // Runes (fc82.23), from a composed item (the data API's item apply): striking is already the mode's dice_count,
     // potency an item bonus to attack, and each property rune its own component, declared here with its switch.
     // The Strike's own mode's potency (a two-mode weapon prints it on each).
@@ -62,14 +72,16 @@ export function strikeRules(json, strikes) {
     }
     out.damage[`${n}.damage`] = { components };
     out.effects.push(
-      traits.includes('finesse') ? { target: `${n}.attack`, compute: FINESSE, bonus_type: 'ability' } : { target: `${n}.attack`, from: 'attributes.str', bonus_type: 'ability' },
+      finesse ? { target: `${n}.attack`, compute: FINESSE, bonus_type: 'ability' } : { target: `${n}.attack`, from: `attributes.${attackAttr}`, bonus_type: 'ability' },
       { target: `${n}.attack`, compute: STRIKE_PROFICIENCY, args: { ranks } },
       { target: `${n}.map2`, from: `${n}.attack` },
       { target: `${n}.map3`, from: `${n}.attack` },
-      { target: `${n}.damage.0.flat`, from: 'attributes.str', bonus_type: 'ability' },
+      ...(strDamage === 'full' ? [{ target: `${n}.damage.0.flat`, from: 'attributes.str', bonus_type: 'ability' }] : []),
+      ...(strDamage === 'propulsive' ? [{ target: `${n}.damage.0.flat`, compute: PROPULSIVE, bonus_type: 'ability' }] : []),
       { target: `${n}.damage.0.flat`, compute: WEAPON_SPECIALIZATION, args: { ranks } },
       { target: `${n}.critical_specialization`, compute: CRITICAL_SPECIALIZATION, args: { ranks, min: 3, node: 'critical_specialization.master' } },
       ...(potency > 0 ? [{ target: `${n}.attack`, value: potency, bonus_type: 'item' }] : []),
+      ...(feet ? [{ target: `${n}.attack`, value: -2, situation: `target within ${feet} feet` }] : []),
       ...runeLines,
     );
   }

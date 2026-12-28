@@ -327,7 +327,9 @@ function write(result, { name, license } = {}, graph, drawn) {
             return section('attack_damage', {
               ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k) && k !== 'rune')), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });
           }),
-          traits: strikeTraits(item, mode, at),
+          // A character's ranged Strike adds Reload N when it's 1 or more, as a printed creature's does (fc82.32);
+          // strikeTraits is the creature's too, which stays as it is.
+          traits: [...strikeTraits(item, mode, at), ...(at === 'ranged' && mode.reload?.value >= 1 ? [{ name: 'Reload', value: String(mode.reload.value) }] : [])],
         }),
       }));
       place(where, { app: a.path });
