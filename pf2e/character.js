@@ -7,6 +7,7 @@ import { STRIKE_DATA } from './strikes.js';
 import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY } from './records.js';
 import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
+import { condition, conditionInfo } from './conditions.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const KINDS = ['ancestry', 'class', 'skill', 'general', 'archetype', 'bonus'];
@@ -509,18 +510,44 @@ function write(result, { name, license } = {}, graph, drawn) {
 // that reach this sheet, every damage type on its Strikes, and unused: what was passed that isn't on it, which changes
 // nothing (a host keeps it, so drawing the sword again restores the switch). A toggle runs no replay: keep build()'s
 // result and call play() again.
-export function play(result, { on: given = [], off = [], name, license } = {}) {
+// conditions (fc82.29, 521-Architect): [{ name, value?, ...options }], as conditions.js's condition() takes them, applied
+// as passed (gaining() is for the moment one is gained) to a copy of the graph, never build()'s. A condition's line in
+// parts says condition: <key>; it is neither a switch nor a rule break. Off-guard { against } is a switch like any other.
+// The attribute conditions aren't on a character yet: they come back in unapplied, { name, reason }, and change nothing.
+// An unknown name throws.
+export function play(result, { on: given = [], off = [], conditions = [], name, license } = {}) {
   if (!Array.isArray(given) || !Array.isArray(off) || !off.every((t) => typeof t === 'string')) throw new Error('play takes on: [switches] and off: [damage types]');
+  if (!Array.isArray(conditions) || !conditions.every((c) => c !== null && typeof c === 'object' && typeof c.name === 'string')) {
+    throw new Error('play takes conditions: [{ name, value?, ...options }]');
+  }
+  const unapplied = [];
+  const loaded = [];
+  const listed = new Set();
+  for (const { name: cname, value, ...options } of conditions) {
+    // Once each: a creature has one value of a condition (off-guard to different creatures is one each).
+    const { key, attribute } = conditionInfo(cname);
+    const once = `${key}\u0000${options.against ?? ''}`;
+    if (listed.has(once)) throw new Error(`${key} is listed twice${options.against !== undefined ? ` against ${options.against}` : ''}`);
+    listed.add(once);
+    // An attribute condition is checked as a creature's would be, so a bad value or option still fails.
+    if (attribute) condition(cname, value, options);
+    if (attribute) unapplied.push({ name: cname, reason: 'built on an attribute: not on a character yet' });
+    else loaded.push(condition(cname, value, options, { nodes: 'character' }));
+  }
+  const bySource = new Map(loaded.map((o) => [o.id, o.id.slice(o.id.lastIndexOf(':') + 1)]));
   // Only a switch's key is read, so a host can pass back switches.situations entries ({ against, on, sources }) as they
   // are (review of #134). Anything else still fails view()'s check.
   const on = given.map((k) => (k !== null && typeof k === 'object' && !Array.isArray(k) && ('against' in k) !== ('situation' in k)
     ? ('against' in k ? { against: k.against } : { situation: k.situation }) : k));
   const base = result.graph;
-  const view = base.view(on);
+  const now = loaded.length ? base.copy() : base;
+  for (const o of loaded) now.load(o);
+  const view = now.view(on);
   const { json: drawn, paths, components } = write(result, { name, license }, view, true);
   const offTypes = new Set(off);
-  const keyed = (x) => x.against !== undefined || x.situation !== undefined;
-  const line = ({ source, value, against, situation }) => ({ source, value, ...(against !== undefined ? { against } : { situation }) });
+  const keyed = (x) => x.against !== undefined || x.situation !== undefined || bySource.has(x.source);
+  const line = ({ source, value, against, situation }) => ({ source, value, ...(bySource.has(source) ? { condition: bySource.get(source) } : {}),
+    ...(against !== undefined ? { against } : situation !== undefined ? { situation } : {}) });
   for (const { pointer, c } of components) {
     if (offTypes.has(c.type)) paths[pointer].off = { type: c.type };
     else if (c.off) paths[pointer].off = sw(c);
@@ -544,7 +571,7 @@ export function play(result, { on: given = [], off = [], name, license } = {}) {
   // The land Speed too: its row is left out at 0 when another Speed shows (521-Architect on #134).
   for (const n of numbers) if (n === 'speed' || n.startsWith('speed.') || n.startsWith('resistances.')) sheet.add(n);
   const passed = new Set(on.map(switchKey));
-  const situations = base.switches([...sheet]).map(({ sources, ...k }) => ({ ...k, on: passed.has(switchKey(k)), sources }));
+  const situations = now.switches([...sheet]).map(({ sources, ...k }) => ({ ...k, on: passed.has(switchKey(k)), sources }));
   const offered = new Set(situations.map(({ sources, on: _, ...k }) => switchKey(k)));
   const types = [...new Set(components.filter(({ pointer }) => paths[pointer].crossed === undefined).map(({ c }) => c.type))].sort();
   // Each once: by switch, then by type.
@@ -552,5 +579,18 @@ export function play(result, { on: given = [], off = [], name, license } = {}) {
   for (const k of on) if (!offered.has(switchKey(k)) && !unusedKeys.has(switchKey(k))) unusedKeys.set(switchKey(k), k);
   const unused = [...unusedKeys.values(), ...new Set(off.filter((t) => !types.includes(t)))].map((x) => (typeof x === 'string' ? { type: x } : { ...x }))
     .sort((a, b) => cmp(JSON.stringify(a), JSON.stringify(b)));
-  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused } };
+  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused }, ...(unapplied.length ? { unapplied } : {}) };
+}
+
+// The value a character gains a condition at (fc82.29, 521-Architect): the value printed, plus the condition_gained.<key>
+// lines (Bravery's -1 to frightened), never below 0; 0 means it isn't gained. A host calls it when the condition is
+// gained and keeps what it returns; play() applies a value as passed. A condition without a value comes back as it was.
+export function gaining(result, name, value) {
+  const { key, valued } = conditionInfo(name);
+  if (!valued) return { value, changes: [] };
+  if (!Number.isInteger(value) || value < 0) throw new Error(`${key} needs a whole number value of 0 or more, got ${value}`);
+  const node = `condition_gained.${key}`;
+  if (!result.graph.hasNode(node)) return { value, changes: [] };
+  const changes = result.graph.parts(node).filter((p) => p.value).map(({ source, value: v }) => ({ source, value: v }));
+  return { value: Math.max(0, value + result.graph.resolve(node)), changes };
 }

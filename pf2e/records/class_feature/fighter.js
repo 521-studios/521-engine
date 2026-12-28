@@ -18,8 +18,9 @@ export default [
   // "You gain the Reactive Strike reaction": the action, Player Core p. 138 (fc82.13).
   feature('reactive-strike', 'Reactive Strike', { effects: [{ target: 'abilities.reactive', op: 'add', entry: { id: 'reactive_strike', name: 'Reactive Strike', aonid: 2256, game_obj: 'Actions' } }] }),
   feature('bravery', 'Bravery', {
-    effects: [rank('saves.will', 2), better('will', 'bravery', 'When you roll a success at a Will save against a fear effect, you get a critical success instead.', ['fear'])],
-    not_encoded: ['Anytime you gain the frightened condition, reduce its value by 1.'],
+    // "Anytime you gain the frightened condition, reduce its value by 1": gaining() reads it (fc82.29).
+    effects: [rank('saves.will', 2), better('will', 'bravery', 'When you roll a success at a Will save against a fear effect, you get a critical success instead.', ['fear']),
+      { target: 'condition_gained.frightened', value: -1 }],
   }),
   feature('weapon-mastery', 'Fighter Weapon Mastery', {
     choices: [group(5, 3, 2)],
