@@ -1026,3 +1026,43 @@ test('two appends: a homemade sword with 1d6 fire and 1d6 cold builds with both;
   const w = giveBuild([give(G(1), { json: { name: 'Twice', effects: [fire, { ...fire, value: { count: 1, die: 6, type: 'cold' } }] } })]);
   assert.equal(w.steps.find((s) => s.id === G(1)).reason, 'not a valid user record: effects/1: two appends need distinct ids');
 });
+
+// Chain and wood armor specialization (fc82.18, 521-Architect's design on the bead): a number for when you're hit critically.
+test('chain and wood specialization: an ability with its number (spec + potency) from Armor Expertise; none before; named for the effect when only a given bonus counts; crossing out the feature takes it away', () => {
+  const atLevel = (n, more = []) => [...F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), ...more];
+  const abilities = (r) => characterDocument(r, { name: 'X' }).json.stat_block.defense.automatic_abilities ?? [];
+  const chain = armorAs('chain_mail', atLevel(11));
+  const [a] = abilities(chain);
+  assert.deepEqual([a.name, a.value, a.ability_type], ['Armor Specialization (chain)', 4, 'automatic']);
+  assert.match(a.text, /^Reduce the damage from critical hits against you by 4\. This can't reduce the damage to less than the damage rolled for the hit before doubling/);
+  const { paths } = characterDocument(chain, { name: 'X' });
+  assert.equal(paths['/stat_block/defense/automatic_abilities/0/value'].node, 'armor_specialization.critical_reduction');
+  assert.deepEqual(abilities(armorAs('chain_mail', atLevel(5))), [], 'none before Armor Expertise');
+  assert.ok(!(mergeOverlay(JSON.parse(readFileSync(new URL('./fixtures/character/published/armor/player_core/chain_mail.json', import.meta.url), 'utf8')), null).not_encoded ?? []).some((t) => /specialization/i.test(t)), 'no not_encoded line');
+  // Potency adds: heavy chain +2 is 6 + 2.
+  const runed = armorAs('chain_mail', atLevel(11), (rec) => ({ ...rec, effects: rec.effects.map((e) => (e.target === 'armor_specialization.critical_reduction' ? { ...e, args: { ...e.args, value: 8 } } : e)) }));
+  assert.equal(abilities(runed)[0].value, 8);
+  // Wood (a wooden breastplate, medium): 3 piercing, both conditions printed.
+  const wood = armorAs('../treasure_vault_remastered/wooden_breastplate', atLevel(11));
+  const [w] = abilities(wood);
+  assert.deepEqual([w.name, w.value, w.damage_type], ['Armor Specialization (wood)', 3, 'piercing']);
+  assert.match(w.text, /melee unarmed attack or critically hits you with any melee attack while adjacent to you, it takes 3 piercing damage/);
+  // A given bonus with no chain armor on: the effect's name.
+  const given = giveBuild([give(G(1), { json: { name: 'Charm', effects: [{ target: 'armor_specialization.critical_reduction', value: 2, bonus_type: 'armor_specialization' }] } })]);
+  assert.deepEqual(abilities(given).map((x) => [x.name, x.value]), [['Critical damage reduction', 2]]);
+  // Crossing out Armor Expertise takes the ability away.
+  const expertise = chain.applications.find((x) => x.record?.id === 'pf2e:class-feature:fighter:armor-expertise');
+  assert.ok(expertise, 'Armor Expertise is applied at 11th');
+  assert.deepEqual(abilities(armorAs('chain_mail', atLevel(11, [cross(G(9), { app: expertise.path })]))), []);
+});
+
+test('chain and wood specialization: a chain suit and a wood suit together show both, marked over_max', () => {
+  const steps = F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: 11 } } } : s));
+  const armor = F1.steps.find((s) => s.params.item?.game_id === REFS.scale_mail.game_id);
+  const read = (p) => mergeOverlay(JSON.parse(readFileSync(new URL(`./fixtures/character/published/armor/${p}.json`, import.meta.url), 'utf8')), null);
+  const WOOD = { game_id: 'wood-test', version: '1.0' };
+  const r = build(ROOT, [...steps, { ...armor, id: '01JG4ZA00000000000000000ZZ', params: { item: WOOD } }],
+    (ref) => (ref.game_id === REFS.scale_mail.game_id ? read('player_core/chain_mail') : ref.game_id === WOOD.game_id ? read('treasure_vault_remastered/wooden_breastplate') : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
+  assert.ok(r.marks.some((m) => m.code === 'over_max' && m.node === 'armor.worn'));
+  assert.deepEqual(characterDocument(r, { name: 'X' }).json.stat_block.defense.automatic_abilities.map((x) => [x.name, x.value]), [['Armor Specialization (chain)', 4], ['Armor Specialization (wood)', 3]]);
+});

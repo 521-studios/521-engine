@@ -21,15 +21,14 @@ const TRAIT_TEXT = {
 const CHECK_TRAITS = ['flexible', 'noisy'];
 // The Strength- and Dexterity-based skills, which take the check penalty.
 const CHECK_SKILLS = () => Object.keys(SKILL_ATTRIBUTES).filter((s) => ['str', 'dex'].includes(SKILL_ATTRIBUTES[s]));
-// Armor specialization (Player Core p. 272; wood, Treasure Vault p. 9): a flat resistance for medium and heavy armor, plus the
-// armor's potency rune, which isn't modelled yet. Chain and wood are text (fc82.11, fc82.13); light armor has none.
+// Armor specialization (Player Core p. 272; wood, Treasure Vault p. 9), for medium and heavy armor, plus the armor's potency
+// rune: a flat resistance, or (chain, wood) a number for when you're critically hit, on its own node, which character.js
+// shows as an ability and a consumer applies at roll time (fc82.18). Light armor has none.
 const SPECIALIZATION = {
-  plate: { type: 'slashing', medium: 1, heavy: 2 }, composite: { type: 'piercing', medium: 1, heavy: 2 },
-  leather: { type: 'bludgeoning', medium: 1, heavy: 2 }, skeletal: { type: 'precision', medium: 3, heavy: 5 },
-};
-const SPECIALIZATION_TEXT = {
-  chain: 'Armor specialization (chain), if you have it: reduce the damage from critical hits by 4 (medium) or 6 (heavy) plus its potency rune, but not below the damage rolled for the hit before doubling',
-  wood: 'Armor specialization (wood), if you have it: a foe that critically hits you with a melee unarmed attack, or with any melee attack while adjacent, takes piercing damage of 3 (medium) or 5 (heavy) plus its potency rune',
+  plate: { node: 'resistances.slashing', medium: 1, heavy: 2 }, composite: { node: 'resistances.piercing', medium: 1, heavy: 2 },
+  leather: { node: 'resistances.bludgeoning', medium: 1, heavy: 2 }, skeletal: { node: 'resistances.precision', medium: 3, heavy: 5 },
+  chain: { node: 'armor_specialization.critical_reduction', medium: 4, heavy: 6, type: 'armor_specialization' },
+  wood: { node: 'armor_specialization.critical_retaliation', medium: 3, heavy: 5, type: 'armor_specialization' },
 };
 
 // Its AC item bonus, Dex cap and proficiency in its category, its Speed penalty on every Speed, and 1 on armor.worn, so
@@ -82,8 +81,8 @@ export function armorRules(published) {
       // Each group's resistance adds the armor's potency rune: plate's "equal to 1 + the value of the armor's potency rune
       // for medium armor, or 2 + the value of the armor's potency rune for heavy armor" (Player Core p. 272), skeletal's 3
       // and 5 (Treasure Vault p. 8).
-      out.effects.push({ target: `resistances.${spec.type}`, compute: WHEN_NODE, args: { node: `armor_specialization.${category}`, value: spec[category] + potency }, bonus_type: 'resistance' });
-    } else if (group) specText = SPECIALIZATION_TEXT[group] ?? `Armor specialization (${group}), if you have it: its effect`;
+      out.effects.push({ target: spec.node, compute: WHEN_NODE, args: { node: `armor_specialization.${category}`, value: spec[category] + potency }, bonus_type: spec.type ?? 'resistance' });
+    } else if (group) specText = `Armor specialization (${group}), if you have it: its effect`;
   }
   // Check penalty (Player Core p. 274), untyped, on each Strength- and Dexterity-based skill unless you meet its Strength
   // value. Flexible: "You don't apply its check penalty to Acrobatics or Athletics checks." Noisy: it "applies to Stealth
