@@ -387,7 +387,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     const key = JSON.stringify([e.on ?? 'defense', link ? [e.game_obj, e.aonid] : [name, text]]);
     if (seen.has(key)) continue;
     seen.add(key);
-    const links = [...(link ? [{ alt: name, aonid: e.aonid, 'game-obj': e.game_obj, name, type: 'link' }] : []), ...structuredClone(from?.links ?? [])];
+    const links = [...(link ? [{ alt: name, aonid: e.aonid, 'game-obj': e.game_obj, name, type: 'link' }] : []), ...(from?.links ?? []).map((l) => ({ ...l }))];
     autos[e.on ?? 'defense'].push(section('ability', { name, ability_type: 'automatic', ...(text ? { text } : {}), ...(links.length ? { links } : {}) }));
   }
   if (autos.hitpoints.length) (sb.defense.hitpoints[0].automatic_abilities ??= []).push(...autos.hitpoints);
