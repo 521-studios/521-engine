@@ -469,6 +469,20 @@ export class DAG {
 
   // A number node's situational totals (against), as explain() lists them, from the memo resolve() shares: the
   // character document reads them for every save and skill (fc82.19). Undefined when it has none.
+  // The parts that count in a number, a rank or a damage, from the memo resolve() shares (fc82.19: paths.rule): each
+  // kept line as { source, value, op?: 'set', from? }, a rank's as { source }. A damage's are by component: an appended
+  // component as { source, component } and the lines on each one's count, die and flat with their component. Situational
+  // lines aren't parts: they count only in their situation.
+  parts(name) {
+    const memo = this.#memo();
+    if (this.#damage.has(name)) {
+      return this.#explainDamage(name, memo).components.flatMap((c, component) => (c.passthrough ? [] : [...(c.source ? [{ source: c.source, component }] : []),
+        ...['count', 'die', 'flat'].flatMap((k) => c[k].modifiers.filter((m) => m.kept).map((m) => ({ source: m.source, value: m.value, component })))]));
+    }
+    const rank = isRank(this.#nodes.get(name));
+    return this.#explain(name, memo).modifiers.filter((m) => m.kept && m.source !== 'data.min').map((m) => (rank ? { source: m.source }
+      : { source: m.source, value: m.value, ...(m.op === 'set' ? { op: 'set' } : {}), ...(m.from !== undefined ? { from: m.from } : {}) }));
+  }
   situational(name) {
     const r = this.#explain(name, this.#memo());
     return r.situational && copy(r.situational);

@@ -55,6 +55,7 @@ export function characterDocument(result, { name, license } = {}) {
   const value = (n) => (has.has(n) ? graph.resolve(n) : 0);
   const paths = {};
   const place = (pointer, fields) => { paths[pointer] = { ...paths[pointer], ...fields }; };
+  const component = new Map(); // a damage formula's pointer -> its component in the damage node, for paths.rule
   // A node's situational lines (against, doc 02), as pfsrd2 prints a creature's: "+2 status vs. emotion", the type left
   // out when untyped. One per label, the difference it makes; a label that changes nothing isn't printed.
   const situations = (n) => {
@@ -158,6 +159,8 @@ export function characterDocument(result, { name, license } = {}) {
     class_features: features.map(({ path, ...f }) => f),
     // Everything put on the character without a slot (fc82.19 c): by level, then step id. A given feat or class feature
     // is in feats or class_features too, with no slot.
+    // Notes (fc82.19, labs.md §3): by step id, each naming what it's about, never a place on the sheet.
+    notes: (result.notes ?? []).map((n) => ({ step: n.step, on: n.on, text: n.text })),
     given: givenApps.map((a) => {
       const name = a.record.name ?? a.record.json?.name;
       const text = a.record.text ?? a.record.json?.text;
@@ -224,7 +227,10 @@ export function characterDocument(result, { name, license } = {}) {
       }));
       place(where, { app: a.path });
       ['attack', 'map2', 'map3'].forEach((k, i) => place(`${where}/attack/bonus/bonuses/${i}`, { app: a.path, node: `${n}.${k}` }));
-      damage.forEach((_, j) => place(`${where}/attack/damage/${j}/formula`, { app: a.path, node: `${n}.damage` }));
+      damage.forEach(([, i], j) => {
+        place(`${where}/attack/damage/${j}/formula`, { app: a.path, node: `${n}.damage` });
+        component.set(`${where}/attack/damage/${j}/formula`, i);
+      });
     }
   }
   // A shield adds AC only while raised: an AC note, as on a creature (the first shield equipped).
@@ -275,6 +281,43 @@ export function characterDocument(result, { name, license } = {}) {
       const apps = [...new Set(appsOf(list, id) ?? [])].sort();
       if (apps.length) place(`${pointer}/${i}`, { app: apps.length === 1 ? apps[0] : apps });
     });
+  }
+  // rule (fc82.19, labs.md §3): on a number, the parts that count in it from an application a rule mark names, or from
+  // one under it (what a homemade record grants), each { app, value } with the marked application; a rank's { app }.
+  // Direct parts only: a homemade +1 to Dexterity marks Dexterity, not each save that reads it. A Strike's later
+  // attacks follow the first. A host colours the number red until every app in rule is approved, then blue.
+  const marked = new Set((result.marks ?? []).filter((m) => m.kind === 'rule').flatMap((m) => [m.app, m.step, ...(m.apps ?? [])]).filter((x) => x !== undefined));
+  const parentOf = new Map(applications.map((a) => [a.path, a.parent]));
+  // Every marked application on the way up through parent, nearest first: a number stays red until all are approved
+  // (521-Architect: a pick into a homemade record's slot needs the record approved too).
+  const ruled = (app) => {
+    const found = [];
+    for (let at = app, seen = 0; at !== undefined && seen < 64; at = parentOf.get(at), seen++) if (marked.has(at)) found.push(at);
+    return found;
+  };
+  const numbers = new Set([...has, ...graph.damages()]);
+  if (marked.size) {
+    const damageParts = new Map(); // a damage node's parts, once each
+    for (const [pointer, p] of Object.entries(paths)) {
+      if (!numbers.has(p.node)) continue;
+      let parts;
+      if (component.has(pointer)) {
+        if (!damageParts.has(p.node)) damageParts.set(p.node, graph.parts(p.node));
+        parts = damageParts.get(p.node).filter((x) => x.component === component.get(pointer));
+      } else if (/\.map[23]$/.test(p.node)) {
+        // A later attack: the first's parts, and its own but for the line that reads the first.
+        const first = p.node.replace(/\.map[23]$/, '.attack');
+        parts = [...graph.parts(first), ...graph.parts(p.node).filter((x) => x.from !== first)];
+      } else parts = graph.parts(p.node);
+      const seen = new Set();
+      const rule = parts.flatMap(({ source, value, op }) => {
+        const apps = ruled(source.slice(source.lastIndexOf('@') + 1));
+        if (!apps.length || (value === undefined && seen.has(apps.join()))) return [];
+        seen.add(apps.join());
+        return [{ apps, ...(value !== undefined ? { value } : {}), ...(op ? { op } : {}) }];
+      });
+      if (rule.length) p.rule = rule;
+    }
   }
   return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))) };
 }

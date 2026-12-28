@@ -799,3 +799,70 @@ test('review of #130: "+3 vs. in forests" and "+2 in forests" stay two lines', (
   assert.deepEqual(characterDocument(r, { name: 'X' }).json.stat_block.senses.perception.modifiers.map((m) => m.name).sort(),
     ['+2 circumstance in forests', '+3 circumstance vs. in forests']);
 });
+
+// Notes and paths.rule (fc82.19, labs.md §3).
+const note = (id, on, text = 'a note') => ({ kind: 'note', id, v: 1, params: { on, text } });
+
+test('a note is about an application, a number or a list entry; it changes nothing, waits when its subject is gone, and is written in notes by step id', () => {
+  const feat = F1.steps.find((s) => s.params.slot?.endsWith('/class-feat')) ?? F1.steps.find((s) => s.kind === 'choice' && s.params.pick?.game_id);
+  const notes = [note(G(3), { node: 'ac' }, 'Shield usually up'), note(G(1), { app: feat.id }, 'GM said yes'), note(G(2), { list: 'languages', entry: 'common' }),
+    note(G(4), { app: 'nowhere' }), note(G(5), { node: 'no.such' }), note(G(6), { list: 'languages', entry: 'sylvan' }), note(G(7), { app: 'x', node: 'ac' }), note(G(8), { node: 'ac' }, '')];
+  const r = giveBuild(notes);
+  const plain = giveBuild([]);
+  assert.deepEqual(r.graph.resolveAll(), plain.graph.resolveAll(), 'a note changes no number');
+  const reason = (n) => r.steps.find((s) => s.id === G(n)).reason;
+  assert.deepEqual([4, 5, 6, 7, 8].map(reason), ['no application nowhere', 'no number no.such', 'no entry sylvan in languages', 'malformed step', 'malformed step']);
+  assert.deepEqual(r.marks, []);
+  const { json } = characterDocument(r, { name: 'X', license: F1.json.license });
+  assert.deepEqual(json.character.notes, [{ step: G(1), on: { app: feat.id }, text: 'GM said yes' }, { step: G(2), on: { list: 'languages', entry: 'common' }, text: 'a note' },
+    { step: G(3), on: { node: 'ac' }, text: 'Shield usually up' }]);
+  assert.deepEqual(validate(SCHEMA, { ...F1, steps: [...F1.steps, ...notes.slice(0, 3)], json }), []);
+});
+
+test('paths.rule: a number names the rule-marked parts that count in it, directly; a Strike\'s later attacks follow the first; ranks name the app', () => {
+  const pointerOf = (paths, node) => Object.entries(paths).find(([, p]) => p.node === node)?.[0];
+  const r = giveBuild([
+    give(G(1), { json: { name: 'Lucky', effects: [{ target: 'ac', value: 1, bonus_type: 'status' }, { target: 'ac', value: 2, bonus_type: 'status' }, { target: 'attributes.dex', value: 1 }] } }),
+    give(G(2), REFS.toughness),
+    give(G(3), { json: { name: 'Woods', effects: [{ target: 'perception', value: 2, bonus_type: 'circumstance', situation: 'in forests' }, { target: 'rank.skills.nature', op: 'rank', value: 1 }] } }),
+    give(G(4), { json: { name: 'Sword hand', effects: [{ target: 'strikes.*.*.attack', where: { group: 'sword' }, value: 1, bonus_type: 'circumstance' }] } }),
+  ]);
+  const { paths } = characterDocument(r, { name: 'X' });
+  // Only the part that counts: the +2 status, not the +1 it beats; the Dexterity it raises isn't followed into AC.
+  assert.deepEqual(paths[pointerOf(paths, 'ac')].rule, [{ apps: [G(1)], value: 2 }]);
+  assert.deepEqual(paths[pointerOf(paths, 'hp_max')]?.rule ?? paths['/stat_block/defense/hitpoints/0/hp']?.rule, [{ apps: [G(2)], value: 1 }]);
+  assert.equal(paths[pointerOf(paths, 'perception')].rule, undefined, 'a situation counts only in its situation');
+  assert.deepEqual(paths[pointerOf(paths, 'rank.skills.nature')]?.rule, [{ apps: [G(3)] }]);
+  const sword = Object.entries(paths).filter(([, p]) => /\.(attack|map2|map3)$/.test(p.node ?? '') && p.node.includes(F1.steps.find((s) => s.params.item?.game_id === SWORD).id));
+  assert.deepEqual(sword.map(([, p]) => p.rule), [[{ apps: [G(4)], value: 1 }], [{ apps: [G(4)], value: 1 }], [{ apps: [G(4)], value: 1 }]]);
+  // Nothing rule-marked: no rule anywhere.
+  assert.equal(Object.values(characterDocument(giveBuild([]), { name: 'X' }).paths).some((p) => p.rule), false);
+});
+
+test('paths.rule follows grants: what a homemade record grants is red under it', () => {
+  const r = giveBuild([give(G(1), { json: { name: 'Pack', grants: [{ id: 'g', ref: REFS.toughness }] } })]);
+  const { paths } = characterDocument(r, { name: 'X' });
+  assert.deepEqual(Object.values(paths).filter((p) => p.rule).map((p) => [p.node, p.rule]), [['hp_max', [{ apps: [G(1)], value: 1 }]]]);
+});
+
+test('review of #131: a damage formula names only its own component\'s parts; map2 keeps its own; a set says so; a note can name a damage', () => {
+  const sw = F1.steps.find((s) => s.params.item?.game_id === SWORD).id;
+  const damageNode = (paths) => Object.entries(paths).filter(([, p]) => p.node?.startsWith(`strikes.${sw}.`) && p.node.endsWith('.damage'));
+  const fire = giveBuild([give(G(1), { json: { name: 'Fire', effects: [{ target: `strikes.${sw}.melee.damage`, op: 'append', value: { count: 1, die: 6, flat: 0, type: 'fire' } },
+    { target: 'strikes.*.*.map2', where: { group: 'sword' }, value: 1 }, { target: 'ac', op: 'set', value: 30 }] } }), note(G(2), { node: `strikes.${sw}.melee.damage` })]);
+  const { paths, json } = characterDocument(fire, { name: 'X' });
+  assert.deepEqual(damageNode(paths).map(([k, p]) => [k.split('/').at(-2), p.rule]), [['0', undefined], ['1', [{ apps: [G(1)] }]]]);
+  const map2 = Object.values(paths).find((p) => p.node === `strikes.${sw}.melee.map2`);
+  assert.deepEqual(map2.rule, [{ apps: [G(1)], value: 1 }]);
+  assert.deepEqual(Object.values(paths).find((p) => p.node === 'ac').rule, [{ apps: [G(1)], value: 30, op: 'set' }]);
+  assert.deepEqual(json.character.notes.map((n) => n.on), [{ node: `strikes.${sw}.melee.damage` }]);
+});
+
+test('paths.rule names every marked application on the way up, nearest first: a pick off the list of a homemade record\'s slot', () => {
+  const steps = [give(G(1), { json: { name: 'Slotty', type: 'feat', choices: [{ id: 'f', level: 1, from: { type: 'feat', level: { max: 0 } } }] } }),
+    { kind: 'choice', id: G(2), v: 1, params: { slot: `${G(1)}/f`, pick: REFS.toughness } }];
+  const r = giveBuild(steps);
+  assert.deepEqual(r.marks.map((m) => [m.code, m.step ?? m.app]), [['off_list', G(2)], ['homemade', G(1)]]);
+  const { paths } = characterDocument(r, { name: 'X' });
+  assert.deepEqual(Object.values(paths).filter((p) => p.rule).map((p) => [p.node, p.rule]), [['hp_max', [{ apps: [G(2), G(1)], value: 1 }]]]);
+});
