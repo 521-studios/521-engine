@@ -522,8 +522,16 @@ export function play(result, { on: given = [], off = [], conditions = [], name, 
   }
   const unapplied = [];
   const loaded = [];
+  const listed = new Set();
   for (const { name: cname, value, ...options } of conditions) {
-    if (conditionInfo(cname).attribute) unapplied.push({ name: cname, reason: 'built on an attribute: not on a character yet' });
+    // Once each: a creature has one value of a condition (off-guard to different creatures is one each).
+    const { key, attribute } = conditionInfo(cname);
+    const once = `${key}\u0000${options.against ?? ''}`;
+    if (listed.has(once)) throw new Error(`${key} is listed twice${options.against !== undefined ? ` against ${options.against}` : ''}`);
+    listed.add(once);
+    // An attribute condition is checked as a creature's would be, so a bad value or option still fails.
+    if (attribute) condition(cname, value, options);
+    if (attribute) unapplied.push({ name: cname, reason: 'built on an attribute: not on a character yet' });
     else loaded.push(condition(cname, value, options, { nodes: 'character' }));
   }
   const bySource = new Map(loaded.map((o) => [o.id, o.id.slice(o.id.lastIndexOf(':') + 1)]));

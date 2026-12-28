@@ -1177,7 +1177,11 @@ test('conditions in play(): every check and DC, Strikes through their first atta
   };
   const [fr, pf] = delta([{ name: 'frightened', value: 2 }]);
   for (const n of ['ac', 'perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'skills.athletics', 'class_dc']) assert.equal(fr[n], -2, n);
-  assert.ok(Object.keys(fr).some((n) => n.startsWith('strikes.') && n.endsWith('.attack') && fr[n] === -2), 'a Strike\'s attack');
+  const attacks = Object.keys(fr).filter((n) => n.startsWith('strikes.') && n.endsWith('.attack'));
+  assert.ok(attacks.length >= 2 && attacks.every((n) => fr[n] === -2), 'every Strike\'s attack');
+  // Its 2nd and 3rd attacks read the first, so they take the -2 through it, once.
+  const bonuses = (p) => p.drawn.stat_block.offense.offensive_actions.map((a) => a.attack.bonus.bonuses);
+  assert.deepEqual(bonuses(pf), bonuses(play(r)).map((b) => b.map((v) => v - 2)));
   const acPath = Object.values(pf.paths).find((x) => x.node === 'ac');
   assert.deepEqual(acPath.play.parts, [{ source: 'pf2e:condition:frightened', value: -2, condition: 'frightened' }]);
   assert.ok(Object.values(pf.paths).every((x) => !x.red), 'never red');
@@ -1199,7 +1203,15 @@ test('conditions in play(): every check and DC, Strikes through their first atta
   const og = play(r, { conditions: [{ name: 'off-guard', against: 'the flanker' }] });
   assert.ok(og.switches.situations.some((s) => s.against === 'the flanker'));
   assert.equal(Object.values(og.paths).find((x) => x.node === 'ac').play, undefined, 'off until switched on');
+  // Read fresh: a node added and taken away clears the graph's memo, so this resolves again.
+  r.graph.addNode('zz.memo', { base: 0 });
+  r.graph.removeNode('zz.memo');
   assert.deepEqual(r.graph.resolveAll(), before, 'build()\'s graph is untouched');
+  assert.throws(() => play(r, { conditions: [{ name: 'prone' }, { name: 'prone' }] }), /prone is listed twice/);
+  assert.throws(() => play(r, { conditions: [{ name: 'frightened', value: 1 }, { name: 'frightened', value: 3 }] }), /listed twice/);
+  assert.ok(play(r, { conditions: [{ name: 'off-guard', against: 'a' }, { name: 'off-guard', against: 'b' }, { name: 'off-guard' }] }));
+  assert.throws(() => play(r, { conditions: [{ name: 'clumsy', value: -1 }] }), /whole number/);
+  assert.throws(() => play(r, { conditions: [{ name: 'clumsy', value: 1, bogus: 1 }] }), /takes no option bogus/);
 });
 
 test('gaining(): Bravery reduces frightened by 1 from 3rd level, never below 0; others and conditions without a value as given; crossing out Bravery takes it', () => {
