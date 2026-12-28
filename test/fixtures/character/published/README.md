@@ -12,3 +12,4 @@ Also (fc82.34), from pfsrd2-data at 4550874b32: GM Core Alchemist's Fire, Acid F
 Also (fc82.34 follow-up), from pfsrd2-data at 4550874b32: Pathfinder #157's Blindpepper Bomb, in equipment/.
 Also (yf4yg), from pfsrd2-data at 4550874b32: Guns & Gears' Backpack Ballista (reload 1 minute), in weapons/guns__gears/.
 Also (fc82.36), from pfsrd2-data at 4550874b32: Treasure Vault (Remastered)'s Razor Disc, in shields/, and Player Core's Dart, in weapons/.
+Also (h1hn.64, bd he5ov): longsword_potency_striking_flaming_silver (remastered, +1 striking flaming, low-grade Silver Weapon) and longsword_cold_iron (legacy, Cold Iron Weapon, no grade), as the staging data API's apply route returned them at pfsrd2-data-api e7a8c1ee on 2026-12-28, with each rune's ids and stat_block.material.
