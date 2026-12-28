@@ -70,13 +70,22 @@ function sizeOf(app, ancestry, picks) {
 // Returns { json, paths }. json is the document. paths (fc82.19) is its companion, never in the exported file: keyed by
 // JSON pointer into json, each value { app?, node? }: the application path (or paths) a part came from, and the node a
 // number is read from, for a host to show where it came from (explain(node), and the application's record).
-export function characterDocument(result, { name, license } = {}) {
-  const { graph, applications, picks } = result;
+export function characterDocument(result, opts) {
+  const { json, paths } = write(result, opts, result.graph, false);
+  return { json, paths };
+}
+
+// The writer, from the build's graph (the document) or from a view with switches on (play()'s drawn, fc82.21). Which
+// Strikes, gear and feats there are always comes from the build's own graph: a switch never adds or removes one. drawn
+// lists every damage component, keyed ones too, never as notes; components gives each Strike component's place.
+function write(result, { name, license } = {}, graph, drawn) {
+  const { applications, picks } = result;
   const has = new Set(graph.names());
   const value = (n) => (has.has(n) ? graph.resolve(n) : 0);
   const paths = {};
   const place = (pointer, fields) => { paths[pointer] = { ...paths[pointer], ...fields }; };
   const component = new Map(); // a damage formula's pointer -> its component in the damage node, for paths.rule
+  const components = []; // each Strike component written: { pointer (its formula's), node, i, c (its explain) }
   // A node's situational lines (against, doc 02), as pfsrd2 prints a creature's: "+2 status vs. emotion", the type left
   // out when untyped. One per label, the difference it makes; a label that changes nothing isn't printed.
   const situations = (n) => {
@@ -217,7 +226,7 @@ export function characterDocument(result, { name, license } = {}) {
   for (const a of applications.filter((x) => x.record.strikes).sort(byPath)) {
     // A grant shown only while a node is above 0 and nothing else applies its record (the root's Fist, which an
     // animal attack replaces, or a picked Fist repeats).
-    if (typeof a.via?.shown_while === 'string' && (value(a.via.shown_while) <= 0 || applications.some((b) => b !== a && b.record.id === a.record.id))) continue;
+    if (typeof a.via?.shown_while === 'string' && ((has.has(a.via.shown_while) ? result.graph.resolve(a.via.shown_while) : 0) <= 0 || applications.some((b) => b !== a && b.record.id === a.record.id))) continue;
     const item = a.record.json;
     for (const [id, s] of Object.entries(a.record.strikes)) {
       const mode = (item?.stat_block?.offense?.weapon_modes ?? []).find((m) => m?.subtype === s?.mode);
@@ -230,11 +239,11 @@ export function characterDocument(result, { name, license } = {}) {
       // with a switch ("+1d6 persistent vitality vs. undead") is a note on the first one, never in the list a reader adds
       // up; the document is always the default state, every switch off (fc82.21).
       const all = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough) : [];
-      const damage = all.filter(([c]) => c.against === undefined);
+      const damage = drawn ? all : all.filter(([c]) => c.against === undefined);
       // Its words keep persistent, splash and its own notes; a line on it with another switch is a note of both.
       // Read in one view with its own switch on, only its three numbers: their situational entries are then "its switch
       // plus that one".
-      const keyed = all.filter(([c]) => c.against !== undefined).flatMap(([c]) => {
+      const keyed = drawn ? [] : all.filter(([c]) => c.against !== undefined).flatMap(([c]) => {
         const view = graph.view([sw(c)]);
         const on = Object.fromEntries(PARTS.map((p) => [p, view.explain(`${n}.damage.${c.source}.${p}`)]));
         const s = bySwitch(on);
@@ -256,10 +265,12 @@ export function characterDocument(result, { name, license } = {}) {
           // A component keeps its other fields (persistent, notes), as applyTo keeps an appended one's.
           // The Strike's data (group, traits…) is for where, not print (fc82.19).
           damage: damage.map(([c, i], j) => {
-            const { formula, type, source, count, die, flat, ...rest } = c;
+            const { formula, type, source, count, die, flat, against, situation, off, ...rest } = c;
             // A switch on its count or die is its formula in that situation, "2d4 vs. unholy targets"; one on its flat
             // alone is "+2 vs. undead". A switch on both is the one formula.
             const s = bySwitch(c);
+            // In drawn, a keyed component that's off keeps the note of what a line under its own switch makes it ("2d6 vs.
+            // undead"); on, the view no longer lists that switch (521-Architect on #134).
             const dice = switchesOn(s).filter(([k]) => onDice(s, k)).flatMap(([k, x]) => {
               const f = formulaFrom(c, s, k);
               return f === formula ? [] : [[k, `${f} ${vs(x)}`]];
@@ -274,9 +285,10 @@ export function characterDocument(result, { name, license } = {}) {
       }));
       place(where, { app: a.path });
       ['attack', 'map2', 'map3'].forEach((k, i) => place(`${where}/attack/bonus/bonuses/${i}`, { app: a.path, node: `${n}.${k}` }));
-      damage.forEach(([, i], j) => {
+      damage.forEach(([c, i], j) => {
         place(`${where}/attack/damage/${j}/formula`, { app: a.path, node: `${n}.damage` });
         component.set(`${where}/attack/damage/${j}/formula`, i);
+        components.push({ pointer: `${where}/attack/damage/${j}/formula`, node: `${n}.damage`, i, c });
       });
     }
   }
@@ -366,5 +378,60 @@ export function characterDocument(result, { name, license } = {}) {
       if (rule.length) p.rule = rule;
     }
   }
-  return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))) };
+  return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))), components };
+}
+
+// The sheet for play (fc82.21, 521-Architect's design on the bead): play(result, { on, off }) -> { drawn, paths, switches }.
+// on: switches to count, { against: label } or { situation: label }; off: damage types to switch off on every Strike.
+// drawn has the document's shape, written by the same writer from a view, so texts made from numbers follow; it is
+// never exported (characterDocument is always the default state). A Strike lists every component, off ones included:
+// paths on its formula's pointer says why, off: { type } or { against | situation }, and a host draws it off and doesn't
+// roll it. A number that differs from the default has paths[pointer].play = { from, parts }: what it was, and the keyed
+// lines that count in it directly (empty when the change came through another number). switches lists the situations
+// that reach this sheet, every damage type on its Strikes, and unused: what was passed that isn't on it, which changes
+// nothing (a host keeps it, so drawing the sword again restores the switch). A toggle runs no replay: keep build()'s
+// result and call play() again.
+export function play(result, { on: given = [], off = [], name, license } = {}) {
+  if (!Array.isArray(given) || !Array.isArray(off) || !off.every((t) => typeof t === 'string')) throw new Error('play takes on: [switches] and off: [damage types]');
+  // Only a switch's key is read, so a host can pass back switches.situations entries ({ against, on, sources }) as they
+  // are (review of #134). Anything else still fails view()'s check.
+  const on = given.map((k) => (k !== null && typeof k === 'object' && !Array.isArray(k) && ('against' in k) !== ('situation' in k)
+    ? ('against' in k ? { against: k.against } : { situation: k.situation }) : k));
+  const base = result.graph;
+  const view = base.view(on);
+  const { json: drawn, paths, components } = write(result, { name, license }, view, true);
+  const offTypes = new Set(off);
+  const keyed = (x) => x.against !== undefined || x.situation !== undefined;
+  const line = ({ source, value, against, situation }) => ({ source, value, ...(against !== undefined ? { against } : { situation }) });
+  for (const { pointer, c } of components) {
+    if (offTypes.has(c.type)) paths[pointer].off = { type: c.type };
+    else if (c.off) paths[pointer].off = sw(c);
+  }
+  // Numbers by node: a Speed's row can appear only in the view, so its default is the node's.
+  const numbers = new Set(base.names());
+  for (const p of Object.values(paths)) {
+    if (!numbers.has(p.node)) continue;
+    const was = base.resolve(p.node);
+    if (view.resolve(p.node) !== was) p.play = { from: was, parts: view.parts(p.node).filter(keyed).map(line) };
+  }
+  const defaults = new Map(); // damage node -> [its default components, its parts in the view]
+  for (const { pointer, node, i, c } of components) {
+    if (!defaults.has(node)) defaults.set(node, [base.explain(node).components, view.parts(node)]);
+    const [was, parts] = defaults.get(node);
+    if (c.formula !== was[i].formula) paths[pointer].play = { from: was[i].formula, parts: parts.filter((x) => x.component === i && keyed(x) && x.value !== undefined).map(line) };
+  }
+  // The situations whose lines reach a number or Strike on this sheet, or a Speed or resistance it could show.
+  const sheet = new Set(Object.values(paths).map((p) => p.node).filter((n) => n !== undefined));
+  // The land Speed too: its row is left out at 0 when another Speed shows (521-Architect on #134).
+  for (const n of numbers) if (n === 'speed' || n.startsWith('speed.') || n.startsWith('resistances.')) sheet.add(n);
+  const passed = new Set(on.map(switchKey));
+  const situations = base.switches([...sheet]).map(({ sources, ...k }) => ({ ...k, on: passed.has(switchKey(k)), sources }));
+  const offered = new Set(situations.map(({ sources, on: _, ...k }) => switchKey(k)));
+  const types = [...new Set(components.map(({ c }) => c.type))].sort();
+  // Each once: by switch, then by type.
+  const unusedKeys = new Map();
+  for (const k of on) if (!offered.has(switchKey(k)) && !unusedKeys.has(switchKey(k))) unusedKeys.set(switchKey(k), k);
+  const unused = [...unusedKeys.values(), ...new Set(off.filter((t) => !types.includes(t)))].map((x) => (typeof x === 'string' ? { type: x } : { ...x }))
+    .sort((a, b) => cmp(JSON.stringify(a), JSON.stringify(b)));
+  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused } };
 }

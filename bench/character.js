@@ -10,7 +10,7 @@
 import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
 import { USER_CAPS } from '../src/user.js';
-import { characterDocument } from '../pf2e/character.js';
+import { characterDocument, play } from '../pf2e/character.js';
 
 const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS = ['acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature',
@@ -171,7 +171,7 @@ export function replay({ root: top, steps, records }, registry) {
   if (result.marks.length || result.status !== 'done') throw new Error(`bench build: ${result.status}, ${JSON.stringify(result.marks.slice(0, 3))}`);
   const g = result.graph;
   const values = g.resolveAll();
-  return { g, values, doc: characterDocument(result, { name: 'Bench' }).json };
+  return { g, values, doc: characterDocument(result, { name: 'Bench' }).json, result };
 }
 
 const stats = (ms) => {
@@ -198,13 +198,15 @@ export function run({ now, runs = 15, warm = 3 }) {
     const changed = generate({ shape, change: 60 });
     const size = { applications: base.objs.length, effects: 0, nodes: 0 };
     for (const o of base.objs) size.effects += o.effects.length;
-    const { g, values } = replay(base, registry);
+    const { g, values, result } = replay(base, registry);
     size.nodes = Object.keys(values).length;
     return {
       size,
       replay: time(() => replay(base, registry)),
       changed_answer: time(() => replay(changed, registry)),
       explain: time(() => g.explain('skills.athletics')),
+      // A toggle (fc82.21): play() on the kept build result, no replay. It should cost less than one.
+      play: time(() => play(result, { on: [{ against: 'undead' }], off: ['fire'] })),
     };
   };
   // Many cycles (521-Architect, #92): one record with n effects that each read their own target, so build() drops
@@ -268,7 +270,7 @@ export function run({ now, runs = 15, warm = 3 }) {
   // 1,000 count lines each against its own label (count_switches); as many keyed appends as the appends cap lets in,
   // each its own record and source (keyed_appends); and those again with a count line each under another label
   // (keyed_both). Over the cap, 1,000 appends took 34 s in goja (fc82.26).
-  const switches = (users) => {
+  const switches = (users, on) => {
     const base = generate({ shape: 'realistic' });
     const top = { ...base.root, choices: [...base.root.choices, ...users.map((r) => ({ id: `u-${r.id}`, level: 1, from: { type: 'feat' } }))] };
     const steps = [...base.steps, ...users.map((r, i) => ({ kind: 'choice', id: `01BENCHSW${String(i).padStart(4, '0')}`, v: 1, params: { slot: `root/u-${r.id}`, pick: { id: r.id } } }))];
@@ -276,6 +278,8 @@ export function run({ now, runs = 15, warm = 3 }) {
     const go = () => characterDocument(build(top, steps, (ref) => records.get(ref.id), { registry }), { name: 'Bench' });
     const check = build(top, steps, (ref) => records.get(ref.id), { registry });
     if (check.status !== 'done' || check.marks.some((m) => m.code !== 'homemade')) throw new Error(`bench switches: ${check.status}, ${JSON.stringify(check.marks.slice(0, 3))}`);
+    // With on, a play() toggle on the kept result instead: every keyed line's switch on.
+    if (on) return time(() => play(check, { on }), 5, 1);
     return time(go, 5, 1); // the cases are big: 5 runs, 1 warm-up
   };
   const D = `strikes.01BENCHW${'0'.repeat(18)}.melee.damage`;
@@ -283,8 +287,10 @@ export function run({ now, runs = 15, warm = 3 }) {
   const lines = Array.from({ length: USER_CAPS.build }, (_, i) => ({ target: `${D}.0.count`, value: 1, against: `label ${i}` }));
   user_worst.count_switches = switches(Array.from({ length: USER_CAPS.build / 100 }, (_, i) => ({ id: `user:c${i}`, type: 'feat', name: `c${i}`, effects: lines.slice(i * 100, i * 100 + 100) })));
   user_worst.keyed_appends = switches(Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:k${i}`, type: 'feat', name: `k${i}`, effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }] })));
-  user_worst.keyed_both = switches(Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:b${i}`, type: 'feat', name: `b${i}`,
-    effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }, { target: `${D}.user:b${i}@{app}.count`, value: 1, situation: `place ${i}` }] })));
+  const both = Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:b${i}`, type: 'feat', name: `b${i}`,
+    effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }, { target: `${D}.user:b${i}@{app}.count`, value: 1, situation: `place ${i}` }] }));
+  user_worst.keyed_both = switches(both);
+  user_worst.keyed_both_play = switches(both, both.flatMap((r) => [{ against: r.effects[0].against }, { situation: r.effects[1].situation }]));
   // keyed_wild (521-Architect on #133): those appends, then as many lines on <damage>.*.count as the pairs cap lets in,
   // half with a label of their own. Each reaches the printed count and every appended one.
   const fit = Math.floor((USER_CAPS.pairs - USER_CAPS.appends) / (USER_CAPS.appends + 1));

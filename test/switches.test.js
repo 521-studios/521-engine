@@ -19,7 +19,7 @@ test('several switches on at once stack through one total: +2 vs. undead and +1 
   const both = dag.view([{ against: 'undead' }, { situation: 'in forests' }]);
   assert.equal(both.resolve('will'), 12, 'one status bonus, the highest: never the sum of per-label differences');
   assert.equal(both.situational('will'), undefined, 'every key is on');
-  assert.deepEqual(both.parts('will'), [{ source: 'rune', value: 2 }], 'parts in a view include a line that is on, and kept');
+  assert.deepEqual(both.parts('will'), [{ source: 'rune', value: 2, against: 'undead' }], 'parts in a view include a line that is on, and kept, with its switch');
   assert.deepEqual(both.explain('will').modifiers.map((m) => [m.source, m.kept]), [['always', false], ['ranger', false], ['rune', true]]);
   assert.deepEqual(dag.parts('will'), [{ source: 'always', value: 1 }]);
   const forests = dag.view([{ situation: 'in forests' }]);
@@ -86,7 +86,7 @@ test('a keyed append: its numbers always exist; off it is listed with its key an
   const on = dag.view([{ against: 'undead' }]).explain('d');
   assert.equal(on.formula, '1d8+4 slashing plus 1d6 vitality');
   assert.equal(on.components[1].off, undefined);
-  assert.deepEqual(dag.view([{ against: 'undead' }]).parts('d'), [{ source: 'vitalizing', component: 1 }]);
+  assert.deepEqual(dag.view([{ against: 'undead' }]).parts('d'), [{ source: 'vitalizing', component: 1, against: 'undead' }]);
   // A line with a key on such a component needs both keys on.
   dag.addModifier({ source: 'blessed', target: 'd.vitalizing.count', value: 1, against: 'fiends' });
   assert.equal(dag.view([{ against: 'undead' }]).explain('d').components[1].formula, '1d6');
@@ -111,4 +111,27 @@ test('a view is stale-proof: a change to the graph is seen by a view made after 
   assert.equal(dag.view([{ against: 'undead' }]).resolve('will'), 13);
   dag.removeModifiersBySource('more');
   assert.equal(dag.view([{ against: 'undead' }]).resolve('will'), 12);
+});
+
+test('switches(): the switches that reach these numbers, through what they read, and damage; where keeps a line off (fc82.21 b)', () => {
+  const dag = new DAG();
+  dag.addNode('dex', { base: 3, pointer: '/dex' });
+  dag.addNode('ac', { base: 10, pointer: '/ac' });
+  dag.addNode('hammer.attack', { base: 5, data: { group: 'hammer' } });
+  dag.addNode('sword.attack', { base: 5, data: { group: 'sword' } });
+  dag.addDamage('sword.damage', { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] });
+  dag.addModifier({ source: 'dex-ac', target: 'ac', from: 'dex' });
+  dag.addModifier({ source: 'cat', target: 'dex', value: 1, situation: 'In dim light' });
+  dag.addModifier({ source: 'a-cat', target: 'dex', value: 1, situation: 'in dim light' });
+  dag.addModifier({ source: 'hunter', target: '*.attack', where: { group: 'hammer' }, value: 2, against: 'undead' });
+  dag.addModifier({ source: 'rune', target: 'sword.damage', op: 'append', against: 'fiends', value: { count: 1, die: 6, type: 'spirit' } });
+  dag.addModifier({ source: 'holy', target: 'sword.damage.0.count', value: 1, against: 'unholy' });
+  assert.deepEqual(dag.switches(['ac', 'sword.attack', 'sword.damage']), [
+    { against: 'fiends', sources: ['rune'] }, { against: 'unholy', sources: ['holy'] }, { situation: 'in dim light', sources: ['a-cat', 'cat'] }]);
+  assert.deepEqual(dag.switches(['hammer.attack']), [{ against: 'undead', sources: ['hunter'] }]);
+  assert.deepEqual(dag.switches([]), []);
+  // A view writes its numbers, and its damage leaves off what is off (applyTo).
+  assert.deepEqual(dag.view([{ situation: 'in dim light' }]).applyTo({ dex: 0, ac: 0 }), { dex: 5, ac: 15 });
+  assert.deepEqual(dag.applyTo({ dex: 0, ac: 0 }), { dex: 3, ac: 13 });
+  assert.deepEqual(dag.view([{ against: 'unholy' }]).parts('sword.damage'), [{ source: 'holy', value: 1, component: 0, against: 'unholy' }]);
 });
