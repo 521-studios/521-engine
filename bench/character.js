@@ -285,5 +285,10 @@ export function run({ now, runs = 15, warm = 3 }) {
   user_worst.keyed_appends = switches(Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:k${i}`, type: 'feat', name: `k${i}`, effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }] })));
   user_worst.keyed_both = switches(Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:b${i}`, type: 'feat', name: `b${i}`,
     effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }, { target: `${D}.user:b${i}@{app}.count`, value: 1, situation: `place ${i}` }] })));
+  // keyed_wild (521-Architect on #133): those appends, then as many lines on <damage>.*.count as the pairs cap lets in,
+  // half with a label of their own. Each reaches the printed count and every appended one.
+  const fit = Math.floor((USER_CAPS.pairs - USER_CAPS.appends) / (USER_CAPS.appends + 1));
+  user_worst.keyed_wild = switches([...Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:w${i}`, type: 'feat', name: `w${i}`, effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }] })),
+    { id: 'user:wz', type: 'feat', name: 'wz', effects: Array.from({ length: fit }, (_, i) => ({ target: `${D}.*.count`, value: 1, ...(i % 2 ? { against: `line ${i}` } : {}) })) }]);
   return { realistic: measure('realistic'), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst };
 }

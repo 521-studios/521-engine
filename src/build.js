@@ -285,25 +285,41 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // on, each loads none of its effects and is marked: the newest go.
   const caps = { effects: userCap, reads: userReads, pairs: userPairs, appends: userAppends };
   const used = { effects: 0, reads: 0, pairs: 0, appends: 0 };
-  // How many of names a target reaches: 1 without a wildcard, else each match, counted once per target.
-  const reacher = (names) => {
+  // The names a wildcard target reaches, worked out once per target; each name is split once, kept by its length.
+  const matcher = (names) => {
+    let bySize;
     const matched = new Map();
     return (t) => {
-      if (typeof t !== 'string' || !t.includes('*')) return 1;
       if (!matched.has(t)) {
-        const want = t.split('.');
-        let n = 0;
-        for (const name of names) {
-          const have = name.split('.');
-          if (have.length === want.length && want.every((w, k) => (w === '*' ? have[k] !== '' : w === have[k]))) n++;
+        if (!bySize) {
+          bySize = new Map();
+          for (const name of names) {
+            const have = name.split('.');
+            bySize.has(have.length) ? bySize.get(have.length).push([name, have]) : bySize.set(have.length, [[name, have]]);
+          }
         }
-        matched.set(t, n);
+        const want = t.split('.');
+        matched.set(t, (bySize.get(want.length) ?? []).filter(([, have]) => want.every((w, k) => (w === '*' ? have[k] !== '' : w === have[k]))).map(([name]) => name));
       }
       return matched.get(t);
     };
   };
-  const reach = reacher(nodes);
-  const reachDamage = reacher(damages);
+  const wild = (t) => typeof t === 'string' && t.includes('*');
+  const damagesOf = matcher(damages);
+  const reachDamage = (t) => (wild(t) ? damagesOf(t).length : 1);
+  // Lines can target the count, die and flat an append makes (<damage>.<record id>@<app>.count), so a wildcard that
+  // reaches them counts them as pairs, from published appends and user ones alike (521-Architect on #133: 100 user
+  // appends and wildcard lines on them stayed under every cap and ran Node out of memory).
+  const pairNames = new Set(nodes);
+  for (const o of unsorted) {
+    for (const e of o.obj.effects ?? []) {
+      if (e?.op !== 'append') continue;
+      const t = fill(e.target, '{app}', o.app);
+      for (const d of wild(t) ? damagesOf(t) : damages.has(t) ? [t] : []) for (const k of ['count', 'die', 'flat']) pairNames.add(`${d}.${o.obj.id}@${o.app}.${k}`);
+    }
+  }
+  const pairsOf = matcher(pairNames);
+  const reach = (t) => (wild(t) ? pairsOf(t).length : 1);
   let over = false;
   for (const o of unsorted.filter((x) => x.user).sort((a, b) => cmp(a.app, b.app))) {
     const effects = o.obj.effects ?? [];
