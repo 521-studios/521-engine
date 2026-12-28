@@ -351,13 +351,14 @@ function write(result, { name, license } = {}, graph, drawn) {
   const reactions = [];
   const linked = new Set(); // one reaction from two sources (two ids, one link): written once
   for (const e of result.held?.['abilities.reactive'] ?? []) {
-    const why = typeof e.name !== 'string' || e.name.trim() === '' ? 'no name' : !LINKED.includes(e.game_obj) ? 'no known game_obj'
+    // pfsrd2's ability name: 2 characters or more, a word character among them (creature.schema 1.4).
+    const why = typeof e.name !== 'string' || e.name.trim().length < 2 || !/\w/.test(e.name) ? 'no name' : !LINKED.includes(e.game_obj) ? 'no known game_obj'
       : !Number.isInteger(e.aonid) ? 'no aonid' : undefined;
     if (why) { skipped.push({ list: 'abilities.reactive', id: e.id, why }); continue; }
     if (linked.has(`${e.game_obj}:${e.aonid}`)) continue;
     linked.add(`${e.game_obj}:${e.aonid}`);
-    reactions.push(section('ability', { name: e.name, ability_type: 'reactive', action_type: section('action_type', { name: 'Reaction' }),
-      links: [{ alt: e.name, aonid: e.aonid, 'game-obj': e.game_obj, name: e.name, type: 'link' }] }));
+    reactions.push(section('ability', { name: e.name.trim(), ability_type: 'reactive', action_type: section('action_type', { name: 'Reaction' }),
+      links: [{ alt: e.name.trim(), aonid: e.aonid, 'game-obj': e.game_obj, name: e.name.trim(), type: 'link' }] }));
   }
   if (reactions.length) (sb.defense.reactive_abilities ??= []).push(...reactions);
 

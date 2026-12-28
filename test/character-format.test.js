@@ -1116,9 +1116,9 @@ test('Reactive Strike (fc82.13): under reactive_abilities with its link, as a pr
     links: [{ alt: 'Reactive Strike', aonid: 2256, 'game-obj': 'Actions', name: 'Reactive Strike', type: 'link' }], subtype: 'ability', type: 'stat_block_section' }]);
   assert.equal(skipped, undefined);
   const add = (entry) => ({ target: 'abilities.reactive', op: 'add', entry });
-  const mine = build(ROOT, [...F1.steps, give(G(1), { json: { name: 'Mine', effects: [add({ id: 'evil', name: 'Evil', aonid: 1, game_obj: 'javascript:' }), add({ id: 'reactive_strike_2', name: 'Reactive Strike', aonid: 2256, game_obj: 'Actions' })] } })], recordFor, { registry: REGISTRY, lists: LISTS });
+  const mine = build(ROOT, [...F1.steps, give(G(1), { json: { name: 'Mine', effects: [add({ id: 'evil', name: 'Evil', aonid: 1, game_obj: 'javascript:' }), add({ id: 'bang', name: '!!', aonid: 2, game_obj: 'Actions' }), add({ id: 'reactive_strike_2', name: 'Reactive Strike', aonid: 2256, game_obj: 'Actions' })] } })], recordFor, { registry: REGISTRY, lists: LISTS });
   const doc = characterDocument(mine, { name: 'X' });
-  assert.deepEqual(doc.skipped, [{ list: 'abilities.reactive', id: 'evil', why: 'no known game_obj' }]);
+  assert.deepEqual(doc.skipped, [{ list: 'abilities.reactive', id: 'bang', why: 'no name' }, { list: 'abilities.reactive', id: 'evil', why: 'no known game_obj' }]);
   assert.deepEqual(doc.json.stat_block.defense.reactive_abilities.map((a) => a.name), ['Reactive Strike'], 'one link, written once');
   const feature = r.applications.find((a) => a.record.id === 'pf2e:class-feature:fighter:reactive-strike');
   const crossed = build(ROOT, [...F1.steps, cross(G(2), { app: feature.path })], recordFor, { registry: REGISTRY, lists: LISTS });
