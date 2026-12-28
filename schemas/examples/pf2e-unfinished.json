@@ -131,9 +131,104 @@
         "int": 0,
         "wis": 0,
         "cha": 0,
-        "skills": [],
-        "subtype": "statistics",
-        "type": "stat_block_section",
+        "skills": [
+          {
+            "name": "Acrobatics",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Arcana",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Athletics",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Crafting",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Deception",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Diplomacy",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Intimidation",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Medicine",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Nature",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Occultism",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Performance",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Religion",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Society",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Stealth",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Survival",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Thievery",
+            "value": 0,
+            "subtype": "skill",
+            "type": "stat_block_section"
+          }
+        ],
         "languages": {
           "languages": [
             {
@@ -144,7 +239,9 @@
           ],
           "subtype": "languages",
           "type": "stat_block_section"
-        }
+        },
+        "subtype": "statistics",
+        "type": "stat_block_section"
       },
       "defense": {
         "ac": {

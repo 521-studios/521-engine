@@ -6,7 +6,7 @@ import { gearEntry, gearKind, raisedNote, shieldStats, strikeKind, strikeLabel, 
 import { STRIKE_DATA } from './strikes.js';
 import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY } from './records.js';
-import { RESISTANCES, SPEEDS } from './rules.js';
+import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const KINDS = ['ancestry', 'class', 'skill', 'general', 'archetype', 'bonus'];
@@ -361,8 +361,11 @@ function write(result, { name, license } = {}, graph, drawn) {
     const own = bySave[i].filter((x) => !all.some((y) => same(y) === same(x)));
     if (own.length) sb.defense.saves[k].modifiers = own.map((x) => note(x));
   });
-  // Skills: trained or better, by name; a Lore by its label (doc 14 §2), else its id in title case.
-  sb.statistics.skills = Object.keys(proficiencies.skills).map((s) => {
+  // Skills (fc82.30, 521-Architect): every skill, trained or not, as a printed sheet lists them, so a printed bonus on an
+  // untrained one shows; a Lore when it's trained (a Lore's node exists only then: a line on another is a bad_reference).
+  // By name; a Lore by its label (doc 14 §2), else its id in title case. character.proficiencies.skills stays trained-only.
+  const listedSkills = [...new Set([...Object.keys(SKILL_ATTRIBUTES), ...Object.keys(proficiencies.skills)])];
+  sb.statistics.skills = listedSkills.map((s) => {
     const label = graph.explain(`rank.skills.${s}`).data?.label;
     const lines = situations(`skills.${s}`);
     return [s, section('skill', { name: label && label !== s ? label : title(s), value: value(`skills.${s}`), ...(lines.length ? { modifiers: lines.map((x) => note(x)) } : {}) })];

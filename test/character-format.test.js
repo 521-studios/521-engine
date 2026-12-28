@@ -59,14 +59,15 @@ for (const [L, file] of Object.entries(EXAMPLES)) {
     }
   });
 
-  test(`${L}: it lists every trained skill and weapon group, and only those`, () => {
+  test(`${L}: proficiencies list every trained skill and weapon group, and only those; the sheet every skill`, () => {
     const { dag } = replay(file);
     const all = dag.resolveAll();
     const trained = (prefix) => Object.keys(all).filter((n) => n.startsWith(prefix) && all[n] > 0).map((n) => n.slice(prefix.length)).sort();
     const { proficiencies } = file.json.character;
     assert.deepEqual(Object.keys(proficiencies.skills).sort(), trained('rank.skills.'));
     assert.deepEqual(Object.keys(proficiencies.weapon_groups).sort(), trained('rank.weapon_groups.'));
-    assert.deepEqual(file.json.stat_block.statistics.skills.map((s) => slug(s.name)).sort(), trained('rank.skills.'));
+    // The sheet lists every skill (fc82.30), and every trained one, Lores included.
+    assert.deepEqual(file.json.stat_block.statistics.skills.map((s) => slug(s.name)).sort(), [...new Set([...Object.keys(SKILL_ATTRIBUTES), ...trained('rank.skills.')])].sort());
   });
 
   test(`${L}: every ref is its record's, and every Strike's damage is in the document`, () => {
@@ -1086,4 +1087,24 @@ test('Battlefield Surveyor (fc82.12): +2 circumstance for initiative, a switch; 
   assert.ok(!r.not_encoded.some((x) => x.record.endsWith('battlefield-surveyor')));
   const drawn = play(r, { on: [{ situation: 'for initiative' }] });
   assert.equal(drawn.drawn.stat_block.senses.perception.value, json.stat_block.senses.perception.value + 2);
+});
+
+test('every skill is on the sheet, trained or not (fc82.30): an untrained skill in armor shows its check penalty; proficiencies stay trained-only; a Lore when trained', () => {
+  // Full Plate (-3 check penalty, Strength +4), its Strength made unmet: the example Fighter is untrained in Thievery.
+  const r = armorAs('full_plate', F1.steps, (rec) => ({ ...rec, effects: rec.effects.map((e) => (e.args?.strength ? { ...e, args: { ...e.args, strength: 9 } } : e)) }));
+  const { json, paths } = characterDocument(r, { name: 'X' });
+  const skills = json.stat_block.statistics.skills;
+  const id = (k) => k.name.toLowerCase().replace(/ /g, '_');
+  assert.deepEqual(skills.filter((k) => !/ Lore$/.test(k.name)).map(id).sort(), Object.keys(SKILL_ATTRIBUTES).sort());
+  for (const k of skills) assert.equal(k.value, r.graph.resolve(`skills.${id(k)}`), k.name);
+  const trained = Object.keys(json.character.proficiencies.skills);
+  assert.ok(!trained.includes('thievery') && trained.length < skills.length, 'proficiencies stay trained-only');
+  const i = skills.findIndex((k) => k.name === 'Thievery');
+  assert.equal(skills[i].value, r.graph.resolve('attributes.dex') - 3, 'untrained: Dex and the check penalty');
+  assert.equal(paths[`/stat_block/statistics/skills/${i}/value`].node, 'skills.thievery');
+  // A Lore when trained: its node exists only then, so a line on an untrained one is a bad_reference and nothing to list.
+  const lores = (res) => characterDocument(res, { name: 'X' }).json.stat_block.statistics.skills.filter((k) => / Lore$/.test(k.name)).map(id);
+  const given = build(ROOT, [...F1.steps, { kind: 'give', id: '01JG4ZG0000000000000000066', v: 1, params: { record: { json: { name: 'Charm', effects: [{ target: 'skills.warfare_lore', value: 1, bonus_type: 'item' }] } } } }], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(lores(given), ['legal_lore']);
+  assert.ok(given.marks.some((m) => m.code === 'bad_reference' && m.node === 'skills.warfare_lore'));
 });
