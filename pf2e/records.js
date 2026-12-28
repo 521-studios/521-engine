@@ -3,7 +3,7 @@
 // (fc82.2), so an overlay never repeats a printed field.
 import { OVERLAYS } from './records/index.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from './rules.js';
-import { CLASS_HP } from './modules.js';
+import { CLASS_HP, SKILL_SLOTS } from './modules.js';
 import { defaultStrikes, strikeRules } from './strikes.js';
 import { bombMode, bombVariant, isBomb } from './bombs.js';
 import { armorRules } from './armor.js';
@@ -102,6 +102,7 @@ function backgroundRules(published) {
     let skill = 0;
     // An entry print gives only on a condition ("If you have the Underdog persona trait") isn't given; it's quoted (review of #162).
     const conditional = (e, what) => (typeof e?.condition === 'string' ? (not_encoded.push(`${published.name}: ${what} "${e.condition}": not on the sheet`), true) : false);
+    const before = (s) => ({ target: `skills.before_class.${s}`, value: 1 });
     const names_ = (e) => list(e?.choices).map((c) => c?.name).filter((x) => typeof x === 'string');
     for (const e of list(training.skills)) {
       const names = names_(e);
@@ -112,12 +113,14 @@ function backgroundRules(published) {
       // Only choices take an id, so a fixed skill doesn't move them: 'skill', 'skill-2'.
       const next = () => `skill${skill++ ? `-${skill}` : ''}`;
       const lore = (x) => /\blore$/i.test(x);
-      if (!names.length) { choices.push({ id: next(), level: 1, ...many, from: { list: 'skills' }, text, effects: [rankUp('skills.{pick}', 1)] }); continue; }
+      if (!names.length) { choices.push({ id: next(), level: 1, ...many, from: { list: 'skills' }, text, effects: [rankUp('skills.{pick}', 1), before('{pick}')] }); continue; }
       // "Lore" alone is a Lore the player names.
       if (names.some((x) => x.toLowerCase() === 'lore')) { choices.push({ id: next(), level: 1, ...many, new: 'skill', text, effects: [rankUp('skills.{pick}', 1)] }); continue; }
       const ids = names.map(entryId);
-      if (ids.length === 1 && !many.count) effects.push({ ...rankUp(`skills.${ids[0]}`, 1), ...(lore(names[0]) ? { new: 'skill' } : {}) });
-      else choices.push({ id: next(), level: 1, ...many, options: ids, ...(names.some(lore) ? { new: 'skill' } : {}), effects: [rankUp('skills.{pick}', 1)] });
+      // A core skill trained here is trained before the class (fc82.38); a Lore never is a class's.
+      const core = ids.every((s) => s in SKILL_ATTRIBUTES);
+      if (ids.length === 1 && !many.count) effects.push({ ...rankUp(`skills.${ids[0]}`, 1), ...(lore(names[0]) ? { new: 'skill' } : {}) }, ...(core ? [before(ids[0])] : []));
+      else choices.push({ id: next(), level: 1, ...many, options: ids, ...(names.some(lore) ? { new: 'skill' } : {}), effects: [rankUp('skills.{pick}', 1), ...(core ? [before('{pick}')] : [])] });
     }
     let feat = 0;
     for (const e of list(training.feats)) {
@@ -321,19 +324,27 @@ function classRules(published) {
       else not_encoded.push(`${e?.rank ?? ''} in ${e?.name ?? ''}`.trim());
     }
   }
-  // Skills by their words: "your choice of X or Y" is a choice, a plain skill name a fixed rank.
+  // Skills by their words: "your choice of X or Y" is a choice, a plain skill name a fixed rank. Each sets
+  // class.{app}.trains.<skill>, so a skill trained before the class gives another pick (fc82.38).
+  for (const s of Object.keys(SKILL_ATTRIBUTES)) nodes[`class.{app}.trains.${s}`] = { base: 0 };
+  const trains = (s) => ({ target: `class.{app}.trains.${s}`, value: 1 });
   let n = 0;
   for (const e of list(p.skills)) {
     const name = String(e?.name ?? '').toLowerCase();
     const rank = RANK[String(e?.rank ?? '').toLowerCase()];
     const either = name.match(/^your choice of ([a-z]+) or ([a-z]+)$/);
     if (rank && either && either.slice(1).every((s) => s in SKILL_ATTRIBUTES)) {
-      choices.push({ id: n++ ? `class-skill-${n}` : 'class-skill', level: 1, options: either.slice(1), effects: [rankUp('skills.{pick}', rank)] });
-    } else if (rank && name in SKILL_ATTRIBUTES) effects.push(rankUp(`skills.${name}`, rank));
+      choices.push({ id: n++ ? `class-skill-${n}` : 'class-skill', level: 1, options: either.slice(1), effects: [rankUp('skills.{pick}', rank), trains('{pick}')] });
+    } else if (rank && name in SKILL_ATTRIBUTES) effects.push(rankUp(`skills.${name}`, rank), trains(name));
     else if (!(Number.isInteger(p.additional_skills) && /^a number of (additional )?skills equal to/.test(name))) not_encoded.push(`${e?.rank ?? ''} in ${e?.name ?? ''}`.trim());
   }
   if (Number.isInteger(p.additional_skills)) {
-    choices.push({ id: 'skills', level: 1, count: { node: 'attributes.int', plus: p.additional_skills, min: 0 }, distinct: true, from: { list: 'skills' }, effects: [rankUp('skills.{pick}', 1)] });
+    // Intelligence plus the class's number, at least 0, plus one per skill the class trains that was already trained.
+    nodes['class.{app}.skill_slots'] = { base: 0 };
+    effects.push({ target: 'class.{app}.skill_slots', compute: SKILL_SLOTS, args: { min: 0, plus: p.additional_skills, trains: 'class.{app}.trains', skills: Object.keys(SKILL_ATTRIBUTES) } });
+    choices.push({ id: 'skills', level: 1, count: { node: 'class.{app}.skill_slots' }, distinct: true, from: { list: 'skills' },
+      text: "If your class would make you trained in a skill you're already trained in (typically due to your background), you can select another skill to become trained in. (Player Core p. 92)",
+      effects: [rankUp('skills.{pick}', 1)] });
   }
 
   // Slots at every level print gives (Player Core p. 37's table, the class's advancement).

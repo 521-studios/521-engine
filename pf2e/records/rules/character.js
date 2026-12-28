@@ -98,6 +98,10 @@ export default {
     'spells.innate_dc': { base: 10, data: { attribute: 'cha' } },
     // A skill's modifier; the host gives each one it lists a pointer (labs.md §7: the creature's skills list).
     ...Object.fromEntries(SKILLS.map((s) => [`skills.${s}`, { base: 0, data: { attribute: SKILL_ATTRIBUTES[s] } }])),
+    // A skill trained before the class (fc82.38, 521-Architect): a background, or Skilled Human's pick, adds 1. Only
+    // records that print no "if you're already trained" rule of their own; a give doesn't. The class's skills choice
+    // gains a pick for each it also trains (Player Core p. 92).
+    ...Object.fromEntries(SKILLS.map((s) => [`skills.before_class.${s}`, { base: 0 }])),
   },
   effects: [
     ...ATTRIBUTES.map((a) => ({ target: `attributes.${a}`, compute: BOOSTED, args: { raw: `boosts.${a}` } })),
