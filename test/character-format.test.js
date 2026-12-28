@@ -905,3 +905,95 @@ test('paths.rule names every marked application on the way up, nearest first: a 
   const { paths } = characterDocument(r, { name: 'X' });
   assert.deepEqual(Object.values(paths).filter((p) => p.rule).map((p) => [p.node, p.rule]), [['hp_max', [{ apps: [G(2), G(1)], value: 1 }]]]);
 });
+
+// Crossing out (fc82.20, labs.md §5 decision 3, 521-Architect's design on the bead).
+const cross = (id, on, why) => ({ kind: 'cross', id, v: 1, params: { on, ...(why ? { why } : {}) } });
+const CLASS = '01JG4ZA0000000000000000005';
+const ANCESTRY = '01JG4ZA0000000000000000002';
+const WILL = { target: 'rank.saves.will', op: 'rank', value: 1 };
+
+test('cross: one line of a record stops counting, matched by content whatever its key order; the record stays and nothing else of it is red', () => {
+  const plain = giveBuild([]);
+  const r = giveBuild([cross(G(1), { app: CLASS, line: { value: 1, op: 'rank', target: 'rank.saves.will' } }, 'Cursed by a hag')]);
+  assert.equal(plain.graph.resolve('rank.saves.will'), 1);
+  assert.equal(r.graph.resolve('rank.saves.will'), 0);
+  assert.equal(r.graph.resolve('rank.perception'), 2, 'the class\'s other lines still count');
+  assert.deepEqual(r.marks, [{ code: 'crossed_out', step: G(1), app: CLASS, effects: [4], kind: 'rule', why: 'Cursed by a hag' }]);
+  const { json, paths } = characterDocument(r, { name: 'X', license: F1.json.license });
+  assert.deepEqual(json.character.crossed, [{ step: G(1), app: CLASS, why: 'Cursed by a hag', name: 'Fighter', line: { value: 1, op: 'rank', target: 'rank.saves.will' } }]);
+  assert.equal(Object.values(paths).some((p) => p.rule || p.crossed), false, 'only the crossed-out line is red: the class\'s numbers aren\'t');
+  assert.equal(characterDocument(plain, { name: 'X' }).json.character.crossed, undefined, 'left out when nothing is crossed out');
+  assert.deepEqual(validate(SCHEMA, { ...F1, steps: [...F1.steps, cross(G(1), { app: CLASS, line: WILL }, 'x')], json }), []);
+});
+
+test('cross: a list add crossed out leaves the list; a source that also gives it keeps it; the step undoes by on: false', () => {
+  const human = { target: 'traits', op: 'add', entry: { id: 'human', name: 'Human' } };
+  const traits = (r) => r.held.traits.map((e) => e.id);
+  assert.ok(!traits(giveBuild([cross(G(1), { app: ANCESTRY, line: human })])).includes('human'));
+  assert.ok(traits(giveBuild([cross(G(1), { app: ANCESTRY, line: human }), give(G(2), { json: { name: 'Still human', effects: [human] } })])).includes('human'));
+  const off = giveBuild([{ ...cross(G(1), { app: ANCESTRY, line: human }), on: false }]);
+  assert.ok(traits(off).includes('human'));
+  assert.deepEqual(off.marks, []);
+});
+
+test('cross: a whole application stops counting but stays listed, with paths.crossed; what it granted still counts', () => {
+  const plain = giveBuild([]);
+  const r = giveBuild([cross(G(1), { app: CLASS })]);
+  assert.equal(r.graph.resolve('rank.perception'), 0);
+  assert.ok(r.applications.some((a) => a.path === `${CLASS}/reactive-strike`), 'its grants still come');
+  assert.deepEqual(r.marks.map((m) => m.code), ['crossed_out']);
+  const { json, paths } = characterDocument(r, { name: 'X' });
+  assert.deepEqual(json.character.class, characterDocument(plain, { name: 'X' }).json.character.class);
+  assert.equal(paths['/character/class'].crossed, G(1));
+  assert.equal(Object.values(paths).filter((p) => p.crossed).length, 1, 'nothing it granted is crossed');
+  // A granted class feature crossed out stays in class_features, crossed.
+  const f = giveBuild([cross(G(2), { app: `${CLASS}/reactive-strike` })]);
+  const fd = characterDocument(f, { name: 'X' });
+  const i = fd.json.character.class_features.findIndex((x) => x.name === 'Reactive Strike');
+  assert.deepEqual(fd.paths[`/character/class_features/${i}`], { app: `${CLASS}/reactive-strike`, crossed: G(2) });
+});
+
+test('cross: what can\'t be crossed out waits with its reason; a step with no match waits; two on one subject, the smaller id counts', () => {
+  const pick = F1.steps.find((s) => s.kind === 'choice' && 'value' in s.params.pick);
+  const sw = F1.steps.find((s) => s.params.item?.game_id === SWORD).id;
+  const r = giveBuild([cross(G(1), { app: 'root' }), cross(G(2), { app: pick.id }), cross(G(3), { app: sw }), cross(G(4), { app: 'nowhere' }),
+    cross(G(5), { app: CLASS, line: { target: 'ac', value: 99 } }), cross(G(6), { app: CLASS, extra: 1 }), cross(G(7), { app: 'root/new:lore:x' })]);
+  const reason = (n) => r.steps.find((s) => s.id === G(n)).reason;
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(reason), ["the rules' own arithmetic can't be crossed out", 'a value pick: change the pick', 'turn off its equip step',
+    'nothing to cross out', 'nothing to cross out', 'malformed step', "the rules' own arithmetic can't be crossed out"]);
+  assert.deepEqual(r.marks, []);
+  const two = giveBuild([cross(G(9), { app: CLASS, line: WILL }), cross(G(8), { app: CLASS, line: { op: 'rank', value: 1, target: 'rank.saves.will' } })]);
+  assert.deepEqual(two.marks.map((m) => [m.code, m.step, m.by]), [['crossed_out', G(8), undefined], ['superseded', G(9), G(8)]]);
+});
+
+test('cross: the result is the same in any stored order; a whole crossing and a line crossing of one app both apply, and undoing either leaves the other', () => {
+  const steps = [cross(G(1), { app: CLASS }), cross(G(2), { app: CLASS, line: WILL }), give(G(3), REFS.toughness)];
+  const docs = [[0, 1, 2], [2, 1, 0], [1, 2, 0]].map((o) => {
+    const r = giveBuild(o.map((i) => steps[i]));
+    return JSON.stringify([r.marks, r.graph.resolveAll(), characterDocument(r, { name: 'X' })]);
+  });
+  assert.equal(new Set(docs).size, 1);
+  const both = giveBuild(steps);
+  assert.deepEqual(both.marks.filter((m) => m.code === 'crossed_out').map((m) => m.step), [G(1), G(2)]);
+  const wholeOff = giveBuild([{ ...steps[0], on: false }, steps[1]]);
+  assert.deepEqual([wholeOff.graph.resolve('rank.saves.will'), wholeOff.graph.resolve('rank.perception')], [0, 2]);
+  const lineOff = giveBuild([steps[0], { ...steps[1], on: false }]);
+  assert.deepEqual([lineOff.graph.resolve('rank.saves.will'), lineOff.graph.resolve('rank.perception')], [0, 0]);
+});
+
+test('cross: an append line crossed out while another line targets its count: nothing throws, no bad_reference, the rest applies; caps skip crossed lines', () => {
+  const sw = F1.steps.find((s) => s.params.item?.game_id === SWORD).id;
+  const append = { target: `strikes.${sw}.melee.damage`, op: 'append', value: { count: 1, die: 6, flat: 0, type: 'fire' } };
+  const gift = give(G(1), { json: { name: 'Flame', effects: [append, { target: `strikes.${sw}.melee.damage.user:give:${G(1)}@${G(1)}.count`, value: 1 }, { target: 'ac', value: 1, bonus_type: 'status' }] } });
+  const lit = giveBuild([gift]);
+  assert.equal(lit.graph.explain(`strikes.${sw}.melee.damage`).components.at(-1).formula, '2d6');
+  const r = giveBuild([gift, cross(G(2), { app: G(1), line: append })]);
+  assert.deepEqual(r.marks.map((m) => m.code).sort(), ['crossed_out', 'homemade']);
+  assert.equal(r.graph.explain(`strikes.${sw}.melee.damage`).components.length, lit.graph.explain(`strikes.${sw}.melee.damage`).components.length - 1);
+  assert.equal(r.graph.resolve('ac'), lit.graph.resolve('ac'));
+  // A crossed-out line costs nothing against the user caps.
+  const small = build(ROOT, [...F1.steps, gift, cross(G(2), { app: G(1), line: append })], recordFor, { registry: REGISTRY, lists: LISTS, userAppends: 0 });
+  assert.ok(!small.marks.some((m) => m.code === 'too_many_user_effects'));
+  const over = build(ROOT, [...F1.steps, gift], recordFor, { registry: REGISTRY, lists: LISTS, userAppends: 0 });
+  assert.ok(over.marks.some((m) => m.code === 'too_many_user_effects'));
+});

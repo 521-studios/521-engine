@@ -348,6 +348,22 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "cross"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "$ref": "#/$defs/cross_params"
+              }
+            }
+          }
         }
       ]
     },
@@ -1026,6 +1042,36 @@
             },
             "additionalProperties": false
           }
+        },
+        "crossed": {
+          "description": "Each cross step that counts, by step id (fc82.20): what's crossed out, which stays on the sheet struck through and doesn't count. Left out when there are none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "step",
+              "app"
+            ],
+            "properties": {
+              "step": {
+                "$ref": "#/$defs/ulid"
+              },
+              "app": {
+                "type": "string",
+                "minLength": 1
+              },
+              "why": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "line": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false
@@ -1327,6 +1373,57 @@
         "text": {
           "type": "string",
           "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "cross_on": {
+      "description": "What a cross step crosses out: an application that was granted, picked or given, whole, or one line of its record, the effect as the record writes it (unfilled), matched by content.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "app"
+          ],
+          "properties": {
+            "app": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "app",
+            "line"
+          ],
+          "properties": {
+            "app": {
+              "type": "string",
+              "minLength": 1
+            },
+            "line": {
+              "type": "object"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "cross_params": {
+      "description": "Crossed out (fc82.20, labs.md §5): something the rules gave stops counting and stays on the sheet, struck through. Turning the step off undoes it.",
+      "type": "object",
+      "required": [
+        "on"
+      ],
+      "properties": {
+        "on": {
+          "$ref": "#/$defs/cross_on"
+        },
+        "why": {
+          "type": "string"
         }
       },
       "additionalProperties": false

@@ -197,6 +197,13 @@ function write(result, { name, license } = {}, graph, drawn) {
       return { level: a.level, ...(typeof name === 'string' ? { name } : {}), ...(typeof text === 'string' ? { text } : {}),
         ...(a.why !== undefined ? { why: a.why } : {}), ...(a.ref ? { ref: refOf(a) } : {}) };
     }),
+    // Crossed out (fc82.20): by step id, so the host draws the struck-through row and an export says so. Only when there are any.
+    ...((result.crossed ?? []).length ? { crossed: result.crossed.map((c) => {
+      const a = applications.find((x) => x.path === c.app);
+      const label = a?.record.name ?? a?.record.json?.name;
+      const why = result.marks?.find((m) => m.code === 'crossed_out' && m.step === c.step)?.why;
+      return { step: c.step, app: c.app, ...(why !== undefined ? { why } : {}), ...(typeof label === 'string' ? { name: label } : {}), ...(c.line !== undefined ? { line: c.line } : {}) };
+    }) } : {}),
   };
   const featApps = feats.map((f) => f.path);
   const featureApps = features.map((f) => f.path);
@@ -345,7 +352,8 @@ function write(result, { name, license } = {}, graph, drawn) {
   // one under it (what a homemade record grants), each { app, value } with the marked application; a rank's { app }.
   // Direct parts only: a homemade +1 to Dexterity marks Dexterity, not each save that reads it. A Strike's later
   // attacks follow the first. A host colours the number red until every app in rule is approved, then blue.
-  const marked = new Set((result.marks ?? []).filter((m) => m.kind === 'rule').flatMap((m) => [m.app, m.step, ...(m.apps ?? [])]).filter((x) => x !== undefined));
+  // A crossed-out line isn't counted, so its mark reddens nothing else of the record (521-Architect, fc82.20).
+  const marked = new Set((result.marks ?? []).filter((m) => m.kind === 'rule' && m.code !== 'crossed_out').flatMap((m) => [m.app, m.step, ...(m.apps ?? [])]).filter((x) => x !== undefined));
   const parentOf = new Map(applications.map((a) => [a.path, a.parent]));
   // Every marked application on the way up through parent, nearest first: a number stays red until all are approved
   // (521-Architect: a pick into a homemade record's slot needs the record approved too).
@@ -378,6 +386,9 @@ function write(result, { name, license } = {}, graph, drawn) {
       if (rule.length) p.rule = rule;
     }
   }
+  // A part of an application crossed out whole (a feat, a class feature, a Strike and its numbers) says so: crossed, the step.
+  const whole = new Map((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => [c.app, c.step]));
+  for (const p of Object.values(paths)) if (typeof p.app === 'string' && whole.has(p.app)) p.crossed = whole.get(p.app);
   return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))), components };
 }
 
@@ -421,13 +432,14 @@ export function play(result, { on: given = [], off = [], name, license } = {}) {
     if (c.formula !== was[i].formula) paths[pointer].play = { from: was[i].formula, parts: parts.filter((x) => x.component === i && keyed(x) && x.value !== undefined).map(line) };
   }
   // The situations whose lines reach a number or Strike on this sheet, or a Speed or resistance it could show.
-  const sheet = new Set(Object.values(paths).map((p) => p.node).filter((n) => n !== undefined));
+  // A crossed-out Strike offers none (fc82.20).
+  const sheet = new Set(Object.values(paths).filter((p) => p.crossed === undefined).map((p) => p.node).filter((n) => n !== undefined));
   // The land Speed too: its row is left out at 0 when another Speed shows (521-Architect on #134).
   for (const n of numbers) if (n === 'speed' || n.startsWith('speed.') || n.startsWith('resistances.')) sheet.add(n);
   const passed = new Set(on.map(switchKey));
   const situations = base.switches([...sheet]).map(({ sources, ...k }) => ({ ...k, on: passed.has(switchKey(k)), sources }));
   const offered = new Set(situations.map(({ sources, on: _, ...k }) => switchKey(k)));
-  const types = [...new Set(components.map(({ c }) => c.type))].sort();
+  const types = [...new Set(components.filter(({ pointer }) => paths[pointer].crossed === undefined).map(({ c }) => c.type))].sort();
   // Each once: by switch, then by type.
   const unusedKeys = new Map();
   for (const k of on) if (!offered.has(switchKey(k)) && !unusedKeys.has(switchKey(k))) unusedKeys.set(switchKey(k), k);
