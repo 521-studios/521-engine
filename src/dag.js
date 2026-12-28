@@ -13,12 +13,27 @@ const STRATEGIES = {
 
 // count d die, then the signed flat; a zero flat is omitted, a count of 0 leaves the flat alone.
 const render = (count, die, flat) => (count === 0 ? String(flat) : `${count}d${die}${flat === 0 ? '' : flat > 0 ? `+${flat}` : flat}`);
+// The renderer, for a host writing a formula from count, die and flat (the character document's notes, fc82.21).
+export const damageFormula = render;
 const copy = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const overlaps = (p, q) => p === q || p.startsWith(`${q}/`) || q.startsWith(`${p}/`);
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const fail = (code, message, fields) => Object.assign(new Error(message), { code, ...fields });
+// A switch (fc82.21): a line's against or situation label, trimmed and ignoring case, and which of the two it is, so a
+// person's "Undead" and a rune's "undead" share one, while "vs. in forests" and "in forests" stay two.
+const keyOf = (m) => (m.against === undefined ? undefined : `${m.situation ? 'situation' : 'against'}:${m.against.trim().toLowerCase()}`);
+// A key as a host passes it: { against: label } or { situation: label }.
+export const switchKey = (k) => {
+  const [field, label, ...rest] = isObject(k) ? Object.entries(k).flat() : [];
+  if (!['against', 'situation'].includes(field) || typeof label !== 'string' || label.trim() === '' || rest.length) {
+    throw new Error(`a switch is { against: label } or { situation: label }, got ${JSON.stringify(k)}`);
+  }
+  return keyOf({ against: label, situation: field === 'situation' });
+};
+// Whether a line or appended component counts: it has no key, or its key is on.
+const counts = (m, memo) => m.against === undefined || !!memo.on?.has(keyOf(m));
 const RANK_OPS = ['rank', 'increase'];
 const LEGENDARY = 4;
 const isRank = (node) => node?.data?.fold === 'rank';
@@ -44,6 +59,7 @@ export class DAG {
   #appends = [];
   #exact = null; // #modifiers by exact target, for the kind checks when a node is added; null after a removal
   #byTarget = null; // #modifiers indexed for #explain: { exact: Map(target -> [i]), wild: Map(bucket -> [[i, segments]]) }; null when stale
+  #view = null; // the latest view's { id, memo } (fc82.21), stale with #resolved: play() toggles one at a time
   #resolved = null; // the explain memo resolve(), resolveAll() and applyTo() share, until the graph changes. Sound because a
   // compute module is a function of the graph alone (doc 06): nothing outside the graph can change a value.
 
@@ -51,6 +67,7 @@ export class DAG {
   #changed() {
     this.#byTarget = null;
     this.#resolved = null;
+    this.#view = null;
   }
 
   #push(m) {
@@ -67,8 +84,12 @@ export class DAG {
     return this.#exact.get(name) ?? [];
   }
 
-  #memo() {
-    return (this.#resolved ??= new Map());
+  // With nothing on, a view reads the graph's own memo, so it equals today's result exactly.
+  #memo(on) {
+    if (!on?.size) return (this.#resolved ??= new Map());
+    const id = JSON.stringify([...on].sort());
+    if (this.#view?.id !== id) this.#view = { id, memo: Object.assign(new Map(), { on }) };
+    return this.#view.memo;
   }
 
   // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
@@ -158,7 +179,7 @@ export class DAG {
   #syncAppends() {
     const plan = [...this.#damage].map(([name, rec]) => {
       const appended = [];
-      for (const { source, value } of this.#appends.filter((a) => matches(a.target, name))) {
+      for (const { source, value, against, situation } of this.#appends.filter((a) => matches(a.target, name))) {
         if (appended.some((a) => a.source === source)) throw new Error(`damage ${name}: ${source} appends to it twice`);
         const { count, die, flat = 0, ...data } = value;
         const bases = { count, die, flat };
@@ -166,7 +187,7 @@ export class DAG {
           const n = `${name}.${source}.${k}`;
           if (this.#nodes.has(n) && !rec.appendedNodes.includes(n)) throw new Error(`damage ${name}: node ${n} already exists`);
         }
-        appended.push({ source, data, bases });
+        appended.push({ source, data, bases, key: { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) } });
       }
       return [name, rec, appended];
     });
@@ -179,7 +200,7 @@ export class DAG {
           appendedNodes.push(`${name}.${source}.${k}`);
         }
       }
-      this.#damage.set(name, { ...rec, appended: appended.map(({ source, data }) => ({ source, data: copy(data) })), appendedNodes });
+      this.#damage.set(name, { ...rec, appended: appended.map(({ source, data, key }) => ({ source, data: copy(data), key })), appendedNodes });
     }
   }
 
@@ -242,7 +263,7 @@ export class DAG {
     if (args !== undefined && !(isObject(args) && typeof compute === 'function')) throw new Error(`modifier ${source} on ${target}: args must be an object, with a compute`);
     if (op === 'append') {
       if (level !== undefined) throw new Error(`modifier ${source} on ${target}: append takes only a value`);
-      return this.#addAppend({ source, target, value, from, compute, bonus_type, where, against });
+      return this.#addAppend({ source, target, value, from, compute, bonus_type, where, against, situation: situated });
     }
     const node = this.#nodes.get(target);
     if (RANK_OPS.includes(op)) {
@@ -291,13 +312,15 @@ export class DAG {
     this.#push({ source, target, op, entry: frozen(copy(entry)), ...(instead ? { instead: frozen(copy(instead)) } : {}), effect });
   }
 
-  #addAppend({ source, target, value, from, compute, bonus_type, where, against }) {
+  // against or situation (fc82.21): the component counts only while its switch is on; its numbers always exist.
+  #addAppend({ source, target, value, from, compute, bonus_type, where, against, situation }) {
     const ok = isObject(value) && !value.passthrough && typeof value.type === 'string'
       && Number.isFinite(value.count) && Number.isFinite(value.die) && (value.flat === undefined || Number.isFinite(value.flat));
     if (!ok) throw new Error(`modifier ${source} on ${target}: append needs a value { count, die, flat?, type, ...data }`);
-    if ([from, compute, bonus_type, where, against].some((v) => v !== undefined)) throw new Error(`modifier ${source} on ${target}: append takes only a value`);
+    if ([from, compute, bonus_type, where].some((v) => v !== undefined)) throw new Error(`modifier ${source} on ${target}: append takes only a value, and against or situation`);
+    if (against !== undefined && (typeof against !== 'string' || against.trim() === '')) throw new Error(`modifier ${source} on ${target}: against must be a non-empty string`);
     if (source === '' || source.includes('.')) throw new Error(`modifier ${source} on ${target}: an append's source names its numbers, so it must be one name segment, without dots`);
-    this.#appends.push({ source, target, value: copy(value) });
+    this.#appends.push({ source, target, value: copy(value), ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) });
     try {
       this.#syncAppends();
     } catch (err) {
@@ -326,6 +349,7 @@ export class DAG {
     const keys = new Set(pairs.map(([source, effect]) => `${source}#${effect}`));
     for (const m of this.#modifiers) if (m.effect !== undefined && keys.has(`${m.source}#${m.effect}`)) m.dropped = true;
     this.#resolved = null;
+    this.#view = null;
   }
 
   removeModifiersBySource(source) {
@@ -347,8 +371,12 @@ export class DAG {
 
   // A list resolves to its entries (fc82.2); resolveAll() and names() are the number nodes only.
   resolve(name) {
+    return this.#resolve(name);
+  }
+
+  #resolve(name, on) {
     if (this.#damage.has(name)) throw new Error(`${name} is damage, not a number`);
-    return this.#explain(name, this.#memo()).resolved;
+    return this.#explain(name, this.#memo(on)).resolved;
   }
 
   names() {
@@ -356,7 +384,11 @@ export class DAG {
   }
 
   resolveAll() {
-    const memo = this.#memo();
+    return this.#resolveAll();
+  }
+
+  #resolveAll(on) {
+    const memo = this.#memo(on);
     return Object.fromEntries([...this.#nodes.keys()].map((n) => [n, this.#explain(n, memo).resolved]));
   }
 
@@ -382,11 +414,11 @@ export class DAG {
       const { pointer, components } = this.#explainDamage(name, memo);
       const hosted = this.#damage.get(name).components.length;
       components.slice(0, hosted).forEach((c, i) => c.passthrough || write(`${pointer}/${i}/formula`, c.formula));
-      const added = components.slice(hosted);
+      const added = components.slice(hosted).filter((c) => !c.off);
       if (added.length === 0) continue;
       const [parent, key] = at(pointer);
       if (!Array.isArray(parent[key])) throw new Error(`damage ${name} pointer ${pointer} is not a list`);
-      for (const { formula, type, source, count, die, flat, ...rest } of added) parent[key].push({ ...rest, formula, damage_type: type });
+      for (const { formula, type, source, count, die, flat, against, situation, ...rest } of added) parent[key].push({ ...rest, formula, damage_type: type });
     }
     return out;
   }
@@ -474,9 +506,13 @@ export class DAG {
   // component as { source, component } and the lines on each one's count, die and flat with their component. Situational
   // lines aren't parts: they count only in their situation.
   parts(name) {
-    const memo = this.#memo();
+    return this.#parts(name);
+  }
+
+  #parts(name, on) {
+    const memo = this.#memo(on);
     if (this.#damage.has(name)) {
-      return this.#explainDamage(name, memo).components.flatMap((c, component) => (c.passthrough ? [] : [...(c.source ? [{ source: c.source, component }] : []),
+      return this.#explainDamage(name, memo).components.flatMap((c, component) => (c.passthrough || c.off ? [] : [...(c.source ? [{ source: c.source, component }] : []),
         ...['count', 'die', 'flat'].flatMap((k) => c[k].modifiers.filter((m) => m.kept).map((m) => ({ source: m.source, value: m.value, component })))]));
     }
     const rank = isRank(this.#nodes.get(name));
@@ -484,12 +520,37 @@ export class DAG {
       : { source: m.source, value: m.value, ...(m.op === 'set' ? { op: 'set' } : {}), ...(m.from !== undefined ? { from: m.from } : {}) }));
   }
   situational(name) {
-    const r = this.#explain(name, this.#memo());
+    return this.#situational(name);
+  }
+
+  #situational(name, on) {
+    const r = this.#explain(name, this.#memo(on));
     return r.situational && copy(r.situational);
   }
 
   explain(name) {
-    return this.#damage.has(name) ? this.#explainDamage(name, new Map()) : this.#explain(name, new Map());
+    return this.#explainOn(name);
+  }
+
+  #explainOn(name, on) {
+    const memo = Object.assign(new Map(), { on });
+    return this.#damage.has(name) ? this.#explainDamage(name, memo) : this.#explain(name, memo);
+  }
+
+  // A read-only view with a set of switches on (fc82.21): the same nodes and modifiers, its own memo. A line or appended
+  // component with a key counts only while its key is on, through the one #total, so stacking is right; reads (from,
+  // compute) go through the view too. situational() lists only the keys that are off, each with the difference it
+  // would make on top of what's on. With nothing on it equals the graph. Stale once the graph changes: make another.
+  view(keys = []) {
+    if (!Array.isArray(keys)) throw new Error('view takes a list of switches');
+    const on = new Set(keys.map(switchKey));
+    return Object.freeze({
+      on: [...on].sort(),
+      names: () => this.names(), damages: () => this.damages(), lists: () => this.lists(),
+      hasNode: (n) => this.hasNode(n), hasList: (n) => this.hasList(n), pointer: (n) => this.pointer(n),
+      resolve: (n) => this.#resolve(n, on), resolveAll: () => this.#resolveAll(on),
+      parts: (n) => this.#parts(n, on), situational: (n) => this.#situational(n, on), explain: (n) => this.#explainOn(n, on),
+    });
   }
 
   #explainDamage(name, memo) {
@@ -498,9 +559,10 @@ export class DAG {
       const [count, die, flat] = ['count', 'die', 'flat'].map((k) => this.#explain(`${name}.${key}.${k}`, memo));
       return { ...copy(c), formula: render(count.resolved, die.resolved, flat.resolved), count, die, flat };
     };
+    // A keyed component is listed with its key either way; off, it's marked so and left out of the formula.
     const parts = components.map((c, i) => (c.passthrough ? { passthrough: true } : part(c, i)))
-      .concat(appended.map(({ source, data }) => ({ ...part(data, source), source })));
-    const formula = parts.filter((p) => !p.passthrough).map((p) => `${p.formula} ${p.type}`).join(' plus ');
+      .concat(appended.map(({ source, data, key }) => ({ ...part(data, source), source, ...key, ...(counts(key, memo) ? {} : { off: true }) })));
+    const formula = parts.filter((p) => !p.passthrough && !p.off).map((p) => `${p.formula} ${p.type}`).join(' plus ');
     return { node: name, pointer, formula, components: parts };
   }
 
@@ -576,21 +638,32 @@ export class DAG {
     // A rank op that reached a plain node (by wildcard, or added before the node) is listed, kept: false.
     const misplaced = all.filter((m) => RANK_OPS.includes(m.op)).map((m) => ({ ...m, kept: false, reason: `${m.op}: ${name} is not a rank node` }));
     const lines = all.filter((m) => !RANK_OPS.includes(m.op));
-    const { modifiers, resolved } = this.#total(node, lines.filter((m) => m.against === undefined), added);
+    const { modifiers, resolved } = this.#total(node, lines.filter((m) => counts(m, memo)), added);
     modifiers.push(...misplaced, ...strays);
     const result = { node: name, base: node.base, modifiers, resolved };
     if (node.pointer !== undefined) result.pointer = node.pointer;
     if (node.data !== undefined) result.data = copy(node.data);
     // Each situation: the node's own modifiers and that situation's, stacked together, so a situational status bonus
     // and a status bonus that always applies count once.
-    // Grouped by label and by whether it's a situation: "+3 vs. in forests" and "+2 in forests" stay two (521-Architect).
-    const groups = new Map();
-    for (const m of lines) if (m.against !== undefined) groups.set(JSON.stringify([m.against, !!m.situation]), [m.against, !!m.situation]);
+    // Grouped by switch: "+3 vs. in forests" and "+2 in forests" stay two (521-Architect), "Undead" and "undead" are
+    // one, spelled as the first source in sorted order writes it. In a view, only the keys that are off, on top of it.
+    // Each switch's lines are merged with the counted ones in canonical order, so N switches cost N totals, not N x N.
+    const counted = [];
+    const groups = new Map(); // key -> the indexes of its lines in lines
+    if (lines.some((m) => !counts(m, memo))) lines.forEach((m, i) => {
+      if (counts(m, memo)) return counted.push(i);
+      const k = keyOf(m);
+      groups.has(k) ? groups.get(k).push(i) : groups.set(k, [i]);
+    });
+    const merged = (own) => {
+      const out = [];
+      for (let a = 0, b = 0; a < counted.length || b < own.length;) out.push(lines[b >= own.length || (a < counted.length && counted[a] < own[b]) ? counted[a++] : own[b++]]);
+      return out;
+    };
     const keys = [...groups.keys()].sort();
     if (keys.length) result.situational = keys.map((k) => {
-      const [against, situated] = groups.get(k);
-      const own = (m) => m.against === undefined || (m.against === against && !!m.situation === situated);
-      return { against, ...(situated ? { situation: true } : {}), ...this.#total(node, lines.filter(own), added) };
+      const { against, situation } = lines[groups.get(k)[0]];
+      return { against, ...(situation ? { situation: true } : {}), ...this.#total(node, merged(groups.get(k)), added) };
     });
     memo.set(name, result);
     return result;

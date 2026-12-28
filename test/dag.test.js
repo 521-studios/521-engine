@@ -227,7 +227,8 @@ test('against: a situational modifier never counts in resolve(); explain() lists
   for (const bad of [{ against: '' }, { against: 3 }, { against: 'x', op: 'set' }]) {
     assert.throws(() => dag.addModifier({ source: 's', target: 'saving_throws.will', value: 1, ...bad }), /against must be a non-empty string, on an add/);
   }
-  assert.throws(() => dag.addModifier({ source: 's', target: 'd', op: 'append', value: { count: 1, die: 6, type: 'fire' }, against: 'x' }), /append takes only a value/);
+  // An append takes a key since fc82.21, but not an empty one.
+  assert.throws(() => dag.addModifier({ source: 's', target: 'd', op: 'append', value: { count: 1, die: 6, type: 'fire' }, against: ' ' }), /against must be a non-empty string/);
 });
 
 test('against: a node read by another reads its value, not a situation', () => {

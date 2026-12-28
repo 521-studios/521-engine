@@ -209,7 +209,12 @@ test("review of #130: refsOf skips a user record that fails the check; a typed u
   assert.equal(ok({ text: 'just text' }).ok, true);
 });
 
-test('an append in a user record takes only its component: a where, from, type or label is refused', () => {
+test('an append in a user record takes only its component and a key: a where, from or type is refused', () => {
   assert.deepEqual(errs({ effects: [{ target: 'd', op: 'append', where: { group: 'sword' }, bonus_type: 'item', value: { count: 1, die: 6, type: 'fire' } }] }),
     ['effects/0: an append takes no bonus_type', 'effects/0: an append takes no where']);
+  // fc82.21: vs. undead, or in a situation; one, and not blank.
+  assert.deepEqual(errs({ effects: [{ target: 'd', op: 'append', against: 'undead', value: { count: 1, die: 6, type: 'vitality' } }] }), []);
+  assert.deepEqual(errs({ effects: [{ target: 'd', op: 'append', situation: 'in forests', value: { count: 1, die: 6, type: 'fire' } }] }), []);
+  assert.deepEqual(errs({ effects: [{ target: 'd', op: 'append', against: 'a', situation: 'b', value: { count: 1, die: 6, type: 'fire' } }] }), ['effects/0: against or situation, not both']);
+  assert.deepEqual(errs({ effects: [{ target: 'd', value: 1, situation: '  ' }] }), ['effects/0: situation is empty']);
 });

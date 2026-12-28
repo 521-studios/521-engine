@@ -4,6 +4,7 @@
 // Every list is in a fixed order, whatever order the steps were stored in.
 import { gearEntry, gearKind, raisedNote, shieldStats, strikeKind, strikeLabel, strikeTraits } from './apply.js';
 import { STRIKE_DATA } from './strikes.js';
+import { damageFormula, switchKey } from '../src/index.js';
 import { RARITY } from './records.js';
 import { RESISTANCES, SPEEDS } from './rules.js';
 
@@ -19,6 +20,26 @@ const RANKS = {
 // An ancestry's or heritage's rarity is about access to it, not a trait of the character (521-architect, PR 4).
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// A line's or situational entry's switch (fc82.21): its label ignoring case, and whether it's a situation.
+const keyOf = (x) => switchKey(x.situation ? { situation: x.against } : { against: x.against });
+const vs = (x) => `${x.situation ? '' : 'vs. '}${x.against}`;
+const sw = (x) => (x.situation ? { situation: x.against } : { against: x.against });
+const PARTS = ['count', 'die', 'flat'];
+// A damage component's count, die and flat situational entries by switch, each key worked out once: { count: Map(key
+// -> entry), die, flat }.
+const bySwitch = (c) => Object.fromEntries(PARTS.map((p) => [p, new Map((c[p].situational ?? []).map((y) => [keyOf(y), y]))]));
+// The switches on any of them: [key, a situational entry], each once, in key order.
+const switchesOn = (s) => {
+  const keys = new Map();
+  for (const p of PARTS) for (const [k, x] of s[p]) if (!keys.has(k)) keys.set(k, x);
+  return [...keys].sort(([a], [b]) => cmp(a, b));
+};
+const onDice = (s, k) => s.count.has(k) || s.die.has(k);
+// A component's formula from its count, die and flat explain()s, each in switch k's situation if it has one there.
+// Each .situational entry already holds that switch's total, so one explain serves every switch (521-Architect on #132:
+// a view per switch was cubic in the switches).
+const formulaFrom = (c, s, k) => damageFormula(...PARTS.map((p) => s[p].get(k)?.resolved ?? c[p].resolved));
+const words = (c) => `${c.persistent ? 'persistent ' : ''}${c.splash ? 'splash ' : ''}${c.type}`;
 const section = (subtype, rest = {}) => ({ ...rest, subtype, type: 'stat_block_section' });
 const title = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 // Names by name, Common first (languages).
@@ -62,7 +83,7 @@ export function characterDocument(result, { name, license } = {}) {
     if (!has.has(n)) return [];
     const resolved = graph.resolve(n);
     return (graph.situational(n) ?? []).flatMap((x) => {
-      const lines = x.modifiers.filter((m) => m.against === x.against && !!m.situation === !!x.situation && m.kept);
+      const lines = x.modifiers.filter((m) => m.against !== undefined && keyOf(m) === keyOf(x) && m.kept);
       const types = [...new Set(lines.map((m) => m.bonus_type))];
       const change = x.resolved - resolved;
       // The type only when the lines count in full: +2 status vs. emotion over an always-on +1 status adds 1, and
@@ -72,7 +93,7 @@ export function characterDocument(result, { name, license } = {}) {
     });
   };
   // A situation ('in forests') is printed as written, with no "vs." (fc82.19).
-  const note = (x, to = '') => section('modifier', { name: `${x.value < 0 ? x.value : `+${x.value}`}${x.type ? ` ${x.type}` : ''}${to} ${x.situation ? '' : 'vs. '}${x.against}` });
+  const note = (x, to = '') => section('modifier', { name: `${x.value < 0 ? x.value : `+${x.value}`}${x.type ? ` ${x.type}` : ''}${to} ${vs(x)}` });
   // The application answering root/<slot>: the smallest step id if a slot was answered twice (marked by build()).
   const top = Object.fromEntries(TOP.map((t) => [t, applications.filter((a) => a.slot === `root/${t}`).sort((a, b) => cmp(a.path, b.path))[0]]));
   const ancestry = top.ancestry?.record.json?.ancestry ?? {};
@@ -205,8 +226,25 @@ export function characterDocument(result, { name, license } = {}) {
       const at = strikeKind(mode, s);
       const n = `strikes.${a.path}.${id}`;
       const label = strikeLabel(at);
-      // The printed components first, then appended ones; a printed one's situational lines go in its notes.
-      const damage = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough) : [];
+      // The printed components first, then appended ones; a printed one's situational lines go in its notes. A component
+      // with a switch ("+1d6 persistent vitality vs. undead") is a note on the first one, never in the list a reader adds
+      // up; the document is always the default state, every switch off (fc82.21).
+      const all = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough) : [];
+      const damage = all.filter(([c]) => c.against === undefined);
+      // Its words keep persistent, splash and its own notes; a line on it with another switch is a note of both.
+      // Read in one view with its own switch on, only its three numbers: their situational entries are then "its switch
+      // plus that one".
+      const keyed = all.filter(([c]) => c.against !== undefined).flatMap(([c]) => {
+        const view = graph.view([sw(c)]);
+        const on = Object.fromEntries(PARTS.map((p) => [p, view.explain(`${n}.damage.${c.source}.${p}`)]));
+        const s = bySwitch(on);
+        const tail = c.notes ? ` (${c.notes})` : '';
+        const own = formulaFrom(on, s);
+        return [`+${own} ${words(c)} ${vs(c)}${tail}`, ...switchesOn(s).flatMap(([k, x]) => {
+          const f = formulaFrom(on, s, k);
+          return f === own ? [] : [`+${f} ${words(c)} ${vs(c)}, ${vs(x)}${tail}`];
+        })];
+      });
       const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}`;
       const attack = situations(`${n}.attack`);
       sb.offense.offensive_actions.push(section('offensive_action', {
@@ -217,8 +255,17 @@ export function characterDocument(result, { name, license } = {}) {
           bonus: section('attack_bonus', { bonuses: ['attack', 'map2', 'map3'].map((k) => value(`${n}.${k}`)), ...(attack.length ? { modifiers: attack.map((x) => note(x)) } : {}) }),
           // A component keeps its other fields (persistent, notes), as applyTo keeps an appended one's.
           // The Strike's data (group, traits…) is for where, not print (fc82.19).
-          damage: damage.map(([{ formula, type, source, count, die, flat, ...rest }, i]) => {
-            const notes = [rest.notes, ...(source === undefined ? situations(`${n}.damage.${i}.flat`) : []).map((x) => note(x).name)].filter(Boolean);
+          damage: damage.map(([c, i], j) => {
+            const { formula, type, source, count, die, flat, ...rest } = c;
+            // A switch on its count or die is its formula in that situation, "2d4 vs. unholy targets"; one on its flat
+            // alone is "+2 vs. undead". A switch on both is the one formula.
+            const s = bySwitch(c);
+            const dice = switchesOn(s).filter(([k]) => onDice(s, k)).flatMap(([k, x]) => {
+              const f = formulaFrom(c, s, k);
+              return f === formula ? [] : [[k, `${f} ${vs(x)}`]];
+            });
+            const flats = situations(`${n}.damage.${source ?? i}.flat`).filter((x) => !onDice(s, keyOf(x)));
+            const notes = [rest.notes, ...dice.map(([, t]) => t), ...flats.map((x) => note(x).name), ...(j === 0 ? keyed : [])].filter(Boolean);
             return section('attack_damage', {
               ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k))), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });
           }),
@@ -243,7 +290,7 @@ export function characterDocument(result, { name, license } = {}) {
   // Saves: one source giving all three the same value and label is "to all saves"; anything else is the one save's.
   const SAVES = [['fort', 'saves.fortitude'], ['ref', 'saves.reflex'], ['will', 'saves.will']];
   const bySave = SAVES.map(([, n]) => situations(n));
-  const same = (x) => JSON.stringify([x.against, x.situation ?? false, x.value, x.type ?? null, x.sources]);
+  const same = (x) => JSON.stringify([keyOf(x), x.value, x.type ?? null, x.sources]);
   const all = bySave[0].filter((x) => x.sources.length === 1 && bySave.every((list) => list.some((y) => same(y) === same(x))));
   if (all.length) sb.defense.saves.modifiers = all.map((x) => note(x, ' to all saves'));
   SAVES.forEach(([k], i) => {
