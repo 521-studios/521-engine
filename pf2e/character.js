@@ -269,12 +269,13 @@ function write(result, { name, license } = {}, graph, drawn) {
             // A switch on its count or die is its formula in that situation, "2d4 vs. unholy targets"; one on its flat
             // alone is "+2 vs. undead". A switch on both is the one formula.
             const s = bySwitch(c);
-            // In drawn, a keyed component's own switch is its place in the list, not a note.
-            const dice = switchesOn(s).filter(([k]) => onDice(s, k) && (against === undefined || k !== keyOf(c))).flatMap(([k, x]) => {
+            // In drawn, a keyed component that's off keeps the note of what a line under its own switch makes it ("2d6 vs.
+            // undead"); on, the view no longer lists that switch (521-Architect on #134).
+            const dice = switchesOn(s).filter(([k]) => onDice(s, k)).flatMap(([k, x]) => {
               const f = formulaFrom(c, s, k);
               return f === formula ? [] : [[k, `${f} ${vs(x)}`]];
             });
-            const flats = situations(`${n}.damage.${source ?? i}.flat`).filter((x) => !onDice(s, keyOf(x)) && (against === undefined || keyOf(x) !== keyOf(c)));
+            const flats = situations(`${n}.damage.${source ?? i}.flat`).filter((x) => !onDice(s, keyOf(x)));
             const notes = [rest.notes, ...dice.map(([, t]) => t), ...flats.map((x) => note(x).name), ...(j === 0 ? keyed : [])].filter(Boolean);
             return section('attack_damage', {
               ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k))), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });
@@ -390,8 +391,12 @@ function write(result, { name, license } = {}, graph, drawn) {
 // that reach this sheet, every damage type on its Strikes, and unused: what was passed that isn't on it, which changes
 // nothing (a host keeps it, so drawing the sword again restores the switch). A toggle runs no replay: keep build()'s
 // result and call play() again.
-export function play(result, { on = [], off = [], name, license } = {}) {
-  if (!Array.isArray(on) || !Array.isArray(off) || !off.every((t) => typeof t === 'string')) throw new Error('play takes on: [switches] and off: [damage types]');
+export function play(result, { on: given = [], off = [], name, license } = {}) {
+  if (!Array.isArray(given) || !Array.isArray(off) || !off.every((t) => typeof t === 'string')) throw new Error('play takes on: [switches] and off: [damage types]');
+  // Only a switch's key is read, so a host can pass back switches.situations entries ({ against, on, sources }) as they
+  // are (review of #134). Anything else still fails view()'s check.
+  const on = given.map((k) => (k !== null && typeof k === 'object' && !Array.isArray(k) && ('against' in k) !== ('situation' in k)
+    ? ('against' in k ? { against: k.against } : { situation: k.situation }) : k));
   const base = result.graph;
   const view = base.view(on);
   const { json: drawn, paths, components } = write(result, { name, license }, view, true);
@@ -417,12 +422,16 @@ export function play(result, { on = [], off = [], name, license } = {}) {
   }
   // The situations whose lines reach a number or Strike on this sheet, or a Speed or resistance it could show.
   const sheet = new Set(Object.values(paths).map((p) => p.node).filter((n) => n !== undefined));
-  for (const n of numbers) if (n.startsWith('speed.') || n.startsWith('resistances.')) sheet.add(n);
+  // The land Speed too: its row is left out at 0 when another Speed shows (521-Architect on #134).
+  for (const n of numbers) if (n === 'speed' || n.startsWith('speed.') || n.startsWith('resistances.')) sheet.add(n);
   const passed = new Set(on.map(switchKey));
   const situations = base.switches([...sheet]).map(({ sources, ...k }) => ({ ...k, on: passed.has(switchKey(k)), sources }));
   const offered = new Set(situations.map(({ sources, on: _, ...k }) => switchKey(k)));
   const types = [...new Set(components.map(({ c }) => c.type))].sort();
-  const unused = [...on.filter((k) => !offered.has(switchKey(k))).map((k) => ({ ...k })), ...off.filter((t) => !types.includes(t)).map((type) => ({ type }))]
+  // Each once: by switch, then by type.
+  const unusedKeys = new Map();
+  for (const k of on) if (!offered.has(switchKey(k)) && !unusedKeys.has(switchKey(k))) unusedKeys.set(switchKey(k), k);
+  const unused = [...unusedKeys.values(), ...new Set(off.filter((t) => !types.includes(t)))].map((x) => (typeof x === 'string' ? { type: x } : { ...x }))
     .sort((a, b) => cmp(JSON.stringify(a), JSON.stringify(b)));
   return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused } };
 }

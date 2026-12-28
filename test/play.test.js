@@ -1,4 +1,5 @@
-// fc82.21 (b): play(), the sheet for play (521-Architect's design on the bead, item 10). Runs in node and goja.
+// fc82.21 (b): play(), the sheet for play (521-Architect's design on the bead, item 10). Node-only, as the fixture replay
+// is (it md5s refs and reads files); switches.test.js covers the DAG parts in goja, and the bench runs play() there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -21,10 +22,11 @@ const sword = byKey.get(SWORD);
 const SW = F1.steps.find((s) => s.params.item?.game_id === SWORD).id;
 const D = `strikes.${SW}.melee.damage`;
 // F1, with extra steps, and the longsword's record given more effects (runes aren't in 0.1: fixture records stand in).
-const built = (extra = [], swordEffects = []) => {
-  const swap = swordEffects.length ? { [SWORD]: { ...sword, effects: [...sword.effects, ...swordEffects] } } : {};
+const built = (extra = [], swordEffects = [], more = {}) => {
+  const swap = { ...more, ...(swordEffects.length ? { [SWORD]: { ...sword, effects: [...sword.effects, ...swordEffects] } } : {}) };
   const r = build(ROOT, [...F1.steps, ...extra], (ref) => swap[ref.game_id ?? ref.lab?.id ?? ref.id] ?? byKey.get(ref.game_id ?? ref.id), { registry: REGISTRY, lists: LISTS });
   assert.equal(r.status, 'done');
+  assert.deepEqual(r.marks.filter((m) => m.kind === 'fault'), [], 'a fixture mistake (two appends from one record) would drop a Strike quietly');
   return r;
 };
 const at = (paths, node) => Object.entries(paths).filter(([, p]) => p.node === node);
@@ -111,5 +113,28 @@ test('switches: a line kept off the sheet by where offers none; an outstacked on
   assert.equal(Object.values(p.paths).some((x) => x.play && x.node?.endsWith('.attack')), false, 'outstacked: no number changes');
   assert.deepEqual(p.switches.damage_types.find((t) => t.type === 'slashing'), { type: 'slashing', on: false });
   assert.throws(() => play(r, { on: [{ vs: 'x' }] }), /a switch is/);
+  // A host can pass switches.situations back as they are; unused lists each switch and type once.
+  assert.deepEqual(play(r, { on: p.switches.situations }).switches.situations, p.switches.situations);
+  assert.deepEqual(play(r, { on: [{ against: 'x' }, { against: 'X' }], off: ['acid', 'acid'] }).switches.unused, [{ against: 'x' }, { type: 'acid' }]);
   assert.throws(() => play(r, { off: 'fire' }), /play takes/);
+});
+
+test('review of #134: an off keyed component keeps the note of what its own switch makes it; on, the formula is it', () => {
+  const r = built([], [VITALIZING, { target: `strikes.{app}.melee.damage.${sword.id}@{app}.count`, value: 1, against: 'undead' }]);
+  assert.equal(firstStrike(characterDocument(r, { name: 'X' }).json).damage[0].notes, '+2d6 persistent vitality vs. undead');
+  assert.deepEqual(firstStrike(play(r).drawn).damage.map((c) => [c.formula, c.notes]), [['1d8+4', undefined], ['1d6', '2d6 vs. undead']]);
+  assert.deepEqual(firstStrike(play(r, { on: [{ against: 'undead' }] }).drawn).damage.map((c) => [c.formula, c.notes]), [['1d8+4', undefined], ['2d6', undefined]]);
+});
+
+test('review of #134: a situational land Speed is offered even when its row is left out at 0', () => {
+  // An ancestry with no land Speed, as an aquatic one's (the human's effects without its Speed).
+  const human = RECORDS.find((x) => x.id === 'pf2e:ancestry:human');
+  const fish = { [human.source?.game_id ?? human.id]: { ...human, effects: human.effects.filter((e) => e.target !== 'speed') } };
+  const r = built([give(G(1), { json: { name: 'Fish', effects: [{ target: 'speed.swim', value: 20 }, { target: 'speed', value: 10, situation: 'on land' }] } })], [], fish);
+  const off = play(r);
+  assert.deepEqual(off.drawn.stat_block.offense.speed.movement.map((m) => m.name), ['swim 20 feet']);
+  assert.deepEqual(off.switches.situations.map((x) => [x.situation, x.on]), [['on land', false]]);
+  const on = play(r, { on: [{ situation: 'on land' }] });
+  assert.deepEqual(on.drawn.stat_block.offense.speed.movement.map((m) => m.name), ['10 feet', 'swim 20 feet']);
+  assert.deepEqual(on.paths['/stat_block/offense/speed/movement/0/value'].play.from, 0);
 });
