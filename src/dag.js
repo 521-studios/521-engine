@@ -320,12 +320,29 @@ export class DAG {
     if ([from, compute, bonus_type, where].some((v) => v !== undefined)) throw new Error(`modifier ${source} on ${target}: append takes only a value, and against or situation`);
     if (against !== undefined && (typeof against !== 'string' || against.trim() === '')) throw new Error(`modifier ${source} on ${target}: against must be a non-empty string`);
     if (source === '' || source.includes('.')) throw new Error(`modifier ${source} on ${target}: an append's source names its numbers, so it must be one name segment, without dots`);
-    this.#appends.push({ source, target, value: copy(value), ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) });
-    try {
-      this.#syncAppends();
-    } catch (err) {
-      this.#appends.pop();
-      throw err;
+    const a = { source, target, value: copy(value), ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
+    this.#appendTo(a);
+    this.#appends.push(a);
+  }
+
+  // One new append, last in order, on the damage nodes it reaches: the same result as #syncAppends, without rebuilding
+  // every other append (fc82.26: a full rebuild per append made 100 user appends cost about 250 ms in goja). Checks
+  // everything before changing anything; each damage record is replaced, not changed, so load()'s undo copy stands.
+  #appendTo({ source, target, value, against, situation }) {
+    const hits = [...this.#damage].filter(([name]) => matches(target, name));
+    const { count, die, flat = 0, ...data } = value;
+    const bases = { count, die, flat };
+    for (const [name, rec] of hits) {
+      if (rec.appended.some((a) => a.source === source)) throw new Error(`damage ${name}: ${source} appends to it twice`);
+      for (const k of Object.keys(bases)) if (this.#nodes.has(`${name}.${source}.${k}`)) throw new Error(`damage ${name}: node ${name}.${source}.${k} already exists`);
+    }
+    const key = { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
+    for (const [name, rec] of hits) {
+      const added = Object.entries(bases).map(([k, base]) => {
+        this.#setNode(`${name}.${source}.${k}`, { base, data });
+        return `${name}.${source}.${k}`;
+      });
+      this.#damage.set(name, { ...rec, appended: [...rec.appended, { source, data: copy(data), key }], appendedNodes: [...rec.appendedNodes, ...added] });
     }
   }
 

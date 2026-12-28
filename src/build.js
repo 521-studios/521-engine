@@ -76,7 +76,7 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
 // loadRecord(ref): the record, null (no such record) or undefined (not fetched yet). options: registry (compute
 // modules), lists ({ skills: [...] }: the lists a filter may name; an entry is an id, or { id, name } where the id
 // alone can't give the printed name: 'mi_go' is "Mi-Go" (fc82.1)).
-export function build(root, steps, loadRecord, { registry, lists = {}, userCap = USER_CAPS.build, userReads = USER_CAPS.reads, userPairs = USER_CAPS.pairs } = {}) {
+export function build(root, steps, loadRecord, { registry, lists = {}, userCap = USER_CAPS.build, userReads = USER_CAPS.reads, userPairs = USER_CAPS.pairs, userAppends = USER_CAPS.appends } = {}) {
   const listed = (list, id) => (typeof id !== 'string' ? undefined
     : (own(lists, list) ?? []).find((e) => (typeof e === 'string' ? e : typeof e?.id === 'string' ? e.id : undefined) === id));
   const marks = [];
@@ -98,9 +98,11 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // Applications: path -> { record, level, chain (record ids up to the root, for grant loops) }.
   const apps = new Map();
   const nodes = new Set(); // every node name the build has so far, for value picks' targets
+  const damages = new Set(); // every damage node, for the user appends cap (fc82.26)
   const declare = (record, path) => {
     for (const n of Object.keys(record.nodes ?? {})) nodes.add(fill(n, '{app}', path));
     for (const [n, d] of Object.entries(record.damage ?? {})) {
+      damages.add(fill(n, '{app}', path));
       d.components?.forEach((_, i) => ['count', 'die', 'flat'].forEach((k) => nodes.add(`${fill(n, '{app}', path)}.${i}.${k}`)));
     }
   };
@@ -276,30 +278,37 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     ...expansions.values(),
     ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user })),
   ];
-  // User effects across the build (doc 14 §7), under three caps: effects; effects that read (a from), whose chains and
-  // cycles cost the most; and effect-node pairs once wildcards are matched, counted without building them (521-Architect).
+  // User effects across the build (doc 14 §7), under four caps: effects; effects that read (a from), whose chains and
+  // cycles cost the most; effect-node pairs once wildcards are matched, counted without building them (521-Architect);
+  // and appended damage components, one per damage node an append reaches (fc82.26).
   // Counted in application path order, so by step id whatever the stored order. From the record that would pass a cap
   // on, each loads none of its effects and is marked: the newest go.
-  const caps = { effects: userCap, reads: userReads, pairs: userPairs };
-  const used = { effects: 0, reads: 0, pairs: 0 };
-  const matched = new Map(); // wildcard target -> how many nodes it reaches
-  const reach = (t) => {
-    if (typeof t !== 'string' || !t.includes('*')) return 1;
-    if (!matched.has(t)) {
-      const want = t.split('.');
-      let n = 0;
-      for (const name of nodes) {
-        const have = name.split('.');
-        if (have.length === want.length && want.every((w, k) => (w === '*' ? have[k] !== '' : w === have[k]))) n++;
+  const caps = { effects: userCap, reads: userReads, pairs: userPairs, appends: userAppends };
+  const used = { effects: 0, reads: 0, pairs: 0, appends: 0 };
+  // How many of names a target reaches: 1 without a wildcard, else each match, counted once per target.
+  const reacher = (names) => {
+    const matched = new Map();
+    return (t) => {
+      if (typeof t !== 'string' || !t.includes('*')) return 1;
+      if (!matched.has(t)) {
+        const want = t.split('.');
+        let n = 0;
+        for (const name of names) {
+          const have = name.split('.');
+          if (have.length === want.length && want.every((w, k) => (w === '*' ? have[k] !== '' : w === have[k]))) n++;
+        }
+        matched.set(t, n);
       }
-      matched.set(t, n);
-    }
-    return matched.get(t);
+      return matched.get(t);
+    };
   };
+  const reach = reacher(nodes);
+  const reachDamage = reacher(damages);
   let over = false;
   for (const o of unsorted.filter((x) => x.user).sort((a, b) => cmp(a.app, b.app))) {
     const effects = o.obj.effects ?? [];
-    const cost = { effects: effects.length, reads: effects.filter((e) => e.from !== undefined).length, pairs: effects.reduce((n, e) => n + reach(fill(e.target, '{app}', o.app)), 0) };
+    const cost = { effects: effects.length, reads: effects.filter((e) => e.from !== undefined).length, pairs: effects.reduce((n, e) => n + reach(fill(e.target, '{app}', o.app)), 0),
+      appends: effects.reduce((n, e) => n + (e.op === 'append' ? reachDamage(fill(e.target, '{app}', o.app)) : 0), 0) };
     const limit = over ? used.limit : Object.keys(caps).find((k) => used[k] + cost[k] > caps[k]);
     if (limit) {
       over = true;
