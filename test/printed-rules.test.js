@@ -713,6 +713,15 @@ test('Seer Elf: +1 circumstance on Arcana, Nature, Occultism and Religion to Ide
   assert.deepEqual(on(seer, SEER), [0, 1, 1, 1, 1, 0, 0]);
   assert.deepEqual(on(whisper, SEEK), [2, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(whisper.doc.senses.perception.modifiers.map((m) => m.name), [`+2 circumstance ${SEEK}`]);
+  // Trained in Arcana: the note prints under it, and play() offers the switch. Untrained skills aren't on the sheet, so
+  // neither is their note.
+  const train = { kind: 'give', id: '01JG4ZG0000000000000000077', v: 1, params: { record: { json: { name: 'Train', effects: [{ target: 'rank.skills.arcana', op: 'rank', value: 1 }] } } } };
+  const trained = build(ROOT, [...seer.input, train], recordFor, { registry: REGISTRY, lists: { ...LISTS, skills: ['acrobatics', 'athletics', 'stealth'] } });
+  const arcana = characterDocument(trained, { name: 'X' }).json.stat_block.statistics.skills.find((k) => /arcana/i.test(k.name));
+  assert.deepEqual(arcana.modifiers?.map((m) => m.name), [`+1 circumstance ${SEER}`]);
+  assert.deepEqual(play(trained).switches.situations.map((x) => x.situation), [SEER]);
+  assert.deepEqual(play(seer).switches.situations, [], 'untrained: not on the sheet');
+  assert.deepEqual(play(whisper).switches.situations.map((x) => x.situation), [SEEK]);
   const notes = (r) => overlayFor({ entry_id: HERITAGES[r]['entry-id'] }).not_encoded;
   assert.deepEqual(notes('whisper_elf').map((t) => t.split(' ').slice(0, 3).join(' ')), ['When you target', 'Neither the Seek']);
   assert.ok(!notes('seer_elf').some((t) => /circumstance/.test(t)));
