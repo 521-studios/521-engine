@@ -96,8 +96,8 @@ function shieldAttacks(published) {
       blade = () => ({ damage: [{ formula: `${m[1]}d${m[2]}`, damage_type: DAMAGE_TYPE[m[3].toLowerCase()], dice_count: Number(m[1]), die_size: Number(m[2]) }],
         traits: (m[4] ?? '').split(',').map((t) => t.trim()).filter(Boolean).map((t) => { const [name, ...v] = t.split(/\s+/); return { name, ...(v.length ? { value: v.join(' ') } : {}) }; }) });
       mode('integrated', 'melee', { category: 'martial', weapon_group: shieldGroup(), ...blade() });
-      // The book lets runes go on it (bd fc82.37); a composed shield with runes says so.
-      if (Array.isArray(sb.runes) && sb.runes.length) not_encoded.push(`Integrated: runes on ${published.name}'s integrated weapon aren't read`);
+      // The book lets runes go on it (bd fc82.37); a composed shield with any but its own reinforcing rune says so.
+      if (Array.isArray(sb.runes) && sb.runes.some((r) => r?.slot !== 'reinforcing')) not_encoded.push(`Integrated: runes on ${published.name}'s integrated weapon aren't read`);
     }
   }
   if (thrown) {

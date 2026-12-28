@@ -1561,6 +1561,9 @@ test('shield traits: Klar integrated, Meteor Shield thrown, Razor Disc both, Dar
   // A composed Klar with runes says its integrated runes aren't read; an unread value is a line, no Strike.
   assert.deepEqual(mergeOverlay({ ...TV('klar'), stat_block: { ...TV('klar').stat_block, runes: [{ form: 'property', name: 'Flaming' }] } }, null).not_encoded,
     ["Integrated: runes on Klar's integrated weapon aren't read"]);
+  // Its own reinforcing rune isn't the blade's (the data API's composed shield records it in runes too).
+  const reinforcing = PUB('composed/steel_shield_reinforcing_minor').stat_block.runes;
+  assert.equal(mergeOverlay({ ...TV('klar'), stat_block: { ...TV('klar').stat_block, runes: reinforcing } }, null).not_encoded, undefined);
   const odd = mergeOverlay({ ...TV('klar'), stat_block: { ...TV('klar').stat_block, traits: [{ name: 'Integrated', value: 'varies' }, { name: 'Launching', value: 'Bolt' }] } }, null);
   assert.deepEqual([odd.strikes, odd.not_encoded], [undefined, ["Integrated varies: its damage isn't read, so it has no Strike", "Launching Bolt: that weapon isn't read, so it has no Strike"]]);
 });
