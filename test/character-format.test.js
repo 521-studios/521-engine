@@ -11,7 +11,7 @@ import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { SIZE_AT, characterDocument, gaining, play } from '../pf2e/character.js';
 import { condition } from '../pf2e/conditions.js';
 import { DAG } from '../src/dag.js';
-import { mergeOverlay, overlayFor } from '../pf2e/records.js';
+import { LAUNCHED, mergeOverlay, overlayFor } from '../pf2e/records.js';
 import { defaultStrikes, strikeRules } from '../pf2e/strikes.js';
 import { bombMode } from '../pf2e/bombs.js';
 import { CRITICAL_SPECIALIZATION, PROPULSIVE } from '../pf2e/modules.js';
@@ -1525,10 +1525,57 @@ test('Shield Bash: with a Shield Boss, two Strikes; two shields, two bashes and 
   assert.ok(rDoc.stat_block.offense.offensive_actions.some((a) => a.attack?.weapon === 'shield bash'));
 });
 
-test('Treasure Vault shield traits with attacks of their own are not_encoded: Integrated, Shield Throw and Launching', () => {
-  const lines = (f) => mergeOverlay(PUB(`shields/treasure_vault_remastered/${f}`), null).not_encoded;
-  assert.deepEqual([lines('klar'), lines('meteor_shield'), lines('dart_shield')], [
-    ["Integrated 1d6 S (Versatile P): its attack isn't on the sheet"], ["Shield Throw 30 ft.: its attack isn't on the sheet"], ["Launching Dart: its attack isn't on the sheet"]]);
+// Treasure Vault's attacking shield traits (fc82.36, 521-Architect): modes on the shield's record, beside the bash. The
+// level 1 fighter: Str 4, Dex 1, expert simple and martial +5.
+test('shield traits: Klar integrated, Meteor Shield thrown, Razor Disc both, Dart Shield launching; only their own traits; the gear stays a shield', () => {
+  const TV = (f) => PUB(`shields/treasure_vault_remastered/${f}`);
+  const strikes = (s) => s.actions.filter((a) => a.attack && !['longsword', 'fist', 'shield bash'].includes(a.attack.weapon))
+    .map(({ attack: a }) => [a.weapon, a.attack_type, a.bonus.bonuses, a.damage.map((d) => `${d.formula} ${d.damage_type}`), a.traits.map((t) => [t.name, t.value].filter(Boolean).join(' '))]);
+  const klar = shielded(TV('klar'));
+  assert.deepEqual([klar.result.status, klar.result.marks], ['done', []]);
+  assert.deepEqual(strikes(klar), [['klar', 'melee', [9, 4, -1], ['1d6+4 slashing'], ['Versatile P']]]);
+  assert.ok(klar.rows.some(([w]) => w === 'shield bash'), 'beside the bash');
+  // Its gear entry is still a shield, with its modifiers, and AC still has its raised note.
+  const doc = characterDocument(klar.result, { name: 'X' }).json;
+  const gear = doc.stat_block.gear.find((g) => g.name === 'klar');
+  assert.ok(gear.modifiers?.length);
+  assert.match(JSON.stringify(doc.stat_block.defense.ac), /shield raised/);
+  const meteor = shielded(TV('meteor_shield'));
+  assert.deepEqual(strikes(meteor), [['meteor shield', 'ranged', [6, 1, -4], ['1d4+4 bludgeoning'], ['Thrown', 'Range increment 30 feet']]]);
+  assert.deepEqual(mergeOverlay(TV('meteor_shield'), null).not_encoded, ["Shield Throw: throwing Meteor Shield to attack with an attached weapon instead isn't on the sheet"]);
+  const disc = shielded(TV('razor_disc'));
+  assert.deepEqual(strikes(disc), [
+    ['razor disc', 'melee', [9, 4, -1], ['1d6+4 slashing'], []],
+    ['razor disc (shield bash)', 'ranged', [6, 1, -4], ['1d4+4 bludgeoning'], ['Thrown', 'Range increment 20 feet']],
+    ['razor disc', 'ranged', [6, 1, -4], ['1d6+4 slashing'], ['Thrown', 'Range increment 20 feet']]]);
+  assert.equal(mergeOverlay(TV('razor_disc'), null).not_encoded, undefined);
+  // The launched dart: no Str, not Thrown, Reload 1.
+  const dart = shielded(TV('dart_shield'));
+  assert.deepEqual(strikes(dart), [['launching dart', 'ranged', [6, 2, -2], ['1d4 piercing'], ['Agile', 'Range increment 20 feet', 'Reload 1']]]);
+  // Two Klars: two sets, nothing marked; the equip off takes them all.
+  const two = shielded(TV('klar'), [{ ...structuredClone(SHIELD_STEP), id: '01JG4ZA0000000000000000098' }]);
+  assert.deepEqual([two.result.marks, two.rows.filter(([w]) => w === 'klar').length, two.rows.filter(([w]) => w === 'shield bash').length], [[], 2, 2]);
+  const offSteps = klar.steps.map((x) => (x.id === SHIELD_STEP.id ? { ...x, on: false } : x));
+  const off = characterDocument(build(ROOT, offSteps, klar.load, { registry: REGISTRY, lists: LISTS }), { name: 'X' }).json;
+  assert.ok(!off.stat_block.offense.offensive_actions.some((a) => ['klar', 'shield bash'].includes(a.attack?.weapon)));
+  // A composed Klar with runes says its integrated runes aren't read; an unread value is a line, no Strike.
+  assert.deepEqual(mergeOverlay({ ...TV('klar'), stat_block: { ...TV('klar').stat_block, runes: [{ form: 'property', name: 'Flaming' }] } }, null).not_encoded,
+    ["Integrated: runes on Klar's integrated weapon aren't read"]);
+  const odd = mergeOverlay({ ...TV('klar'), stat_block: { ...TV('klar').stat_block, traits: [{ name: 'Integrated', value: 'varies' }, { name: 'Launching', value: 'Bolt' }] } }, null);
+  assert.deepEqual([odd.strikes, odd.not_encoded], [undefined, ["Integrated varies: its damage isn't read, so it has no Strike", "Launching Bolt: that weapon isn't read, so it has no Strike"]]);
+});
+
+test('shield traits: the bash and launched-dart tables match print', () => {
+  const dart = PUB('weapons/player_core/dart');
+  const m = dart.stat_block.offense.weapon_modes[0];
+  const row = LAUNCHED.dart();
+  assert.deepEqual([row.category, row.traits.map((t) => t.name), row.damage.map((d) => [d.formula, d.damage_type]), row.range.range, row.weapon_group],
+    [dart.stat_block.statistics.category.toLowerCase(), dart.stat_block.traits.map((t) => t.name).filter((t) => t !== 'Thrown'), m.damage.map((d) => [d.formula, d.damage_type]), m.range.range, { name: m.weapon_group.name, text: m.weapon_group.text }]);
+  const disc = mergeOverlay(PUB('shields/treasure_vault_remastered/razor_disc'), null).json.stat_block.offense.weapon_modes;
+  for (const b of Object.values(BASH)) {
+    const bm = b.stat_block.offense.weapon_modes[0];
+    assert.deepEqual([disc[1].damage.map((d) => [d.formula, d.damage_type]), disc[1].weapon_group], [bm.damage.map((d) => [d.formula, d.damage_type]), { name: bm.weapon_group.name, text: bm.weapon_group.text }]);
+  }
 });
 
 // Bombs (fc82.34, 521-Architect): an equip names the grade; a bomb's Strike from its variant's text. The level 1

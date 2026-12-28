@@ -38,21 +38,25 @@ export function defaultStrikes(json) {
   return out;
 }
 
+// A Strike's mode: by its id when the mode has one (a shield's, fc82.36: the Razor Disc has two ranged modes), else by subtype.
+export const strikeMode = (json, s) => (json?.stat_block?.offense?.weapon_modes ?? []).find((m) => (m?.id ?? m?.subtype) === s?.mode);
+
 // strikes: the Strikes built, those whose mode prints usable damage; a host lists only these.
 export function strikeRules(json, strikes) {
   const sb = json?.stat_block;
   const out = { nodes: {}, damage: {}, effects: [], not_encoded: [], strikes: {} };
   for (const [name, s] of Object.entries(strikes ?? {})) {
-    const mode = (sb?.offense?.weapon_modes ?? []).find((m) => m?.subtype === s?.mode);
+    const mode = strikeMode(json, s);
     if (!mode) throw new Error(`${json?.name}: Strike ${name} needs a printed ${s?.mode} mode`);
     const printedDamage = (mode.damage ?? []).map(dice).filter(Boolean);
     // A bomb's mode (pf2e/bombs.js) is attack_only: thrown with an attack roll whatever its damage (Glue Bomb has none).
     if (!printedDamage.length && !mode.attack_only) { out.not_encoded.push(`${json?.name} (${mode.subtype}): no printed damage, so no Strike`); continue; }
     out.strikes[name] = s;
-    const printed = [...(sb.traits ?? []), ...(mode.traits ?? [])];
+    // A shield's mode has only its own traits and its own category (fc82.36).
+    const printed = [...(mode.own_traits ? [] : sb.traits ?? []), ...(mode.traits ?? [])];
     const traits = printed.map((t) => lower(t?.name));
     const agile = traits.includes('agile');
-    const category = lower(sb.statistics?.category);
+    const category = lower(mode.category ?? sb.statistics?.category);
     const n = `strikes.{app}.${name}`;
     // A group's rank covers its simple and martial weapons and unarmed attacks; its advanced weapons have their own
     // (fighter weapon mastery: "to expert with the advanced weapons in that group", Player Core p. 139).
@@ -93,7 +97,7 @@ export function strikeRules(json, strikes) {
     // A bomb's item bonus is its grade's (pf2e/bombs.js item_bonus): it takes no runes.
     const potency = itemRunes({ stat_block: { offense: { weapon_modes: [mode] } } }).potency || (Number.isInteger(mode.item_bonus) ? mode.item_bonus : 0);
     const runeLines = [];
-    for (const name of propertyRunes(json)) {
+    for (const name of mode.own_traits ? [] : propertyRunes(json)) {
       const base = baseRune(name);
       const grade = name.slice(0, name.length - base.length).trim();
       const editions = json.edition === 'legacy' ? ['legacy', 'remastered'] : ['remastered', 'legacy'];

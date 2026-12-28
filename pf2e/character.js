@@ -3,7 +3,7 @@
 // sources) come from the published records the applications carry (record.json); the numbers come from the graph.
 // Every list is in a fixed order, whatever order the steps were stored in.
 import { gearEntry, gearKind, raisedNote, shieldStats, strikeKind, strikeLabel, strikeTraits } from './apply.js';
-import { STRIKE_DATA } from './strikes.js';
+import { STRIKE_DATA, strikeMode } from './strikes.js';
 import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY } from './records.js';
 import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
@@ -276,7 +276,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     if (typeof a.via?.shown_while === 'string' && ((has.has(a.via.shown_while) ? result.graph.resolve(a.via.shown_while) : 0) <= 0 || applications.some((b) => b !== a && b.record.id === a.record.id))) continue;
     const item = a.record.json;
     for (const [id, s] of Object.entries(a.record.strikes)) {
-      const mode = (item?.stat_block?.offense?.weapon_modes ?? []).find((m) => m?.subtype === s?.mode);
+      const mode = strikeMode(item, s);
       // A mistake in the overlay, not in the build: say so.
       if (!mode) throw new Error(`${a.record.id}: Strike ${id} uses weapon mode ${JSON.stringify(s?.mode)}, which ${item?.name ?? 'its published record'} lacks`);
       const at = strikeKind(mode, s);
@@ -306,7 +306,7 @@ function write(result, { name, license } = {}, graph, drawn) {
       sb.offense.offensive_actions.push(section('offensive_action', {
         name: label, offensive_action_type: 'attack',
         attack: section('attack', {
-          name: label, attack_type: at, weapon: String(item.name).toLowerCase(),
+          name: label, attack_type: at, weapon: String(mode.name ?? item.name).toLowerCase(),
           // modifiers: our one addition to pfsrd2's attack_bonus (doc 14), shaped as a save's.
           bonus: section('attack_bonus', { bonuses: ['attack', 'map2', 'map3'].map((k) => value(`${n}.${k}`)), ...(attack.length ? { modifiers: attack.map((x) => note(x)) } : {}) }),
           // A component keeps its other fields (persistent, notes), as applyTo keeps an appended one's.

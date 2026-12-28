@@ -11,3 +11,4 @@ Also (fc82.35), from pfsrd2-data at 4550874b32: Player Core and Core Rulebook st
 Also (fc82.34), from pfsrd2-data at 4550874b32: GM Core Alchemist's Fire, Acid Flask and Glue Bomb, Book of the Dead's Bottled Sunlight, Pathfinder #180's Star Grenade and Gatewalkers' Bioluminescence Bomb (one grade), in equipment/.
 Also (fc82.34 follow-up), from pfsrd2-data at 4550874b32: Pathfinder #157's Blindpepper Bomb, in equipment/.
 Also (yf4yg), from pfsrd2-data at 4550874b32: Guns & Gears' Backpack Ballista (reload 1 minute), in weapons/guns__gears/.
+Also (fc82.36), from pfsrd2-data at 4550874b32: Treasure Vault (Remastered)'s Razor Disc, in shields/, and Player Core's Dart, in weapons/.
