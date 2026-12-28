@@ -250,9 +250,9 @@ function write(result, { name, license } = {}, graph, drawn) {
       // Its words keep persistent, splash and its own notes; a line on it with another switch is a note of both.
       // Read in one view with its own switch on, only its three numbers: their situational entries are then "its switch
       // plus that one".
-      const keyed = drawn ? [] : all.filter(([c]) => c.against !== undefined).flatMap(([c]) => {
+      const keyed = drawn ? [] : all.filter(([c]) => c.against !== undefined).flatMap(([c, i]) => {
         const view = graph.view([sw(c)]);
-        const on = Object.fromEntries(PARTS.map((p) => [p, view.explain(`${n}.damage.${c.source}.${p}`)]));
+        const on = Object.fromEntries(PARTS.map((p) => [p, view.explain(`${n}.damage.${c.source ?? i}.${p}`)]));
         const s = bySwitch(on);
         const tail = c.notes ? ` (${c.notes})` : '';
         const own = formulaFrom(on, s);
@@ -285,7 +285,7 @@ function write(result, { name, license } = {}, graph, drawn) {
             const flats = situations(`${n}.damage.${source ?? i}.flat`).filter((x) => !onDice(s, keyOf(x)));
             const notes = [rest.notes, ...dice.map(([, t]) => t), ...flats.map((x) => note(x).name), ...(j === 0 ? keyed : [])].filter(Boolean);
             return section('attack_damage', {
-              ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k))), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });
+              ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k) && k !== 'rune')), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });
           }),
           traits: strikeTraits(item, mode, at),
         }),
