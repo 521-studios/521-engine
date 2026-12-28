@@ -1045,11 +1045,17 @@ test('chain and wood specialization: an ability with its number (spec + potency)
   // Wood (a wooden breastplate, medium): 3 piercing, both conditions printed.
   const wood = armorAs('../treasure_vault_remastered/wooden_breastplate', atLevel(11));
   const [w] = abilities(wood);
-  assert.deepEqual([w.name, w.value, w.damage_type], ['Armor Specialization (wood)', 3, 'piercing']);
+  assert.deepEqual([w.name, w.value, w.damage], ['Armor Specialization (wood)', 3, [{ formula: '3', damage_type: 'piercing', subtype: 'attack_damage', type: 'stat_block_section' }]]);
+  // pfsrd2's ability and attack_damage (creature.schema 1.4, additionalProperties false).
+  const ABILITY = ['ability_type', 'damage', 'name', 'subtype', 'text', 'type', 'value'];
+  assert.ok(Object.keys(w).every((k) => ABILITY.includes(k)) && Object.keys(w.damage[0]).every((k) => ['damage_type', 'formula', 'subtype', 'type'].includes(k)));
   assert.match(w.text, /melee unarmed attack or critically hits you with any melee attack while adjacent to you, it takes 3 piercing damage/);
   // A given bonus with no chain armor on: the effect's name.
   const given = giveBuild([give(G(1), { json: { name: 'Charm', effects: [{ target: 'armor_specialization.critical_reduction', value: 2, bonus_type: 'armor_specialization' }] } })]);
   assert.deepEqual(abilities(given).map((x) => [x.name, x.value]), [['Critical damage reduction', 2]]);
+  // An equal given bonus with chain on: still the armor's name, whichever line is kept.
+  const tie = armorAs('chain_mail', atLevel(11, [give(G(1), { json: { name: 'Charm', effects: [{ target: 'armor_specialization.critical_reduction', value: 4, bonus_type: 'armor_specialization' }] } })]));
+  assert.deepEqual(abilities(tie).map((x) => [x.name, x.value]), [['Armor Specialization (chain)', 4]]);
   // Crossing out Armor Expertise takes the ability away.
   const expertise = chain.applications.find((x) => x.record?.id === 'pf2e:class-feature:fighter:armor-expertise');
   assert.ok(expertise, 'Armor Expertise is applied at 11th');

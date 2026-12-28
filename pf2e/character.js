@@ -220,16 +220,19 @@ function write(result, { name, license } = {}, graph, drawn) {
   // Chain and wood armor specialization (fc82.18, Core Rulebook p. 275, Treasure Vault p. 9): an ability with its number,
   // named for the armor when an armor's line counts in the node, and for the effect when only a given bonus does.
   const armorApps = new Set(applications.filter((a) => a.how === 'equipped' && a.record.json?.stat_block && gearKind(a.record.json) === 'armor').map((a) => a.path));
-  const fromArmor = (n) => graph.explain(n).modifiers.some((m) => m.kept && m.value > 0 && armorApps.has(String(m.source).slice(String(m.source).lastIndexOf('@') + 1)));
+  // An armor's line counts when it reaches the node's number: an equal given bonus may be the one kept, and it's still the armor's.
+  const fromArmor = (n, v) => graph.explain(n).modifiers.some((m) => m.value === v && armorApps.has(String(m.source).slice(String(m.source).lastIndexOf('@') + 1)));
   const critical = [];
   for (const [n, group, other, text, extra] of [
     ['armor_specialization.critical_reduction', 'chain', 'Critical damage reduction',
-      (v) => `Reduce the damage from critical hits against you by ${v}. This can't reduce the damage to less than the damage rolled for the hit before doubling for a critical hit.`, {}],
+      (v) => `Reduce the damage from critical hits against you by ${v}. This can't reduce the damage to less than the damage rolled for the hit before doubling for a critical hit.`, () => ({})],
     ['armor_specialization.critical_retaliation', 'wood', 'Critical retaliation',
-      (v) => `If a foe critically hits you with a melee unarmed attack or critically hits you with any melee attack while adjacent to you, it takes ${v} piercing damage.`, { damage_type: 'piercing' }],
+      // The type goes in damage, as pfsrd2's ability schema has it (additionalProperties false: no damage_type on an ability).
+      (v) => `If a foe critically hits you with a melee unarmed attack or critically hits you with any melee attack while adjacent to you, it takes ${v} piercing damage.`,
+      (v) => ({ damage: [section('attack_damage', { formula: String(v), damage_type: 'piercing' })] })],
   ]) {
     const v = value(n);
-    if (v > 0) critical.push([n, section('ability', { ability_type: 'automatic', name: fromArmor(n) ? `Armor Specialization (${group})` : other, text: text(v), value: v, ...extra })]);
+    if (v > 0) critical.push([n, section('ability', { ability_type: 'automatic', name: fromArmor(n, v) ? `Armor Specialization (${group})` : other, text: text(v), value: v, ...extra(v) })]);
   }
   if (critical.length) (sb.defense.automatic_abilities ??= []).push(...critical.map(([, a]) => a));
 
