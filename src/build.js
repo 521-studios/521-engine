@@ -1,7 +1,7 @@
 // build() and refsOf() (doc 14 §5): a character's steps, replayed into a DAG over the records they pick and grant.
 // Passes are structural (slots, loads, node names) and never resolve; the graph resolves once, at the end, and every
 // count, pool, filter and repeat only marks. A failed resolve drops its cause and resolves again, never the build.
-import { DAG } from './dag.js';
+import { DAG, appendSegment } from './dag.js';
 import { USER_CAPS, checkUserRecord } from './user.js';
 
 const CAP = 2000; // applications; a guess, to be set by measuring (doc 14 §9)
@@ -389,7 +389,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (e?.op !== 'append') return;
       const t = fill(e.target, '{app}', o.app);
       const to = o.crossed?.has(i) ? orphans : pairNames;
-      for (const d of wild(t) ? damagesOf(t) : damages.has(t) ? [t] : []) for (const k of ['count', 'die', 'flat']) to.add(`${d}.${o.obj.id}@${o.app}.${k}`);
+      for (const d of wild(t) ? damagesOf(t) : damages.has(t) ? [t] : []) for (const k of ['count', 'die', 'flat']) to.add(`${d}.${appendSegment(`${o.obj.id}@${o.app}`, e.id)}.${k}`);
     });
   }
   const pairsOf = matcher(pairNames);

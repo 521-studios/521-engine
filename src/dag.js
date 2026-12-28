@@ -21,6 +21,9 @@ const overlaps = (p, q) => p === q || p.startsWith(`${q}/`) || q.startsWith(`${p
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const fail = (code, message, fields) => Object.assign(new Error(message), { code, ...fields });
+// An appended component's segment in its numbers' names (fc82.25): its source, and #<id> when the append has one, so
+// one record can append twice to one damage (<damage>.<source>#cold.count).
+export const appendSegment = (source, id) => (id === undefined ? source : `${source}#${id}`);
 // A switch (fc82.21): a line's against or situation label, trimmed and ignoring case, and which of the two it is, so a
 // person's "Undead" and a rune's "undead" share one, while "vs. in forests" and "in forests" stay two.
 const keyOf = (m) => (m.against === undefined ? undefined : `${m.situation ? 'situation' : 'against'}:${m.against.trim().toLowerCase()}`);
@@ -192,28 +195,29 @@ export class DAG {
   #syncAppends() {
     const plan = [...this.#damage].map(([name, rec]) => {
       const appended = [];
-      for (const { source, value, against, situation } of this.#appends.filter((a) => matches(a.target, name))) {
-        if (appended.some((a) => a.source === source)) throw new Error(`damage ${name}: ${source} appends to it twice`);
+      for (const { source, id, value, against, situation } of this.#appends.filter((a) => matches(a.target, name))) {
+        const seg = appendSegment(source, id);
+        if (appended.some((a) => a.seg === seg)) throw new Error(`damage ${name}: ${seg} appends to it twice`);
         const { count, die, flat = 0, ...data } = value;
         const bases = { count, die, flat };
         for (const k of Object.keys(bases)) {
-          const n = `${name}.${source}.${k}`;
+          const n = `${name}.${seg}.${k}`;
           if (this.#nodes.has(n) && !rec.appendedNodes.includes(n)) throw new Error(`damage ${name}: node ${n} already exists`);
         }
-        appended.push({ source, data, bases, key: { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) } });
+        appended.push({ source, id, seg, data, bases, key: { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) } });
       }
       return [name, rec, appended];
     });
     for (const [name, rec, appended] of plan) {
       rec.appendedNodes.forEach((n) => this.#nodes.delete(n));
       const appendedNodes = [];
-      for (const { source, data, bases } of appended) {
+      for (const { seg, data, bases } of appended) {
         for (const [k, base] of Object.entries(bases)) {
-          this.#setNode(`${name}.${source}.${k}`, { base, data });
-          appendedNodes.push(`${name}.${source}.${k}`);
+          this.#setNode(`${name}.${seg}.${k}`, { base, data });
+          appendedNodes.push(`${name}.${seg}.${k}`);
         }
       }
-      this.#damage.set(name, { ...rec, appended: appended.map(({ source, data, key }) => ({ source, data: copy(data), key })), appendedNodes });
+      this.#damage.set(name, { ...rec, appended: appended.map(({ source, id, seg, data, key }) => ({ source, id, seg, data: copy(data), key })), appendedNodes });
     }
   }
 
@@ -261,7 +265,7 @@ export class DAG {
   // place when list `in` has an entry with id `has` ('or darkvision if your ancestry already has low-light vision').
   // situation: a label like against, for a place or a moment rather than a foe ('in forests'), printed as written with no
   // "vs." (fc82.19). It works as against does, and an effect has one or the other.
-  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead }) {
+  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id }) {
     this.#changed();
     if (situation !== undefined && vs !== undefined) throw new Error(`modifier ${source} on ${target}: against or situation, not both`);
     const against = situation ?? vs;
@@ -276,8 +280,9 @@ export class DAG {
     if (args !== undefined && !(isObject(args) && typeof compute === 'function')) throw new Error(`modifier ${source} on ${target}: args must be an object, with a compute`);
     if (op === 'append') {
       if (level !== undefined) throw new Error(`modifier ${source} on ${target}: append takes only a value`);
-      return this.#addAppend({ source, target, value, from, compute, bonus_type, where, against, situation: situated });
+      return this.#addAppend({ source, target, value, from, compute, bonus_type, where, against, situation: situated, id });
     }
+    if (id !== undefined) throw new Error(`modifier ${source} on ${target}: only an append takes an id`);
     const node = this.#nodes.get(target);
     if (RANK_OPS.includes(op)) {
       const ok = op === 'rank' ? Number.isInteger(value) && value >= 0 && value <= LEGENDARY : value === undefined;
@@ -326,14 +331,15 @@ export class DAG {
   }
 
   // against or situation (fc82.21): the component counts only while its switch is on; its numbers always exist.
-  #addAppend({ source, target, value, from, compute, bonus_type, where, against, situation }) {
+  #addAppend({ source, target, value, from, compute, bonus_type, where, against, situation, id }) {
     const ok = isObject(value) && !value.passthrough && typeof value.type === 'string'
       && Number.isFinite(value.count) && Number.isFinite(value.die) && (value.flat === undefined || Number.isFinite(value.flat));
     if (!ok) throw new Error(`modifier ${source} on ${target}: append needs a value { count, die, flat?, type, ...data }`);
     if ([from, compute, bonus_type, where].some((v) => v !== undefined)) throw new Error(`modifier ${source} on ${target}: append takes only a value, and against or situation`);
     if (against !== undefined && (typeof against !== 'string' || against.trim() === '')) throw new Error(`modifier ${source} on ${target}: against must be a non-empty string`);
     if (source === '' || source.includes('.')) throw new Error(`modifier ${source} on ${target}: an append's source names its numbers, so it must be one name segment, without dots`);
-    const a = { source, target, value: copy(value), ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
+    if (id !== undefined && !(typeof id === 'string' && /^[a-z][a-z0-9_]*$/.test(id))) throw new Error(`modifier ${source} on ${target}: an append's id is a plain name, got ${JSON.stringify(id)}`);
+    const a = { source, target, value: copy(value), ...(id !== undefined ? { id } : {}), ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
     this.#appendTo(a);
     this.#appends.push(a);
   }
@@ -341,13 +347,14 @@ export class DAG {
   // One new append, last in order, on the damage nodes it reaches: the same result as #syncAppends, without rebuilding
   // every other append (fc82.26: a full rebuild per append made 100 user appends cost about 250 ms in goja). Checks
   // everything before changing anything; each damage record is replaced, not changed, so load()'s undo copy stands.
-  #appendTo({ source, target, value, against, situation }) {
+  #appendTo({ source, id, target, value, against, situation }) {
     const hits = [...this.#damage].filter(([name]) => matches(target, name));
+    const seg = appendSegment(source, id);
     const { count, die, flat = 0, ...data } = value;
     const bases = { count, die, flat };
     for (const [name, rec] of hits) {
-      if (rec.appended.some((a) => a.source === source)) throw new Error(`damage ${name}: ${source} appends to it twice`);
-      for (const k of Object.keys(bases)) if (this.#nodes.has(`${name}.${source}.${k}`)) throw new Error(`damage ${name}: node ${name}.${source}.${k} already exists`);
+      if (rec.appended.some((a) => a.seg === seg)) throw new Error(`damage ${name}: ${seg} appends to it twice`);
+      for (const k of Object.keys(bases)) if (this.#nodes.has(`${name}.${seg}.${k}`)) throw new Error(`damage ${name}: node ${name}.${seg}.${k} already exists`);
     }
     const key = { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
     // #setNode can still refuse the data (a fold that isn't a rank's base): undo the nodes set so far, so nothing changes.
@@ -356,11 +363,11 @@ export class DAG {
     try {
       for (const [name, rec] of hits) {
         const added = Object.entries(bases).map(([k, base]) => {
-          this.#setNode(`${name}.${source}.${k}`, { base, data });
-          set.push(`${name}.${source}.${k}`);
-          return `${name}.${source}.${k}`;
+          this.#setNode(`${name}.${seg}.${k}`, { base, data });
+          set.push(`${name}.${seg}.${k}`);
+          return `${name}.${seg}.${k}`;
         });
-        records.push([name, { ...rec, appended: [...rec.appended, { source, data: copy(data), key }], appendedNodes: [...rec.appendedNodes, ...added] }]);
+        records.push([name, { ...rec, appended: [...rec.appended, { source, id, seg, data: copy(data), key }], appendedNodes: [...rec.appendedNodes, ...added] }]);
       }
     } catch (err) {
       for (const n of set) this.#nodes.delete(n);
@@ -462,7 +469,7 @@ export class DAG {
       if (added.length === 0) continue;
       const [parent, key] = at(pointer);
       if (!Array.isArray(parent[key])) throw new Error(`damage ${name} pointer ${pointer} is not a list`);
-      for (const { formula, type, source, count, die, flat, against, situation, off, ...rest } of added) parent[key].push({ ...rest, formula, damage_type: type });
+      for (const { formula, type, source, id, count, die, flat, against, situation, off, ...rest } of added) parent[key].push({ ...rest, formula, damage_type: type });
     }
     return out;
   }
@@ -528,7 +535,7 @@ export class DAG {
       // An append has no level: it adds a damage component, which no fold reads.
       const at = e.op === 'append' || (level === undefined && e.level === undefined) ? undefined : Math.max(level ?? 0, e.level ?? 0);
       const args = e.args === undefined ? undefined : JSON.parse(JSON.stringify(e.args), (k, v) => fill(v));
-      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, level: at, effect: e.op === 'append' ? undefined : i };
+      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
       if (e.entry !== undefined || e.instead !== undefined) Object.assign(m, { entry: e.entry, instead: e.instead && { ...e.instead, in: fill(e.instead.in) }, level: undefined });
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
@@ -646,7 +653,7 @@ export class DAG {
     // A keyed component is listed with its key either way; off, it's marked so and left out of the formula.
     const keyed = (key) => ({ ...key, ...(counts(key, memo) ? {} : { off: true }) });
     const parts = components.map((c, i) => (c.passthrough ? { passthrough: true } : { ...part(c, i), ...keyed(keys?.[i] ?? {}) }))
-      .concat(appended.map(({ source, data, key }) => ({ ...part(data, source), source, ...keyed(key) })));
+      .concat(appended.map(({ source, id, seg, data, key }) => ({ ...part(data, seg), source, ...(id !== undefined ? { id } : {}), ...keyed(key) })));
     const formula = parts.filter((p) => !p.passthrough && !p.off).map((p) => `${p.formula} ${p.type}`).join(' plus ');
     return { node: name, pointer, formula, components: parts };
   }
