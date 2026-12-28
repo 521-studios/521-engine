@@ -11,7 +11,7 @@ import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { SIZE_AT, characterDocument, gaining, play } from '../pf2e/character.js';
 import { condition } from '../pf2e/conditions.js';
 import { DAG } from '../src/dag.js';
-import { mergeOverlay } from '../pf2e/records.js';
+import { mergeOverlay, overlayFor } from '../pf2e/records.js';
 import { defaultStrikes, strikeRules } from '../pf2e/strikes.js';
 import { CRITICAL_SPECIALIZATION, PROPULSIVE } from '../pf2e/modules.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
@@ -1458,4 +1458,71 @@ test('default Strikes: a runed dagger with no overlay has its potency on both St
   const lines = rec.not_encoded ?? [];
   assert.deepEqual(lines.filter((x) => /Grievous/i.test(x)).length, 1);
   assert.deepEqual(lines.length, new Set(lines).size);
+});
+
+// Shield Bash (fc82.35, 521-Architect): a published shield grants it from print, by edition; its Strike from print.
+const PUB = (p) => read(`./fixtures/character/published/${p}.json`);
+const pubRecord = (json) => ({ ...mergeOverlay(json, overlayFor({ entry_id: json['entry-id'] })), source: { game_id: json['game-id'] } });
+const BASH = { remastered: PUB('weapons/player_core/shield_bash'), legacy: PUB('weapons/core_rulebook/shield_bash') };
+const SHIELD_STEP = F1.steps.find((s) => s.params.item?.game_id === REFS.steel_shield.game_id);
+// The level 1 fighter with the published shield (or another) in the hand-written one's place, and the bashes loadable.
+const shielded = (shield = PUB('shields/player_core/steel_shield'), more = [], extra = {}) => {
+  const load = (ref) => {
+    if (ref.base) return extra.composed;
+    const k = ref.game_id;
+    if (k === REFS.steel_shield.game_id) return pubRecord(shield);
+    const bash = Object.values(BASH).find((b) => b['game-id'] === k);
+    return bash ? pubRecord(bash) : extra[k] ? pubRecord(extra[k]) : recordFor(ref);
+  };
+  const steps = [...F1.steps, ...more];
+  const result = build(ROOT, steps, load, { registry: REGISTRY, lists: LISTS });
+  const { json, paths } = characterDocument(result, { name: 'X' });
+  const actions = json.stat_block.offense.offensive_actions;
+  return { result, load, steps, paths, actions, rows: actions.filter((a) => a.attack).map((a) => [a.attack.weapon, a.attack.bonus.bonuses, a.attack.damage.map((d) => `${d.formula} ${d.damage_type}`)]) };
+};
+
+test('a published shield grants Shield Bash: its Strike from print, the path its own application under the shield; refsOf lists the bash once the shield is loaded', () => {
+  const s = shielded();
+  assert.deepEqual([s.result.status, s.result.marks], ['done', []]);
+  assert.deepEqual(s.rows.find(([w]) => w === 'shield bash'), ['shield bash', [9, 4, -1], ['1d4+4 bludgeoning']], 'Str 4 + expert martial 5');
+  const i = s.actions.findIndex((a) => a.attack?.weapon === 'shield bash');
+  const app = s.result.applications.find((a) => a.path === s.paths[`/stat_block/offense/offensive_actions/${i}`].app);
+  assert.deepEqual([app.path, app.parent, app.how], [`${SHIELD_STEP.id}/bash`, SHIELD_STEP.id, 'granted']);
+  // refsOf sees the grant only once the shield is loaded; a host calls it again until it lists nothing new.
+  const key = (r) => r.game_id;
+  assert.ok(!refsOf(ROOT, F1.steps).some((r) => key(r) === BASH.remastered['game-id']));
+  assert.deepEqual(refsOf(ROOT, F1.steps, s.load).filter((r) => key(r) === BASH.remastered['game-id']).map((r) => [r.book, r.page]), [['Player Core', 278]]);
+  // Until the bash is loaded, the build isn't finished.
+  const missing = build(ROOT, F1.steps, (ref) => (ref.game_id === BASH.remastered['game-id'] ? undefined : s.load(ref)), { registry: REGISTRY, lists: LISTS });
+  assert.notEqual(missing.status, 'done');
+  // A legacy shield grants the Core Rulebook's.
+  assert.deepEqual(mergeOverlay(PUB('shields/core_rulebook/steel_shield'), null).grants.map((g) => [g.id, g.ref.book, g.ref.page]), [['bash', 'Core Rulebook', 281]]);
+});
+
+test('Shield Bash: with a Shield Boss, two Strikes; two shields, two bashes and no mark; turning the equip off takes it; crossing out the bash keeps its Strike, crossed; a reinforced shield grants it', () => {
+  const BOSS = PUB('weapons/player_core/shield_boss');
+  const boss = shielded(undefined, [equip('01JG4ZA0000000000000000097', { name: 'Shield Boss', entry_id: BOSS['entry-id'], game_id: BOSS['game-id'], version: '1.0' })], { [BOSS['game-id']]: BOSS });
+  assert.deepEqual(boss.rows.filter(([w]) => /shield/.test(w)).map(([w, , d]) => [w, d]).sort(), [['shield bash', ['1d4+4 bludgeoning']], ['shield boss', ['1d6+4 bludgeoning']]]);
+  const two = shielded(undefined, [{ ...structuredClone(SHIELD_STEP), id: '01JG4ZA0000000000000000098' }]);
+  assert.deepEqual([two.result.marks, two.rows.filter(([w]) => w === 'shield bash').length], [[], 2]);
+  const off = shielded(undefined, [], {});
+  const offSteps = off.steps.map((x) => (x.id === SHIELD_STEP.id ? { ...x, on: false } : x));
+  const offDoc = characterDocument(build(ROOT, offSteps, off.load, { registry: REGISTRY, lists: LISTS }), { name: 'X' }).json;
+  assert.ok(!offDoc.stat_block.offense.offensive_actions.some((a) => a.attack?.weapon === 'shield bash'));
+  const crossed = shielded(undefined, [cross('01JG4ZA0000000000000000096', { app: `${SHIELD_STEP.id}/bash` })]);
+  const ci = crossed.actions.findIndex((a) => a.attack?.weapon === 'shield bash');
+  assert.ok(ci >= 0);
+  assert.equal(crossed.paths[`/stat_block/offense/offensive_actions/${ci}`].crossed, '01JG4ZA0000000000000000096');
+  const composed = PUB('composed/steel_shield_reinforcing_minor');
+  const ref = { base: { name: 'Steel Shield', game_id: composed['game-id'], version: '1.0' }, modifications: [{ effect_game_id: 'x', grade: 'minor', price_mode: 'full' }], json: {} };
+  const reinforced = shielded(undefined, [], { composed: mergeOverlay(composed, null) });
+  const rSteps = reinforced.steps.map((x) => (x.id === SHIELD_STEP.id ? { ...x, params: { item: ref } } : x));
+  const rDoc = characterDocument(build(ROOT, rSteps, reinforced.load, { registry: REGISTRY, lists: LISTS }), { name: 'X' }).json;
+  assert.ok(rDoc.stat_block.offense.offensive_actions.some((a) => a.attack?.weapon === 'shield bash'));
+});
+
+test('Treasure Vault shield traits with attacks of their own are not_encoded: Integrated, Shield Throw and Launching', () => {
+  const lines = (f) => mergeOverlay(PUB(`shields/treasure_vault_remastered/${f}`), null).not_encoded;
+  assert.deepEqual([lines('klar'), lines('meteor_shield'), lines('dart_shield')], [
+    ["Integrated 1d6 S (Versatile P): its attack isn't on the sheet"], ["Shield Throw 30 ft.: its attack isn't on the sheet"], ["Launching Dart: its attack isn't on the sheet"]]);
 });

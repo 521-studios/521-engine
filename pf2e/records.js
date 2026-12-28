@@ -47,11 +47,30 @@ const attribute = (name) => (typeof name === 'string' && ATTRIBUTES.includes(nam
 const list = (x) => (Array.isArray(x) ? x : []);
 const boost = (target, n) => ({ target: `boosts.${target}`, value: n });
 
+// A shield's Shield Bash (fc82.35, 521-Architect): "a maneuver in which you thrust or swing your shield to hit your foe"
+// (Player Core p. 278), its own weapon entry, granted from print by edition, so its Strike comes from print as any weapon's.
+// An attached boss or spikes is its own weapon and Strike, the player's choice ("attack with the spikes instead of a
+// shield bash"). The grant exists only once the shield is loaded, so a host calls refsOf again after loading (doc 14 §5).
+const bashRef = (entry_id, game_id, book, page) => ({ name: 'Shield Bash', entry_id, game_id, version: '1.0', book, page });
+const SHIELD_BASH = {
+  remastered: bashRef('f3a4b34e-a8ff-4746-8a9d-f3fce388a8ec', '27cd5985211568731adc65e29c49bca2', 'Player Core', 278),
+  legacy: bashRef('17dffdd8-c58c-407d-a12b-805675004697', '8ed2be82136bf57d6ebdd4ead97bbbf2', 'Core Rulebook', 281),
+};
+// Treasure Vault's shield traits that make attacks of their own; not on the sheet yet (fc82.36).
+const SHIELD_ATTACK_TRAITS = ['integrated', 'launching', 'shield throw'];
+function shieldRules(published) {
+  const traits = (published.stat_block.traits ?? []).filter((t) => typeof t?.name === 'string');
+  const not_encoded = traits.filter((t) => SHIELD_ATTACK_TRAITS.includes(t.name.toLowerCase()))
+    .map((t) => `${t.name}${t.value ? ` ${t.value}` : ''}: its attack isn't on the sheet`);
+  return { nodes: {}, effects: [], choices: [], not_encoded, grants: [{ id: 'bash', ref: { ...SHIELD_BASH[published.edition === 'legacy' ? 'legacy' : 'remastered'] } }] };
+}
+
 // The rules an ancestry's printed fields give (doc 14 §6, fc82.6), so its overlay never repeats a number: Hit Points
 // (or Hit Points by size, through the size choice), Speeds, its boosts and flaws with Player Core's alternate boosts
 // and voluntary flaws (p. 24), its additional languages, its size choice, and its name as ancestry.trait.
 export function printedRules(published) {
   if (published?.stat_block?.subtype === 'armor') return armorRules(published);
+  if (published?.stat_block?.subtype === 'shield') return shieldRules(published);
   if (published?.class !== null && typeof published?.class === 'object' && !Array.isArray(published.class)) return classRules(published);
   const a = published?.ancestry;
   if (a === null || typeof a !== 'object') return { nodes: {}, effects: [], choices: [], not_encoded: [] };
@@ -241,6 +260,8 @@ export function mergeOverlay(published, overlay) {
     ...(rules.damage ? { damage: { ...rules.damage, ...overlay.damage } } : {}),
     effects: [...(overlay.effects ?? []), ...given, ...rules.effects],
     ...(rules.choices.length ? { choices: [...rules.choices, ...(overlay.choices ?? [])] } : {}),
+    // Grants from print (a shield's Shield Bash, fc82.35) after the overlay's; one the overlay grants already, by id, isn't added.
+    ...(rules.grants?.length ? { grants: [...(overlay.grants ?? []), ...rules.grants.filter((g) => !(overlay.grants ?? []).some((o) => o?.id === g.id))] } : {}),
     ...(rules.not_encoded.length ? { not_encoded: [...(overlay.not_encoded ?? []), ...rules.not_encoded] } : {}),
     // Rule breaks the printed record carries (fc82.28): { id, node, text }, each an off_book mark on its own node.
     ...(rules.breaks?.length ? { breaks: [...(overlay.breaks ?? []), ...rules.breaks] } : {}),
