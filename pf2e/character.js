@@ -220,8 +220,9 @@ function write(result, { name, license } = {}, graph, drawn) {
   // Chain and wood armor specialization (fc82.18, Core Rulebook p. 275, Treasure Vault p. 9): an ability with its number,
   // named for the armor when an armor's line counts in the node, and for the effect when only a given bonus does.
   const armorApps = new Set(applications.filter((a) => a.how === 'equipped' && a.record.json?.stat_block && gearKind(a.record.json) === 'armor').map((a) => a.path));
-  // An armor's line counts when it reaches the node's number: an equal given bonus may be the one kept, and it's still the armor's.
-  const fromArmor = (n, v) => graph.explain(n).modifiers.some((m) => m.value === v && armorApps.has(String(m.source).slice(String(m.source).lastIndexOf('@') + 1)));
+  // Named for the armor whenever a worn armor's line is above 0 (521-Architect): an untyped or larger given bonus on top doesn't
+  // change that the specialization is active; explain() shows which line counts.
+  const fromArmor = (n) => graph.explain(n).modifiers.some((m) => m.value > 0 && armorApps.has(String(m.source).slice(String(m.source).lastIndexOf('@') + 1)));
   const critical = [];
   for (const [n, group, other, text, extra] of [
     ['armor_specialization.critical_reduction', 'chain', 'Critical damage reduction',
@@ -232,7 +233,7 @@ function write(result, { name, license } = {}, graph, drawn) {
       (v) => ({ damage: [section('attack_damage', { formula: String(v), damage_type: 'piercing' })] })],
   ]) {
     const v = value(n);
-    if (v > 0) critical.push([n, section('ability', { ability_type: 'automatic', name: fromArmor(n, v) ? `Armor Specialization (${group})` : other, text: text(v), value: v, ...extra(v) })]);
+    if (v > 0) critical.push([n, section('ability', { ability_type: 'automatic', name: fromArmor(n) ? `Armor Specialization (${group})` : other, text: text(v), value: v, ...extra(v) })]);
   }
   if (critical.length) (sb.defense.automatic_abilities ??= []).push(...critical.map(([, a]) => a));
 
