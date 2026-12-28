@@ -1652,3 +1652,23 @@ test('every bomb is thrown with an attack: Acid Flask persistent and splash only
   assert.deepEqual([bombMode({}, { name: 'N', text: 'You gain a +2 bonus to attack rolls. The bomb deals 2d6 void damage.' }).mode.item_bonus,
     bombMode({}, { name: 'N', text: 'You gain a bonus to attack rolls equal to 1.' }).not_encoded.length], [2, 1]);
 });
+
+// Backgrounds from print (fc82.38, 521-Architect): the published Guard with no overlay gives the fixture's hand-written
+// Guard's numbers and grants the remastered Quick Coercion from the generated feat table.
+test('Guard from print: the same character as the hand-written Guard, Quick Coercion granted', () => {
+  const json = read('./fixtures/character/published/backgrounds/player_core/guard.json');
+  const printed = { ...mergeOverlay(json, null), source: REFS.guard };
+  assert.equal(printed.not_encoded, undefined);
+  const slots = { boost: 'boost-str-cha', skill: 'lore' };
+  const steps = structuredClone(F1.steps).map((s) => {
+    const [app, id] = String(s.params?.slot ?? '').split('/');
+    return app === F1.steps[3].id && Object.values(slots).includes(id) ? { ...s, params: { ...s.params, slot: `${app}/${Object.keys(slots).find((k) => slots[k] === id)}` } } : s;
+  });
+  const strip = (doc) => JSON.parse(JSON.stringify(doc.stat_block));
+  assert.deepEqual(strip({ stat_block: write(steps, { [REFS.guard.game_id]: printed }).stat_block }), strip({ stat_block: write(F1.steps).stat_block }));
+  assert.deepEqual(printed.grants.map((g) => [g.id, g.ref.game_id, g.feat_kind]), [['quick_coercion', REFS.quick_coercion.game_id, 'skill']]);
+  // The free boost goes to another attribute than the restricted one.
+  const twice = steps.map((s) => (s.params?.slot === `${F1.steps[3].id}/boost-free` ? { ...s, params: { ...s.params, pick: { value: 'str' } } } : s));
+  const result = build(ROOT, twice, (ref) => (ref.game_id === REFS.guard.game_id ? printed : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(result.marks.map((m) => [m.code, m.slot, m.reason]), [['off_list', `${F1.steps[3].id}/boost-free`, 'not in options']]);
+});

@@ -7,6 +7,7 @@ import { CLASS_HP } from './modules.js';
 import { defaultStrikes, strikeRules } from './strikes.js';
 import { bombMode, bombVariant, isBomb } from './bombs.js';
 import { armorRules } from './armor.js';
+import { FEAT_REFS } from './feat-refs.js';
 
 // The overlay for a ref: by its entry_id (a published record's), else its id (a rule's, such as pf2e:rules:character).
 // null if there is none: such a record loads with no rules (§6). Indexed on first use, since goja's bundle defines
@@ -57,6 +58,83 @@ const SHIELD_BASH = {
   remastered: bashRef('f3a4b34e-a8ff-4746-8a9d-f3fce388a8ec', '27cd5985211568731adc65e29c49bca2', 'Player Core', 278),
   legacy: bashRef('17dffdd8-c58c-407d-a12b-805675004697', '8ed2be82136bf57d6ebdd4ead97bbbf2', 'Core Rulebook', 281),
 };
+// A background's rules from print (fc82.38, 521-Architect): its boosts, skills, Lores and feats, read from the fields;
+// anything else it prints is not_encoded, quoted. Boosts: the count is the text's ("Choose two", "gain one"): one
+// restricted pick if attributes lists any (fixed if one), or, with none and one more than the free count, open to all six
+// with the printed text (a deity's attribute); then the free ones, each "to a different attribute" than the restricted
+// one (Player Core p. 26). Skills: a skill or Lore is trained, a list a choice, a note alone ("any one skill of your
+// choice") a choice from the skills with the note, "Lore" a Lore the player names. Feats: by the generated table
+// (pf2e/feat-refs.js), since print links only an aonid, sometimes the other edition's; a choice among them by name.
+const COUNT = { one: 1, two: 2, three: 3, four: 4 };
+const sentences = (t) => String(t ?? '').split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+function backgroundRules(published) {
+  const b = published.background;
+  const edition = published.edition === 'legacy' ? 'legacy' : 'remastered';
+  const nodes = {};
+  const effects = [];
+  const choices = [];
+  const grants = [];
+  const not_encoded = [];
+  const ab = b.attribute_boosts;
+  if (ab && typeof ab === 'object') {
+    const A = list(ab.attributes).map(attribute).filter(Boolean);
+    const F = Number.isInteger(ab.free) ? ab.free : 0;
+    const n = COUNT[/\b(?:choose|gain)\s+(one|two|three|four)\b/i.exec(ab.text ?? '')?.[1]?.toLowerCase()];
+    const open = !A.length && n === F + 1;
+    const restricted = A.length || open ? 1 : 0;
+    if (n !== restricted + F) not_encoded.push(`Attribute boosts: "${ab.text ?? ''}"`);
+    else {
+      // A free boost goes to a different attribute than the restricted one: it sets background.{app}.boost.<attr>.
+      for (const t of ATTRIBUTES) nodes[`background.{app}.boost.${t}`] = { base: 0 };
+      const mark = (t) => [boost(t, 1), { target: `background.{app}.boost.${t}`, value: 1 }];
+      if (A.length === 1) effects.push(...mark(A[0]));
+      else if (restricted) choices.push({ id: 'boost', level: 1, options: open ? ATTRIBUTES : A, ...(open ? { text: ab.text } : {}), effects: mark('{pick}') });
+      if (F) {
+        choices.push({ id: 'boost-free', level: 1, count: F, distinct: true, ...(F > 1 && !restricted ? { text: ab.text } : {}),
+          options: ATTRIBUTES.map((t) => (restricted ? { id: t, when: { node: `background.{app}.boost.${t}`, max: 0 } } : t)), effects: [boost('{pick}', 1)] });
+      }
+    }
+  }
+  const benefits = b.benefits;
+  if (!benefits || typeof benefits !== 'object') not_encoded.push(`${published.name} prints no skill or feat benefits`);
+  else {
+    const training = benefits.training ?? {};
+    let skill = 0;
+    for (const e of list(training.skills)) {
+      const names = list(e?.choices).map((c) => c?.name).filter((x) => typeof x === 'string');
+      // Only choices take an id, so a fixed skill doesn't move them: 'skill', 'skill-2'.
+      const next = () => `skill${skill++ ? `-${skill}` : ''}`;
+      const lore = (x) => /\blore$/i.test(x);
+      if (!names.length) { choices.push({ id: next(), level: 1, from: { list: 'skills' }, text: benefits.text, effects: [rankUp('skills.{pick}', 1)] }); continue; }
+      // "Lore" alone is a Lore the player names.
+      if (names.some((x) => x.toLowerCase() === 'lore')) { choices.push({ id: next(), level: 1, new: 'skill', text: benefits.text, effects: [rankUp('skills.{pick}', 1)] }); continue; }
+      const ids = names.map(entryId);
+      if (ids.length === 1) effects.push({ ...rankUp(`skills.${ids[0]}`, 1), ...(lore(names[0]) ? { new: 'skill' } : {}) });
+      else choices.push({ id: next(), level: 1, options: ids, ...(names.some(lore) ? { new: 'skill' } : {}), effects: [rankUp('skills.{pick}', 1)] });
+    }
+    let feat = 0;
+    for (const e of list(training.feats)) {
+      const cs = list(e?.choices);
+      const id = `feat${cs.length === 1 ? '' : feat++ ? `-${feat}` : ''}`;
+      if (!cs.length) { choices.push({ id, level: 1, feat_kind: 'skill', text: benefits.text, from: { type: 'feat', traits: ['skill'], level: { max: 1 } } }); continue; }
+      const refs = cs.map((c) => [c, c?.link?.aonid !== undefined ? FEAT_REFS[edition][c.link.aonid] : undefined]);
+      const lost = refs.filter(([, r]) => !r).map(([c]) => c?.name ?? 'a feat');
+      if (lost.length) { not_encoded.push(...lost.map((x) => `${x}: not in the feat table (pf2e/feat-refs.js), so not granted`)); continue; }
+      const kind = refs[0][1].kind;
+      if (refs.length === 1) {
+        const { kind: _k, ...ref } = refs[0][1];
+        grants.push({ id: entryId(ref.name), level: 1, ref, feat_kind: kind });
+      } else choices.push({ id, level: 1, feat_kind: kind, from: { type: 'feat', names: refs.map(([, r]) => r.name), level: { max: 1 } } });
+    }
+    // Every other sentence is a rule not on the sheet, quoted ("You gain the Assurance skill feat with Athletics" too, until fc82.39).
+    for (const t of sentences(benefits.text)) {
+      if (/^you(?:['’]re| are) trained in\b/i.test(t) || /^you gain the [^.]+? (?:skill |general )?feat\.$/i.test(t) || /^you gain (?:one|a|an) [^.]*feat of your choice\.$/i.test(t)) continue;
+      not_encoded.push(`${published.name}: "${t}"`);
+    }
+  }
+  return { nodes, effects, choices, grants, not_encoded };
+}
+
 function shieldRules(published) {
   return { nodes: {}, effects: [], choices: [], not_encoded: [], grants: [{ id: 'bash', ref: { ...SHIELD_BASH[published.edition === 'legacy' ? 'legacy' : 'remastered'] } }] };
 }
@@ -126,6 +204,7 @@ function shieldAttacks(published) {
 export function printedRules(published) {
   if (published?.stat_block?.subtype === 'armor') return armorRules(published);
   if (published?.stat_block?.subtype === 'shield') return shieldRules(published);
+  if (published?.background !== null && typeof published?.background === 'object' && !Array.isArray(published.background)) return backgroundRules(published);
   if (published?.class !== null && typeof published?.class === 'object' && !Array.isArray(published.class)) return classRules(published);
   const a = published?.ancestry;
   if (a === null || typeof a !== 'object') return { nodes: {}, effects: [], choices: [], not_encoded: [] };
