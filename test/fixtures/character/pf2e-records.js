@@ -96,13 +96,12 @@ const FIGHTER_JSON = JSON.parse(readFileSync(new URL('./published/classes/player
 const FIGHTER = { ...mergeOverlay(FIGHTER_JSON, overlayFor({ entry_id: FIGHTER_JSON['entry-id'] })), source: REFS.fighter };
 const FEATURES = OVERLAYS.filter((o) => o.type === 'class_feature');
 
-const NATURAL_AMBITION = {
-  id: 'pf2e:feat:natural-ambition', name: 'Natural Ambition', type: 'feat', source: REFS.natural_ambition, level: 1, traits: ['human'],
-  choices: [feat('class-feat', 1, { traits: [{ node: 'class.trait' }], level: { max: 1 } }, 'class')],
-};
-const TOUGHNESS = { id: 'pf2e:feat:toughness', name: 'Toughness', type: 'feat', source: REFS.toughness, level: 1, traits: ['general'], effects: [{ target: 'hp_max', from: 'level' }] };
-// Feats whose effects aren't numbers on the sheet: a record with no effects (labs.md §6, "not encoded").
 const plain = (key, type = 'feat', rest = {}) => ({ id: `pf2e:${type}:${key.replaceAll('_', '-')}`, name: REFS[key].name, type, source: REFS[key], ...rest });
+// The real overlays (pf2e/records/feat, fc82.39) on a stand-in for the published feat.
+const realFeat = (key, rest) => { const { entry_id: _id, ...overlay } = overlayFor({ entry_id: REFS[key].entry_id }); return { ...plain(key, 'feat', rest), ...overlay }; };
+const NATURAL_AMBITION = realFeat('natural_ambition', { level: 1, traits: ['human'] });
+const TOUGHNESS = realFeat('toughness', { level: 1, traits: ['general'] });
+// Feats whose effects aren't numbers on the sheet: a record with no effects (labs.md §6, "not encoded").
 const PRINTED_FEATS = Object.fromEntries(['shield_block', 'reactive_shield'].map((k) => [k, JSON.parse(readFileSync(new URL(`./published/feats/player_core/${k}.json`, import.meta.url), 'utf8'))]));
 // A feat's level and traits, as Player Core prints them, for the slots' filters (doc 14 §4).
 const FEATS = {

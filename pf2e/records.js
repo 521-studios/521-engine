@@ -1,7 +1,7 @@
 // Published records and their overlays (doc 14 §6). A host's loadRecord returns mergeOverlay(published, overlay):
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
-import { OVERLAYS } from './records/index.js';
+import { NO_RULES, OVERLAYS } from './records/index.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from './rules.js';
 import { CLASS_HP, SKILL_SLOTS } from './modules.js';
 import { defaultStrikes, strikeRules } from './strikes.js';
@@ -390,7 +390,14 @@ function graded(published, variant) {
   };
 }
 
+// A feat printed as one you can take more than once (126 of 7,838 in pfsrd2-data; the 6 other "this feat again"
+// sentences are about using it again).
+const REPEATABLE = /\byou can (?:select|take|choose) this feat (?:more than once|multiple times|again)\b|\bif you (?:select|take|choose) this feat (?:again|more than once|multiple times)\b|\beach time you (?:select|take|choose) this feat\b/i;
+
 export function mergeOverlay(published, overlay, { variant } = {}) {
+  // A published feat or heritage with no overlay and not reviewed as needing nothing says so (fc82.39), so a sheet
+  // never looks complete when it isn't.
+  const unread = overlay == null && ['feat', 'heritage'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
   overlay ??= {};
   const grade = graded(published, variant);
   const armed = shieldAttacks(grade.json);
@@ -405,6 +412,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(traits.length ? { traits } : {}),
     // A heritage's ancestry, by name (fc82.6): the remastered and legacy Elf are different records.
     ...(typeof published?.heritage?.ancestry?.name === 'string' ? { ancestry: entryId(published.heritage.ancestry.name) } : {}),
+    ...(published?.type === 'feat' && REPEATABLE.test(JSON.stringify(body ?? null)) ? { repeatable: true } : {}),
   };
   overlay = { ...own, ...overlay };
   const given = publishedEffects(published);
@@ -422,6 +430,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   // A published weapon whose overlay lists none gets its Strikes from print (fc82.33); an overlay's own win whole.
   const strikes = overlay.strikes ?? grade.strikes ?? armed?.strikes ?? (published?.type === 'weapon' ? defaultStrikes(published) : undefined);
   rules.not_encoded.push(...(grade.not_encoded ?? []), ...(armed?.not_encoded ?? []));
+  if (unread) rules.not_encoded.push(`${published.name ?? 'This record'}: its rules aren't read yet`);
   let built;
   if (strikes && !Object.keys(overlay.nodes ?? {}).some((k) => k.startsWith('strikes.'))) {
     const strike = strikeRules(published, strikes);
