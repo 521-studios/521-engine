@@ -98,6 +98,15 @@ export const TYPED_TARGETS = ['speed', 'resistances.'];
 export const SPEEDS = ['climb', 'swim', 'fly', 'burrow'];
 // The damage types a character's resistance may name (Player Core p. 409). Two that apply to one instance of damage
 // don't add: "use only the highest applicable resistance value" (p. 408).
+// Armor property runes that grant a resistance to a damage type the crafter chooses (fc82.28, 521-Architect): its value by
+// grade, and the types the book lists. "You gain resistance 5 to acid, cold, electricity, or fire. The crafter chooses the
+// damage type when creating the rune" (GM Core p. 226; Core Rulebook p. 582); greater "resistance 10". Energy-absorbing
+// (Kingmaker Companion Guide p. 104): 5, greater 10, and a reaction. Each kind's runes must give different types.
+export const ARMOR_RESISTANCE_RUNES = {
+  'energy-resistant': { value: 5, greater: 10, types: ['acid', 'cold', 'electricity', 'fire'] },
+  'energy-absorbing': { value: 5, greater: 10, types: ['acid', 'cold', 'electricity', 'fire'],
+    text: 'its reaction, which deals damage of its type when it resists damage from a foe (4d6 at greater), isn\'t encoded' },
+};
 export const RESISTANCES = ['acid', 'bleed', 'bludgeoning', 'cold', 'electricity', 'energy', 'fire', 'force', 'mental', 'physical', 'piercing',
   'poison', 'precision', 'slashing', 'sonic', 'spirit', 'vitality', 'void'];
 

@@ -232,6 +232,8 @@ export function mergeOverlay(published, overlay) {
     effects: [...(overlay.effects ?? []), ...given, ...rules.effects],
     ...(rules.choices.length ? { choices: [...rules.choices, ...(overlay.choices ?? [])] } : {}),
     ...(rules.not_encoded.length ? { not_encoded: [...(overlay.not_encoded ?? []), ...rules.not_encoded] } : {}),
+    // Rule breaks the printed record carries (fc82.28): { id, node, text }, each an off_book mark on its own node.
+    ...(rules.breaks?.length ? { breaks: [...(overlay.breaks ?? []), ...rules.breaks] } : {}),
   };
 }
 

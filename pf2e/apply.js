@@ -207,6 +207,10 @@ export const propertyRunes = (item) => (Array.isArray(item.stat_block.runes) ? i
   .filter((r) => r?.form === 'property' && typeof r.name === 'string')
   // The catalog names a grade after the rune ('Flaming (Greater)'); printed gear puts it first ('greater flaming').
   .map((r) => lower(r.name).trim().replace(new RegExp(`^(.+) \\((${GRADES})\\)$`), '$2 $1'));
+// The same runes with what the crafter chose (data API item apply's choices, bd 3lz7g), each { name, choices? } (fc82.28).
+export const propertyRuneEntries = (item) => (Array.isArray(item.stat_block.runes) ? item.stat_block.runes : [])
+  .filter((r) => r?.form === 'property' && typeof r.name === 'string')
+  .map((r) => ({ name: lower(r.name).trim().replace(new RegExp(`^(.+) \\((${GRADES})\\)$`), '$2 $1'), ...(isObject(r.choices) ? { choices: r.choices } : {}) }));
 export const baseRune = (name) => name.replace(new RegExp(`^(?:${GRADES}) `), '');
 // Own keys only, so a rune named 'constructor' adds nothing. A rune and its greater form count once.
 const runeDamage = (runes, edition) => {
