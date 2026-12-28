@@ -1672,3 +1672,25 @@ test('Guard from print: the same character as the hand-written Guard, Quick Coer
   const result = build(ROOT, twice, (ref) => (ref.game_id === REFS.guard.game_id ? printed : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
   assert.deepEqual(result.marks.map((m) => [m.code, m.slot, m.reason]), [['off_list', `${F1.steps[3].id}/boost-free`, 'not in options']]);
 });
+
+// Review of #162: a conditional entry isn't given, a count is a count, a note is said, a training sentence that also
+// gains something is quoted.
+test('backgrounds: conditional skills and feats are quoted not given; a skill count; a feat note; a training sentence with more is quoted', () => {
+  const choice = (name, more = {}) => ({ name, ...more });
+  const bg = (training, text) => ({ name: 'Odd', type: 'background', edition: 'remastered',
+    background: { attribute_boosts: { attributes: [], free: 2, text: 'You gain two free attribute boosts.' }, benefits: { text, training } } });
+  const r = mergeOverlay(bg({
+    skills: [{ choices: [choice('Scouting Lore')], condition: 'If you have the Underdog persona trait' },
+      { count: 2, choices: ['Abyss Lore', 'Axis Lore', 'Hell Lore'].map((n) => choice(n)) }],
+    feats: [{ choices: [choice('Titan Swing', { link: { aonid: 5226 } })], condition: 'If you choose troll' },
+      { choices: [choice('Quick Coercion', { link: { aonid: 822 } })], note: 'with Intimidation' }],
+  }, "You're trained in two Lores. You're trained in Arcana and you gain resistance to fire equal to half your level."), null);
+  assert.deepEqual(r.effects.filter((e) => /skills/.test(e.target)), []);
+  assert.deepEqual(r.choices.filter((c) => c.id.startsWith('skill')).map((c) => [c.count, c.distinct, c.options]), [[2, true, ['abyss_lore', 'axis_lore', 'hell_lore']]]);
+  assert.deepEqual(r.grants.map((g) => g.ref.name), ['Quick Coercion']);
+  assert.deepEqual(r.not_encoded, [
+    'Odd: Scouting Lore "If you have the Underdog persona trait": not on the sheet',
+    'Odd: Titan Swing "If you choose troll": not on the sheet',
+    'Odd: Quick Coercion "with Intimidation": not on the sheet',
+    `Odd: "You're trained in Arcana and you gain resistance to fire equal to half your level."`]);
+});

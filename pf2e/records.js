@@ -100,23 +100,33 @@ function backgroundRules(published) {
   else {
     const training = benefits.training ?? {};
     let skill = 0;
+    // An entry print gives only on a condition ("If you have the Underdog persona trait") isn't given; it's quoted (review of #162).
+    const conditional = (e, what) => (typeof e?.condition === 'string' ? (not_encoded.push(`${published.name}: ${what} "${e.condition}": not on the sheet`), true) : false);
+    const names_ = (e) => list(e?.choices).map((c) => c?.name).filter((x) => typeof x === 'string');
     for (const e of list(training.skills)) {
-      const names = list(e?.choices).map((c) => c?.name).filter((x) => typeof x === 'string');
+      const names = names_(e);
+      if (conditional(e, names.join(' or ') || 'a skill')) continue;
+      // Several of one entry (Concordance Researcher: 4 of 6 Lores) are one choice with its count.
+      const many = Number.isInteger(e?.count) && e.count > 1 ? { count: e.count, distinct: true } : {};
+      const text = typeof e?.note === 'string' ? e.note : benefits.text;
       // Only choices take an id, so a fixed skill doesn't move them: 'skill', 'skill-2'.
       const next = () => `skill${skill++ ? `-${skill}` : ''}`;
       const lore = (x) => /\blore$/i.test(x);
-      if (!names.length) { choices.push({ id: next(), level: 1, from: { list: 'skills' }, text: benefits.text, effects: [rankUp('skills.{pick}', 1)] }); continue; }
+      if (!names.length) { choices.push({ id: next(), level: 1, ...many, from: { list: 'skills' }, text, effects: [rankUp('skills.{pick}', 1)] }); continue; }
       // "Lore" alone is a Lore the player names.
-      if (names.some((x) => x.toLowerCase() === 'lore')) { choices.push({ id: next(), level: 1, new: 'skill', text: benefits.text, effects: [rankUp('skills.{pick}', 1)] }); continue; }
+      if (names.some((x) => x.toLowerCase() === 'lore')) { choices.push({ id: next(), level: 1, ...many, new: 'skill', text, effects: [rankUp('skills.{pick}', 1)] }); continue; }
       const ids = names.map(entryId);
-      if (ids.length === 1) effects.push({ ...rankUp(`skills.${ids[0]}`, 1), ...(lore(names[0]) ? { new: 'skill' } : {}) });
-      else choices.push({ id: next(), level: 1, options: ids, ...(names.some(lore) ? { new: 'skill' } : {}), effects: [rankUp('skills.{pick}', 1)] });
+      if (ids.length === 1 && !many.count) effects.push({ ...rankUp(`skills.${ids[0]}`, 1), ...(lore(names[0]) ? { new: 'skill' } : {}) });
+      else choices.push({ id: next(), level: 1, ...many, options: ids, ...(names.some(lore) ? { new: 'skill' } : {}), effects: [rankUp('skills.{pick}', 1)] });
     }
     let feat = 0;
     for (const e of list(training.feats)) {
       const cs = list(e?.choices);
+      if (conditional(e, names_(e).join(' or ') || 'a feat')) continue;
+      // "with Athletics", "for Boneyard Lore": the feat is given, what it's for isn't yet (fc82.39).
+      for (const n of [e?.note, ...cs.map((c) => c?.note)].filter((x) => typeof x === 'string')) not_encoded.push(`${published.name}: ${names_(e).join(' or ')} "${n}": not on the sheet`);
       const id = `feat${cs.length === 1 ? '' : feat++ ? `-${feat}` : ''}`;
-      if (!cs.length) { choices.push({ id, level: 1, feat_kind: 'skill', text: benefits.text, from: { type: 'feat', traits: ['skill'], level: { max: 1 } } }); continue; }
+      if (!cs.length) { choices.push({ id, level: 1, feat_kind: 'skill', text: typeof e?.note === 'string' ? e.note : benefits.text, from: { type: 'feat', traits: ['skill'], level: { max: 1 } } }); continue; }
       const refs = cs.map((c) => [c, c?.link?.aonid !== undefined ? FEAT_REFS[edition][c.link.aonid] : undefined]);
       const lost = refs.filter(([, r]) => !r).map(([c]) => c?.name ?? 'a feat');
       if (lost.length) { not_encoded.push(...lost.map((x) => `${x}: not in the feat table (pf2e/feat-refs.js), so not granted`)); continue; }
@@ -128,7 +138,10 @@ function backgroundRules(published) {
     }
     // Every other sentence is a rule not on the sheet, quoted ("You gain the Assurance skill feat with Athletics" too, until fc82.39).
     for (const t of sentences(benefits.text)) {
-      if (/^you(?:['’]re| are) trained in\b/i.test(t) || /^you gain the [^.]+? (?:skill |general )?feat\.$/i.test(t) || /^you gain (?:one|a|an) [^.]*feat of your choice\.$/i.test(t)) continue;
+      // Only a sentence that is training and nothing more: one that also gains something ("and you gain resistance…",
+      // "…Assurance with that skill") is quoted (review of #162).
+      const training = /^you(?:['’]re| are) trained in\b/i.test(t) && !/\b(?:gain|resistance|language)\b/i.test(t);
+      if (training || /^you gain the [^.]+? (?:skill |general )?feats?\.$/i.test(t)) continue;
       not_encoded.push(`${published.name}: "${t}"`);
     }
   }
