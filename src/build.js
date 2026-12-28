@@ -32,7 +32,7 @@ const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s
 // Each mark's kind (fc82.19, 521-Architect): rule, a departure from the book a GM may approve (red until then); ask, a
 // pick that needs the GM's say on access; fault, something wrong with the records or the build; info, nothing broken.
 const KIND = {
-  off_list: 'rule', over_count: 'rule', over_pool: 'rule', over_max: 'rule', not_distinct: 'rule', repeated: 'rule', given: 'rule', homemade: 'rule',
+  off_list: 'rule', over_count: 'rule', over_pool: 'rule', over_max: 'rule', not_distinct: 'rule', repeated: 'rule', given: 'rule', homemade: 'rule', crossed_out: 'rule',
   superseded: 'info', already_has: 'info',
 };
 const ASK = 'needs access, ask your GM';
@@ -44,6 +44,15 @@ const noteOn = (p) => {
   const ok = (k) => typeof on[k] === 'string' && on[k] !== '';
   return (keys === 'app' && ok('app')) || (keys === 'node' && ok('node')) || (keys === 'entry,list' && ok('list') && ok('entry')) ? on : undefined;
 };
+// A cross step's subject (fc82.20): { app } or { app, line }, line an effect as its record writes it, unfilled.
+const crossOn = (p) => {
+  const on = p?.on;
+  if (on === null || typeof on !== 'object' || typeof on.app !== 'string' || on.app === '') return undefined;
+  const keys = Object.keys(on).sort().join();
+  return keys === 'app' || (keys === 'app,line' && on.line !== null && typeof on.line === 'object' && !Array.isArray(on.line)) ? on : undefined;
+};
+// JSON with every object's keys sorted, so two lines match whatever their key order.
+const canon = (x) => JSON.stringify(x, (k, v) => (v !== null && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((n) => [n, v[n]])) : v));
 const slotOf = (slot) => [slot.slice(0, slot.lastIndexOf('/')), slot.slice(slot.lastIndexOf('/') + 1)];
 
 // Every record the build can need, for the host to fetch in one batch: the steps' picks and items, and the grants of
@@ -192,6 +201,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     // A note (fc82.19, labs.md §3): text about an application, a number or a list entry. It changes nothing; its subject is
     // checked once the build is done, and a note whose subject is gone waits like any step.
     if (s.kind === 'note') return noteOn(s.params) ? true : (wait(s, 'malformed step'), false);
+    // A cross (fc82.20) changes nothing in the replay: what it crosses out is settled after the passes, from the steps.
+    if (s.kind === 'cross') return crossOn(s.params) ? true : (wait(s, 'malformed step'), false);
     if (s.kind !== 'choice') return wait(s, `${s.kind} steps are not supported yet`), false;
     const { slot, pick } = s.params ?? {};
     if (typeof slot !== 'string' || !slot.includes('/') || pick === null || typeof pick !== 'object') return wait(s, 'malformed step'), false;
@@ -271,10 +282,43 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   }
   for (const [record, [first, ...rest]] of copies) if (!apps.get(first).record.repeatable) for (const path of rest) mark('repeated', { app: path, record, first });
 
+  // Crossed out (fc82.20, labs.md §5): an application that was granted, picked or given, whole or one line of its record.
+  // The application stays, with its choices, answers and grants; only its own effects stop counting, before the user
+  // caps are counted. Lines on its own {app} nodes stay when it's crossed out whole, so a crossed-out claw's Strike
+  // doesn't print +0. Of two steps on one subject the smallest step id counts; the other is superseded.
+  const crossed = new Map(); // app -> { whole?, lines: Set of effect indices }
+  const crossings = []; // { step, app, line?, effects? }, by step id
+  const subjects = new Map();
+  const pickSteps = new Set(picks.map((p) => p.step.id));
+  for (const s of on.filter((x) => x.kind === 'cross' && status.get(x.id)?.status === 'applied').sort((a, b) => cmp(a.id, b.id))) {
+    const { app, line } = s.params.on;
+    const a = apps.get(app);
+    const why = app === 'root' || app.startsWith('root/new:') ? "the rules' own arithmetic can't be crossed out"
+      : pickSteps.has(app) ? 'a value pick: change the pick' : a?.from.how === 'equipped' ? 'turn off its equip step'
+        : a === undefined || a.from.how === 'root' ? 'nothing to cross out' : undefined;
+    if (why) { wait(s, why); continue; }
+    const effects = line === undefined ? undefined : (a.record.effects ?? []).flatMap((e, i) => (canon(e) === canon(line) ? [i] : []));
+    if (effects?.length === 0) { wait(s, 'nothing to cross out'); continue; }
+    const key = `${app}\u0000${line === undefined ? '' : canon(line)}`;
+    if (subjects.has(key)) { mark('superseded', { step: s.id, on: { ...s.params.on }, by: subjects.get(key) }); continue; }
+    subjects.set(key, s.id);
+    const c = crossed.get(app) ?? { lines: new Set() };
+    if (effects) effects.forEach((i) => c.lines.add(i));
+    else c.whole = true;
+    crossed.set(app, c);
+    crossings.push({ step: s.id, app, ...(line !== undefined ? { line, effects } : {}) });
+    mark('crossed_out', { step: s.id, app, ...(effects ? { effects } : {}) });
+  }
+  const crossedOut = (app, record) => {
+    const c = crossed.get(app);
+    if (!c) return undefined;
+    return new Set((record.effects ?? []).flatMap((e, i) => (c.lines.has(i) || (c.whole && !(typeof e?.target === 'string' && e.target.includes('{app}'))) ? [i] : [])));
+  };
+
   // Load in a fixed order: by level, then by application path (doc 14 §5, step 5). A global node a second
   // application declares is shared; a different base or data marks node_conflict.
   const unsorted = [
-    ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: record, user })),
+    ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: record, user, crossed: crossedOut(path, record) })),
     ...expansions.values(),
     ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user })),
   ];
@@ -311,18 +355,23 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // reaches them counts them as pairs, from published appends and user ones alike (521-Architect on #133: 100 user
   // appends and wildcard lines on them stayed under every cap and ran Node out of memory).
   const pairNames = new Set(nodes);
+  // The numbers a crossed-out append would have made: a line on one is left without its number on purpose, so it isn't
+  // marked bad_reference (521-Architect, fc82.20).
+  const orphans = new Set();
+  const live = (o) => (o.obj.effects ?? []).filter((_, i) => !o.crossed?.has(i));
   for (const o of unsorted) {
-    for (const e of o.obj.effects ?? []) {
-      if (e?.op !== 'append') continue;
+    (o.obj.effects ?? []).forEach((e, i) => {
+      if (e?.op !== 'append') return;
       const t = fill(e.target, '{app}', o.app);
-      for (const d of wild(t) ? damagesOf(t) : damages.has(t) ? [t] : []) for (const k of ['count', 'die', 'flat']) pairNames.add(`${d}.${o.obj.id}@${o.app}.${k}`);
-    }
+      const to = o.crossed?.has(i) ? orphans : pairNames;
+      for (const d of wild(t) ? damagesOf(t) : damages.has(t) ? [t] : []) for (const k of ['count', 'die', 'flat']) to.add(`${d}.${o.obj.id}@${o.app}.${k}`);
+    });
   }
   const pairsOf = matcher(pairNames);
   const reach = (t) => (wild(t) ? pairsOf(t).length : 1);
   let over = false;
   for (const o of unsorted.filter((x) => x.user).sort((a, b) => cmp(a.app, b.app))) {
-    const effects = o.obj.effects ?? [];
+    const effects = live(o);
     const cost = { effects: effects.length, reads: effects.filter((e) => e.from !== undefined).length, pairs: effects.reduce((n, e) => n + reach(fill(e.target, '{app}', o.app)), 0),
       appends: effects.reduce((n, e) => n + (e.op === 'append' ? reachDamage(fill(e.target, '{app}', o.app)) : 0), 0) };
     const limit = over ? used.limit : Object.keys(caps).find((k) => used[k] + cost[k] > caps[k]);
@@ -336,9 +385,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // User records load after every published one, so a node both declare is always the published record's (a user
   // record can't take over a published node's base or data, only add effects to it).
   const objects = unsorted.sort((a, b) => (a.user === true) - (b.user === true) || a.level - b.level || cmp(a.app, b.app))
-    .map(({ app, level: at, obj, user }) => {
-      // Effects above the character's level don't count yet; index keeps each one's place in its record (§5).
-      const index = (obj.effects ?? []).flatMap((e, i) => ((e.level ?? 0) <= level ? [i] : []));
+    .map(({ app, level: at, obj, user, crossed: out }) => {
+      // Effects above the character's level don't count yet, nor crossed-out ones; index keeps each one's place in its
+      // record (§5).
+      const index = (obj.effects ?? []).flatMap((e, i) => ((e.level ?? 0) <= level && !out?.has(i) ? [i] : []));
       return { app, level: at, obj: { ...obj, effects: index.map((i) => obj.effects[i]) }, index, user };
     });
   const owner = new Map(objects.map((o) => [`${o.obj.id}@${o.app}`, o]));
@@ -386,12 +436,12 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     if (!o.user || o.bad) continue;
     o.obj.effects.forEach((e, i) => {
       const t = fill(e.target, '{app}', o.app);
-      if (typeof t === 'string' && !t.includes('*') && !known.has(t)) mark('bad_reference', { app: o.app, effect: o.index[i], node: t });
+      if (typeof t === 'string' && !t.includes('*') && !known.has(t) && !orphans.has(t)) mark('bad_reference', { app: o.app, effect: o.index[i], node: t });
       // A from that names no number node is dropped here, all at once, not one resolve at a time (fc82.19).
       const f = fill(e.from, '{app}', o.app);
       if (typeof f === 'string' && !numbers.has(f)) {
         unread.push([`${o.obj.id}@${o.app}`, i]);
-        mark('bad_reference', { app: o.app, effect: o.index[i], node: f });
+        if (!orphans.has(f)) mark('bad_reference', { app: o.app, effect: o.index[i], node: f });
       }
     });
   }
@@ -451,7 +501,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         const o = owner.get(source);
         drop.push([source, effect]);
         if (e.code === 'cycle') cycled(o, effect, e.path);
-        else mark('bad_reference', { app: o.app, effect: o.index[effect], node: e.node });
+        else if (!orphans.has(e.node)) mark('bad_reference', { app: o.app, effect: o.index[effect], node: e.node });
       }
     }
     graph.removeEffects(drop);
@@ -650,6 +700,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     steps: steps.map((s) => ({ id: s.id, ...status.get(s.id) })),
     marks,
     notes,
+    // Each cross step that counts (fc82.20), by step id: { step, app, line?, effects? }.
+    crossed: crossings,
     open,
     held,
   };

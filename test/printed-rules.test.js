@@ -10,7 +10,7 @@ import { mergeOverlay, overlayFor, ownRecord, printedRules, shippedRecords } fro
 import { strikeRules } from '../pf2e/strikes.js';
 import { validate } from './helpers/json-schema.js';
 import { OVERLAYS } from '../pf2e/records/index.js';
-import { characterDocument } from '../pf2e/character.js';
+import { characterDocument, play } from '../pf2e/character.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const ELF = read('ancestries/player_core/elf');
@@ -494,4 +494,20 @@ test('critical specialization from print (fc82.17): each weapon\'s Strike carrie
   assert.deepEqual([mastery.effects, mastery.not_encoded], [[{ target: 'critical_specialization.master', op: 'rank', value: 1 }], undefined]);
   const run = (rank, granted) => MODULES[printed.effects.at(-1).compute]({ graph: { resolve: (n) => (n === 'critical_specialization.master' ? granted : n.startsWith('rank.weapon_groups') ? rank : 0) }, args: printed.effects.at(-1).args });
   assert.deepEqual([run(2, 1), run(3, 1), run(4, 1), run(4, 0)], [0, 1, 1, 0]);
+});
+
+test('cross (fc82.20): a crossed-out Fist keeps the lines on its own nodes; its Strike stays, crossed, and play offers none of its switches', () => {
+  const G = (k) => `01JG4ZG00000000000000000${String(k).padStart(2, '0')}`;
+  const { input } = pc(HUMAN);
+  const run = (...more) => build(ROOT, [...input, ...more], recordFor, { registry: REGISTRY, lists: LISTS });
+  const cross = { kind: 'cross', id: G(1), v: 1, params: { on: { app: 'root/fist' } } };
+  const brawler = { kind: 'give', id: G(2), v: 1, params: { record: { json: { name: 'Brawler', effects: [{ target: 'strikes.root/fist.melee.attack', value: 1, against: 'undead' }] } } } };
+  const plain = characterDocument(run(), { name: 'X' });
+  const r = run(cross);
+  const { json, paths } = characterDocument(r, { name: 'X' });
+  assert.deepEqual(json.stat_block.offense.offensive_actions, plain.json.stat_block.offense.offensive_actions, 'not a +0 attack');
+  assert.equal(paths['/stat_block/offense/offensive_actions/0'].crossed, G(1));
+  assert.deepEqual([play(run()).switches.damage_types, play(r).switches.damage_types], [[{ type: 'bludgeoning', on: true }], []]);
+  assert.deepEqual(play(run(brawler)).switches.situations.map((x) => x.against), ['undead']);
+  assert.deepEqual(play(run(brawler, cross)).switches.situations, []);
 });
