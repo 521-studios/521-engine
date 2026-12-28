@@ -1,6 +1,6 @@
 // Remastered conditions (Player Core) as game objects. Effects name generic nodes, never document paths,
 // so a condition works on anything with these nodes: a converted creature or a character.
-import { DRAINED_HP } from './modules.js';
+import { DRAINED_HP, DRAINED_HP_CHARACTER, FINESSE_CLUMSY, FINESSE_ENFEEBLED, WHEN_NODE } from './modules.js';
 
 // Effects name a role, not a node (fc82.29, 521-Architect): each role is a converted creature's nodes or a character's.
 // checks: every check and DC (AC, Perception, saves, skills, each Strike's attack bonus, and a character's class DC).
@@ -8,14 +8,30 @@ import { DRAINED_HP } from './modules.js';
 const NODES = {
   creature: { checks: ['ac', 'perception', 'saving_throws.*', 'skills.*', 'attacks.*.bonus'], ac: ['ac'], perception: ['perception'], skills: ['skills.*'],
     saves: ['saving_throws.*'], reflex: ['saving_throws.reflex'], attacks: ['attacks.*.bonus'], speeds: ['speed.*'], damage: ['attacks.*.damage.*.flat'] },
-  // A character's land Speed is the node speed, its others speed.<type>. It has no main damage role yet: the attribute
-  // conditions wait on their own design (ATTRIBUTE_BASED).
+  // A character's land Speed is the node speed, its others speed.<type>. Its nodes carry data.attribute (fc82.29 part 2)
+  // but for the class DC, whose key attribute is chosen, and a finesse attack, whose is the better: CHARACTER_LINES.
   character: { checks: ['ac', 'perception', 'saves.*', 'skills.*', 'strikes.*.*.attack', 'class_dc'], ac: ['ac'], perception: ['perception'], skills: ['skills.*'],
-    saves: ['saves.*'], reflex: ['saves.reflex'], attacks: ['strikes.*.*.attack'], speeds: ['speed', 'speed.*'] },
+    saves: ['saves.*'], reflex: ['saves.reflex'], attacks: ['strikes.*.*.attack'], speeds: ['speed', 'speed.*'], damage: ['strikes.*.*.damage.*.flat'] },
 };
 export const CHECKS_AND_DCS = NODES.creature.checks;
-// The conditions built on an attribute: not on a character yet (a finesse Strike uses Str or Dex, whichever is better).
-export const ATTRIBUTE_BASED = ['clumsy', 'enfeebled', 'stupefied', 'drained', 'encumbered'];
+
+// A character's own lines for a condition at value v (fc82.29 part 2, 521-Architect): the value finesse reads
+// (condition_value.<key>, the highest counts), the class DC while its key attribute is one the condition is on, and a
+// finesse attack's share (modules.js finesseClumsy and finesseEnfeebled; clumsy's own type, so encumbered's 1 and
+// clumsy's count once).
+const ON = { clumsy: ['dex'], enfeebled: ['str'], stupefied: ['int', 'wis', 'cha'], drained: ['con'], encumbered: ['dex'] };
+const FINESSE_ATTACK = { target: 'strikes.*.*.attack', where: { traits: 'finesse' } };
+const STACKING = { condition_value: 'highest', finesse_clumsy: 'highest' };
+function characterLines(key, v) {
+  const clumsy = key === 'encumbered' ? 'clumsy' : key;
+  return [
+    ...(['clumsy', 'frightened', 'sickened'].includes(clumsy) ? [{ target: `condition_value.${clumsy}`, value: v, bonus_type: 'condition_value' }] : []),
+    ...(ON[key] ?? []).map((a) => ({ target: 'class_dc', compute: WHEN_NODE, args: { node: `key_attribute.${a}`, value: -v }, bonus_type: 'status' })),
+    ...(clumsy === 'clumsy' ? [{ ...FINESSE_ATTACK, compute: FINESSE_CLUMSY, args: { value: v }, bonus_type: 'finesse_clumsy' }] : []),
+    ...(key === 'enfeebled' ? [{ ...FINESSE_ATTACK, compute: FINESSE_ENFEEBLED, args: { value: v } }] : []),
+    ...(key === 'drained' ? [{ target: 'hp_max', compute: DRAINED_HP_CHARACTER, args: { value: v } }] : []),
+  ];
+}
 
 // The checks and DCs built on these attributes, read from each node's data.attribute.
 const basedOn = (...attributes) => attributes.map((attribute) => ({ role: 'checks', where: { attribute } }));
@@ -123,11 +139,10 @@ const keyOf = (key) => ALIASES[key] ?? key;
 // several load together, and with plain Off-Guard; removeCondition takes off every one. Prone takes { takingCover: true }: +4 circumstance to AC against
 // ranged attacks (Take Cover, as Prone's text gives it).
 const OPTIONS = { blinded: ['otherPreciseSense'], 'off-guard': ['against'], prone: ['takingCover'] };
-// { nodes: 'character' } writes it for a character's nodes (fc82.29); an attribute condition isn't on one yet.
+// { nodes: 'character' } writes it for a character's nodes, with its own lines (fc82.29). It needs the pf2e registry.
 export function condition(name, value, options = {}, { nodes = 'creature' } = {}) {
   const key = keyOf(name);
   if (!NODES[nodes]) throw new Error(`nodes is creature or character, got ${JSON.stringify(nodes)}`);
-  if (nodes === 'character' && ATTRIBUTE_BASED.includes(key)) throw new Error(`${key} isn't on a character yet`);
   const unknown = Object.keys(options).filter((o) => !(OPTIONS[key] ?? []).includes(o));
   if (unknown.length) throw new Error(`${key} takes no option ${unknown.join(', ')}`);
   if (options.against !== undefined && (typeof options.against !== 'string' || options.against.trim() === '')) {
@@ -154,6 +169,7 @@ export function condition(name, value, options = {}, { nodes = 'creature' } = {}
       obj.name = `${label}, taking cover`;
       obj.effects.push({ target: 'ac', value: 4, bonus_type: 'circumstance', against: 'ranged attacks' });
     }
+    if (nodes === 'character' && key === 'encumbered') Object.assign(obj, { effects: [...obj.effects, ...characterLines(key, 1)], stacking: STACKING });
     return obj;
   }
   const def = VALUED[key];
@@ -162,7 +178,10 @@ export function condition(name, value, options = {}, { nodes = 'creature' } = {}
   const obj = { id: idOf(key), name: `${def.name} ${value}`, type: 'condition', effects: [] };
   if (value === 0) return obj;
   obj.effects = expand(def.targets.map((t) => ({ ...t, value: -value, bonus_type: 'status' })), nodes);
-  if (key === 'drained') {
+  if (nodes === 'character') {
+    const own = characterLines(key, value);
+    if (own.length) Object.assign(obj, { effects: [...obj.effects, ...own], stacking: STACKING });
+  } else if (key === 'drained') {
     obj.nodes = { 'conditions.drained': { base: value } };
     obj.effects.push({ target: 'hp_max', compute: DRAINED_HP });
   }
@@ -177,7 +196,7 @@ export function condition(name, value, options = {}, { nodes = 'creature' } = {}
 export function conditionInfo(name) {
   const key = keyOf(name);
   if (!VALUED[key] && !BINARY[key]) throw new Error(`unknown condition: ${key}`);
-  return { key, valued: !!VALUED[key], attribute: ATTRIBUTE_BASED.includes(key) };
+  return { key, valued: !!VALUED[key] };
 }
 export const VALUED_CONDITIONS = Object.keys(VALUED);
 

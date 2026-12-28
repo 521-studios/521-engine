@@ -344,7 +344,7 @@ test('the Fighter: its printed rules, every named feature up to 20th level grant
 test('a class with one key attribute gives it as effects; one printed with or_other is the overlay\'s; unknown words are not_encoded', () => {
   const cls = (key, extra = {}) => printedRules({ name: 'Test', class: { key_attribute: key, proficiencies: extra } });
   const wizard = cls({ attributes: ['Intelligence'] });
-  assert.deepEqual([wizard.choices.length, wizard.effects.filter((e) => e.target !== 'hp_max')], [0, [{ target: 'boosts.int', value: 1 }, { target: 'class_dc', from: 'attributes.int', bonus_type: 'ability' }]]);
+  assert.deepEqual([wizard.choices.length, wizard.effects.filter((e) => e.target !== 'hp_max')], [0, [{ target: 'boosts.int', value: 1 }, { target: 'class_dc', from: 'attributes.int', bonus_type: 'ability' }, { target: 'key_attribute.int', value: 1 }]]);
   const rogue = cls({ attributes: ['Dexterity'], or_other: true, text: 'Dexterity or an option from rogue\'s racket.' });
   assert.deepEqual([rogue.effects, rogue.not_encoded], [[], ['Key attribute: Dexterity or an option from rogue\'s racket.']]);
   const odd = cls({ attributes: ['Strength'] }, { attacks: [{ name: 'the favored weapon of your deity', rank: 'trained' }], defenses: [{ name: 'all armor', rank: 'untrained' }],

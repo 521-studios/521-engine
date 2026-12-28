@@ -13,7 +13,7 @@ const traitId = (name) => id(String(name ?? '').replace(/\s+(\d|d\d).*$/i, ''));
 // The keys of a Strike's data (fc82.19), on its attack, map2 and map3 nodes and its damage components, for where:
 // { target: 'strikes.*.*.attack', where: { group: 'sword' } }; a trait matches when traits includes it. The character
 // document leaves them out of attack_damage.
-export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'kind'];
+export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'kind', 'attribute'];
 
 export function strikeRules(json, strikes) {
   const sb = json?.stat_block;
@@ -36,8 +36,11 @@ export function strikeRules(json, strikes) {
     out.nodes[`${n}.critical_specialization`] = { base: 0, data: { group: id(group.name), ...(text ? { text } : {}) } };
     // Rarity is about access, not the weapon (a printed Strike never lists it).
     const data = { group: id(group.name), weapon: id(json.name), category, traits: [...new Set(traits.filter((t) => !RARITIES.includes(t)).map(traitId))], kind: strikeKind(mode, s) };
-    Object.assign(out.nodes, { [`${n}.attack`]: { base: 0, data }, [`${n}.map2`]: { base: agile ? -4 : -5, data }, [`${n}.map3`]: { base: agile ? -8 : -10, data } });
-    const components = (mode.damage ?? []).map((d) => ({ count: d.dice_count, die: d.die_size, flat: 0, type: d.damage_type, ...data }));
+    // data.attribute (fc82.29): the attack's, Strength, unless finesse picks the better (conditions.js's own lines then);
+    // the main damage component's, Strength. Never map2 or map3, which read the attack.
+    const finesse = traits.includes('finesse');
+    Object.assign(out.nodes, { [`${n}.attack`]: { base: 0, data: finesse ? data : { ...data, attribute: 'str' } }, [`${n}.map2`]: { base: agile ? -4 : -5, data }, [`${n}.map3`]: { base: agile ? -8 : -10, data } });
+    const components = (mode.damage ?? []).map((d, i) => ({ count: d.dice_count, die: d.die_size, flat: 0, type: d.damage_type, ...data, ...(i === 0 ? { attribute: 'str' } : {}) }));
     // Runes (fc82.23), from a composed item (the data API's item apply): striking is already the mode's dice_count,
     // potency an item bonus to attack, and each property rune its own component, declared here with its switch.
     // The Strike's own mode's potency (a two-mode weapon prints it on each).
