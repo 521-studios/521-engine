@@ -16,12 +16,38 @@ const traitId = (name) => id(String(name ?? '').replace(/\s+(\d|d\d).*$/i, ''));
 // document leaves them out of attack_damage.
 export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'kind', 'attribute'];
 
+// A printed damage entry as a component's dice: '1d6' is { count: 1, die: 6 }; a flat '1' (Blowgun, Dart Umbrella) is
+// { count: 0, die: 0, flat: 1 }. One with no formula or type ('varies', the Alchemical Bomb) is none.
+const dice = (d) => (typeof d?.damage_type !== 'string' || typeof d?.formula !== 'string' ? undefined
+  : Number.isInteger(d.dice_count) && Number.isInteger(d.die_size) ? { count: d.dice_count, die: d.die_size, flat: 0 }
+    : /^\d+$/.test(d.formula.trim()) ? { count: 0, die: 0, flat: Number(d.formula) } : undefined);
+
+// A published weapon's Strikes when its overlay lists none (fc82.33, 521-Architect): one per printed mode, by its
+// subtype, and a thrown one from a melee mode with Thrown (on the mode or the weapon); a ranged mode with Thrown (a
+// Javelin) already is the thrown Strike. The ids are the ones overlays use (melee, ranged, thrown), so a weapon that
+// later gains an overlay with the same ids keeps its node names. Ammunition is fired, not Struck with: none.
+export function defaultStrikes(json) {
+  const sb = json?.stat_block;
+  if (lower(sb?.statistics?.category) === 'ammunition') return {};
+  const out = {};
+  for (const m of sb?.offense?.weapon_modes ?? []) {
+    if (!['melee', 'ranged'].includes(m?.subtype)) continue;
+    out[m.subtype] = { mode: m.subtype };
+    if (m.subtype === 'melee' && [...(sb.traits ?? []), ...(m.traits ?? [])].some((t) => traitId(t?.name) === 'thrown')) out.thrown = { mode: 'melee', kind: 'ranged' };
+  }
+  return out;
+}
+
+// strikes: the Strikes built, those whose mode prints usable damage; a host lists only these.
 export function strikeRules(json, strikes) {
   const sb = json?.stat_block;
-  const out = { nodes: {}, damage: {}, effects: [], not_encoded: [] };
+  const out = { nodes: {}, damage: {}, effects: [], not_encoded: [], strikes: {} };
   for (const [name, s] of Object.entries(strikes ?? {})) {
     const mode = (sb?.offense?.weapon_modes ?? []).find((m) => m?.subtype === s?.mode);
     if (!mode) throw new Error(`${json?.name}: Strike ${name} needs a printed ${s?.mode} mode`);
+    const printedDamage = (mode.damage ?? []).map(dice).filter(Boolean);
+    if (!printedDamage.length) { out.not_encoded.push(`${json?.name} (${mode.subtype}): no printed damage, so no Strike`); continue; }
+    out.strikes[name] = s;
     const printed = [...(sb.traits ?? []), ...(mode.traits ?? [])];
     const traits = printed.map((t) => lower(t?.name));
     const agile = traits.includes('agile');
@@ -46,7 +72,8 @@ export function strikeRules(json, strikes) {
     const attackAttr = ranged ? 'dex' : 'str';
     const strDamage = !ranged || data.traits.includes('thrown') ? 'full' : data.traits.includes('propulsive') ? 'propulsive' : undefined;
     Object.assign(out.nodes, { [`${n}.attack`]: { base: 0, data: finesse ? data : { ...data, attribute: attackAttr } }, [`${n}.map2`]: { base: agile ? -4 : -5, data }, [`${n}.map3`]: { base: agile ? -8 : -10, data } });
-    const components = (mode.damage ?? []).map((d, i) => ({ count: d.dice_count, die: d.die_size, flat: 0, type: d.damage_type, ...data, ...(i === 0 && strDamage ? { attribute: 'str' } : {}) }));
+    const typed = (mode.damage ?? []).filter(dice);
+    const components = typed.map((d, i) => ({ ...dice(d), type: d.damage_type, ...data, ...(i === 0 && strDamage ? { attribute: 'str' } : {}) }));
     // Volley (Player Core p. 284): -2 to attacks against a target within its distance, a switch read from the trait's value.
     const volley = printed.find((t) => traitId(t?.name) === 'volley');
     const feet = volley && /(\d+)\s*(?:ft\.?|feet)/i.exec(`${volley.name} ${volley.value ?? ''}`)?.[1];
@@ -85,6 +112,8 @@ export function strikeRules(json, strikes) {
       ...runeLines,
     );
   }
+  // melee and thrown share a mode, so a rune or critical specialization line comes once (fc82.33).
+  out.not_encoded = [...new Set(out.not_encoded)];
   return out;
 }
 

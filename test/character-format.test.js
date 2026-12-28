@@ -12,7 +12,7 @@ import { SIZE_AT, characterDocument, gaining, play } from '../pf2e/character.js'
 import { condition } from '../pf2e/conditions.js';
 import { DAG } from '../src/dag.js';
 import { mergeOverlay } from '../pf2e/records.js';
-import { strikeRules } from '../pf2e/strikes.js';
+import { defaultStrikes, strikeRules } from '../pf2e/strikes.js';
 import { CRITICAL_SPECIALIZATION, PROPULSIVE } from '../pf2e/modules.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
 import { LONGSWORD, RECORDS, MODULES, REFS, HUMAN_OVERLAY } from './fixtures/character/pf2e-records.js';
@@ -634,7 +634,7 @@ test('a Strike from print carries its data on attack, map2, map3 and every damag
     { count: 1, die: 4, flat: 0, type: 'bludgeoning', ...POI_DATA, attribute: 'str' }, { count: 1, die: 4, flat: 0, type: 'fire', ...POI_DATA }]);
   // 'Deadly d8' is deadly, 'Thrown 20 ft.' thrown; a Strike the overlay uses as ranged is ranged, and attacks with Dex (fc82.32).
   const odd = { name: 'Odd Knife', stat_block: { traits: [{ name: 'Rare' }, { name: 'Deadly d8' }], statistics: { category: 'Simple' },
-    offense: { weapon_modes: [{ subtype: 'melee', traits: [{ name: 'Thrown 20 ft.' }, { name: 'Deadly', value: 'd8' }], weapon_group: { name: 'Knife' } }] } } };
+    offense: { weapon_modes: [{ subtype: 'melee', traits: [{ name: 'Thrown 20 ft.' }, { name: 'Deadly', value: 'd8' }], weapon_group: { name: 'Knife' }, damage: [{ damage_type: 'piercing', dice_count: 1, die_size: 4, formula: '1d4' }] }] } } };
   assert.deepEqual(strikeRules(odd, { thrown: { mode: 'melee', kind: 'ranged' } }).nodes['strikes.{app}.thrown.attack'].data,
     { group: 'knife', weapon: 'odd_knife', category: 'simple', traits: ['deadly', 'thrown'], kind: 'ranged', attribute: 'dex' });
 });
@@ -1409,4 +1409,50 @@ test('volley is a switch, off by default: -2 on the attack and both later attack
   json.stat_block.traits.find((t) => t.name === 'Volley').value = 'close';
   const rules = strikeRules(json, { ranged: { mode: 'ranged' } });
   assert.deepEqual([rules.not_encoded.filter((x) => x.startsWith('Volley')).length, rules.effects.some((e) => e.situation)], [1, false]);
+});
+
+// Default Strikes (fc82.33, 521-Architect): a published weapon with no overlay gets its Strikes from print.
+const bare = (path) => {
+  const json = read(`./fixtures/character/published/weapons/${path}.json`);
+  const rec = { ...mergeOverlay(json, null), source: { game_id: json['game-id'] } };
+  const result = build(ROOT, F1.steps, (ref) => (ref.game_id === SWORD ? rec : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
+  const actions = characterDocument(result, { name: 'X' }).json.stat_block.offense.offensive_actions.filter((a) => a.attack.weapon !== 'fist');
+  return { rec, result, rows: actions.map((a) => [a.name, a.attack.bonus.bonuses, a.attack.damage.map((d) => d.formula)]) };
+};
+
+test('default Strikes: a shortbow and a dagger with no overlay match the hand overlays; a Javelin is one; a Dagger Pistol three; a Blowgun prints flat 1; an Alchemical Bomb and ammunition none', () => {
+  assert.deepEqual(bare('player_core/shortbow').rows, weaponAs('shortbow', { ranged: { mode: 'ranged' } }).actions.map((a) => [a.name, a.attack.bonus.bonuses, a.attack.damage.map((d) => d.formula)]));
+  const dagger = bare('player_core/dagger');
+  assert.deepEqual(Object.keys(dagger.rec.strikes), ['melee', 'thrown']);
+  assert.deepEqual(dagger.rows, weaponAs('dagger', { melee: { mode: 'melee' }, thrown: { mode: 'melee', kind: 'ranged' } }).actions.map((a) => [a.name, a.attack.bonus.bonuses, a.attack.damage.map((d) => d.formula)]));
+  // A Javelin's ranged mode has Thrown: it is the thrown Strike, Dex to attack, full Str to damage.
+  const jav = bare('player_core/javelin');
+  assert.deepEqual([Object.keys(jav.rec.strikes), jav.rows], [['ranged'], [['Ranged', [3 + 3, 1, -4], ['1d6+4']]]]);
+  const pistol = bare('guns__gears/dagger_pistol');
+  assert.deepEqual(pistol.rows.map(([n]) => n), ['Melee', 'Ranged', 'Ranged']);
+  assert.deepEqual(Object.keys(pistol.rec.strikes), ['melee', 'thrown', 'ranged']);
+  // Flat damage: '1 piercing', no dice, no Str (not propulsive or thrown).
+  const blowgun = bare('player_core/blowgun');
+  assert.deepEqual(blowgun.rows.map(([n, , d]) => [n, d]), [['Ranged', ['1']]]);
+  assert.equal(blowgun.result.graph.resolve(`strikes.${F1.steps.find((s) => s.params.item?.game_id === SWORD).id}.ranged.damage.0.count`), 0);
+  const bomb = bare('player_core/alchemical_bomb');
+  assert.deepEqual([bomb.rows, bomb.rec.strikes, bomb.rec.not_encoded], [[], undefined, ['Alchemical Bomb (ranged): no printed damage, so no Strike']]);
+  // The Fist's own overlay still wins.
+  assert.deepEqual(RECORDS.filter((r) => r.json?.name === 'Fist').map((r) => r.strikes), [{ melee: { mode: 'melee' } }]);
+  // Ammunition is fired, not Struck with.
+  assert.deepEqual(defaultStrikes({ stat_block: { statistics: { category: 'Ammunition' }, offense: { weapon_modes: [{ subtype: 'ranged', damage: [] }] } } }), {});
+});
+
+test('default Strikes: a runed dagger with no overlay has its potency on both Strikes, and each not_encoded line once', () => {
+  const json = read('./fixtures/character/published/weapons/player_core/dagger.json');
+  const runes = read('./fixtures/character/published/composed/longsword_potency_striking_flaming.json').stat_block.runes;
+  json.stat_block.runes = [...runes, { name: 'Grievous', form: 'property', slot: 'property' }];
+  json.stat_block.offense.weapon_modes[0].modifiers = [{ bonus_type: 'item', bonus_value: 1, subtype: 'attack', type: 'bonus' }];
+  const rec = mergeOverlay(json, null);
+  const plain = mergeOverlay(read('./fixtures/character/published/weapons/player_core/dagger.json'), null);
+  const potency = (r) => ['melee', 'thrown'].map((k) => r.effects.filter((e) => e.target === `strikes.{app}.${k}.attack` && e.bonus_type === 'item').map((e) => e.value));
+  assert.deepEqual([potency(rec), potency(plain)], [[[1], [1]], [[], []]]);
+  const lines = rec.not_encoded ?? [];
+  assert.deepEqual(lines.filter((x) => /Grievous/i.test(x)).length, 1);
+  assert.deepEqual(lines.length, new Set(lines).size);
 });

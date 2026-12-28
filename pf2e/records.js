@@ -4,7 +4,7 @@
 import { OVERLAYS } from './records/index.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from './rules.js';
 import { CLASS_HP } from './modules.js';
-import { strikeRules } from './strikes.js';
+import { defaultStrikes, strikeRules } from './strikes.js';
 import { armorRules } from './armor.js';
 
 // The overlay for a ref: by its entry_id (a published record's), else its id (a rule's, such as pf2e:rules:character).
@@ -216,8 +216,12 @@ export function mergeOverlay(published, overlay) {
   const granted = new Set((overlay.grants ?? []).map((g) => g?.feature));
   for (const f of rules.features ?? []) if (!granted.has(f.name.toLowerCase())) rules.not_encoded.push(`${f.name} (level ${f.level})`);
   // An overlay that lists Strikes and writes none of their nodes gets them from the printed mode (fc82.6: the Fist).
-  if (overlay.strikes && !Object.keys(overlay.nodes ?? {}).some((k) => k.startsWith('strikes.'))) {
-    const strike = strikeRules(published, overlay.strikes);
+  // A published weapon whose overlay lists none gets its Strikes from print (fc82.33); an overlay's own win whole.
+  const strikes = overlay.strikes ?? (published?.type === 'weapon' ? defaultStrikes(published) : undefined);
+  let built;
+  if (strikes && !Object.keys(overlay.nodes ?? {}).some((k) => k.startsWith('strikes.'))) {
+    const strike = strikeRules(published, strikes);
+    built = strike.strikes;
     Object.assign(rules.nodes, strike.nodes);
     rules.effects.push(...strike.effects);
     rules.not_encoded.push(...strike.not_encoded);
@@ -230,6 +234,7 @@ export function mergeOverlay(published, overlay) {
   }
   return {
     ...overlay, json: published,
+    ...(built && Object.keys(built).length ? { strikes: built } : {}),
     ...(Object.keys(rules.nodes).length ? { nodes: { ...rules.nodes, ...overlay.nodes } } : {}),
     ...(rules.damage ? { damage: { ...rules.damage, ...overlay.damage } } : {}),
     effects: [...(overlay.effects ?? []), ...given, ...rules.effects],
