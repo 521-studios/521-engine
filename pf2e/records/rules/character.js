@@ -59,6 +59,11 @@ export default {
     'abilities.automatic': { list: true },
     // What gaining a condition with a value changes it by (fc82.29): Bravery's -1 to frightened. gaining() reads it.
     ...Object.fromEntries(VALUED_CONDITIONS.map((k) => [`condition_gained.${k}`, { base: 0 }])),
+    // A condition's value while one is on (fc82.29 part 2): only play() loads them. A finesse Strike's condition lines
+    // read these, since its better attribute depends on every status penalty.
+    ...Object.fromEntries(['clumsy', 'frightened', 'sickened'].map((k) => [`condition_value.${k}`, { base: 0 }])),
+    // 1 for the class's key attribute (records.js keyEffects): a condition on that attribute reaches the class DC.
+    ...Object.fromEntries(ATTRIBUTES.map((a) => [`key_attribute.${a}`, { base: 0 }])),
     languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true }, 'ancestry.feat_traits': { list: true },
     // A save's degree entries { from, to, traits?, text } (fc82.11, pf2e/degrees.js): Bravery, Battle Hardened.
     'degrees.saves.fortitude': { list: true }, 'degrees.saves.reflex': { list: true }, 'degrees.saves.will': { list: true },
@@ -72,17 +77,18 @@ export default {
       ...['unarmored', 'light', 'medium', 'heavy'].map((a) => `armor.${a}`),
       ...['unarmed', 'simple', 'martial', 'advanced'].map((w) => `weapons.${w}`), ...WEAPON_GROUPS.flatMap((g) => [`weapon_groups.${g}`, `weapon_groups_advanced.${g}`]),
       ...SKILLS.map((s) => `skills.${s}`)].map((n) => [`rank.${n}`, RANK])),
-    perception: { base: 0, pointer: '/stat_block/senses/perception/value' },
-    'saves.fortitude': { base: 0, pointer: '/stat_block/defense/saves/fort/value' },
-    'saves.reflex': { base: 0, pointer: '/stat_block/defense/saves/ref/value' },
-    'saves.will': { base: 0, pointer: '/stat_block/defense/saves/will/value' },
-    ac: { base: 10, pointer: '/stat_block/defense/ac/value' },
+    // data.attribute: the attribute a check or DC is built on, for the conditions on it (conditions.js, fc82.29).
+    perception: { base: 0, pointer: '/stat_block/senses/perception/value', data: { attribute: 'wis' } },
+    'saves.fortitude': { base: 0, pointer: '/stat_block/defense/saves/fort/value', data: { attribute: 'con' } },
+    'saves.reflex': { base: 0, pointer: '/stat_block/defense/saves/ref/value', data: { attribute: 'dex' } },
+    'saves.will': { base: 0, pointer: '/stat_block/defense/saves/will/value', data: { attribute: 'wis' } },
+    ac: { base: 10, pointer: '/stat_block/defense/ac/value', data: { attribute: 'dex' } },
     hp_max: { base: 0, pointer: '/stat_block/defense/hitpoints/0/hp' },
     // A penalty never takes a Speed below 5 feet, and a Speed of 0 stays 0 (data.min; "Penalties can't reduce your Speeds below 5 feet", Player Core p. 420).
     speed: { base: 0, data: { min: 5 }, pointer: '/stat_block/offense/speed/movement/0/value' },
     class_dc: { base: 10, pointer: '/character/class_dc' },
     // A skill's modifier; the host gives each one it lists a pointer (labs.md §7: the creature's skills list).
-    ...Object.fromEntries(SKILLS.map((s) => [`skills.${s}`, { base: 0 }])),
+    ...Object.fromEntries(SKILLS.map((s) => [`skills.${s}`, { base: 0, data: { attribute: SKILL_ATTRIBUTES[s] } }])),
   },
   effects: [
     ...ATTRIBUTES.map((a) => ({ target: `attributes.${a}`, compute: BOOSTED, args: { raw: `boosts.${a}` } })),
@@ -119,7 +125,7 @@ export default {
   // (doc 14 §2). {new} is the skill's name. A new skill is a Lore, so it uses Int.
   expansions: {
     skill: {
-      nodes: { 'rank.skills.{new}': RANK, 'skills.{new}': { base: 0 } },
+      nodes: { 'rank.skills.{new}': RANK, 'skills.{new}': { base: 0, data: { attribute: 'int' } } },
       effects: [
         { target: 'skills.{new}', from: 'attributes.int', bonus_type: 'ability' },
         proficient('skills.{new}', 'rank.skills.{new}'),

@@ -8,6 +8,19 @@ import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY } from './records.js';
 import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
 import { condition, conditionInfo } from './conditions.js';
+import { MODULES } from './modules.js';
+import { Registry } from '../src/registry.js';
+
+// The vetted modules a character's condition lines use (fc82.29 part 2): play() loads conditions without the host's
+// registry. Made on first use: in goja's bundle the modules may not be defined yet when this file is.
+let conditionModules;
+const CONDITION_MODULES = () => {
+  if (!conditionModules) {
+    conditionModules = new Registry();
+    for (const [id, fn] of Object.entries(MODULES)) conditionModules.addModule(id, fn);
+  }
+  return conditionModules;
+};
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const KINDS = ['ancestry', 'class', 'skill', 'general', 'archetype', 'bonus'];
@@ -513,26 +526,21 @@ function write(result, { name, license } = {}, graph, drawn) {
 // conditions (fc82.29, 521-Architect): [{ name, value?, ...options }], as conditions.js's condition() takes them, applied
 // as passed (gaining() is for the moment one is gained) to a copy of the graph, never build()'s. A condition's line in
 // parts says condition: <key>; it is neither a switch nor a rule break. Off-guard { against } is a switch like any other.
-// The attribute conditions aren't on a character yet: they come back in unapplied, { name, reason }, and change nothing.
 // An unknown name throws.
 export function play(result, { on: given = [], off = [], conditions = [], name, license } = {}) {
   if (!Array.isArray(given) || !Array.isArray(off) || !off.every((t) => typeof t === 'string')) throw new Error('play takes on: [switches] and off: [damage types]');
   if (!Array.isArray(conditions) || !conditions.every((c) => c !== null && typeof c === 'object' && typeof c.name === 'string')) {
     throw new Error('play takes conditions: [{ name, value?, ...options }]');
   }
-  const unapplied = [];
   const loaded = [];
   const listed = new Set();
   for (const { name: cname, value, ...options } of conditions) {
     // Once each: a creature has one value of a condition (off-guard to different creatures is one each).
-    const { key, attribute } = conditionInfo(cname);
+    const { key } = conditionInfo(cname);
     const once = `${key}\u0000${options.against ?? ''}`;
     if (listed.has(once)) throw new Error(`${key} is listed twice${options.against !== undefined ? ` against ${options.against}` : ''}`);
     listed.add(once);
-    // An attribute condition is checked as a creature's would be, so a bad value or option still fails.
-    if (attribute) condition(cname, value, options);
-    if (attribute) unapplied.push({ name: cname, reason: 'built on an attribute: not on a character yet' });
-    else loaded.push(condition(cname, value, options, { nodes: 'character' }));
+    loaded.push(condition(cname, value, options, { nodes: 'character' }));
   }
   const bySource = new Map(loaded.map((o) => [o.id, o.id.slice(o.id.lastIndexOf(':') + 1)]));
   // Only a switch's key is read, so a host can pass back switches.situations entries ({ against, on, sources }) as they
@@ -541,11 +549,12 @@ export function play(result, { on: given = [], off = [], conditions = [], name, 
     ? ('against' in k ? { against: k.against } : { situation: k.situation }) : k));
   const base = result.graph;
   const now = loaded.length ? base.copy() : base;
-  for (const o of loaded) now.load(o);
+  for (const o of loaded) now.load(o, CONDITION_MODULES());
   const view = now.view(on);
   const { json: drawn, paths, components } = write(result, { name, license }, view, true);
   const offTypes = new Set(off);
-  const keyed = (x) => x.against !== undefined || x.situation !== undefined || bySource.has(x.source);
+  // A condition's line worth 0 (a finesse attack's that the other attribute escapes) isn't a reason.
+  const keyed = (x) => x.against !== undefined || x.situation !== undefined || (bySource.has(x.source) && x.value !== 0);
   const line = ({ source, value, against, situation }) => ({ source, value, ...(bySource.has(source) ? { condition: bySource.get(source) } : {}),
     ...(against !== undefined ? { against } : situation !== undefined ? { situation } : {}) });
   for (const { pointer, c } of components) {
@@ -579,7 +588,7 @@ export function play(result, { on: given = [], off = [], conditions = [], name, 
   for (const k of on) if (!offered.has(switchKey(k)) && !unusedKeys.has(switchKey(k))) unusedKeys.set(switchKey(k), k);
   const unused = [...unusedKeys.values(), ...new Set(off.filter((t) => !types.includes(t)))].map((x) => (typeof x === 'string' ? { type: x } : { ...x }))
     .sort((a, b) => cmp(JSON.stringify(a), JSON.stringify(b)));
-  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused }, ...(unapplied.length ? { unapplied } : {}) };
+  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused } };
 }
 
 // The value a character gains a condition at (fc82.29, 521-Architect): the value printed, plus the condition_gained.<key>

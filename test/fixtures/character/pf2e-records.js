@@ -129,12 +129,12 @@ const LONGSWORD = {
   strikes: { melee: { mode: 'melee' } },
   // As strikeRules gives the published Longsword (test/character-format.test.js checks they match).
   nodes: {
-    'strikes.{app}.melee.attack': { base: 0, data: SWORD_DATA },
+    'strikes.{app}.melee.attack': { base: 0, data: { ...SWORD_DATA, attribute: 'str' } },
     'strikes.{app}.melee.map2': { base: -5, data: SWORD_DATA },
     'strikes.{app}.melee.map3': { base: -10, data: SWORD_DATA },
     'strikes.{app}.melee.critical_specialization': { base: 0, data: { group: 'sword', text: 'The target is made off-balance by your attack, becoming off-guard until the start of your next turn.' } },
   },
-  damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing', ...SWORD_DATA }] } },
+  damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing', ...SWORD_DATA, attribute: 'str' }] } },
   effects: [
     { target: 'strikes.{app}.melee.attack', from: 'attributes.str', bonus_type: 'ability' },
     { target: 'strikes.{app}.melee.attack', compute: prof('rank.weapons.martial', 'rank.weapon_groups.sword') },

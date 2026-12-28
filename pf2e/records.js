@@ -139,7 +139,7 @@ function classRules(published) {
 
   // Key attribute: one is fixed, several a choice; or_other (the Rogue's racket) is the overlay's.
   const keys = list(c.key_attribute?.attributes).map(attribute).filter(Boolean);
-  const keyEffects = (t) => [boost(t, 1), { target: 'class_dc', from: `attributes.${t}`, bonus_type: 'ability' }];
+  const keyEffects = (t) => [boost(t, 1), { target: 'class_dc', from: `attributes.${t}`, bonus_type: 'ability' }, { target: `key_attribute.${t}`, value: 1 }];
   if (c.key_attribute?.or_other || !keys.length) not_encoded.push(`Key attribute: ${c.key_attribute?.text ?? 'not printed'}`);
   else if (keys.length === 1) effects.push(...keyEffects(keys[0]));
   else choices.push({ id: 'key-attribute', level: 1, options: keys, effects: keyEffects('{pick}') });

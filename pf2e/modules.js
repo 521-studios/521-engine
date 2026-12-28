@@ -61,12 +61,34 @@ const armorCheck = ({ graph, args }) => (!args.always && args.strength !== undef
 // group, as STRIKE_PROFICIENCY) is at least min. The Fighter's Weapon Mastery is critical_specialization.master, min 3.
 const criticalSpecialization = ({ graph, args }) => (graph.resolve(args.node) > 0 && Math.max(...args.ranks.map((n) => graph.resolve(n))) >= args.min ? 1 : 0);
 
+// A finesse Strike under conditions (fc82.29 part 2, 521-Architect): the attack uses Strength or Dexterity, whichever is
+// better after every penalty, and status penalties don't stack, so which is better depends on frightened and sickened too.
+// With S the higher of those two, f(c, e) = max(str - max(S, e), dex - max(S, c)) is the book's attack attribute less its
+// penalties. Clumsy's line is f(c, 0) - f(0, 0), enfeebled's f(c, e) - f(c, 0) (c from condition_value.clumsy); with
+// FINESSE and frightened's own -S they add up to f(c, e), and each names its condition.
+// ponytail: a status penalty a person adds to the attack by hand isn't in S, so the total can be off by it; read the
+// node's other status lines if that matters.
+const finesseClumsy = ({ graph, args }) => {
+  const [str, dex, s] = [graph.resolve('attributes.str'), graph.resolve('attributes.dex'), Math.max(graph.resolve('condition_value.frightened'), graph.resolve('condition_value.sickened'))];
+  const f = (c) => Math.max(str - s, dex - Math.max(s, c));
+  return f(args.value) - f(0);
+};
+const finesseEnfeebled = ({ graph, args }) => {
+  const [str, dex, s, c] = [graph.resolve('attributes.str'), graph.resolve('attributes.dex'), Math.max(graph.resolve('condition_value.frightened'), graph.resolve('condition_value.sickened')), graph.resolve('condition_value.clumsy')];
+  const f = (e) => Math.max(str - Math.max(s, e), dex - Math.max(s, c));
+  return f(args.value) - f(0);
+};
+
+// Drained on a character (fc82.29): max HP down by its level (minimum 1) times the value. Creatures keep drainedHp.
+const drainedHpCharacter = ({ graph, args }) => -Math.max(1, graph.resolve('level')) * args.value;
+
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:dc73adc787cb': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
   'cmp:1082ca427a81': weaponSpecialization,
   'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed,
-  'cmp:447aa816e94c': whenNode, 'cmp:0e2e86c1d44b': criticalSpecialization, 'cmp:98740d49e2f6': armorCheck };
+  'cmp:447aa816e94c': whenNode, 'cmp:0e2e86c1d44b': criticalSpecialization, 'cmp:98740d49e2f6': armorCheck,
+  'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
@@ -82,3 +104,6 @@ export const ARMOR_SPEED = 'cmp:171ff5eba391';
 export const WHEN_NODE = 'cmp:447aa816e94c';
 export const CRITICAL_SPECIALIZATION = 'cmp:0e2e86c1d44b';
 export const ARMOR_CHECK = 'cmp:98740d49e2f6';
+export const FINESSE_CLUMSY = 'cmp:d52e2cb5e2b4';
+export const FINESSE_ENFEEBLED = 'cmp:2cc420320f42';
+export const DRAINED_HP_CHARACTER = 'cmp:4f4994b40d66';

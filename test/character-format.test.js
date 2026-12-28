@@ -9,6 +9,8 @@ import { createHash } from 'node:crypto';
 import { Registry, build, refsOf } from '../src/index.js';
 import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { SIZE_AT, characterDocument, gaining, play } from '../pf2e/character.js';
+import { condition } from '../pf2e/conditions.js';
+import { DAG } from '../src/dag.js';
 import { mergeOverlay } from '../pf2e/records.js';
 import { strikeRules } from '../pf2e/strikes.js';
 import { CRITICAL_SPECIALIZATION } from '../pf2e/modules.js';
@@ -629,12 +631,12 @@ test('a Strike from print carries its data on attack, map2, map3 and every damag
   const rules = strikeRules(FIRE_POI_JSON, { melee: { mode: 'melee' } });
   assert.deepEqual(['attack', 'map2', 'map3'].map((k) => rules.nodes[`strikes.{app}.melee.${k}`].data), [POI_DATA, POI_DATA, POI_DATA]);
   assert.deepEqual(rules.damage['strikes.{app}.melee.damage'].components, [
-    { count: 1, die: 4, flat: 0, type: 'bludgeoning', ...POI_DATA }, { count: 1, die: 4, flat: 0, type: 'fire', ...POI_DATA }]);
+    { count: 1, die: 4, flat: 0, type: 'bludgeoning', ...POI_DATA, attribute: 'str' }, { count: 1, die: 4, flat: 0, type: 'fire', ...POI_DATA }]);
   // 'Deadly d8' is deadly, 'Thrown 20 ft.' thrown; a Strike the overlay uses as ranged is ranged.
   const odd = { name: 'Odd Knife', stat_block: { traits: [{ name: 'Rare' }, { name: 'Deadly d8' }], statistics: { category: 'Simple' },
     offense: { weapon_modes: [{ subtype: 'melee', traits: [{ name: 'Thrown 20 ft.' }, { name: 'Deadly', value: 'd8' }], weapon_group: { name: 'Knife' } }] } } };
   assert.deepEqual(strikeRules(odd, { thrown: { mode: 'melee', kind: 'ranged' } }).nodes['strikes.{app}.thrown.attack'].data,
-    { group: 'knife', weapon: 'odd_knife', category: 'simple', traits: ['deadly', 'thrown'], kind: 'ranged' });
+    { group: 'knife', weapon: 'odd_knife', category: 'simple', traits: ['deadly', 'thrown'], kind: 'ranged', attribute: 'str' });
 });
 
 test('a bonus by where on Strike data: damage.0 takes a damage bonus once; an attack bonus lands once and flows into map2 and map3', () => {
@@ -1166,7 +1168,7 @@ test('Combat Flexibility: a daily fighter feat slot, 8th or lower; Improved Flex
 });
 
 // Conditions on a character (fc82.29, 521-Architect): play() applies them to a copy; gaining() is Bravery's moment.
-test('conditions in play(): every check and DC, Strikes through their first attack; prone, fatigued, unconscious by role; status penalties don\'t stack; the attribute ones unapplied; build()\'s graph untouched', () => {
+test('conditions in play(): every check and DC, Strikes through their first attack; prone, fatigued, unconscious by role; status penalties don\'t stack; build()\'s graph untouched', () => {
   const r = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists: LISTS });
   const before = r.graph.resolveAll();
   const delta = (conds) => {
@@ -1194,10 +1196,6 @@ test('conditions in play(): every check and DC, Strikes through their first atta
   assert.equal(unc['saves.reflex'], -4);
   const [both] = delta([{ name: 'frightened', value: 1 }, { name: 'sickened', value: 2 }]);
   assert.equal(both.ac, -2, 'the worse status penalty, not -3');
-  const clumsy = play(r, { conditions: [{ name: 'clumsy', value: 2 }] });
-  assert.deepEqual(clumsy.unapplied, [{ name: 'clumsy', reason: 'built on an attribute: not on a character yet' }]);
-  assert.deepEqual(clumsy.drawn, play(r).drawn, 'changes nothing');
-  assert.equal(play(r).unapplied, undefined);
   assert.throws(() => play(r, { conditions: [{ name: 'grumpy' }] }), /unknown condition/);
   // Off-guard to one creature is a switch.
   const og = play(r, { conditions: [{ name: 'off-guard', against: 'the flanker' }] });
@@ -1227,4 +1225,84 @@ test('gaining(): Bravery reduces frightened by 1 from 3rd level, never below 0; 
   assert.throws(() => gaining(three, 'grumpy', 1), /unknown condition/);
   const bravery = three.applications.find((a) => a.record.id === 'pf2e:class-feature:fighter:bravery');
   assert.equal(gaining(at(3, [cross(G(9), { app: bravery.path })]), 'frightened', 2).value, 2);
+});
+
+// The attribute conditions on a character (fc82.29 part 2, 521-Architect): data.attribute on its nodes, the class DC by
+// its key attribute, and a finesse attack's own lines. The fighter: Str +4, Dex +1, key Str; a Longsword, and a Fist (finesse).
+test('attribute conditions in play(): clumsy, enfeebled, stupefied, drained and encumbered reach the checks built on their attribute, class DC by key, damage component 0; parts name them', () => {
+  const r = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const get = (p, ptr) => ptr.split('/').slice(1).reduce((o, k) => o?.[k.replaceAll('~1', '/').replaceAll('~0', '~')], p.drawn);
+  const delta = (conds) => {
+    const p = play(r, { conditions: conds });
+    const d = {};
+    for (const [ptr, x] of Object.entries(p.paths)) if (x.play && typeof x.play.from === 'number') d[x.node] = get(p, ptr) - x.play.from;
+    return [d, p];
+  };
+  const why = (p, node) => Object.values(p.paths).find((x) => x.node === node)?.play?.parts.map((x) => x.condition);
+  const sword = r.graph.names().find((n) => /^strikes\.(?!root).*\.melee\.attack$/.test(n));
+  const fist = 'strikes.root/fist.melee.attack';
+  const [cl, pc] = delta([{ name: 'clumsy', value: 2 }]);
+  assert.deepEqual(['ac', 'saves.reflex', 'skills.acrobatics'].map((n) => cl[n]), [-2, -2, -2]);
+  assert.deepEqual([cl['skills.athletics'], cl.class_dc, cl[sword], cl[fist]], [undefined, undefined, undefined, undefined], 'Str things, and a finesse Fist on Str +4');
+  assert.deepEqual([why(pc, 'ac'), why(pc, 'skills.acrobatics')], [['clumsy'], ['clumsy']]);
+  const [en, pe] = delta([{ name: 'enfeebled', value: 2 }]);
+  assert.deepEqual(['skills.athletics', 'class_dc', sword, fist].map((n) => en[n]), [-2, -2, -2, -2], 'a finesse Fist uses Str +4 - 2 = 2 over Dex +1');
+  assert.deepEqual([why(pe, 'class_dc'), why(pe, fist)], [['enfeebled'], ['enfeebled']]);
+  assert.equal(delta([{ name: 'enfeebled', value: 4 }])[0][fist], -3, 'Dex +1 is better than Str 0');
+  // The main damage drops by 2; its formula shows it.
+  const formula = (p) => p.drawn.stat_block.offense.offensive_actions.map((a) => a.attack.damage[0].formula);
+  const flat = (f) => Number(/([+-]\d+)$/.exec(f)?.[1] ?? 0);
+  assert.deepEqual(formula(pe).map(flat), formula(play(r)).map((f) => flat(f) - 2));
+  const [st, ps] = delta([{ name: 'stupefied', value: 1 }]);
+  assert.deepEqual(['saves.will', 'perception', 'skills.legal_lore'].map((n) => st[n]), [-1, -1, -1]);
+  assert.deepEqual([st.class_dc, st['saves.fortitude'], why(ps, 'skills.legal_lore')], [undefined, undefined, ['stupefied']]);
+  const [dr] = delta([{ name: 'drained', value: 2 }]);
+  assert.deepEqual([dr['saves.fortitude'], dr.hp_max], [-2, -2], 'max HP down by level 1 times 2');
+  const four = build(ROOT, F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: 4 } } } : s)), recordFor, { registry: REGISTRY, lists: LISTS });
+  const hp = Object.entries(play(four, { conditions: [{ name: 'drained', value: 2 }] }).paths).find(([, x]) => x.node === 'hp_max')[1].play;
+  assert.deepEqual(hp.parts, [{ source: 'pf2e:condition:drained', value: -8, condition: 'drained' }], 'level 4 times 2');
+  const [enc, pn] = delta([{ name: 'encumbered' }]);
+  assert.deepEqual([enc.ac, enc.speed], [-1, -10]);
+  assert.deepEqual(why(pn, 'ac'), ['encumbered']);
+  assert.equal(delta([{ name: 'encumbered' }, { name: 'clumsy', value: 2 }])[0].ac, -2);
+  assert.equal(delta([{ name: 'frightened', value: 1 }, { name: 'clumsy', value: 2 }])[0].ac, -2);
+  assert.deepEqual(characterDocument(r, { name: F1.json.name, license: F1.json.license }).json, F1.json, 'the default document is unchanged');
+});
+
+test('a finesse attack under every mix of frightened, sickened, clumsy, enfeebled and encumbered is the book\'s: the better of Str and Dex after each one\'s penalties', () => {
+  const reg = new Registry();
+  for (const [id, fn] of Object.entries(MODULES)) reg.addModule(id, fn);
+  const FIN = Object.keys(MODULES).find((id) => MODULES[id].toString().includes("Math.max(graph.resolve('attributes.str'), graph.resolve('attributes.dex'))"));
+  const total = (str, dex, conds) => {
+    const g = new DAG();
+    g.load({ id: 'root', stacking: { status: 'highest' }, nodes: { 'attributes.str': { base: str }, 'attributes.dex': { base: dex }, class_dc: { base: 0 }, hp_max: { base: 0 }, level: { base: 1 },
+      ...Object.fromEntries(['clumsy', 'frightened', 'sickened'].map((k) => [`condition_value.${k}`, { base: 0 }])), ...Object.fromEntries(['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => [`key_attribute.${a}`, { base: 0 }])),
+      'strikes.x.melee.attack': { base: 0, data: { traits: ['finesse'] } } },
+    effects: [{ target: 'strikes.x.melee.attack', compute: FIN, bonus_type: 'ability' }] }, reg);
+    for (const [name, value] of conds) g.load(condition(name, value, {}, { nodes: 'character' }), reg);
+    return g.resolve('strikes.x.melee.attack');
+  };
+  const book = (str, dex, f, s, c, e, enc) => { const S = Math.max(f, s); const C = Math.max(c, enc ? 1 : 0); return Math.max(str - Math.max(S, e), dex - Math.max(S, C)); };
+  assert.equal(total(3, 4, [['clumsy', 2], ['frightened', 1]]), 2);
+  assert.equal(total(3, 4, [['clumsy', 2], ['frightened', 3]]), 1);
+  assert.equal(total(3, 4, [['clumsy', 2], ['enfeebled', 2]]), 2);
+  assert.equal(total(3, 4, [['encumbered'], ['clumsy', 2]]), total(3, 4, [['clumsy', 2]]));
+  let n = 0;
+  for (const [str, dex] of [[3, 4], [4, 3], [2, 2], [0, 4], [4, -1]]) for (let f = 0; f <= 2; f++) for (let s = 0; s <= 2; s++) for (let c = 0; c <= 3; c++) for (let e = 0; e <= 3; e++) for (const enc of [false, true]) {
+    const conds = [...(f ? [['frightened', f]] : []), ...(s ? [['sickened', s]] : []), ...(c ? [['clumsy', c]] : []), ...(e ? [['enfeebled', e]] : []), ...(enc ? [['encumbered']] : [])];
+    assert.equal(total(str, dex, conds), book(str, dex, f, s, c, e, enc), JSON.stringify([str, dex, conds]));
+    n++;
+  }
+  assert.equal(n, 5 * 3 * 3 * 4 * 4 * 2);
+});
+
+test('enfeebled lowers only a Strike\'s main damage component: a property rune\'s stays', () => {
+  const reg = new Registry();
+  for (const [id, fn] of Object.entries(MODULES)) reg.addModule(id, fn);
+  const rules = strikeRules(read('./fixtures/character/published/weapons/player_core/longsword.json'), { melee: { mode: 'melee' } });
+  const g = new DAG();
+  g.load({ id: 'root', stacking: { status: 'highest' }, nodes: { 'strikes.x.melee.damage.0.flat': { base: 0, data: { attribute: 'str' } }, 'strikes.x.melee.damage.1.flat': { base: 0, data: {} } } }, reg);
+  g.load(condition('enfeebled', 2, {}, { nodes: 'character' }), reg);
+  assert.deepEqual([g.resolve('strikes.x.melee.damage.0.flat'), g.resolve('strikes.x.melee.damage.1.flat')], [-2, 0]);
+  assert.deepEqual(rules.damage['strikes.{app}.melee.damage'].components.map((c) => c.attribute), ['str']);
 });
