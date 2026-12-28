@@ -442,7 +442,7 @@ export const gearEntry = (item) => {
   const { potency, dice, resilient } = bomb ? { potency: 0, dice: 1, resilient: 0 } : itemRunes(item);
   const base = lower(item.name);
   const sb = item.stat_block;
-  const material = typeof sb.material?.name === 'string' && sb.material.name.trim() && !base.includes(lower(sb.material.name).trim()) ? lower(sb.material.name).trim() : '';
+  const material = typeof sb.material?.name === 'string' && sb.material.name.trim() && !` ${base} `.includes(` ${lower(sb.material.name).trim()} `) ? lower(sb.material.name).trim() : '';
   const [striking, resilience] = [tier(dice - 1, 'striking').trim(), tier(resilient, 'resilient').trim()];
   const name = [potency ? `+${potency}` : '', striking, resilience, ...propertyRunes(item), material, base].filter(Boolean).join(' ');
   const runes = bomb || !Array.isArray(sb.runes) ? [] : sb.runes.filter(isObject);
@@ -555,7 +555,10 @@ function gearStep(doc, step, source) {
   // Its Strikes go, unless another gear line still holds that weapon (h1hn.64, 521-Architect), as dropLinkedStrikes keeps them.
   // ponytail: a Strike names no gear line, so with two longswords both Strikes stay when one goes; link Strikes to lines to tell them apart.
   const actions = out.stat_block.offense?.offensive_actions;
-  const held = (w) => out.stat_block.gear.some((g) => isObject(g) && typeof g.name === 'string' && weaponGear(g) && wields(w, gearRunes(g.name).base));
+  // An exact name first: taking 'silver longsword' off leaves 'longsword', which wields the silver Strike by name but isn't it.
+  const norm = (n) => lower(n).trim().replace(/s$/, '');
+  const bases = out.stat_block.gear.filter((g) => isObject(g) && typeof g.name === 'string' && weaponGear(g)).map((g) => gearRunes(g.name).base);
+  const held = (w) => bases.some((b) => norm(b) === norm(w)) || (norm(w) !== norm(runes.base) && bases.some((b) => wields(w, b)));
   if (actions) out.stat_block.offense.offensive_actions = actions.filter(({ attack: a }) => !a || !wields(a.weapon, runes.base) || held(a.weapon));
   return { doc: out, status: 'applied' };
 }

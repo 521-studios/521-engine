@@ -966,6 +966,11 @@ test('runes: a swap whose old line stays (another Strike wields it) appends; une
   const two = tagItems(apply(tagItems(apply(warrior(), step('equip', { item: LONGSWORD })), '01EQ'), step('equip', { item: COMPOSED })), '01ER');
   const kept = apply(two, step('unequip', { target: gearId(two, '+1 striking flaming longsword'), item: COMPOSED }));
   assert.ok(strikes(kept).some(([w]) => w === 'longsword'), 'a second longsword still holds it');
+  // Taking 'silver longsword' off leaves 'longsword': the silver Strike goes, the plain one stays (review of #160).
+  const pair = warrior();
+  pair.stat_block.gear = [{ ...link('longsword', 31, 'Weapons'), lab_id: 'base.l.0' }, { ...link('silver longsword', 31, 'Weapons'), lab_id: 'base.l.1' }];
+  pair.stat_block.offense.offensive_actions = [strike('melee', 'longsword', [10, 5, 0], '1d8+6', 'slashing'), strike('melee', 'silver longsword', [10, 5, 0], '1d8+6', 'slashing')];
+  assert.deepEqual(strikes(apply(pair, step('unequip', { target: '/stat_block/gear/@base.l.1', item: LONGSWORD }))).map(([w]) => w), ['longsword']);
 });
 
 test('material: cold iron is named after the runes and before the weapon, once, linked by its own id; swapped away and unequipped by the line', () => {
