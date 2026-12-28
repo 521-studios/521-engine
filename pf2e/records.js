@@ -220,6 +220,10 @@ function graded(published, variant) {
   if (!isBomb(published)) return { json: named };
   const g = bombVariant(published, variant);
   if (g.choose) return { json: named, repeatable: true, not_encoded: [`Choose a grade (${g.choose.join(', ')}): no Strike until one is named`] };
+  // A bomb that prints its own use, "can be thrown up to 30 feet" then a save in a burst (Blindpepper Bomb), has no attack
+  // roll and no range increment: no Strike, the sentence quoted (521-Architect, fc82.34).
+  const own = /[^.]*\bthrown up to \d+ feet[^.]*\./i.exec(`${g.variant.text ?? ''} ${published.stat_block.text ?? ''}`);
+  if (own) return { json: named, repeatable: true, not_encoded: [`${g.variant.name ?? published.name}: "${own[0].trim()}" No attack roll, so no Strike`] };
   const { mode, not_encoded } = bombMode(published, g.variant);
   const sb = published.stat_block;
   return {

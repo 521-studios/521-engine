@@ -9,3 +9,4 @@ Also (fc82.33), from pfsrd2-data at 4550874b32: Player Core blowgun (flat damage
 Also (fc82.33 review), from pfsrd2-data at 4550874b32: the Core Rulebook Fist (legacy) in weapons/core_rulebook/.
 Also (fc82.35), from pfsrd2-data at 4550874b32: Player Core and Core Rulebook steel shields and Shield Bash, Player Core Shield Boss, and Treasure Vault (Remastered) Klar, Meteor Shield and Dart Shield.
 Also (fc82.34), from pfsrd2-data at 4550874b32: GM Core Alchemist's Fire, Acid Flask and Glue Bomb, Book of the Dead's Bottled Sunlight, Pathfinder #180's Star Grenade and Gatewalkers' Bioluminescence Bomb (one grade), in equipment/.
+Also (fc82.34 follow-up), from pfsrd2-data at 4550874b32: Pathfinder #157's Blindpepper Bomb, in equipment/.
