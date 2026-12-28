@@ -4,7 +4,9 @@
 
 // Starting caps (doc 14 §7), to be revisited with real records. Across one build (521-Architect): build, user effects;
 // reads, user effects with a from; pairs, user effect-node pairs once wildcards are matched.
-export const USER_CAPS = { build: 1000, reads: 50, pairs: 2500, number: 1000000, effects: 100, choices: 50, grants: 50, nodes: 100, string: 20000, depth: 16, bytes: 256 * 1024 };
+// appends: damage components appended by user records in a build, one per damage node each append reaches (fc82.26).
+// Each brings three numbers that lines can target, so it bounds the pairs too.
+export const USER_CAPS = { build: 1000, reads: 50, pairs: 2500, appends: 100, number: 1000000, effects: 100, choices: 50, grants: 50, nodes: 100, string: 20000, depth: 16, bytes: 256 * 1024 };
 
 const FIELDS = ['id', 'name', 'type', 'text', 'traits', 'level', 'licence', 'license', 'nodes', 'effects', 'choices', 'grants', 'repeatable', 'json', 'not_encoded'];
 const EFFECT = ['target', 'where', 'op', 'value', 'from', 'bonus_type', 'against', 'situation', 'level', 'new', 'entry', 'instead'];

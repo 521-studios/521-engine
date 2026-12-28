@@ -145,3 +145,26 @@ test('load() takes append effects and stays all or nothing', () => {
   assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing plus 1d6 fire', 'nor keeps the effect for the next rebuild');
   assert.equal(dag.hasNode('jaws.damage.frost.count'), false);
 });
+
+test('fc82.26: an append added on its own gives what rebuilding every append gives, wildcards, keys and later damage included', () => {
+  const dag = new DAG();
+  for (const i of [0, 1, 2]) dag.addDamage(`s.k${i}.damage`, { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] });
+  dag.addModifier({ source: 'a', target: 's.*.damage', op: 'append', value: { count: 1, die: 6, type: 'fire' } });
+  dag.addModifier({ source: 'b', target: 's.k1.damage', op: 'append', against: 'undead', value: { count: 1, die: 4, type: 'vitality', persistent: true } });
+  dag.addModifier({ source: 'c', target: 's.*.damage', op: 'append', situation: 'in forests', value: { count: 2, die: 6, flat: 1, type: 'cold' } });
+  dag.addModifier({ source: 'b-line', target: 's.k1.damage.b.count', value: 1 });
+  dag.addDamage('s.k3.damage', { components: [{ count: 1, die: 4, flat: 0, type: 'piercing' }] });
+  const read = () => ['s.k0.damage', 's.k1.damage', 's.k2.damage', 's.k3.damage'].map((d) => dag.view([{ against: 'undead' }, { situation: 'in forests' }]).explain(d));
+  const one = read();
+  dag.removeModifiersBySource('nothing'); // rebuilds every append
+  assert.deepEqual(read(), one);
+  assert.equal(one[1].formula, '1d8 slashing plus 1d6 fire plus 2d4 vitality plus 2d6+1 cold');
+  assert.throws(() => dag.addModifier({ source: 'a', target: 's.k0.damage', op: 'append', value: { count: 1, die: 6, type: 'fire' } }), /damage s.k0.damage: a appends to it twice/);
+  assert.deepEqual(read(), one, 'a refused append changes nothing');
+  // Data #setNode refuses partway (review of #133): no node is left behind, so the same source can append again.
+  const names = dag.names().length;
+  assert.throws(() => dag.addModifier({ source: 'x', target: 's.*.damage', op: 'append', value: { count: 1, die: 8, type: 'f', fold: 'rank' } }), /rank node/);
+  assert.equal(dag.names().length, names);
+  dag.addModifier({ source: 'x', target: 's.k0.damage', op: 'append', value: { count: 1, die: 8, type: 'f' } });
+  assert.equal(dag.explain('s.k0.damage').components.length, 4);
+});

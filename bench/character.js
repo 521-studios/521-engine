@@ -265,8 +265,9 @@ export function run({ now, runs = 15, warm = 3 }) {
     user_worst.realistic_long_cycle = time(go);
   }
   // Switches at the build cap (fc82.21, 521-Architect on #132), on the realistic character's first weapon, written out:
-  // 1,000 count lines each against its own label (count_switches); 1,000 keyed appends, each its own record and source
-  // (keyed_appends); 500 keyed appends with a count line each under another label (keyed_both).
+  // 1,000 count lines each against its own label (count_switches); as many keyed appends as the appends cap lets in,
+  // each its own record and source (keyed_appends); and those again with a count line each under another label
+  // (keyed_both). Over the cap, 1,000 appends took 34 s in goja (fc82.26).
   const switches = (users) => {
     const base = generate({ shape: 'realistic' });
     const top = { ...base.root, choices: [...base.root.choices, ...users.map((r) => ({ id: `u-${r.id}`, level: 1, from: { type: 'feat' } }))] };
@@ -275,14 +276,19 @@ export function run({ now, runs = 15, warm = 3 }) {
     const go = () => characterDocument(build(top, steps, (ref) => records.get(ref.id), { registry }), { name: 'Bench' });
     const check = build(top, steps, (ref) => records.get(ref.id), { registry });
     if (check.status !== 'done' || check.marks.some((m) => m.code !== 'homemade')) throw new Error(`bench switches: ${check.status}, ${JSON.stringify(check.marks.slice(0, 3))}`);
-    return time(go, 3, 1); // seconds a run (keyed_appends is #syncAppends, as on main): 3 runs, 1 warm-up
+    return time(go, 5, 1); // the cases are big: 5 runs, 1 warm-up
   };
   const D = `strikes.01BENCHW${'0'.repeat(18)}.melee.damage`;
   const FIRE = { count: 1, die: 6, type: 'fire' };
   const lines = Array.from({ length: USER_CAPS.build }, (_, i) => ({ target: `${D}.0.count`, value: 1, against: `label ${i}` }));
   user_worst.count_switches = switches(Array.from({ length: USER_CAPS.build / 100 }, (_, i) => ({ id: `user:c${i}`, type: 'feat', name: `c${i}`, effects: lines.slice(i * 100, i * 100 + 100) })));
-  user_worst.keyed_appends = switches(Array.from({ length: USER_CAPS.build }, (_, i) => ({ id: `user:k${i}`, type: 'feat', name: `k${i}`, effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }] })));
-  user_worst.keyed_both = switches(Array.from({ length: USER_CAPS.build / 2 }, (_, i) => ({ id: `user:b${i}`, type: 'feat', name: `b${i}`,
+  user_worst.keyed_appends = switches(Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:k${i}`, type: 'feat', name: `k${i}`, effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }] })));
+  user_worst.keyed_both = switches(Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:b${i}`, type: 'feat', name: `b${i}`,
     effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }, { target: `${D}.user:b${i}@{app}.count`, value: 1, situation: `place ${i}` }] })));
+  // keyed_wild (521-Architect on #133): those appends, then as many lines on <damage>.*.count as the pairs cap lets in,
+  // half with a label of their own. Each reaches the printed count and every appended one.
+  const fit = Math.floor((USER_CAPS.pairs - USER_CAPS.appends) / (USER_CAPS.appends + 1));
+  user_worst.keyed_wild = switches([...Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:w${i}`, type: 'feat', name: `w${i}`, effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }] })),
+    { id: 'user:wz', type: 'feat', name: 'wz', effects: Array.from({ length: fit }, (_, i) => ({ target: `${D}.*.count`, value: 1, ...(i % 2 ? { against: `line ${i}` } : {}) })) }]);
   return { realistic: measure('realistic'), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst };
 }

@@ -218,3 +218,37 @@ test('an append in a user record takes only its component and a key: a where, fr
   assert.deepEqual(errs({ effects: [{ target: 'd', op: 'append', against: 'a', situation: 'b', value: { count: 1, die: 6, type: 'fire' } }] }), ['effects/0: against or situation, not both']);
   assert.deepEqual(errs({ effects: [{ target: 'd', value: 1, situation: '  ' }] }), ['effects/0: situation is empty']);
 });
+
+test('fc82.26: appended damage components from user records are capped per build, one per damage node an append reaches', () => {
+  assert.equal(USER_CAPS.appends, 100);
+  const FIRE = { count: 1, die: 6, type: 'fire' };
+  // Six Strikes' damage, and a published append on each that isn't counted.
+  const damage = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`s.k${i}.damage`, { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] }]));
+  const root = { ...BODY, damage, effects: [...BODY.effects, { target: 's.*.damage', op: 'append', value: { count: 1, die: 4, type: 'cold' } }] };
+  const records = [
+    user('r0', [{ target: 's.*.damage', op: 'append', value: FIRE }]), // reaches six: 6
+    user('r1', [{ target: 's.k0.damage', op: 'append', value: FIRE }, { target: 'x', value: 1 }]), // 7
+    user('r2', [{ target: 's.k1.damage', op: 'append', against: 'undead', value: FIRE }]), // 8: passes a cap of 7
+    user('r3', [{ target: 'x', value: 1 }]), // no append, but after the record that passed: dropped too
+  ];
+  const steps = records.map((_, i) => pick(`S${String(i).padStart(2, '0')}`, `p${i}`, `r${i}`));
+  const r = build(root, steps, (ref) => records[Number(ref.lab.id.slice(1))], { registry: REG, userAppends: 7 });
+  assert.deepEqual(r.marks.filter((m) => m.code === 'too_many_user_effects').map((m) => [m.app, m.limit, m.cap]), [['S02', 'appends', 7], ['S03', 'appends', 7]]);
+  assert.equal(r.graph.explain('s.k0.damage').formula, '1d8 slashing plus 1d4 cold plus 1d6 fire plus 1d6 fire');
+  assert.equal(r.graph.explain('s.k1.damage').components.length, 3, 'r2\'s keyed append is dropped');
+  assert.equal(r.graph.resolve('x'), 1, 'r1 loads; r3, after the record that passed the cap, does not');
+  // The default cap lets in a dozen or two easily.
+  assert.equal(build(root, steps, (ref) => records[Number(ref.lab.id.slice(1))], { registry: REG }).marks.filter((m) => m.code === 'too_many_user_effects').length, 0);
+});
+
+test('review of #133: a wildcard line counts its pairs on the numbers appends make, published and user alike', () => {
+  const FIRE = { count: 1, die: 6, type: 'fire' };
+  const damage = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`s.k${i}.damage`, { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }] }]));
+  const root = { ...BODY, damage, effects: [...BODY.effects, { target: 's.*.damage', op: 'append', value: { count: 1, die: 4, type: 'cold' } }] };
+  // Each line reaches 18 counts: six printed, six from the root's cold append, six from r0's fire.
+  const records = [user('r0', [{ target: 's.*.damage', op: 'append', value: FIRE }]), user('r1', Array.from({ length: 3 }, (_, i) => ({ target: 's.*.damage.*.count', value: 1, against: `l${i}` })))];
+  const steps = records.map((_, i) => pick(`S${String(i).padStart(2, '0')}`, `p${i}`, `r${i}`));
+  const run = (userPairs) => build(root, steps, (ref) => records[Number(ref.lab.id.slice(1))], { registry: REG, userPairs }).marks.filter((m) => m.code === 'too_many_user_effects').map((m) => [m.app, m.limit]);
+  assert.deepEqual(run(53), [['S01', 'pairs']]);
+  assert.deepEqual(run(54), []);
+});

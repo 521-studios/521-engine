@@ -320,13 +320,40 @@ export class DAG {
     if ([from, compute, bonus_type, where].some((v) => v !== undefined)) throw new Error(`modifier ${source} on ${target}: append takes only a value, and against or situation`);
     if (against !== undefined && (typeof against !== 'string' || against.trim() === '')) throw new Error(`modifier ${source} on ${target}: against must be a non-empty string`);
     if (source === '' || source.includes('.')) throw new Error(`modifier ${source} on ${target}: an append's source names its numbers, so it must be one name segment, without dots`);
-    this.#appends.push({ source, target, value: copy(value), ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) });
+    const a = { source, target, value: copy(value), ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
+    this.#appendTo(a);
+    this.#appends.push(a);
+  }
+
+  // One new append, last in order, on the damage nodes it reaches: the same result as #syncAppends, without rebuilding
+  // every other append (fc82.26: a full rebuild per append made 100 user appends cost about 250 ms in goja). Checks
+  // everything before changing anything; each damage record is replaced, not changed, so load()'s undo copy stands.
+  #appendTo({ source, target, value, against, situation }) {
+    const hits = [...this.#damage].filter(([name]) => matches(target, name));
+    const { count, die, flat = 0, ...data } = value;
+    const bases = { count, die, flat };
+    for (const [name, rec] of hits) {
+      if (rec.appended.some((a) => a.source === source)) throw new Error(`damage ${name}: ${source} appends to it twice`);
+      for (const k of Object.keys(bases)) if (this.#nodes.has(`${name}.${source}.${k}`)) throw new Error(`damage ${name}: node ${name}.${source}.${k} already exists`);
+    }
+    const key = { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
+    // #setNode can still refuse the data (a fold that isn't a rank's base): undo the nodes set so far, so nothing changes.
+    const set = [];
+    const records = [];
     try {
-      this.#syncAppends();
+      for (const [name, rec] of hits) {
+        const added = Object.entries(bases).map(([k, base]) => {
+          this.#setNode(`${name}.${source}.${k}`, { base, data });
+          set.push(`${name}.${source}.${k}`);
+          return `${name}.${source}.${k}`;
+        });
+        records.push([name, { ...rec, appended: [...rec.appended, { source, data: copy(data), key }], appendedNodes: [...rec.appendedNodes, ...added] }]);
+      }
     } catch (err) {
-      this.#appends.pop();
+      for (const n of set) this.#nodes.delete(n);
       throw err;
     }
+    for (const [name, rec] of records) this.#damage.set(name, rec);
   }
 
   // The live effects on a node, where included: { source, effect, from } (build()'s cycle drop, fc82.19).
