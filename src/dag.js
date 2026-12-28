@@ -337,13 +337,23 @@ export class DAG {
       for (const k of Object.keys(bases)) if (this.#nodes.has(`${name}.${source}.${k}`)) throw new Error(`damage ${name}: node ${name}.${source}.${k} already exists`);
     }
     const key = { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
-    for (const [name, rec] of hits) {
-      const added = Object.entries(bases).map(([k, base]) => {
-        this.#setNode(`${name}.${source}.${k}`, { base, data });
-        return `${name}.${source}.${k}`;
-      });
-      this.#damage.set(name, { ...rec, appended: [...rec.appended, { source, data: copy(data), key }], appendedNodes: [...rec.appendedNodes, ...added] });
+    // #setNode can still refuse the data (a fold that isn't a rank's base): undo the nodes set so far, so nothing changes.
+    const set = [];
+    const records = [];
+    try {
+      for (const [name, rec] of hits) {
+        const added = Object.entries(bases).map(([k, base]) => {
+          this.#setNode(`${name}.${source}.${k}`, { base, data });
+          set.push(`${name}.${source}.${k}`);
+          return `${name}.${source}.${k}`;
+        });
+        records.push([name, { ...rec, appended: [...rec.appended, { source, data: copy(data), key }], appendedNodes: [...rec.appendedNodes, ...added] }]);
+      }
+    } catch (err) {
+      for (const n of set) this.#nodes.delete(n);
+      throw err;
     }
+    for (const [name, rec] of records) this.#damage.set(name, rec);
   }
 
   // The live effects on a node, where included: { source, effect, from } (build()'s cycle drop, fc82.19).
