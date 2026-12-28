@@ -1437,6 +1437,9 @@ test('default Strikes: a shortbow and a dagger with no overlay match the hand ov
   assert.equal(blowgun.result.graph.resolve(`strikes.${F1.steps.find((s) => s.params.item?.game_id === SWORD).id}.ranged.damage.0.count`), 0);
   const bomb = bare('player_core/alchemical_bomb');
   assert.deepEqual([bomb.rows, bomb.rec.strikes, bomb.rec.not_encoded], [[], undefined, ['Alchemical Bomb (ranged): no printed damage, so no Strike']]);
+  // An overlay that lists only a mode with no damage lists no Strike either.
+  const listed = mergeOverlay(read('./fixtures/character/published/weapons/player_core/alchemical_bomb.json'), { id: 'x', strikes: { ranged: { mode: 'ranged' } } });
+  assert.deepEqual([listed.strikes, listed.not_encoded], [undefined, ['Alchemical Bomb (ranged): no printed damage, so no Strike']]);
   // The Fist's own overlay still wins.
   assert.deepEqual(RECORDS.filter((r) => r.json?.name === 'Fist').map((r) => r.strikes), [{ melee: { mode: 'melee' } }]);
   // Ammunition is fired, not Struck with.

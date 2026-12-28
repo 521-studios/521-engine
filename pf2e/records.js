@@ -232,9 +232,11 @@ export function mergeOverlay(published, overlay) {
     const both = ids.find((id) => mine.includes(id));
     if (both) throw new Error(`${overlay.id}: the overlay declares ${kind} ${both}, which the published record gives`);
   }
+  // The Strikes built replace the listed ones: one whose mode prints no damage is never listed (review of #153).
+  const { strikes: _listed, ...rest } = overlay;
   return {
-    ...overlay, json: published,
-    ...(built && Object.keys(built).length ? { strikes: built } : {}),
+    ...rest, json: published,
+    ...(built ? (Object.keys(built).length ? { strikes: built } : {}) : overlay.strikes ? { strikes: overlay.strikes } : {}),
     ...(Object.keys(rules.nodes).length ? { nodes: { ...rules.nodes, ...overlay.nodes } } : {}),
     ...(rules.damage ? { damage: { ...rules.damage, ...overlay.damage } } : {}),
     effects: [...(overlay.effects ?? []), ...given, ...rules.effects],
