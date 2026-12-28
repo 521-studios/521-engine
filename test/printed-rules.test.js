@@ -192,7 +192,7 @@ test('every heritage overlay names a published heritage, and its not_encoded rul
     assert.ok(ids.has(o.entry_id));
     for (const t of o.not_encoded ?? []) assert.ok(typeof t === 'string' && t.length > 20, h.name);
   }
-  assert.deepEqual(['seer_elf', 'whisper_elf', 'woodland_elf', 'arctic_elf', 'dhampir', 'flying_animal'].map((h) => overlayFor({ entry_id: HERITAGES[h]['entry-id'] }).not_encoded.length), [1, 2, 2, 1, 1, 1]);
+  assert.deepEqual(['seer_elf', 'whisper_elf', 'woodland_elf', 'arctic_elf', 'dhampir', 'flying_animal'].map((h) => (overlayFor({ entry_id: HERITAGES[h]['entry-id'] }).not_encoded ?? []).length), [0, 2, 2, 1, 1, 1]);
   assert.equal(overlayFor({ entry_id: ANIMAL['entry-id'] }).not_encoded.length, 2, 'Awakened Form and Awakened Mind');
 });
 
@@ -724,6 +724,34 @@ test('Seer Elf: +1 circumstance on Arcana, Nature, Occultism and Religion to Ide
   assert.deepEqual(play(whisper).switches.situations.map((x) => x.situation), [SEEK]);
   const notes = (r) => overlayFor({ entry_id: HERITAGES[r]['entry-id'] }).not_encoded;
   assert.deepEqual(notes('whisper_elf').map((t) => t.split(' ').slice(0, 3).join(' ')), ['When you target', 'Neither the Seek']);
-  assert.ok(!notes('seer_elf').some((t) => /circumstance/.test(t)));
+  assert.ok(!(notes('seer_elf') ?? []).some((t) => /circumstance/.test(t)));
   assert.ok(notes('arctic_elf')[0].startsWith('You treat environmental cold') && notes('woodland_elf').some((t) => /Take Cover/.test(t)), 'text by design, still listed');
+});
+
+// Innate spells (fc82.10, 521-Architect's design on the bead).
+test('Seer Elf\'s detect magic: Arcane Innate Spells, a cantrip at half the level rounded up; none without it; crossing out the heritage takes it; a bad entry is skipped and reported', () => {
+  // pc()'s held is a helper, so the sheet is written from a build of its steps.
+  const again = (r) => (typeof r.held === 'function' ? build(ROOT, r.input, recordFor, { registry: REGISTRY, lists: { ...LISTS, skills: ['acrobatics', 'athletics', 'stealth'] } }) : r);
+  const spells = (r) => characterDocument(again(r), { name: 'X' }).json.stat_block.offense.offensive_actions.filter((a) => a.offensive_action_type === 'spells');
+  const [one] = spells(pc(ELF, HERITAGES.seer_elf));
+  assert.equal(one.name, 'Arcane Innate Spells');
+  assert.deepEqual([one.spells.spell_tradition, one.spells.spell_type], ['Arcane', 'Innate Spells']);
+  const [list] = one.spells.spell_list;
+  assert.deepEqual([list.cantrips, list.level, list.level_text], [true, 1, '(1st)']);
+  assert.deepEqual(list.spells, [{ name: 'detect magic', count: 1, links: [{ alt: 'detect magic', aonid: 1485, 'game-obj': 'Spells', name: 'detect magic', type: 'link' }], subtype: 'spell', type: 'stat_block_section' }]);
+  assert.deepEqual(spells(pc(ELF, HERITAGES.seer_elf, { level: 5 }))[0].spells.spell_list[0].level_text, '(3rd)');
+  assert.deepEqual(spells(pc(ELF, HERITAGES.woodland_elf)), []);
+  const seer = pc(ELF, HERITAGES.seer_elf);
+  const her = seer.input.find((s) => s.params.slot === 'root/heritage');
+  const crossed = build(ROOT, [...seer.input, { kind: 'cross', id: '01JG4ZG0000000000000000088', v: 1, params: { on: { app: her.id } } }], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(spells(crossed), []);
+  // A person's record adding a bad entry, and the same spell again: the bad one skipped and reported, detect magic once.
+  const give = (effects) => ({ kind: 'give', id: '01JG4ZG0000000000000000077', v: 1, params: { record: { json: { name: 'Mine', effects } } } });
+  const add = (entry) => ({ target: 'spells.innate', op: 'add', entry });
+  const mine = build(ROOT, [...seer.input, give([add({ id: 'x', name: 'shield' }), add({ id: 'arcane:detect_magic_2', name: 'Detect Magic', tradition: 'arcane', cantrip: true, aonid: 1485 })])], recordFor, { registry: REGISTRY, lists: LISTS });
+  const doc = characterDocument(mine, { name: 'X' });
+  assert.deepEqual(doc.skipped, [{ list: 'spells.innate', id: 'x', why: 'no tradition' }]);
+  assert.deepEqual(spells(mine)[0].spells.spell_list[0].spells.map((s) => s.name), ['detect magic']);
+  assert.equal(characterDocument(again(seer), { name: 'X' }).skipped, undefined);
+  assert.ok(!overlayFor({ entry_id: HERITAGES.seer_elf['entry-id'] }).not_encoded, 'nothing left as text');
 });

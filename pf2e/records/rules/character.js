@@ -48,6 +48,9 @@ export default {
     // feature must read something else.
     'armor.worn': { base: 0, data: { max: 1 } },
     'armor.unarmored_bonus': { base: 0 },
+    // Innate spells (fc82.10): plain data, { id: '<tradition>:<spell>', name, tradition, cantrip, aonid, ref }, written by
+    // character.js as '<Tradition> Innate Spells'.
+    'spells.innate': { list: true },
     languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true }, 'ancestry.feat_traits': { list: true },
     // A save's degree entries { from, to, traits?, text } (fc82.11, pf2e/degrees.js): Bravery, Battle Hardened.
     'degrees.saves.fortitude': { list: true }, 'degrees.saves.reflex': { list: true }, 'degrees.saves.will': { list: true },
