@@ -1694,3 +1694,35 @@ test('backgrounds: conditional skills and feats are quoted not given; a skill co
     'Odd: Quick Coercion "with Intimidation": not on the sheet',
     `Odd: "You're trained in Arcana and you gain resistance to fire equal to half your level."`]);
 });
+
+// Already trained (fc82.38 PR 2, 521-Architect; Player Core p. 92): the class's skills choice gains a pick for each
+// skill the class trains that something before it trained. The level 1 fighter: Int 0 + 3 picks.
+test('already trained: one more class skill pick per skill the class trains that was trained before', () => {
+  const guard = read('./fixtures/character/published/backgrounds/player_core/guard.json');
+  const [bgApp, heritageApp, classApp] = [F1.steps[3].id, F1.steps[2].id, F1.steps[4].id];
+  const trainedIn = (skill) => { const j = structuredClone(guard); j.background.benefits.training.skills[0].choices[0].name = skill; return { ...mergeOverlay(j, null), source: REFS.guard }; };
+  const slot = (s) => s.params?.slot;
+  const steps = (edit = (x) => x) => structuredClone(F1.steps).map((s) => {
+    const [app, id] = String(slot(s) ?? '').split('/');
+    return edit(app === bgApp && id === 'boost-str-cha' ? { ...s, params: { ...s.params, slot: `${bgApp}/boost` } } : app === bgApp && id === 'lore' ? { ...s, params: { ...s.params, slot: `${bgApp}/skill` } } : s);
+  });
+  const picks = (bg, edit) => {
+    const result = build(ROOT, steps(edit), (ref) => (ref.game_id === REFS.guard.game_id ? bg : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
+    return [result.graph.resolve(`class.${classApp}.skill_slots`), result.marks.map((m) => m.code)];
+  };
+  const pickAs = (who, id, value) => (s) => (slot(s) === `${who}/${id}` ? { ...s, params: { ...s.params, pick: { value } } } : s);
+  assert.deepEqual(picks(trainedIn('Intimidation')), [3, []], 'Guard: the Fighter trains no Intimidation');
+  assert.deepEqual(picks(trainedIn('Athletics')), [4, []], 'the background and the class-skill pick both Athletics');
+  assert.deepEqual(picks(trainedIn('Acrobatics'), pickAs(classApp, 'class-skill', 'acrobatics'))[0], 4, 'Acrobatics both ways');
+  // Skilled Human's pick counts; background, heritage and class all on one skill still give one.
+  assert.deepEqual(picks(trainedIn('Intimidation'), pickAs(heritageApp, 'skill', 'athletics'))[0], 4, 'Skilled Human picks Athletics');
+  assert.deepEqual(picks(trainedIn('Athletics'), pickAs(heritageApp, 'skill', 'athletics'))[0], 4, 'one extra, not two');
+  // A Lore from the background is no class skill.
+  assert.deepEqual(picks(trainedIn('Athletics Lore'))[0], 3);
+  // The extra pick, then the background swapped back: over_count.
+  const extra = { kind: 'choice', id: '01JG4ZA0000000000000000099', v: 1, params: { slot: `${classApp}/skills`, pick: { value: 'diplomacy' } } };
+  const add = (list) => [...list, extra];
+  const run = (bg) => build(ROOT, add(steps()), (ref) => (ref.game_id === REFS.guard.game_id ? bg : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(run(trainedIn('Athletics')).marks, []);
+  assert.deepEqual(run(trainedIn('Intimidation')).marks.map((m) => m.code), ['over_count']);
+});

@@ -76,13 +76,14 @@ const SKILLED_HUMAN = {
   id: 'pf2e:heritage:skilled-human', name: 'Skilled Human', type: 'heritage', source: REFS.skilled_human, json: published('skilled_human'),
   choices: [{
     id: 'skill', level: 1, from: { list: 'skills' },
-    effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }, { target: 'rank.skills.{pick}', op: 'rank', value: 2, level: 5 }],
+    effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }, { target: 'rank.skills.{pick}', op: 'rank', value: 2, level: 5 },
+      { target: 'skills.before_class.{pick}', value: 1 }],
   }],
 };
 
 const GUARD = {
   id: 'pf2e:background:guard', name: 'Guard', type: 'background', source: REFS.guard, json: published('guard'),
-  effects: [{ target: 'rank.skills.intimidation', op: 'rank', value: 1 }],
+  effects: [{ target: 'rank.skills.intimidation', op: 'rank', value: 1 }, { target: 'skills.before_class.intimidation', value: 1 }],
   choices: [
     boosts('boost-str-cha', 1, 1, ['str', 'cha']), boosts('boost-free', 1, 1),
     { id: 'lore', level: 1, options: ['legal_lore', 'warfare_lore'], new: 'skill', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] },
