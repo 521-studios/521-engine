@@ -194,7 +194,7 @@ const itemBonus = (mods, subtype) =>
   Math.max(0, ...(Array.isArray(mods) ? mods : []).filter((m) => m?.bonus_type === 'item' && m.subtype === subtype && Number.isFinite(m.bonus_value)).map((m) => m.bonus_value));
 export function itemRunes(item) {
   const sb = item.stat_block;
-  if (sb.offense?.weapon_modes?.length) {
+  if (sb.subtype !== 'shield' && sb.offense?.weapon_modes?.length) {
     const mode = sb.offense.weapon_modes.find(isObject) ?? {};
     const dice = mode.damage?.[0]?.dice_count;
     return { potency: itemBonus(mode.modifiers, 'attack'), dice: Number.isInteger(dice) && dice > 0 ? dice : 1, resilient: 0 };
@@ -301,7 +301,7 @@ const weaponGear = (g) => !g.links?.length || g.links.some((l) => l?.['game-obj'
 // unit ('1 minute', a Backpack Ballista's). A character's from 1 (#151); a creature's from 0 (zero), as most printed bows have it.
 export function strikeTraits(item, mode, kind, { zero = false } = {}) {
   // A printed Strike never lists its weapon's rarity (none of the 9,140 in pfsrd2-data does).
-  const traits = copy(item.stat_block.traits ?? []).filter((t) => !RARITIES.includes(lower(t?.name)));
+  const traits = mode.own_traits ? [] : copy(item.stat_block.traits ?? []).filter((t) => !RARITIES.includes(lower(t?.name)));
   for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!traits.some((x) => lower(x?.name) === lower(t?.name))) traits.push(copy(t));
   // A weapon entry writes a distance '20 ft.'; a printed Strike writes '20 feet' (760 of the 773 thrown, volley
   // and scatter values in pfsrd2-data).
@@ -431,6 +431,8 @@ export const gearEntry = (item) => {
 
 export const gearKind = (item) => {
   const { offense, defense, subtype } = item.stat_block;
+  // A shield first: one whose traits attack carries weapon modes (fc82.36).
+  if (subtype === 'shield') return 'shield';
   if (Array.isArray(offense?.weapon_modes) && offense.weapon_modes.length) return 'weapon';
   const bonus = defense?.ac_bonus;
   if (!isObject(bonus)) return undefined;

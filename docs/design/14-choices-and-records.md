@@ -168,6 +168,8 @@ So the host fetches that list in one batch, then calls `build`.
 
 One exception (fc82.35): a published shield grants Shield Bash from print, by its edition, so that grant exists only once the shield is loaded. A host calls `refsOf` again after each fetch, passing a `loadRecord` that returns what it has, until it lists nothing new. Until then `build` reports the bash as missing and the build unfinished, which is correct.
 
+A shield whose traits attack (fc82.36: Treasure Vault's Integrated, Shield Throw and Launching) carries them as weapon modes on its own merged record, beside the granted bash. Each mode has an `id`, and its Strike's `mode` names that id, since a Razor Disc has two ranged modes. A mode lookup goes by `id` when the mode has one, else by subtype. A mode with `own_traits` prints and matches only its own traits, never the shield's ("Integrated 1d6 S"), and may carry its own `category` and `name` ("razor disc (shield bash)", "launching dart"). The record stays a shield: `gearKind` and `itemRunes` check the subtype first.
+
 - If `build` still reports `missing` (an index that changed in between), the build is `unfinished`, not a set of waiting answers. A network failure never looks like a changed character (labs.md §5).
 - `null` is different: the answer waits with the reason "no such record".
 

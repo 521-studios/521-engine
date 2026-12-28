@@ -57,13 +57,67 @@ const SHIELD_BASH = {
   remastered: bashRef('f3a4b34e-a8ff-4746-8a9d-f3fce388a8ec', '27cd5985211568731adc65e29c49bca2', 'Player Core', 278),
   legacy: bashRef('17dffdd8-c58c-407d-a12b-805675004697', '8ed2be82136bf57d6ebdd4ead97bbbf2', 'Core Rulebook', 281),
 };
-// Treasure Vault's shield traits that make attacks of their own; not on the sheet yet (fc82.36).
-const SHIELD_ATTACK_TRAITS = ['integrated', 'launching', 'shield throw'];
 function shieldRules(published) {
-  const traits = (published.stat_block.traits ?? []).filter((t) => typeof t?.name === 'string');
-  const not_encoded = traits.filter((t) => SHIELD_ATTACK_TRAITS.includes(t.name.toLowerCase()))
-    .map((t) => `${t.name}${t.value ? ` ${t.value}` : ''}: its attack isn't on the sheet`);
-  return { nodes: {}, effects: [], choices: [], not_encoded, grants: [{ id: 'bash', ref: { ...SHIELD_BASH[published.edition === 'legacy' ? 'legacy' : 'remastered'] } }] };
+  return { nodes: {}, effects: [], choices: [], not_encoded: [], grants: [{ id: 'bash', ref: { ...SHIELD_BASH[published.edition === 'legacy' ? 'legacy' : 'remastered'] } }] };
+}
+
+// Treasure Vault's shield traits that attack (fc82.36, 521-Architect): weapon modes on the shield's own record, each with
+// an id its Strike names, only its own traits (never "Integrated 1d6 S" on the Strike), its own category and its name.
+// Shown beside the Shield Bash. Integrated: "a martial weapon in the shield weapon group", its damage and traits in the
+// value ("1d6 S (Versatile P)"). Shield Throw: "a martial thrown ranged weapon. Its damage dice and type are the same as
+// its shield bash attack… you can choose to attack with [an integrated weapon] instead", Str to damage, a bare Thrown
+// and the value's range increment. Launching: the named weapon fired from the shield, no Str and not Thrown (a Wrist
+// Launcher's dart isn't either), Reload 1 ("the normal number of Interact actions, to a minimum of 1 action").
+const DAMAGE_TYPE = { b: 'bludgeoning', p: 'piercing', s: 'slashing' };
+const shieldGroup = () => ({ name: 'Shield', text: 'You knock the target back from you 5 feet. This is forced movement.' });
+// Shield Bash's 1d4 B (Player Core p. 278; Core Rulebook p. 281 prints the same).
+const bashDamage = () => [{ formula: '1d4', damage_type: 'bludgeoning', dice_count: 1, die_size: 4 }];
+// A launched weapon, as its entry prints it.
+export const LAUNCHED = {
+  // Dart, Player Core p. 280.
+  dart: () => ({ category: 'simple', traits: [{ name: 'Agile' }], damage: [{ formula: '1d4', damage_type: 'piercing', dice_count: 1, die_size: 4 }], range: { range: 20, unit: 'feet' },
+    weapon_group: { name: 'Dart', text: "The target takes 1d6 persistent bleed damage. You gain an item bonus to this bleed damage equal to the weapon's item bonus to attack rolls." } }),
+};
+function shieldAttacks(published) {
+  const sb = published?.stat_block;
+  if (sb?.subtype !== 'shield') return undefined;
+  const trait = (n) => (sb.traits ?? []).find((t) => typeof t?.name === 'string' && t.name.toLowerCase() === n);
+  const [integrated, thrown, launching] = ['integrated', 'shield throw', 'launching'].map(trait);
+  if (!integrated && !thrown && !launching) return undefined;
+  const modes = [];
+  const strikes = {};
+  const not_encoded = [];
+  const mode = (id, subtype, rest) => { modes.push({ id, subtype, own_traits: true, ...rest }); strikes[id] = { mode: id }; };
+  let blade;
+  if (integrated) {
+    const m = /^(\d+)d(\d+)\s+([bps])\s*(?:\(([^)]*)\))?$/i.exec(String(integrated.value ?? '').trim());
+    if (!m) not_encoded.push(`Integrated ${integrated.value ?? ''}: its damage isn't read, so it has no Strike`);
+    else {
+      blade = () => ({ damage: [{ formula: `${m[1]}d${m[2]}`, damage_type: DAMAGE_TYPE[m[3].toLowerCase()], dice_count: Number(m[1]), die_size: Number(m[2]) }],
+        traits: (m[4] ?? '').split(',').map((t) => t.trim()).filter(Boolean).map((t) => { const [name, ...v] = t.split(/\s+/); return { name, ...(v.length ? { value: v.join(' ') } : {}) }; }) });
+      mode('integrated', 'melee', { category: 'martial', weapon_group: shieldGroup(), ...blade() });
+      // The book lets runes go on it (bd fc82.37); a composed shield with runes says so.
+      if (Array.isArray(sb.runes) && sb.runes.length) not_encoded.push(`Integrated: runes on ${published.name}'s integrated weapon aren't read`);
+    }
+  }
+  if (thrown) {
+    const feet = /\d+/.exec(String(thrown.value ?? ''))?.[0];
+    if (!feet) not_encoded.push(`Shield Throw ${thrown.value ?? ''}: its range isn't read, so it has no Strike`);
+    else {
+      const ranged = () => ({ category: 'martial', weapon_group: shieldGroup(), range: { range: Number(feet), unit: 'feet' } });
+      // Two thrown Strikes are told apart by name: the bash one is "razor disc (shield bash)".
+      mode('thrown', 'ranged', { ...ranged(), ...(blade ? { name: `${published.name} (shield bash)` } : {}), traits: [{ name: 'Thrown' }], damage: bashDamage() });
+      if (blade) { const b = blade(); mode('integrated_thrown', 'ranged', { ...ranged(), damage: b.damage, traits: [{ name: 'Thrown' }, ...b.traits] }); }
+      // An integrated shield can't take an attachment; any other can, which the build doesn't track.
+      else not_encoded.push(`Shield Throw: throwing ${published.name} to attack with an attached weapon instead isn't on the sheet`);
+    }
+  }
+  if (launching) {
+    const w = LAUNCHED[String(launching.value ?? '').toLowerCase()];
+    if (!w) not_encoded.push(`Launching ${launching.value ?? ''}: that weapon isn't read, so it has no Strike`);
+    else mode('launching', 'ranged', { ...w(), name: `launching ${String(launching.value).toLowerCase()}`, reload: { unit: 'action', value: 1 } });
+  }
+  return { json: { ...published, stat_block: { ...sb, offense: { ...sb.offense, weapon_modes: [...(sb.offense?.weapon_modes ?? []), ...modes] } } }, strikes, not_encoded };
 }
 
 // The rules an ancestry's printed fields give (doc 14 §6, fc82.6), so its overlay never repeats a number: Hit Points
@@ -236,7 +290,8 @@ function graded(published, variant) {
 export function mergeOverlay(published, overlay, { variant } = {}) {
   overlay ??= {};
   const grade = graded(published, variant);
-  published = grade.json;
+  const armed = shieldAttacks(grade.json);
+  published = armed?.json ?? grade.json;
   const body = published?.[published?.type] ?? published?.stat_block;
   const traits = (Array.isArray(body?.traits) ? body.traits : []).map((t) => t?.name).filter((n) => typeof n === 'string' && n !== '').map(entryId);
   const own = {
@@ -262,8 +317,8 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   for (const f of rules.features ?? []) if (!granted.has(f.name.toLowerCase())) rules.not_encoded.push(`${f.name} (level ${f.level})`);
   // An overlay that lists Strikes and writes none of their nodes gets them from the printed mode (fc82.6: the Fist).
   // A published weapon whose overlay lists none gets its Strikes from print (fc82.33); an overlay's own win whole.
-  const strikes = overlay.strikes ?? grade.strikes ?? (published?.type === 'weapon' ? defaultStrikes(published) : undefined);
-  rules.not_encoded.push(...(grade.not_encoded ?? []));
+  const strikes = overlay.strikes ?? grade.strikes ?? armed?.strikes ?? (published?.type === 'weapon' ? defaultStrikes(published) : undefined);
+  rules.not_encoded.push(...(grade.not_encoded ?? []), ...(armed?.not_encoded ?? []));
   let built;
   if (strikes && !Object.keys(overlay.nodes ?? {}).some((k) => k.startsWith('strikes.'))) {
     const strike = strikeRules(published, strikes);
