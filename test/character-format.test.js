@@ -1075,3 +1075,15 @@ test('chain and wood specialization: a chain suit and a wood suit together show 
   assert.ok(r.marks.some((m) => m.code === 'over_max' && m.node === 'armor.worn'));
   assert.deepEqual(characterDocument(r, { name: 'X' }).json.stat_block.defense.automatic_abilities.map((x) => [x.name, x.value]), [['Armor Specialization (chain)', 4], ['Armor Specialization (wood)', 3]]);
 });
+
+test('Battlefield Surveyor (fc82.12): +2 circumstance for initiative, a switch; off, Perception is as before; no not_encoded line', () => {
+  const at = (n) => build(ROOT, F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), recordFor, { registry: REGISTRY, lists: LISTS });
+  const r = at(7);
+  const { json } = characterDocument(r, { name: 'X' });
+  assert.deepEqual(json.stat_block.senses.perception.modifiers.map((m) => m.name), ['+2 circumstance for initiative']);
+  assert.equal(r.graph.view([{ situation: 'for initiative' }]).resolve('perception') - r.graph.resolve('perception'), 2);
+  assert.equal(characterDocument(at(6), { name: 'X' }).json.stat_block.senses.perception.modifiers, undefined, 'none before 7th');
+  assert.ok(!r.not_encoded.some((x) => x.record.endsWith('battlefield-surveyor')));
+  const drawn = play(r, { on: [{ situation: 'for initiative' }] });
+  assert.equal(drawn.drawn.stat_block.senses.perception.value, json.stat_block.senses.perception.value + 2);
+});
