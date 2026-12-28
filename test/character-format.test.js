@@ -6,7 +6,7 @@ import { degreeOf } from '../pf2e/degrees.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Registry, build } from '../src/index.js';
+import { Registry, build, refsOf } from '../src/index.js';
 import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { SIZE_AT, characterDocument } from '../pf2e/character.js';
 import { mergeOverlay } from '../pf2e/records.js';
@@ -125,7 +125,11 @@ test("a user-written class is listed by its { name, lab } ref", () => {
   steps.find((s) => s.params.slot === 'root/class').params.pick = { json: { name: 'Duelist' }, lab };
   // A user record is declarative (checkUserRecord): the class trait a feat slot reads, and no compute.
   const mine = { id: 'user:lab-1', name: 'Duelist', type: 'class', json: { name: 'Duelist' }, nodes: { 'class.trait': { base: 0, data: { value: 'fighter' } } } };
-  assert.deepEqual(write(steps, { 'lab-1': mine }).character.class, { name: 'Duelist', lab });
+  // A user-written record isn't in the book: marked homemade, red until a GM approves it (fc82.19 c).
+  const result = build(ROOT, steps, (ref) => (ref.lab?.id === 'lab-1' ? mine : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
+  const step = steps.find((s) => s.params.slot === 'root/class').id;
+  assert.deepEqual(result.marks, [{ code: 'homemade', app: step, kind: 'rule' }]);
+  assert.deepEqual(characterDocument(result, { name: 'X' }).json.character.class, { name: 'Duelist', lab });
 });
 
 test('two equipped longswords are two Strikes and two gear entries, in step order', () => {
@@ -284,7 +288,7 @@ test('fc82.2: a language the character already has is marked on the pick, whatev
   assert.deepEqual(plain.held.languages[0], { id: 'common', name: 'Common', sources: [`pf2e:ancestry:human@${ANC}`] });
 
   const common = run(steps('common'));
-  assert.deepEqual(common.marks, [{ code: 'already_has', step: LANG, slot: `${ANC}/languages`, list: 'languages', entry: 'common', by: [`pf2e:ancestry:human@${ANC}`] }]);
+  assert.deepEqual(common.marks, [{ code: 'already_has', step: LANG, slot: `${ANC}/languages`, list: 'languages', entry: 'common', by: [`pf2e:ancestry:human@${ANC}`], kind: 'info' }]);
   assert.deepEqual([common.steps.find((s) => s.id === LANG).status, docLanguages(common)], ['applied', ['Common']], 'Common on a Human: applied, listed once, marked');
 
   const granted = run(F1.steps, variant((a) => { a.languages.granted.push({ name: 'Dwarven' }); }));
@@ -566,7 +570,7 @@ test('Explorer\'s Clothing is armor of category unarmored: unarmored defense, it
 test('two suits of armor are marked over_max on armor.worn (fc82.8), and the build still finishes', () => {
   const armor = F1.steps.find((s) => s.params.item?.game_id === REFS.scale_mail.game_id);
   const r = build(ROOT, [...F1.steps, { ...armor, id: '01JG4ZA00000000000000000ZZ' }], recordFor, { registry: REGISTRY, lists: LISTS });
-  assert.deepEqual(r.marks, [{ code: 'over_max', node: 'armor.worn', max: 1, value: 2 }]);
+  assert.deepEqual(r.marks, [{ code: 'over_max', node: 'armor.worn', max: 1, value: 2, apps: [armor.id, '01JG4ZA00000000000000000ZZ'], kind: 'rule' }]);
   assert.equal(r.status, 'done');
 });
 
@@ -711,4 +715,87 @@ test('paths: each number by its pointer, with its node; each entry with the appl
     for (const a of [app ?? []].flat()) assert.ok(apps.has(a), `${p}: ${a}`);
   }
   assert.ok(!JSON.stringify(json).includes('"paths"'));
+});
+
+// give (fc82.19 c): a record put on the character without a slot.
+const give = (id, record, params = {}) => ({ kind: 'give', id, v: 1, params: { record, ...params } });
+const G = (n) => `01JG4ZG00000000000000000${String(n).padStart(2, '0')}`;
+const giveBuild = (extra, swap = {}) => build(ROOT, [...F1.steps, ...extra], (ref) => swap[ref.game_id ?? ref.lab?.id ?? ref.id] ?? recordFor(ref), { registry: REGISTRY, lists: LISTS });
+
+test('a give of a published feat applies without a slot, is marked given (a rule mark, with its why), and is listed in given and in feats', () => {
+  const r = giveBuild([give(G(1), REFS.toughness, { level: 1, why: 'In my game everyone is tough' })]);
+  assert.deepEqual([r.status, r.marks], ['done', [{ code: 'given', app: G(1), kind: 'rule', why: 'In my game everyone is tough' }]]);
+  const plain = giveBuild([]);
+  assert.equal(r.graph.resolve('hp_max') - plain.graph.resolve('hp_max'), 1, 'Toughness: +level');
+  const { json, paths } = characterDocument(r, { name: 'X', license: F1.json.license });
+  assert.deepEqual(json.character.given, [{ level: 1, name: 'Toughness', why: 'In my game everyone is tough', ref: REFS.toughness }]);
+  assert.deepEqual(json.character.feats.find((f) => f.feat.name === 'Toughness'), { level: 1, kind: 'bonus', feat: REFS.toughness });
+  assert.deepEqual(paths['/character/given/0'], { app: G(1) });
+  assert.deepEqual(validate(SCHEMA, { ...F1, steps: [...F1.steps, give(G(1), REFS.toughness, { level: 1, why: 'x' })], json }), []);
+  assert.deepEqual(refsOf(ROOT, [give(G(1), REFS.toughness), give(G(2), { json: { name: 'x' } })]).filter((x) => x.game_id === REFS.toughness.game_id || x.json), [REFS.toughness]);
+});
+
+test('a give of a user-written record: "a god gave you fly 30" is a Speed, marked homemade, listed with its text and no ref', () => {
+  const gift = { json: { name: 'Gift of the sky', text: 'A god gave you wings.', effects: [{ target: 'speed.fly', value: 30, bonus_type: 'speed' }] } };
+  const plus = { json: { name: 'Windborne', effects: [{ target: 'speed.fly', value: 10 }] } };
+  const r = giveBuild([give(G(1), gift, { why: 'Blessing from the temple' }), give(G(2), plus)]);
+  assert.deepEqual(r.marks, [{ code: 'homemade', app: G(1), kind: 'rule', why: 'Blessing from the temple' }, { code: 'homemade', app: G(2), kind: 'rule' }]);
+  // Typing over a number is an untyped add of the difference: "+10 to fly" stacks on Fly 30.
+  assert.equal(r.graph.resolve('speed.fly'), 40);
+  const { json } = characterDocument(r, { name: 'X' });
+  assert.deepEqual(json.character.given, [{ level: 1, name: 'Gift of the sky', text: 'A god gave you wings.', why: 'Blessing from the temple' }, { level: 1, name: 'Windborne' }]);
+  assert.ok(json.stat_block.offense.speed.movement.some((m) => m.name === 'fly 40 feet'));
+});
+
+test('a give waits when its record fails the user check, its level is above the character\'s, or it is a weapon or armor (use equip)', () => {
+  const r = giveBuild([give(G(1), { json: { name: 'Bad', effects: [{ target: 'ac', compute: 'cmp:1' }] } }), give(G(2), REFS.toughness, { level: 3 }),
+    give(G(3), REFS.longsword), give(G(4), REFS.scale_mail), { kind: 'give', id: G(5), v: 1, params: {} }]);
+  const reason = (id) => r.steps.find((s) => s.id === id).reason;
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => reason(G(n))), ["not a valid user record: effects/0: compute isn't allowed in a user record",
+    "given at level 3, above the character's 1", 'use equip', 'use equip', 'malformed step']);
+});
+
+test('situation: "+2 circumstance in forests" is printed as written, with no "vs."; an effect has against or situation, not both', () => {
+  const r = giveBuild([give(G(1), { json: { name: 'Woodland eyes', effects: [{ target: 'perception', value: 2, bonus_type: 'circumstance', situation: 'in forests' }] } })]);
+  assert.deepEqual(characterDocument(r, { name: 'X' }).json.stat_block.senses.perception.modifiers.map((m) => m.name), ['+2 circumstance in forests']);
+  const both = giveBuild([give(G(1), { json: { name: 'Odd', effects: [{ target: 'perception', value: 2, against: 'x', situation: 'y' }] } })]);
+  assert.match(both.steps.find((x) => x.id === G(1)).reason, /against or situation, not both/);
+});
+
+test('mark kinds: a pick off the list is rule, one that needs access is ask, a fault is fault; a mark on a step carries the step\'s why', () => {
+  const steps = structuredClone(F1.steps);
+  const lang = steps.find((s) => s.params.slot?.endsWith('/languages'));
+  lang.params.pick = { value: 'sylvan' };
+  lang.params.why = 'GM said yes';
+  const r = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: { ...LISTS, languages: [...LISTS.languages, 'sylvan'] } });
+  assert.deepEqual(r.marks.map((m) => [m.code, m.kind, m.why]), [['off_list', 'ask', 'GM said yes']]);
+});
+
+test('review of #130: given entries sort the same in any stored order; an inline feat is named with its step and validates; level 0 waits; refsOf sees an inline give\'s grants', () => {
+  // A given feat has no slot: it sorts before the slotted ones at its level and kind, whatever the order.
+  const root = { ...ROOT, choices: [...ROOT.choices, { id: 'bf1', level: 1, from: { type: 'feat' } }, { id: 'bf2', level: 1, from: { type: 'feat' } }] };
+  const extra = [{ kind: 'choice', id: G(9), v: 1, params: { slot: 'root/bf1', pick: REFS.natural_ambition } }, give(G(5), REFS.toughness),
+    { kind: 'choice', id: G(1), v: 1, params: { slot: 'root/bf2', pick: REFS.cooperative_nature } }];
+  const orders = [[0, 1, 2], [2, 1, 0], [1, 0, 2], [1, 2, 0], [0, 2, 1], [2, 0, 1]].map((o) => {
+    const r = build(root, [...F1.steps, ...o.map((i) => extra[i])], recordFor, { registry: REGISTRY, lists: LISTS });
+    return characterDocument(r, { name: 'X' }).json.character.feats.filter((f) => f.kind === 'bonus').map((f) => f.feat.name);
+  });
+  assert.deepEqual(new Set(orders.map(String)).size, 1);
+  assert.deepEqual(orders[0], ['Toughness', 'Natural Ambition', 'Cooperative Nature']);
+  // An inline feat has no ref: it's named, with the step that holds it, and the file validates.
+  const inline = give(G(2), { json: { name: 'Lucky', type: 'feat', text: 't' } });
+  const r = giveBuild([inline]);
+  const json = characterDocument(r, { name: 'X', license: F1.json.license }).json;
+  assert.deepEqual(json.character.feats.find((f) => f.feat.step), { level: 1, kind: 'bonus', feat: { name: 'Lucky', step: G(2) } });
+  assert.deepEqual(validate(SCHEMA, { ...F1, steps: [...F1.steps, inline], json }), []);
+  assert.equal(giveBuild([give(G(3), REFS.toughness, { level: 0 })]).steps.find((x) => x.id === G(3)).reason, 'malformed step');
+  assert.deepEqual(refsOf(ROOT, [give(G(4), { json: { name: 'Pack', grants: [{ id: 'g', ref: REFS.toughness }] } })]).filter((x) => x.game_id === REFS.toughness.game_id), [REFS.toughness]);
+});
+
+test('review of #130: "+3 vs. in forests" and "+2 in forests" stay two lines', () => {
+  const r = giveBuild([give(G(1), { json: { name: 'Woods', effects: [
+    { target: 'perception', value: 2, bonus_type: 'circumstance', situation: 'in forests' },
+    { target: 'perception', value: 3, bonus_type: 'circumstance', against: 'in forests' }] } })]);
+  assert.deepEqual(characterDocument(r, { name: 'X' }).json.stat_block.senses.perception.modifiers.map((m) => m.name).sort(),
+    ['+2 circumstance in forests', '+3 circumstance vs. in forests']);
 });

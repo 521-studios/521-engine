@@ -29,7 +29,7 @@ test('the highest level answer counts, the rest are superseded, and slots open o
   assert.equal(r.level, 5);
   assert.equal(r.graph.resolve('level'), 5);
   assert.equal(r.graph.resolve('a.x'), 10);
-  assert.deepEqual(r.marks.filter((m) => m.code === 'superseded'), [{ code: 'superseded', step: 'L1', slot: 'root/level', by: 'L2' }]);
+  assert.deepEqual(r.marks.filter((m) => m.code === 'superseded'), [{ code: 'superseded', step: 'L1', slot: 'root/level', by: 'L2', kind: 'info' }]);
   const one = run({}, [choice('S', 'root/late', { value: 'x' })]);
   assert.deepEqual([one.level, statusOf(one, 'S').status, one.open.includes('root/level')], [1, 'waiting', true]);
 });
@@ -77,7 +77,7 @@ test('a grant loop is skipped and marked; a second copy of a record that is not 
 test('a global node declared again with a different base is marked node_conflict, and its effects still apply', () => {
   const records = { h: rec('h', { nodes: { 'a.x': { base: 7 } }, effects: [{ target: 'a.x', value: 2 }] }) };
   const r = run(records, [choice('A', 'root/pick', { id: 'h' })]);
-  assert.deepEqual(r.marks, [{ code: 'node_conflict', app: 'A', node: 'a.x', with: 'root' }]);
+  assert.deepEqual(r.marks, [{ code: 'node_conflict', app: 'A', node: 'a.x', with: 'root', kind: 'fault' }]);
   assert.equal(r.graph.resolve('a.x'), 2);
 });
 
@@ -109,7 +109,7 @@ test('counts, pools, options, filters and distinct only mark; open lists what is
   assert.ok(!r.open.includes('root/feat-a') && !r.open.includes('root/boost'));
   assert.ok(run(records, [choice('A', 'root/feat-a', { id: 'f' })]).open.includes('root/feat-b'));
   const unknown = build({ ...ROOT, choices: [...ROOT.choices, { id: 'odd', level: 1, from: { colour: 'red' } }] }, [choice('A', 'root/odd', { id: 'f' })], (ref) => records[ref.id]);
-  assert.deepEqual(unknown.marks, [{ code: 'off_list', step: 'A', slot: 'root/odd', reason: 'unknown filter field colour' }]);
+  assert.deepEqual(unknown.marks, [{ code: 'off_list', step: 'A', slot: 'root/odd', reason: 'unknown filter field colour', kind: 'rule' }]);
 });
 
 test("an effect's own level above the character's doesn't count yet", () => {
@@ -178,7 +178,7 @@ test("whether an expansion runs doesn't depend on which record applied first", (
     return [r.marks, r.graph.resolve('rank.t.legal'), statusOf(r, 'B').status];
   });
   assert.deepEqual(seen[0], seen[1]);
-  assert.deepEqual(seen[0], [[{ code: 'node_conflict', app: 'A', node: 'rank.t.legal', with: 'root/new:thing:legal' }], 1, 'applied']);
+  assert.deepEqual(seen[0], [[{ code: 'node_conflict', app: 'A', node: 'rank.t.legal', with: 'root/new:thing:legal', kind: 'fault' }], 1, 'applied']);
 });
 
 test('{app} in a choice is its application: in effects, count, pool and filter', () => {
@@ -217,7 +217,7 @@ test('many cycles drop in few rounds; a missing pool names its choices; distinct
   const root = { ...ROOT, choices: [{ id: 'p', level: 1, pool: 'nope', options: ['x'], effects: [{ target: 'a.{pick}', value: 1 }] }, { id: 'q', level: 1, pool: 'nope', distinct: true, from: { type: 'feat' } }] };
   const v = (version) => ({ entry_id: 'e1', version });
   const two = build(root, [choice('A', 'root/q', v('1.3')), choice('B', 'root/q', v('1.4'))], () => rec('f'));
-  assert.deepEqual(two.marks, [{ code: 'repeated', app: 'B', record: 'f', first: 'A' }, { code: 'not_distinct', step: 'B', slot: 'root/q' }, { code: 'bad_reference', slots: ['root/p', 'root/q'], node: 'nope' }]);
+  assert.deepEqual(two.marks, [{ code: 'repeated', app: 'B', record: 'f', first: 'A', kind: 'rule' }, { code: 'not_distinct', step: 'B', slot: 'root/q', kind: 'rule' }, { code: 'bad_reference', slots: ['root/p', 'root/q'], node: 'nope', kind: 'fault' }]);
 });
 
 // fc82 step 4 PR 4 (521-Architect, #92): each equipped weapon is its own Strike, so a weapon record puts {app} in
@@ -246,11 +246,11 @@ test('a node over its data.max is marked over_max once, and its value stands', (
   const r = (picks) => build(root, picks.map((slot, i) => choice(`S${i}`, `root/${slot}`, { id: 'suit' })), (ref) => ({ suit })[ref.id]);
   assert.deepEqual(r(['pick']).marks.filter((m) => m.code === 'over_max'), []);
   const two = r(['pick', 'feat-a', 'feat-b']);
-  assert.deepEqual(two.marks.filter((m) => m.code === 'over_max'), [{ code: 'over_max', node: 'worn', max: 1, value: 3 }]);
+  assert.deepEqual(two.marks.filter((m) => m.code === 'over_max'), [{ code: 'over_max', node: 'worn', max: 1, value: 3, apps: ['S0', 'S1', 'S2'], kind: 'rule' }]);
   assert.equal(two.graph.resolve('worn'), 3);  // A node with {app} in its name is checked as each application fills it.
   const own = rec('own', { nodes: { 'n.{app}': { base: 0, data: { max: 0 } } }, effects: [{ target: 'n.{app}', value: 1 }] });
   const marks = build(root, [choice('O', 'root/pick', { id: 'own' })], (ref) => ({ own })[ref.id]).marks.filter((m) => m.code === 'over_max');
-  assert.deepEqual(marks, [{ code: 'over_max', node: 'n.O', max: 0, value: 1 }]);
+  assert.deepEqual(marks, [{ code: 'over_max', node: 'n.O', max: 0, value: 1, apps: ['O'], kind: 'rule' }]);
 });
 
 test('an option with when is on the list while its node is in range, inclusive; a missing node is bad_reference, unchecked (fc82.6.1)', () => {

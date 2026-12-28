@@ -441,7 +441,8 @@
       },
       "attribute_boosts": [],
       "feats": [],
-      "class_features": []
+      "class_features": [],
+      "given": []
     }
   },
   "open": [

@@ -7,7 +7,7 @@
 export const USER_CAPS = { build: 1000, reads: 50, pairs: 2500, number: 1000000, effects: 100, choices: 50, grants: 50, nodes: 100, string: 20000, depth: 16, bytes: 256 * 1024 };
 
 const FIELDS = ['id', 'name', 'type', 'text', 'traits', 'level', 'licence', 'license', 'nodes', 'effects', 'choices', 'grants', 'repeatable', 'json', 'not_encoded'];
-const EFFECT = ['target', 'where', 'op', 'value', 'from', 'bonus_type', 'against', 'level', 'new', 'entry', 'instead'];
+const EFFECT = ['target', 'where', 'op', 'value', 'from', 'bonus_type', 'against', 'situation', 'level', 'new', 'entry', 'instead'];
 const CHOICE = ['id', 'name', 'text', 'level', 'count', 'pool', 'options', 'from', 'number', 'node', 'distinct', 'new', 'effects', 'optional', 'access', 'at', 'typical'];
 const GRANT = ['id', 'level', 'ref'];
 const NODE = ['base', 'data', 'list'];
@@ -70,6 +70,9 @@ export function checkUserRecord(given, { typed = [] } = {}) {
 
   for (const k of Object.keys(record)) if (!FIELDS.includes(k)) bad(`unknown field ${k}`);
   shaped(record, SHAPES, '', bad);
+  // A typed record is listed by name (feats, class features, the saved copy's ref): it needs one (521-Architect, #130).
+  if (record.name === '') bad('name is empty');
+  else if (record.type !== undefined && typeof record.name !== 'string') bad('needs a name: it has a type');
   if (errors.length) return { ok: false, errors, hints };
   const list = (k, cap) => {
     const v = record[k];
@@ -86,6 +89,7 @@ export function checkUserRecord(given, { typed = [] } = {}) {
   const effect = (e, at) => {
     if (!keys(e, EFFECT, at)) return;
     shaped(e, EFFECT_SHAPES, `${at}: `, bad);
+    if (e.against !== undefined && e.situation !== undefined) bad(`${at}: against or situation, not both`);
     if (e.op === 'append' && isObject(e.value)) for (const k of Object.keys(e.value)) if (!APPEND.includes(k)) bad(`${at}: ${k} isn't allowed in an appended component`);
     if (typeof e.target !== 'string' || e.target === '') bad(`${at}: needs a target`);
     else if (e.bonus_type === undefined && (e.op ?? 'add') === 'add' && e.entry === undefined && typed.some((p) => e.target.startsWith(p))) {

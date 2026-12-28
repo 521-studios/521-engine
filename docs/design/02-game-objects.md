@@ -104,6 +104,7 @@ An effect is a modifier applied to a target node. Effects are the edges of the D
 | `bonus_type` | string | Stacking type: status, circumstance, item, inherent, untyped, etc. Untyped and unknown types always sum; the others follow the stacking rules registered for the system. |
 | `condition` | string | Module id, like `compute`. If present, the effect applies only when it returns truthy. |
 | `against` | string | Optional, on an `add`. A situational effect: it applies only against the attackers or effects the label names (`"ranged attacks"`, `"the flanker"`, `"magic"`), which the instance never knows. It never counts in the node's value; `explain()` lists the node's value in each situation (sfc6.3). The label is for the host to show as it is. |
+| `situation` | string | Optional, on an `add`. As `against`, for a place or a moment rather than a foe (`"in forests"`): it never counts in the value, and a host prints it as written, with no "vs.". An effect has `against` or `situation`, not both; `explain().situational` marks such an entry `situation: true`. |
 
 #### Ops
 

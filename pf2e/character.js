@@ -25,7 +25,9 @@ const title = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.sli
 const byName = (first) => (a, b) => (b.name === first) - (a.name === first) || cmp(a.name, b.name);
 
 // The ref the character section shows: a published ref as the step had it, or a user-written record's { name, lab }.
-const refOf = (a) => (a.ref?.lab ? { name: a.record.name ?? a.ref.json?.name, lab: a.ref.lab } : a.ref);
+// A record written in a give step has no ref: it's named, with the step that holds it (fc82.19 c).
+const refOf = (a) => (a.ref?.lab ? { name: a.record.name ?? a.ref.json?.name, lab: a.ref.lab }
+  : a.ref ?? (a.how === 'given' ? { ...(typeof a.record.name === 'string' ? { name: a.record.name } : {}), step: a.path } : undefined));
 
 // Size (Devon, #98): one printed size is the character's. An ancestry that prints several (Automaton, Fleshwarp: Medium
 // or Small; Awakened Animal: Tiny to Large) gives no default, so its overlay must offer them as a choice at
@@ -59,16 +61,17 @@ export function characterDocument(result, { name, license } = {}) {
     if (!has.has(n)) return [];
     const resolved = graph.resolve(n);
     return (graph.situational(n) ?? []).flatMap((x) => {
-      const lines = x.modifiers.filter((m) => m.against === x.against && m.kept);
+      const lines = x.modifiers.filter((m) => m.against === x.against && !!m.situation === !!x.situation && m.kept);
       const types = [...new Set(lines.map((m) => m.bonus_type))];
       const change = x.resolved - resolved;
       // The type only when the lines count in full: +2 status vs. emotion over an always-on +1 status adds 1, and
       // "+1 status" would read as a second status bonus that doesn't stack (521-Architect, #127).
       const whole = lines.reduce((sum, m) => sum + m.value, 0) === change;
-      return change === 0 ? [] : [{ against: x.against, value: change, type: whole && types.length === 1 && types[0] !== 'untyped' ? types[0] : undefined, sources: lines.map((m) => m.source).sort() }];
+      return change === 0 ? [] : [{ against: x.against, ...(x.situation ? { situation: true } : {}), value: change, type: whole && types.length === 1 && types[0] !== 'untyped' ? types[0] : undefined, sources: lines.map((m) => m.source).sort() }];
     });
   };
-  const note = (x, to = '') => section('modifier', { name: `${x.value < 0 ? x.value : `+${x.value}`}${x.type ? ` ${x.type}` : ''}${to} vs. ${x.against}` });
+  // A situation ('in forests') is printed as written, with no "vs." (fc82.19).
+  const note = (x, to = '') => section('modifier', { name: `${x.value < 0 ? x.value : `+${x.value}`}${x.type ? ` ${x.type}` : ''}${to} ${x.situation ? '' : 'vs. '}${x.against}` });
   // The application answering root/<slot>: the smallest step id if a slot was answered twice (marked by build()).
   const top = Object.fromEntries(TOP.map((t) => [t, applications.filter((a) => a.slot === `root/${t}`).sort((a, b) => cmp(a.path, b.path))[0]]));
   const ancestry = top.ancestry?.record.json?.ancestry ?? {};
@@ -136,12 +139,13 @@ export function characterDocument(result, { name, license } = {}) {
   for (const list of ['skills', 'weapon_groups', 'weapon_groups_advanced']) if (proficiencies[list]) proficiencies[list] = Object.fromEntries(Object.entries(proficiencies[list]).sort(([a], [b]) => cmp(a, b)));
 
   const key = picks.filter((p) => p.slot.endsWith('/key-attribute')).sort((a, b) => cmp(a.step, b.step))[0];
+  const givenApps = applications.filter((a) => a.how === 'given').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
   const feats = applications.filter((a) => a.record.type === 'feat')
     .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), path: a.path }))
-    .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot, b.slot) || cmp(a.path, b.path));
+    .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   const features = applications.filter((a) => a.record.type === 'class_feature')
     .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name, path: a.path }))
-    .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || cmp(a.path, b.path));
+    .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path)); // a given one has no slot: first
   const character = {
     ...Object.fromEntries(TOP.map((t) => [t, top[t] ? refOf(top[t]) : null])),
     key_attribute: key?.value ?? null,
@@ -152,6 +156,14 @@ export function characterDocument(result, { name, license } = {}) {
       .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || ATTRIBUTES.indexOf(a.attribute) - ATTRIBUTES.indexOf(b.attribute)),
     feats: feats.map(({ path, ...f }) => f),
     class_features: features.map(({ path, ...f }) => f),
+    // Everything put on the character without a slot (fc82.19 c): by level, then step id. A given feat or class feature
+    // is in feats or class_features too, with no slot.
+    given: givenApps.map((a) => {
+      const name = a.record.name ?? a.record.json?.name;
+      const text = a.record.text ?? a.record.json?.text;
+      return { level: a.level, ...(typeof name === 'string' ? { name } : {}), ...(typeof text === 'string' ? { text } : {}),
+        ...(a.why !== undefined ? { why: a.why } : {}), ...(a.ref ? { ref: refOf(a) } : {}) };
+    }),
   };
   const featApps = feats.map((f) => f.path);
   const featureApps = features.map((f) => f.path);
@@ -172,7 +184,7 @@ export function characterDocument(result, { name, license } = {}) {
   // (strikes: { <id>: { mode, kind } }). The printed parts come from the published record, the numbers from its
   // nodes (doc 14 §1).
   const byPath = (a, b) => cmp(a.path, b.path);
-  const equipped = applications.filter((a) => a.slot === undefined && a.path !== 'root' && a.record.json?.stat_block).sort(byPath);
+  const equipped = applications.filter((a) => a.how === 'equipped' && a.record.json?.stat_block).sort(byPath);
   for (const a of equipped) {
     const entry = gearEntry(a.record.json);
     if (gearKind(a.record.json) === 'shield' && shieldStats(a.record.json).length) entry.modifiers = shieldStats(a.record.json);
@@ -225,7 +237,7 @@ export function characterDocument(result, { name, license } = {}) {
   // Saves: one source giving all three the same value and label is "to all saves"; anything else is the one save's.
   const SAVES = [['fort', 'saves.fortitude'], ['ref', 'saves.reflex'], ['will', 'saves.will']];
   const bySave = SAVES.map(([, n]) => situations(n));
-  const same = (x) => JSON.stringify([x.against, x.value, x.type ?? null, x.sources]);
+  const same = (x) => JSON.stringify([x.against, x.situation ?? false, x.value, x.type ?? null, x.sources]);
   const all = bySave[0].filter((x) => x.sources.length === 1 && bySave.every((list) => list.some((y) => same(y) === same(x))));
   if (all.length) sb.defense.saves.modifiers = all.map((x) => note(x, ' to all saves'));
   SAVES.forEach(([k], i) => {
@@ -252,6 +264,7 @@ export function characterDocument(result, { name, license } = {}) {
   if (top.ancestry) place('/stat_block/creature_type/size', { app: top.ancestry.path });
   const listed = (pointer, list) => list.forEach((app, i) => place(`${pointer}/${i}`, { app }));
   listed('/character/feats', featApps);
+  listed('/character/given', givenApps.map((a) => a.path));
   listed('/character/class_features', featureApps);
   listed('/stat_block/gear', equipped.map((a) => a.path));
   // A list entry names every application (or pick's step) that adds it: its sources are '<record>@<app>'.
