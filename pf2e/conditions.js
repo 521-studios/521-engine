@@ -2,20 +2,33 @@
 // so a condition works on anything with these nodes: a converted creature or a character.
 import { DRAINED_HP } from './modules.js';
 
-// Every check and DC: AC, Perception, saves, skills and each Strike's attack bonus. A Strike's 2nd and 3rd
-// attacks read its first, so they take the penalty through it.
-export const CHECKS_AND_DCS = ['ac', 'perception', 'saving_throws.*', 'skills.*', 'attacks.*.bonus'];
+// Effects name a role, not a node (fc82.29, 521-Architect): each role is a converted creature's nodes or a character's.
+// checks: every check and DC (AC, Perception, saves, skills, each Strike's attack bonus, and a character's class DC).
+// A Strike's 2nd and 3rd attacks read its first, so they take the penalty through it: never target them.
+const NODES = {
+  creature: { checks: ['ac', 'perception', 'saving_throws.*', 'skills.*', 'attacks.*.bonus'], ac: ['ac'], perception: ['perception'], skills: ['skills.*'],
+    saves: ['saving_throws.*'], reflex: ['saving_throws.reflex'], attacks: ['attacks.*.bonus'], speeds: ['speed.*'], damage: ['attacks.*.damage.*.flat'] },
+  // A character's land Speed is the node speed, its others speed.<type>. It has no main damage role yet: the attribute
+  // conditions wait on their own design (ATTRIBUTE_BASED).
+  character: { checks: ['ac', 'perception', 'saves.*', 'skills.*', 'strikes.*.*.attack', 'class_dc'], ac: ['ac'], perception: ['perception'], skills: ['skills.*'],
+    saves: ['saves.*'], reflex: ['saves.reflex'], attacks: ['strikes.*.*.attack'], speeds: ['speed', 'speed.*'] },
+};
+export const CHECKS_AND_DCS = NODES.creature.checks;
+// The conditions built on an attribute: not on a character yet (a finesse Strike uses Str or Dex, whichever is better).
+export const ATTRIBUTE_BASED = ['clumsy', 'enfeebled', 'stupefied', 'drained', 'encumbered'];
 
 // The checks and DCs built on these attributes, read from each node's data.attribute.
-const basedOn = (...attributes) => attributes.flatMap((attribute) => CHECKS_AND_DCS.map((target) => ({ target, where: { attribute } })));
+const basedOn = (...attributes) => attributes.map((attribute) => ({ role: 'checks', where: { attribute } }));
+// Each effect's role as the set's nodes, in order.
+const expand = (effects, nodes) => effects.flatMap(({ role, ...e }) => (role === undefined ? [{ ...e }] : NODES[nodes][role].map((target) => ({ target, ...e }))));
 
 // Player Core pp. 442-446: each puts a status penalty equal to its value on these.
 const VALUED = {
-  frightened: { name: 'Frightened', targets: CHECKS_AND_DCS.map((target) => ({ target })) },
-  sickened: { name: 'Sickened', targets: CHECKS_AND_DCS.map((target) => ({ target })) },
+  frightened: { name: 'Frightened', targets: [{ role: 'checks' }] },
+  sickened: { name: 'Sickened', targets: [{ role: 'checks' }] },
   clumsy: { name: 'Clumsy', targets: basedOn('dex') },
   // Strength-based damage too: a Strike's main damage, the component built on Str.
-  enfeebled: { name: 'Enfeebled', targets: [...basedOn('str'), { target: 'attacks.*.damage.*.flat', where: { attribute: 'str' } }] },
+  enfeebled: { name: 'Enfeebled', targets: [...basedOn('str'), { role: 'damage', where: { attribute: 'str' } }] },
   stupefied: { name: 'Stupefied', targets: basedOn('int', 'wis', 'cha') },
   drained: { name: 'Drained', targets: basedOn('con') },
   // Dying puts no penalty of its own: it is unconscious. Its value is the node conditions.dying.
@@ -24,12 +37,12 @@ const VALUED = {
 
 // Player Core pp. 442-445: conditions without a value. Each is the node conditions.<key> (base 1) plus its
 // penalties. The node's data.note gives the rules that change no number: explain() reports them, nothing applies them.
-const OFF_GUARD_AC = { target: 'ac', value: -2, bonus_type: 'circumstance' };
+const OFF_GUARD_AC = { role: 'ac', value: -2, bonus_type: 'circumstance' };
 // Unconscious: -4 status to AC, Perception and Reflex, and it is blinded and off-guard. Blinded's -4 status to
 // Perception is the same penalty, so it is already here. Dying carries these too.
 const UNCONSCIOUS = [
-  { target: 'ac', value: -4, bonus_type: 'status' }, { target: 'perception', value: -4, bonus_type: 'status' },
-  { target: 'saving_throws.reflex', value: -4, bonus_type: 'status' }, OFF_GUARD_AC,
+  { role: 'ac', value: -4, bonus_type: 'status' }, { role: 'perception', value: -4, bonus_type: 'status' },
+  { role: 'reflex', value: -4, bonus_type: 'status' }, OFF_GUARD_AC,
 ];
 const UNCONSCIOUS_NOTE = 'Blinded and off-guard. Can\'t act. On gaining it, falls prone and drops what it holds unless the GM rules otherwise. '
   + 'Prone\'s penalties are not applied: its attack penalty is moot and its AC penalty is the same as off-guard\'s.';
@@ -39,17 +52,17 @@ const BINARY = {
     note: 'Applies against everything, unless given { against } for the creatures or attacks it is off-guard to.',
   },
   prone: {
-    name: 'Prone', effects: [OFF_GUARD_AC, { target: 'attacks.*.bonus', value: -2, bonus_type: 'circumstance' }],
+    name: 'Prone', effects: [OFF_GUARD_AC, { role: 'attacks', value: -2, bonus_type: 'circumstance' }],
     note: 'Off-guard. Can move only by Crawl and Stand. Can Take Cover for greater cover against ranged attacks (+4 circumstance to AC against them; { takingCover: true }).',
   },
   fatigued: {
-    name: 'Fatigued', effects: [{ target: 'ac', value: -1, bonus_type: 'status' }, { target: 'saving_throws.*', value: -1, bonus_type: 'status' }],
+    name: 'Fatigued', effects: [{ role: 'ac', value: -1, bonus_type: 'status' }, { role: 'saves', value: -1, bonus_type: 'status' }],
     note: 'Can\'t use exploration activities performed while traveling.',
   },
   // The -4 assumes vision is the only precise sense. The engine doesn't read a creature's senses: the host (the GM,
   // or a caller that knows them) passes { otherPreciseSense: true } to condition() to drop it.
   blinded: {
-    name: 'Blinded', effects: [{ target: 'perception', value: -4, bonus_type: 'status' }],
+    name: 'Blinded', effects: [{ role: 'perception', value: -4, bonus_type: 'status' }],
     note: 'The -4 to Perception applies only if vision is the only precise sense. Critically fails Perception checks that need sight. '
       + 'All normal terrain is difficult terrain. Immune to visual effects. Overrides dazzled.',
   },
@@ -61,11 +74,11 @@ const BINARY = {
   // once (stacking), and taking either one off leaves the other's.
   unconscious: { name: 'Unconscious', effects: UNCONSCIOUS, note: UNCONSCIOUS_NOTE },
   encumbered: {
-    name: 'Encumbered', effects: [...basedOn('dex').map((t) => ({ ...t, value: -1, bonus_type: 'status' })), { target: 'speed.*', value: -10 }],
+    name: 'Encumbered', effects: [...basedOn('dex').map((t) => ({ ...t, value: -1, bonus_type: 'status' })), { role: 'speeds', value: -10 }],
     note: 'Clumsy 1, and a 10-foot penalty to every Speed. The speed nodes\' data.min keeps a Speed from going below 5 feet.',
   },
   fascinated: {
-    name: 'Fascinated', effects: ['perception', 'skills.*'].map((target) => ({ target, value: -2, bonus_type: 'status' })),
+    name: 'Fascinated', effects: ['perception', 'skills'].map((role) => ({ role, value: -2, bonus_type: 'status' })),
     note: 'No concentrate actions unless they relate to the subject of the fascination (the GM decides). Ends if a creature uses hostile actions against it or its allies.',
   },
   // Its -2 is only to initiative and sound-based Perception checks, which the engine has no node for.
@@ -110,8 +123,11 @@ const keyOf = (key) => ALIASES[key] ?? key;
 // several load together, and with plain Off-Guard; removeCondition takes off every one. Prone takes { takingCover: true }: +4 circumstance to AC against
 // ranged attacks (Take Cover, as Prone's text gives it).
 const OPTIONS = { blinded: ['otherPreciseSense'], 'off-guard': ['against'], prone: ['takingCover'] };
-export function condition(name, value, options = {}) {
+// { nodes: 'character' } writes it for a character's nodes (fc82.29); an attribute condition isn't on one yet.
+export function condition(name, value, options = {}, { nodes = 'creature' } = {}) {
   const key = keyOf(name);
+  if (!NODES[nodes]) throw new Error(`nodes is creature or character, got ${JSON.stringify(nodes)}`);
+  if (nodes === 'character' && ATTRIBUTE_BASED.includes(key)) throw new Error(`${key} isn't on a character yet`);
   const unknown = Object.keys(options).filter((o) => !(OPTIONS[key] ?? []).includes(o));
   if (unknown.length) throw new Error(`${key} takes no option ${unknown.join(', ')}`);
   if (options.against !== undefined && (typeof options.against !== 'string' || options.against.trim() === '')) {
@@ -127,7 +143,7 @@ export function condition(name, value, options = {}) {
   if (BINARY[key]) {
     const { name: label, effects, note } = BINARY[key];
     if (value !== undefined) throw new Error(`${label} takes no value, got ${value}`);
-    const obj = { id: idOf(key), name: label, type: 'condition', nodes: { [`conditions.${key}`]: { base: 1, data: { note } } }, effects: effects.map((e) => ({ ...e })) };
+    const obj = { id: idOf(key), name: label, type: 'condition', nodes: { [`conditions.${key}`]: { base: 1, data: { note } } }, effects: expand(effects, nodes) };
     if (options.against !== undefined) {
       const against = options.against.trim();
       obj.name = `${label} to ${against}`;
@@ -145,17 +161,25 @@ export function condition(name, value, options = {}) {
   if (!Number.isInteger(value) || value < 0) throw new Error(`${def.name} needs a whole number value of 0 or more, got ${value}`);
   const obj = { id: idOf(key), name: `${def.name} ${value}`, type: 'condition', effects: [] };
   if (value === 0) return obj;
-  obj.effects = def.targets.map((t) => ({ ...t, value: -value, bonus_type: 'status' }));
+  obj.effects = expand(def.targets.map((t) => ({ ...t, value: -value, bonus_type: 'status' })), nodes);
   if (key === 'drained') {
     obj.nodes = { 'conditions.drained': { base: value } };
     obj.effects.push({ target: 'hp_max', compute: DRAINED_HP });
   }
   if (key === 'dying') {
     obj.nodes = { 'conditions.dying': { base: value, data: { note: `Unconscious. Dies at dying 4, less its doomed value. ${UNCONSCIOUS_NOTE}` } } };
-    obj.effects = UNCONSCIOUS.map((e) => ({ ...e }));
+    obj.effects = expand(UNCONSCIOUS, nodes);
   }
   return obj;
 }
+
+// A condition's key (an alias's too) and whether it has a value; an unknown name throws.
+export function conditionInfo(name) {
+  const key = keyOf(name);
+  if (!VALUED[key] && !BINARY[key]) throw new Error(`unknown condition: ${key}`);
+  return { key, valued: !!VALUED[key], attribute: ATTRIBUTE_BASED.includes(key) };
+}
+export const VALUED_CONDITIONS = Object.keys(VALUED);
 
 // Takes the condition's effects, and its conditions.<key> node if it has one, out of the DAG. Takes an alias too.
 export function removeCondition(dag, name) {

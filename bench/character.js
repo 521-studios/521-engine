@@ -207,6 +207,8 @@ export function run({ now, runs = 15, warm = 3 }) {
       explain: time(() => g.explain('skills.athletics')),
       // A toggle (fc82.21): play() on the kept build result, no replay. It should cost less than one.
       play: time(() => play(result, { on: [{ against: 'undead' }], off: ['fire'] })),
+      // With conditions (fc82.29): play() loads them into a copy of the graph each time.
+      play_conditions: time(() => play(result, { conditions: [{ name: 'frightened', value: 2 }, { name: 'prone' }, { name: 'off-guard', against: 'the flanker' }] })),
     };
   };
   // Many cycles (521-Architect, #92): one record with n effects that each read their own target, so build() drops

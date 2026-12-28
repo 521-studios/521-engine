@@ -628,6 +628,20 @@ export class DAG {
     });
   }
 
+  // A copy to load more into without touching this graph (fc82.29: play()'s conditions). Nodes and damage records are
+  // replaced, never changed in place, so the maps are copied shallow; the modifiers too, so removeEffects() (which marks
+  // one dropped) isn't for a copy.
+  copy() {
+    const c = new DAG();
+    c.#nodes = new Map(this.#nodes);
+    c.#modifiers = [...this.#modifiers];
+    c.#rules = new Map(this.#rules);
+    c.#damage = new Map(this.#damage);
+    c.#lists = new Set(this.#lists);
+    c.#appends = [...this.#appends];
+    return c;
+  }
+
   // A read-only view with a set of switches on (fc82.21): the same nodes and modifiers, its own memo. A line or appended
   // component with a key counts only while its key is on, through the one #total, so stacking is right; reads (from,
   // compute) go through the view too. situational() lists only the keys that are off, each with the difference it

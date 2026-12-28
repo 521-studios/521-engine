@@ -3,6 +3,7 @@
 // backgrounds and classes fill it in through their overlays.
 import { BOOSTED, PROFICIENCY, WHILE_UNARMORED } from '../../modules.js';
 import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, WEAPON_GROUPS } from '../../rules.js';
+import { VALUED_CONDITIONS } from '../../conditions.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS = Object.keys(SKILL_ATTRIBUTES);
@@ -56,6 +57,8 @@ export default {
     // Automatic abilities (fc82.14): plain data, { id, name, text?, aonid?, game_obj?, on?, printed? }, written by
     // character.js under automatic_abilities, or the Hit Points line's when on is 'hitpoints'.
     'abilities.automatic': { list: true },
+    // What gaining a condition with a value changes it by (fc82.29): Bravery's -1 to frightened. gaining() reads it.
+    ...Object.fromEntries(VALUED_CONDITIONS.map((k) => [`condition_gained.${k}`, { base: 0 }])),
     languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true }, 'ancestry.feat_traits': { list: true },
     // A save's degree entries { from, to, traits?, text } (fc82.11, pf2e/degrees.js): Bravery, Battle Hardened.
     'degrees.saves.fortitude': { list: true }, 'degrees.saves.reflex': { list: true }, 'degrees.saves.will': { list: true },

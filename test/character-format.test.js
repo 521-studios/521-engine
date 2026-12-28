@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Registry, build, refsOf } from '../src/index.js';
 import { SKILL_ATTRIBUTES } from '../pf2e/rules.js';
-import { SIZE_AT, characterDocument, play } from '../pf2e/character.js';
+import { SIZE_AT, characterDocument, gaining, play } from '../pf2e/character.js';
 import { mergeOverlay } from '../pf2e/records.js';
 import { strikeRules } from '../pf2e/strikes.js';
 import { CRITICAL_SPECIALIZATION } from '../pf2e/modules.js';
@@ -505,12 +505,11 @@ test('unarmored AC: Dex and unarmored defense while no armor is worn; armor repl
   assert.equal(athletics.length, bare.graph.explain('skills.athletics').modifiers.length + 1, 'explain() shows the penalty, at 0');
 });
 
-test('build() lists each application\'s not_encoded rules: Bravery from 3rd level and the armor\'s attack-trait line; Reactive Strike is on the sheet (fc82.13)', () => {
+test('build() lists each application\'s not_encoded rules: the armor\'s attack-trait line; Reactive Strike is on the sheet (fc82.13), Bravery\'s frightened in gaining() (fc82.29)', () => {
   const at = (n) => build(ROOT, F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), recordFor, { registry: REGISTRY, lists: LISTS }).not_encoded;
   const SCALE = REFS.scale_mail.entry_id; // its check penalty's attack-trait exception (fc82.16)
   assert.deepEqual(at(1).map((x) => x.record).sort(), [SCALE]);
-  assert.deepEqual(at(3).map((x) => x.record).sort(), ['pf2e:class-feature:fighter:bravery', SCALE].sort());
-  assert.match(at(3).find((x) => x.record.endsWith('bravery')).rules[0], /frightened/);
+  assert.deepEqual(at(3).map((x) => x.record).sort(), [SCALE]);
 });
 
 test('save degree entries (fc82.11): a 9th-level Fighter holds Bravery on Will and Battle Hardened on Fortitude, with sources; Tempered Reflexes from 15th', () => {
@@ -1164,4 +1163,56 @@ test('Combat Flexibility: a daily fighter feat slot, 8th or lower; Improved Flex
   // Crossing out Combat Flexibility leaves the choice (fc82.20: a crossed-out record's choices stay).
   const crossed = at(9, [pick('01JG4ZD0000000000000000001', SWIPE), cross(G(3), { app: flex(nine, 'combat-flexibility') })]);
   assert.ok(crossed.applications.some((a) => a.record.name === 'Swipe'));
+});
+
+// Conditions on a character (fc82.29, 521-Architect): play() applies them to a copy; gaining() is Bravery's moment.
+test('conditions in play(): every check and DC, Strikes through their first attack; prone, fatigued, unconscious by role; status penalties don\'t stack; the attribute ones unapplied; build()\'s graph untouched', () => {
+  const r = build(ROOT, F1.steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const before = r.graph.resolveAll();
+  const delta = (conds) => {
+    const p = play(r, { conditions: conds });
+    const d = {};
+    for (const [ptr, x] of Object.entries(p.paths)) if (x.play && typeof x.play.from === 'number') d[x.node] = ptr.split('/').slice(1).reduce((o, k) => o?.[k.replaceAll('~1', '/').replaceAll('~0', '~')], p.drawn) - x.play.from;
+    return [d, p];
+  };
+  const [fr, pf] = delta([{ name: 'frightened', value: 2 }]);
+  for (const n of ['ac', 'perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'skills.athletics', 'class_dc']) assert.equal(fr[n], -2, n);
+  assert.ok(Object.keys(fr).some((n) => n.startsWith('strikes.') && n.endsWith('.attack') && fr[n] === -2), 'a Strike\'s attack');
+  const acPath = Object.values(pf.paths).find((x) => x.node === 'ac');
+  assert.deepEqual(acPath.play.parts, [{ source: 'pf2e:condition:frightened', value: -2, condition: 'frightened' }]);
+  assert.ok(Object.values(pf.paths).every((x) => !x.red), 'never red');
+  const [prone] = delta([{ name: 'prone' }]);
+  assert.equal(prone.ac, -2);
+  assert.ok(Object.keys(prone).some((n) => n.startsWith('strikes.') && n.endsWith('.attack') && prone[n] === -2), 'prone lowers attacks too');
+  const [fat] = delta([{ name: 'fatigued' }]);
+  assert.deepEqual(['ac', 'saves.fortitude', 'saves.reflex', 'saves.will'].map((n) => fat[n]), [-1, -1, -1, -1]);
+  const [unc] = delta([{ name: 'unconscious' }]);
+  assert.equal(unc['saves.reflex'], -4);
+  const [both] = delta([{ name: 'frightened', value: 1 }, { name: 'sickened', value: 2 }]);
+  assert.equal(both.ac, -2, 'the worse status penalty, not -3');
+  const clumsy = play(r, { conditions: [{ name: 'clumsy', value: 2 }] });
+  assert.deepEqual(clumsy.unapplied, [{ name: 'clumsy', reason: 'built on an attribute: not on a character yet' }]);
+  assert.deepEqual(clumsy.drawn, play(r).drawn, 'changes nothing');
+  assert.equal(play(r).unapplied, undefined);
+  assert.throws(() => play(r, { conditions: [{ name: 'grumpy' }] }), /unknown condition/);
+  // Off-guard to one creature is a switch.
+  const og = play(r, { conditions: [{ name: 'off-guard', against: 'the flanker' }] });
+  assert.ok(og.switches.situations.some((s) => s.against === 'the flanker'));
+  assert.equal(Object.values(og.paths).find((x) => x.node === 'ac').play, undefined, 'off until switched on');
+  assert.deepEqual(r.graph.resolveAll(), before, 'build()\'s graph is untouched');
+});
+
+test('gaining(): Bravery reduces frightened by 1 from 3rd level, never below 0; others and conditions without a value as given; crossing out Bravery takes it', () => {
+  const at = (n, more = []) => build(ROOT, [...F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: n } } } : s)), ...more], recordFor, { registry: REGISTRY, lists: LISTS });
+  const three = at(3);
+  assert.deepEqual(gaining(three, 'frightened', 2), { value: 1, changes: [{ source: three.applications.find((a) => a.record.id === 'pf2e:class-feature:fighter:bravery').path.replace(/^/, 'pf2e:class-feature:fighter:bravery@'), value: -1 }] });
+  assert.equal(gaining(three, 'frightened', 1).value, 0);
+  assert.equal(gaining(three, 'frightened', 0).value, 0);
+  assert.deepEqual(gaining(at(1), 'frightened', 2), { value: 2, changes: [] });
+  assert.deepEqual(gaining(three, 'sickened', 2), { value: 2, changes: [] });
+  assert.deepEqual(gaining(three, 'prone'), { value: undefined, changes: [] });
+  assert.throws(() => gaining(three, 'frightened', -1));
+  assert.throws(() => gaining(three, 'grumpy', 1), /unknown condition/);
+  const bravery = three.applications.find((a) => a.record.id === 'pf2e:class-feature:fighter:bravery');
+  assert.equal(gaining(at(3, [cross(G(9), { app: bravery.path })]), 'frightened', 2).value, 2);
 });
