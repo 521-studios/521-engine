@@ -11,7 +11,8 @@ const TYPES = ['acid', 'bludgeoning', 'cold', 'electricity', 'fire', 'force', 'm
 const CLAUSE = new RegExp(String.raw`\b(\d+d\d+|\d+)(?: points of)? (persistent )?(nonlethal )?(?:additional )?(${TYPES.join('|')}) (persistent )?(splash )?damage(?: to (nindorus|applicable targets))?`, 'gi');
 // Anything that looks like an amount of damage: a number shortly before "damage" in one clause. Each must be a CLAUSE.
 const LOOSE = /\b\d+(?:d\d+)?\b[^.,;]{0,40}?\bdamage\b/gi;
-const BONUS = /\+(\d+) item bonus to attack rolls|item bonus is \+(\d+)/i;
+// "+2 bonus to attack rolls" (Necrotic Bomb) is read as the item bonus every other grade prints.
+const BONUS = /\+(\d+) (?:item )?bonus to attack rolls|item bonus is \+(\d+)/i;
 
 const lower = (x) => String(x ?? '').toLowerCase();
 export const isBomb = (json) => (json?.stat_block?.traits ?? []).some((t) => lower(t?.name) === 'bomb');
@@ -54,7 +55,11 @@ export function bombMode(json, variant) {
   const { damage, unread } = bombDamage(text);
   const bonus = BONUS.exec(text);
   const n = bonus ? Number(bonus[1] ?? bonus[2]) : 0;
-  const not_encoded = unread.length ? [`${variant.name}: its damage isn't read ("${text}"), so its Strike has none`] : [];
+  const not_encoded = [
+    ...(unread.length ? [`${variant.name}: its damage isn't read ("${text}"), so its Strike has none`] : []),
+    // A bonus worded some other way is said, never dropped.
+    ...(!bonus && /bonus to attack/i.test(text) ? [`${variant.name}: its attack bonus isn't read ("${text}")`] : []),
+  ];
   return {
     not_encoded,
     mode: {

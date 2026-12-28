@@ -13,6 +13,7 @@ import { condition } from '../pf2e/conditions.js';
 import { DAG } from '../src/dag.js';
 import { mergeOverlay, overlayFor } from '../pf2e/records.js';
 import { defaultStrikes, strikeRules } from '../pf2e/strikes.js';
+import { bombMode } from '../pf2e/bombs.js';
 import { CRITICAL_SPECIALIZATION, PROPULSIVE } from '../pf2e/modules.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
 import { LONGSWORD, RECORDS, MODULES, REFS, HUMAN_OVERLAY } from './fixtures/character/pf2e-records.js';
@@ -1589,4 +1590,7 @@ test('every bomb is thrown with an attack: Acid Flask persistent and splash only
   const s = bombed([[star, name]]);
   assert.deepEqual(s.strikes.map((a) => a.damage), [[]]);
   assert.match(mergeOverlay(star, null, { variant: name }).not_encoded[0], /^Star Grenade \(Lesser\): its damage isn't read \("/);
+  // "+2 bonus to attack rolls" (Necrotic Bomb) is its item bonus; a bonus worded otherwise is a line, never dropped.
+  assert.deepEqual([bombMode({}, { name: 'N', text: 'You gain a +2 bonus to attack rolls. The bomb deals 2d6 void damage.' }).mode.item_bonus,
+    bombMode({}, { name: 'N', text: 'You gain a bonus to attack rolls equal to 1.' }).not_encoded.length], [2, 1]);
 });
