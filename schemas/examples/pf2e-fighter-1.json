@@ -684,6 +684,46 @@
             ],
             "subtype": "ability",
             "type": "stat_block_section"
+          },
+          {
+            "name": "Reactive Shield",
+            "ability_type": "reactive",
+            "action_type": {
+              "name": "Reaction",
+              "subtype": "action_type",
+              "type": "stat_block_section"
+            },
+            "links": [
+              {
+                "alt": "Reactive Shield",
+                "aonid": 4772,
+                "game-obj": "Feats",
+                "name": "Reactive Shield",
+                "type": "link"
+              }
+            ],
+            "subtype": "ability",
+            "type": "stat_block_section"
+          },
+          {
+            "name": "Shield Block",
+            "ability_type": "reactive",
+            "action_type": {
+              "name": "Reaction",
+              "subtype": "action_type",
+              "type": "stat_block_section"
+            },
+            "links": [
+              {
+                "alt": "Shield Block",
+                "aonid": 5212,
+                "game-obj": "Feats",
+                "name": "Shield Block",
+                "type": "link"
+              }
+            ],
+            "subtype": "ability",
+            "type": "stat_block_section"
           }
         ]
       },

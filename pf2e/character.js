@@ -368,18 +368,43 @@ function write(result, { name, license } = {}, graph, drawn) {
   const LINKED = ['Actions', 'Feats', 'MonsterAbilities'];
   // pfsrd2's ability name: 2 characters or more, a word character among them (creature.schema 1.4).
   const unnamed = (e) => typeof e.name !== 'string' || e.name.trim().length < 2 || !/\w/.test(e.name);
-  const reactions = [];
-  const linked = new Set(); // one reaction from two sources (two ids, one link): written once
+  // One reaction from two sources is written once, naming every application that gives it (paths, 521-Architect):
+  // key -> { row, apps }.
+  const reactive = new Map();
+  const react = (key, row, apps) => {
+    if (!reactive.has(key)) reactive.set(key, { row, apps: new Set() });
+    for (const a of apps) reactive.get(key).apps.add(a);
+  };
   for (const e of result.held?.['abilities.reactive'] ?? []) {
     const why = unnamed(e) ? 'no name' : !LINKED.includes(e.game_obj) ? 'no known game_obj'
       : !Number.isInteger(e.aonid) ? 'no aonid' : undefined;
     if (why) { skipped.push({ list: 'abilities.reactive', id: e.id, why }); continue; }
-    if (linked.has(`${e.game_obj}:${e.aonid}`)) continue;
-    linked.add(`${e.game_obj}:${e.aonid}`);
-    reactions.push(section('ability', { name: e.name.trim(), ability_type: 'reactive', action_type: section('action_type', { name: 'Reaction' }),
-      links: [{ alt: e.name.trim(), aonid: e.aonid, 'game-obj': e.game_obj, name: e.name.trim(), type: 'link' }] }));
+    react(`${e.game_obj}:${e.aonid}`, section('ability', { name: e.name.trim(), ability_type: 'reactive', action_type: section('action_type', { name: 'Reaction' }),
+      links: [{ alt: e.name.trim(), aonid: e.aonid, 'game-obj': e.game_obj, name: e.name.trim(), type: 'link' }] }), (e.sources ?? []).map((src) => src.slice(src.lastIndexOf('@') + 1)));
   }
-  if (reactions.length) (sb.defense.reactive_abilities ??= []).push(...reactions);
+  // Reactions from print (fc82.31, 521-Architect): a feat printed as a Reaction, or a Free Action with a trigger, linked
+  // as Reactive Strike is (the link is the rules); and the same kinds printed inside a feat, heritage or background
+  // (feat.abilities: Draconic Salvation), copied whole, as they have no entry to link to. pfsrd2 lists a triggered free
+  // action among a creature's reactions too. Not a person's own record (its json is theirs), and not one crossed out
+  // whole (its own row stays, struck through). By level, name and application path; class features add to the list.
+  const reacts = (a) => a?.action_type?.name === 'Reaction' || (a?.action_type?.name === 'Free Action' && typeof a.trigger === 'string' && a.trigger.trim() !== '');
+  const struck = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
+  const printed = applications.filter((a) => ['feat', 'heritage', 'background'].includes(a.record.type) && !a.user && !struck.has(a.path) && a.record.json?.[a.record.type])
+    .sort((a, b) => a.level - b.level || cmp(a.record.name ?? '', b.record.name ?? '') || cmp(a.path, b.path));
+  for (const a of printed) {
+    const { json } = a.record;
+    const body = json[a.record.type];
+    if (a.record.type === 'feat' && reacts(body) && Number.isInteger(json.aonid) && !unnamed(json)) {
+      react(`Feats:${json.aonid}`, section('ability', { name: json.name.trim(), ability_type: 'reactive', action_type: section('action_type', { name: body.action_type.name }),
+        links: [{ alt: json.name.trim(), aonid: json.aonid, 'game-obj': 'Feats', name: json.name.trim(), type: 'link' }] }), [a.path]);
+    }
+    for (const x of (Array.isArray(body.abilities) ? body.abilities : []).filter((x) => reacts(x) && !unnamed(x))) {
+      const row = { ...JSON.parse(JSON.stringify(x)), ability_type: 'reactive' };
+      react(JSON.stringify(row), row, [a.path]);
+    }
+  }
+  const reactions = [...reactive.values()];
+  if (reactions.length) (sb.defense.reactive_abilities ??= []).push(...reactions.map((r) => r.row));
 
   // Automatic abilities (fc82.14, 521-Architect): rules that change no number, on the sheet where a printed creature has
   // them. Each { id, name } with a link (aonid, game_obj), its text, or printed: true, the text of the printed ability of
@@ -453,6 +478,10 @@ function write(result, { name, license } = {}, graph, drawn) {
   listed('/stat_block/gear', equipped.map((a) => a.path));
   // A list entry names every application (or pick's step) that adds it: its sources are '<record>@<app>'.
   const appsOf = (list, id) => (result.held?.[list] ?? []).find((e) => e.id === id)?.sources.map((src) => src.slice(src.lastIndexOf('@') + 1));
+  reactions.forEach(({ apps }, i) => {
+    const list = [...apps].sort();
+    if (list.length) place(`/stat_block/defense/reactive_abilities/${i}`, { app: list.length === 1 ? list[0] : list });
+  });
   for (const [list, written, pointer] of [['traits', traitList, '/stat_block/creature_type/traits'],
     ['languages', languageList, '/stat_block/statistics/languages/languages'], ['senses', senseList, '/stat_block/senses/special_senses']]) {
     written.forEach(([id], i) => {

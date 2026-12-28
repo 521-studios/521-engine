@@ -102,6 +102,7 @@ const NATURAL_AMBITION = {
 const TOUGHNESS = { id: 'pf2e:feat:toughness', name: 'Toughness', type: 'feat', source: REFS.toughness, level: 1, traits: ['general'], effects: [{ target: 'hp_max', from: 'level' }] };
 // Feats whose effects aren't numbers on the sheet: a record with no effects (labs.md §6, "not encoded").
 const plain = (key, type = 'feat', rest = {}) => ({ id: `pf2e:${type}:${key.replaceAll('_', '-')}`, name: REFS[key].name, type, source: REFS[key], ...rest });
+const PRINTED_FEATS = Object.fromEntries(['shield_block', 'reactive_shield'].map((k) => [k, JSON.parse(readFileSync(new URL(`./published/feats/player_core/${k}.json`, import.meta.url), 'utf8'))]));
 // A feat's level and traits, as Player Core prints them, for the slots' filters (doc 14 §4).
 const FEATS = {
   cooperative_nature: [1, ['human']], sudden_charge: [1, ['fighter', 'flourish']], reactive_shield: [1, ['fighter']],
@@ -165,5 +166,6 @@ export const HUMAN_OVERLAY = (({ json, ...overlay }) => overlay)(HUMAN);
 export { LONGSWORD };
 export const RECORDS = [
   overlayFor({ id: 'pf2e:rules:character' }), HUMAN, SKILLED_HUMAN, GUARD, ...FEATURES, NATURAL_AMBITION, TOUGHNESS, LONGSWORD, STEEL_SHIELD,
-  ...Object.entries(FEATS).map(([k, [level, traits]]) => plain(k, 'feat', { level, traits })),
+  // Shield Block and Reactive Shield carry their published json: each is printed as a Reaction (fc82.31).
+  ...Object.entries(FEATS).map(([k, [level, traits]]) => plain(k, 'feat', { level, traits, ...(PRINTED_FEATS[k] ? { json: PRINTED_FEATS[k] } : {}) })),
 ].map(({ json, ...overlay }) => (json ? mergeOverlay(json, overlay) : overlay)).concat([FIST, FIGHTER, SCALE_MAIL]);
