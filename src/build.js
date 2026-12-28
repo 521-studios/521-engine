@@ -151,6 +151,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // from: how it came, for the character document: { how, ref, slot, via, parent, why }: how is root, picked, granted
   // or equipped; then the ref fetched, the slot or grant path, the choice or grant that brought it, the application
   // whose choice or grant it answers, and the why of the step that brought it (a grant has none: a host walks parent).
+  const expansions = new Map(); // '<expansion>:<name>' -> its object
   const addApp = (path, record, at, chain = new Set(), from = {}) => {
     if (apps.size >= CAP) {
       if (!marks.some((m) => m.code === 'too_many_applications')) mark('too_many_applications', { cap: CAP, at: path });
@@ -158,6 +159,23 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     }
     apps.set(path, { record, level: at, chain: new Set([...chain, record.id]), from, user: isUser(record, from.ref) });
     declare(record, path);
+    // new on a record's own effect (doc 14 §2, fc82.38: a background's fixed Legal Lore): {new} is the target's segment
+    // where an expansion node name has it. It runs once, shared with a pick of the same name; a target that matches none
+    // of the expansion's nodes is refused (bad_record), and the effect then loads against a node that may not exist.
+    for (const e of record.effects ?? []) {
+      if (e?.new === undefined || typeof e.target !== 'string' || (e.level ?? 0) > level) continue;
+      const x = own(root.expansions, e.new);
+      const target = fill(e.target, '{app}', path);
+      const name = x && Object.keys(x.nodes ?? {}).map((n) => new RegExp(`^${n.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{new}', '([a-z][a-z0-9_]*)')}$`).exec(target)?.[1]).find(Boolean);
+      if (!name) { mark('bad_record', { app: path, message: `${target} is no node of the ${e.new} expansion` }); continue; }
+      if (own(root.nodes, target)) continue;
+      const key = `${e.new}:${name}`;
+      if (!expansions.has(key)) {
+        const nodesOf = Object.fromEntries(Object.entries(x.nodes).map(([n, d]) => [fill(n, '{new}', name), { ...d, data: { ...d.data } }]));
+        expansions.set(key, { app: `root/new:${key}`, level: 0, obj: { id: root.id, nodes: nodesOf, effects: filled(x.effects ?? [], '{new}', name) }, user: apps.get(path).user });
+        for (const n of Object.keys(nodesOf)) nodes.add(n);
+      } else if (!apps.get(path).user) expansions.get(key).user = false;
+    }
     for (const g of record.grants ?? []) {
       if ((g.level ?? 0) > level) continue;
       const gpath = `${path}/${g.id}`;
@@ -187,7 +205,6 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
 
   // Passes over the waiting steps, in stored order, until one applies nothing (doc 14 §5, steps 3 and 4).
   const picks = []; // applied value and number picks: { step, slot, choice, app, value, level, effects, expansion? }
-  const expansions = new Map(); // '<expansion>:<name>' -> its object
   const wait = (s, reason) => status.set(s.id, { status: 'waiting', reason });
   const whyOf = (s) => (typeof s.params?.why === 'string' ? s.params.why : undefined);
   // A user record that fails checkUserRecord waits with its errors: nothing of it loads.
@@ -658,6 +675,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         // empty: what to say while the list is empty, in the system's words.
         if (!ids.length) return { reason: typeof want.empty === 'string' ? want.empty : `${want.list} is empty` };
         if (!ids.some((t) => (record.traits ?? []).includes(t))) return { reason: `has no trait of ${want.list}` };
+      } else if (k === 'names') {
+        // One of these printed names (fc82.38: "Assurance or Quick Repair", a background's feat choice).
+        if (!Array.isArray(want) || !want.includes(record.name)) return { reason: `not ${Array.isArray(want) ? want.join(' or ') : 'a listed name'}` };
       } else if (k === 'ancestry') {
         // A heritage of the given ancestry, or a versatile one, which names none (fc82.6).
         const a = v(want);

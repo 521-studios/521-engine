@@ -983,6 +983,17 @@ test('material: cold iron is named before the weapon, once, linked by its own id
   assert.ok(!strikes(off).some(([w]) => w === 'longsword'));
 });
 
+// Runes and a material together (the PM, after #161): swapped away and unequipped by the line's name.
+test('runes and a material: the silver longsword is swapped away and unequipped by its line', () => {
+  const out = tagItems(apply(warrior(), step('equip', { item: SILVER })), '01EQ');
+  const line = '+1 striking flaming silver longsword';
+  assert.ok(gearOf(out).includes(line));
+  const strikeId = out.stat_block.offense.offensive_actions.find((a) => a.attack?.weapon === 'longsword').lab_id;
+  assert.deepEqual(gearOf(apply(out, step('equip', { item: DAGGER, replaces: strikeId }))).filter((n) => /longsword|dagger/.test(n)), ['dagger']);
+  const off = apply(out, step('unequip', { target: gearId(out, line), item: SILVER }));
+  assert.deepEqual([gearOf(off).includes(line), strikes(off).some(([w]) => w === 'longsword')], [false, false]);
+});
+
 test('runes: characters share it; a shield\'s own Strikes never take a reinforcing rune\'s Magical', () => {
   assert.deepEqual(strikeTraits(COMPOSED, COMPOSED.stat_block.offense.weapon_modes[0], 'melee').map((t) => t.name), ['Magical', 'Versatile']);
   assert.equal(gearEntry(SILVER).links.length, 4);
