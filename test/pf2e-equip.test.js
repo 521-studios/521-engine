@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applyStep, tagItems } from '../pf2e/apply.js';
+import { applyStep, gearEntry, strikeTraits, tagItems } from '../pf2e/apply.js';
 
 // Trimmed from pfsrd2-data (schema 1.4): Boggard Warrior and Scout, and catalog items. Inline so goja runs it.
 const link = (name, aonid, obj) => ({ links: [{ alt: name, aonid, 'game-obj': obj, name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' });
@@ -422,7 +422,7 @@ test('equip with replaces: the new Strike is based on the named Strike, takes it
   const out = apply(w, step('equip', { item: LONGSWORD, replaces: 'base.melee.0' }));
   assert.deepEqual(strikes(out).map((s) => s[0]), ['longsword', 'tongue', 'javelin'], 'in the club\'s place');
   assert.deepEqual(strikes(out)[0], ['longsword', [10, 5, 0], '1d8+6 slashing']);
-  assert.deepEqual(gearOf(out), ['javelin', 'studded leather armor', 'longsword'], 'the club leaves the gear');
+  assert.deepEqual(gearOf(out), ['longsword', 'javelin', 'studded leather armor'], 'the club leaves the gear; the longsword takes its line (h1hn.64)');
 
   const clawed = warrior();
   clawed.stat_block.offense.offensive_actions.splice(1, 0, { ...strike('melee', 'claw', [12, 7, 2], '1d8+6', 'slashing'), lab_id: 'base.claw.0' });
@@ -442,10 +442,10 @@ test('equip with replaces: the new Strike is based on the named Strike, takes it
   pair.stat_block.offense.offensive_actions = [
     { ...strike('melee', 'longsword', [10, 5, 0], '1d8+6', 'slashing'), lab_id: 'base.s.0' },
     { ...strike('melee', 'silver longsword', [10, 5, 0], '1d8+6', 'slashing'), lab_id: 'base.s.1' }];
-  assert.deepEqual(gearOf(apply(pair, step('equip', { item: DAGGER, replaces: 'base.s.0' }))), ['silver longsword', 'dagger'], 'the exact name goes, not the longer one');
-  assert.deepEqual(gearOf(apply(pair, step('equip', { item: LONGSWORD, replaces: 'base.s.0' }))), ['silver longsword', 'longsword'], 'the same weapon again: no duplicate');
+  assert.deepEqual(gearOf(apply(pair, step('equip', { item: DAGGER, replaces: 'base.s.0' }))), ['dagger', 'silver longsword'], 'the exact name goes, not the longer one');
+  assert.deepEqual(gearOf(apply(pair, step('equip', { item: LONGSWORD, replaces: 'base.s.0' }))), ['longsword', 'silver longsword'], 'the same weapon again: no duplicate');
   pair.stat_block.gear[0] = { ...link('+1 striking longsword', 31, 'Weapons'), lab_id: 'base.l.0' };
-  assert.deepEqual(gearOf(apply(pair, step('equip', { item: DAGGER, replaces: 'base.s.0' }))), ['silver longsword', 'dagger'], 'a runed entry goes by its base');
+  assert.deepEqual(gearOf(apply(pair, step('equip', { item: DAGGER, replaces: 'base.s.0' }))), ['dagger', 'silver longsword'], 'a runed entry goes by its base');
   const only = warrior();
   only.stat_block.gear = [{ ...link('silver longsword', 31, 'Weapons'), lab_id: 'base.l.1' }];
   only.stat_block.offense.offensive_actions = [{ ...strike('melee', 'longsword', [10, 5, 0], '1d8+6', 'slashing'), lab_id: 'base.s.0' }];
@@ -461,7 +461,7 @@ test('equip with replaces: the new Strike is based on the named Strike, takes it
   const caster = warrior();
   caster.stat_block.gear = [{ name: 'club', subtype: 'item', lab_id: 'base.c.1' }, ...caster.stat_block.gear.slice(1)];
   caster.stat_block.offense.offensive_actions.push({ name: 'Innate Spells', spells: { saving_throw: { dc: 17 } }, lab_id: 'base.sp.0' });
-  assert.deepEqual(gearOf(apply(caster, step('equip', { item: LONGSWORD, replaces: 'base.melee.0' }))), ['javelin', 'studded leather armor', 'longsword'],
+  assert.deepEqual(gearOf(apply(caster, step('equip', { item: LONGSWORD, replaces: 'base.melee.0' }))), ['longsword', 'javelin', 'studded leather armor'],
     'a spell entry among the actions is no Strike, and gear with no links counts as a weapon');
   const bare = warrior();
   delete bare.stat_block.gear;
@@ -646,12 +646,12 @@ test('replaces with a combination weapon swaps the mode of the replaced Strike\'
   const javelin = doc.stat_block.offense.offensive_actions[2].lab_id;
   const out = apply(doc, step('equip', { item: AXE_MUSKET, replaces: javelin }));
   assert.deepEqual(strikes(out).map((s) => [s[0], s[2]]), [['club', '1d6+6 bludgeoning'], ['tongue', ''], ['axe musket', '1d8+6 slashing'], ['axe musket', '1d6 piercing']]);
-  assert.deepEqual(gearOf(out), ['club', 'studded leather armor', 'axe musket'], 'the javelin goes');
+  assert.deepEqual(gearOf(out), ['club', 'axe musket', 'studded leather armor'], 'the javelin goes; the musket takes its line');
   const tongue = doc.stat_block.offense.offensive_actions[1].lab_id;
   assert.match(applyStep(doc, step('equip', { item: AXE_MUSKET, replaces: tongue })).reason, /tongue is not a melee or ranged Strike/);
   const byClub = apply(doc, step('equip', { item: AXE_MUSKET, replaces: doc.stat_block.offense.offensive_actions[0].lab_id }));
   assert.deepEqual(strikes(byClub).map((s) => [s[0], s[2]]), [['axe musket', '1d8+6 slashing'], ['tongue', ''], ['javelin', '1d6+4 piercing'], ['axe musket', '1d6 piercing']], 'a melee Strike swapped; the ranged one added after the javelin');
-  assert.deepEqual(gearOf(byClub), ['javelin', 'studded leather armor', 'axe musket'], 'the club goes');
+  assert.deepEqual(gearOf(byClub), ['axe musket', 'javelin', 'studded leather armor'], 'the club goes; the musket takes its line');
   const brawler = warrior();
   brawler.stat_block.offense.offensive_actions.pop();
   const lone = apply(brawler, step('equip', { item: AXE_MUSKET, replaces: brawler.stat_block.offense.offensive_actions[0].lab_id }));
@@ -926,4 +926,70 @@ test('reload on a creature: a shortbow Reload 0, a crossbow Reload 1, a Backpack
 // A shield with no AC bonus isn't a shield to equip: the step fails, never throws (review of #158).
 test('a shield-subtype item with no AC bonus fails the equip cleanly', () => {
   assert.deepEqual(reason(warrior(), step('equip', { item: { name: 'Odd', aonid: 1, 'game-obj': 'Shields', stat_block: { subtype: 'shield' } } }))[0], 'failed');
+});
+
+// Runes on an equipped weapon (h1hn.64, 521-Architect): Magical, the gear line's place, links by the line's words.
+const COMPOSED = JSON.parse(readFileSync(new URL('./fixtures/character/published/composed/longsword_potency_striking_flaming.json', import.meta.url), 'utf8'));
+// HAND-MADE until bd he5ov is on staging: the ids the data API's apply route will add to each rune entry, and its
+// stat_block.material. Replace with a real composed item then.
+const withIds = (item, material) => ({ ...item, stat_block: { ...item.stat_block,
+  runes: item.stat_block.runes.map((r) => ({ ...r, ...{ Striking: { aonid: 2829 }, Flaming: { aonid: 2838 } }[r.name], ...(r.name === 'Striking' || r.name === 'Flaming' ? { 'game-obj': 'Equipment' } : {}) })),
+  ...(material ? { material } : {}) } });
+const COLD_IRON = { name: 'Cold Iron', grade: 'standard', aonid: 2768, 'game-obj': 'Equipment', 'game-id': 'x', 'entry-id': 'y' };
+const traitsOf = (doc, weapon) => doc.stat_block.offense.offensive_actions.find((a) => a.attack?.weapon === weapon).attack.traits.map((t) => [t.name, t.value].filter(Boolean).join(' '));
+const linksOf = (doc, name) => doc.stat_block.gear.find((g) => g.name === name).links.map((l) => [l.name, l.aonid, l['game-obj']]);
+
+test('runes: a composed longsword swapped in is Magical, takes the club\'s gear line, and links its runes when they carry ids', () => {
+  const out = apply(warrior(), step('equip', { item: COMPOSED, replaces: 'base.melee.0' }));
+  assert.deepEqual(traitsOf(out, 'longsword'), ['Magical', 'Versatile P']);
+  assert.deepEqual(gearOf(out), ['+1 striking flaming longsword', 'javelin', 'studded leather armor']);
+  // No ids yet: only the item, by its base name.
+  assert.deepEqual(linksOf(out, '+1 striking flaming longsword'), [['longsword', 386, 'Weapons']]);
+  const ids = apply(warrior(), step('equip', { item: withIds(COMPOSED), replaces: 'base.melee.0' }));
+  assert.deepEqual(linksOf(ids, '+1 striking flaming longsword'), [['striking', 2829, 'Equipment'], ['flaming', 2838, 'Equipment'], ['longsword', 386, 'Weapons']]);
+  // Not twice; none without runes; a material alone isn't Magical.
+  const printed = { ...COMPOSED, stat_block: { ...COMPOSED.stat_block, traits: [{ name: 'Magical' }, ...COMPOSED.stat_block.traits] } };
+  assert.deepEqual(traitsOf(apply(warrior(), step('equip', { item: printed })), 'longsword'), ['Magical', 'Versatile P']);
+  assert.deepEqual(traitsOf(apply(warrior(), step('equip', { item: LONGSWORD })), 'longsword'), ['Versatile']);
+  const iron = { ...LONGSWORD, stat_block: { ...LONGSWORD.stat_block, material: COLD_IRON } };
+  assert.deepEqual(traitsOf(apply(warrior(), step('equip', { item: iron })), 'longsword'), ['Versatile']);
+});
+
+test('runes: a swap whose old line stays (another Strike wields it) appends; unequip takes a runed Strike unless another line holds it', () => {
+  const both = warrior();
+  both.stat_block.offense.offensive_actions.push({ ...strike('ranged', 'club', [8, 3, -2], '1d6+4', 'bludgeoning', [{ name: 'Thrown' }]), lab_id: 'base.club.1' });
+  assert.deepEqual(gearOf(apply(both, step('equip', { item: COMPOSED, replaces: 'base.melee.0' }))), ['club', 'javelin', 'studded leather armor', '+1 striking flaming longsword']);
+  // A host tags what a step adds (lab ids), as replay does.
+  const runed = tagItems(apply(warrior(), step('equip', { item: COMPOSED })), '01EQ');
+  const off = apply(runed, step('unequip', { target: gearId(runed, '+1 striking flaming longsword'), item: COMPOSED }));
+  assert.ok(!strikes(off).some(([w]) => w === 'longsword'), 'the base-name link finds its Strike');
+  const two = tagItems(apply(tagItems(apply(warrior(), step('equip', { item: LONGSWORD })), '01EQ'), step('equip', { item: COMPOSED })), '01ER');
+  const kept = apply(two, step('unequip', { target: gearId(two, '+1 striking flaming longsword'), item: COMPOSED }));
+  assert.ok(strikes(kept).some(([w]) => w === 'longsword'), 'a second longsword still holds it');
+  // Taking 'silver longsword' off leaves 'longsword': the silver Strike goes, the plain one stays (review of #160).
+  const pair = warrior();
+  pair.stat_block.gear = [{ ...link('longsword', 31, 'Weapons'), lab_id: 'base.l.0' }, { ...link('silver longsword', 31, 'Weapons'), lab_id: 'base.l.1' }];
+  pair.stat_block.offense.offensive_actions = [strike('melee', 'longsword', [10, 5, 0], '1d8+6', 'slashing'), strike('melee', 'silver longsword', [10, 5, 0], '1d8+6', 'slashing')];
+  assert.deepEqual(strikes(apply(pair, step('unequip', { target: '/stat_block/gear/@base.l.1', item: LONGSWORD }))).map(([w]) => w), ['longsword']);
+});
+
+test('material: cold iron is named after the runes and before the weapon, once, linked by its own id; swapped away and unequipped by the line', () => {
+  const iron = withIds(COMPOSED, COLD_IRON);
+  const out = tagItems(apply(warrior(), step('equip', { item: iron })), '01EQ');
+  assert.deepEqual(linksOf(out, '+1 striking flaming cold iron longsword'),
+    [['striking', 2829, 'Equipment'], ['flaming', 2838, 'Equipment'], ['cold iron', 2768, 'Equipment'], ['longsword', 386, 'Weapons']]);
+  const named = { ...iron, name: 'Cold Iron Longsword' };
+  assert.deepEqual(gearOf(apply(warrior(), step('equip', { item: named }))).at(-1), '+1 striking flaming cold iron longsword', 'not twice');
+  const strikeId = out.stat_block.offense.offensive_actions.find((a) => a.attack?.weapon === 'longsword').lab_id;
+  const swapped = apply(out, step('equip', { item: DAGGER, replaces: strikeId }));
+  assert.deepEqual(gearOf(swapped).filter((n) => /longsword|dagger/.test(n)), ['dagger']);
+  const off = apply(out, step('unequip', { target: gearId(out, '+1 striking flaming cold iron longsword'), item: iron }));
+  assert.ok(!strikes(off).some(([w]) => w === 'longsword'));
+});
+
+test('runes: characters share it; a shield\'s own Strikes never take a reinforcing rune\'s Magical', () => {
+  assert.deepEqual(strikeTraits(COMPOSED, COMPOSED.stat_block.offense.weapon_modes[0], 'melee').map((t) => t.name), ['Magical', 'Versatile']);
+  assert.equal(gearEntry(withIds(COMPOSED)).links.length, 3);
+  const reinforced = { name: 'Klar', stat_block: { traits: [], runes: [{ form: 'fundamental', slot: 'reinforcing', name: 'Reinforcing Rune (Minor)' }] } };
+  assert.deepEqual(strikeTraits(reinforced, { own_traits: true, traits: [{ name: 'Versatile', value: 'P' }] }, 'melee').map((t) => t.name), ['Versatile']);
 });

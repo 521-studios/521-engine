@@ -204,10 +204,10 @@ export function itemRunes(item) {
 }
 const GRADES = 'lesser|moderate|greater|major|true';
 // A composed item's property runes (data API /items/apply records them in stat_block.runes), lowercased.
+// The catalog names a grade after the rune ('Flaming (Greater)'); printed gear puts it first ('greater flaming').
+const runeWords = (r) => lower(r.name).trim().replace(new RegExp(`^(.+) \\((${GRADES})\\)$`), '$2 $1');
 export const propertyRunes = (item) => (Array.isArray(item.stat_block.runes) ? item.stat_block.runes : [])
-  .filter((r) => r?.form === 'property' && typeof r.name === 'string')
-  // The catalog names a grade after the rune ('Flaming (Greater)'); printed gear puts it first ('greater flaming').
-  .map((r) => lower(r.name).trim().replace(new RegExp(`^(.+) \\((${GRADES})\\)$`), '$2 $1'));
+  .filter((r) => r?.form === 'property' && typeof r.name === 'string').map(runeWords);
 // The same runes with what the crafter chose (data API item apply's choices, bd 3lz7g), each { name, choices? } (fc82.28).
 export const propertyRuneEntries = (item) => (Array.isArray(item.stat_block.runes) ? item.stat_block.runes : [])
   .filter((r) => r?.form === 'property' && typeof r.name === 'string')
@@ -303,6 +303,13 @@ export function strikeTraits(item, mode, kind, { zero = false } = {}) {
   // A printed Strike never lists its weapon's rarity (none of the 9,140 in pfsrd2-data does).
   const traits = mode.own_traits ? [] : copy(item.stat_block.traits ?? []).filter((t) => !RARITIES.includes(lower(t?.name)));
   for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!traits.some((x) => lower(x?.name) === lower(t?.name))) traits.push(copy(t));
+  // A weapon with any rune is Magical (h1hn.64, 521-Architect), sorted in as print does, once; a material alone isn't,
+  // and a shield's own Strikes (fc82.36) never take its reinforcing rune's.
+  const runed = !mode.own_traits && (Array.isArray(item.stat_block.runes) ? item.stat_block.runes : []).some((r) => ['fundamental', 'property'].includes(r?.form) && r.slot !== 'reinforcing');
+  if (runed && !traits.some((t) => lower(t?.name) === 'magical')) {
+    const at = traits.findIndex((t) => lower(t?.name) > 'magical');
+    traits.splice(at < 0 ? traits.length : at, 0, { name: 'Magical' });
+  }
   // A weapon entry writes a distance '20 ft.'; a printed Strike writes '20 feet' (760 of the 773 thrown, volley
   // and scatter values in pfsrd2-data).
   for (const t of traits) if (typeof t?.value === 'string') t.value = t.value.replace(/\b(\d+) ft\./g, '$1 feet');
@@ -392,6 +399,7 @@ function equipWeapon(out, item, replaces) {
   const fault = built.find((b) => b.broken) ?? (built.some((b) => b.strike) ? undefined : built[0]);
   if (fault) return { status: 'failed', reason: fault.reason };
   const swapping = built.find((b) => b.mode === swapped?.mode);
+  let slot;
   if (swapping) {
     actions.splice(swap, 1, swapping.strike);
     // The old weapon's gear entry goes, the exact name first ('longsword' before 'silver longsword'), unless another
@@ -401,13 +409,14 @@ function equipWeapon(out, item, replaces) {
     if (!actions.some((x, i) => i !== swap && norm(x?.attack?.weapon) === norm(ref.weapon))) {
       const held = (sb.gear ?? []).map((g, i) => [g, i]).filter(([g]) => weaponGear(g) && wields(ref.weapon, gearRunes(g.name).base));
       const [, drop] = held.find(([g]) => norm(gearRunes(g.name).base) === norm(ref.weapon)) ?? held[0] ?? [];
-      if (drop !== undefined) sb.gear.splice(drop, 1);
+      if (drop !== undefined) { sb.gear.splice(drop, 1); slot = drop; }
     }
   }
   for (const b of built) {
     if (b.strike && b !== swapping) actions.splice(strikeSlot(actions, b.kind), 0, b.strike);
   }
-  return { doc: out, status: 'applied' };
+  // The new gear line takes the old one's place (h1hn.64), as armor's and a shield's do; with none removed, it's appended.
+  return { doc: out, status: 'applied', ...(slot !== undefined ? { slot } : {}) };
 }
 
 // A gear entry taken out of out, by unequip (xymg) or a swap (k4c8), takes the Strikes of each weapon it links to (a
@@ -421,12 +430,30 @@ function dropLinkedStrikes(out, entry) {
   offense.offensive_actions = offense.offensive_actions.filter(({ attack: a }) => !a || !linked.some((w) => wields(a.weapon, w)) || held(a.weapon));
 }
 
+// A gear line as print writes one (h1hn.64, 521-Architect): potency, striking, resilient, property runes, the material
+// (without its grade, once), then the item. Links: each striking, resilient and property rune, then the material, by the
+// words in the line and only with their own aonid (the data API's apply route, bd he5ov); potency isn't linked; the item
+// last, by its base name, which dropLinkedStrikes and Monster Lab's rune box read.
+const linkTo = (x, name) => ({ alt: name, aonid: x.aonid, 'game-obj': x['game-obj'], name, type: 'link' });
+const ownLink = (x, name) => (isObject(x) && x.aonid !== undefined && x.aonid !== null && typeof x['game-obj'] === 'string' && name ? [linkTo(x, name)] : []);
 export const gearEntry = (item) => {
   // A bomb takes no runes (GM Core p. 244): its grade's dice aren't striking.
-  const { potency, dice, resilient } = isBomb(item) ? { potency: 0, dice: 1, resilient: 0 } : itemRunes(item);
-  const name = [potency ? `+${potency}` : '', tier(dice - 1, 'striking').trim(), tier(resilient, 'resilient').trim(), ...propertyRunes(item), lower(item.name)]
-    .filter(Boolean).join(' ');
-  return { links: [{ alt: name, aonid: item.aonid, 'game-obj': item['game-obj'], name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' };
+  const bomb = isBomb(item);
+  const { potency, dice, resilient } = bomb ? { potency: 0, dice: 1, resilient: 0 } : itemRunes(item);
+  const base = lower(item.name);
+  const sb = item.stat_block;
+  const material = typeof sb.material?.name === 'string' && sb.material.name.trim() && !` ${base} `.includes(` ${lower(sb.material.name).trim()} `) ? lower(sb.material.name).trim() : '';
+  const [striking, resilience] = [tier(dice - 1, 'striking').trim(), tier(resilient, 'resilient').trim()];
+  const name = [potency ? `+${potency}` : '', striking, resilience, ...propertyRunes(item), material, base].filter(Boolean).join(' ');
+  const runes = bomb || !Array.isArray(sb.runes) ? [] : sb.runes.filter(isObject);
+  const links = [
+    ...runes.filter((r) => r.slot === 'striking').flatMap((r) => ownLink(r, striking)),
+    ...runes.filter((r) => r.slot === 'resilient').flatMap((r) => ownLink(r, resilience)),
+    ...runes.filter((r) => r.form === 'property' && typeof r.name === 'string').flatMap((r) => ownLink(r, runeWords(r))),
+    ...(material ? ownLink(sb.material, material) : []),
+    linkTo(item, base),
+  ];
+  return { links, name, subtype: 'item', type: 'stat_block_section' };
 };
 
 export const gearKind = (item) => {
@@ -493,7 +520,7 @@ function gearStep(doc, step, source) {
     const entry = gearEntry(item);
     if (kind === 'shield' && shieldStats(item).length) entry.modifiers = shieldStats(item);
     const gear = (done.doc.stat_block.gear ??= []);
-    gear.splice(slot ?? gear.length, 0, entry);
+    gear.splice(slot ?? done.slot ?? gear.length, 0, entry);
     return done;
   }
 
@@ -525,8 +552,14 @@ function gearStep(doc, step, source) {
     }
     return { doc: out, status: 'applied' };
   }
+  // Its Strikes go, unless another gear line still holds that weapon (h1hn.64, 521-Architect), as dropLinkedStrikes keeps them.
+  // ponytail: a Strike names no gear line, so with two longswords both Strikes stay when one goes; link Strikes to lines to tell them apart.
   const actions = out.stat_block.offense?.offensive_actions;
-  if (actions) out.stat_block.offense.offensive_actions = actions.filter(({ attack: a }) => !a || !wields(a.weapon, runes.base));
+  // An exact name first: taking 'silver longsword' off leaves 'longsword', which wields the silver Strike by name but isn't it.
+  const norm = (n) => lower(n).trim().replace(/s$/, '');
+  const bases = out.stat_block.gear.filter((g) => isObject(g) && typeof g.name === 'string' && weaponGear(g)).map((g) => gearRunes(g.name).base);
+  const held = (w) => bases.some((b) => norm(b) === norm(w)) || (norm(w) !== norm(runes.base) && bases.some((b) => wields(w, b)));
+  if (actions) out.stat_block.offense.offensive_actions = actions.filter(({ attack: a }) => !a || !wields(a.weapon, runes.base) || held(a.weapon));
   return { doc: out, status: 'applied' };
 }
 
