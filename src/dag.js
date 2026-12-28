@@ -569,8 +569,15 @@ export class DAG {
     if (node.data !== undefined) result.data = copy(node.data);
     // Each situation: the node's own modifiers and that situation's, stacked together, so a situational status bonus
     // and a status bonus that always applies count once.
-    const labels = [...new Set(lines.map((m) => m.against).filter((a) => a !== undefined))].sort();
-    if (labels.length) result.situational = labels.map((against) => ({ against, ...(lines.some((m) => m.against === against && m.situation) ? { situation: true } : {}), ...this.#total(node, lines.filter((m) => m.against === undefined || m.against === against), added) }));
+    // Grouped by label and by whether it's a situation: "+3 vs. in forests" and "+2 in forests" stay two (521-Architect).
+    const groups = new Map();
+    for (const m of lines) if (m.against !== undefined) groups.set(JSON.stringify([m.against, !!m.situation]), [m.against, !!m.situation]);
+    const keys = [...groups.keys()].sort();
+    if (keys.length) result.situational = keys.map((k) => {
+      const [against, situated] = groups.get(k);
+      const own = (m) => m.against === undefined || (m.against === against && !!m.situation === situated);
+      return { against, ...(situated ? { situation: true } : {}), ...this.#total(node, lines.filter(own), added) };
+    });
     memo.set(name, result);
     return result;
   }

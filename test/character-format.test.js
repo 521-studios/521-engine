@@ -791,3 +791,11 @@ test('review of #130: given entries sort the same in any stored order; an inline
   assert.equal(giveBuild([give(G(3), REFS.toughness, { level: 0 })]).steps.find((x) => x.id === G(3)).reason, 'malformed step');
   assert.deepEqual(refsOf(ROOT, [give(G(4), { json: { name: 'Pack', grants: [{ id: 'g', ref: REFS.toughness }] } })]).filter((x) => x.game_id === REFS.toughness.game_id), [REFS.toughness]);
 });
+
+test('review of #130: "+3 vs. in forests" and "+2 in forests" stay two lines', () => {
+  const r = giveBuild([give(G(1), { json: { name: 'Woods', effects: [
+    { target: 'perception', value: 2, bonus_type: 'circumstance', situation: 'in forests' },
+    { target: 'perception', value: 3, bonus_type: 'circumstance', against: 'in forests' }] } })]);
+  assert.deepEqual(characterDocument(r, { name: 'X' }).json.stat_block.senses.perception.modifiers.map((m) => m.name).sort(),
+    ['+2 circumstance in forests', '+3 circumstance vs. in forests']);
+});

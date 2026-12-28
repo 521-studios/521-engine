@@ -225,11 +225,12 @@ export function run({ now, runs = 15, warm = 3 }) {
     const top = { id: 'root', nodes: { x: { base: 0 }, str: { base: 2 }, atk: { base: 0 } }, effects: [{ target: 'atk', compute: READS_STR }],
       choices: Array.from({ length: USER_CAPS.build / 100 + 1 }, (_, i) => ({ id: `p${i}`, level: 1, from: { type: 'feat' } })) };
     const effects = [...reads, ...Array.from({ length: USER_CAPS.build - reads.length }, () => ({ target: 'x', value: 1 }))];
-    const records = Array.from({ length: USER_CAPS.build / 100 }, (_, i) => ({ id: `user:r${i}`, type: 'feat', effects: effects.slice(i * 100, i * 100 + 100) }));
-    records.push({ id: 'user:nodes', type: 'feat', nodes });
+    const records = Array.from({ length: USER_CAPS.build / 100 }, (_, i) => ({ id: `user:r${i}`, type: 'feat', name: `r${i}`, effects: effects.slice(i * 100, i * 100 + 100) }));
+    records.push({ id: 'user:nodes', type: 'feat', name: 'nodes', nodes });
     const steps = records.map((r, i) => ({ kind: 'choice', id: `01BENCHUSER${String(i).padStart(2, '0')}`, v: 1, params: { slot: `root/p${i}`, pick: { id: r.id } } }));
     const byId = new Map(records.map((r) => [r.id, r]));
     const check = build(top, steps, (ref) => byId.get(ref.id), { registry });
+    if (check.status !== 'done') throw new Error(`bench user_worst: ${check.status}`);
     if (check.marks.some((m) => m.code === 'too_many_user_effects')) throw new Error(`bench user_worst passes a cap: ${JSON.stringify(check.marks.find((m) => m.code === 'too_many_user_effects'))}`);
     return time(() => build(top, steps, (ref) => byId.get(ref.id), { registry }));
   };
@@ -254,8 +255,8 @@ export function run({ now, runs = 15, warm = 3 }) {
     const base = generate({ shape: 'realistic' });
     const nodes = named('c', R);
     const effects = [...reads((i) => ({ target: `c.n${i}`, from: `c.n${(i + 1) % R}` })), ...Array.from({ length: USER_CAPS.build - R }, () => ({ target: 'c.n0', value: 1 }))];
-    const users = Array.from({ length: USER_CAPS.build / 100 }, (_, i) => ({ id: `user:r${i}`, type: 'feat', effects: effects.slice(i * 100, i * 100 + 100) }));
-    users.push({ id: 'user:nodes', type: 'feat', nodes });
+    const users = Array.from({ length: USER_CAPS.build / 100 }, (_, i) => ({ id: `user:r${i}`, type: 'feat', name: `r${i}`, effects: effects.slice(i * 100, i * 100 + 100) }));
+    users.push({ id: 'user:nodes', type: 'feat', name: 'nodes', nodes });
     const top = { ...base.root, choices: [...base.root.choices, ...users.map((r) => ({ id: `u-${r.id}`, level: 1, from: { type: 'feat' } }))] };
     const steps = [...base.steps, ...users.map((r, i) => ({ kind: 'choice', id: `01BENCHUSER${String(i).padStart(2, '0')}`, v: 1, params: { slot: `root/u-${r.id}`, pick: { id: r.id } } }))];
     const records = new Map([...base.records, ...users.map((r) => [r.id, r])]);

@@ -61,7 +61,7 @@ export function characterDocument(result, { name, license } = {}) {
     if (!has.has(n)) return [];
     const resolved = graph.resolve(n);
     return (graph.situational(n) ?? []).flatMap((x) => {
-      const lines = x.modifiers.filter((m) => m.against === x.against && m.kept);
+      const lines = x.modifiers.filter((m) => m.against === x.against && !!m.situation === !!x.situation && m.kept);
       const types = [...new Set(lines.map((m) => m.bonus_type))];
       const change = x.resolved - resolved;
       // The type only when the lines count in full: +2 status vs. emotion over an always-on +1 status adds 1, and

@@ -42,11 +42,14 @@ const slotOf = (slot) => [slot.slice(0, slot.lastIndexOf('/')), slot.slice(slot.
 // the root and of every record loadRecord already has (a published record's grants ship in its overlay, doc 14 §6).
 export function refsOf(root, steps, loadRecord = () => undefined) {
   const refs = new Map();
-  const visit = (record) => {
-    for (const g of record?.grants ?? []) {
+  // A user record that fails checkUserRecord is skipped: build() waits on it with the errors (521-Architect, #130).
+  const visit = (record, ref) => {
+    if (record === null || typeof record !== 'object') return;
+    if (isUser(record, ref) && !checkUserRecord(record).ok) return;
+    for (const g of record.grants ?? []) {
       if (refs.has(keyOf(g.ref))) continue;
       refs.set(keyOf(g.ref), g.ref);
-      visit(loadRecord(g.ref));
+      visit(loadRecord(g.ref), g.ref);
     }
   };
   visit(root);
@@ -54,10 +57,10 @@ export function refsOf(root, steps, loadRecord = () => undefined) {
     const ref = s.kind === 'equip' ? s.params?.item : s.kind === 'give' ? givenRef(s) : isRef(s.params?.pick) ? s.params.pick : undefined;
     if (ref && !refs.has(keyOf(ref))) {
       refs.set(keyOf(ref), ref);
-      visit(loadRecord(ref));
+      visit(loadRecord(ref), ref);
     }
     // A record written in a give step isn't fetched, but what it grants is.
-    if (s.kind === 'give' && inline(s.params?.record)) visit(s.params.record.json);
+    if (s.kind === 'give' && inline(s.params?.record)) visit(s.params.record.json, s.params.record);
   }
   return [...refs.values()];
 }

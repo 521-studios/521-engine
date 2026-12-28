@@ -1,7 +1,7 @@
 // fc82.19 part b: checkUserRecord (doc 14 §7), and what build() does with user records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { USER_CAPS, build, checkUserRecord } from '../src/index.js';
+import { USER_CAPS, build, checkUserRecord, refsOf } from '../src/index.js';
 import { TYPED_TARGETS } from '../pf2e/rules.js';
 
 const ok = (r, opts) => checkUserRecord(r, opts);
@@ -86,7 +86,7 @@ test('review of #128: a granted user record is checked; a user node never takes 
   // A user record at level 0, with a step id that sorts before 'root', declares the root's node: the root's stands.
   const root = { ...ROOT, choices: [{ id: 'early', level: 0, from: { type: 'feat' } }] };
   const early = build(root, [{ kind: 'choice', id: 'A1', v: 1, params: { slot: 'root/early', pick: { json: {}, lab: { type: 'feat', id: 'z' } } } }],
-    () => ({ id: 'user:z', type: 'feat', nodes: { a: { base: 999 } } }));
+    () => ({ id: 'user:z', type: 'feat', name: 'Z', nodes: { a: { base: 999 } } }));
   assert.deepEqual([early.graph.resolve('a'), early.marks.map((m) => [m.code, m.app])], [0, [['node_conflict', 'A1'], ['homemade', 'A1']]]);
   assert.deepEqual(errs({ json: { sources: [null] } }), ['json/sources must be a list of { name, page }']);
   assert.deepEqual([ok({ json: { ancestry: { sizes: ['Medium', 'Small'] } } }).ok, errs({ json: { ancestry: { sizes: [3] } } }).length], [true, 1]);
@@ -196,4 +196,15 @@ test('an expansion a published pick also makes is not a user one, in either stor
   };
   assert.deepEqual(sea([0, 1, 2]), [9, []]);
   assert.deepEqual(sea([2, 0, 1]), [9, []]);
+});
+
+test("review of #130: refsOf skips a user record that fails the check; a typed user record needs a name, and no name is empty", () => {
+  for (const grants of [5, [null], [{}], { a: 1 }]) {
+    assert.deepEqual(refsOf(ROOT, [{ kind: 'give', id: 'G', v: 1, params: { record: { json: { name: 'x', grants } } } }]), []);
+    const copy = { name: 'x', grants };
+    assert.deepEqual(refsOf(ROOT, [pick('S1', 'p', 'c')], () => copy), [{ json: { name: 'c' }, lab: { type: 'feat', id: 'c' } }]);
+  }
+  assert.deepEqual(errs({ type: 'class_feature' }), ['needs a name: it has a type']);
+  assert.deepEqual(errs({ name: '' }), ['name is empty']);
+  assert.equal(ok({ text: 'just text' }).ok, true);
 });

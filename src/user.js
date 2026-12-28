@@ -70,6 +70,9 @@ export function checkUserRecord(given, { typed = [] } = {}) {
 
   for (const k of Object.keys(record)) if (!FIELDS.includes(k)) bad(`unknown field ${k}`);
   shaped(record, SHAPES, '', bad);
+  // A typed record is listed by name (feats, class features, the saved copy's ref): it needs one (521-Architect, #130).
+  if (record.name === '') bad('name is empty');
+  else if (record.type !== undefined && typeof record.name !== 'string') bad('needs a name: it has a type');
   if (errors.length) return { ok: false, errors, hints };
   const list = (k, cap) => {
     const v = record[k];
