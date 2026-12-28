@@ -451,6 +451,11 @@
             }
           ]
         },
+        "variant": {
+          "description": "Optional: the grade, the exact printed name from the item's stat_block.variants (\"Alchemist's Fire (Moderate)\", fc82.34). The engine puts it on the ref it fetches, and it is part of the ref's key.",
+          "type": "string",
+          "minLength": 1
+        },
         "slot": {
           "description": "Optional: armor or shield. A weapon has none.",
           "enum": [

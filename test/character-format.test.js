@@ -1526,3 +1526,67 @@ test('Treasure Vault shield traits with attacks of their own are not_encoded: In
   assert.deepEqual([lines('klar'), lines('meteor_shield'), lines('dart_shield')], [
     ["Integrated 1d6 S (Versatile P): its attack isn't on the sheet"], ["Shield Throw 30 ft.: its attack isn't on the sheet"], ["Launching Dart: its attack isn't on the sheet"]]);
 });
+
+// Bombs (fc82.34, 521-Architect): an equip names the grade; a bomb's Strike from its variant's text. The level 1
+// fighter: Dex +1, expert martial +5.
+const bombRef = (json) => ({ name: json.name, entry_id: json['entry-id'], game_id: json['game-id'], version: '1.0' });
+const bombed = (bombs) => {
+  const byGame = new Map(bombs.map(([j]) => [j['game-id'], j]));
+  const load = (ref) => (byGame.has(ref.game_id) ? { ...mergeOverlay(byGame.get(ref.game_id), null, { variant: ref.variant }), source: { game_id: ref.game_id } } : recordFor(ref));
+  const steps = [...F1.steps, ...bombs.map(([j, variant], k) => ({ kind: 'equip', id: `01JG4ZB0000000000000000${String(k).padStart(3, '0')}`, v: 1, params: { item: bombRef(j), ...(variant ? { variant } : {}) } }))];
+  const result = build(ROOT, steps, load, { registry: REGISTRY, lists: LISTS });
+  const { json } = characterDocument(result, { name: 'X' });
+  const strikes = json.stat_block.offense.offensive_actions.filter((a) => a.attack && !['longsword', 'fist'].includes(a.attack.weapon)).map((a) => a.attack);
+  return { result, json, strikes, steps, load };
+};
+const BOMB = (p) => PUB(`equipment/${p}`);
+const dmg = (a) => a.damage.map((d) => [d.formula, d.damage_type, ...(d.persistent ? ['persistent'] : []), ...(d.splash ? ['splash'] : [])]);
+
+test('a bomb is a martial thrown weapon: its grade\'s attack bonus and damage, Dex, no Str (splash), range 20 feet, no Thrown printed; named by its grade in gear', () => {
+  const FIRE = BOMB('gm_core/alchemists_fire');
+  const b = bombed([[FIRE, "Alchemist's Fire (Moderate)"], [FIRE, "Alchemist's Fire (Lesser)"]]);
+  assert.deepEqual([b.result.status, b.result.marks], ['done', []], 'two grades at once, no mark');
+  assert.deepEqual(b.strikes.map((a) => [a.weapon, a.attack_type, a.bonus.bonuses, dmg(a)]), [
+    ["alchemist's fire (moderate)", 'ranged', [7, 2, -3], [['2d8', 'fire'], ['2', 'fire', 'persistent'], ['2', 'fire', 'splash']]],
+    ["alchemist's fire (lesser)", 'ranged', [6, 1, -4], [['1d8', 'fire'], ['1', 'fire', 'persistent'], ['1', 'fire', 'splash']]]]);
+  const traits = b.strikes[0].traits.map((t) => [t.name, t.value]);
+  assert.ok(traits.some(([n, v]) => n === 'Range' && v === 'increment 20 feet') && !traits.some(([n]) => /thrown/i.test(n)));
+  const app = b.steps.at(-2).id;
+  assert.ok(b.result.graph.explain(`strikes.${app}.ranged.attack`).data.traits.includes('thrown'), 'a bonus to thrown weapons reaches it');
+  assert.ok(b.json.stat_block.gear.some((g) => g.name === "alchemist's fire (moderate)"));
+  // Clumsy reaches it, enfeebled doesn't.
+  const d = (c) => deltaOf(b.result, [c])[`strikes.${app}.ranged.attack`];
+  assert.deepEqual([d({ name: 'clumsy', value: 2 }), d({ name: 'enfeebled', value: 2 })], [-2, undefined]);
+});
+
+test('bomb grades: none named of several is gear with no Strike and a line; an unknown one waits; one with no grades needs no name', () => {
+  const FIRE = BOMB('gm_core/alchemists_fire');
+  const none = bombed([[FIRE]]);
+  assert.deepEqual([none.result.status, none.strikes.length], ['done', 0]);
+  assert.ok(none.json.stat_block.gear.some((g) => g.name === "alchemist's fire"));
+  assert.match(none.load(bombRef(FIRE)).not_encoded.join(), /^Choose a grade \(Alchemist's Fire \(Lesser\), /);
+  const bad = bombed([[FIRE, 'Alchemist\'s Fire (Huge)']]);
+  assert.deepEqual(bad.result.steps.find((s) => s.id === bad.steps.at(-1).id), { id: bad.steps.at(-1).id, status: 'waiting', reason: 'Alchemist\'s Fire has no grade "Alchemist\'s Fire (Huge)"' });
+  // The grade is part of the ref's key: two grades are two fetches.
+  assert.equal(refsOf(ROOT, bombed([[FIRE, "Alchemist's Fire (Lesser)"], [FIRE, "Alchemist's Fire (Moderate)"]]).steps).filter((r) => r.game_id === FIRE['game-id']).length, 2);
+  const glow = bombed([[BOMB('gatewalkers_hardcover/bioluminescence_bomb')]]);
+  assert.deepEqual(glow.strikes.map((a) => [a.weapon, a.bonus.bonuses, a.damage]), [['bioluminescence bomb', [6, 1, -4], []]]);
+});
+
+test('every bomb is thrown with an attack: Acid Flask persistent and splash only, no weapon specialization; Glue Bomb no damage; Bottled Sunlight two main parts; Star Grenade unread, attack only', () => {
+  const acid = bombed([[BOMB('gm_core/acid_flask'), 'Acid Flask (Lesser)']]);
+  assert.deepEqual(acid.strikes.map(dmg), [[['1d6', 'acid', 'persistent'], ['1', 'acid', 'splash']]]);
+  assert.ok(acid.load(bombRef(BOMB('gm_core/acid_flask'))).not_encoded.length >= 1);
+  const flask = mergeOverlay(BOMB('gm_core/acid_flask'), null, { variant: 'Acid Flask (Lesser)' });
+  assert.deepEqual(flask.not_encoded, ["Weapon specialization: Acid Flask (Lesser) prints no main damage, so it isn't on the sheet"]);
+  const glue = bombed([[BOMB('gm_core/glue_bomb'), 'Glue Bomb (Moderate)']]);
+  assert.deepEqual(glue.strikes.map((a) => [a.bonus.bonuses, a.damage]), [[[7, 2, -3], []]]);
+  const sun = BOMB('book_of_the_dead/bottled_sunlight');
+  const lit = bombed([[sun, sun.stat_block.variants[0].name]]);
+  assert.deepEqual(lit.strikes.map(dmg), [[['1d4', 'positive'], ['1', 'positive', 'splash'], ['1d4', 'fire']]]);
+  const star = BOMB('pathfinder_180_the_smoking_gun/star_grenade');
+  const name = star.stat_block.variants[0].name;
+  const s = bombed([[star, name]]);
+  assert.deepEqual(s.strikes.map((a) => a.damage), [[]]);
+  assert.match(mergeOverlay(star, null, { variant: name }).not_encoded[0], /^Star Grenade \(Lesser\): its damage isn't read \("/);
+});
