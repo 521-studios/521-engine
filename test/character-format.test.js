@@ -1570,6 +1570,11 @@ test('bomb grades: none named of several is gear with no Strike and a line; an u
   assert.deepEqual(bad.result.steps.find((s) => s.id === bad.steps.at(-1).id), { id: bad.steps.at(-1).id, status: 'waiting', reason: 'Alchemist\'s Fire has no grade "Alchemist\'s Fire (Huge)"' });
   // The grade is part of the ref's key: two grades are two fetches.
   assert.equal(refsOf(ROOT, bombed([[FIRE, "Alchemist's Fire (Lesser)"], [FIRE, "Alchemist's Fire (Moderate)"]]).steps).filter((r) => r.game_id === FIRE['game-id']).length, 2);
+  // Blindpepper Bomb prints its own use, "thrown up to 30 feet" and a Reflex save: in gear, no Strike, the sentence quoted.
+  const pepper = bombed([[BOMB('pathfinder_157_devil_at_the_dreaming_palace/blindpepper_bomb')]]);
+  assert.deepEqual([pepper.result.status, pepper.strikes.length, pepper.json.stat_block.gear.some((g) => g.name === 'blindpepper bomb')], ['done', 0, true]);
+  assert.deepEqual(pepper.load(bombRef(BOMB('pathfinder_157_devil_at_the_dreaming_palace/blindpepper_bomb'))).not_encoded,
+    ['Blindpepper Bomb: "The bomb can be thrown up to 30 feet, causing it to explode, spraying the aerosolized pepper dust in a 15-foot-radius burst." No attack roll, so no Strike']);
   const glow = bombed([[BOMB('gatewalkers_hardcover/bioluminescence_bomb')]]);
   assert.deepEqual(glow.strikes.map((a) => [a.weapon, a.bonus.bonuses, a.damage]), [['bioluminescence bomb', [6, 1, -4], []]]);
 });
