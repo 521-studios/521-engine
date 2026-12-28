@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { applyStep, tagItems } from '../pf2e/apply.js';
 
 // Trimmed from pfsrd2-data (schema 1.4): Boggard Warrior and Scout, and catalog items. Inline so goja runs it.
@@ -910,4 +911,14 @@ test('unequip takes off the Strike of every weapon its gear entry links to, what
   assert.deepEqual(swapped(boss, ['shield boss'], STEEL, STEEL), ['dagger'], 'Doorwarden: a plain steel shield takes the boss\'s place');
   assert.deepEqual(swapped(entry('studded leather armor with dagger', ['Armor', 'studded leather armor'], ['Weapons', 'dagger']), [], CHAIN, STUDDED), ['dagger'],
     'the dagger another entry holds stays');
+});
+
+// Reload (yf4yg, 521-Architect): after Range, with its unit; a creature's from 0, as most printed bows have it.
+test('reload on a creature: a shortbow Reload 0, a crossbow Reload 1, a Backpack Ballista Reload 1 minute, a javelin none; after Range', () => {
+  const pub = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/weapons/${p}.json`, import.meta.url), 'utf8'));
+  const tail = (item) => apply(warrior(), step('equip', { item })).stat_block.offense.offensive_actions.at(-1).attack.traits.filter((t) => ['Range', 'Reload'].includes(t.name)).map((t) => [t.name, t.value]);
+  assert.deepEqual(tail(pub('player_core/shortbow')), [['Range', 'increment 60 feet'], ['Reload', '0']]);
+  assert.deepEqual(tail(pub('player_core/crossbow')), [['Range', 'increment 120 feet'], ['Reload', '1']]);
+  assert.deepEqual(tail(pub('guns__gears/backpack_ballista')), [['Range', 'increment 180 feet'], ['Reload', '1 minute']]);
+  assert.deepEqual(tail(pub('player_core/javelin')), [['Range', 'increment 30 feet']], 'a thrown weapon with no reload value');
 });
