@@ -265,3 +265,9 @@ test('two appends from one record (fc82.25): distinct ids where they can meet; o
   assert.deepEqual(checkUserRecord({ name: 'x', effects: [{ target: 'ac', value: 1, id: 'a' }] }).errors, ['effects/0: id is a plain name, on an append only']);
   assert.deepEqual(checkUserRecord({ name: 'x', effects: [{ ...fire, id: 'A#1' }] }).errors, ['effects/0: id is a plain name, on an append only']);
 });
+
+test('a user record\'s choice may say daily (fc82.13): a boolean only', () => {
+  const rec = (daily) => ({ name: 'x', choices: [{ id: 'c', options: [{ id: 'a' }], daily }] });
+  assert.deepEqual(checkUserRecord(rec(true)).errors, []);
+  assert.deepEqual(checkUserRecord(rec('yes')).errors, ['choices/0: daily has the wrong shape']);
+});

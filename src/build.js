@@ -738,6 +738,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     // Each cross step that counts (fc82.20), by step id: { step, app, line?, effects? }.
     crossed: crossings,
     open,
+    // The open slots whose pick is meant to change daily (daily: true, fc82.13): listed, but a host doesn't count them as
+    // unfinished.
+    daily: open.filter((slot) => slots.find(([s]) => s === slot)?.[1].daily === true),
     held,
   };
 }

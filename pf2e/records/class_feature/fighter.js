@@ -30,12 +30,23 @@ export default [
   feature('battlefield-surveyor', 'Battlefield Surveyor', { effects: [rank('perception', 3), { target: 'perception', value: 2, bonus_type: 'circumstance', situation: 'for initiative' }] }),
   feature('weapon-specialization', 'Weapon Specialization', { effects: [{ target: 'weapon_specialization', op: 'rank', value: 1 }] }),
   feature('battle-hardened', 'Battle Hardened', { effects: [rank('saves.fortitude', 3), better('fortitude', 'battle-hardened', 'When you roll a success on a Fortitude save, you get a critical success instead.')] }),
-  feature('combat-flexibility', 'Combat Flexibility', { not_encoded: ['During daily preparations, gain one fighter feat of 8th level or lower that you meet the prerequisites for and don\'t already have, until your next daily preparations.'] }),
+  // "During daily preparations, gain one fighter feat of 8th level or lower ... until your next daily preparations": a
+  // fighter feat slot whose pick is meant to change daily (daily: true, fc82.13; 521-Architect). Feat prerequisites
+  // aren't checked for any pick yet.
+  feature('combat-flexibility', 'Combat Flexibility', {
+    choices: [{ id: 'feat', level: 9, feat_kind: 'class', daily: true, from: { type: 'feat', traits: ['fighter'], level: { max: 8 } } }],
+    not_encoded: ['The daily fighter feat must be one whose prerequisites you meet and that you don\'t already have.'],
+  }),
   feature('armor-expertise', 'Armor Expertise', { effects: [...each(ARMOR, 2), ...['medium', 'heavy'].map((c) => ({ target: `armor_specialization.${c}`, op: 'rank', value: 1 }))] }),
   feature('fighter-expertise', 'Fighter Expertise', { effects: [rank('class_dc', 2)] }),
   feature('weapon-legend', 'Weapon Legend', { effects: [...each(WEAPONS, 3), rank('weapons.advanced', 2)], choices: [group(13, 4, 3, { optional: true, text: 'You can select one weapon group.' })] }),
   feature('greater-weapon-specialization', 'Greater Weapon Specialization', { effects: [{ target: 'weapon_specialization', op: 'rank', value: 2 }] }),
-  feature('improved-flexibility', 'Improved Flexibility', { not_encoded: ['Combat flexibility gives two fighter feats: the first 8th level or lower, the second up to 14th level, and the first may meet the second\'s prerequisites.'] }),
+  // "you can gain two fighter feats instead of one. While the first feat must still be 8th level or lower, the second feat
+  // can be up to 14th level": one more daily slot, this feature's.
+  feature('improved-flexibility', 'Improved Flexibility', {
+    choices: [{ id: 'feat', level: 15, feat_kind: 'class', daily: true, from: { type: 'feat', traits: ['fighter'], level: { max: 14 } } }],
+    not_encoded: ['The second daily fighter feat must be one whose prerequisites you meet and that you don\'t already have; the first daily feat can meet its prerequisites.'],
+  }),
   feature('tempered-reflexes', 'Tempered Reflexes', { effects: [rank('saves.reflex', 3), better('reflex', 'tempered-reflexes', 'When you roll a success on a Reflex save, you get a critical success instead.')] }),
   feature('armor-mastery', 'Armor Mastery', { effects: each(ARMOR, 3) }),
   feature('versatile-legend', 'Versatile Legend', { effects: [...each(WEAPONS, 4), rank('weapons.advanced', 3), rank('class_dc', 3)] }),

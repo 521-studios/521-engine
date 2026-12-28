@@ -10,7 +10,7 @@ export const USER_CAPS = { build: 1000, reads: 50, pairs: 2500, appends: 100, nu
 
 const FIELDS = ['id', 'name', 'type', 'text', 'traits', 'level', 'licence', 'license', 'nodes', 'effects', 'choices', 'grants', 'repeatable', 'json', 'not_encoded'];
 const EFFECT = ['target', 'where', 'op', 'value', 'from', 'bonus_type', 'against', 'situation', 'level', 'new', 'entry', 'instead', 'id'];
-const CHOICE = ['id', 'name', 'text', 'level', 'count', 'pool', 'options', 'from', 'number', 'node', 'distinct', 'new', 'effects', 'optional', 'access', 'at', 'typical'];
+const CHOICE = ['id', 'name', 'text', 'level', 'count', 'pool', 'options', 'from', 'number', 'node', 'distinct', 'new', 'effects', 'optional', 'access', 'at', 'typical', 'daily'];
 const GRANT = ['id', 'level', 'ref'];
 const NODE = ['base', 'data', 'list'];
 // An appended damage component: its dice and type, and what a printed component may carry (pfsrd2 attack_damage).
@@ -30,7 +30,7 @@ const SHAPES = {
 const EFFECT_SHAPES = { target: str, op: str, from: str, bonus_type: str, against: str, situation: str, level: int, new: str, where: isObject, entry: isObject, instead: isObject };
 const CHOICE_SHAPES = {
   id: str, name: str, text: str, level: int, count: (v) => int(v) || isObject(v), pool: str, options: Array.isArray, from: isObject, number: isObject, node: str,
-  distinct: (v) => typeof v === 'boolean', new: str, effects: Array.isArray, optional: (v) => typeof v === 'boolean', access: (v) => typeof v === 'boolean', at: str, typical: Array.isArray,
+  distinct: (v) => typeof v === 'boolean', daily: (v) => typeof v === 'boolean', new: str, effects: Array.isArray, optional: (v) => typeof v === 'boolean', access: (v) => typeof v === 'boolean', at: str, typical: Array.isArray,
 };
 const GRANT_SHAPES = { id: str, level: int, ref: isObject };
 const shaped = (o, shapes, at, bad) => { for (const k of Object.keys(o)) if (Object.hasOwn(shapes, k) && o[k] !== undefined && !shapes[k](o[k])) bad(`${at}${k} has the wrong shape`); };
