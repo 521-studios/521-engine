@@ -169,10 +169,25 @@ test('a keyed component is a note on the first printed one, never in the damage 
   const holy = { ...runed, effects: runed.effects.filter((e) => e.value?.type !== 'spirit') };
   const damage = write(F1.steps, { [SWORD]: holy }).stat_block.offense.offensive_actions[0].attack.damage;
   assert.deepEqual(damage.map((d) => [d.formula, d.damage_type, d.notes]),
-    [['1d8+4', 'slashing', '1d10+6 while raging, +1 vs. giants, +1d6 persistent vitality vs. undead']], 'die and flat in one situation are one formula');
+    [['1d8+4', 'slashing', '1d10+6 while raging, +1 vs. giants, +1d6 persistent vitality vs. undead, +2d6 persistent vitality vs. undead, vs. unholy targets']],
+    'die and flat in one situation are one formula; the holy count line here lands on the vitality component, so it is a note of both');
   const spirit = { ...runed, effects: runed.effects.filter((e) => e.against !== 'undead') };
   const both = write(F1.steps, { [SWORD]: spirit }).stat_block.offense.offensive_actions[0].attack.damage;
   assert.deepEqual(both.map((d) => [d.formula, d.damage_type, d.notes]), [['1d8+4', 'slashing', '1d10+6 while raging, +1 vs. giants'], ['1d4', 'spirit', '2d4 vs. unholy targets']]);
+});
+
+// 521-Architect on #132: nothing a keyed component carries is lost from the document.
+test('a keyed component keeps splash and its notes; a keyed flat on an appended component is printed; a second switch on a keyed component is a note of both', () => {
+  const sword = byKey.get(SWORD);
+  const t = 'strikes.{app}.melee.damage';
+  const c = `${t}.${sword.id}@{app}`;
+  const strike = (effects) => write(F1.steps, { [SWORD]: { ...sword, effects: [...sword.effects, ...effects] } }).stat_block.offense.offensive_actions[0].attack.damage;
+  const lit = strike([{ target: t, op: 'append', against: 'undead', value: { count: 1, die: 6, type: 'fire', splash: true, notes: 'only while lit' } }]);
+  assert.deepEqual(lit.map((d) => d.notes), ['+1d6 splash fire vs. undead (only while lit)']);
+  const flat = strike([{ target: t, op: 'append', value: { count: 1, die: 6, type: 'fire' } }, { target: `${c}.flat`, value: 2, against: 'undead' }]);
+  assert.deepEqual(flat.map((d) => [d.formula, d.notes]), [['1d8+4', undefined], ['1d6', '+2 vs. undead']]);
+  const forests = strike([{ target: t, op: 'append', against: 'undead', value: { count: 1, die: 6, type: 'fire' } }, { target: `${c}.count`, value: 1, situation: 'in forests' }]);
+  assert.deepEqual(forests.map((d) => d.notes), ['+1d6 fire vs. undead, +2d6 fire vs. undead, in forests']);
 });
 
 test('plain gear is listed: everything equipped that has a published record', () => {
@@ -710,6 +725,9 @@ test('situational lines (against) are written as pfsrd2 prints a creature\'s: sa
   const split = { ...blessed, effects: [...(shield.effects ?? []), { target: 'saves.fortitude', value: 1, bonus_type: 'status', against: 'poison' }, { target: 'saves.reflex', value: 1, bonus_type: 'status', against: 'poison' }, { target: 'saves.will', value: 2, bonus_type: 'status', against: 'poison' }] };
   const s2 = write(F1.steps, { [REFS.steel_shield.game_id]: split }).stat_block.defense.saves;
   assert.deepEqual([s2.modifiers, names(s2.fort), names(s2.will)], [undefined, ['+1 status vs. poison'], ['+2 status vs. poison']]);
+  // An outstacked line spelled "Emotion" on one save is the same switch: still "to all saves" (521-Architect on #132).
+  const spelled = { ...blessed, effects: [...blessed.effects, { target: 'saves.reflex', value: 1, bonus_type: 'status', against: 'Emotion' }] };
+  assert.deepEqual(names(write(F1.steps, { [REFS.steel_shield.game_id]: spelled }).stat_block.defense.saves), ['+2 status to all saves vs. emotion']);
 });
 
 test('paths: each number by its pointer, with its node; each entry with the application it came from; none in json', () => {

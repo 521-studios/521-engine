@@ -12,7 +12,7 @@ const STRATEGIES = {
 };
 
 // count d die, then the signed flat; a zero flat is omitted, a count of 0 leaves the flat alone.
-export const render = (count, die, flat) => (count === 0 ? String(flat) : `${count}d${die}${flat === 0 ? '' : flat > 0 ? `+${flat}` : flat}`);
+const render = (count, die, flat) => (count === 0 ? String(flat) : `${count}d${die}${flat === 0 ? '' : flat > 0 ? `+${flat}` : flat}`);
 const copy = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const overlaps = (p, q) => p === q || p.startsWith(`${q}/`) || q.startsWith(`${p}/`);
@@ -57,7 +57,7 @@ export class DAG {
   #appends = [];
   #exact = null; // #modifiers by exact target, for the kind checks when a node is added; null after a removal
   #byTarget = null; // #modifiers indexed for #explain: { exact: Map(target -> [i]), wild: Map(bucket -> [[i, segments]]) }; null when stale
-  #views = null; // a view's memo by its keys (fc82.21), stale with #resolved
+  #view = null; // the latest view's { id, memo } (fc82.21), stale with #resolved: play() toggles one at a time
   #resolved = null; // the explain memo resolve(), resolveAll() and applyTo() share, until the graph changes. Sound because a
   // compute module is a function of the graph alone (doc 06): nothing outside the graph can change a value.
 
@@ -65,7 +65,7 @@ export class DAG {
   #changed() {
     this.#byTarget = null;
     this.#resolved = null;
-    this.#views = null;
+    this.#view = null;
   }
 
   #push(m) {
@@ -85,10 +85,9 @@ export class DAG {
   // With nothing on, a view reads the graph's own memo, so it equals today's result exactly.
   #memo(on) {
     if (!on?.size) return (this.#resolved ??= new Map());
-    const id = [...on].sort().join('\n');
-    this.#views ??= new Map();
-    if (!this.#views.has(id)) this.#views.set(id, Object.assign(new Map(), { on }));
-    return this.#views.get(id);
+    const id = JSON.stringify([...on].sort());
+    if (this.#view?.id !== id) this.#view = { id, memo: Object.assign(new Map(), { on }) };
+    return this.#view.memo;
   }
 
   // pointer: optional RFC 6901 path of this value in the host document (e.g. the stat block)
@@ -348,7 +347,7 @@ export class DAG {
     const keys = new Set(pairs.map(([source, effect]) => `${source}#${effect}`));
     for (const m of this.#modifiers) if (m.effect !== undefined && keys.has(`${m.source}#${m.effect}`)) m.dropped = true;
     this.#resolved = null;
-    this.#views = null;
+    this.#view = null;
   }
 
   removeModifiersBySource(source) {

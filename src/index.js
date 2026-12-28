@@ -1,4 +1,4 @@
-export { DAG, render as damageFormula, switchKey } from './dag.js';
+export { DAG, switchKey } from './dag.js';
 export { build, refsOf } from './build.js';
 export { applyOps, diff } from './diff.js';
 export { Registry } from './registry.js';
