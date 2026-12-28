@@ -11,6 +11,7 @@ import { strikeRules } from '../pf2e/strikes.js';
 import { validate } from './helpers/json-schema.js';
 import { OVERLAYS } from '../pf2e/records/index.js';
 import { characterDocument, play } from '../pf2e/character.js';
+import { refsOf } from '../src/build.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const ELF = read('ancestries/player_core/elf');
@@ -510,4 +511,117 @@ test('cross (fc82.20): a crossed-out Fist keeps the lines on its own nodes; its 
   assert.deepEqual([play(run()).switches.damage_types, play(r).switches.damage_types], [[{ type: 'bludgeoning', on: true }], []]);
   assert.deepEqual(play(run(brawler)).switches.situations.map((x) => x.against), ['undead']);
   assert.deepEqual(play(run(brawler, cross)).switches.situations, []);
+});
+
+// Runes on a character's weapon (fc82.23, 521-Architect's design on the bead): an equip of a composed item, read from the
+// data API's item apply (fixtures in published/composed).
+const COMPOSED = { flaming: read('composed/longsword_potency_striking_flaming'), holy: read('composed/longsword_potency_striking_holy'), mikazuki: read('composed/mikazuki_striking') };
+const LONGSWORD_PUB = read('weapons/player_core/longsword');
+const MELEE = { strikes: { melee: { mode: 'melee' } } };
+const effect = (gid, rest = {}) => ({ kind: 'item_effect', id: `01JG4ZM${gid.slice(0, 19).toUpperCase().replace(/[^0-9A-Z]/g, '0')}`, v: 1, params: { game_id: gid, version: '1.0', grade: '', price_cp: 0, price_mode: 'add', ...rest } });
+const POTENCY = '914c37c3a67919c52e4b77c1b7f214fb';
+const STRIKING = 'c44fb34f3ea5978781ddf8a7d83af2ad';
+const FLAMING = '5f2533e85526fe604079b65c1d381341';
+const HOLY = '862354a73b0fb0bbf8bf329f52244a60';
+const swordRef = refOf(LONGSWORD_PUB);
+const composedRef = (runes, json = {}) => ({ base: swordRef, modifications: runes.map((g) => effect(g)), json });
+// The host's loadRecord: a composed ref is its base plus modifications (here, the fixture they make), never its json.
+const itemFor = (ref) => {
+  const last = ref.modifications.at(-1);
+  const g = last.params?.game_id ?? last.effect_game_id;
+  return ref.base.game_id === swordRef.game_id ? (g === HOLY ? COMPOSED.holy : COMPOSED.flaming) : COMPOSED.mikazuki;
+};
+function runed(items, { edit = (x) => x, more = [] } = {}) {
+  const { input } = pc(HUMAN);
+  const steps = [...input, ...items.map((item, k) => ({ kind: 'equip', id: `01JG4ZE00000000000000000${k}${k}`, v: 1, params: { item } })), ...more];
+  const load = (ref) => (ref?.base ? mergeOverlay(edit(JSON.parse(JSON.stringify(itemFor(ref)))), MELEE) : ref?.game_id === swordRef.game_id ? mergeOverlay(LONGSWORD_PUB, MELEE) : recordFor(ref));
+  const r = build(ROOT, steps, load, { registry: REGISTRY, lists: LISTS });
+  return { r, steps, doc: characterDocument(r, { name: 'X' }), id: (k) => `01JG4ZE00000000000000000${k}${k}` };
+}
+const strikeOf = (doc, id) => doc.json.stat_block.offense.offensive_actions[Object.entries(doc.paths).find(([p, x]) => /offensive_actions\/\d+$/.test(p) && x.app === id)[0].split('/').at(-1)].attack;
+
+test('runes: a +1 striking flaming longsword attacks at +1 more, deals 2d8 and 1d6 fire, and is named so in gear; fire can be switched off', () => {
+  const plain = runed([swordRef]);
+  const { r, doc, id } = runed([composedRef([POTENCY, STRIKING, FLAMING])]);
+  assert.deepEqual(r.marks, []);
+  const [was, now] = [strikeOf(plain.doc, plain.id(0)), strikeOf(doc, id(0))];
+  assert.deepEqual(now.bonus.bonuses, was.bonus.bonuses.map((b) => b + 1));
+  assert.deepEqual(now.damage.map((d) => [d.formula, d.damage_type]), [[was.damage[0].formula.replace('1d8', '2d8'), 'slashing'], ['1d6', 'fire']]);
+  assert.ok(!('rune' in now.damage[1]), 'rune is data, not print');
+  assert.equal(r.graph.explain(`strikes.${id(0)}.melee.damage`).components[1].rune, 'flaming');
+  assert.equal(r.graph.explain(`strikes.${id(0)}.melee.damage`).components[1].group, 'sword', 'where keys stay on rune components');
+  assert.equal(doc.json.stat_block.gear.at(-1).name, '+1 striking flaming longsword');
+  assert.deepEqual(r.not_encoded.find((x) => x.app === id(0)).rules.filter((t) => t.startsWith('Property')), ['Property rune flaming: only its extra damage is on the sheet']);
+  const off = play(r, { off: ['fire'] });
+  assert.ok(Object.values(off.paths).some((p) => p.off?.type === 'fire'));
+  // The item bonus stacks as item bonuses do: a +2 item bonus from elsewhere replaces it, not adds.
+  const more = runed([composedRef([POTENCY, STRIKING, FLAMING])], { more: [{ kind: 'give', id: '01JG4ZG0000000000000000001', v: 1, params: { record: { json: { name: 'Blessed', effects: [{ target: `strikes.${id(0)}.melee.attack`, value: 2, bonus_type: 'item' }] } } } }] });
+  assert.equal(more.r.graph.resolve(`strikes.${id(0)}.melee.attack`), r.graph.resolve(`strikes.${id(0)}.melee.attack`) + 1);
+});
+
+test('runes: holy is 1d4 spirit, 2d4 vs. unholy, offered only on its Strike; legacy holy is 1d6 good vs. evil only; greater vitalizing is 2d6 persistent vs. undead', () => {
+  const { r, doc, id } = runed([composedRef([POTENCY, STRIKING, HOLY]), swordRef]);
+  const s = strikeOf(doc, id(0));
+  assert.deepEqual(s.damage.map((d) => [d.formula, d.damage_type, d.notes]), [[s.damage[0].formula, 'slashing', undefined], ['1d4', 'spirit', '2d4 vs. unholy']]);
+  assert.deepEqual(play(r).switches.situations.map((x) => [x.against, x.sources.length]), [['unholy', 1]]);
+  const vs = play(r, { on: [{ against: 'unholy' }] });
+  assert.equal(strikeOf({ json: vs.drawn, paths: vs.paths }, id(0)).damage[1].formula, '2d4');
+  assert.equal(strikeOf(doc, id(1)).damage.length, 1, 'the plain longsword has no rune');
+  const legacy = runed([composedRef([POTENCY, STRIKING, HOLY])], { edit: (x) => ({ ...x, edition: 'legacy' }) });
+  const ls = strikeOf(legacy.doc, legacy.id(0));
+  assert.deepEqual([ls.damage.length, ls.damage[0].notes], [1, '+1d6 good vs. evil']);
+  const evil = play(legacy.r, { on: [{ against: 'evil' }] });
+  assert.deepEqual(strikeOf({ json: evil.drawn, paths: evil.paths }, legacy.id(0)).damage.slice(1).map((d) => [d.formula, d.damage_type]), [['1d6', 'good']]);
+  const vit = runed([composedRef([POTENCY, STRIKING, HOLY])], { edit: (x) => { x.stat_block.runes[2].name = 'Vitalizing (Greater)'; return x; } });
+  assert.equal(strikeOf(vit.doc, vit.id(0)).damage[0].notes, '+2d6 persistent vitality vs. undead');
+});
+
+test('runes: an unknown property rune is not_encoded and adds nothing; a two-mode weapon\'s striking raises the mode its Strike uses', () => {
+  const odd = runed([composedRef([POTENCY, STRIKING, HOLY])], { edit: (x) => { x.stat_block.runes[2].name = 'Kinslayer'; return x; } });
+  assert.equal(strikeOf(odd.doc, odd.id(0)).damage.length, 1);
+  assert.ok(odd.r.not_encoded.find((x) => x.app === odd.id(0)).rules.includes('Property rune kinslayer: not encoded, so it adds nothing to the sheet'));
+  const mika = { base: { name: 'Mikazuki', game_id: '5f8da80aaa0669594044168471531e35', version: '1.0' }, modifications: [effect(STRIKING)], json: {} };
+  const { doc, id } = runed([mika]);
+  assert.match(strikeOf(doc, id(0)).damage[0].formula, /^2d6/);
+});
+
+test('runes: replay reads base and modifications only: a tampered json changes nothing; two copies are one fetch; bad modifications wait', () => {
+  const clean = runed([composedRef([POTENCY, STRIKING, FLAMING])]);
+  const tampered = runed([composedRef([POTENCY, STRIKING, FLAMING], { stat_block: { offense: { weapon_modes: [{ damage: [{ dice_count: 10, die_size: 12 }] }] } } })]);
+  assert.deepEqual([tampered.r.graph.resolveAll(), tampered.r.marks], [clean.r.graph.resolveAll(), []]);
+  // The step validates against format 0.1, both forms, and an empty modification list doesn't.
+  const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
+  const stepSchema = { $defs: schema.$defs, $ref: '#/$defs/step' };
+  const old0 = { base: swordRef, modifications: [{ effect_game_id: POTENCY, grade: '' }], json: {} };
+  for (const item of [composedRef([POTENCY, STRIKING, FLAMING]), old0]) assert.deepEqual(validate(stepSchema, { kind: 'equip', id: clean.id(0), v: 1, params: { item } }), []);
+  assert.ok(validate(stepSchema, { kind: 'equip', id: clean.id(0), v: 1, params: { item: { ...old0, modifications: [] } } }).length);
+  // The older form Encounter Builder writes reads the same.
+  const old = runed([{ base: swordRef, modifications: [{ effect_game_id: POTENCY, grade: '' }, { effect_game_id: STRIKING }, { effect_game_id: FLAMING, effect_name: 'Flaming', price_mode: 'add' }], json: {} }]);
+  assert.deepEqual(old.r.graph.resolveAll(), clean.r.graph.resolveAll());
+  // Names, prices, ids and json don't make another fetch; a grade does.
+  const a = composedRef([POTENCY, STRIKING, FLAMING], { name: 'a' });
+  const b = { ...composedRef([POTENCY, STRIKING, FLAMING], { name: 'b' }), modifications: a.modifications.map((m) => ({ ...m, id: 'other', params: { ...m.params, price_cp: 99 } })) };
+  const c = { ...a, modifications: [...a.modifications.slice(0, 2), effect(FLAMING, { grade: 'greater' })] };
+  const eq = (item, k) => ({ kind: 'equip', id: `01JG4ZE0000000000000000${k}`, v: 1, params: { item } });
+  assert.equal(refsOf(ROOT, [eq(a, 10), eq(b, 11), eq(c, 12)]).filter((x) => x.base).length, 2);
+  const waits = runed([{ base: swordRef, modifications: [], json: {} }, { base: swordRef, modifications: [{ kind: 'template', id: 'x', v: 1, params: { game_id: 'g' } }], json: {} },
+    { base: swordRef, modifications: [{ ...effect(FLAMING), json: {} }], json: {} }]);
+  assert.deepEqual([0, 1, 2].map((k) => waits.r.steps.find((s) => s.id === waits.id(k)).reason), ['malformed step', 'not supported yet', 'not supported yet']);
+  assert.deepEqual(refsOf(ROOT, waits.steps.slice(-3)).filter((x) => x.base), [], 'nothing to fetch for one that waits');
+  // A homemade base makes the item a user record, checked as one (a user record can't declare Strikes yet, so it waits).
+  const home = runed([{ base: { json: { name: 'Mine', type: 'weapon' }, lab: { id: 'L1' } }, modifications: [effect(STRIKING)], json: {} }]);
+  assert.match(home.r.steps.find((s) => s.id === home.id(0)).reason, /^not a valid user record/);
+});
+
+test('runes: the order of steps doesn\'t change the result; runed armor says what it leaves out', () => {
+  const docs = [false, true].map((rev) => {
+    const { steps } = runed([composedRef([POTENCY, STRIKING, HOLY]), swordRef]);
+    const r = build(ROOT, rev ? [...steps].reverse() : steps, (ref) => (ref?.base ? mergeOverlay(itemFor(ref), MELEE) : ref?.game_id === swordRef.game_id ? mergeOverlay(LONGSWORD_PUB, MELEE) : recordFor(ref)), { registry: REGISTRY, lists: LISTS });
+    return JSON.stringify([r.marks, r.graph.resolveAll(), characterDocument(r, { name: 'X' })]);
+  });
+  assert.equal(docs[0], docs[1]);
+  const plate = read('armor/player_core/full_plate');
+  plate.stat_block.defense.modifiers = [{ bonus_type: 'item', bonus_value: 1, subtype: 'ac', type: 'bonus' }, { bonus_type: 'item', bonus_value: 1, subtype: 'save', type: 'bonus' }];
+  plate.stat_block.runes = [{ form: 'property', name: 'Slick' }];
+  assert.deepEqual(mergeOverlay(plate, null).not_encoded.slice(0, 3), ['Armor potency +1: not in AC yet', 'Resilient rune (+1 to saves): not in the saves yet', 'Property rune slick: not encoded']);
 });

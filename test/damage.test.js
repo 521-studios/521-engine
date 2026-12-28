@@ -147,3 +147,16 @@ test('load() takes damage nodes and set effects; unknown ops are refused', () =>
   assert.throws(() => dag.load({ id: 'w', damage: { 'claw.damage': { ...jaws(), pointer: '/claw' } }, effects: [{ target: 'x', op: 'prefix' }] }), /op prefix/);
   assert.throws(() => dag.explain('claw.damage'), /unknown node: claw\.damage$/, 'a refused load leaves no damage node');
 });
+
+test('a declared damage component may carry a switch (fc82.23): off until it is on; never with a pointer, never both labels', () => {
+  const g = new DAG();
+  g.addDamage('d', { components: [{ count: 1, die: 8, flat: 0, type: 'slashing' }, { count: 1, die: 6, flat: 0, type: 'vitality', persistent: true, against: 'undead' }] });
+  assert.equal(g.explain('d').formula, '1d8 slashing');
+  assert.equal(g.explain('d').components[1].off, true);
+  assert.equal(g.view([{ against: 'undead' }]).explain('d').formula, '1d8 slashing plus 1d6 vitality');
+  const loaded = new DAG();
+  loaded.load({ id: 'rune', damage: { d: { components: [{ count: 1, die: 6, flat: 0, type: 'vitality', against: 'undead' }] } } });
+  assert.deepEqual(loaded.switches(['d']), [{ against: 'undead', sources: ['rune'] }]);
+  assert.throws(() => new DAG().addDamage('p', { pointer: '/x', components: [{ count: 1, die: 6, flat: 0, type: 'fire', against: 'undead' }] }), /needs a damage with no pointer/);
+  assert.throws(() => new DAG().addDamage('q', { components: [{ count: 1, die: 6, flat: 0, type: 'fire', against: 'a', situation: 'b' }] }), /one non-empty label/);
+});

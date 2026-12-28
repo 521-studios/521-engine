@@ -146,7 +146,8 @@ export class DAG {
   // A list of damage components at pointer (the host's list). A component is
   // { count, die, flat, type, ...data }: count, die and flat become the number nodes
   // <name>.<i>.count, .die and .flat; data is kept as is. { passthrough: true } is a host entry left alone.
-  addDamage(name, { pointer, components }) {
+  // owner: the source that declared it (load()'s), which switches() names for a declared component's switch.
+  addDamage(name, { pointer, components }, owner) {
     this.#changed();
     if (this.#damage.has(name) || this.#nodes.has(name) || this.#lists.has(name)) throw new Error(`damage ${name} already exists`);
     // No pointer: a host places it and reads it through explain() (a character's Strikes, doc 14 §1).
@@ -154,17 +155,27 @@ export class DAG {
     const saved = new Map(this.#nodes);
     const nodes = [];
     try {
+      const keys = [];
       const parts = components.map((c, i) => {
-        if (c.passthrough) return { passthrough: true };
-        const { count, die, flat, ...data } = c;
+        if (c.passthrough) return keys.push({}), { passthrough: true };
+        // against or situation (fc82.23: a rune's "1d6 persistent vitality to undead"): a declared component may carry
+        // a switch as an appended one does; it counts only while the switch is on.
+        const { count, die, flat, against, situation, ...data } = c;
         if (typeof data.type !== 'string') throw new Error(`damage ${name} component ${i} needs a type`);
+        const label = situation ?? against;
+        if ((against !== undefined && situation !== undefined) || (label !== undefined && (typeof label !== 'string' || label.trim() === ''))) {
+          throw new Error(`damage ${name} component ${i}: against or situation, one non-empty label`);
+        }
+        // A placed damage is written into the host's list, which can't show a component that's off.
+        if (label !== undefined && pointer !== undefined) throw new Error(`damage ${name} component ${i}: a component with a switch needs a damage with no pointer`);
+        keys.push(label === undefined ? {} : { against: label, ...(situation !== undefined ? { situation: true } : {}) });
         Object.entries({ count, die, flat }).forEach(([k, base]) => {
           this.#setNode(`${name}.${i}.${k}`, { base, data });
           nodes.push(`${name}.${i}.${k}`);
         });
         return copy(data);
       });
-      this.#damage.set(name, { pointer, components: parts, nodes, appended: [], appendedNodes: [] });
+      this.#damage.set(name, { pointer, components: parts, keys, owner, nodes, appended: [], appendedNodes: [] });
       this.#syncAppends();
     } catch (err) {
       this.#nodes = saved;
@@ -509,7 +520,7 @@ export class DAG {
       if (this.#nodes.has(name) || this.#lists.has(name)) throw new Error(`${obj.id}: node ${name} already exists`);
       this.addNode(name, node);
     }
-    for (const [name, damage] of Object.entries(obj.damage ?? {})) this.addDamage(name, damage);
+    for (const [name, damage] of Object.entries(obj.damage ?? {})) this.addDamage(name, damage, source);
     for (const [i, e] of (obj.effects ?? []).entries()) {
       if (!['add', 'set', 'append', ...RANK_OPS].includes(e.op ?? 'add')) throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
       if (e.condition !== undefined) throw new Error(`${obj.id}: conditions are not supported yet`);
@@ -587,9 +598,10 @@ export class DAG {
       if (seen.has(n)) return;
       seen.add(n);
       if (this.#damage.has(n)) {
+        const { owner } = this.#damage.get(n);
         for (const c of this.#explainDamage(n, memo).components) {
           if (c.passthrough) continue;
-          add(c);
+          add(c.source === undefined && owner !== undefined ? { ...c, source: owner } : c);
           for (const p of ['count', 'die', 'flat']) visit(c[p].node);
         }
         return;
@@ -626,14 +638,15 @@ export class DAG {
   }
 
   #explainDamage(name, memo) {
-    const { pointer, components, appended } = this.#damage.get(name);
+    const { pointer, components, keys, appended } = this.#damage.get(name);
     const part = (c, key) => {
       const [count, die, flat] = ['count', 'die', 'flat'].map((k) => this.#explain(`${name}.${key}.${k}`, memo));
       return { ...copy(c), formula: render(count.resolved, die.resolved, flat.resolved), count, die, flat };
     };
     // A keyed component is listed with its key either way; off, it's marked so and left out of the formula.
-    const parts = components.map((c, i) => (c.passthrough ? { passthrough: true } : part(c, i)))
-      .concat(appended.map(({ source, data, key }) => ({ ...part(data, source), source, ...key, ...(counts(key, memo) ? {} : { off: true }) })));
+    const keyed = (key) => ({ ...key, ...(counts(key, memo) ? {} : { off: true }) });
+    const parts = components.map((c, i) => (c.passthrough ? { passthrough: true } : { ...part(c, i), ...keyed(keys?.[i] ?? {}) }))
+      .concat(appended.map(({ source, data, key }) => ({ ...part(data, source), source, ...keyed(key) })));
     const formula = parts.filter((p) => !p.passthrough && !p.off).map((p) => `${p.formula} ${p.type}`).join(' plus ');
     return { node: name, pointer, formula, components: parts };
   }

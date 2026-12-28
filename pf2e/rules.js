@@ -31,6 +31,38 @@ export const PROPERTY_RUNE_DAMAGE = {
   wounding: { formula: '1d6', damage_type: 'bleed', persistent: true },
 };
 
+// A character's property runes (fc82.23): each its extra damage component, by edition, as printed. A rune whose damage
+// is only against some targets carries the switch (against), so it counts only while that switch is on; holy's "or an
+// extra 2d4 against an unholy target" is a count line (more). A grade that changes the damage says so (grades).
+// whole: the damage is all the rune does. Printed creatures keep PROPERTY_RUNE_DAMAGE, shown always.
+const rune = (count, die, type, rest = {}) => ({ count, die, type, ...rest });
+export const CHARACTER_RUNE_DAMAGE = {
+  remastered: {
+    corrosive: rune(1, 6, 'acid'), // GM Core p. 237
+    flaming: rune(1, 6, 'fire'), // GM Core p. 237
+    frost: rune(1, 6, 'cold'), // GM Core p. 237
+    shock: rune(1, 6, 'electricity'), // GM Core p. 238
+    thundering: rune(1, 6, 'sonic'), // GM Core p. 239
+    wounding: rune(1, 6, 'bleed', { persistent: true, whole: true }), // GM Core p. 239
+    holy: rune(1, 4, 'spirit', { more: { count: 1, against: 'unholy' } }), // GM Core p. 238
+    unholy: rune(1, 4, 'spirit', { more: { count: 1, against: 'holy' } }), // GM Core p. 239
+    vitalizing: rune(1, 6, 'vitality', { persistent: true, against: 'undead', grades: { greater: { count: 2 } } }), // GM Core p. 239
+  },
+  legacy: {
+    corrosive: rune(1, 6, 'acid'), // Core Rulebook p. 583
+    flaming: rune(1, 6, 'fire'), // Core Rulebook p. 584
+    frost: rune(1, 6, 'cold'), // Core Rulebook p. 584
+    shock: rune(1, 6, 'electricity'), // Core Rulebook p. 585
+    thundering: rune(1, 6, 'sonic'), // Core Rulebook p. 585
+    wounding: rune(1, 6, 'bleed', { persistent: true, whole: true }), // Core Rulebook p. 585
+    holy: rune(1, 6, 'good', { against: 'evil' }), // Core Rulebook p. 584
+    unholy: rune(1, 6, 'evil', { against: 'good' }), // Core Rulebook p. 585
+    anarchic: rune(1, 6, 'chaotic', { against: 'lawful' }), // Core Rulebook p. 583
+    axiomatic: rune(1, 6, 'lawful', { against: 'chaotic' }), // Core Rulebook p. 583
+    disrupting: rune(1, 6, 'positive', { against: 'undead', grades: { greater: { count: 2 } } }), // Core Rulebook p. 584
+  },
+};
+
 // A legacy creature's runes (edition 'legacy'), from the Core Rulebook: alignment damage where the
 // remaster deals spirit, and the two runes the remaster dropped. As printed legacy creatures carry it
 // ("holy warhammer ... plus 1d6 good").

@@ -191,7 +191,7 @@ const wields = (weapon, base) => {
 };
 const itemBonus = (mods, subtype) =>
   Math.max(0, ...(Array.isArray(mods) ? mods : []).filter((m) => m?.bonus_type === 'item' && m.subtype === subtype && Number.isFinite(m.bonus_value)).map((m) => m.bonus_value));
-function itemRunes(item) {
+export function itemRunes(item) {
   const sb = item.stat_block;
   if (sb.offense?.weapon_modes?.length) {
     const mode = sb.offense.weapon_modes.find(isObject) ?? {};
@@ -203,11 +203,11 @@ function itemRunes(item) {
 }
 const GRADES = 'lesser|moderate|greater|major|true';
 // A composed item's property runes (data API /items/apply records them in stat_block.runes), lowercased.
-const propertyRunes = (item) => (Array.isArray(item.stat_block.runes) ? item.stat_block.runes : [])
+export const propertyRunes = (item) => (Array.isArray(item.stat_block.runes) ? item.stat_block.runes : [])
   .filter((r) => r?.form === 'property' && typeof r.name === 'string')
   // The catalog names a grade after the rune ('Flaming (Greater)'); printed gear puts it first ('greater flaming').
   .map((r) => lower(r.name).trim().replace(new RegExp(`^(.+) \\((${GRADES})\\)$`), '$2 $1'));
-const baseRune = (name) => name.replace(new RegExp(`^(?:${GRADES}) `), '');
+export const baseRune = (name) => name.replace(new RegExp(`^(?:${GRADES}) `), '');
 // Own keys only, so a rune named 'constructor' adds nothing. A rune and its greater form count once.
 const runeDamage = (runes, edition) => {
   const table = edition === 'legacy' ? LEGACY_PROPERTY_RUNE_DAMAGE : PROPERTY_RUNE_DAMAGE;

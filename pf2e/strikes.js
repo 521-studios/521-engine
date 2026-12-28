@@ -2,7 +2,8 @@
 // better of Strength and Dexterity (Player Core p. 282), and proficiency in its category or its group, whichever is
 // better. Each application is its own Strike: {app} in every node (doc 14 §1). The character document places it.
 import { CRITICAL_SPECIALIZATION, FINESSE, STRIKE_PROFICIENCY, WEAPON_SPECIALIZATION } from './modules.js';
-import { RARITIES, strikeKind } from './apply.js';
+import { RARITIES, baseRune, itemRunes, propertyRunes, strikeKind } from './apply.js';
+import { CHARACTER_RUNE_DAMAGE } from './rules.js';
 
 const lower = (x) => String(x ?? '').toLowerCase();
 const id = (x) => lower(x).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -36,7 +37,25 @@ export function strikeRules(json, strikes) {
     // Rarity is about access, not the weapon (a printed Strike never lists it).
     const data = { group: id(group.name), weapon: id(json.name), category, traits: [...new Set(traits.filter((t) => !RARITIES.includes(t)).map(traitId))], kind: strikeKind(mode, s) };
     Object.assign(out.nodes, { [`${n}.attack`]: { base: 0, data }, [`${n}.map2`]: { base: agile ? -4 : -5, data }, [`${n}.map3`]: { base: agile ? -8 : -10, data } });
-    out.damage[`${n}.damage`] = { components: (mode.damage ?? []).map((d) => ({ count: d.dice_count, die: d.die_size, flat: 0, type: d.damage_type, ...data })) };
+    const components = (mode.damage ?? []).map((d) => ({ count: d.dice_count, die: d.die_size, flat: 0, type: d.damage_type, ...data }));
+    // Runes (fc82.23), from a composed item (the data API's item apply): striking is already the mode's dice_count,
+    // potency an item bonus to attack, and each property rune its own component, declared here with its switch.
+    const { potency } = itemRunes(json);
+    const runeLines = [];
+    for (const name of propertyRunes(json)) {
+      const base = baseRune(name);
+      const grade = name.slice(0, name.length - base.length).trim();
+      const editions = json.edition === 'legacy' ? ['legacy', 'remastered'] : ['remastered', 'legacy'];
+      // ponytail: a rune's edition isn't on the composed item, so the weapon's is tried first, then the other.
+      const r = editions.map((e) => CHARACTER_RUNE_DAMAGE[e]).find((t) => Object.hasOwn(t, base))?.[base];
+      if (!r) { out.not_encoded.push(`Property rune ${name}: not encoded, so it adds nothing to the sheet`); continue; }
+      const { count, die, type, more, grades, whole, ...rest } = { ...r, ...(r.grades?.[grade] ?? {}) };
+      const i = components.length;
+      components.push({ count, die, flat: 0, type, ...rest, ...data, rune: base });
+      if (more) runeLines.push({ target: `${n}.damage.${i}.count`, value: more.count, against: more.against });
+      if (!whole) out.not_encoded.push(`Property rune ${name}: only its extra damage is on the sheet`);
+    }
+    out.damage[`${n}.damage`] = { components };
     out.effects.push(
       traits.includes('finesse') ? { target: `${n}.attack`, compute: FINESSE, bonus_type: 'ability' } : { target: `${n}.attack`, from: 'attributes.str', bonus_type: 'ability' },
       { target: `${n}.attack`, compute: STRIKE_PROFICIENCY, args: { ranks } },
@@ -45,6 +64,8 @@ export function strikeRules(json, strikes) {
       { target: `${n}.damage.0.flat`, from: 'attributes.str', bonus_type: 'ability' },
       { target: `${n}.damage.0.flat`, compute: WEAPON_SPECIALIZATION, args: { ranks } },
       { target: `${n}.critical_specialization`, compute: CRITICAL_SPECIALIZATION, args: { ranks, min: 3, node: 'critical_specialization.master' } },
+      ...(potency > 0 ? [{ target: `${n}.attack`, value: potency, bonus_type: 'item' }] : []),
+      ...runeLines,
     );
   }
   return out;

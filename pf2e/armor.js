@@ -1,6 +1,7 @@
 // Armor from print (fc82.15): a published armor's rules, as pf2e/strikes.js gives a weapon's Strikes. Uses modules.js's exports only inside the function: goja bundles pf2e/*.js in name order.
 import { ARMOR_CHECK, ARMOR_SPEED, DEX_CAP, PROFICIENCY, WHEN_NODE } from './modules.js';
 import { SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
+import { itemRunes, propertyRunes } from './apply.js';
 
 const CATEGORIES = ['unarmored', 'light', 'medium', 'heavy'];
 const SPEED_NODES = () => ['speed', ...SPEEDS.map((t) => `speed.${t}`)];
@@ -39,6 +40,11 @@ export function armorRules(published) {
   const d = sb?.defense ?? {};
   const category = String(sb?.statistics?.category ?? '').toLowerCase();
   const out = { nodes: {}, effects: [], choices: [], not_encoded: [] };
+  // Runed armor (a composed item, fc82.23) isn't counted yet: say what's left out, so nobody's AC is quietly low.
+  const { potency, resilient } = itemRunes(published);
+  if (potency > 0) out.not_encoded.push(`Armor potency +${potency}: not in AC yet`);
+  if (resilient > 0) out.not_encoded.push(`Resilient rune (+${resilient} to saves): not in the saves yet`);
+  for (const r of propertyRunes(published)) out.not_encoded.push(`Property rune ${r}: not encoded`);
   if (!CATEGORIES.includes(category)) {
     out.not_encoded.push(`Armor category ${sb?.statistics?.category ?? 'not printed'}`);
     return out;

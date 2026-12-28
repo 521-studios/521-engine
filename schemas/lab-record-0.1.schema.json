@@ -428,7 +428,7 @@
       "additionalProperties": false
     },
     "equip_params": {
-      "description": "A weapon, armor or shield the character carries: a catalog item, or a user-written one as a copy (a Treasure Lab sword). Runed or otherwise changed items aren't in 0.1 yet. On a creature, it may take the place of an item the creature already has: replaces is the old item's lab id, or a Strike's lab id for a weapon; replaced, the old item's ref, comes only with armor and shields. worn lists a creature's other suits of armor, by lab id.",
+      "description": "A weapon, armor or shield the character carries: a catalog item, or a user-written one as a copy (a Treasure Lab sword). A runed weapon is a composed ref (fc82.23). On a creature, it may take the place of an item the creature already has: replaces is the old item's lab id, or a Strike's lab id for a weapon; replaced, the old item's ref, comes only with armor and shields. worn lists a creature's other suits of armor, by lab id.",
       "type": "object",
       "required": [
         "item"
@@ -441,6 +441,9 @@
             },
             {
               "$ref": "#/$defs/user_copy"
+            },
+            {
+              "$ref": "#/$defs/composed_ref"
             }
           ]
         },
@@ -1427,6 +1430,114 @@
         }
       },
       "additionalProperties": false
+    },
+    "item_effect": {
+      "description": "One rune, material or spell applied to an item (content-ref.md), or the older form Encounter Builder writes.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "kind": {
+              "const": "item_effect"
+            },
+            "id": {
+              "type": "string"
+            },
+            "v": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "game_id": {
+                  "type": "string"
+                },
+                "entry_id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "grade": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ]
+                },
+                "price_cp": {
+                  "type": "number"
+                },
+                "price_mode": {
+                  "enum": [
+                    "add",
+                    "set"
+                  ]
+                }
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "effect_game_id"
+          ],
+          "properties": {
+            "effect_game_id": {
+              "type": "string"
+            },
+            "effect_entry_id": {
+              "type": "string"
+            },
+            "effect_name": {
+              "type": "string"
+            },
+            "grade": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "price_mode": {
+              "enum": [
+                "add",
+                "set"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "composed_ref": {
+      "description": "An item with runes, materials or spells applied (content-ref.md, fc82.23): its base and, in order, what the data API's item apply put on it. json is the cache the contract requires; replay never reads it, only base and modifications.",
+      "type": "object",
+      "required": [
+        "base",
+        "modifications",
+        "json"
+      ],
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/ref"
+        },
+        "modifications": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/item_effect"
+          }
+        },
+        "json": {
+          "type": "object"
+        }
+      }
     }
   }
 }
