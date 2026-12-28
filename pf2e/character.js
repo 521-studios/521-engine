@@ -4,7 +4,7 @@
 // Every list is in a fixed order, whatever order the steps were stored in.
 import { gearEntry, gearKind, raisedNote, shieldStats, strikeKind, strikeLabel, strikeTraits } from './apply.js';
 import { STRIKE_DATA } from './strikes.js';
-import { switchKey } from '../src/index.js';
+import { damageFormula, switchKey } from '../src/index.js';
 import { RARITY } from './records.js';
 import { RESISTANCES, SPEEDS } from './rules.js';
 
@@ -24,13 +24,21 @@ const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const keyOf = (x) => switchKey(x.situation ? { situation: x.against } : { against: x.against });
 const vs = (x) => `${x.situation ? '' : 'vs. '}${x.against}`;
 const sw = (x) => (x.situation ? { situation: x.against } : { against: x.against });
-// The switches on a damage component's count, die and flat, from its explain(): [key, a situational entry], each once.
-const switchesOn = (c) => {
+const PARTS = ['count', 'die', 'flat'];
+// A damage component's count, die and flat situational entries by switch, each key worked out once: { count: Map(key
+// -> entry), die, flat }.
+const bySwitch = (c) => Object.fromEntries(PARTS.map((p) => [p, new Map((c[p].situational ?? []).map((y) => [keyOf(y), y]))]));
+// The switches on any of them: [key, a situational entry], each once, in key order.
+const switchesOn = (s) => {
   const keys = new Map();
-  for (const p of ['count', 'die', 'flat']) for (const x of c[p].situational ?? []) if (!keys.has(keyOf(x))) keys.set(keyOf(x), x);
+  for (const p of PARTS) for (const [k, x] of s[p]) if (!keys.has(k)) keys.set(k, x);
   return [...keys].sort(([a], [b]) => cmp(a, b));
 };
-const onDice = (c, k) => ['count', 'die'].some((p) => (c[p].situational ?? []).some((y) => keyOf(y) === k));
+const onDice = (s, k) => s.count.has(k) || s.die.has(k);
+// A component's formula from its count, die and flat explain()s, each in switch k's situation if it has one there.
+// Each .situational entry already holds that switch's total, so one explain serves every switch (521-Architect on #132:
+// a view per switch was cubic in the switches).
+const formulaFrom = (c, s, k) => damageFormula(...PARTS.map((p) => s[p].get(k)?.resolved ?? c[p].resolved));
 const words = (c) => `${c.persistent ? 'persistent ' : ''}${c.splash ? 'splash ' : ''}${c.type}`;
 const section = (subtype, rest = {}) => ({ ...rest, subtype, type: 'stat_block_section' });
 const title = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -86,8 +94,6 @@ export function characterDocument(result, { name, license } = {}) {
   };
   // A situation ('in forests') is printed as written, with no "vs." (fc82.19).
   const note = (x, to = '') => section('modifier', { name: `${x.value < 0 ? x.value : `+${x.value}`}${x.type ? ` ${x.type}` : ''}${to} ${vs(x)}` });
-  // A damage component's formula with these switches on (fc82.21), read from a view.
-  const formulaWith = (dmg, i, on) => graph.view(on.map(sw)).explain(dmg).components[i].formula;
   // The application answering root/<slot>: the smallest step id if a slot was answered twice (marked by build()).
   const top = Object.fromEntries(TOP.map((t) => [t, applications.filter((a) => a.slot === `root/${t}`).sort((a, b) => cmp(a.path, b.path))[0]]));
   const ancestry = top.ancestry?.record.json?.ancestry ?? {};
@@ -226,11 +232,16 @@ export function characterDocument(result, { name, license } = {}) {
       const all = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough) : [];
       const damage = all.filter(([c]) => c.against === undefined);
       // Its words keep persistent, splash and its own notes; a line on it with another switch is a note of both.
-      const keyed = all.filter(([c]) => c.against !== undefined).flatMap(([c, i]) => {
+      // Read in one view with its own switch on, only its three numbers: their situational entries are then "its switch
+      // plus that one".
+      const keyed = all.filter(([c]) => c.against !== undefined).flatMap(([c]) => {
+        const view = graph.view([sw(c)]);
+        const on = Object.fromEntries(PARTS.map((p) => [p, view.explain(`${n}.damage.${c.source}.${p}`)]));
+        const s = bySwitch(on);
         const tail = c.notes ? ` (${c.notes})` : '';
-        const own = formulaWith(`${n}.damage`, i, [c]);
-        return [`+${own} ${words(c)} ${vs(c)}${tail}`, ...switchesOn(c).filter(([k]) => k !== keyOf(c)).flatMap(([, x]) => {
-          const f = formulaWith(`${n}.damage`, i, [c, x]);
+        const own = formulaFrom(on, s);
+        return [`+${own} ${words(c)} ${vs(c)}${tail}`, ...switchesOn(s).flatMap(([k, x]) => {
+          const f = formulaFrom(on, s, k);
           return f === own ? [] : [`+${f} ${words(c)} ${vs(c)}, ${vs(x)}${tail}`];
         })];
       });
@@ -248,11 +259,12 @@ export function characterDocument(result, { name, license } = {}) {
             const { formula, type, source, count, die, flat, ...rest } = c;
             // A switch on its count or die is its formula in that situation, "2d4 vs. unholy targets"; one on its flat
             // alone is "+2 vs. undead". A switch on both is the one formula.
-            const dice = switchesOn(c).filter(([k]) => onDice(c, k)).flatMap(([, x]) => {
-              const f = formulaWith(`${n}.damage`, i, [x]);
-              return f === formula ? [] : [[keyOf(x), `${f} ${vs(x)}`]];
+            const s = bySwitch(c);
+            const dice = switchesOn(s).filter(([k]) => onDice(s, k)).flatMap(([k, x]) => {
+              const f = formulaFrom(c, s, k);
+              return f === formula ? [] : [[k, `${f} ${vs(x)}`]];
             });
-            const flats = situations(`${n}.damage.${source ?? i}.flat`).filter((x) => !onDice(c, keyOf(x)));
+            const flats = situations(`${n}.damage.${source ?? i}.flat`).filter((x) => !onDice(s, keyOf(x)));
             const notes = [rest.notes, ...dice.map(([, t]) => t), ...flats.map((x) => note(x).name), ...(j === 0 ? keyed : [])].filter(Boolean);
             return section('attack_damage', {
               ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k))), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });

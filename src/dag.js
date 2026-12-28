@@ -13,6 +13,8 @@ const STRATEGIES = {
 
 // count d die, then the signed flat; a zero flat is omitted, a count of 0 leaves the flat alone.
 const render = (count, die, flat) => (count === 0 ? String(flat) : `${count}d${die}${flat === 0 ? '' : flat > 0 ? `+${flat}` : flat}`);
+// The renderer, for a host writing a formula from count, die and flat (the character document's notes, fc82.21).
+export const damageFormula = render;
 const copy = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const overlaps = (p, q) => p === q || p.startsWith(`${q}/`) || q.startsWith(`${p}/`);
@@ -645,13 +647,23 @@ export class DAG {
     // and a status bonus that always applies count once.
     // Grouped by switch: "+3 vs. in forests" and "+2 in forests" stay two (521-Architect), "Undead" and "undead" are
     // one, spelled as the first source in sorted order writes it. In a view, only the keys that are off, on top of it.
-    const groups = new Map();
-    for (const m of lines) if (!counts(m, memo) && !groups.has(keyOf(m))) groups.set(keyOf(m), m);
+    // Each switch's lines are merged with the counted ones in canonical order, so N switches cost N totals, not N x N.
+    const counted = [];
+    const groups = new Map(); // key -> the indexes of its lines in lines
+    if (lines.some((m) => !counts(m, memo))) lines.forEach((m, i) => {
+      if (counts(m, memo)) return counted.push(i);
+      const k = keyOf(m);
+      groups.has(k) ? groups.get(k).push(i) : groups.set(k, [i]);
+    });
+    const merged = (own) => {
+      const out = [];
+      for (let a = 0, b = 0; a < counted.length || b < own.length;) out.push(lines[b >= own.length || (a < counted.length && counted[a] < own[b]) ? counted[a++] : own[b++]]);
+      return out;
+    };
     const keys = [...groups.keys()].sort();
     if (keys.length) result.situational = keys.map((k) => {
-      const { against, situation } = groups.get(k);
-      const own = (m) => counts(m, memo) || keyOf(m) === k;
-      return { against, ...(situation ? { situation: true } : {}), ...this.#total(node, lines.filter(own), added) };
+      const { against, situation } = lines[groups.get(k)[0]];
+      return { against, ...(situation ? { situation: true } : {}), ...this.#total(node, merged(groups.get(k)), added) };
     });
     memo.set(name, result);
     return result;

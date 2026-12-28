@@ -183,10 +183,10 @@ const stats = (ms) => {
 // is what the budget is for; the stress build has no pass mark (521-Architect, #88).
 export function run({ now, runs = 15, warm = 3 }) {
   const registry = modules();
-  const time = (fn) => {
-    for (let i = 0; i < warm; i++) fn();
+  const time = (fn, n = runs, w = warm) => {
+    for (let i = 0; i < w; i++) fn();
     const ms = [];
-    for (let i = 0; i < runs; i++) {
+    for (let i = 0; i < n; i++) {
       const t = now();
       fn();
       ms.push(now() - t);
@@ -264,5 +264,25 @@ export function run({ now, runs = 15, warm = 3 }) {
     if (build(top, steps, (ref) => records.get(ref.id), { registry }).marks.some((m) => m.code === 'too_many_user_effects')) throw new Error('bench realistic_long_cycle passes a cap');
     user_worst.realistic_long_cycle = time(go);
   }
+  // Switches at the build cap (fc82.21, 521-Architect on #132), on the realistic character's first weapon, written out:
+  // 1,000 count lines each against its own label (count_switches); 1,000 keyed appends, each its own record and source
+  // (keyed_appends); 500 keyed appends with a count line each under another label (keyed_both).
+  const switches = (users) => {
+    const base = generate({ shape: 'realistic' });
+    const top = { ...base.root, choices: [...base.root.choices, ...users.map((r) => ({ id: `u-${r.id}`, level: 1, from: { type: 'feat' } }))] };
+    const steps = [...base.steps, ...users.map((r, i) => ({ kind: 'choice', id: `01BENCHSW${String(i).padStart(4, '0')}`, v: 1, params: { slot: `root/u-${r.id}`, pick: { id: r.id } } }))];
+    const records = new Map([...base.records, ...users.map((r) => [r.id, r])]);
+    const go = () => characterDocument(build(top, steps, (ref) => records.get(ref.id), { registry }), { name: 'Bench' });
+    const check = build(top, steps, (ref) => records.get(ref.id), { registry });
+    if (check.status !== 'done' || check.marks.some((m) => m.code !== 'homemade')) throw new Error(`bench switches: ${check.status}, ${JSON.stringify(check.marks.slice(0, 3))}`);
+    return time(go, 3, 1); // seconds a run (keyed_appends is #syncAppends, as on main): 3 runs, 1 warm-up
+  };
+  const D = `strikes.01BENCHW${'0'.repeat(18)}.melee.damage`;
+  const FIRE = { count: 1, die: 6, type: 'fire' };
+  const lines = Array.from({ length: USER_CAPS.build }, (_, i) => ({ target: `${D}.0.count`, value: 1, against: `label ${i}` }));
+  user_worst.count_switches = switches(Array.from({ length: USER_CAPS.build / 100 }, (_, i) => ({ id: `user:c${i}`, type: 'feat', name: `c${i}`, effects: lines.slice(i * 100, i * 100 + 100) })));
+  user_worst.keyed_appends = switches(Array.from({ length: USER_CAPS.build }, (_, i) => ({ id: `user:k${i}`, type: 'feat', name: `k${i}`, effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }] })));
+  user_worst.keyed_both = switches(Array.from({ length: USER_CAPS.build / 2 }, (_, i) => ({ id: `user:b${i}`, type: 'feat', name: `b${i}`,
+    effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }, { target: `${D}.user:b${i}@{app}.count`, value: 1, situation: `place ${i}` }] })));
   return { realistic: measure('realistic'), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst };
 }
