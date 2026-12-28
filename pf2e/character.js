@@ -42,6 +42,8 @@ const formulaFrom = (c, s, k) => damageFormula(...PARTS.map((p) => s[p].get(k)?.
 const words = (c) => `${c.persistent ? 'persistent ' : ''}${c.splash ? 'splash ' : ''}${c.type}`;
 const section = (subtype, rest = {}) => ({ ...rest, subtype, type: 'stat_block_section' });
 const title = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+const TRADITIONS = ['arcane', 'divine', 'occult', 'primal'];
+const ordinal = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 // Names by name, Common first (languages).
 const byName = (first) => (a, b) => (b.name === first) - (a.name === first) || cmp(a.name, b.name);
 
@@ -69,10 +71,11 @@ function sizeOf(app, ancestry, picks) {
 
 // Returns { json, paths }. json is the document. paths (fc82.19) is its companion, never in the exported file: keyed by
 // JSON pointer into json, each value { app?, node? }: the application path (or paths) a part came from, and the node a
-// number is read from, for a host to show where it came from (explain(node), and the application's record).
+// number is read from, for a host to show where it came from (explain(node), and the application's record). skipped, only
+// when there are any: list entries the document couldn't write, each { list, id, why } (fc82.10).
 export function characterDocument(result, opts) {
-  const { json, paths } = write(result, opts, result.graph, false);
-  return { json, paths };
+  const { json, paths, skipped } = write(result, opts, result.graph, false);
+  return { json, paths, ...(skipped.length ? { skipped } : {}) };
 }
 
 // The writer, from the build's graph (the document) or from a view with switches on (play()'s drawn, fc82.21). Which
@@ -318,6 +321,31 @@ function write(result, { name, license } = {}, graph, drawn) {
       });
     }
   }
+  // Innate spells (fc82.10, 521-Architect's design on the bead): the spells.innate list, one '<Tradition> Innate Spells'
+  // action per tradition, as pfsrd2-data writes a creature's. Only cantrips so far: "A cantrip is heightened to a spell rank
+  // equal to half your level rounded up" (Seer Elf, Player Core p. 47), worked out here. An entry without a usable name, tradition or aonid is skipped and reported.
+  const skipped = [];
+  const innate = {};
+  for (const e of result.held?.['spells.innate'] ?? []) {
+    const why = typeof e.name !== 'string' || e.name.trim() === '' ? 'no name'
+      : !TRADITIONS.includes(e.tradition) ? 'no tradition' : e.cantrip !== true ? 'only cantrips so far' : !Number.isInteger(e.aonid) ? 'no aonid' : undefined;
+    if (why) { skipped.push({ list: 'spells.innate', id: e.id, why }); continue; }
+    const m = (innate[e.tradition] ??= new Map());
+    if (!m.has(e.name.toLowerCase())) m.set(e.name.toLowerCase(), e); // one spell twice in a tradition: listed once, the first
+  }
+  const rank = Math.ceil(value('level') / 2);
+  for (const t of TRADITIONS.filter((x) => innate[x])) {
+    const name = `${title(t)} Innate Spells`;
+    const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}`;
+    sb.offense.offensive_actions.push(section('offensive_action', { name, offensive_action_type: 'spells', spells: section('spells', {
+      name, spell_tradition: title(t), spell_type: 'Innate Spells',
+      spell_list: [section('spell_list', { cantrips: true, level: rank, level_text: `(${ordinal(rank)})`, spells: [...innate[t].values()].map((e) => section('spell', {
+        name: e.name, count: 1, links: [{ alt: e.name, aonid: e.aonid, 'game-obj': 'Spells', name: e.name, type: 'link' }],
+      })) })],
+    }) }));
+    place(`${where}/spells/spell_list/0/level`, { node: 'level' });
+  }
+
   // A shield adds AC only while raised: an AC note, as on a creature (the first shield equipped).
   const shield = equipped.find((a) => gearKind(a.record.json) === 'shield');
   const bonus = shield?.record.json.stat_block.defense?.ac_bonus?.bonus_value;
@@ -409,7 +437,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   // A part of an application crossed out whole (a feat, a class feature, a Strike and its numbers) says so: crossed, the step.
   const whole = new Map((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => [c.app, c.step]));
   for (const p of Object.values(paths)) if (typeof p.app === 'string' && whole.has(p.app)) p.crossed = whole.get(p.app);
-  return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))), components };
+  return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))), components, skipped };
 }
 
 // The sheet for play (fc82.21, 521-Architect's design on the bead): play(result, { on, off }) -> { drawn, paths, switches }.
