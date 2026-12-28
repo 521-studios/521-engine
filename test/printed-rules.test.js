@@ -192,7 +192,7 @@ test('every heritage overlay names a published heritage, and its not_encoded rul
     assert.ok(ids.has(o.entry_id));
     for (const t of o.not_encoded ?? []) assert.ok(typeof t === 'string' && t.length > 20, h.name);
   }
-  assert.deepEqual(['seer_elf', 'whisper_elf', 'woodland_elf', 'arctic_elf', 'dhampir', 'flying_animal'].map((h) => overlayFor({ entry_id: HERITAGES[h]['entry-id'] }).not_encoded.length), [2, 2, 2, 1, 1, 1]);
+  assert.deepEqual(['seer_elf', 'whisper_elf', 'woodland_elf', 'arctic_elf', 'dhampir', 'flying_animal'].map((h) => overlayFor({ entry_id: HERITAGES[h]['entry-id'] }).not_encoded.length), [1, 2, 2, 1, 1, 1]);
   assert.equal(overlayFor({ entry_id: ANIMAL['entry-id'] }).not_encoded.length, 2, 'Awakened Form and Awakened Mind');
 });
 
@@ -696,4 +696,34 @@ test('armor runes on a character: AC and saves up by 1 over plain full plate; an
   // A reinforced shield's Hardness and HP come from the composed item, as printed.
   const shield = wear([{ base: { name: 'Steel Shield', game_id: 'x', version: '1.0' }, modifications: [effect(STRIKING)], json: {} }]);
   assert.match(JSON.stringify(characterDocument(shield, { name: 'X' }).json.stat_block.gear), /Hardness 8/i);
+});
+
+// Situational bonuses (fc82.12, 521-Architect's design on the bead): switches, as #120 has them.
+test('Seer Elf: +1 circumstance on Arcana, Nature, Occultism and Religion to Identify Magic or Decipher Writing; Whisper Elf: +2 to Seek, its limit listed; off, nothing changes', () => {
+  const SEER = 'to Identify Magic or Decipher Writing of a magical nature';
+  const SEEK = 'to Seek hidden or undetected creatures within 30 feet';
+  const seer = pc(ELF, HERITAGES.seer_elf);
+  const whisper = pc(ELF, HERITAGES.whisper_elf);
+  const plain = pc(ELF, HERITAGES.woodland_elf);
+  const FOUR = ['arcana', 'nature', 'occultism', 'religion'].map((s) => `skills.${s}`);
+  const ALL = ['perception', ...FOUR, 'skills.athletics', 'skills.stealth'];
+  // Every switch off: the same numbers as an elf without them.
+  for (const r of [seer, whisper]) assert.deepEqual(ALL.map(r.v), ALL.map(plain.v));
+  const on = (r, situation) => ALL.map((n) => r.graph.view([{ situation }]).resolve(n) - r.v(n));
+  assert.deepEqual(on(seer, SEER), [0, 1, 1, 1, 1, 0, 0]);
+  assert.deepEqual(on(whisper, SEEK), [2, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(whisper.doc.senses.perception.modifiers.map((m) => m.name), [`+2 circumstance ${SEEK}`]);
+  // Trained in Arcana: the note prints under it, and play() offers the switch. Untrained skills aren't on the sheet, so
+  // neither is their note.
+  const train = { kind: 'give', id: '01JG4ZG0000000000000000077', v: 1, params: { record: { json: { name: 'Train', effects: [{ target: 'rank.skills.arcana', op: 'rank', value: 1 }] } } } };
+  const trained = build(ROOT, [...seer.input, train], recordFor, { registry: REGISTRY, lists: { ...LISTS, skills: ['acrobatics', 'athletics', 'stealth'] } });
+  const arcana = characterDocument(trained, { name: 'X' }).json.stat_block.statistics.skills.find((k) => /arcana/i.test(k.name));
+  assert.deepEqual(arcana.modifiers?.map((m) => m.name), [`+1 circumstance ${SEER}`]);
+  assert.deepEqual(play(trained).switches.situations.map((x) => x.situation), [SEER]);
+  assert.deepEqual(play(seer).switches.situations, [], 'untrained: not on the sheet');
+  assert.deepEqual(play(whisper).switches.situations.map((x) => x.situation), [SEEK]);
+  const notes = (r) => overlayFor({ entry_id: HERITAGES[r]['entry-id'] }).not_encoded;
+  assert.deepEqual(notes('whisper_elf').map((t) => t.split(' ').slice(0, 3).join(' ')), ['When you target', 'Neither the Seek']);
+  assert.ok(!notes('seer_elf').some((t) => /circumstance/.test(t)));
+  assert.ok(notes('arctic_elf')[0].startsWith('You treat environmental cold') && notes('woodland_elf').some((t) => /Take Cover/.test(t)), 'text by design, still listed');
 });

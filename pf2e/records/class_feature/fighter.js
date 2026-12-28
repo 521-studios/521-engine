@@ -24,7 +24,9 @@ export default [
     choices: [group(5, 3, 2)],
     effects: [{ target: 'critical_specialization.master', op: 'rank', value: 1 }],
   }),
-  feature('battlefield-surveyor', 'Battlefield Surveyor', { effects: [rank('perception', 3)], not_encoded: ['+2 circumstance bonus to Perception checks for initiative.'] }),
+  // "+2 circumstance bonus to Perception checks for initiative": a switch. Every record meaning initiative keeps the label
+  // 'for initiative', since switches are shared by label (521-Architect, fc82.12).
+  feature('battlefield-surveyor', 'Battlefield Surveyor', { effects: [rank('perception', 3), { target: 'perception', value: 2, bonus_type: 'circumstance', situation: 'for initiative' }] }),
   feature('weapon-specialization', 'Weapon Specialization', { effects: [{ target: 'weapon_specialization', op: 'rank', value: 1 }] }),
   feature('battle-hardened', 'Battle Hardened', { effects: [rank('saves.fortitude', 3), better('fortitude', 'battle-hardened', 'When you roll a success on a Fortitude save, you get a critical success instead.')] }),
   feature('combat-flexibility', 'Combat Flexibility', { not_encoded: ['During daily preparations, gain one fighter feat of 8th level or lower that you meet the prerequisites for and don\'t already have, until your next daily preparations.'] }),
