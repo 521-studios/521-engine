@@ -1058,7 +1058,7 @@
                 "$ref": "#/$defs/record_ref"
               },
               "picks": {
-                "description": "What the feat's own choices hold, by choice id, a grant's answer first (fc82.39): { skill: [{ id: 'athletics', name: 'Athletics' }] } for Assurance (Athletics). Absent when it has none. A choice that takes another record isn't here: that record is an entry of its own.",
+                "description": "What the subclass's own choices hold, by choice id, a grant's answer first (fc82.39): { skill: [{ id: 'athletics', name: 'Athletics' }] } for Assurance (Athletics). Absent when it has none. A choice that takes another record isn't here: that record is an entry of its own.",
                 "type": "object",
                 "additionalProperties": {
                   "type": "array",
