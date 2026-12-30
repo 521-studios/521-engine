@@ -280,10 +280,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       return addApp(s.id, record, at, undefined, { how: 'picked', ref: pick, slot, via: choice, parent: path, why: whyOf(s) }) || capped();
     }
     if (typeof pick.value !== 'string' || !NAME.test(pick.value)) return wait(s, 'not a valid name'), false;
-    // An entry a list pick adds takes the list's printed name, if it has one (fc82.1).
-    const named = choice.from?.list !== undefined ? listed(choice.from.list, pick.value)?.name : undefined;
+    // An entry a pick adds takes the list's printed name, or its option's, if it has one (fc82.1).
     // An option may carry its own effects, after the choice's (fc82.39): Canny Acumen's saves and Perception.
     const chosen = choice.options?.find((o) => o?.id === pick.value);
+    const named = (choice.from?.list !== undefined ? listed(choice.from.list, pick.value)?.name : undefined) ?? chosen?.name;
     const effects = filled([...(choice.effects ?? []), ...(chosen?.effects ?? [])], '{pick}', pick.value).map((e) => (typeof named === 'string' && e.entry?.id === pick.value && e.entry.name === undefined
       ? { ...e, entry: { ...e.entry, name: named } } : e));
     // A target, or a from, that doesn't exist waits: a record that adds it may still arrive. Under new, the root's
@@ -641,6 +641,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   function offList(c, pick, slot) {
     if ('value' in pick) {
       if (c.from?.list !== undefined && listed(c.from.list, pick.value) === undefined) return { reason: `not on list ${c.from.list}` };
+      // A choice that makes a new one (a Lore the player names) doesn't offer what the rules already have: Athletics.
+      if (c.new !== undefined && !c.options && !c.from && Object.keys(own(root.expansions, c.new)?.nodes ?? {}).some((n) => own(root.nodes, fill(n, '{new}', pick.value)))) return { reason: `not a new ${c.new}` };
       // access (fc82.6): print offers these and "any other … to which you have access", which is the GM's call.
       if (c.options) {
         const opt = c.options.find((o) => (typeof o === 'string' ? o : o?.id) === pick.value);

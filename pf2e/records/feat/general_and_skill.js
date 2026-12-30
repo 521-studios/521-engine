@@ -15,12 +15,14 @@ const assurance = (entry_id) => ({ entry_id, choices: [{ id: 'skill', level: 1, 
 
 export default [
   // Additional Lore, p. 252. "At 3rd, 7th, and 15th levels, you gain an additional skill increase you can apply only to the chosen Lore subcategory."
+  // Taken later, it has the increases of the levels already passed at once (at 8th, rank 3). Print doesn't settle that; it's our reading.
   { entry_id: '63c799b2-0e41-44e5-b6e1-59fcb03c5e6f',
     choices: [{ id: 'lore', level: 1, new: 'skill', text: 'Choose a Lore skill subcategory.', effects: [rank('skills.{pick}', 1),
       ...[3, 7, 15].map((level) => ({ target: 'rank.skills.{pick}', op: 'increase', level }))] }] },
   // Adopted Ancestry, p. 252.
   { entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d',
-    choices: [{ id: 'ancestry', level: 1, options: ['dwarf', 'elf', 'gnome', 'goblin', 'halfling', 'human', 'leshy', 'orc'], access: true,
+    choices: [{ id: 'ancestry', level: 1, access: true,
+      options: ['Dwarf', 'Elf', 'Gnome', 'Goblin', 'Halfling', 'Human', 'Leshy', 'Orc'].map((name) => ({ id: name.toLowerCase(), name })),
       text: "Choose a common ancestry or another ancestry to which you have access. You can select its ancestry feats, as long as they don't require any physiological feature that you lack, as determined by the GM.",
       effects: [{ target: 'ancestry.feat_traits', op: 'add', entry: { id: '{pick}' } }] }],
     not_encoded: ["Adopted Ancestry: a feat that needs a physical feature you lack isn't checked; the GM decides"] },
@@ -90,18 +92,24 @@ export default [
   // Natural Medicine, p. 258.
   { entry_id: 'd2db1e0a-78ed-4bd7-a6fb-2437a0077c84',
     effects: [circumstance('skills.nature', 2, "to Treat Wounds in the wilderness, at the GM's determination")] },
+  // Nimble Crawl, p. 259. Its Speeds are inside the Crawl action.
+  { entry_id: 'bd570e45-6758-4bab-85a1-85551f95f7a3',
+    not_encoded: ["Nimble Crawl: if you're legendary in Acrobatics, you aren't off-guard while prone; the prone condition still lowers your AC"] },
   // Oddity Identification, p. 259.
   { entry_id: '64c5a043-0839-4b53-9d32-9af5af07ccc2',
     effects: [circumstance('skills.occultism', 2, 'to Identify Magic or Recall Knowledge about magic that twists minds, fights against fortune, or reveals secrets')] },
   // Pet, p. 259.
   { entry_id: '8afff8a9-82f0-4379-87d7-2a23fdaf3f61',
-    choices: [{ id: 'pet-abilities', level: 1, count: 2, distinct: true, text: 'When you gain your pet, choose two of the following abilities. If your pet is an animal that naturally has one of these abilities, you must select that ability.',
+    choices: [{ id: 'pet-abilities', level: 1, count: 2, distinct: true, access: true, text: 'When you gain your pet, choose two of the following abilities. If your pet is an animal that naturally has one of these abilities, you must select that ability. The GM might add some familiar abilities.',
       options: ['amphibious', 'burrower', 'climber', 'darkvision', 'echolocation', 'fast_movement', 'flier', 'manual_dexterity', 'scent', 'tough'] }],
     not_encoded: ["Pet: the pet's own numbers aren't on the sheet"] },
+  // Recognize Spell, p. 261. "**Critical Success** You ... gain a +1 circumstance bonus to your saving throw or your AC against it."
+  { entry_id: '30fe5986-49a4-4e88-b764-5556a8449095',
+    effects: ['ac', ...SAVES.map((s) => `saves.${s}`)].map((n) => circumstance(n, 1, 'against a spell you critically succeeded at recognizing')) },
   // Seasoned, p. 262.
   { entry_id: 'b61bc4d7-07d3-46ae-be23-ff369f3c8ba9',
     effects: [byRank('crafting', ONE_TWO, 'to Craft food and drink')],
-    not_encoded: ["Seasoned: the bonus is also +2 if you're a master in Cooking Lore or Alcohol Lore"] },
+    not_encoded: ["Seasoned: the bonus is also +2 if you're a master in Cooking Lore or Alcohol Lore, and covers elixirs if you have Alchemical Crafting and potions if you have Magical Crafting"] },
   // Sign Language, p. 262.
   { entry_id: '1b9963fd-7954-4fb2-af58-7cfe217c7983',
     not_encoded: ["Sign Language: the sign languages of the languages you know aren't in the languages line"] },

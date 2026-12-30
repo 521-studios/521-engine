@@ -54,7 +54,10 @@ mkdirSync(out, { recursive: true });
 const kinds = {};
 let drafted = 0;
 for (const j of feats.filter(inScope)) {
-  const hits = sentences(j.feat.text).map((s) => [kindOf(s), s]).filter(([k]) => k);
+  // Every printed part, not only the text: Recognize Spell's bonus is in its critical success (#166).
+  const parts = ['text', 'critical_success', 'success', 'failure', 'critical_failure', 'special'].map((k) => j.feat[k]);
+  const more = JSON.stringify([j.feat.abilities ?? [], (j.sections ?? []).filter((x) => !/leads to/i.test(x?.name ?? ''))], (k, v) => (k === 'links' ? undefined : v));
+  const hits = [...parts, ...[...more.matchAll(/"text":("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]))].flatMap(sentences).map((s) => [kindOf(s), s]).filter(([k]) => k);
   for (const [k] of hits) kinds[k] = (kinds[k] ?? 0) + 1;
   if (!hits.length || status(j) !== 'not read') continue;
   if (!j['entry-id']) { console.error(`${j.name}: no entry-id, not drafted`); continue; }

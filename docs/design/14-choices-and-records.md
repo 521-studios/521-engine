@@ -138,7 +138,8 @@ Built in step 4 PR 2: `load(obj, registry, { level })` gives each effect the hig
 - A `when` naming a node the build doesn't have marks the choice `bad_reference` once and isn't checked, so the pick gets no `off_list` too.
 - The end state decides, not the order of steps: a voluntary Con flaw stored before the alternate boosts has no mark.
 
-- **An option may carry its own `effects`** (fc82.39): `{ id, when?, effects: [...] }`. They run after the choice's own, through the same path and checks, when that option is picked: Canny Acumen's saves and Perception, or Specialty Crafting, where each option is its own switch. A pick runs one option, so a line's index (the choice's effects, then the option's) names one line. A value that isn't an option gets none of them, and when the choice has no effects of its own the mark adds "it changes nothing". User records can't use it: not needed yet, though it's plain data.
+- **An option may carry its own `effects`** (fc82.39): `{ id, when?, effects: [...] }`. They run after the choice's own, through the same path and checks, when that option is picked: Canny Acumen's saves and Perception, or Specialty Crafting, where each option is its own switch. A pick runs one option, so a line's index (the choice's effects, then the option's) names one line. A value that isn't an option gets none of them, and when the choice has no effects of its own the mark adds "it changes nothing". User records can't use it: not needed yet, though it's plain data. An option may also have a `name`, which a list entry it adds takes.
+- **A choice with `new` and neither options nor a filter** (a Lore the player names) marks a pick the root already declares, such as Athletics, `off_list` 'not a new skill'.
 
 The host uses the same filter to build the picker's list from the index. Only the check is the engine's.
 

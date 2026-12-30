@@ -70,6 +70,7 @@ test('Untrained Improvisation: level - 2, - 1 from 5th, the level from 7th, only
 
 test('Additional Lore: trained, and its own increase at 3rd, 7th and 15th', () => {
   assert.deepEqual([1, 3, 7, 15].map((l) => on('63c7', l, { lore: 'legal_lore' }).n('rank.skills.legal_lore')), [1, 2, 3, 4]);
+  assert.deepEqual([on('63c7', 1, { lore: 'legal_lore' }).own, on('63c7', 8, { lore: 'athletics' }).own], [[], [['off_list', 'rule', 'not a new skill']]], 'a core skill is no Lore');
 });
 
 test('Multilingual: two languages, a third at Society master; common and uncommon are on its list, others ask the GM', () => {
@@ -105,13 +106,15 @@ test('switches: Incredible Initiative shares Battlefield Surveyor\'s label and d
   assert.equal(breath.when({ against: 'inhaled threats' }, 'saves.fortitude'), 1);
   assert.ok(breath.held['degrees.saves.reflex'].some((e) => e.id === 'breath-control'));
   assert.equal(on('ece5', 1).when({ situation: 'against a device or trap you trigger while disarming it' }, 'ac'), 2);
+  for (const n of ['ac', 'saves.will']) assert.equal(on('30fe', 1).when({ situation: 'against a spell you critically succeeded at recognizing' }, n), 1);
   assert.equal(play(breath, { on: [{ against: 'inhaled threats' }] }).switches.unused?.length ?? 0, 0);
 });
 
 test('Fleet, Adopted Ancestry, Automatic Knowledge', () => {
   assert.equal(on('594b', 1).n('speed') - on('de0c', 1).n('speed'), 5);
   const r = on('8c34', 1, { ancestry: 'dwarf' });
-  assert.ok(r.held['ancestry.feat_traits'].some((e) => e.id === 'dwarf'));
+  assert.ok(r.held['ancestry.feat_traits'].some((e) => e.id === 'dwarf' && e.name === 'Dwarf'));
+  assert.deepEqual(on('8aff', 1, { 'pet-abilities': ['scent', 'speech'] }).own, [['off_list', 'ask', 'needs access, ask your GM']]);
   assert.deepEqual(on('8c34', 1, { ancestry: 'kholo' }).own, [['off_list', 'ask', 'needs access, ask your GM']]);
   assert.deepEqual(on('a2f2', 1, { skill: 'athletics' }).own, [['off_list', 'rule', 'not in options']]);
   assert.deepEqual(on('a2f2', 1, { skill: 'arcana' }).own, [['off_list', 'rule', 'not in options']], 'not an expert');
