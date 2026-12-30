@@ -1343,7 +1343,7 @@ function applyRulesNow(creature, template, selections, resolveSpell, working, pa
     applyChange(statBlock, change, pool, template.sections);
     patches?.add(before, change);
   }
-  const offered = selectionList(rules, statBlock);
+  const offered = selectionList(rules, statBlock, selections ?? []);
   const missing = [];
   applySelections(working, rules, selections ?? [], pool, template.sections, resolveSpell, patches, offered, missing);
   if (becameUndead(creature.stat_block, statBlock)) {
@@ -1550,13 +1550,20 @@ function record(groups, operations, change, selectionId) {
   return true;
 }
 
+// An answer with only an id, or empty lists, picks nothing: a client may clear a choice that way.
+const picksSomething = (c) => ['option_indices', 'effects', 'spell_swaps'].some((k) => Array.isArray(c?.[k]) && c[k].length > 0)
+  || Boolean(c?.skill);
+
 // The template's choices, as Go lists them for the client to answer: every select effect with a selection whose
 // conditional holds on the creature as the changes left it (4dqj: Air's sub-8th fly Speed is not offered at 9th).
 // Its default applies only if offered; an answer to one not offered still applies, so a saved answer never becomes a
-// bad selection.
-function selectionList(rules, statBlock) {
+// bad selection, and it is listed with unmet: true (qrc8p), so the GM can see it and clear it.
+function selectionList(rules, statBlock, chosen) {
+  const answered = new Set(chosen.filter(picksSomething).map((c) => c.id));
   return (rules.changes ?? []).flatMap((change, ci) => (change.effects ?? []).flatMap((eff, ei) => {
-    if (eff.operation !== 'select' || !isObject(eff.selection) || !evaluateConditional(statBlock, eff.conditional)) return [];
+    if (eff.operation !== 'select' || !isObject(eff.selection)) return [];
+    const unmet = !evaluateConditional(statBlock, eff.conditional);
+    if (unmet && !answered.has(`c${ci}/e${ei}`)) return [];
     // a2cw: an option whose removals would find nothing carries missing: [names], on a copy, so the picker can warn.
     const options = Array.isArray(eff.selection.options) ? eff.selection.options : [];
     const marked = options.map((opt) => {
@@ -1573,6 +1580,7 @@ function selectionList(rules, statBlock) {
     const selection = marked.some((o, i) => o !== options[i]) ? { ...eff.selection, options: marked } : eff.selection;
     const sel = { id: `c${ci}/e${ei}`, change_category: change.change_category ?? '', target: eff.target ?? '', selection };
     if (typeof eff.conditional === 'string' && eff.conditional !== '') sel.conditional = eff.conditional;
+    if (unmet) sel.unmet = true;
     return [sel];
   }));
 }
