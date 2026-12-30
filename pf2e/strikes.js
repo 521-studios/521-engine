@@ -2,12 +2,14 @@
 // attack attribute (Player Core p. 282: Dexterity for a ranged Strike, a thrown one included; finesse's better of
 // Strength and Dexterity in melee), Strength to damage in melee, for thrown, and half for propulsive (p. 283), volley's
 // -2 as a switch, and proficiency in its category or its group, whichever is better. Each application is its own Strike: {app} in every node (doc 14 §1). The character document places it.
-import { CRITICAL_SPECIALIZATION, FINESSE, PROPULSIVE, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION } from './modules.js';
+import { CRITICAL_SPECIALIZATION, FINESSE, FINESSE_DAMAGE, PROPULSIVE, SMALL_DIE, SNEAK_ATTACK, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION } from './modules.js';
 import { RARITIES, baseRune, itemRunes, propertyRunes, strikeKind } from './apply.js';
 import { CHARACTER_RUNE_DAMAGE } from './rules.js';
 
 const lower = (x) => String(x ?? '').toLowerCase();
 const id = (x) => lower(x).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+// The switch sneak attack and the critical specializations that need it share.
+export const OFF_GUARD = 'off-guard creatures';
 // A weapon's id: a Strike's data.weapon, and an id in the host's uncommon_weapons list (fc82.39).
 export const weaponId = (name) => id(name);
 // A trait's id from its name alone: 'Thrown 20 ft.' is thrown, 'Deadly d8' deadly (521-Architect, fc82.19).
@@ -76,7 +78,7 @@ export function strikeRules(json, strikes) {
     Object.assign(out.nodes, { [`${n}.familiar`]: { base: 0, data }, [rank]: { base: 0, data }, [`${n}.critical_specialization`]: { base: 0, data: { ...data, ...(text ? { text } : {}) } } });
     // data.attribute (fc82.29): the attack's, Dexterity if ranged (kind before finesse: a thrown finesse dagger is Dex),
     // else Strength, unless finesse picks the better (conditions.js's own lines then); the main damage component's,
-    // Strength when Strength goes to damage. Never map2 or map3, which read the attack.
+    // Strength when Strength goes to damage, or 'finesse' on a finesse melee Strike (Thief). Never map2 or map3, which read the attack.
     const ranged = data.kind === 'ranged';
     const finesse = !ranged && traits.includes('finesse');
     const attackAttr = ranged ? 'dex' : 'str';
@@ -91,7 +93,9 @@ export function strikeRules(json, strikes) {
     // A component keeps persistent and splash (its words), a limited target as its switch ("to nindorus"), and nonlethal
     // as a note (pfsrd2's attack_damage has no field for it).
     const components = typed.map((d, i) => ({ ...dice(d), type: d.damage_type, ...(d.persistent ? { persistent: true } : {}), ...(d.splash ? { splash: true } : {}),
-      ...(d.against ? { against: d.against } : {}), ...(d.nonlethal ? { notes: 'nonlethal' } : {}), ...data, ...(i === 0 && main ? { main: true } : {}), ...(i === 0 && strDamage ? { attribute: 'str' } : {}) }));
+      ...(d.against ? { against: d.against } : {}), ...(d.nonlethal ? { notes: 'nonlethal' } : {}), ...data, ...(i === 0 && main ? { main: true } : {}), ...(i === 0 && strDamage ? { attribute: finesse ? 'finesse' : 'str' } : {}) }));
+    // The Ruffian's limit on a weapon's die (Player Core p. 166); an unarmed attack isn't a weapon.
+    const max = category === 'unarmed' ? undefined : category === 'simple' ? 8 : 6;
     // Volley (Player Core p. 284): -2 to attacks against a target within its distance, a switch read from the trait's value.
     const volley = printed.find((t) => traitId(t?.name) === 'volley');
     const feet = volley && /(\d+)\s*(?:ft\.?|feet)/i.exec(`${volley.name} ${volley.value ?? ''}`)?.[1];
@@ -116,6 +120,14 @@ export function strikeRules(json, strikes) {
       if (more) runeLines.push({ target: `${n}.damage.${i}.count`, value: more.count, against: more.against });
       if (!whole) out.not_encoded.push(`Property rune ${name}: only its extra damage is on the sheet`);
     }
+    // Sneak attack (fc82.41): one more component on every Strike that deals damage, the last declared, with no dice until
+    // a class gives sneak_attack.dice. "an agile or finesse melee weapon, an agile or finesse unarmed attack, a ranged
+    // weapon attack ... For a ranged attack with a thrown melee weapon, that weapon must also be agile or finesse."
+    if (typed.length) {
+      const qualifies = agile || traits.includes('finesse') || (ranged && mode.subtype === 'ranged');
+      out.effects.push({ target: `${n}.damage.${components.length}.count`, compute: SNEAK_ATTACK, args: { qualifies, die: `${n}.damage.0.die`, ...(max ? { max } : {}) } });
+      components.push({ count: 0, die: 6, flat: 0, type: 'precision', against: OFF_GUARD, ...data });
+    }
     out.damage[`${n}.damage`] = { components };
     out.effects.push(
       finesse ? { target: `${n}.attack`, compute: FINESSE, bonus_type: 'ability' } : { target: `${n}.attack`, from: `attributes.${attackAttr}`, bonus_type: 'ability' },
@@ -123,10 +135,11 @@ export function strikeRules(json, strikes) {
       { target: rank, compute: STRIKE_RANK, args: { ranks: ranksAs(category), ...(simpler ? { familiar: { node: `${n}.familiar`, ranks: ranksAs(simpler) } } : {}) } },
       { target: `${n}.map2`, from: `${n}.attack` },
       { target: `${n}.map3`, from: `${n}.attack` },
-      ...(strDamage === 'full' ? [{ target: `${n}.damage.0.flat`, from: 'attributes.str', bonus_type: 'ability' }] : []),
+      ...(strDamage === 'full' ? [{ target: `${n}.damage.0.flat`, ...(finesse ? { compute: FINESSE_DAMAGE } : { from: 'attributes.str' }), bonus_type: 'ability' }] : []),
       ...(strDamage === 'propulsive' ? [{ target: `${n}.damage.0.flat`, compute: PROPULSIVE, bonus_type: 'ability' }] : []),
       ...(main ? [{ target: `${n}.damage.0.flat`, compute: WEAPON_SPECIALIZATION, args: { rank } }] : []),
       { target: `${n}.critical_specialization`, compute: CRITICAL_SPECIALIZATION, args: { rank, min: 3, node: 'critical_specialization.master' } },
+      ...(max && typed.length ? [{ target: `${n}.critical_specialization`, compute: SMALL_DIE, args: { node: 'critical_specialization.small_die', die: `${n}.damage.0.die`, max }, bonus_type: 'critical_specialization', against: OFF_GUARD }] : []),
       ...(potency > 0 ? [{ target: `${n}.attack`, value: potency, bonus_type: 'item' }] : []),
       ...(feet ? [{ target: `${n}.attack`, value: -2, situation: `target within ${feet} feet` }] : []),
       ...runeLines,

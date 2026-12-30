@@ -613,7 +613,9 @@ export class DAG {
         const { owner } = this.#damage.get(n);
         for (const c of this.#explainDamage(n, memo).components) {
           if (c.passthrough) continue;
-          add(c.source === undefined && owner !== undefined ? { ...c, source: owner } : c);
+          // A component with no dice and no flat, whatever is switched on, offers no switch of its own (fc82.41: sneak attack
+          // on a Strike it doesn't reach, or a character without it).
+          if (['count', 'flat'].some((p) => c[p].resolved !== 0 || c[p].situational)) add(c.source === undefined && owner !== undefined ? { ...c, source: owner } : c);
           for (const p of ['count', 'die', 'flat']) visit(c[p].node);
         }
         return;
@@ -621,7 +623,8 @@ export class DAG {
       if (!this.#nodes.has(n)) return;
       const r = this.#explain(n, memo);
       for (const m of [...r.modifiers, ...(r.situational ?? []).flatMap((x) => x.modifiers)]) {
-        add(m);
+        // Nor does a line that reads a number and gets 0 (the Ruffian's critical specialization on anyone else's Strike).
+        if (m.value !== 0 || (m.from === undefined && m.reads === undefined)) add(m);
         if (m.from !== undefined) visit(m.from);
         for (const x of m.reads ?? []) visit(x);
       }

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
-import { ARMOR_CHECK, MODULES, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION, WHEN_NODE } from '../pf2e/modules.js';
+import { ARMOR_CHECK, CRITICAL_SPECIALIZATION, MODULES, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION, WHEN_NODE } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, printedRules, shippedRecords } from '../pf2e/records.js';
 import { strikeRules } from '../pf2e/strikes.js';
 import { validate } from './helpers/json-schema.js';
@@ -376,7 +376,7 @@ test('shippedRecords lists our own records with the fields a host filters on, th
     assert.deepEqual(validate(schema.$defs.choice_params, { slot: 'root/x', pick: r.ref }, schema), [], r.id);
   }
   assert.deepEqual(all.find((r) => r.id === 'pf2e:animal-attack:claw'), { ref: { id: 'pf2e:animal-attack:claw', name: 'Claw', book: 'Howl of the Wild', page: 23 }, id: 'pf2e:animal-attack:claw', name: 'Claw', type: 'weapon', traits: ['agile', 'finesse', 'unarmed'], book: 'Howl of the Wild', page: 23 });
-  assert.equal(all.filter((r) => r.type === 'class_feature').length, 15);
+  assert.equal(all.filter((r) => r.type === 'class_feature').length, 35);
 });
 
 test('weapon specialization reads the Strike\'s own ranks: nothing when trained, an advanced weapon\'s group rank its own', () => {
@@ -503,7 +503,8 @@ test('critical specialization from print (fc82.17): each weapon\'s Strike carrie
   assert.deepEqual([node(bare)[1].data, bare.not_encoded], [{ group: 'pick', weapon: 'w', category: '', traits: [], kind: 'melee' }, ['Critical specialization (pick): its effect isn\'t printed on this weapon']]);
   const mastery = OVERLAYS.find((o) => o.id === 'pf2e:class-feature:fighter:weapon-mastery');
   assert.deepEqual([mastery.effects, mastery.not_encoded], [[{ target: 'critical_specialization.master', op: 'rank', value: 1 }], undefined]);
-  const run = (rank, granted) => MODULES[printed.effects.at(-1).compute]({ graph: { resolve: (n) => (n === 'critical_specialization.master' ? granted : n === printed.effects.at(-1).args.rank ? rank : 0) }, args: printed.effects.at(-1).args });
+  const crit = printed.effects.find((e) => e.compute === CRITICAL_SPECIALIZATION);
+  const run = (rank, granted) => MODULES[crit.compute]({ graph: { resolve: (n) => (n === 'critical_specialization.master' ? granted : n === crit.args.rank ? rank : 0) }, args: crit.args });
   assert.deepEqual([run(2, 1), run(3, 1), run(4, 1), run(4, 0)], [0, 1, 1, 0]);
 });
 

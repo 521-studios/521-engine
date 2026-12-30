@@ -1,6 +1,6 @@
 // Remastered conditions (Player Core) as game objects. Effects name generic nodes, never document paths,
 // so a condition works on anything with these nodes: a converted creature or a character.
-import { DRAINED_HP, DRAINED_HP_CHARACTER, FINESSE_CLUMSY, FINESSE_ENFEEBLED, WHEN_NODE } from './modules.js';
+import { DRAINED_HP, DRAINED_HP_CHARACTER, FINESSE_CLUMSY, FINESSE_DAMAGE_CLUMSY, FINESSE_DAMAGE_ENFEEBLED, FINESSE_ENFEEBLED, WHEN_NODE } from './modules.js';
 
 // Effects name a role, not a node (fc82.29, 521-Architect): each role is a converted creature's nodes or a character's.
 // checks: every check and DC (AC, Perception, saves, skills, each Strike's attack bonus, and a character's class DC).
@@ -22,14 +22,16 @@ export const CHECKS_AND_DCS = NODES.creature.checks;
 const ON = { clumsy: ['dex'], enfeebled: ['str'], stupefied: ['int', 'wis', 'cha'], drained: ['con'], encumbered: ['dex'] };
 // A melee finesse attack only: a thrown finesse dagger's attack is Dex, which data.attribute covers (fc82.32).
 const FINESSE_ATTACK = { target: 'strikes.*.*.attack', where: { traits: 'finesse', kind: 'melee' } };
+// Its main damage, Strength or (Thief) the better of the two.
+const FINESSE_DAMAGE = { target: 'strikes.*.*.damage.*.flat', where: { attribute: 'finesse' } };
 const STACKING = { condition_value: 'highest', finesse_clumsy: 'highest' };
 function characterLines(key, v) {
   const clumsy = key === 'encumbered' ? 'clumsy' : key;
   return [
     ...(['clumsy', 'frightened', 'sickened'].includes(clumsy) ? [{ target: `condition_value.${clumsy}`, value: v, bonus_type: 'condition_value' }] : []),
     ...(ON[key] ?? []).map((a) => ({ target: 'class_dc', compute: WHEN_NODE, args: { node: `key_attribute.${a}`, value: -v }, bonus_type: 'status' })),
-    ...(clumsy === 'clumsy' ? [{ ...FINESSE_ATTACK, compute: FINESSE_CLUMSY, args: { value: v }, bonus_type: 'finesse_clumsy' }] : []),
-    ...(key === 'enfeebled' ? [{ ...FINESSE_ATTACK, compute: FINESSE_ENFEEBLED, args: { value: v } }] : []),
+    ...(clumsy === 'clumsy' ? [{ ...FINESSE_ATTACK, compute: FINESSE_CLUMSY, args: { value: v }, bonus_type: 'finesse_clumsy' }, { ...FINESSE_DAMAGE, compute: FINESSE_DAMAGE_CLUMSY, args: { value: v }, bonus_type: 'finesse_clumsy' }] : []),
+    ...(key === 'enfeebled' ? [{ ...FINESSE_ATTACK, compute: FINESSE_ENFEEBLED, args: { value: v } }, { ...FINESSE_DAMAGE, compute: FINESSE_DAMAGE_ENFEEBLED, args: { value: v } }] : []),
     ...(key === 'drained' ? [{ target: 'hp_max', compute: DRAINED_HP_CHARACTER, args: { value: v } }] : []),
   ];
 }

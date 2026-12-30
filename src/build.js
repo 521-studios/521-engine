@@ -835,6 +835,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         // A heritage of the given ancestry, or a versatile one, which names none (fc82.6).
         const a = v(want);
         if (a !== SKIP && record.ancestry !== undefined && record.ancestry !== a) return { reason: `a heritage of ${record.ancestry}, not ${a}` };
+      } else if (k === 'class' || k === 'kind') {
+        // A subclass record's own class and kind (fc82.41: the Rogue's rackets).
+        if (record[k] !== want) return { reason: `${k} is not ${want}` };
       } else if (k === 'level') {
         const l = record.level ?? 0;
         const [min, max] = [v(want?.min, true), v(want?.max, true)];

@@ -334,6 +334,13 @@ function classRules(published) {
   if (c.key_attribute?.or_other || !keys.length) not_encoded.push(`Key attribute: ${c.key_attribute?.text ?? 'not printed'}`);
   else if (keys.length === 1) effects.push(...keyEffects(keys[0]));
   else choices.push({ id: 'key-attribute', level: 1, options: keys, effects: keyEffects('{pick}') });
+  // "Dexterity or an option from rogue's racket": the printed ones, and any other while class.<slug>.key.<attribute> is
+  // above 0, which the subclass sets (fc82.41). The line above stays until an overlay says it encodes it.
+  if (c.key_attribute?.or_other && keys.length) {
+    for (const t of ATTRIBUTES.filter((x) => !keys.includes(x))) nodes[`class.${cls}.key.${t}`] = { base: 0 };
+    choices.push({ id: 'key-attribute', level: 1, options: ATTRIBUTES.map((t) => (keys.includes(t) ? t : { id: t, when: { node: `class.${cls}.key.${t}`, min: 1 } })), effects: keyEffects('{pick}'),
+      ...(typeof c.key_attribute.text === 'string' ? { text: c.key_attribute.text } : {}) });
+  }
 
   const p = c.proficiencies ?? {};
   for (const group of ['perception', 'saving_throws', 'class_dc', 'defenses', 'attacks']) {
@@ -347,22 +354,24 @@ function classRules(published) {
     }
   }
   // Skills by their words: "your choice of X or Y" is a choice, a plain skill name a fixed rank. Each sets
-  // skills.class_trains.<skill>, so a skill trained before the class gives another pick (fc82.38).
-  const trains = (s) => ({ target: `skills.class_trains.${s}`, value: 1 });
+  // skills.class_trains.<skill>, shared by every class (Elven Lore reads it), and class.<slug>.trains.<skill>, this class's
+  // own, so a skill trained before the class gives another pick (fc82.38). A subclass that trains a skill sets both.
+  for (const s of Object.keys(SKILL_ATTRIBUTES)) nodes[`class.${cls}.trains.${s}`] = { base: 0 };
+  const trains = (s) => [{ target: `skills.class_trains.${s}`, value: 1 }, { target: `class.${cls}.trains.${s}`, value: 1 }];
   let n = 0;
   for (const e of list(p.skills)) {
     const name = String(e?.name ?? '').toLowerCase();
     const rank = RANK[String(e?.rank ?? '').toLowerCase()];
     const either = name.match(/^your choice of ([a-z]+) or ([a-z]+)$/);
     if (rank && either && either.slice(1).every((s) => s in SKILL_ATTRIBUTES)) {
-      choices.push({ id: n++ ? `class-skill-${n}` : 'class-skill', level: 1, options: either.slice(1), effects: [rankUp('skills.{pick}', rank), trains('{pick}')] });
-    } else if (rank && name in SKILL_ATTRIBUTES) effects.push(rankUp(`skills.${name}`, rank), trains(name));
+      choices.push({ id: n++ ? `class-skill-${n}` : 'class-skill', level: 1, options: either.slice(1), effects: [rankUp('skills.{pick}', rank), ...trains('{pick}')] });
+    } else if (rank && name in SKILL_ATTRIBUTES) effects.push(rankUp(`skills.${name}`, rank), ...trains(name));
     else if (!(Number.isInteger(p.additional_skills) && /^a number of (additional )?skills equal to/.test(name))) not_encoded.push(`${e?.rank ?? ''} in ${e?.name ?? ''}`.trim());
   }
   if (Number.isInteger(p.additional_skills)) {
     // Intelligence plus the class's number, at least 0, plus one per skill the class trains that was already trained.
     nodes['class.{app}.skill_slots'] = { base: 0 };
-    effects.push({ target: 'class.{app}.skill_slots', compute: SKILL_SLOTS, args: { min: 0, plus: p.additional_skills, trains: 'skills.class_trains', skills: Object.keys(SKILL_ATTRIBUTES) } });
+    effects.push({ target: 'class.{app}.skill_slots', compute: SKILL_SLOTS, args: { min: 0, plus: p.additional_skills, trains: `class.${cls}.trains`, skills: Object.keys(SKILL_ATTRIBUTES) } });
     choices.push({ id: 'skills', level: 1, count: { node: 'class.{app}.skill_slots' }, distinct: true, from: { list: 'skills' }, new: 'skill',
       text: "If your class would make you trained in a skill you're already trained in (typically due to your background), you can select another skill to become trained in. (Player Core p. 92)",
       effects: [rankUp('skills.{pick}', 1)] });
@@ -428,7 +437,7 @@ const repeatable = (text) => {
 export function mergeOverlay(published, overlay, { variant } = {}) {
   // A published feat or heritage with no overlay and not reviewed as needing nothing says so (fc82.39), so a sheet
   // never looks complete when it isn't.
-  const unread = overlay == null && ['feat', 'heritage'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
+  const unread = overlay == null && ['feat', 'heritage', 'subclass'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
   overlay ??= {};
   const grade = graded(published, variant);
   const armed = shieldAttacks(grade.json);
@@ -443,6 +452,8 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(traits.length ? { traits } : {}),
     // A heritage's ancestry, by name (fc82.6): the remastered and legacy Elf are different records.
     ...(typeof published?.heritage?.ancestry?.name === 'string' ? { ancestry: entryId(published.heritage.ancestry.name) } : {}),
+    // A subclass's class and kind, for a choice's filter (fc82.41): rogue, racket.
+    ...(published?.type === 'subclass' ? Object.fromEntries(['class', 'kind'].filter((k) => typeof body?.[k] === 'string').map((k) => [k, entryId(body[k])])) : {}),
     ...((r) => (r ? { repeatable: r } : {}))(published?.type === 'feat' ? repeatable(JSON.stringify(body ?? null)) : undefined),
   };
   overlay = { ...own, ...overlay };
@@ -454,9 +465,12 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   // A DC that's "your class DC or spell DC, whichever is higher", or "the higher of", or "class DC or your spell DC"
   // (about 200 records in pfsrd2-data), has no node yet (fc82.32).
   if (/class DC or (?:your )?spell DC/i.test(JSON.stringify(published ?? null))) rules.not_encoded.push('A DC of your class DC or spell DC, whichever is higher: not on the sheet');
-  // A named class feature print lists and the overlay doesn't grant is not_encoded, so nothing goes missing silently.
+  // A named class feature print lists ("sneak attack 2d6" is sneak attack's) and the overlay doesn't grant is not_encoded, so nothing goes missing silently.
   const granted = new Set((overlay.grants ?? []).map((g) => g?.feature));
-  for (const f of rules.features ?? []) if (!granted.has(f.name.toLowerCase())) rules.not_encoded.push(`${f.name} (level ${f.level})`);
+  for (const f of rules.features ?? []) if (!granted.has(f.name.toLowerCase().replace(/ \d+d\d+$/, ''))) rules.not_encoded.push(`${f.name} (level ${f.level})`);
+  // encodes: lines print leaves unread that the overlay's own rules cover (fc82.41: the Rogue's racket gives its key attribute
+  // and skills).
+  if (overlay.encodes) rules.not_encoded = rules.not_encoded.filter((line) => !overlay.encodes.includes(line));
   // An overlay that lists Strikes and writes none of their nodes gets them from the printed mode (fc82.6: the Fist).
   // A published weapon whose overlay lists none gets its Strikes from print (fc82.33); an overlay's own win whole.
   const strikes = overlay.strikes ?? grade.strikes ?? armed?.strikes ?? (published?.type === 'weapon' ? defaultStrikes(published) : undefined);
@@ -477,7 +491,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     if (both) throw new Error(`${overlay.id}: the overlay declares ${kind} ${both}, which the published record gives`);
   }
   // The Strikes built replace the listed ones: one whose mode prints no damage is never listed (review of #153).
-  const { strikes: _listed, ...rest } = overlay;
+  const { strikes: _listed, encodes: _encodes, ...rest } = overlay;
   return {
     ...rest, json: published,
     ...(grade.waits ? { waits: grade.waits } : {}), ...(grade.repeatable && rest.repeatable === undefined ? { repeatable: true } : {}),

@@ -103,6 +103,26 @@ const untrainedImprovisation = ({ graph, args }) => { const l = graph.resolve('l
 // Elven Lore (Player Core p. 48): how many of its skills the background, heritage or class trains anyway, each giving
 // another skill in its place.
 const alreadyTrained = ({ graph, args }) => args.skills.filter((s) => graph.resolve(`skills.before_class.${s}`) > 0 || graph.resolve(`skills.class_trains.${s}`) > 0).length;
+// Sneak attack's dice on a Strike (Player Core p. 165): all of them if the Strike qualifies as printed, or, while any_weapon
+// is above 0 (Ruffian), if its die is within the limit; else none.
+const sneakAttack = ({ graph, args }) => (args.qualifies || (args.max !== undefined && graph.resolve('sneak_attack.any_weapon') > 0 && graph.resolve(args.die) <= args.max) ? graph.resolve('sneak_attack.dice') : 0);
+// Ruffian's critical specialization: a root node's value while the weapon's die is within the same limit.
+const smallDie = ({ graph, args }) => (graph.resolve(args.die) <= args.max ? graph.resolve(args.node) : 0);
+// A finesse melee Strike's damage: Strength, or the better of Strength and Dexterity while finesse_damage.dex is above 0
+// (Thief, Player Core p. 167: "you can add your Dexterity modifier to the damage roll instead").
+const finesseDamage = ({ graph }) => (graph.resolve('finesse_damage.dex') > 0 ? Math.max(graph.resolve('attributes.str'), graph.resolve('attributes.dex')) : graph.resolve('attributes.str'));
+// That damage under clumsy and enfeebled, as the finesse attack's lines are: together they give the better attribute after
+// both penalties. Frightened and sickened don't reach damage. Without Thief, enfeebled takes its whole value and clumsy nothing.
+const finesseDamageClumsy = ({ graph, args }) => {
+  if (graph.resolve('finesse_damage.dex') <= 0) return 0;
+  const [str, dex] = [graph.resolve('attributes.str'), graph.resolve('attributes.dex')];
+  return Math.max(str, dex - args.value) - Math.max(str, dex);
+};
+const finesseDamageEnfeebled = ({ graph, args }) => {
+  if (graph.resolve('finesse_damage.dex') <= 0) return -args.value;
+  const [str, dex] = [graph.resolve('attributes.str'), graph.resolve('attributes.dex') - graph.resolve('condition_value.clumsy')];
+  return Math.max(str - args.value, dex) - Math.max(str, dex);
+};
 
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:82c58646b5cb': strikeRank, 'cmp:d83fea3f596e': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
@@ -112,7 +132,8 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:447aa816e94c': whenNode, 'cmp:9836dec097ab': criticalSpecialization, 'cmp:98740d49e2f6': armorCheck,
   'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:f890761a6062': skillSlots,
-  'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:cd62f6605366': alreadyTrained };
+  'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:cd62f6605366': alreadyTrained,
+  'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
@@ -138,3 +159,8 @@ export const SKILL_SLOTS = 'cmp:f890761a6062';
 export const BY_RANK = 'cmp:00bbace46ba6';
 export const UNTRAINED_IMPROVISATION = 'cmp:5fcac980cc19';
 export const ALREADY_TRAINED = 'cmp:cd62f6605366';
+export const SNEAK_ATTACK = 'cmp:77dad2bcbd40';
+export const SMALL_DIE = 'cmp:fe09cd947d7c';
+export const FINESSE_DAMAGE = 'cmp:4df4d85ea58a';
+export const FINESSE_DAMAGE_CLUMSY = 'cmp:379d7661e25f';
+export const FINESSE_DAMAGE_ENFEEBLED = 'cmp:a5111249930e';

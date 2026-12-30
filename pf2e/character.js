@@ -48,6 +48,8 @@ const switchesOn = (s) => {
   for (const p of PARTS) for (const [k, x] of s[p]) if (!keys.has(k)) keys.set(k, x);
   return [...keys].sort(([a], [b]) => cmp(a, b));
 };
+// A component with a switch and nothing to roll, on or off (sneak attack on a Strike it doesn't reach), isn't written.
+const empty = (c) => c.against !== undefined && ['count', 'flat'].every((p) => c[p].resolved === 0 && !c[p].situational);
 const onDice = (s, k) => s.count.has(k) || s.die.has(k);
 // A component's formula from its count, die and flat explain()s, each in switch k's situation if it has one there.
 // Each .situational entry already holds that switch's total, so one explain serves every switch (521-Architect on #132:
@@ -210,6 +212,10 @@ function write(result, { name, license } = {}, graph, drawn) {
   const features = applications.filter((a) => a.record.type === 'class_feature')
     .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name, path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path)); // a given one has no slot: first
+  // A class's subclass (fc82.41: the Rogue's racket), with what its own choices hold.
+  const subclasses = applications.filter((a) => a.record.type === 'subclass')
+    .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), kind: a.record.kind, subclass: refOf(a), ...picked(a), path: a.path }))
+    .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   const character = {
     ...Object.fromEntries(TOP.map((t) => [t, top[t] ? refOf(top[t]) : null])),
     key_attribute: key?.value ?? null,
@@ -220,6 +226,7 @@ function write(result, { name, license } = {}, graph, drawn) {
       .sort((a, b) => a.level - b.level || cmp(a.slot, b.slot) || ATTRIBUTES.indexOf(a.attribute) - ATTRIBUTES.indexOf(b.attribute)),
     feats: feats.map(({ path, ...f }) => f),
     class_features: features.map(({ path, ...f }) => f),
+    ...(subclasses.length ? { subclasses: subclasses.map(({ path, ...s }) => s) } : {}),
     // Everything put on the character without a slot (fc82.19 c): by level, then step id. A given feat or class feature
     // is in feats or class_features too, with no slot.
     // Notes (fc82.19, labs.md §3): by step id, each naming what it's about, never a place on the sheet.
@@ -297,7 +304,7 @@ function write(result, { name, license } = {}, graph, drawn) {
       // The printed components first, then appended ones; a printed one's situational lines go in its notes. A component
       // with a switch ("+1d6 persistent vitality vs. undead") is a note on the first one, never in the list a reader adds
       // up; the document is always the default state, every switch off (fc82.21).
-      const all = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough) : [];
+      const all = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough && !empty(c)) : [];
       const damage = drawn ? all : all.filter(([c]) => c.against === undefined);
       // Its words keep persistent, splash and its own notes; a line on it with another switch is a note of both.
       // Read in one view with its own switch on, only its three numbers: their situational entries are then "its switch
@@ -407,16 +414,25 @@ function write(result, { name, license } = {}, graph, drawn) {
   // whole (its own row stays, struck through). By level, name and application path; class features add to the list.
   const reacts = (a) => a?.action_type?.name === 'Reaction' || (a?.action_type?.name === 'Free Action' && typeof a.trigger === 'string' && a.trigger.trim() !== '');
   const struck = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
-  const printed = applications.filter((a) => ['feat', 'heritage', 'background'].includes(a.record.type) && !a.user && !struck.has(a.path) && a.record.json?.[a.record.type])
+  // A class feature's are in its class's record, under the feature's name (fc82.41: Debilitating Strike).
+  const bodyOf = (a) => (a.record.type === 'class_feature' ? applications.find((x) => x.record.type === 'class' && x.record.json?.['entry-id'] === a.record.class?.entry_id)?.record.json.class?.features?.find((f) => f?.name === a.record.feature)
+    : a.record.json?.[a.record.type]);
+  const printed = applications.filter((a) => ['feat', 'heritage', 'background', 'class_feature'].includes(a.record.type) && !a.user && !struck.has(a.path) && bodyOf(a))
     .sort((a, b) => a.level - b.level || cmp(a.record.name ?? '', b.record.name ?? '') || cmp(a.path, b.path));
   for (const a of printed) {
     const { json } = a.record;
-    const body = json[a.record.type];
+    const body = bodyOf(a);
     if (a.record.type === 'feat' && reacts(body) && Number.isInteger(json.aonid) && !unnamed(json)) {
       react(`Feats:${json.aonid}`, section('ability', { name: json.name.trim(), ability_type: 'reactive', action_type: section('action_type', { name: body.action_type.name }),
         links: [{ alt: json.name.trim(), aonid: json.aonid, 'game-obj': 'Feats', name: json.name.trim(), type: 'link' }] }), [a.path]);
     }
     for (const x of (Array.isArray(body.abilities) ? body.abilities : []).filter((x) => reacts(x) && !unnamed(x))) {
+      // One that links to its action's own entry is that link, as Reactive Strike's is.
+      if (a.record.type === 'class_feature' && LINKED.includes(x.link?.['game-obj']) && Number.isInteger(x.link.aonid)) {
+        react(`${x.link['game-obj']}:${x.link.aonid}`, section('ability', { name: x.name.trim(), ability_type: 'reactive', action_type: section('action_type', { name: x.action_type.name }),
+          links: [{ alt: x.name.trim(), aonid: x.link.aonid, 'game-obj': x.link['game-obj'], name: x.name.trim(), type: 'link' }] }), [a.path]);
+        continue;
+      }
       const row = { ...JSON.parse(JSON.stringify(x)), ability_type: 'reactive' };
       react(JSON.stringify(row), row, [a.path]);
     }
@@ -426,14 +442,14 @@ function write(result, { name, license } = {}, graph, drawn) {
 
   // Automatic abilities (fc82.14, 521-Architect): rules that change no number, on the sheet where a printed creature has
   // them. Each { id, name } with a link (aonid, game_obj), its text, or printed: true, the text of the printed ability of
-  // that name on the record that adds it. on: 'hitpoints' puts it on the Hit Points line (void healing). After chain and
+  // that name on the record that adds it, or a class feature's own. on: 'hitpoints' puts it on the Hit Points line (void healing). After chain and
   // wood's abilities, whose paths keep their indexes. A bad entry is skipped and reported.
   const autos = { hitpoints: [], defense: [] };
   const seen = new Set();
   for (const e of result.held?.['abilities.automatic'] ?? []) {
     const link = e.aonid !== undefined || e.game_obj !== undefined;
     const from = e.printed === true ? (e.sources ?? []).map((src) => applications.find((a) => a.path === src.slice(src.lastIndexOf('@') + 1)))
-      .map((a) => a?.record.json?.[a.record.type]?.abilities?.find((x) => x?.name === e.name && typeof x.text === 'string')).find(Boolean) : undefined;
+      .map((a) => a && [...(bodyOf(a)?.abilities ?? []), ...(a.record.type === 'class_feature' ? [bodyOf(a)] : [])].find((x) => x?.name === e.name && typeof x.text === 'string')).find(Boolean) : undefined;
     const why = unnamed(e) ? 'no name' : ![undefined, 'hitpoints'].includes(e.on) ? 'no known place'
       : link && !LINKED.includes(e.game_obj) ? 'no known game_obj' : link && !Number.isInteger(e.aonid) ? 'no aonid'
         : e.printed === true && !from ? 'no printed ability' : !link && !from && (typeof e.text !== 'string' || !e.text.trim()) ? 'no text' : undefined;
@@ -493,6 +509,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   listed('/character/feats', featApps);
   listed('/character/given', givenApps.map((a) => a.path));
   listed('/character/class_features', featureApps);
+  listed('/character/subclasses', subclasses.map((s) => s.path));
   listed('/stat_block/gear', equipped.map((a) => a.path));
   // A list entry names every application (or pick's step) that adds it: its sources are '<record>@<app>'.
   const appsOf = (list, id) => (result.held?.[list] ?? []).find((e) => e.id === id)?.sources.map((src) => src.slice(src.lastIndexOf('@') + 1));
