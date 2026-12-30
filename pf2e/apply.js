@@ -7,7 +7,7 @@ import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
 import { WEAPONS } from './weapons.js';
-import { averageDamage, defaultRank, moveKnowledgeDcs, proficiency, rate } from './level.js';
+import { averageDamage, defaultRank, isMarked, moveKnowledgeDcs, moveLevelValues, proficiency, rate } from './level.js';
 import { isBomb } from './bombs.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -666,7 +666,8 @@ function addFlat(formula, amount) {
 const objectOr = (v) => (isObject(v) ? v : {});
 const listOr = (v) => (Array.isArray(v) ? v : []);
 
-// The numbers a level step moves, each as [pointer, table, value the column is read from].
+// The numbers a level step moves, each as [pointer, table, value the column is read from]. Not one marked level_value
+// (6vuhg): moveLevelValues moves it.
 function levelNumbers(sb) {
   const out = [];
   const add = (pointer, table, value, by = value) => { if (Number.isFinite(value) && Number.isFinite(by)) out.push([pointer, table, by]); };
@@ -675,7 +676,7 @@ function levelNumbers(sb) {
   for (const k of ['fort', 'ref', 'will']) add(`/stat_block/defense/saves/${k}/value`, 'save', d.saves?.[k]?.value);
   add('/stat_block/defense/hitpoints/0/hp', 'hp', d.hitpoints?.[0]?.hp);
   listOr(d.hitpoints).forEach((h, i) => {
-    for (const k of ['resistances', 'weaknesses']) listOr(h?.[k]).forEach((r, j) => add(`/stat_block/defense/hitpoints/${i}/${k}/${j}/value`, 'resistance', r?.value));
+    for (const k of ['resistances', 'weaknesses']) listOr(h?.[k]).forEach((r, j) => !isMarked(r) && add(`/stat_block/defense/hitpoints/${i}/${k}/${j}/value`, 'resistance', r?.value));
   });
   add('/stat_block/senses/perception/value', 'perception', sb.senses?.perception?.value);
   listOr(sb.statistics?.skills).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
@@ -710,6 +711,7 @@ function levelStep(doc, { by, mode }) {
   if (!Number.isSafeInteger(type?.level)) return fail('the creature has no level to change');
   const [from, to] = [type.level, type.level + by];
   type.level = to;
+  moveLevelValues(out.stat_block, from, to);
   if (mode === 'keep') return { doc: out, status: 'applied' };
   for (const l of [from, to]) if (l < -1 || l > 24) return fail(`the GM Core tables run from level -1 to 24, so level ${l} can't move its numbers; keep them instead`);
   moveNumbers(out, from, to);
@@ -823,6 +825,7 @@ export function moveItem(section, item, fromLevel, toLevel) {
   const at = `${section}/0`;
   const inRange = [fromLevel, toLevel].every((l) => Number.isSafeInteger(l) && l >= -1 && l <= 24);
   const moved = inRange ? moveNumbers(doc, fromLevel, toLevel).filter((m) => m.pointer.startsWith(`${at}/`)) : [];
+  for (const m of moveLevelValues(doc.stat_block, fromLevel, toLevel)) moved.push({ pointer: `/stat_block/${m.path.join('/')}`, from: m.from, to: m.to });
   const movedAt = new Set(moved.map((m) => m.pointer.slice(at.length)));
   out.moved = moved.filter((m) => m.from !== m.to).map(({ pointer, from, to }) => ({ path: pointer.slice(at.length), from, to }));
   if (!inRange) {

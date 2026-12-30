@@ -1026,3 +1026,77 @@ test('base_has_no_dc only inside a select option: still worked out on the base c
   assert.equal(level(undefined), 6, 'the base had no DC (the grant added one): applied');
   assert.equal(level(18), 5, 'the base had one: not applied');
 });
+
+// ---- level_value: numbers print makes equal to the creature's level (6vuhg). As pfsrd2-data-api's level_value_test.go. ----
+const lvMark = (times, minimum) => ({ level_value: { times, ...(minimum === undefined ? {} : { minimum }) } });
+const lvRes = (rest, ...except) => ({ name: 'all', subtype: 'resistance', ...(except.length ? { modifiers: except.map((name) => ({ name })) } : {}), ...rest });
+const lvUp = (value) => ({ operation: 'adjustment', target: '$.creature_type.level', value });
+const lvAdd = (rest, ...except) => ({ operation: 'add_item', target: '$.defense.hitpoints[*].resistances', item: lvRes(rest, ...except) });
+const lvHeal = (rest, more) => ({ operation: 'add_item', target: '$.defense.hitpoints[*].automatic_abilities', item: { name: 'fast healing', ...rest }, ...more });
+const lvDoc = (level, hp, type = {}) => ({ stat_block: { creature_type: { ...type, ...(level === null ? {} : { level }) }, defense: { hitpoints: [hp] } } });
+// Each step is one change; with the patch document too, which must not fall back to recording the whole apply again.
+const lvRun = (doc, steps) => {
+  const template = { monster_template: { changes: steps.map((s) => ({ change_category: 'test', effects: [s].flat() })) } };
+  const out = applyTemplate(doc, template);
+  const said = [];
+  assert.deepEqual(applyTemplateResult(doc, template, [], { warn: (m) => said.push(m) }).creature, out);
+  assert.deepEqual(said.filter((m) => !/level_value on|resolves to nothing/.test(m)), []);
+  return out.stat_block;
+};
+
+test('level_value: worked out when added, follows each later level change once, and merges with a same-name item', () => {
+  const one = lvMark(1);
+  const cases = {
+    'added at the level, then follows it': [7, [], [lvAdd(one), lvUp(1)], [lvRes({ value: 8, ...one })]],
+    'twice': [6, [], [lvAdd(lvMark(2)), lvUp(1)], [lvRes({ value: 14, ...lvMark(2) })]],
+    'half, rounded down': [7, [], [lvAdd(lvMark(0.5))], [lvRes({ value: 3, ...lvMark(0.5) })]],
+    'half, odd to even': [7, [], [lvAdd(lvMark(0.5)), lvUp(1)], [lvRes({ value: 4, ...lvMark(0.5) })]],
+    'not moved by its own change': [6, [], [[lvUp(1), lvAdd(one)]], [lvRes({ value: 7, ...one })]],
+    'level first or last, the same': [7, [], [lvUp(1), lvAdd(one)], [lvRes({ value: 8, ...one })]],
+    'minimum holds, then passes': [1, [], [lvAdd(lvMark(1, 3)), lvUp(1), lvUp(2)], [lvRes({ value: 4, ...lvMark(1, 3) })]],
+    'level -1 gives 0': [-1, [], [lvAdd(one)], [lvRes({ value: 0, ...one })]],
+    'half of -1 is 0 too, then up': [-1, [], [lvAdd(lvMark(0.5)), lvUp(3)], [lvRes({ value: 1, ...lvMark(0.5) })]],
+    "a GM's bonus stays": [7, [lvRes({ value: 10, ...one })], [lvUp(1)], [lvRes({ value: 11, ...one })]],
+    'weak lowers it': [7, [lvRes({ value: 7, ...one })], [lvUp(-1)], [lvRes({ value: 6, ...one })]],
+    'its own text follows': [7, [{ ...lvRes({ value: 7, ...one }), name: 'all 7', text: '7, not 17' }], [lvUp(1)], [{ ...lvRes({ value: 8, ...one }), name: 'all 8', text: '8, not 17' }]],
+    'unmarked stays': [7, [lvRes({ value: 7 })], [lvUp(1)], [lvRes({ value: 7 })]],
+    'printed tie takes the mark': [7, [lvRes({ value: 7 })], [lvAdd(one), lvUp(1)], [lvRes({ value: 8, ...lvMark(1, 7) })]],
+    'printed higher waits for the level': [6, [lvRes({ value: 7 })], [lvAdd(one), lvUp(1)], [lvRes({ value: 7, ...lvMark(1, 7) })]],
+    'then passes it': [6, [lvRes({ value: 7 })], [lvAdd(one), lvUp(1), lvUp(1)], [lvRes({ value: 8, ...lvMark(1, 7) })]],
+    'and never drops below it': [6, [lvRes({ value: 7 })], [lvAdd(one), lvUp(2), lvUp(-4)], [lvRes({ value: 7, ...lvMark(1, 7) })]],
+    'printed lower': [7, [lvRes({ value: 3 })], [lvAdd(one)], [lvRes({ value: 7, ...lvMark(1, 3) })]],
+    'marked, then an unmarked higher': [5, [lvRes({ value: 5, ...one })], [lvAdd({ value: 9 })], [lvRes({ value: 9, ...lvMark(1, 9) })]],
+    'marked, then an unmarked lower': [5, [lvRes({ value: 5, ...one })], [lvAdd({ value: 3 })], [lvRes({ value: 5, ...lvMark(1, 3) })]],
+    "the mark's own minimum is higher": [2, [lvRes({ value: 2 })], [lvAdd(lvMark(1, 6))], [lvRes({ value: 6, ...lvMark(1, 6) })]],
+    "two marks, the higher's stays": [5, [lvRes({ value: 5, ...one })], [lvAdd(lvMark(2))], [lvRes({ value: 10, ...lvMark(2) })]],
+    'two marks, the first is higher': [5, [lvRes({ value: 10, ...lvMark(2) })], [lvAdd(one)], [lvRes({ value: 10, ...lvMark(2) })]],
+    'other modifiers join, each as it was': [5, [lvRes({ value: 9 }, 'except silver')], [lvAdd(one)], [lvRes({ value: 9 }, 'except silver'), lvRes({ value: 5, ...one })]],
+    'covered by other modifiers only': [5, [lvRes({ value: 9 })], [lvAdd(one, 'except silver')], [lvRes({ value: 9 })]],
+    'merges, then drops what it covers': [5, [lvRes({ value: 5 }, 'except silver'), lvRes({ value: 3 })], [lvAdd(one)], [lvRes({ value: 5, ...lvMark(1, 3) })]],
+    'merges though a broader one covers': [5, [lvRes({ value: 9 }), lvRes({ value: 3 }, 'except silver')], [lvAdd(one, 'except silver')], [lvRes({ value: 9 }), lvRes({ value: 5, ...lvMark(1, 3) }, 'except silver')]],
+    'no level, minimum': [null, [], [lvAdd(lvMark(1, 3))], [lvRes({ value: 3, ...lvMark(1, 3) })]],
+    'a bad mark on the creature stays': [7, [lvRes({ value: 7, ...lvMark(3) })], [lvUp(1)], [lvRes({ value: 7, ...lvMark(3) })]],
+    'a mark with no number there stays': [7, [lvRes(one)], [lvUp(1)], [lvRes(one)]],
+    'a good mark replaces a bad one': [7, [lvRes({ value: 7, ...lvMark(3) })], [lvAdd(one)], [lvRes({ value: 7, ...lvMark(1, 7) })]],
+  };
+  for (const [name, [level, resistances, steps, want]] of Object.entries(cases)) {
+    assert.deepEqual(lvRun(lvDoc(level, resistances.length ? { resistances } : {}), steps).defense.hitpoints[0].resistances, want, name);
+  }
+  assert.deepEqual(lvRun(lvDoc(null, {}), [lvAdd(one)]).defense.hitpoints, [{}], 'no level, no minimum: nothing');
+  const heal = (level, have, ...steps) => lvRun(lvDoc(level, { automatic_abilities: have }), steps).defense.hitpoints[0].automatic_abilities;
+  assert.deepEqual(heal(7, [{ name: 'Fast Healing', value: 10 }], lvHeal(one), lvUp(3), lvUp(1)), [{ name: 'Fast Healing', value: 11, ...lvMark(1, 10) }], 'fast healing merges as well');
+  assert.deepEqual(heal(0, [], lvHeal(one), lvUp(1)), [{ name: 'fast healing', value: 1, ...one }], 'a level 0 Bloody, then Elite');
+  assert.deepEqual(heal(7, [], { operation: 'add_items', target: '$.defense.hitpoints[*].automatic_abilities', item: { name: 'x', value: 9, ...one } }, lvUp(1)), [{ name: 'x', value: 10, ...one }], 'add_items keeps the number given');
+  const family = { options: [{ name: 'all', value: 7, ...one }] };
+  assert.deepEqual(lvRun(lvDoc(7, {}, { family }), [lvUp(1)]).creature_type.family, family, "an embedded family's options stay");
+});
+
+test('level_value: a bad mark in what a change adds fails the apply, even where the effect would do nothing', () => {
+  const add_items = (item) => ({ operation: 'add_items', target: '$.defense.hitpoints[*].automatic_abilities', item });
+  for (const [effect, why] of [
+    [lvAdd(lvMark(3)), /times/], [lvAdd({ level_value: {} }), /times/], [lvAdd({ level_value: 1 }), /times/], [lvAdd(lvMark(1, '3')), /minimum/],
+    [lvAdd({ value: 5, ...lvMark(1) }), /not with/], [{ ...lvAdd(lvMark(1)), value_from: '$.creature_type.level' }, /not with/],
+    [add_items({ name: 'x', ...lvMark(1) }), /no value/], [lvHeal({ ability: lvRes(lvMark(1)) }), /no value/],
+    [{ ...lvAdd(lvMark(3)), conditional: '$.creature_type.level > 20' }, /times/], [{ ...lvAdd(lvMark(3)), target: '$.nowhere[*].list' }, /times/],
+  ]) assert.throws(() => applyTemplate(lvDoc(7, {}), { monster_template: { changes: [{ effects: [effect] }] } }), why, JSON.stringify(effect));
+});

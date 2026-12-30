@@ -187,3 +187,14 @@ test('the Resistances and Weaknesses table is the book\'s (GM Core p. 119; the G
   assert.deepEqual(TABLES.resistance.columns, ['maximum', 'minimum']);
   assert.deepEqual([-1, 0, 7, 8, 16, 17, 23, 24].map(row), [[1, 1], [3, 1], [10, 5], [11, 6], [19, 9], [19, 10], [25, 13], [26, 13]]);
 });
+
+test("level_value (6vuhg): both modes of a level step move a marked number by the level's difference, a borrowed item's too", () => {
+  const mark = { level_value: { times: 2, minimum: 6 } };
+  const weak = { name: 'critical hits', subtype: 'weakness', value: 14, ...mark };
+  const doc = { stat_block: { creature_type: { level: 6 }, defense: { hitpoints: [{ hp: 100, weaknesses: [weak, { name: 'fire', subtype: 'weakness', value: 10 }] }] } } };
+  const step = (mode, by = 1) => applyStep(doc, { kind: 'level', id: 'l', on: true, v: 1, params: { by, mode } }).doc.stat_block.defense.hitpoints[0].weaknesses;
+  assert.deepEqual([step('keep')[0].value, step('move')[0].value], [16, 16], "a GM's +2 stays");
+  assert.deepEqual([step('keep', 6)[1].value, step('move', 6)[1].value > 10], [10, true], 'an unmarked one moves by the table, and only in move');
+  const r = moveItem('/stat_block/defense/hitpoints/0/weaknesses', weak, 6, 2);
+  assert.deepEqual([r.item, r.moved, r.left], [{ ...weak, value: 8 }, [{ path: '/value', from: 14, to: 8 }], []]);
+});
