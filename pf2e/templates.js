@@ -526,8 +526,13 @@ function weaponContains(wp, want) {
 }
 // A formula cut to three-quarters of its average (e9zx7, Impossible Lands p. 333: "three-quarters that damage"; print gives no
 // rounding, so pm-masterwork-tools ruled it): the dice stay if their own average fits, else the die steps down, then the
-// number of dice, to 1d4 at the least; what is left over is the flat bonus, rounded down. A flat number: at least 1.
+// number of dice, to 1d4 at the least; what is left over is the flat bonus, rounded down. A flat number: at least 1. A cut
+// that would average more than the source (1d4 from a 1d4-1) leaves it as it is, so a copy never beats its original.
 function threeQuarters(formula) {
+  const cut = cutFormula(formula);
+  return averageDamage(cut) > averageDamage(formula) ? formula : cut;
+}
+function cutFormula(formula) {
   const m = formula.match(DICE);
   if (!m) return String(Math.max(1, Math.floor((Number(formula) * 3) / 4)));
   let [count, die] = [Number(m[1]), Number(m[2])];

@@ -462,7 +462,7 @@ test('add_strike copy: the most damaging melee Strike or the most damaging agile
 
 test('add_strike copy agile, with no agile Strike: three-quarters of the most damaging one', () => {
   const cut = (formula) => lastStrike(withStrikes(melee('axe', formula)), TENTACLE).damage[0].formula;
-  const cases = { '2d8+9': '2d8+4', '2d12': '2d8', '3d4': '2d4', '1d4': '1d4', '1d12': '1d8', '1d6+1': '1d4', '2d12+12': '2d12+5', '3d10+15': '3d10+7', '1d20': '1d12+1', '4d4': '3d4', '1d6-1': '1d4', 10: '7', 1: '1' };
+  const cases = { '2d8+9': '2d8+4', '2d12': '2d8', '3d4': '2d4', '1d4': '1d4', '1d12': '1d8', '1d6+1': '1d4', '2d12+12': '2d12+5', '3d10+15': '3d10+7', '1d20': '1d12+1', '4d4': '3d4', '1d6-1': '1d4', '1d4-1': '1d4-1', '1d6-3': '1d6-3', '1d6-2': '1d6-2', 10: '7', 1: '1', 0: '0' };
   assert.deepEqual(Object.fromEntries(Object.keys(cases).map((f) => [f, cut(f)])), Object.fromEntries(Object.entries(cases)));
 });
 
@@ -498,6 +498,16 @@ test('a Strike picked after a longer reach gets it too: the picks\' order change
   }
   const only = run(doc(), { ...LONGER, target: "$.offense.offensive_actions[?(@.attack.weapon=='battle axe')].attack" }, MAW).offense.offensive_actions.at(-1).attack;
   assert.equal(only.traits.some((t) => t.name === 'Reach'), false, 'a longer reach on one Strike is that Strike\'s');
+});
+
+test('a tentacle cut from a very weak Strike never beats it, so the maw is the same in either order; HP on hitpoints[0] leaves other entries alone', () => {
+  for (const effects of [[MAW, TENTACLE], [TENTACLE, MAW]]) {
+    const template = T(...effects.map((e) => ({ operation: 'select', target: e.target, selection: { options: [{ name: e.item.weapon, effects: [e] }] } })));
+    const strikes = applyTemplate(withStrikes(melee('mandibles', '1d4-1')), template, [0, 1].map((i) => ({ id: `c0/e${i}`, option_indices: [0] }))).stat_block.offense.offensive_actions;
+    assert.deepEqual(Object.fromEntries(strikes.map((w) => [w.attack.weapon, w.attack.damage[0].formula])), { mandibles: '1d4-1', maw: '1d4-1', tentacle: '1d4-1' }, effects[0].item.weapon);
+  }
+  const hydra = { stat_block: { defense: { hitpoints: [{ hp: 90 }, { name: 'head', hp: 15 }] } } };
+  assert.deepEqual(run(hydra, { operation: 'adjustment', target: '$.defense.hitpoints[0].hp', value_from: '$.defense.hitpoints[0].hp | max * 0.1' }).defense.hitpoints.map((h) => h.hp), [99, 15]);
 });
 
 test('value_from "| max * N": an exact fraction, rounded down, at least 1', () => {
