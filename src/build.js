@@ -326,10 +326,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     // data.label: the name of the pick with the smallest step id, one that carries a name first (an increase on a Lore
     // may give only its id), so stored order doesn't matter.
     const ex = expansion && expansions.get(expansion);
-    const by = `${pick.name === undefined ? 1 : 0}${s.id}`;
+    const by = `${typeof pick.name === 'string' && pick.name !== '' ? 0 : 1}${s.id}`;
     if (ex && !(ex.by < by)) {
       ex.by = by;
-      for (const d of Object.values(ex.obj.nodes)) d.data.label = pick.name ?? pick.value;
+      for (const d of Object.values(ex.obj.nodes)) d.data.label = pick.name || pick.value;
     }
     picks.push({ step: s, slot, choice, app: path, value: pick.value, level: at, effects, ...(typeof named === 'string' ? { name: named } : {}) });
     return true;
@@ -686,20 +686,30 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       const here = lines.filter((m) => (m.level ?? 0) === l);
       return Math.max(rank, ...here.filter((m) => m.op === 'rank').map((m) => m.value)) + here.filter((m) => m.op === 'increase').length;
     }, base);
+  const rankLines = new Map(); // node -> its base and rank lines, read once however many picks share it
+  const linesOf = (node) => {
+    if (!rankLines.has(node)) {
+      const { base, modifiers } = graph.explain(node);
+      rankLines.set(node, { base, lines: modifiers.filter((m) => m.op === 'rank' || m.op === 'increase') });
+    }
+    return rankLines.get(node);
+  };
   for (const p of picks.filter((x) => x.step.grant === undefined && !repeats.has(x.step.id)).sort((a, b) => cmp(b.step.id, a.step.id))) {
     const live = p.effects.filter((e) => (e.level ?? 0) <= level);
     if (!live.length || !live.every((e) => e.op === 'rank' && Object.hasOwn(values, e.target))) continue;
     const me = sourceOf(p);
     const by = new Set();
     const given = (node) => {
-      const { base, modifiers } = graph.explain(node);
-      const lines = modifiers.filter((m) => m.op === 'rank' || m.op === 'increase');
+      const { base, lines } = linesOf(node);
       const others = lines.filter((m) => m.source !== me && !spare.has(m.source));
       const mine = lines.filter((m) => m.source === me);
       return mine.length > 0 && mine.every((m) => {
         const at = m.level ?? 0;
-        others.filter((o) => (o.level ?? 0) < at || ((o.level ?? 0) === at && o.op === 'rank')).forEach((o) => by.add(o.source));
-        return Math.max(rankBefore(others, base, at), ...others.filter((o) => o.op === 'rank' && (o.level ?? 0) === at).map((o) => o.value)) >= m.value;
+        // by: the first grant as high on its own, else every line before it, which together are.
+        const enough = others.filter((o) => o.op === 'rank' && (o.level ?? 0) <= at && o.value >= m.value).sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || cmp(a.source, b.source))[0];
+        if (enough) return by.add(enough.source), true;
+        others.filter((o) => (o.level ?? 0) < at).forEach((o) => by.add(o.source));
+        return rankBefore(others, base, at) >= m.value;
       });
     };
     if (![...new Set(live.map((e) => e.target))].every(given)) continue;

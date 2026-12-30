@@ -322,5 +322,5 @@ test('nothing_new: a rank already there before its level, increases included, or
   assert.deepEqual(climb(7, 'late', 'raise'), [['S0', 'nothing_new', ['skills@S1']]], 'trained by the increase at 3rd');
   assert.deepEqual(climb(3, 'train', 'raise'), []);
   assert.deepEqual(climb(7, 'late', 'train'), [['S0', 'nothing_new', ['skills@S1']]], 'the lower level gives it, whatever the step ids');
-  assert.deepEqual(climb(1, 'train', 'train', 'train'), [['S2', 'nothing_new', ['skills@S0', 'skills@S1']], ['S1', 'nothing_new', ['skills@S0']]], 'one is left');
+  assert.deepEqual(climb(1, 'train', 'train', 'train'), [['S2', 'nothing_new', ['skills@S0']], ['S1', 'nothing_new', ['skills@S0']]], 'one is left');
 });

@@ -39,7 +39,8 @@ function answersOf(feat, note, choices, edition) {
   if (name) return entryId(name) in SKILL_ATTRIBUTES || (/ Lore$/.test(name) && !/ (?:or|and) |[,(]/.test(name)) ? { [id]: { value: entryId(name), name } } : undefined;
   const lore = /^with the chosen lore$/i.test(note);
   if (!lore && !/^(?:(?:with|in) (?:your|the) chosen skill|with that skill|with the skill you chose to become trained in\b.*)$/i.test(note)) return undefined;
-  const from = choices.filter((c) => /^skill/.test(c.id) && c.count === undefined && lore === (c.new !== undefined));
+  // A choice of any skill has new too (fc82.45), beside its list; a Lore's has no list.
+  const from = choices.filter((c) => /^skill/.test(c.id) && c.count === undefined && lore === (c.new !== undefined && c.from === undefined));
   return from.length === 1 ? { [id]: { pick: `{app}/${from[0].id}` } } : undefined;
 }
 

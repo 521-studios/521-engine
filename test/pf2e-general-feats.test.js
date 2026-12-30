@@ -170,6 +170,9 @@ test('an answer that takes the background\'s own pick: open until it is made, an
   }
   const own = withBackground(scholar, [pickOf('skill', 'nature', 2), pickOf('assurance/skill', 'athletics', 1)]);
   assert.deepEqual([own.feat.picks.skill.map((p) => p.id), own.mine], [['nature', 'athletics'], [['over_count', G(1)]]], 'the grant\'s answer comes first, though its pick is later');
+  // Raised by Belief: any skill, with its new for a Lore, is still the chosen skill.
+  const belief = background('Assurance', 'with that skill', [[]]);
+  assert.deepEqual([withBackground(belief, [pickOf('skill', 'nature', 1)]).feat.picks.skill[0].id, withBackground(belief).waits], ['nature', [`${BG_STEP}/skill`]]);
   assert.deepEqual(withBackground(background('Assurance', 'with the chosen lore', [['Acrobatics'], ['Driving Lore', 'Piloting Lore']]), [pickOf('skill', 'driving_lore', 1)]).feat.picks.skill[0].id, 'driving_lore');
 });
 
@@ -261,6 +264,14 @@ test('Assurance needs a trained skill; Automatic Knowledge takes an expert Lore'
   assert.deepEqual([on('a0d9', 1, { skill: 'arcana' }).own, on('a0d9', 1, { skill: 'sailing_lore' }).own], [[['off_list', 'rule', 'needs rank.skills.arcana at 1 or more']], [['off_list', 'rule', 'not on list skills']]]);
   const expert = giving(5, '63c7', 'lore', { value: 'sailing_lore' });
   assert.deepEqual([on('a2f2', 3, { skill: 'sailing_lore' }, expert).own, on('a2f2', 2, { skill: 'sailing_lore' }, expert).own], [[], [['off_list', 'rule', 'needs rank.skills.sailing_lore at 2 or more']]]);
+});
+
+test('a Lore Assurance takes shows its printed name, and an empty name is none', () => {
+  const steps = (name) => [...giving(3, '52e2', 'skill', { value: 'mi_go_lore', name }), ...giving(5, '52e2', 'skill', { value: 'mi_go_lore', name: 'Mi-Go Lore' }), ...giving(7, 'a0d9', 'skill', { value: 'mi_go_lore' })];
+  for (const name of ['', null, undefined]) {
+    const { character, stat_block } = characterDocument(swapped(background('Quick Repair'), SKILLED, { value: 'stealth' }, steps(name)), { name: 'X' }).json;
+    assert.deepEqual([character.feats.filter((f) => f.picks?.skill).at(-1).picks.skill, stat_block.statistics.skills.some((s) => s.name === 'Mi-Go Lore')], [[{ id: 'mi_go_lore', name: 'Mi-Go Lore' }], true], String(name));
+  }
 });
 
 test('a second copy of a feat takes a different pick, across editions, with one mark', () => {
