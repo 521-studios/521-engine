@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mergeOverlay, overlayFor } from '../../../pf2e/records.js';
 import { OVERLAYS } from '../../../pf2e/records/index.js';
-import { CRITICAL_SPECIALIZATION, MODULES as PF2E_MODULES, WEAPON_SPECIALIZATION } from '../../../pf2e/modules.js';
+import { CRITICAL_SPECIALIZATION, MODULES as PF2E_MODULES, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION } from '../../../pf2e/modules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const GROUPS = ['axe', 'bow', 'brawling', 'club', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'spear', 'sword'];
@@ -133,17 +133,21 @@ const LONGSWORD = {
     'strikes.{app}.melee.attack': { base: 0, data: { ...SWORD_DATA, attribute: 'str' } },
     'strikes.{app}.melee.map2': { base: -5, data: SWORD_DATA },
     'strikes.{app}.melee.map3': { base: -10, data: SWORD_DATA },
-    'strikes.{app}.melee.critical_specialization': { base: 0, data: { group: 'sword', text: 'The target is made off-balance by your attack, becoming off-guard until the start of your next turn.' } },
+    'strikes.{app}.melee.familiar': { base: 0, data: SWORD_DATA },
+    'strikes.{app}.melee.rank': { base: 0, data: SWORD_DATA },
+    'strikes.{app}.melee.critical_specialization': { base: 0, data: { ...SWORD_DATA, text: 'The target is made off-balance by your attack, becoming off-guard until the start of your next turn.' } },
   },
   damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing', ...SWORD_DATA, main: true, attribute: 'str' }] } },
   effects: [
     { target: 'strikes.{app}.melee.attack', from: 'attributes.str', bonus_type: 'ability' },
-    { target: 'strikes.{app}.melee.attack', compute: prof('rank.weapons.martial', 'rank.weapon_groups.sword') },
+    { target: 'strikes.{app}.melee.attack', compute: STRIKE_PROFICIENCY, args: { rank: 'strikes.{app}.melee.rank', untrained: 'weapons.untrained_level' } },
+    { target: 'strikes.{app}.melee.rank', compute: STRIKE_RANK, args: { ranks: ['rank.weapons.martial', 'rank.weapon_groups.sword'],
+      familiar: { node: 'strikes.{app}.melee.familiar', ranks: ['rank.weapons.simple', 'rank.weapon_groups.sword'] } } },
     { target: 'strikes.{app}.melee.map2', from: 'strikes.{app}.melee.attack' },
     { target: 'strikes.{app}.melee.map3', from: 'strikes.{app}.melee.attack' },
     { target: 'strikes.{app}.melee.damage.0.flat', from: 'attributes.str', bonus_type: 'ability' },
-    { target: 'strikes.{app}.melee.damage.0.flat', compute: WEAPON_SPECIALIZATION, args: { ranks: ['rank.weapons.martial', 'rank.weapon_groups.sword'] } },
-    { target: 'strikes.{app}.melee.critical_specialization', compute: CRITICAL_SPECIALIZATION, args: { ranks: ['rank.weapons.martial', 'rank.weapon_groups.sword'], min: 3, node: 'critical_specialization.master' } },
+    { target: 'strikes.{app}.melee.damage.0.flat', compute: WEAPON_SPECIALIZATION, args: { rank: 'strikes.{app}.melee.rank' } },
+    { target: 'strikes.{app}.melee.critical_specialization', compute: CRITICAL_SPECIALIZATION, args: { rank: 'strikes.{app}.melee.rank', min: 3, node: 'critical_specialization.master' } },
   ],
 };
 // A shield's +2 counts only when raised; the sheet shows it as a note, not in AC.

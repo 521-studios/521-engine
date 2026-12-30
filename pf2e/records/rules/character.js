@@ -35,6 +35,8 @@ export default {
     // Weapon specialization's tier, not a proficiency: 0 none, 1 weapon specialization, 2 greater. It folds as a rank
     // does, so the higher feature wins whatever the order.
     'weapon_specialization': RANK,
+    // Above 0, your level is your proficiency bonus with a weapon you're untrained in (Martial Experience, fc82.39).
+    'weapons.untrained_level': { base: 0 },
     // A grant of critical specialization for Strikes at master or better (0 or 1): the Fighter's Weapon Mastery. Each
     // Strike reads it with its own ranks (pf2e/strikes.js, fc82.17).
     'critical_specialization.master': RANK,

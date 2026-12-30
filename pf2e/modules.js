@@ -24,10 +24,16 @@ const boosted = ({ graph, args }) => {
 // Arctic Elf (Player Core p. 47): cold resistance equal to half your level (minimum 1).
 const halfLevelMin1 = ({ graph }) => Math.max(1, Math.floor(graph.resolve('level') / 2));
 
-// A Strike's proficiency (Player Core p. 13): the better of its weapon category's and its group's ranks.
+// A Strike's rank (Player Core p. 13): the better of its weapon category's and its group's. Familiarity (fc82.39: "you
+// treat any of these that are martial weapons as simple weapons and any that are advanced weapons as martial weapons")
+// adds the simpler category's ranks while the Strike's familiar node is above 0.
+const strikeRank = ({ graph, args }) => Math.max(...[...args.ranks, ...(args.familiar && graph.resolve(args.familiar.node) > 0 ? args.familiar.ranks : [])].map((n) => graph.resolve(n)));
+
+// A Strike's proficiency bonus: level + 2 per rank. Untrained it is 0, or the level while the untrained node is above 0
+// (Martial Experience, Player Core p. 64).
 const strikeProficiency = ({ graph, args }) => {
-  const r = Math.max(...args.ranks.map((n) => graph.resolve(n)));
-  return r > 0 ? 2 * r + graph.resolve('level') : 0;
+  const r = graph.resolve(args.rank);
+  return r > 0 ? 2 * r + graph.resolve('level') : args.untrained !== undefined && graph.resolve(args.untrained) > 0 ? graph.resolve('level') : 0;
 };
 
 // Finesse (Player Core p. 282): the attack uses Strength or Dexterity, whichever is better. Damage stays Strength.
@@ -41,7 +47,7 @@ const whileUnarmored = ({ graph, args }) => (graph.resolve('armor.worn') > 0 ? 0
 
 // Weapon specialization (the Fighter, Player Core p. 139; 20 classes print it): extra damage by the Strike's rank,
 // 2/3/4 at expert/master/legendary, and 4/6/8 with greater weapon specialization; nothing below expert.
-const weaponSpecialization = ({ graph, args }) => [[0, 0, 0, 0, 0], [0, 0, 2, 3, 4], [0, 0, 4, 6, 8]][graph.resolve('weapon_specialization')]?.[Math.max(...args.ranks.map((n) => graph.resolve(n)))] ?? 0;
+const weaponSpecialization = ({ graph, args }) => [[0, 0, 0, 0, 0], [0, 0, 2, 3, 4], [0, 0, 4, 6, 8]][graph.resolve('weapon_specialization')]?.[graph.resolve(args.rank)] ?? 0;
 
 // Armor's Dex cap (Armor Class, Player Core p. 271): Dex counts up to the cap.
 const dexCap = ({ graph, args }) => Math.min(graph.resolve('attributes.dex'), args.cap);
@@ -57,9 +63,8 @@ const whenNode = ({ graph, args }) => (graph.resolve(args.node) > 0 ? args.value
 // Stealth). With no printed Strength value it is never met.
 const armorCheck = ({ graph, args }) => (!args.always && args.strength !== undefined && graph.resolve('attributes.str') >= args.strength ? 0 : args.penalty);
 
-// Critical specialization (fc82.17): 1 while a grant's node is set and the Strike's best rank (its category or its
-// group, as STRIKE_PROFICIENCY) is at least min. The Fighter's Weapon Mastery is critical_specialization.master, min 3.
-const criticalSpecialization = ({ graph, args }) => (graph.resolve(args.node) > 0 && Math.max(...args.ranks.map((n) => graph.resolve(n))) >= args.min ? 1 : 0);
+// Critical specialization (fc82.17): 1 while a grant's node is set and the Strike's rank is at least min. The Fighter's Weapon Mastery is critical_specialization.master, min 3.
+const criticalSpecialization = ({ graph, args }) => (graph.resolve(args.node) > 0 && graph.resolve(args.rank) >= args.min ? 1 : 0);
 
 // A finesse Strike under conditions (fc82.29 part 2, 521-Architect): the attack uses Strength or Dexterity, whichever is
 // better after every penalty, and status penalties don't stack, so which is better depends on frightened and sickened too.
@@ -100,11 +105,11 @@ const untrainedImprovisation = ({ graph, args }) => { const l = graph.resolve('l
 const alreadyTrained = ({ graph, args }) => args.skills.filter((s) => graph.resolve(`skills.before_class.${s}`) > 0 || graph.resolve(`skills.class_trains.${s}`) > 0).length;
 
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
-  'cmp:524521368d66': halfLevelMin1, 'cmp:dc73adc787cb': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
+  'cmp:524521368d66': halfLevelMin1, 'cmp:82c58646b5cb': strikeRank, 'cmp:d83fea3f596e': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
-  'cmp:1082ca427a81': weaponSpecialization,
+  'cmp:86ceefc8fb85': weaponSpecialization,
   'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed,
-  'cmp:447aa816e94c': whenNode, 'cmp:0e2e86c1d44b': criticalSpecialization, 'cmp:98740d49e2f6': armorCheck,
+  'cmp:447aa816e94c': whenNode, 'cmp:9836dec097ab': criticalSpecialization, 'cmp:98740d49e2f6': armorCheck,
   'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:f890761a6062': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:cd62f6605366': alreadyTrained };
@@ -113,15 +118,16 @@ export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
 export const BOOSTED = 'cmp:ace8ac63bcab';
 export const HALF_LEVEL_MIN_1 = 'cmp:524521368d66';
-export const STRIKE_PROFICIENCY = 'cmp:dc73adc787cb';
+export const STRIKE_RANK = 'cmp:82c58646b5cb';
+export const STRIKE_PROFICIENCY = 'cmp:d83fea3f596e';
 export const FINESSE = 'cmp:1f4dc005fb0e';
 export const CLASS_HP = 'cmp:63eecabb9533';
 export const WHILE_UNARMORED = 'cmp:71c41d23f5fe';
-export const WEAPON_SPECIALIZATION = 'cmp:1082ca427a81';
+export const WEAPON_SPECIALIZATION = 'cmp:86ceefc8fb85';
 export const DEX_CAP = 'cmp:74d8361084bb';
 export const ARMOR_SPEED = 'cmp:171ff5eba391';
 export const WHEN_NODE = 'cmp:447aa816e94c';
-export const CRITICAL_SPECIALIZATION = 'cmp:0e2e86c1d44b';
+export const CRITICAL_SPECIALIZATION = 'cmp:9836dec097ab';
 export const ARMOR_CHECK = 'cmp:98740d49e2f6';
 export const FINESSE_CLUMSY = 'cmp:d52e2cb5e2b4';
 export const FINESSE_ENFEEBLED = 'cmp:2cc420320f42';

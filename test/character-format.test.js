@@ -14,7 +14,7 @@ import { DAG } from '../src/dag.js';
 import { LAUNCHED, mergeOverlay, overlayFor } from '../pf2e/records.js';
 import { defaultStrikes, strikeRules } from '../pf2e/strikes.js';
 import { bombMode } from '../pf2e/bombs.js';
-import { CRITICAL_SPECIALIZATION, PROPULSIVE } from '../pf2e/modules.js';
+import { CRITICAL_SPECIALIZATION, PROPULSIVE, STRIKE_RANK } from '../pf2e/modules.js';
 import { validate, checkKeywords } from './helpers/json-schema.js';
 import { LONGSWORD, RECORDS, MODULES, REFS, HUMAN_OVERLAY } from './fixtures/character/pf2e-records.js';
 
@@ -80,7 +80,7 @@ for (const [L, file] of Object.entries(EXAMPLES)) {
     }
     // A damage node has no pointer (doc 14 §1), so a Strike the writer misses would be silent: count them.
     const { dag, doc } = replay(file);
-    const damage = new Set(dag.names().filter((n) => n.startsWith('strikes.')).map((n) => n.replace(/\.damage\..*$/, '')).filter((n) => !n.match(/\.(attack|map2|map3|critical_specialization)$/)));
+    const damage = new Set(dag.names().filter((n) => n.startsWith('strikes.')).map((n) => n.replace(/\.damage\..*$/, '')).filter((n) => !n.match(/\.(attack|map2|map3|rank|familiar|critical_specialization)$/)));
     assert.equal(doc.stat_block.offense.offensive_actions.length, damage.size);
   });
 }
@@ -560,8 +560,9 @@ test('critical specialization (fc82.17): Weapon Mastery from 5th covers a master
   // An advanced sword is only expert at 5th (Weapon Mastery: "expert with the advanced weapons in that group") and
   // still at 13th; Versatile Legend makes advanced weapons master at 19th.
   const saber = strikeRules(read('./fixtures/character/published/weapons/player_core/sawtooth_saber.json'), { melee: { mode: 'melee' } });
-  const effect = saber.effects.find((e) => e.compute === CRITICAL_SPECIALIZATION);
-  assert.deepEqual([at(5), at(13), at(19)].map((g) => MODULES[effect.compute]({ graph: g, args: effect.args })), [0, 0, 1]);
+  const [effect, rank] = [CRITICAL_SPECIALIZATION, STRIKE_RANK].map((m) => saber.effects.find((e) => e.compute === m));
+  assert.deepEqual([at(5), at(13), at(19)].map((g) => MODULES[effect.compute]({ graph: { resolve: (n) => (n === effect.args.rank
+    ? MODULES[STRIKE_RANK]({ graph: { resolve: (x) => (x === rank.args.familiar.node ? 0 : g.resolve(x)) }, args: rank.args }) : g.resolve(n)) }, args: effect.args })), [0, 0, 1]);
   // A grant by group needs no module: a wildcard with where on the node's data.
   const brawler = (r) => (r.id === 'pf2e:shield:steel-shield' ? { ...r, effects: [...(r.effects ?? []), { target: 'strikes.*.*.critical_specialization', value: 1, where: { group: 'brawling' } }] } : r);
   assert.deepEqual(crit(at(4, brawler)).map(([v]) => v), [1, 0]);
