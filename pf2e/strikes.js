@@ -12,9 +12,9 @@ const id = (x) => lower(x).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 const traitId = (name) => id(String(name ?? '').replace(/\s+(\d|d\d).*$/i, ''));
 
 // The keys of a Strike's data (fc82.19), on its attack, map2 and map3 nodes and its damage components, for where:
-// { target: 'strikes.*.*.attack', where: { group: 'sword' } }; a trait matches when traits includes it. The character
+// { target: 'strikes.*.*.attack', where: { group: 'sword' } }; a trait matches when traits includes it. main: true is on the main damage component only (never persistent or splash). The character
 // document leaves them out of attack_damage.
-export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'kind', 'attribute'];
+export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'kind', 'attribute', 'main'];
 
 // A printed damage entry as a component's dice: '1d6' is { count: 1, die: 6 }; a flat '1' (Blowgun, Dart Umbrella) is
 // { count: 0, die: 0, flat: 1 }. One with no formula or type ('varies', the Alchemical Bomb) is none.
@@ -86,7 +86,7 @@ export function strikeRules(json, strikes) {
     // A component keeps persistent and splash (its words), a limited target as its switch ("to nindorus"), and nonlethal
     // as a note (pfsrd2's attack_damage has no field for it).
     const components = typed.map((d, i) => ({ ...dice(d), type: d.damage_type, ...(d.persistent ? { persistent: true } : {}), ...(d.splash ? { splash: true } : {}),
-      ...(d.against ? { against: d.against } : {}), ...(d.nonlethal ? { notes: 'nonlethal' } : {}), ...data, ...(i === 0 && strDamage ? { attribute: 'str' } : {}) }));
+      ...(d.against ? { against: d.against } : {}), ...(d.nonlethal ? { notes: 'nonlethal' } : {}), ...data, ...(i === 0 && main ? { main: true } : {}), ...(i === 0 && strDamage ? { attribute: 'str' } : {}) }));
     // Volley (Player Core p. 284): -2 to attacks against a target within its distance, a switch read from the trait's value.
     const volley = printed.find((t) => traitId(t?.name) === 'volley');
     const feet = volley && /(\d+)\s*(?:ft\.?|feet)/i.exec(`${volley.name} ${volley.value ?? ''}`)?.[1];

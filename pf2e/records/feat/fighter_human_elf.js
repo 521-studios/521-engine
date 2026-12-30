@@ -6,8 +6,9 @@ const INNATE_WAIT = 'waits for class spellcasting, so the spell you choose isn\'
 const SAVES = ['fortitude', 'reflex', 'will'];
 const circumstance = (target, value, situation, more = {}) => ({ target, value, bonus_type: 'circumstance', situation, ...more });
 const better = (id, from, to, more) => SAVES.map((s) => ({ target: `degrees.saves.${s}`, op: 'add', entry: { id, from, to, ...more } }));
-// Every weapon's Strike of a kind, melee or ranged (a thrown melee weapon's is neither), so no unarmed attack's.
-const weapons = (part, kind, line) => ['simple', 'martial', 'advanced'].map((category) => ({ target: `strikes.*.*.${part}`, where: { kind, category }, ...line }));
+// Every weapon's Strike of a kind, so no unarmed attack's. A thrown weapon "is a ranged weapon when thrown" (Player Core,
+// the thrown trait). A damage line reaches only the main damage: a bomb's may be persistent.
+const weapons = (part, kind, line) => ['simple', 'martial', 'advanced'].map((category) => ({ target: `strikes.*.*.${part}`, where: { kind, category, ...(part.startsWith('damage.') ? { main: true } : {}) }, ...line }));
 // An effect that takes control of you: Ancestral Suspicion and Haughty Obstinacy share the words.
 const CONTROL = 'effects that would control you';
 
@@ -66,10 +67,10 @@ export default [
   ...['5c6a4fa3-4088-44ae-8e6d-077a27c5d733', '0f6d8a8e-da63-42a7-b669-bef06adccc42'].map((entry_id) => ({ entry_id,
     effects: better('haughty-obstinacy', 'success', 'critical_success', { traits: ['mental'], against: CONTROL, text: 'If you roll a success on a saving throw against a mental effect that attempts to directly control your actions, you critically succeed instead.' }),
     not_encoded: ['Haughty Obstinacy: a creature that fails to Coerce you critically fails instead. Not on the sheet'] })),
-  // Natural Skill, p. 64: trained before the class, as Skilled Human's is.
+  // Natural Skill, p. 64: trained before the class, as Skilled Human's is, if it's the 1st-level feat.
   { entry_id: '2dbd708b-72e7-44d7-9b3b-42761fde7a77',
     choices: [{ id: 'skills', level: 1, count: 2, distinct: true, from: { list: 'skills' }, new: 'skill', text: 'You gain the trained proficiency rank in two skills of your choice.',
-      effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }, { target: 'skills.before_class.{pick}', op: 'rank', value: 1 }] }] },
+      effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }, { target: 'skills.before_class.{pick}', op: 'rank', value: 1, taken_by: 1 }] }] },
   // Nimble Elf, p. 48.
   { entry_id: 'b0466059-56f3-4448-9179-c495c729585b', effects: [{ target: 'speed', value: 5 }] },
   // Otherworldly Magic, p. 48, Adapted Cantrip, p. 63, and Adaptive Adept, p. 64.
@@ -87,5 +88,5 @@ export default [
     not_encoded: ['Unwavering Mien: "Whenever you are affected by a mental effect that lasts at least 2 rounds, you can reduce the duration by 1 round." Not on the sheet'] },
   // Vicious Swing, p. 141, any melee Strike: one more weapon die, two from 10th, three from 18th.
   { entry_id: 'bb79c6e3-1387-43b3-9014-f6893b299b34',
-    effects: [1, 10, 18].map((level) => ({ target: 'strikes.*.*.damage.0.count', where: { kind: 'melee' }, value: 1, level, situation: 'with Vicious Swing' })) },
+    effects: [1, 10, 18].map((level) => ({ target: 'strikes.*.*.damage.0.count', where: { kind: 'melee', main: true }, value: 1, level, situation: 'with Vicious Swing' })) },
 ];

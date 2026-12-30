@@ -422,6 +422,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     return new Set((record.effects ?? []).flatMap((e, i) => (c.lines.has(i) || (c.whole && !(typeof e?.target === 'string' && e.target.includes('{app}'))) ? [i] : [])));
   };
 
+  // An effect with taken_by: N counts only if its application or pick came by level N (fc82.39: training from before the
+  // class, on a feat that can also be taken later).
+  const inForce = (e, at) => (e.level ?? 0) <= level && (e.taken_by === undefined || at <= e.taken_by);
   // Load in a fixed order: by level, then by application path (doc 14 §5, step 5). A global node a second
   // application declares is shared; a different base or data marks node_conflict.
   const unsorted = [
@@ -495,9 +498,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // record can't take over a published node's base or data, only add effects to it).
   const objects = unsorted.sort((a, b) => (a.user === true) - (b.user === true) || a.level - b.level || cmp(a.app, b.app))
     .map(({ app, level: at, obj, user, crossed: out }) => {
-      // Effects above the character's level don't count yet, nor crossed-out ones; index keeps each one's place in its
+      // Effects above the character's level don't count yet, nor crossed-out ones, nor one its record came too late for
+      // (taken_by); index keeps each one's place in its
       // record (§5).
-      const index = (obj.effects ?? []).flatMap((e, i) => ((e.level ?? 0) <= level && !out?.has(i) ? [i] : []));
+      const index = (obj.effects ?? []).flatMap((e, i) => (inForce(e, at) && !out?.has(i) ? [i] : []));
       return { app, level: at, obj: { ...obj, effects: index.map((i) => obj.effects[i]) }, index, user };
     });
   const owner = new Map(objects.map((o) => [`${o.obj.id}@${o.app}`, o]));
@@ -695,7 +699,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     return rankLines.get(node);
   };
   for (const p of picks.filter((x) => x.step.grant === undefined && !repeats.has(x.step.id)).sort((a, b) => cmp(b.step.id, a.step.id))) {
-    const live = p.effects.filter((e) => (e.level ?? 0) <= level);
+    const live = p.effects.filter((e) => inForce(e, p.level));
     if (!live.length || !live.every((e) => e.op === 'rank' && Object.hasOwn(values, e.target))) continue;
     const me = sourceOf(p);
     const by = new Set();

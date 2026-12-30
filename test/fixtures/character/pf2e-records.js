@@ -135,7 +135,7 @@ const LONGSWORD = {
     'strikes.{app}.melee.map3': { base: -10, data: SWORD_DATA },
     'strikes.{app}.melee.critical_specialization': { base: 0, data: { group: 'sword', text: 'The target is made off-balance by your attack, becoming off-guard until the start of your next turn.' } },
   },
-  damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing', ...SWORD_DATA, attribute: 'str' }] } },
+  damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing', ...SWORD_DATA, main: true, attribute: 'str' }] } },
   effects: [
     { target: 'strikes.{app}.melee.attack', from: 'attributes.str', bonus_type: 'ability' },
     { target: 'strikes.{app}.melee.attack', compute: prof('rank.weapons.martial', 'rank.weapon_groups.sword') },
