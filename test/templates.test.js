@@ -422,6 +422,101 @@ test('add_strike: copies the weakest melee Strike, its first damage only, unless
   assert.equal(add(doc(strike('bow', '1d6', 'ranged')), { weapon: 'fangs' }).length, 1, 'no melee Strike: nothing');
 });
 
+// e9zx7: Mana Wastes Mutant (Impossible Lands p. 332-333; the rules as pm-masterwork-tools read them, PFSRD2-Parser-03mm).
+const REACH = { name: 'Reach', type: 'trait' };
+const melee = (weapon, formula, traits = [], b = 20) => {
+  const step = traits.some((t) => t.name === 'Agile') ? 4 : 5;
+  const shown = `+${b - step}/+${b - 2 * step}`;
+  return { attack: { attack_type: 'melee', weapon, traits, bonus: { bonuses: [b, b - step, b - 2 * step], link: { name: shown, alt: shown } }, damage: [{ formula, damage_type: 'slashing' }, { formula: '1d6', damage_type: 'fire' }] } };
+};
+const AGILE = { name: 'Agile' };
+const withStrikes = (...s) => ({ stat_block: { defense: { hitpoints: [{ hp: 305 }] }, offense: { offensive_actions: s } } });
+const strikeOp = (item) => ({ operation: 'add_strike', target: '$.offense.offensive_actions', item });
+const MAW = strikeOp({ weapon: 'maw', damage_type: 'piercing', traits: ['Unarmed'], copy: 'highest' });
+const GRAB = { effect: 'Grab', subtype: 'attack_damage', type: 'stat_block_section' };
+const TENTACLE = strikeOp({ weapon: 'tentacle', damage_type: 'bludgeoning', traits: ['Agile', 'Unarmed'], copy: 'agile', extra_damage: [GRAB] });
+const LONGER = { operation: 'increase_reach', target: '$.offense.offensive_actions[*].attack', value: 5, item: REACH };
+const lastStrike = (doc, ...effects) => run(doc, ...effects).offense.offensive_actions.at(-1).attack;
+
+test('add_strike copy: the most damaging melee Strike or the most damaging agile one, first of equals, with its own multiple attack penalty', () => {
+  const doc = () => withStrikes(melee('claw', '2d6+6', [AGILE], 21), melee('axe', '2d12+6', [], 20), melee('pick', '2d12+6', [], 17), melee('tail', '2d8+6', [AGILE], 19),
+    { attack: { ...melee('bow', '9d12').attack, attack_type: 'ranged' } });
+  const maw = lastStrike(doc(), MAW);
+  assert.deepEqual([maw.weapon, maw.damage, maw.bonus], ['maw', [{ damage_type: 'piercing', formula: '2d12+6', subtype: 'attack_damage', type: 'stat_block_section' }], { bonuses: [20, 15, 10], link: { name: '+15/+10', alt: '+15/+10' } }], 'the axe, before the pick');
+  const tentacle = lastStrike(doc(), TENTACLE);
+  assert.deepEqual([tentacle.damage.map((d) => d.formula ?? d.effect), tentacle.damage[0].damage_type, tentacle.bonus.bonuses], [['2d8+6', 'Grab'], 'bludgeoning', [19, 15, 11]], 'the tail in full, then Grab');
+  // From agile to not, and from not to agile, below 0 too.
+  assert.deepEqual(lastStrike(withStrikes(melee('claw', '1d6', [AGILE], 12)), MAW).bonus, { bonuses: [12, 7, 2], link: { name: '+7/+2', alt: '+7/+2' } });
+  const cut = lastStrike(withStrikes(melee('axe', '2d8+9', [], 5)), TENTACLE);
+  assert.deepEqual([cut.damage[0].formula, cut.bonus], ['2d8+4', { bonuses: [5, 1, -3], link: { name: '+1/-3', alt: '+1/-3' } }]);
+  for (const op of [MAW, TENTACLE]) {
+    assert.equal(run(withStrikes({ attack: { ...melee('bow', '1d8').attack, attack_type: 'ranged' } }), op).offense.offensive_actions.length, 1, 'no melee Strike: nothing');
+    assert.equal(run(withStrikes(melee('maw', '1d8'), melee('tentacle', '1d8')), op).offense.offensive_actions.length, 2, 'there already');
+  }
+  assert.equal(TENTACLE.item.extra_damage[0], GRAB);
+  assert.deepEqual(lastStrike(withStrikes(melee('claw', '1d6', [AGILE])), strikeOp({ weapon: 'fist' })).bonus.bonuses, [20, 16, 12], 'no copy: the source\'s penalties, as before');
+  assert.throws(() => run(withStrikes(melee('maw', '1d8')), strikeOp({ weapon: 'maw', copy: 'lowest' })), /item.copy is not/, 'even where the Strike is there already');
+  assert.throws(() => run(doc(), strikeOp({ weapon: 'maw', copy: 'lowest' })), /item.copy is not highest or agile/);
+  assert.throws(() => run(doc(), strikeOp({ weapon: 'maw', extra_damage: ['Grab'] })), /item.extra_damage is not a list/);
+});
+
+test('add_strike copy agile, with no agile Strike: three-quarters of the most damaging one', () => {
+  const cut = (formula) => lastStrike(withStrikes(melee('axe', formula)), TENTACLE).damage[0].formula;
+  const cases = { '2d8+9': '2d8+4', '2d12': '2d8', '3d4': '2d4', '1d4': '1d4', '1d12': '1d8', '1d6+1': '1d4', '2d12+12': '2d12+5', '3d10+15': '3d10+7', '1d20': '1d12+1', '4d4': '3d4', '1d6-1': '1d4', '1d4-1': '1d4-1', '1d6-3': '1d6-3', '1d6-2': '1d6-2', 10: '7', 1: '1', 0: '0' };
+  assert.deepEqual(Object.fromEntries(Object.keys(cases).map((f) => [f, cut(f)])), Object.fromEntries(Object.entries(cases)));
+});
+
+test('increase_reach: every melee Strike; no number is 10 feet, no Reach trait 5; text after the number stays', () => {
+  const values = [{ ...REACH, value: '10 feet' }, { ...REACH, value: '0 feet' }, REACH, { ...REACH, value: null }, { ...REACH, value: '10' }, { ...REACH, value: '10 feet [with wild morph]' }];
+  const doc = withStrikes(...values.map((t, i) => melee(`arm ${i}`, '1d8', [AGILE, t])), melee('fist', '1d4', [AGILE]), { attack: { attack_type: 'melee', weapon: 'horn' } },
+    { attack: { attack_type: 'ranged', weapon: 'bow', traits: [] } }, { ability: { name: 'Grab', text: 'a foe within its reach' } });
+  const out = run(doc, LONGER).offense.offensive_actions;
+  assert.deepEqual(out.slice(0, 8).map((w) => w.attack.traits.find((t) => t.name === 'Reach').value), ['15 feet', '5 feet', '15 feet', '15 feet', '15 feet', '15 feet [with wild morph]', '10 feet', '10 feet']);
+  assert.deepEqual(out.slice(8), doc.stat_block.offense.offensive_actions.slice(8), 'ranged Strikes and abilities stay');
+  assert.equal(REACH.value, undefined, 'the template\'s own trait is not written to');
+  for (const [more, error] of [[{ value: 'far' }, /not a whole number of feet/], [{ value: 0 }, /not a whole number of feet/], [{ item: undefined }, /requires item/]]) assert.throws(() => run(doc, { ...LONGER, ...more }), error);
+  const heard = [];
+  applyTemplate(withStrikes(melee('arm', '1d8', [{ ...REACH, value: 'long' }])), T(LONGER), [], { warn: (m) => heard.push(m) });
+  assert.match(heard.join(), /a Reach of "long" has no number/);
+});
+
+test('a Strike picked after a longer reach gets it too: the picks\' order changes nothing but the Strikes\' own', () => {
+  const doc = () => withStrikes(melee('battle axe', '2d12+12', [{ ...REACH, value: '5 feet' }]));
+  const sorted = (sb0) => sb0.offense.offensive_actions.map((w) => w.attack).sort((a, b) => (a.weapon < b.weapon ? -1 : 1));
+  // In one choice, and in two, in every order; the patch document's creature too.
+  const option = (e) => ({ name: e.item.weapon ?? 'Hulking Form', effects: [e] });
+  const select = (...es) => ({ operation: 'select', target: '$.offense.offensive_actions', selection: { options: es.map(option) } });
+  const one = T(select(MAW, TENTACLE, LONGER));
+  const want = sorted(applyTemplate(doc(), one, [{ id: 'c0/e0', option_indices: [0, 1, 2] }]).stat_block);
+  assert.deepEqual(want.map((a) => [a.weapon, a.traits.find((t) => t.name === 'Reach').value, a.damage[0].formula]), [['battle axe', '10 feet', '2d12+12'], ['maw', '10 feet', '2d12+12'], ['tentacle', '10 feet', '2d12+5']]);
+  for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+    assert.deepEqual(sorted(applyTemplateResult(doc(), one, [{ id: 'c0/e0', option_indices: order }]).creature.stat_block), want, String(order));
+  }
+  const two = T(select(MAW, LONGER), select(TENTACLE));
+  for (const ids of [['c0/e0', 'c0/e1'], ['c0/e1', 'c0/e0']]) {
+    assert.deepEqual(sorted(applyTemplate(doc(), two, ids.map((id) => ({ id, option_indices: id === 'c0/e0' ? [1, 0] : [0] }))).stat_block), want, String(ids));
+  }
+  const only = run(doc(), { ...LONGER, target: "$.offense.offensive_actions[?(@.attack.weapon=='battle axe')].attack" }, MAW).offense.offensive_actions.at(-1).attack;
+  assert.equal(only.traits.some((t) => t.name === 'Reach'), false, 'a longer reach on one Strike is that Strike\'s');
+});
+
+test('a tentacle cut from a very weak Strike never beats it, so the maw is the same in either order; HP on hitpoints[0] leaves other entries alone', () => {
+  for (const effects of [[MAW, TENTACLE], [TENTACLE, MAW]]) {
+    const template = T(...effects.map((e) => ({ operation: 'select', target: e.target, selection: { options: [{ name: e.item.weapon, effects: [e] }] } })));
+    const strikes = applyTemplate(withStrikes(melee('mandibles', '1d4-1')), template, [0, 1].map((i) => ({ id: `c0/e${i}`, option_indices: [0] }))).stat_block.offense.offensive_actions;
+    assert.deepEqual(Object.fromEntries(strikes.map((w) => [w.attack.weapon, w.attack.damage[0].formula])), { mandibles: '1d4-1', maw: '1d4-1', tentacle: '1d4-1' }, effects[0].item.weapon);
+  }
+  const hydra = { stat_block: { defense: { hitpoints: [{ hp: 90 }, { name: 'head', hp: 15 }] } } };
+  assert.deepEqual(run(hydra, { operation: 'adjustment', target: '$.defense.hitpoints[0].hp', value_from: '$.defense.hitpoints[0].hp | max * 0.1' }).defense.hitpoints.map((h) => h.hp), [99, 15]);
+});
+
+test('value_from "| max * N": an exact fraction, rounded down, at least 1', () => {
+  const hp = (now, factor = '0.1') => { const d = withStrikes(); d.stat_block.defense.hitpoints[0].hp = now; return run(d, { operation: 'adjustment', target: '$.defense.hitpoints[*].hp', value_from: `$.defense.hitpoints[*].hp | max * ${factor}` }).defense.hitpoints[0].hp - now; };
+  assert.deepEqual([305, 45, 30, 9, 1].map((n) => hp(n)), [30, 4, 3, 1, 1]);
+  assert.equal(hp(100, '0.29'), 29);
+  for (const bad of ['x', '0', '0.1 + 2']) assert.throws(() => hp(10, bad), /invalid (factor|offset) in value_from/);
+});
+
 // kgnp (Devon, 2026-12-27): an undead template keeps the base's creature types; it adds undead and drops none.
 test('the undead strip: a living base keeps its creature types and loses its living-body abilities, not what the template adds', () => {
   const trait = (name, classes = []) => ({ name, classes });
@@ -741,7 +836,7 @@ test('60qw: Nue\'s Monstrous Howl, two saves 2 apart, moves each once', () => {
   assert.deepEqual(howl(ELITE).saving_throw.map((st) => st.dc), [29, 31]);
   assert.match(howl(WEAK).text, /a DC 25 Will save \(DC 27 at night\)/);
 });
-test('60qw: the outcome fields take only a dc change, only after "DC "; "27/29" moves both', () => {
+test('60qw: the outcome fields take only a dc change, only where the text has a DC; "27/29" moves both', () => {
   const withHowl = () => {
     const doc = goblin();
     doc.stat_block.offense.offensive_actions.push({ offensive_action_type: 'ability', ability: {
@@ -758,6 +853,39 @@ test('60qw: the outcome fields take only a dc change, only after "DC "; "27/29" 
   assert.equal(howl.text, 'DC 29/31.');
   assert.deepEqual([howl.effect, howl.success, howl.failure, howl.critical_success, howl.critical_failure],
     ['A DC 29 save, 27 feet.', 'DC 29', 'DC 31', 'DC 31', 'DC 29 and DC 31']);
+});
+
+// The same cases as pfsrd2-data-api's Go engine.
+test('ggdro: a dc change rewrites only DCs in the text: not a distance, a duration, a Rupture value or a flat check\'s DC', () => {
+  // [the save's DC, the text, its text with Elite (+2)]; the same text in effect gives the same.
+  const cases = [
+    [30, 'Fire in a 30-foot cone (DC 30 basic Reflex save), then a 30 foot line.', 'Fire in a 30-foot cone (DC 32 basic Reflex save), then a 30 foot line.'],
+    [24, "It can't use it again for 24 hours. DC 24 Will.", "It can't use it again for 24 hours. DC 26 Will."],
+    [40, 'It can Escape, but the DC to do so is 40, rather than its Athletics DC.', 'It can Escape, but the DC to do so is 42, rather than its Athletics DC.'],
+    [18, 'the DC for its Stench ability increases to 18 and its Stealth bonus drops.', 'the DC for its Stench ability increases to 20 and its Stealth bonus drops.'],
+    [29, 'DC of 29, DC is 29, DC 29', 'DC of 31, DC is 31, DC 31'],
+    [40, 'DC 40, 6d6 acid, Escape DC 40, Rupture 40', 'DC 42, 6d6 acid, Escape DC 42, Rupture 40'],
+    [40, 'The cyst has AC 40, 50 HP.', 'The cyst has AC 40, 50 HP.'],
+    [30, 'It uses its own DC, pulling the target up to 30 feet closer.', 'It uses its own DC, pulling the target up to 30 feet closer.'],
+    [20, 'The flat check to stop the bleeding starts at DC 20.', 'The flat check to stop the bleeding starts at DC 20.'],
+    [20, 'The DC of the flat check to stop the bleeding starts at 20.', 'The DC of the flat check to stop the bleeding starts at 20.'],
+    [16, 'if the caster succeeds at a DC 16 secret flat check.', 'if the caster succeeds at a DC 16 secret flat check.'],
+    [15, 'It can attempt an additional flat DC 15 check.', 'It can attempt an additional flat DC 15 check.'],
+    [5, 'a flat check with a DC equal to 5 + its level', 'a flat check with a DC equal to 5 + its level'],
+    [19, '(DC 19 basic Reflex save), after which it must attempt a DC 15 flat check', '(DC 21 basic Reflex save), after which it must attempt a DC 15 flat check'],
+    [15, 'A DC 15 Will save; on a failure, a DC 15 flat check.', 'A DC 17 Will save; on a failure, a DC 15 flat check.'],
+    [22, 'a DC 15 flat check and then a DC 22 Will save', 'a DC 15 flat check and then a DC 24 Will save'],
+    [1, 'a DC 11 flat check (the DC of this flat check increases by 1 each round)', 'a DC 11 flat check (the DC of this flat check increases by 1 each round)'],
+    [22, 'a DC 15 flat check, and the DC to Escape is 22', 'a DC 15 flat check, and the DC to Escape is 24'],
+    [10, 'a DC 15 flat check, but with help the flat check is DC 10', 'a DC 15 flat check, but with help the flat check is DC 10'],
+    [21, 'must succeed at a DC 21 Will save or become flat-footed. Flat-footed creatures: DC 21.', 'must succeed at a DC 23 Will save or become flat-footed. Flat-footed creatures: DC 23.'],
+  ];
+  const withText = (text, saves) => applyTemplate({ name: 'X', stat_block: { creature_type: { level: 5 }, defense: { automatic_abilities: [{ name: 'Test', text, effect: text, saving_throw: saves.map((dc) => ({ dc, text: `DC ${dc}` })) }] } } }, ELITE).stat_block.defense.automatic_abilities[0];
+  for (const [dc, text, want] of cases) {
+    const a = withText(text, [dc]);
+    assert.deepEqual([a.text, a.effect, a.saving_throw[0].dc, a.saving_throw[0].text], [want, want, dc + 2, `DC ${dc + 2}`], text);
+  }
+  assert.equal(withText('DC 27, or DC 29 at night; range 27 feet', [27, 29]).text, 'DC 29, or DC 31 at night; range 27 feet', 'each once');
 });
 
 test('1exr: a template leaves a flat check\'s DC and its text alone', () => {
@@ -936,8 +1064,8 @@ test('value_from: moderate_spell_dc_for_level, dc_for_level (-1..25) and "+ N" /
   assert.equal(set('$.statistics.skills[*].value | min - 4'), 5, 'after min');
   assert.equal(set('$.creature_type.level | dc_for_level - 1', 5, { minimum: 25 }), 25, 'then the minimum, last');
   assert.equal(set('$.statistics.skills[*].value | max / 2'), 5, 'a divide is unchanged');
-  for (const bad of ['| max + x', '| max - -1', '| max + 2 / 3', '| max * 2', '| max / +2', '| max x+1']) {
-    assert.throws(() => set(`$.statistics.skills[*].value ${bad}`), /invalid offset|unknown value_from operator/, bad);
+  for (const bad of ['| max + x', '| max - -1', '| max + 2 / 3', '| max * x', '| max / +2', '| max x+1']) {
+    assert.throws(() => set(`$.statistics.skills[*].value ${bad}`), /invalid (offset|factor)|unknown value_from operator/, bad);
   }
   assert.equal(set('$.missing | max + 2'), 20, 'a source that matches nothing: skipped, no error');
   const up = run(doc(5), { operation: 'adjustment', target: '$.creature_type.level', value: 1 }, { operation: 'replace', target: '$.defense.ac.value', value_from: '$.creature_type.level | dc_for_level' });
