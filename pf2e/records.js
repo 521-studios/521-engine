@@ -330,13 +330,14 @@ function spellRules(c, cls) {
   // "3", "—", or either with footnote marks ("2*", "1* †"). Any other cell ("2+1", the Animist's two kinds of slot) leaves
   // the whole table quoted: some of its slots would read as all of them.
   const cell = (v) => /^(\d+|—|)[*†\s]*$/.exec(String(v ?? '').trim());
-  const odd = [...new Set(rows.flatMap((r) => [r.cantrips, ...SLOT_RANKS.map((k) => r.slots?.[k])]).filter((v) => !cell(v)))];
+  // So does a row with no whole-number level.
+  const odd = [...new Set(rows.flatMap((r) => [...[r.cantrips, ...SLOT_RANKS.map((k) => r.slots?.[k])].filter((v) => !cell(v)), ...(Number.isInteger(r.level) && r.level >= 1 ? [] : [`level ${r.level}`])]))];
   // Every text of the class's features, a line each: the printed sentences below are in one of them.
   const texts = [];
   JSON.stringify(list(c.features), (k, v) => { if (k === 'text' && typeof v === 'string') texts.push(v); return v; });
   const text = texts.join('\n');
   if (ranks.length === 1 && RANK[ranks[0]]) {
-    const tradition = [...new Set([...printed.map((e) => /^(\w+) spell/i.exec(e.name ?? '')?.[1]), ...[...text.matchAll(/spells of the (\w+) tradition/gi)].map((m) => m[1])]
+    const tradition = [...new Set([...printed.map((e) => /^(\w+) spell/i.exec(e.name ?? '')?.[1]), ...[...text.matchAll(/spells of the (\w+) tradition|\bspells are (\w+) spells/gi)].map((m) => m[1] ?? m[2])]
       .map((t) => t?.toLowerCase()).filter((t) => TRADITIONS.includes(t)))];
     const type = !rows.length || odd.length ? undefined : list(c.features).some((f) => f?.name === 'Spell Repertoire') ? 'spontaneous' : 'prepared';
     nodes[`rank.${n}`] = { base: 0, data: { fold: 'rank', ...(tradition.length === 1 ? { tradition: tradition[0] } : {}), ...(type ? { type } : {}) } };

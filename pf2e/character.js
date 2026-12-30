@@ -213,12 +213,15 @@ function write(result, { name, license } = {}, graph, drawn) {
   const subclasses = applications.filter((a) => a.record.type === 'subclass')
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), kind: a.record.kind, subclass: refOf(a), ...picked(a), path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
-  // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has.
-  const spellcasting = applications.filter((a) => a.record.type === 'class' && typeof a.record.name === 'string').flatMap((a) => {
+  // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a
+  // class crossed out whole; one picked twice is listed once. A homemade record's own node can have no data.
+  const crossedOut = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
+  const casters = applications.filter((a) => a.record.type === 'class' && typeof a.record.name === 'string' && !crossedOut.has(a.path));
+  const spellcasting = casters.filter((a, i) => casters.findIndex((b) => entryId(b.record.name) === entryId(a.record.name)) === i).flatMap((a) => {
     const node = `spellcasting.${entryId(a.record.name)}`;
     if (!has.has(`rank.${node}`)) return [];
-    const { tradition, type } = graph.explain(`rank.${node}`).data;
-    const attribute = has.has(`${node}.attack`) ? graph.explain(`${node}.attack`).data.attribute : undefined;
+    const { tradition, type } = graph.explain(`rank.${node}`).data ?? {};
+    const attribute = has.has(`${node}.attack`) ? graph.explain(`${node}.attack`).data?.attribute : undefined;
     const slots = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((r) => has.has(`${node}.slots.${r}`) && graph.resolve(`${node}.slots.${r}`) > 0).map((r) => [r, graph.resolve(`${node}.slots.${r}`)]));
     return [{ node, class: a.record.name, ...(tradition ? { tradition } : {}), ...(type ? { type } : {}), rank: graph.resolve(`rank.${node}`),
       ...(attribute ? { attribute, attack: graph.resolve(`${node}.attack`), dc: graph.resolve(`${node}.dc`) } : {}),
