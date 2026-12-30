@@ -16,9 +16,10 @@ const assurance = (entry_id) => ({ entry_id, choices: [{ id: 'skill', level: 1, 
 export default [
   // Additional Lore, p. 252. "At 3rd, 7th, and 15th levels, you gain an additional skill increase you can apply only to the chosen Lore subcategory."
   // Taken later, it has the increases of the levels already passed at once (at 8th, rank 3). Print doesn't settle that; it's our reading.
-  { entry_id: '63c799b2-0e41-44e5-b6e1-59fcb03c5e6f',
+  // Core Rulebook p. 258 (legacy) says the same.
+  ...['63c799b2-0e41-44e5-b6e1-59fcb03c5e6f', '655cba39-ecaf-42c1-b7b0-28123b1d01d6'].map((entry_id) => ({ entry_id,
     choices: [{ id: 'lore', level: 1, new: 'skill', text: 'Choose a Lore skill subcategory.', effects: [rank('skills.{pick}', 1),
-      ...[3, 7, 15].map((level) => ({ target: 'rank.skills.{pick}', op: 'increase', level }))] }] },
+      ...[3, 7, 15].map((level) => ({ target: 'rank.skills.{pick}', op: 'increase', level }))] }] })),
   // Adopted Ancestry, p. 252.
   { entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d',
     choices: [{ id: 'ancestry', level: 1, access: true,

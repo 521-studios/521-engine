@@ -139,6 +139,14 @@ Built in step 4 PR 2: `load(obj, registry, { level })` gives each effect the hig
 - The end state decides, not the order of steps: a voluntary Con flaw stored before the alternate boosts has no mark.
 
 - **An option may carry its own `effects`** (fc82.39): `{ id, when?, effects: [...] }`. They run after the choice's own, through the same path and checks, when that option is picked: Canny Acumen's saves and Perception, or Specialty Crafting, where each option is its own switch. A pick runs one option, so a line's index (the choice's effects, then the option's) names one line. A value that isn't an option gets none of them, and when the choice has no effects of its own the mark adds "it changes nothing". User records can't use it: not needed yet, though it's plain data. An option may also have a `name`, which a list entry it adds takes.
+- **A grant may answer the granted record's choices** (fc82.39): `{ id, level, ref, answers: { <choice id>: answer } }`, for "you gain the Assurance skill feat with Athletics". An answer is a value, `{ value, name }` with the printed name of a Lore, or `{ pick: '{app}/<choice id>' }`, the value picked in the granting record's own choice ("in your chosen skill").
+  - It runs as a pick does, with the grant as its source. It's never a step: `result.picks` gives it `grant`, the grant's path, instead of `step`.
+  - Until the pick it reads is made, `open` lists the granting slot only. If that slot has extra picks, the one that counts (the smallest step id) is used.
+  - It takes its place before anyone's own pick, so a person's pick there is the `over_count` one, and stays applied. An answer is never marked `off_list`: print gives it.
+  - A choice the granted record doesn't have, or an answer nothing takes, is `bad_reference`. A `pick` that reads anything but `{app}/` is `bad_record`.
+  - User records can't have `answers`.
+  - Backgrounds get theirs from the printed note, for Assurance and Additional Lore: a core skill or a Lore by name, or the chosen one. Any other note is quoted, as before.
+  - `character.feats` entries carry `picks`: the feat's own value choices, by choice id, with printed names, whether a grant or a person picked them.
 - **A choice with `new` and neither options nor a filter** (a Lore the player names) marks a pick the root already declares, such as Athletics, `off_list` 'not a new skill'.
 
 The host uses the same filter to build the picker's list from the index. Only the check is the engine's.
