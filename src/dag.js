@@ -272,6 +272,8 @@ export class DAG {
     const situated = situation === undefined ? undefined : true;
     if (typeof source !== 'string') throw new Error(`modifier source must be a string, got ${source}`);
     if (typeof target !== 'string' || target === '') throw new Error(`modifier ${source} target must be a non-empty string, got ${target}`);
+    // temporary (fc82.39): a rank until your next daily preparations. It counts, but as a floor under the finished rank.
+    if (temporary !== undefined && (temporary !== true || op !== 'rank')) throw new Error(`modifier ${source} on ${target}: temporary is true, on op rank`);
     if (entry !== undefined || instead !== undefined) return this.#addEntry({ source, target, op, value, from, compute, bonus_type, against, level, effect, entry, instead, where });
     if (this.#lists.has(target)) throw new Error(`modifier ${source} on ${target}: a list takes only an add with an entry`);
     if (!['add', 'set', 'append', ...RANK_OPS].includes(op)) throw new Error(`modifier ${source} on ${target}: op ${op} is not supported`);
@@ -284,8 +286,6 @@ export class DAG {
     }
     if (id !== undefined) throw new Error(`modifier ${source} on ${target}: only an append takes an id`);
     const node = this.#nodes.get(target);
-    // temporary (fc82.39): a rank until your next daily preparations. It counts, but as a floor under the finished rank.
-    if (temporary !== undefined && (temporary !== true || op !== 'rank')) throw new Error(`modifier ${source} on ${target}: temporary is true, on op rank`);
     if (RANK_OPS.includes(op)) {
       const ok = op === 'rank' ? Number.isInteger(value) && value >= 0 && value <= LEGENDARY : value === undefined;
       if (!ok || [from, compute, bonus_type, where, against].some((v) => v !== undefined)) {

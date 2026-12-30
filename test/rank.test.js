@@ -172,3 +172,12 @@ test('errors name the exact effect: two like effects of one record differ by the
 test('a rank node refuses data.min', () => {
   assert.throws(() => new DAG().addNode('r', { data: { fold: 'rank', min: 0 } }), /takes no data.min/);
 });
+
+test('temporary (fc82.39): a floor under the finished rank, kept apart as lasting; refused anywhere but op rank', () => {
+  const temp = (value) => ({ ...grant(value), temporary: true });
+  const rank = (...effects) => { const { resolved, lasting } = loadAll([[{ id: 'root', nodes: rankNode }], [{ id: 'a', effects }]]).explain('rank.skills.athletics'); return [resolved, lasting]; };
+  assert.deepEqual([rank(temp(1)), rank(temp(1), increase(3)), rank(temp(1), grant(1, 5)), rank(temp(2), grant(1))], [[1, 0], [1, undefined], [1, undefined], [2, 1]]);
+  for (const more of [{ op: 'add', value: 1 }, { op: 'increase' }, { op: 'append', value: { count: 1, die: 6, type: 'fire' } }, { entry: { id: 'x' } }, { op: 'rank', value: 1, temporary: 'yes' }]) {
+    assert.throws(() => new DAG().addModifier({ source: 's', target: 'x', temporary: true, ...more }), /temporary is true, on op rank/, JSON.stringify(more));
+  }
+});
