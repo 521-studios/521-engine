@@ -100,8 +100,9 @@ export default {
     ...Object.fromEntries(SKILLS.map((s) => [`skills.${s}`, { base: 0, data: { attribute: SKILL_ATTRIBUTES[s] } }])),
     // A skill trained before the class (fc82.38, 521-Architect): a background, or Skilled Human's pick, adds 1. Only
     // records that print no "if you're already trained" rule of their own; a give doesn't. The class's skills choice
-    // gains a pick for each it also trains (Player Core p. 92).
-    ...Object.fromEntries(SKILLS.map((s) => [`skills.before_class.${s}`, { base: 0 }])),
+    // gains a pick for each it also trains (Player Core p. 92). A rank, so a pick that is the only one to train a skill
+    // before the class gives something, and one the background already trained doesn't (fc82.44, nothing_new).
+    ...Object.fromEntries(SKILLS.map((s) => [`skills.before_class.${s}`, RANK])),
   },
   effects: [
     ...ATTRIBUTES.map((a) => ({ target: `attributes.${a}`, compute: BOOSTED, args: { raw: `boosts.${a}` } })),
@@ -137,10 +138,12 @@ export default {
   ],
   grants: [{ id: 'fist', ref: FIST, shown_while: 'unarmed.fist' }],
   // How a skill no record declared is built, once, when a pick or an effect with new: 'skill' first names it
-  // (doc 14 §2). {new} is the skill's name. A new skill is a Lore, so it uses Int.
+  // (doc 14 §2). {new} is the skill's name. A new skill is a Lore, so it uses Int, and its name ends in _lore (fc82.45).
+  // No class trains a Lore, so its before_class starts at 1: training one before the class gives no other pick.
   expansions: {
     skill: {
-      nodes: { 'rank.skills.{new}': RANK, 'skills.{new}': { base: 0, data: { attribute: 'int' } } },
+      names: { end: '_lore', text: 'not a skill or a Lore' },
+      nodes: { 'skills.before_class.{new}': { base: 1, data: { fold: 'rank' } }, 'rank.skills.{new}': RANK, 'skills.{new}': { base: 0, data: { attribute: 'int' } } },
       effects: [
         { target: 'skills.{new}', from: 'attributes.int', bonus_type: 'ability' },
         proficient('skills.{new}', 'rank.skills.{new}'),

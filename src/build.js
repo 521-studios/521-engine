@@ -58,7 +58,7 @@ const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s
 // pick that needs the GM's say on access; fault, something wrong with the records or the build; info, nothing broken.
 const KIND = {
   off_list: 'rule', off_book: 'rule', over_count: 'rule', over_pool: 'rule', over_max: 'rule', not_distinct: 'rule', repeated: 'rule', given: 'rule', homemade: 'rule', crossed_out: 'rule',
-  superseded: 'info', already_has: 'info',
+  superseded: 'info', already_has: 'info', nothing_new: 'info',
 };
 const ASK = 'needs access, ask your GM';
 // A note's subject: exactly one of { app }, { node } or { list, entry }, each a non-empty string, and its text.
@@ -323,10 +323,12 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     // An expansion counts toward the user caps only if every pick that makes it is a user record's: a published pick
     // of the same Lore clears the flag, whichever came first (521-Architect, #129).
     if (expansion && !app.user) expansions.get(expansion).user = false;
-    // data.label: the name of the pick with the smallest step id, so stored order doesn't matter.
+    // data.label: the name of the pick with the smallest step id, one that carries a name first (an increase on a Lore
+    // may give only its id), so stored order doesn't matter.
     const ex = expansion && expansions.get(expansion);
-    if (ex && !(ex.by < s.id)) {
-      ex.by = s.id;
+    const by = `${pick.name === undefined ? 1 : 0}${s.id}`;
+    if (ex && !(ex.by < by)) {
+      ex.by = by;
       for (const d of Object.values(ex.obj.nodes)) d.data.label = pick.name ?? pick.value;
     }
     picks.push({ step: s, slot, choice, app: path, value: pick.value, level: at, effects, ...(typeof named === 'string' ? { name: named } : {}) });
@@ -638,6 +640,11 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const slots = [...apps].flatMap(([path, { record }]) => (record.choices ?? []).filter((c) => (c.level ?? 0) <= level).map((c) => [`${path}/${c.id}`, choiceAt(path, c)]));
   const pools = new Map(); // pool node -> applied steps across its choices
   const counts = new Map();
+  // distinct: true is one slot's own; a string is a group, every choice with that string across the build (fc82.45:
+  // "each time, choose a different skill"). The answer of a feat crossed out whole isn't in it, and no answer is marked.
+  const groupOf = (slot, c) => (typeof c.distinct === 'string' ? `group ${c.distinct}` : c.distinct ? slot : undefined);
+  const groups = new Map(); // group -> its applied picks
+  const repeats = new Set(); // the steps marked not_distinct
   for (const [slot, c] of slots) {
     // Of picks past a count, a pool or a distinct value, the smallest step ids are kept and the rest marked: the most
     // recent picks are the extra ones (Devon, labs.md §5), whatever the stored order (fc82.4).
@@ -647,8 +654,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     counts.set(slot, count);
     if (count !== undefined) for (const s of got.slice(count)) mark('over_count', { step: s.id, slot, count });
     if (c.pool !== undefined) pools.set(c.pool, { slots: [...(pools.get(c.pool)?.slots ?? []), slot], got: [...(pools.get(c.pool)?.got ?? []), ...got] });
-    const values = got.map((s) => ('value' in s.params.pick ? `value:${s.params.pick.value}` : entryOf(s.params.pick)));
-    if (c.distinct) got.forEach((s, i) => values.indexOf(values[i]) < i && mark('not_distinct', { step: s.id, slot }));
+    const group = groupOf(slot, c);
+    if (group !== undefined) groups.set(group, [...(groups.get(group) ?? []), ...got.filter((s) => !(s.grant !== undefined && crossed.get(s.grant)?.whole))]);
     // Print gives the answer, so it isn't checked against the list (a granted Lore on Assurance).
     for (const s of got) {
       if (s.grant !== undefined) continue;
@@ -656,13 +663,56 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (why) mark('off_list', { step: s.id, slot, ...why });
     }
   }
+  for (const all of groups.values()) {
+    const first = new Map(); // value or entry -> the step that has it
+    for (const s of all.sort(grantFirst)) {
+      const { pick, slot } = s.params;
+      const v = 'value' in pick ? `value:${pick.value}` : entryOf(pick);
+      if (!first.has(v)) first.set(v, s.id);
+      else if (s.grant === undefined) {
+        repeats.add(s.id);
+        mark('not_distinct', { step: s.id, slot, by: first.get(v) });
+      }
+    }
+  }
+  // A value pick that gives only ranks something else already gives (fc82.44) is marked nothing_new, and stays applied:
+  // the character would have the same without it. The newest pick is tried first, against what's left, so of two alike
+  // one is marked, whatever the stored order. A rank gives nothing if the rank before its level, increases included, or
+  // another grant at its level is as high. A not_distinct pick has its mark already.
+  const sourceOf = (p) => `${apps.get(p.app).record.id}@${p.step.id}`;
+  const spare = new Set(picks.filter((p) => repeats.has(p.step.id)).map(sourceOf));
+  const rankBefore = (lines, base, at) => [...new Set(lines.map((m) => m.level ?? 0))].filter((l) => l < at).sort((a, b) => a - b)
+    .reduce((rank, l) => {
+      const here = lines.filter((m) => (m.level ?? 0) === l);
+      return Math.max(rank, ...here.filter((m) => m.op === 'rank').map((m) => m.value)) + here.filter((m) => m.op === 'increase').length;
+    }, base);
+  for (const p of picks.filter((x) => x.step.grant === undefined && !repeats.has(x.step.id)).sort((a, b) => cmp(b.step.id, a.step.id))) {
+    const live = p.effects.filter((e) => (e.level ?? 0) <= level);
+    if (!live.length || !live.every((e) => e.op === 'rank' && Object.hasOwn(values, e.target))) continue;
+    const me = sourceOf(p);
+    const by = new Set();
+    const given = (node) => {
+      const { base, modifiers } = graph.explain(node);
+      const lines = modifiers.filter((m) => m.op === 'rank' || m.op === 'increase');
+      const others = lines.filter((m) => m.source !== me && !spare.has(m.source));
+      const mine = lines.filter((m) => m.source === me);
+      return mine.length > 0 && mine.every((m) => {
+        const at = m.level ?? 0;
+        others.filter((o) => (o.level ?? 0) < at || ((o.level ?? 0) === at && o.op === 'rank')).forEach((o) => by.add(o.source));
+        return Math.max(rankBefore(others, base, at), ...others.filter((o) => o.op === 'rank' && (o.level ?? 0) === at).map((o) => o.value)) >= m.value;
+      });
+    };
+    if (![...new Set(live.map((e) => e.target))].every(given)) continue;
+    spare.add(me);
+    mark('nothing_new', { step: p.step.id, slot: p.slot, by: [...by].sort() });
+  }
   // Lists (fc82.2): what the character holds, for the Lab to hide; a pick that adds what a grant or an earlier pick
   // (smaller step id) already gave is marked already_has, and stays applied. A second pick of one value in one distinct
-  // slot is that slot's not_distinct, so it isn't marked again (decided by value, never by which pick not_distinct
+  // group is that group's not_distinct, so it isn't marked again (decided by value, never by which pick not_distinct
   // marked). Two sources giving an entry's field differently mark list_conflict.
   const held = {};
   const pickOf = new Map(picks.filter((p) => p.step.grant === undefined).map((p) => [`${apps.get(p.app).record.id}@${p.step.id}`, p]));
-  const twice = (p, q) => p.slot === q.slot && p.value === q.value && p.choice.distinct;
+  const twice = (p, q) => p.value === q.value && groupOf(p.slot, p.choice) !== undefined && groupOf(p.slot, p.choice) === groupOf(q.slot, q.choice);
   for (const list of graph.lists().sort()) {
     const { resolved, conflicts } = graph.explain(list);
     held[list] = resolved;
@@ -691,11 +741,20 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
 
   function offList(c, pick, slot) {
     if ('value' in pick) {
-      if (c.from?.list !== undefined && listed(c.from.list, pick.value) === undefined) return { reason: `not on list ${c.from.list}` };
+      // new (beside a list) and made (fc82.45) let a value the build made as that kind stand beside the list or options:
+      // a Lore in a choice of skills. new makes one; made only takes one something else made.
+      const kind = c.new ?? c.made;
+      const x = own(root.expansions, kind);
+      const listless = c.from?.list === undefined || listed(c.from.list, pick.value) === undefined;
+      const made = x !== undefined && listless && expansions.has(`${kind}:${pick.value}`);
+      const beside = made && (c.made !== undefined || !c.options);
+      if (c.from?.list !== undefined && listless && !beside) return { reason: `not on list ${c.from.list}` };
       // A choice that makes a new one (a Lore the player names) doesn't offer what the rules already have: Athletics.
-      if (c.new !== undefined && !c.options && !c.from && Object.keys(own(root.expansions, c.new)?.nodes ?? {}).some((n) => own(root.nodes, fill(n, '{new}', pick.value)))) return { reason: `not a new ${c.new}` };
+      if (c.new !== undefined && !c.options && !c.from && Object.keys(x?.nodes ?? {}).some((n) => own(root.nodes, fill(n, '{new}', pick.value)))) return { reason: `not a new ${c.new}` };
+      // The expansion says how its names end, so a misspelt skill isn't taken for a Lore.
+      if (beside && x.names && !pick.value.endsWith(x.names.end)) return { reason: x.names.text };
       // access (fc82.6): print offers these and "any other … to which you have access", which is the GM's call.
-      if (c.options) {
+      if (c.options && !(beside && c.made !== undefined && !c.options.some((o) => (o?.id ?? o) === pick.value))) {
         const opt = c.options.find((o) => (typeof o === 'string' ? o : o?.id) === pick.value);
         if (opt === undefined) {
           // A value off a list whose options carry the effects has none of them, so the mark says it counts for nothing.
@@ -707,6 +766,14 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         const w = typeof opt === 'object' ? opt.when : undefined;
         const at = w ? read({ slot }, w.node) : undefined;
         if (at !== undefined && ((w.min !== undefined && at < w.min) || (w.max !== undefined && at > w.max))) return { reason: 'not in options' };
+      }
+      // The choice's own when (fc82.45), its node filled with the pick: "a skill you're trained in".
+      if (c.when) {
+        const { min, max } = c.when;
+        const node = fill(c.when.node, '{pick}', pick.value);
+        const at = read({ slot }, node);
+        if (at !== undefined && min !== undefined && at < min) return { reason: `needs ${node} at ${min} or more` };
+        if (at !== undefined && max !== undefined && at > max) return { reason: `needs ${node} at ${max} or less` };
       }
       return undefined;
     }
