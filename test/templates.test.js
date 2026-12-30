@@ -603,12 +603,17 @@ test('4dqj: a selection is offered only when its conditional holds on the creatu
   const listed = (level, answer) => applyTemplateResult(doc(level), tpl(0), [{ id: 'c1/e0', ...answer }]).patch_doc.selections.map((s) => [s.id, 'unmet' in s]);
   assert.deepEqual(listed(7, { option_indices: [0] }), [['c1/e0', false], ['c2/e0', false]], 'met: no unmet key');
   for (const empty of [{}, { option_indices: [] }, { effects: [], spell_swaps: [], skill: '' }]) assert.deepEqual(listed(9, empty), [['c2/e0', false]], 'cleared');
+  // Shared with pfsrd2-data-api's test (dguta): 6 raised to 8, and an answer by effects.
+  const unmet = (level, raise, answer) => { const r = applyTemplateResult(doc(level), tpl(raise), [{ id: 'c1/e0', ...answer }]); return [r.patch_doc.selections[0].unmet, r.creature.stat_block.offense.speed.movement.length]; };
+  assert.deepEqual([unmet(6, 2, { option_indices: [0] }), unmet(9, 0, { effects: fly.options[0].effects })], [[true, 2], [true, 2]]);
   const defaulted = tpl(0);
   defaulted.monster_template.changes[1].effects[0].selection = { ...fly, options: [{ ...fly.options[0], default: true }] };
   const moves = (level) => applyTemplate(doc(level), defaulted).stat_block.offense.speed.movement.map((m) => m.name);
   assert.deepEqual(moves(7), ['25 feet', 'fly 25 feet'], 'offered: its default applies');
   assert.deepEqual(moves(9), ['25 feet'], 'not offered: its default does not');
   assert.deepEqual(applyTemplate(doc(9), defaulted, [{ id: 'c1/e0', option_indices: [] }]).stat_block.offense.speed.movement.length, 1, 'cleared: nor then');
+  const blocked = applyTemplateResult(doc(7), defaulted, [{ id: 'c1/e0', option_indices: [] }]);
+  assert.deepEqual(['unmet' in blocked.patch_doc.selections[0], blocked.creature.stat_block.offense.speed.movement.length], [false, 1], 'met and answered empty: listed, no default');
   const elf = { name: 'Elf', monster_template: { changes: [{ change_category: 'speed', effects: [{ operation: 'select', target: '$.offense.speed.movement', conditional: "$.offense.speed.movement[?(@.movement_type=='walk')].value < 30", selection: fly }] }] } };
   assert.equal(applyTemplateResult(doc(1), elf).patch_doc.selections.length, 1, 'a filter path: walk 25 < 30');
   const fast = doc(1);
