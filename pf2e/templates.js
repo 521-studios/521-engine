@@ -1429,7 +1429,7 @@ function unitsOf(effects, statBlock) {
     const target = eff?.target;
     if (typeof target !== 'string' || !/^\$\.[A-Za-z_]/.test(target) || target.includes('..')) return new Set(['*']);
     const [a, b] = segmentsOf(target);
-    if (target === '$.creature_type.level') for (const [, [x, y]] of markedItems(statBlock)) units.add(isObject(statBlock[x]) ? `${x}${UNIT}${y}` : x);
+    if (a === 'creature_type' && (b === undefined || b === 'level')) for (const [, [x, y]] of markedItems(statBlock)) units.add(isObject(statBlock[x]) ? `${x}${UNIT}${y}` : x);
     if (b === undefined || b.startsWith('[') || b === '*') units.add(a);
     else units.add(`${a}${UNIT}${b}`);
     for (const k of DISPLAY_TEXT_KEYS) units.add(`${a}${UNIT}${k}`);

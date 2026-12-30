@@ -195,6 +195,8 @@ test("level_value (6vuhg): both modes of a level step move a marked number by th
   const step = (mode, by = 1) => applyStep(doc, { kind: 'level', id: 'l', on: true, v: 1, params: { by, mode } }).doc.stat_block.defense.hitpoints[0].weaknesses;
   assert.deepEqual([step('keep')[0].value, step('move')[0].value], [16, 16], "a GM's +2 stays");
   assert.deepEqual([step('keep', 6)[1].value, step('move', 6)[1].value > 10], [10, true], 'an unmarked one moves by the table, and only in move');
+  const skilled = { stat_block: { creature_type: { level: 7 }, statistics: { skills: [{ name: 'Athletics', value: 15, level_value: { times: 1 } }] } } };
+  assert.deepEqual(['keep', 'move'].map((mode) => applyStep(skilled, { kind: 'level', id: 'l', on: true, v: 1, params: { by: 3, mode } }).doc.stat_block.statistics.skills[0].value), [18, 18], 'never by the table too');
   const r = moveItem('/stat_block/defense/hitpoints/0/weaknesses', weak, 6, 2);
   assert.deepEqual([r.item, r.moved, r.left], [{ ...weak, value: 8 }, [{ path: '/value', from: 14, to: 8 }], []]);
 });

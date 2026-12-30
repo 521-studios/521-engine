@@ -676,7 +676,7 @@ function levelNumbers(sb) {
   for (const k of ['fort', 'ref', 'will']) add(`/stat_block/defense/saves/${k}/value`, 'save', d.saves?.[k]?.value);
   add('/stat_block/defense/hitpoints/0/hp', 'hp', d.hitpoints?.[0]?.hp);
   listOr(d.hitpoints).forEach((h, i) => {
-    for (const k of ['resistances', 'weaknesses']) listOr(h?.[k]).forEach((r, j) => !isMarked(r) && add(`/stat_block/defense/hitpoints/${i}/${k}/${j}/value`, 'resistance', r?.value));
+    for (const k of ['resistances', 'weaknesses']) listOr(h?.[k]).forEach((r, j) => add(`/stat_block/defense/hitpoints/${i}/${k}/${j}/value`, 'resistance', r?.value));
   });
   add('/stat_block/senses/perception/value', 'perception', sb.senses?.perception?.value);
   listOr(sb.statistics?.skills).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
@@ -699,7 +699,7 @@ function levelNumbers(sb) {
     const average = damage.filter((c) => typeof c?.formula === 'string' && !c.persistent).reduce((t, c) => t + averageDamage(c.formula), 0);
     if (main >= 0) add(`${at}/attack/damage/${main}/formula`, 'strike_damage', average);
   });
-  return out;
+  return out.filter(([pointer]) => !isMarked(pointer.split('/').slice(2, -1).reduce((v, k) => v[k], sb)));
 }
 
 function levelStep(doc, { by, mode }) {
@@ -806,7 +806,7 @@ function moveResistance(v, from, to) {
 // numbers move as a level step moves them, the item alone in a stat block at section. Returns a new item; moved
 // lists each changed number ({ path in the item, from, to }) and left each number that stays as printed, with its
 // words ({ path, text }): a DC or dice in prose that didn't follow, a Strike's other damage, a number the tables
-// don't cover. Out of -1..24, nothing moves and every number is left; at the same level, nothing is either.
+// don't cover. Out of -1..24, only a level_value number moves and every other is left; at the same level, nothing is either.
 const PROSE_NUMBERS = /\bDC \d+\b|\b\d+d\d+(?:\s*[+-]\s*\d+)?\b(?: [a-z]+)?/g;
 // Fields that hold ids or another entry, not words the stat block prints: an md5 game-id reads as dice ('41d69'), and so
 // can a UUID entry-id ('-41d6-'). Gear entries spell theirs game_id and entry_id.

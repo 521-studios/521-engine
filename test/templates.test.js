@@ -1087,6 +1087,8 @@ test('level_value: worked out when added, follows each later level change once, 
   assert.deepEqual(heal(7, [{ name: 'Fast Healing', value: 10 }], lvHeal(one), lvUp(3), lvUp(1)), [{ name: 'Fast Healing', value: 11, ...lvMark(1, 10) }], 'fast healing merges as well');
   assert.deepEqual(heal(0, [], lvHeal(one), lvUp(1)), [{ name: 'fast healing', value: 1, ...one }], 'a level 0 Bloody, then Elite');
   assert.deepEqual(heal(7, [], { operation: 'add_items', target: '$.defense.hitpoints[*].automatic_abilities', item: { name: 'x', value: 9, ...one } }, lvUp(1)), [{ name: 'x', value: 10, ...one }], 'add_items keeps the number given');
+  const skills = lvRun({ stat_block: { creature_type: { level: 7 }, statistics: { skills: [{ name: 'Athletics', value: 9, ...one }] } } }, [{ operation: 'replace', target: '$.creature_type', value: { level: 10 } }]).statistics.skills;
+  assert.equal(skills[0].value, 12, 'a level replaced with its section, the patch document recorded once');
   const family = { options: [{ name: 'all', value: 7, ...one }] };
   assert.deepEqual(lvRun(lvDoc(7, {}, { family }), [lvUp(1)]).creature_type.family, family, "an embedded family's options stay");
 });
