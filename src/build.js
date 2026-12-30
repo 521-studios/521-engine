@@ -395,7 +395,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const { app, line } = s.params.on;
     const a = apps.get(app);
     const why = app === 'root' || app.startsWith('root/new:') ? "the rules' own arithmetic can't be crossed out"
-      : kept.some((s) => s.id === app) ? 'an answer a grant gives' : pickSteps.has(app) ? 'a value pick: change the pick' : a?.from.how === 'equipped' ? 'turn off its equip step'
+      : kept.some((s) => s.id === app) ? 'an answer a grant gives: cross out the feat' : pickSteps.has(app) ? 'a value pick: change the pick' : a?.from.how === 'equipped' ? 'turn off its equip step'
         : a === undefined || a.from.how === 'root' ? 'nothing to cross out' : undefined;
     if (why) { wait(s, why); continue; }
     const effects = line === undefined ? undefined : (a.record.effects ?? []).flatMap((e, i) => (canon(e) === canon(line) ? [i] : []));
@@ -421,7 +421,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const unsorted = [
     ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: record, user, crossed: crossedOut(path, record) })),
     ...expansions.values(),
-    ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user })),
+    ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user,
+      // Nobody can change a grant's answer, so it goes when what it answers is crossed out whole; a person's pick stays (fc82.39).
+      ...(p.step.grant !== undefined && crossed.get(p.app)?.whole ? { crossed: new Set(p.effects.map((_, i) => i)) } : {}) })),
   ];
   // User effects across the build (doc 14 §7), under four caps: effects; effects that read (a from), whose chains and
   // cycles cost the most; effect-node pairs once wildcards are matched, counted without building them (521-Architect);

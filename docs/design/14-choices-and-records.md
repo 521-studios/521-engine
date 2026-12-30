@@ -144,6 +144,7 @@ Built in step 4 PR 2: `load(obj, registry, { level })` gives each effect the hig
   - Until the pick it reads is made, `open` lists the granting slot only. If that slot has extra picks, the one that counts (the smallest step id) is used.
   - It takes its place before anyone's own pick, so a person's pick there is the `over_count` one, and stays applied. An answer is never marked `off_list`: print gives it.
   - A choice the granted record doesn't have, or an answer nothing takes, is `bad_reference`. A `pick` that reads anything but `{app}/` is `bad_record`.
+  - Crossing out the granted record whole drops its answers' effects too, since nobody can change them; a person's own pick there stays. An answer can't be crossed out alone: the step waits, 'an answer a grant gives: cross out the feat'.
   - User records can't have `answers`.
   - Backgrounds get theirs from the printed note, for Assurance and Additional Lore: a core skill or a Lore by name, or the chosen one. Any other note is quoted, as before.
   - `character.feats` entries carry `picks`: the feat's own value choices, by choice id, with printed names, whether a grant or a person picked them.

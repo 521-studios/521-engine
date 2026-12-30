@@ -178,3 +178,19 @@ test('a note that names no answer is quoted and the slot stays open; answers tha
   assert.deepEqual([{ nope: 'x' }, { skill: { pick: 'root/level' } }, { skill: { pick: '{app}/nope' } }, { skill: 'Not A Name' }].map(by), [['bad_reference'], ['bad_record'], ['bad_reference'], ['bad_reference']]);
   assert.equal(checkUserRecord({ name: 'x', grants: [{ id: 'g', ref: { id: 'y' }, answers: { skill: 'athletics' } }] }).ok, false);
 });
+
+test('crossing out a granted feat takes its answer with it, and a person\'s pick stays (Returned, Boneyard Lore)', () => {
+  const returned = background('Additional Lore', 'for Boneyard Lore');
+  const cross = (app, on = true) => ({ kind: 'cross', id: G(7), v: 1, on, params: { on: { app } } });
+  const feat = `${BG_STEP}/additional_lore`;
+  const lore = (more) => { const r = withBackground(returned, more); return [r.graph.resolve('rank.skills.boneyard_lore'), Object.hasOwn(characterDocument(r, { name: 'X' }).json.character.proficiencies.skills, 'boneyard_lore')]; };
+  assert.deepEqual([lore([]), lore([cross(feat)]), lore([cross(feat, false)])], [[1, true], [0, false], [1, true]]);
+  const own = withBackground(returned, [pickOf('additional_lore/lore', 'legal_lore', 1), cross(feat)]);
+  assert.deepEqual(['boneyard_lore', 'legal_lore'].map((l) => own.graph.resolve(`rank.skills.${l}`)), [0, 1]);
+  const alone = withBackground(returned, [cross(`${feat}/lore`)]);
+  assert.deepEqual([alone.steps.find((x) => x.id === G(7)), alone.graph.resolve('rank.skills.boneyard_lore')], [{ id: G(7), status: 'waiting', reason: 'an answer a grant gives: cross out the feat' }, 1]);
+  // What a person put into the Lore themselves stays applied.
+  const mine = [{ kind: 'give', id: G(5), v: 1, params: { record: { entry_id: id('63c7') }, level: 1 } }, { kind: 'choice', id: G(6), v: 1, params: { slot: `${G(5)}/lore`, pick: { value: 'boneyard_lore' } } }];
+  const kept = withBackground(returned, [...mine, cross(feat)]);
+  assert.deepEqual([kept.steps.find((x) => x.id === G(6)).status, kept.graph.resolve('rank.skills.boneyard_lore')], ['applied', 1]);
+});
