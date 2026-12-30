@@ -347,9 +347,8 @@ function classRules(published) {
     }
   }
   // Skills by their words: "your choice of X or Y" is a choice, a plain skill name a fixed rank. Each sets
-  // class.{app}.trains.<skill>, so a skill trained before the class gives another pick (fc82.38).
-  for (const s of Object.keys(SKILL_ATTRIBUTES)) nodes[`class.{app}.trains.${s}`] = { base: 0 };
-  const trains = (s) => ({ target: `class.{app}.trains.${s}`, value: 1 });
+  // skills.class_trains.<skill>, so a skill trained before the class gives another pick (fc82.38).
+  const trains = (s) => ({ target: `skills.class_trains.${s}`, value: 1 });
   let n = 0;
   for (const e of list(p.skills)) {
     const name = String(e?.name ?? '').toLowerCase();
@@ -363,7 +362,7 @@ function classRules(published) {
   if (Number.isInteger(p.additional_skills)) {
     // Intelligence plus the class's number, at least 0, plus one per skill the class trains that was already trained.
     nodes['class.{app}.skill_slots'] = { base: 0 };
-    effects.push({ target: 'class.{app}.skill_slots', compute: SKILL_SLOTS, args: { min: 0, plus: p.additional_skills, trains: 'class.{app}.trains', skills: Object.keys(SKILL_ATTRIBUTES) } });
+    effects.push({ target: 'class.{app}.skill_slots', compute: SKILL_SLOTS, args: { min: 0, plus: p.additional_skills, trains: 'skills.class_trains', skills: Object.keys(SKILL_ATTRIBUTES) } });
     choices.push({ id: 'skills', level: 1, count: { node: 'class.{app}.skill_slots' }, distinct: true, from: { list: 'skills' }, new: 'skill',
       text: "If your class would make you trained in a skill you're already trained in (typically due to your background), you can select another skill to become trained in. (Player Core p. 92)",
       effects: [rankUp('skills.{pick}', 1)] });

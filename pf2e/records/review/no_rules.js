@@ -63,4 +63,27 @@ export default [
   { entry_id: 'cc270079-3c07-418d-81ab-733e455cbb2a', name: 'Cat Fall' },
   { entry_id: 'ea1c3a49-88a3-4ed0-9833-55b3493e5cd7', name: 'Fast Recovery' },
   { entry_id: '3745b4ca-439d-4c2a-93e8-7f42a0e9e365', name: 'Underwater Marauder' },
+  // Fighter and human feats, levels 1 to 5 (Player Core pp. 64, 140-144). What each does is inside its own action: extra
+  // movement or Strikes, how its attacks count for the multiple attack penalty, its reach, or what happens to a target or ally.
+  { entry_id: 'c432f4e8-91df-4567-95ab-ab4c6a5a5755', name: 'Aggressive Block' },
+  { entry_id: 'ff814c1c-7eb7-425c-b404-3f4181dc71f8', name: 'Assisting Shot' },
+  { entry_id: 'b1c8c6be-5ed4-489e-a39d-1f22543df297', name: 'Barreling Charge' },
+  { entry_id: 'a41de54c-edee-4c19-846b-ff4ebf3ba674', name: 'Blade Brake' },
+  { entry_id: 'b6b73b2b-a631-4328-b11f-ce6cee2c3a88', name: 'Brutish Shove' },
+  { entry_id: 'd25b2139-e21e-48fe-8b47-5f42975b0462', name: 'Combat Grab' },
+  { entry_id: '5ae2c411-f93c-4ec4-b1f0-854a1d211526', name: 'Exacting Strike' },
+  { entry_id: '073d5f51-53f9-4ba2-b47b-13f80b7ef432', name: 'Intimidating Strike' },
+  { entry_id: '608456d2-d678-4ed3-8de0-fcb3674dae07', name: 'Lightning Swap' },
+  { entry_id: 'e7e03c49-686b-4678-b1e4-1b4dc3d7dfa5', name: 'Lunge' },
+  { entry_id: '6eda30af-540d-4be2-8224-86eca56e5496', name: 'Parting Shot' },
+  { entry_id: 'c2c4be3d-c6a4-464c-8efc-83debdd26192', name: 'Powerful Shove' },
+  { entry_id: '1a732519-264d-40ee-bba7-290fd7b1214c', name: 'Quick Reversal' },
+  { entry_id: 'd09d6949-69de-4625-86be-92769111408f', name: 'Rebounding Toss' },
+  { entry_id: '539279f6-00e6-4af2-ad87-4f067333e1d7', name: 'Shielded Stride' },
+  { entry_id: 'f27fd335-70aa-4d16-8fc6-2ccac096640c', name: 'Slam Down' },
+  { entry_id: 'b91fd3df-edaf-4653-a667-2e3a107f1477', name: 'Sleek Reposition' },
+  { entry_id: '9c2914c7-b982-4b77-943b-b42a5382f831', name: 'Snagging Strike' },
+  { entry_id: '083dbcd0-8231-4586-bfe4-6926cba05188', name: 'Swipe' },
+  // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
+  { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
 ];

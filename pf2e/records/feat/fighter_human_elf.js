@@ -1,0 +1,91 @@
+// Fighter, human and elf feats, levels 1 to 5 (Player Core pp. 48, 63-64, 140-144, fc82.39 PR 3). Each was read in
+// full; those that need nothing on the sheet are in review/no_rules.js.
+import { ALREADY_TRAINED } from '../../modules.js';
+
+const INNATE_WAIT = 'waits for class spellcasting, so the spell you choose isn\'t on the sheet';
+const SAVES = ['fortitude', 'reflex', 'will'];
+const circumstance = (target, value, situation, more = {}) => ({ target, value, bonus_type: 'circumstance', situation, ...more });
+const better = (id, from, to, more) => SAVES.map((s) => ({ target: `degrees.saves.${s}`, op: 'add', entry: { id, from, to, ...more } }));
+// Every weapon's Strike of a kind, melee or ranged (a thrown melee weapon's is neither), so no unarmed attack's.
+const weapons = (part, kind, line) => ['simple', 'martial', 'advanced'].map((category) => ({ target: `strikes.*.*.${part}`, where: { kind, category }, ...line }));
+// An effect that takes control of you: Ancestral Suspicion and Haughty Obstinacy share the words.
+const CONTROL = 'effects that would control you';
+
+export default [
+  // Ageless Patience, p. 48.
+  { entry_id: 'fdf9d128-b493-4f13-9a8d-34fd805ceb00',
+    effects: ['perception', 'skills.*'].map((n) => circumstance(n, 2, 'when you spend twice as much time as normal')),
+    not_encoded: ['Ageless Patience: "don\'t automatically reduce your degree of success on a natural 1", while you take twice as long. Not on the sheet'] },
+  // Ancestral Suspicion, p. 48.
+  { entry_id: 'a77bdc44-436e-4121-9c6d-23400deb06f9',
+    effects: [...SAVES.map((s) => ({ target: `saves.${s}`, value: 2, bonus_type: 'circumstance', against: CONTROL })),
+      circumstance('perception', 2, 'to Sense Motive whether a creature is being controlled'),
+      ...better('ancestral-suspicion', 'success', 'critical_success', { against: CONTROL, text: 'When you roll a success on a saving throw against an effect that would make you controlled, you get a critical success instead.' })] },
+  // Clever Improviser, p. 64. Its other sentence lets you attempt trained actions: no number.
+  { entry_id: '7330a4e7-6020-4b26-8711-e3f05034c7bb',
+    grants: [{ id: 'untrained-improvisation', level: 1, feat_kind: 'bonus', ref: { name: 'Untrained Improvisation', entry_id: '396a828d-5038-41d9-80d6-a74f68aa9428', game_id: '6376b2fc701390c7047759cf3ffcea75', version: '1.0', book: 'Player Core', page: 264 } }] },
+  // Combat Assessment, p. 140. The skills Recall Knowledge uses; every Lore is an Intelligence skill.
+  { entry_id: '69809d94-69db-4a39-91ba-f1f0d16a81e7',
+    effects: [{ where: { attribute: 'int' }, target: 'skills.*' }, ...['medicine', 'nature', 'religion'].map((s) => ({ target: `skills.${s}` }))]
+      .map(({ target, ...more }) => circumstance(target, 2, 'to Recall Knowledge after Combat Assessment critically hits', more)) },
+  // Cooperative Nature, p. 64. An Aid check is a skill or Perception check, or an attack roll.
+  { entry_id: '29c23219-8d47-473b-96dc-c499a03f097f',
+    effects: ['perception', 'skills.*', 'strikes.*.*.attack'].map((n) => circumstance(n, 4, 'to Aid')) },
+  // Double Shot, p. 143.
+  { entry_id: '98ca60cb-5302-46f9-a62e-d906bb994399',
+    effects: weapons('attack', 'ranged', { value: -2, situation: 'with Double Shot, a weapon with reload 0' }) },
+  // Double Slice, p. 140.
+  { entry_id: '1d8a0de6-51d3-4893-8060-78dd6b535f0f',
+    effects: weapons('attack', 'melee', { value: -2, situation: 'for the second Strike of Double Slice, if its weapon isn\'t agile' }) },
+  // Dual-Handed Assault, p. 143. Die sizes go up by 2 a step, and no one-handed weapon starts above d8.
+  { entry_id: 'b73d76b8-3bd0-4082-a846-7c143445cc1a',
+    effects: weapons('damage.0.die', 'melee', { value: 2, situation: 'with Dual-Handed Assault, a one-handed weapon without two-hand' }),
+    not_encoded: ['Dual-Handed Assault: with a two-hand weapon, "you gain the benefit of that trait and a circumstance bonus to damage equal to the weapon\'s number of damage dice". Not on the sheet'] },
+  // Dueling Parry, p. 141, and Twin Parry, p. 144.
+  { entry_id: '91d28693-85e5-49a0-9b20-5bf6c26c62dd', effects: [circumstance('ac', 2, 'with Dueling Parry')] },
+  { entry_id: 'c79c54dd-66eb-4dab-914b-131e467e57f1',
+    effects: [circumstance('ac', 1, 'with Twin Parry'), circumstance('ac', 2, 'with Twin Parry, a weapon with parry')] },
+  // Elven Lore, p. 48. Its own rule for a skill you'd be trained in anyway takes the place of the class's (Player Core
+  // p. 92), so it writes no skills.before_class.
+  { entry_id: '1c1bb049-858c-4161-be8e-603474a7074b',
+    nodes: { 'feat.{app}.replaced': { base: 0 } },
+    effects: [...['arcana', 'nature'].map((s) => ({ target: `rank.skills.${s}`, op: 'rank', value: 1 })),
+      { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['arcana', 'nature'] } }],
+    choices: [{ id: 'skill', level: 1, count: { node: 'feat.{app}.replaced' }, distinct: true, from: { list: 'skills' }, new: 'skill',
+      text: 'If you would automatically become trained in one of those skills (from your background or class, for example), you instead become trained in a skill of your choice.',
+      effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }],
+    grants: [{ id: 'additional-lore', level: 1, feat_kind: 'bonus', answers: { lore: { value: 'elf_lore', name: 'Elf Lore' } }, ref: { name: 'Additional Lore', entry_id: '63c799b2-0e41-44e5-b6e1-59fcb03c5e6f', game_id: '6af843f7788d851183d91f86ac158532', version: '1.0', book: 'Player Core', page: 252 } }] },
+  // Forlorn, p. 48.
+  { entry_id: '8f0d0f4f-8572-4144-b1b3-0cc0512c9ecc',
+    effects: [...SAVES.map((s) => ({ target: `saves.${s}`, value: 1, bonus_type: 'circumstance', against: 'emotion effects' })),
+      ...better('forlorn', 'success', 'critical_success', { traits: ['emotion'], text: 'If you roll a success on a saving throw against an emotion effect, you get a critical success instead.' })] },
+  // General Training, p. 64. "You can select this feat multiple times, choosing a different feat each time."
+  { entry_id: '96a502cd-93c0-4fd8-b092-3b41e1d151ee',
+    choices: [{ id: 'general-feat', level: 1, feat_kind: 'general', distinct: 'general_training', from: { type: 'feat', traits: ['general'], level: { max: 1 } }, text: "You gain a 1st-level general feat. You must meet the feat's prerequisites." }] },
+  // Haughty Obstinacy, p. 64, and Core Rulebook p. 57 (legacy).
+  ...['5c6a4fa3-4088-44ae-8e6d-077a27c5d733', '0f6d8a8e-da63-42a7-b669-bef06adccc42'].map((entry_id) => ({ entry_id,
+    effects: better('haughty-obstinacy', 'success', 'critical_success', { traits: ['mental'], against: CONTROL, text: 'If you roll a success on a saving throw against a mental effect that attempts to directly control your actions, you critically succeed instead.' }),
+    not_encoded: ['Haughty Obstinacy: a creature that fails to Coerce you critically fails instead. Not on the sheet'] })),
+  // Natural Skill, p. 64: trained before the class, as Skilled Human's is.
+  { entry_id: '2dbd708b-72e7-44d7-9b3b-42761fde7a77',
+    choices: [{ id: 'skills', level: 1, count: 2, distinct: true, from: { list: 'skills' }, new: 'skill', text: 'You gain the trained proficiency rank in two skills of your choice.',
+      effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }, { target: 'skills.before_class.{pick}', op: 'rank', value: 1 }] }] },
+  // Nimble Elf, p. 48.
+  { entry_id: 'b0466059-56f3-4448-9179-c495c729585b', effects: [{ target: 'speed', value: 5 }] },
+  // Otherworldly Magic, p. 48, Adapted Cantrip, p. 63, and Adaptive Adept, p. 64.
+  { entry_id: '6b462f1f-b874-49f2-bfa3-c66fc95356bb', not_encoded: [`Otherworldly Magic: an arcane cantrip of your choice as an innate spell ${INNATE_WAIT}`] },
+  { entry_id: '53c928c0-045d-443d-968e-a68d6c63aa10', not_encoded: [`Adapted Cantrip: a cantrip from another tradition ${INNATE_WAIT}`] },
+  { entry_id: 'f7c7acc5-c141-4cf5-a979-d310a2634fa8', not_encoded: [`Adaptive Adept: a cantrip or 1st-rank spell from another tradition ${INNATE_WAIT}`] },
+  // Point Blank Stance, p. 140.
+  { entry_id: '82b886b1-9232-48e8-bf5e-84b7ff8b553d',
+    effects: weapons('damage.0.flat', 'ranged', { value: 2, bonus_type: 'circumstance', situation: 'in Point Blank Stance, within the first range increment, a weapon without volley' }),
+    not_encoded: ['Point Blank Stance: with a volley weapon, "you don\'t take the penalty to your attack rolls from the volley trait". Leave the volley switch off'] },
+  // Unwavering Mien, p. 48. "Treat your saving throws ... as one degree of success better": one entry for each degree.
+  { entry_id: '4c683876-4b35-44a0-b28d-b33b0da785aa',
+    effects: [['critical_failure', 'failure'], ['failure', 'success'], ['success', 'critical_success']].flatMap(([from, to]) => better(`unwavering-mien-${from.replace('_', '-')}`, from, to,
+      { traits: ['sleep'], text: 'You treat your saving throws against effects that would cause you to fall asleep as one degree of success better.' })),
+    not_encoded: ['Unwavering Mien: "Whenever you are affected by a mental effect that lasts at least 2 rounds, you can reduce the duration by 1 round." Not on the sheet'] },
+  // Vicious Swing, p. 141, any melee Strike: one more weapon die, two from 10th, three from 18th.
+  { entry_id: 'bb79c6e3-1387-43b3-9014-f6893b299b34',
+    effects: [1, 10, 18].map((level) => ({ target: 'strikes.*.*.damage.0.count', where: { kind: 'melee' }, value: 1, level, situation: 'with Vicious Swing' })) },
+];

@@ -1,4 +1,4 @@
-// The general and skill feats up to 5th level (fc82.39 PR 2a), each on the level 1 example Fighter, given with its real
+// The general, skill, Fighter, human and elf feats up to 5th level (fc82.39), each on the level 1 example Fighter, given with its real
 // overlay at a chosen character level: Str +4, Dex +1, Con +2, Int +0, Wis +1; trained in Intimidation and Athletics.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,9 @@ import { Registry, build } from '../src/index.js';
 import { characterDocument, play } from '../pf2e/character.js';
 import { checkUserRecord } from '../src/user.js';
 import { NO_RULES, OVERLAYS } from '../pf2e/records/index.js';
-import feats from '../pf2e/records/feat/general_and_skill.js';
+import generalAndSkill from '../pf2e/records/feat/general_and_skill.js';
+import fighterHumanElf from '../pf2e/records/feat/fighter_human_elf.js';
+import { degreeOf } from '../pf2e/degrees.js';
 import { FEAT_REFS } from '../pf2e/feat-refs.js';
 import { mergeOverlay, overlayFor } from '../pf2e/records.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
@@ -27,13 +29,13 @@ const on = (start, level, picks = {}, more = []) => {
   const steps = [...F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: level } } } : s)),
     { kind: 'give', id: G(1), v: 1, params: { record: { entry_id }, level: 1 } },
     ...Object.entries(picks).flatMap(([c, v]) => [v].flat().map((value) => [c, value])).map(([c, value], i) => ({ kind: 'choice', id: G(10 + i), v: 1, params: { slot: `${G(1)}/${c}`, pick: { value } } })), ...more];
-  const r = build(byKey.get('pf2e:rules:character'), steps, (ref) => (ref.entry_id && !ref.game_id ? record(ref.entry_id) : byKey.get(ref.game_id ?? ref.id)), { registry: REGISTRY, lists: LISTS });
+  const r = build(byKey.get('pf2e:rules:character'), steps, (ref) => (ref.entry_id && !byKey.has(ref.game_id) ? record(ref.entry_id, ref.name) : byKey.get(ref.game_id ?? ref.id)), { registry: REGISTRY, lists: LISTS });
   return Object.assign(r, { n: (x) => r.graph.resolve(x), own: r.marks.filter((m) => m.code !== 'given').map((m) => [m.code, m.kind, m.reason]),
     when: (label, x) => r.graph.view([label]).resolve(x) - r.graph.resolve(x) });
 };
 
 test('every one builds with no fault, at 1st and 20th level, and writes a document', () => {
-  for (const o of feats) for (const level of [1, 20]) {
+  for (const o of [...generalAndSkill, ...fighterHumanElf]) for (const level of [1, 20]) {
     const r = on(o.entry_id, level);
     assert.deepEqual(r.marks.filter((m) => m.kind === 'fault'), [], o.entry_id);
     characterDocument(r, { name: 'X' });
@@ -295,4 +297,70 @@ test('a grant\'s answer is in the group and never marked; under a feat crossed o
   assert.deepEqual(marks([own, cross, ...giving(5, 'a0d9', 'skill', { value: 'survival' })]), [[G(8), G(6)]], 'a person\'s own pick there still counts');
   const twice = { ...athletics, background: { benefits: { text: '', training: { skills: [], feats: [0, 1].flatMap(() => athletics.background.benefits.training.feats) } } } };
   assert.deepEqual([swapped(twice, SKILLED, { value: 'stealth' }).picks.filter((p) => p.grant).length, marks([], twice)], [2, []]);
+});
+
+// Fighter, human and elf feats (fc82.39 PR 3).
+const SWORD_ID = F1.steps.find((s) => s.params.item?.name === 'Longsword').id;
+const swordly = (r, situation) => { const v = r.graph.view([{ situation }]); return [v.resolve(`strikes.${SWORD_ID}.melee.attack`) - r.n(`strikes.${SWORD_ID}.melee.attack`), v.explain(`strikes.${SWORD_ID}.melee.damage`).components[0].formula, v.explain('strikes.root/fist.melee.damage').components[0].formula]; };
+
+test('Fighter feats on a Strike: extra dice at 1st, 10th and 18th, a die step, and a weapon\'s line never reaches the Fist', () => {
+  const vicious = (l) => swordly(on('bb79', l), 'with Vicious Swing').slice(1).map((f) => f.split('+')[0]);
+  assert.deepEqual([1, 9, 10, 18].map(vicious), [['2d8', '2d4'], ['2d8', '2d4'], ['3d8', '3d4'], ['4d8', '4d4']]);
+  assert.deepEqual(swordly(on('b73d', 1), 'with Dual-Handed Assault, a one-handed weapon without two-hand'), [0, '1d10+4', '1d4+4']);
+  const slice = on('1d8a', 1);
+  const second = "for the second Strike of Double Slice, if its weapon isn't agile";
+  assert.deepEqual([swordly(slice, second)[0], slice.when({ situation: second }, 'strikes.root/fist.melee.attack')], [-2, 0]);
+  // A ranged weapon's lines reach the shortbow and not the longsword.
+  byKey.set('shortbow', mergeOverlay(JSON.parse(readFileSync(new URL('./fixtures/character/published/weapons/player_core/shortbow.json', import.meta.url), 'utf8')), null));
+  const bow = (start, situation) => {
+    const r = on(start, 1, {}, [{ kind: 'equip', id: G(30), v: 1, params: { item: { id: 'shortbow' } } }]);
+    const node = r.graph.names().find((n) => n.startsWith(`strikes.${G(30)}.`) && n.endsWith('.attack')).replace(/attack$/, '');
+    const dice = r.graph.view([{ situation }]).explain(`${node}damage`).components[0].formula;
+    return [r.when({ situation }, `${node}attack`), dice, swordly(r, situation).slice(0, 2)];
+  };
+  assert.deepEqual(bow('98ca', 'with Double Shot, a weapon with reload 0'), [-2, '1d6', [0, '1d8+4']]);
+  assert.deepEqual(bow('82b8', 'in Point Blank Stance, within the first range increment, a weapon without volley'), [0, '1d6+2', [0, '1d8+4']]);
+  assert.deepEqual([on('91d2', 1).when({ situation: 'with Dueling Parry' }, 'ac'), on('c79c', 1).when({ situation: 'with Twin Parry' }, 'ac'), on('c79c', 1).when({ situation: 'with Twin Parry, a weapon with parry' }, 'ac')], [2, 1, 2]);
+  const both = on('c79c', 1).graph;
+  assert.equal(both.view([{ situation: 'with Twin Parry' }, { situation: 'with Twin Parry, a weapon with parry' }]).resolve('ac') - both.resolve('ac'), 2, 'both on: the higher');
+});
+
+test('human and elf feats: checks in a situation, Speed, a granted feat, a feat slot', () => {
+  const recall = 'to Recall Knowledge after Combat Assessment critically hits';
+  assert.deepEqual(['skills.arcana', 'skills.legal_lore', 'skills.medicine', 'skills.athletics'].map((n) => on('6980', 1).when({ situation: recall }, n)), [2, 2, 2, 0]);
+  assert.deepEqual(['perception', 'skills.legal_lore', `strikes.${SWORD_ID}.melee.attack`, 'ac'].map((n) => on('29c2', 1).when({ situation: 'to Aid' }, n)), [4, 4, 4, 0]);
+  assert.deepEqual(['perception', 'skills.stealth'].map((n) => on('fdf9', 5).when({ situation: 'when you spend twice as much time as normal' }, n)), [2, 2]);
+  assert.equal(on('b046', 1).n('speed') - on('de0c', 1).n('speed'), 5);
+  assert.equal(on('7330', 5).n('skills.arcana') - on('de0c', 5).n('skills.arcana'), 4, 'Untrained Improvisation');
+  assert.ok(on('96a5', 1).open.includes(`${G(1)}/general-feat`));
+});
+
+test('degrees on a save: control needs the caller\'s words, sleep is one degree better at each', () => {
+  const degree = (start, die, more) => degreeOf({ total: die, dc: 20, adjustments: on(start, 5).held['degrees.saves.will'], ...more });
+  const control = { against: ['effects that would control you'] };
+  assert.deepEqual([degree('a77b', 20, control), degree('a77b', 20), degree('5c6a', 20, { ...control, traits: ['mental'] }), degree('5c6a', 20, { traits: ['mental'] }), degree('5c6a', 20, control)],
+    ['critical_success', 'success', 'critical_success', 'success', 'success']);
+  assert.deepEqual([degree('8f0d', 20, { traits: ['emotion'] }), degree('8f0d', 20)], ['critical_success', 'success']);
+  assert.deepEqual([10, 11, 20, 30].map((t) => degree('4c68', t, { traits: ['sleep'] })), ['failure', 'success', 'critical_success', 'critical_success']);
+  assert.equal(on('a77b', 5).when({ against: 'effects that would control you' }, 'saves.will'), 2);
+});
+
+test('Elven Lore: another skill for each it would have been trained in anyway, and Elf Lore', () => {
+  const lore = (names, ...picks) => {
+    const r = swapped(background('Quick Repair', undefined, names.map((n) => [n])), SKILLED, { value: 'stealth' }, [{ kind: 'give', id: G(5), v: 1, params: { record: { entry_id: id('1c1b') }, level: 1 } },
+      ...picks.map((value, i) => ({ kind: 'choice', id: G(6 + i), v: 1, params: { slot: `${G(5)}/skill`, pick: { value } } }))]);
+    return [r.graph.resolve(`feat.${G(5)}.replaced`), r.open.includes(`${G(5)}/skill`), ['arcana', 'nature', 'elf_lore', 'society'].map((s) => r.graph.resolve(`rank.skills.${s}`)), r.marks.filter((m) => m.kind !== 'info' && m.code !== 'given').map((m) => m.code)];
+  };
+  assert.deepEqual(lore([]), [0, false, [1, 1, 1, 0], []]);
+  assert.deepEqual(lore(['Arcana']), [1, true, [1, 1, 1, 0], []]);
+  assert.deepEqual(lore(['Arcana'], 'society'), [1, false, [1, 1, 1, 1], []]);
+  assert.deepEqual(lore([], 'society')[3], ['over_count']);
+  assert.equal(on('1c1b', 1).graph.explain('rank.skills.elf_lore').data.label, 'Elf Lore');
+});
+
+test('Natural Skill: two different skills, trained before the class, so the class gives another for one it trains', () => {
+  const slots = (...skills) => on('2dbd', 1, { skills }).n(`class.${CLASS}.skill_slots`);
+  assert.equal(slots('athletics', 'arcana') - slots('society', 'arcana'), 1, 'the Fighter trains Athletics');
+  assert.deepEqual(on('2dbd', 1, { skills: ['arcana', 'sailing_lore'] }).own, []);
+  assert.deepEqual(on('2dbd', 1, { skills: ['arcana', 'arcana'] }).own.map((m) => m[0]), ['not_distinct']);
 });
