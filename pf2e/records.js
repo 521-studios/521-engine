@@ -249,7 +249,7 @@ function schoolRules(published) {
   const not_encoded = [];
   const initial = /^\s*initial:\s*\*([^*]+)\*\s*$/im.exec(spells.text ?? '')?.[1].trim();
   const link = initial && list(spells.links).find((l) => l?.name === initial && l['game-obj'] === 'Spells' && Number.isInteger(l.aonid));
-  if (link) effects.push({ target: 'spells.focus', op: 'add', entry: { id: entryId(initial), name: initial, aonid: link.aonid, class: 'wizard', block: 'Wizard School Spells' } });
+  if (link) effects.push({ target: 'spells.focus', op: 'add', entry: { id: `wizard:${entryId(initial)}`, name: initial, aonid: link.aonid, class: 'wizard', block: 'Wizard School Spells' } });
   else not_encoded.push(`${published.name}: ${initial ? `its initial school spell, ${initial}, has no link` : 'it prints no initial school spell of its own'}. Not on the sheet`);
   for (const x of sections) {
     const parts = list(x.sections).map((y) => y?.name).filter((n) => typeof n === 'string');

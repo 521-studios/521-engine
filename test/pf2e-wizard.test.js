@@ -120,22 +120,29 @@ test('the focus spell block: as a creature\'s, with the class\'s attack and DC, 
 });
 
 test('Focus Points: one for each focus spell that costs one, at most 3, the same spell once; a cantrip none', () => {
-  const spell = (name, rest = {}) => ({ target: 'spells.focus', op: 'add', entry: { id: entryId(name), name, aonid: 1, class: 'wizard', block: 'Wizard School Spells', ...rest } });
+  const spell = (name, rest = {}) => ({ target: 'spells.focus', op: 'add', entry: { id: `wizard:${entryId(name)}`, name, aonid: 1000 + name.charCodeAt(0), class: 'wizard', block: 'Wizard School Spells', ...rest } });
   const w = (...effects) => wizard({ school: SCHOOLS.school_of_battle_magic, more: [give(30, effects)] });
   const points = (...effects) => w(...effects).n('focus_points');
   assert.equal(points(spell('a')), 2);
   assert.equal(points(spell('a'), spell('b')), 3);
   assert.equal(points(spell('a'), spell('b'), spell('c')), 3);
   assert.equal(points(spell('force bolt', { aonid: 1896 })), 1);
+  // A Champion's lay on hands from the class and from a dedication: two entries, no conflict, one point.
+  const twice = w(spell('b'), spell('b', { id: 'champion:b', class: 'champion', block: 'Champion Devotion Spells' }));
+  assert.deepEqual([twice.n('focus_points'), twice.marks.filter((m) => m.code === 'list_conflict')], [2, []]);
   const cantrip = w(spell('hum', { cantrip: true }));
   assert.equal(cantrip.n('focus_points'), 1);
   assert.deepEqual(blocks(cantrip.doc().json)[0].spells.spell_list.map((l) => [l.cantrips, l.level_text, l.spells.length]), [[undefined, '1st', 1], [true, '(1st)', 1]]);
   // explain() names the list it counts.
   assert.deepEqual(cantrip.graph.explain('focus_points').modifiers[0].reads, ['spells.focus']);
+  assert.equal(points(spell('a', { aonid: 1.5 }), spell('b', { name: ' ' })), 1, 'one with no aonid or name is not on the sheet, and gives no point');
+  // A person's own block name: a type the creature schema has, and spaces round a name make no second block.
+  const own = blocks(w(spell('a', { block: 'Moon Spells' }), spell('b', { block: ' Wizard School Spells ' })).doc().json);
+  assert.deepEqual(own.map((b) => [b.name, b.spells.spell_type, b.spells.spell_list[0].spells.length]), [['Moon Spells', 'Focus Spells', 1], ['Wizard School Spells', 'Wizard School Spells', 2]]);
   // An entry the sheet can't place is skipped and reported.
   const why = (rest) => w(spell('odd', rest)).doc().skipped?.map((s) => [s.list, s.id, s.why]);
   assert.deepEqual([why({ class: 'bard' }), why({ class: 3 }), why({ block: '' }), why({ aonid: 'x' })],
-    ['no class that casts', 'no class that casts', 'no block', 'no aonid'].map((x) => [['spells.focus', 'odd', x]]));
+    ['no class that casts', 'no class that casts', 'no block', 'no aonid'].map((x) => [['spells.focus', 'wizard:odd', x]]));
 });
 
 test('crossing out the school takes its focus spell and its point', () => {
@@ -156,7 +163,7 @@ test('the other theses: Familiar is granted; a rule that changes no number is on
   const r = (k) => wizard({ thesis: THESES[k] });
   const familiar = r('improved_familiar_attunement');
   assert.deepEqual(familiar.doc().json.character.feats.map((f) => [f.kind, f.feat.name, f.slot]), [['class', 'Familiar', `${THESIS}/familiar`]]);
-  assert.ok(autos(familiar).includes('Drain Familiar'));
+  assert.deepEqual(['Drain Familiar', 'Drain Bonded Item'].map((n) => autos(familiar).includes(n)), [true, false], 'instead of Drain Bonded Item');
   assert.ok(autos(r('spell_substitution')).includes('Spell Substitution'));
   for (const k of ['improved_familiar_attunement', 'spell_blending', 'staff_nexus']) {
     // Each quoted line is print's, word for word.
@@ -168,12 +175,12 @@ test('the other theses: Familiar is granted; a rule that changes no number is on
   assert.deepEqual(subclasses.map((s) => [s.kind, s.subclass.name, s.slot]), [['arcane_thesis', 'Spell Blending', `${CLASS}/arcane-thesis/thesis`]]);
 });
 
-test('the text abilities are print\'s', () => {
-  const texts = JSON.stringify([WIZARD, Object.values(THESES), Object.values(SCHOOLS)]);
-  for (const k of ['spell_substitution', 'improved_familiar_attunement']) assert.ok(wizard({ thesis: THESES[k] }).doc().json.stat_block.defense.automatic_abilities.length > 1, k);
-  const [bond] = wizard().doc().json.stat_block.defense.automatic_abilities;
-  assert.equal(bond.name, 'Drain Bonded Item');
-  for (const s of bond.text.split(/(?<=\.) /).slice(1)) assert.ok(texts.includes(s.replace(/^Requirements: /, '')), s);
+test('the text abilities are print\'s, sentence by sentence', () => {
+  const texts = JSON.stringify([WIZARD, THESES, SCHOOLS]);
+  const abilities = [wizard(), ...['spell_substitution', 'improved_familiar_attunement'].map((k) => wizard({ thesis: THESES[k] }))].flatMap((r) => r.doc().json.stat_block.defense.automatic_abilities);
+  const text = (name) => abilities.find((a) => a.name === name).text.split(/(?<=\.) /);
+  // The first sentence of the two free actions is put together from print's fields, or reworded to stand alone.
+  for (const s of [...text('Drain Bonded Item').slice(1), ...text('Spell Substitution'), ...text('Drain Familiar').slice(1)]) assert.ok(texts.includes(s.replace(/^Requirements: /, '')), s);
 });
 
 test('the School of Unified Magical Theory: a 1st-level wizard feat, its own school spell, and no curriculum', () => {

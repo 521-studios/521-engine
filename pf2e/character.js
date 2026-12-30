@@ -6,7 +6,7 @@ import { gearEntry, gearKind, raisedNote, shieldStats, strikeKind, strikeLabel, 
 import { STRIKE_DATA, strikeMode } from './strikes.js';
 import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY, entryId } from './records.js';
-import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, TRADITIONS } from './rules.js';
+import { FOCUS_BLOCKS, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, TRADITIONS } from './rules.js';
 import { condition, conditionInfo } from './conditions.js';
 import { MODULES } from './modules.js';
 import { Registry } from '../src/registry.js';
@@ -409,8 +409,9 @@ function write(result, { name, license } = {}, graph, drawn) {
     const why = typeof e.name !== 'string' || e.name.trim() === '' ? 'no name' : !Number.isInteger(e.aonid) ? 'no aonid'
       : typeof e.block !== 'string' || e.block.trim() === '' ? 'no block' : !caster ? 'no class that casts' : undefined;
     if (why) { skipped.push({ list: 'spells.focus', id: e.id, why }); continue; }
-    const key = JSON.stringify([e.class, e.block]);
-    if (!focus.has(key)) focus.set(key, { ...caster, name: e.block, spells: [] });
+    const block = e.block.trim();
+    const key = JSON.stringify([e.class, block]);
+    if (!focus.has(key)) focus.set(key, { ...caster, name: block, spells: [] });
     focus.get(key).spells.push(e);
   }
   for (const { node, name, spells, tradition, attack, dc } of [...focus.values()].sort((a, b) => cmp(a.name, b.name) || cmp(a.node, b.node))) {
@@ -422,7 +423,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     place(`${where}/focus_points`, { node: 'focus_points' });
     sb.offense.offensive_actions.push(section('offensive_action', { name, offensive_action_type: 'spells', spells: section('spells', {
       name, focus_points: value('focus_points'), ...(dc !== undefined ? { saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: attack } : {}),
-      ...(tradition ? { spell_tradition: title(tradition) } : {}), spell_type: name,
+      ...(tradition ? { spell_tradition: title(tradition) } : {}), spell_type: FOCUS_BLOCKS.includes(name) ? name : 'Focus Spells',
       spell_list: [false, true].map((cantrips) => [cantrips, spells.filter((e) => (e.cantrip === true) === cantrips).sort((a, b) => cmp(a.name, b.name))]).filter(([, es]) => es.length)
         .map(([cantrips, es]) => section('spell_list', { ...(cantrips ? { cantrips } : {}), level: rank, level_text: cantrips ? `(${ordinal(rank)})` : ordinal(rank), spells: es.map((e) => section('spell', {
           name: e.name, count: 1, links: [{ alt: e.name, aonid: e.aonid, 'game-obj': 'Spells', name: e.name, type: 'link' }],

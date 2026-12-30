@@ -17,7 +17,7 @@ export default [
   // Improved Familiar Attunement
   { entry_id: '19f0a504-4eea-479b-b49e-50b3d267abf0',
     grants: [{ id: 'familiar', level: 1, ref: FAMILIAR, feat_kind: 'class' }],
-    effects: [ability('drain_familiar', 'Drain Familiar', 'You store your magical energy in your familiar, rather than an item you own; you gain the Drain Familiar free action instead of Drain Bonded Item. Drain Familiar can be used any time an ability would allow you to use Drain Bonded Item and functions identically, except that you draw magic from your familiar instead of an item.')],
+    effects: [{ target: 'abilities.automatic', op: 'remove', entry: { id: 'drain_bonded_item' } }, ability('drain_familiar', 'Drain Familiar', 'You store your magical energy in your familiar, rather than an item you own; you gain the Drain Familiar free action instead of Drain Bonded Item. Drain Familiar can be used any time an ability would allow you to use Drain Bonded Item and functions identically, except that you draw magic from your familiar instead of an item.')],
     not_encoded: ['Improved Familiar Attunement: "Your familiar gains an extra ability, and it gains an additional extra ability when you reach 6th, 12th, and 18th levels." Not on the sheet'] },
   // Spell Blending: its trades come after prepared spells (fc82.42).
   { entry_id: '9bbeaae4-5a05-4f2d-a7e2-ef2a9f0a80e0',
@@ -27,11 +27,13 @@ export default [
     effects: [ability('spell_substitution', 'Spell Substitution', 'You can spend 10 minutes to empty one of your prepared spell slots and prepare a different spell from your spellbook in its place. If you are interrupted during such a swap, the original spell remains prepared and can still be cast. You can try again to swap out the spell later, but you must start the process over again.')] },
   // Staff Nexus
   { entry_id: '6cd1d1cc-c7f8-45c1-aabb-3e83b59e6ac5',
-    not_encoded: ['Staff Nexus: "You begin play with a makeshift staff of your own invention. It has the magical trait and contains one cantrip and one 1st-rank spell, both from your spellbook. During your daily preparations, you can expend one spell to grant the staff a number of charges equal to that spell\'s rank, which dissipate after 24 hours." Not on the sheet',
+    not_encoded: ['Staff Nexus: "You begin play with a makeshift staff of your own invention. It has the magical trait and contains one cantrip and one 1st-rank spell, both from your spellbook. During your daily preparations, you can expend one spell to grant the staff a number of charges equal to that spell\'s rank, which dissipate after 24 hours. While you are holding the staff, you can Cast the Spells it contains. The 1st-rank spell consumes 1 charge but the cantrip doesn\'t require charges." Not on the sheet',
+      'Staff Nexus: "You can Craft your makeshift staff into any other type of magical staff for the new staff\'s usual cost, adding the two spells you originally chose to the staff you Craft. This staff gains charges from preparing it along with expended spells." Not on the sheet',
       'Staff Nexus: "At 8th level, you can expend two spells instead of one when preparing any staff, adding additional charges equal to the combined ranks of the expended spells. At 16th level, you can expend up to a total of three spells to add charges to the staff, adding additional charges equal to the combined ranks of all three spells." Not on the sheet'] },
   // School of Unified Magical Theory
   { entry_id: '89146c15-bdc0-47f3-beb6-42c0e8e4b75c',
     choices: [{ id: 'feat', level: 1, feat_kind: 'class', from: { type: 'feat', traits: ['wizard'], level: { max: 1 } } }],
     effects: [ability('unified_magical_theory', 'School of Unified Magical Theory', 'Instead of using Drain Bonded Item only once per day, you can use it once per day for each rank of spell you can cast, recalling a spell of that rank each time.')],
-    not_encoded: ['School of Unified Magical Theory: "you add one 1st- rank spell of your choice to your spellbook to represent your diverse studies." Not on the sheet yet'] },
+    not_encoded: ['School of Unified Magical Theory: "you add one 1st- rank spell of your choice to your spellbook to represent your diverse studies." Not on the sheet yet',
+      'School of Unified Magical Theory: "you don\'t have curriculum spells and can\'t benefit from abilities that specifically affect them." Not checked'] },
 ];

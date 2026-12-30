@@ -142,5 +142,10 @@ test('a compute reads a list\'s entries; a from that names a list is still a mis
   g.addModifier({ target: 'copy', source: 'r', from: 'spells' });
   assert.equal(g.resolve('count'), 2);
   assert.deepEqual(g.explain('count').modifiers[0].reads, ['spells']);
+  // Its own copy: changing it changes nothing for anyone else.
+  g.addNode('greedy', { base: 0 });
+  g.addModifier({ target: 'greedy', source: 'r', compute: ({ graph }) => { const l = graph.resolve('spells'); l[0].id = 'x'; l.pop(); return l.length; } });
+  const all = ['greedy', 'count'].map((n) => g.resolve(n));
+  assert.deepEqual([all, g.resolve('spells').map((e) => e.id)], [[1, 2], ['a', 'b']]);
   assert.throws(() => g.resolve('copy'), (e) => e.code === 'missing_node');
 });
