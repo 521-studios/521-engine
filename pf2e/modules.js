@@ -89,6 +89,12 @@ const fromLevel = ({ graph, args }) => (graph.resolve('level') >= args.level ? a
 // skill the class trains that was trained before it ("you can select another skill", Player Core p. 92).
 const skillSlots = ({ graph, args }) => Math.max(args.min, graph.resolve('attributes.int') + args.plus)
   + args.skills.filter((s) => graph.resolve(`skills.before_class.${s}`) > 0 && graph.resolve(`${args.trains}.${s}`) > 0).length;
+// A value by a rank node, untrained to legendary (fc82.39): Specialty Crafting's +1, +2 at master. With node and min, 0
+// until that node reaches min (Intimidating Prowess's Strength +5).
+const byRank = ({ graph, args }) => (args.node !== undefined && graph.resolve(args.node) < args.min ? 0 : args.by[graph.resolve(args.rank)]);
+// Untrained Improvisation (Player Core p. 264): an untrained skill's proficiency bonus is level - 2, level - 1 from 5th,
+// the full level from 7th.
+const untrainedImprovisation = ({ graph, args }) => { const l = graph.resolve('level'); return graph.resolve(args.rank) > 0 ? 0 : Math.max(0, l >= 7 ? l : l >= 5 ? l - 1 : l - 2); };
 
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:dc73adc787cb': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
@@ -97,7 +103,8 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed,
   'cmp:447aa816e94c': whenNode, 'cmp:0e2e86c1d44b': criticalSpecialization, 'cmp:98740d49e2f6': armorCheck,
   'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
-  'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:f890761a6062': skillSlots };
+  'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:f890761a6062': skillSlots,
+  'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
@@ -119,3 +126,5 @@ export const DRAINED_HP_CHARACTER = 'cmp:4f4994b40d66';
 export const PROPULSIVE = 'cmp:9b916efabf3c';
 export const FROM_LEVEL = 'cmp:9a9f6d7a2dbd';
 export const SKILL_SLOTS = 'cmp:f890761a6062';
+export const BY_RANK = 'cmp:00bbace46ba6';
+export const UNTRAINED_IMPROVISATION = 'cmp:5fcac980cc19';

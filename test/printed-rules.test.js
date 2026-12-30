@@ -279,9 +279,9 @@ test('animal heritages give their Speeds; Swimming Animal is aquatic or water-dw
 });
 
 // A granted Speed or resistance is typed, so two don't add (#115). An increase is listed here by record and target.
-const INCREASES = [];
+const INCREASES = ['594b65bb-8031-4046-9e03-6a1fde6f7a57 speed']; // Fleet: "Your Speed increases by 5 feet"
 test('every shipped overlay types its Speeds and resistances, unless listed as an increase', () => {
-  const effects = (o) => [...(o.effects ?? []), ...(o.choices ?? []).flatMap((c) => c.effects ?? [])];
+  const effects = (o) => [...(o.effects ?? []), ...(o.choices ?? []).flatMap((c) => [...(c.effects ?? []), ...(c.options ?? []).flatMap((x) => x?.effects ?? [])])];
   for (const o of OVERLAYS) {
     for (const e of effects(o)) {
       const key = `${o.id ?? o.entry_id} ${e.target}`;
@@ -920,7 +920,7 @@ test('a DC of "your class DC or spell DC, whichever is higher" is not_encoded (f
 test('unread feats and heritages say so; a reviewed one or one with an overlay doesn\'t', () => {
   const pub = (path) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${path}.json`, import.meta.url), 'utf8'));
   const lines = (json, overlay = null) => mergeOverlay(json, overlay).not_encoded ?? [];
-  assert.deepEqual(lines(pub('feats/player_core/shield_block')), ["Shield Block: its rules aren't read yet"]);
+  assert.deepEqual(lines({ ...pub('feats/player_core/shield_block'), name: 'New Feat', 'entry-id': 'not-reviewed' }), ["New Feat: its rules aren't read yet"]);
   assert.deepEqual(lines(pub('heritages/player_core_2/elfbane_hobgoblin')), ["Elfbane Hobgoblin: its rules aren't read yet"]);
   assert.deepEqual(lines(pub('feats/player_core/reactive_shield')), [], 'on the needs-nothing list');
   assert.deepEqual(lines(pub('heritages/player_core/skilled_human'), overlayFor({ entry_id: pub('heritages/player_core/skilled_human')['entry-id'] })), []);
