@@ -27,7 +27,7 @@ export default {
   // A granted resistance is bonus_type resistance: two to one type don't add, the highest counts (Player Core p. 408).
   // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
   // #115). An increase ("+10 feet") is untyped and adds on top.
-  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', armor_specialization: 'highest' },
+  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', armor_specialization: 'highest', critical_specialization: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
@@ -39,6 +39,12 @@ export default {
     'weapons.untrained_level': { base: 0 },
     // 1 for each Multilingual feat, which gives a Nomadic Halfling another language (fc82.40).
     'feats.multilingual': { base: 0 },
+    // Sneak attack (the Rogue, fc82.41): its dice, and above 0 in any_weapon, any weapon within the Ruffian's die limit takes it.
+    'sneak_attack.dice': { base: 0 }, 'sneak_attack.any_weapon': { base: 0 },
+    // Above 0, a finesse melee Strike's damage can use Dexterity (Thief).
+    'finesse_damage.dex': { base: 0 },
+    // Critical specialization for weapons within the Ruffian's die limit; each Strike reads it with its own die.
+    'critical_specialization.small_die': { base: 0 },
     // A grant of critical specialization for Strikes at master or better (0 or 1): the Fighter's Weapon Mastery. Each
     // Strike reads it with its own ranks (pf2e/strikes.js, fc82.17).
     'critical_specialization.master': RANK,
