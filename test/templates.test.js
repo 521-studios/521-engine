@@ -779,6 +779,10 @@ test('ggdro: a dc change rewrites only DCs in the text: not a distance, a durati
     [5, 'a flat check with a DC equal to 5 + its level', 'a flat check with a DC equal to 5 + its level'],
     [19, '(DC 19 basic Reflex save), after which it must attempt a DC 15 flat check', '(DC 21 basic Reflex save), after which it must attempt a DC 15 flat check'],
     [15, 'A DC 15 Will save; on a failure, a DC 15 flat check.', 'A DC 17 Will save; on a failure, a DC 15 flat check.'],
+    [22, 'a DC 15 flat check and then a DC 22 Will save', 'a DC 15 flat check and then a DC 24 Will save'],
+    [1, 'a DC 11 flat check (the DC of this flat check increases by 1 each round)', 'a DC 11 flat check (the DC of this flat check increases by 1 each round)'],
+    [22, 'a DC 15 flat check, and the DC to Escape is 22', 'a DC 15 flat check, and the DC to Escape is 24'],
+    [10, 'a DC 15 flat check, but with help the flat check is DC 10', 'a DC 15 flat check, but with help the flat check is DC 10'],
     [21, 'must succeed at a DC 21 Will save or become flat-footed. Flat-footed creatures: DC 21.', 'must succeed at a DC 23 Will save or become flat-footed. Flat-footed creatures: DC 23.'],
   ];
   const withText = (text, saves) => applyTemplate({ name: 'X', stat_block: { creature_type: { level: 5 }, defense: { automatic_abilities: [{ name: 'Test', text, effect: text, saving_throw: saves.map((dc) => ({ dc, text: `DC ${dc}` })) }] } } }, ELITE).stat_block.defense.automatic_abilities[0];
