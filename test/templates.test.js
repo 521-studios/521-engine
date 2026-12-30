@@ -455,6 +455,7 @@ test('add_strike copy: the most damaging melee Strike or the most damaging agile
   }
   assert.equal(TENTACLE.item.extra_damage[0], GRAB);
   assert.deepEqual(lastStrike(withStrikes(melee('claw', '1d6', [AGILE])), strikeOp({ weapon: 'fist' })).bonus.bonuses, [20, 16, 12], 'no copy: the source\'s penalties, as before');
+  assert.throws(() => run(withStrikes(melee('maw', '1d8')), strikeOp({ weapon: 'maw', copy: 'lowest' })), /item.copy is not/, 'even where the Strike is there already');
   assert.throws(() => run(doc(), strikeOp({ weapon: 'maw', copy: 'lowest' })), /item.copy is not highest or agile/);
   assert.throws(() => run(doc(), strikeOp({ weapon: 'maw', extra_damage: ['Grab'] })), /item.extra_damage is not a list/);
 });

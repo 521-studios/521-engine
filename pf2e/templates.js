@@ -546,13 +546,13 @@ function applyAddStrike(statBlock, rv, eff) {
   if (!cfg) throw new Error('add_strike requires an item config');
   const weapon = typeof cfg.weapon === 'string' ? cfg.weapon : '';
   if (weapon === '') throw new Error('add_strike: item.weapon is required');
+  if (cfg.copy !== undefined && cfg.copy !== 'highest' && cfg.copy !== 'agile') throw new Error(`add_strike: item.copy is not highest or agile: ${cfg.copy}`);
+  if (cfg.extra_damage !== undefined && !(Array.isArray(cfg.extra_damage) && cfg.extra_damage.every(isObject))) throw new Error('add_strike: item.extra_damage is not a list of damage entries');
   const actions = get(rv);
   if (!Array.isArray(actions)) return;
   const skip = [weapon, ...(Array.isArray(cfg.skip_if_weapons) ? cfg.skip_if_weapons.filter((w) => typeof w === 'string') : [])];
   const weaponOf = (w) => (isObject(w) && isObject(w.attack) && typeof w.attack.weapon === 'string' ? w.attack.weapon : '');
   if (actions.some((w) => isObject(w) && isObject(w.attack) && skip.some((x) => weaponContains(weaponOf(w), x)))) return;
-  if (cfg.copy !== undefined && cfg.copy !== 'highest' && cfg.copy !== 'agile') throw new Error(`add_strike: item.copy is not highest or agile: ${cfg.copy}`);
-  if (cfg.extra_damage !== undefined && !(Array.isArray(cfg.extra_damage) && cfg.extra_damage.every(isObject))) throw new Error('add_strike: item.extra_damage is not a list of damage entries');
   const pick = (better, only = () => true) => {
     let source;
     let best = 0;
