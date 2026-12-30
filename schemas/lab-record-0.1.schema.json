@@ -1035,14 +1035,13 @@
           }
         },
         "subclasses": {
-          "description": "A class's subclass (fc82.41: the Rogue's racket), its own record; kind is what print calls it. Absent when there is none.",
+          "description": "A class's subclass (fc82.41: the Rogue's racket), its own record; kind is what print calls it, absent on a homemade one. Absent when there is none.",
           "type": "array",
           "minItems": 1,
           "items": {
             "type": "object",
             "required": [
               "level",
-              "kind",
               "subclass"
             ],
             "properties": {

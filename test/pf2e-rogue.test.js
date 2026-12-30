@@ -71,6 +71,7 @@ test('every named feature up to 20th level is granted, the printed lines are all
 
 test('ranks at 1st, 5th, 7th, 9th, 11th, 13th, 17th and 19th', () => {
   const NODES = ['perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'class_dc', 'weapons.martial', 'weapons.advanced', 'armor.light', 'armor.medium', 'armor.unarmored'];
+  for (const [level, rank] of [[1, 1], [5, 2], [13, 3]]) assert.deepEqual(['simple', 'martial', 'unarmed'].map((w) => rogue('thief', { level }).n(`rank.weapons.${w}`)), [rank, rank, rank], `weapons ${level}`);
   const at = (racket) => Object.fromEntries([1, 5, 7, 9, 11, 13, 17, 19].map((level) => { const r = rogue(racket, { level }); return [level, NODES.map((x) => r.n(`rank.${x}`)).join('')]; }));
   assert.deepEqual(at('thief'), { 1: '2122110101', 5: '2122120101', 7: '3132120101', 9: '3232120101', 11: '3232220101', 13: '4242230202', 17: '4243230202', 19: '4243330303' });
   assert.deepEqual([1, 12, 13, 18, 19].map((level) => rogue('ruffian', { level }).n('rank.armor.medium')), [1, 1, 2, 2, 3]);
@@ -109,6 +110,12 @@ test('skills: the racket\'s are the class\'s, so one trained before gives one mo
   const guard = choice(8, 'root/background', refOf(GUARD)); // trained in Intimidation
   assert.deepEqual([slots('ruffian'), slots('ruffian', guard), slots('thief', guard)], [7, 8, 7]);
   assert.deepEqual(['stealth', 'deception', 'diplomacy'].map((s) => rogue('scoundrel').n(`rank.skills.${s}`)), [1, 1, 1]);
+  const society = give(30, [{ target: 'rank.skills.society', op: 'rank', value: 1 }, { target: 'skills.before_class.society', op: 'rank', value: 1 }]);
+  assert.deepEqual([slots('mastermind'), slots('mastermind', society), rogue('mastermind').n('skills.class_trains.society')], [7, 8, 1]);
+  for (const s of ['arcana', 'nature', 'occultism', 'religion']) {
+    const r = rogue('mastermind', { more: [choice(7, `${id(5)}/skill`, { value: s })] });
+    assert.deepEqual([r.marks, r.n(`rank.skills.${s}`)], [[], 1], s);
+  }
   // Elven Lore reads the shared count.
   assert.deepEqual([rogue('thief').n('skills.class_trains.thievery'), rogue('thief').n('class.rogue.trains.thievery')], [1, 1]);
 });
@@ -123,6 +130,13 @@ test('sneak attack: only while the target is off-guard, on the Strikes print nam
   // In the file it's a note, never in the damage a reader adds up.
   const { damage } = r.doc().json.stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'dagger').attack;
   assert.deepEqual([damage.length, damage[0].notes], [1, '+1d6 precision vs. off-guard creatures']);
+  // Nor does a homemade effect on every damage component put precision damage on a Strike without sneak attack.
+  const wild = give(30, [{ target: 'strikes.*.*.damage.*.flat', value: 2 }, { target: 'strikes.*.*.damage.*.count', value: 1 }]);
+  for (const x of [rogue(undefined, { cls: 'fighter', key: 'str', gear: 'dagger', more: [wild] }), rogue('thief', { gear: 'longsword', more: [wild] })]) {
+    const row = (d) => d.stat_block.offense.offensive_actions.find((a) => ['dagger', 'longsword'].includes(a.attack.weapon));
+    assert.ok(!JSON.stringify([row(x.doc().json), row(play(x, {}).drawn)]).includes('precision'));
+    assert.ok(!x.graph.view([on]).explain(`${x.strike()}.damage`).formula.includes('precision'));
+  }
   // The sheet: the switch is offered only where it does something.
   const offers = (x) => play(x, {}).switches.situations.some((s) => s.against === OFF_GUARD);
   assert.deepEqual([offers(r), offers(rogue(undefined, { cls: 'fighter', key: 'str', gear: 'longsword', level: 5 }))], [true, false]);
@@ -168,6 +182,11 @@ test('what the sheet says: the text features, the racket\'s rule, the two trigge
     [['Mastermind', 'Surprise Attack'], ['Deny Advantage', 'Scoundrel', 'Surprise Attack'], ['Deny Advantage', 'Double Debilitation', 'Greater Rogue Reflexes', 'Surprise Attack']]);
   const printed = (r, name) => r.doc().json.stat_block.defense.automatic_abilities.find((a) => a.name === name).text;
   assert.equal(printed(rogue('thief', { level: 3 }), 'Deny Advantage'), CLASSES.rogue.class.features.find((f) => f.name === 'Deny Advantage').text);
+  assert.ok(CLASSES.rogue.class.features.find((f) => f.name === 'Greater Rogue Reflexes').text.includes(printed(rogue('thief', { level: 13 }), 'Greater Rogue Reflexes')));
+  // A class record whose features aren't a list: the feature adds nothing, and nothing throws.
+  const odd = rogue('thief', { level: 9 });
+  odd.applications = odd.applications.map((a) => (a.record.type === 'class' ? { ...a, record: { ...a.record, json: { ...a.record.json, class: { features: 7 } } } } : a));
+  assert.deepEqual(characterDocument(odd, { name: 'X' }).json.stat_block.defense.reactive_abilities, undefined);
   for (const k of ['mastermind', 'scoundrel']) assert.ok(RACKETS[k].subclass.text.includes(printed(rogue(k), RACKETS[k].name)), k);
   const reactive = (level) => (rogue('thief', { level }).doc().json.stat_block.defense.reactive_abilities ?? []).map((a) => [a.name, a.action_type.name, a.links[0].aonid]);
   assert.deepEqual([reactive(8), reactive(20)], [[], [['Debilitating Strike', 'Free Action', 2258], ['Master Strike', 'Free Action', 2259]]]);

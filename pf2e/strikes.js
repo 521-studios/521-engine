@@ -120,13 +120,14 @@ export function strikeRules(json, strikes) {
       if (more) runeLines.push({ target: `${n}.damage.${i}.count`, value: more.count, against: more.against });
       if (!whole) out.not_encoded.push(`Property rune ${name}: only its extra damage is on the sheet`);
     }
-    // Sneak attack (fc82.41): one more component on every Strike that deals damage, the last declared, with no dice until
-    // a class gives sneak_attack.dice. "an agile or finesse melee weapon, an agile or finesse unarmed attack, a ranged
+    // Sneak attack (fc82.41): the Strike's own node has its dice, 0 unless a class gives them and the Strike qualifies, and
+    // one more component, the last declared, is there while it's above 0. "an agile or finesse melee weapon, an agile or finesse unarmed attack, a ranged
     // weapon attack ... For a ranged attack with a thrown melee weapon, that weapon must also be agile or finesse."
     if (typed.length) {
       const qualifies = agile || traits.includes('finesse') || (ranged && mode.subtype === 'ranged');
-      out.effects.push({ target: `${n}.damage.${components.length}.count`, compute: SNEAK_ATTACK, args: { qualifies, die: `${n}.damage.0.die`, ...(max ? { max } : {}) } });
-      components.push({ count: 0, die: 6, flat: 0, type: 'precision', against: OFF_GUARD, ...data });
+      out.nodes[`${n}.sneak_attack`] = { base: 0, data };
+      out.effects.push({ target: `${n}.damage.${components.length}.count`, from: `${n}.sneak_attack` }, { target: `${n}.sneak_attack`, compute: SNEAK_ATTACK, args: { qualifies, die: `${n}.damage.0.die`, ...(max ? { max } : {}) } });
+      components.push({ count: 0, die: 6, flat: 0, type: 'precision', against: OFF_GUARD, needs: `${n}.sneak_attack`, ...data });
     }
     out.damage[`${n}.damage`] = { components };
     out.effects.push(

@@ -48,8 +48,6 @@ const switchesOn = (s) => {
   for (const p of PARTS) for (const [k, x] of s[p]) if (!keys.has(k)) keys.set(k, x);
   return [...keys].sort(([a], [b]) => cmp(a, b));
 };
-// A component with a switch and nothing to roll, on or off (sneak attack on a Strike it doesn't reach), isn't written.
-const empty = (c) => c.against !== undefined && ['count', 'flat'].every((p) => c[p].resolved === 0 && !c[p].situational);
 const onDice = (s, k) => s.count.has(k) || s.die.has(k);
 // A component's formula from its count, die and flat explain()s, each in switch k's situation if it has one there.
 // Each .situational entry already holds that switch's total, so one explain serves every switch (521-Architect on #132:
@@ -304,7 +302,7 @@ function write(result, { name, license } = {}, graph, drawn) {
       // The printed components first, then appended ones; a printed one's situational lines go in its notes. A component
       // with a switch ("+1d6 persistent vitality vs. undead") is a note on the first one, never in the list a reader adds
       // up; the document is always the default state, every switch off (fc82.21).
-      const all = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough && !empty(c)) : [];
+      const all = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough && !c.absent) : [];
       const damage = drawn ? all : all.filter(([c]) => c.against === undefined);
       // Its words keep persistent, splash and its own notes; a line on it with another switch is a note of both.
       // Read in one view with its own switch on, only its three numbers: their situational entries are then "its switch
@@ -415,7 +413,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   const reacts = (a) => a?.action_type?.name === 'Reaction' || (a?.action_type?.name === 'Free Action' && typeof a.trigger === 'string' && a.trigger.trim() !== '');
   const struck = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
   // A class feature's are in its class's record, under the feature's name (fc82.41: Debilitating Strike).
-  const bodyOf = (a) => (a.record.type === 'class_feature' ? applications.find((x) => x.record.type === 'class' && x.record.json?.['entry-id'] === a.record.class?.entry_id)?.record.json.class?.features?.find((f) => f?.name === a.record.feature)
+  const bodyOf = (a) => (a.record.type === 'class_feature' ? [applications.find((x) => x.record.type === 'class' && x.record.json?.['entry-id'] === a.record.class?.entry_id)?.record.json.class?.features].flat().find((f) => f?.name === a.record.feature)
     : a.record.json?.[a.record.type]);
   const printed = applications.filter((a) => ['feat', 'heritage', 'background', 'class_feature'].includes(a.record.type) && !a.user && !struck.has(a.path) && bodyOf(a))
     .sort((a, b) => a.level - b.level || cmp(a.record.name ?? '', b.record.name ?? '') || cmp(a.path, b.path));
