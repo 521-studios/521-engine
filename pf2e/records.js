@@ -28,6 +28,21 @@ export const RARITY = new Set(['common', 'uncommon', 'rare', 'unique']);
 
 const add = (target, name) => ({ target, op: 'add', entry: { id: entryId(name), name } });
 
+// The choice a background's note answers, by feat (fc82.39), and the answer it gives: a core skill or a Lore by name,
+// or the skill or Lore picked in the background's own one such choice. undefined when the note says anything else.
+const ANSWERED = { Assurance: 'skill', 'Additional Lore': 'lore' };
+function answersOf(feat, note, choices, edition) {
+  const id = ANSWERED[feat?.name];
+  const ref = FEAT_REFS[edition][feat?.link?.aonid];
+  if (typeof note !== 'string' || !id || !ref || !overlayFor(ref)?.choices?.some((c) => c.id === id)) return undefined;
+  const name = /^(?:with|for) ([A-Z].*)$/.exec(note)?.[1];
+  if (name) return entryId(name) in SKILL_ATTRIBUTES || (/ Lore$/.test(name) && !/ (?:or|and) |[,(]/.test(name)) ? { [id]: { value: entryId(name), name } } : undefined;
+  const lore = /^with the chosen lore$/i.test(note);
+  if (!lore && !/^(?:(?:with|in) (?:your|the) chosen skill|with that skill|with the skill you chose to become trained in\b.*)$/i.test(note)) return undefined;
+  const from = choices.filter((c) => /^skill/.test(c.id) && c.count === undefined && lore === (c.new !== undefined));
+  return from.length === 1 ? { [id]: { pick: `{app}/${from[0].id}` } } : undefined;
+}
+
 // The list effects a published record's structured fields give: an ancestry's granted languages, its traits (rarity
 // left out) and its senses, which go to ancestry.senses too, for a heritage's "or darkvision if your ancestry already
 // has low-light vision". A heritage's printed traits are only ever a rarity, so they give nothing.
@@ -100,6 +115,7 @@ function backgroundRules(published) {
   else {
     const training = benefits.training ?? {};
     let skill = 0;
+    const answered = []; // the notes a grant's answer covers, so a sentence isn't quoted for them
     // An entry print gives only on a condition ("If you have the Underdog persona trait") isn't given; it's quoted (review of #162).
     const conditional = (e, what) => (typeof e?.condition === 'string' ? (not_encoded.push(`${published.name}: ${what} "${e.condition}": not on the sheet`), true) : false);
     const before = (s) => ({ target: `skills.before_class.${s}`, value: 1 });
@@ -126,8 +142,11 @@ function backgroundRules(published) {
     for (const e of list(training.feats)) {
       const cs = list(e?.choices);
       if (conditional(e, names_(e).join(' or ') || 'a feat')) continue;
-      // "with Athletics", "for Boneyard Lore": the feat is given, what it's for isn't yet (fc82.39).
-      for (const n of [e?.note, ...cs.map((c) => c?.note)].filter((x) => typeof x === 'string')) not_encoded.push(`${published.name}: ${names_(e).join(' or ')} "${n}": not on the sheet`);
+      // "with Athletics", "for Boneyard Lore", "in your chosen skill": the grant answers the feat's choice (fc82.39). Any
+      // other note is quoted.
+      const answers = cs.length === 1 ? answersOf(cs[0], typeof e?.note === 'string' ? e.note : cs[0]?.note, choices, edition) : undefined;
+      if (answers) answered.push(typeof e?.note === 'string' ? e.note : cs[0].note);
+      else for (const n of [e?.note, ...cs.map((c) => c?.note)].filter((x) => typeof x === 'string')) not_encoded.push(`${published.name}: ${names_(e).join(' or ')} "${n}": not on the sheet`);
       const id = `feat${cs.length === 1 ? '' : feat++ ? `-${feat}` : ''}`;
       if (!cs.length) { choices.push({ id, level: 1, feat_kind: 'skill', text: typeof e?.note === 'string' ? e.note : benefits.text, from: { type: 'feat', traits: ['skill'], level: { max: 1 } } }); continue; }
       const refs = cs.map((c) => [c, c?.link?.aonid !== undefined ? FEAT_REFS[edition][c.link.aonid] : undefined]);
@@ -136,15 +155,17 @@ function backgroundRules(published) {
       const kind = refs[0][1].kind;
       if (refs.length === 1) {
         const { kind: _k, ...ref } = refs[0][1];
-        grants.push({ id: entryId(ref.name), level: 1, ref, feat_kind: kind });
+        grants.push({ id: entryId(ref.name), level: 1, ref, feat_kind: kind, ...(answers ? { answers } : {}) });
       } else choices.push({ id, level: 1, feat_kind: kind, from: { type: 'feat', names: refs.map(([, r]) => r.name), level: { max: 1 } } });
     }
-    // Every other sentence is a rule not on the sheet, quoted ("You gain the Assurance skill feat with Athletics" too, until fc82.39).
+    // Every other sentence is a rule not on the sheet, quoted. What a grant's answer says isn't.
     for (const t of sentences(benefits.text)) {
+      let rest = answered.reduce((x, note) => x.replace(` ${note}`, ''), t);
+      if (rest !== t) rest = rest.replace(/, and gain the [^.,]+? feat(?=\.)/i, '');
       // Only a sentence that is training and nothing more: one that also gains something ("and you gain resistance…",
       // "…Assurance with that skill") is quoted (review of #162).
-      const training = /^you(?:['’]re| are) trained in\b/i.test(t) && !/\b(?:gain|resistance|language)\b/i.test(t);
-      if (training || /^you gain the [^.]+? (?:skill |general )?feats?\.$/i.test(t)) continue;
+      const training = /^you(?:['’]re| are) trained in\b/i.test(rest) && !/\b(?:gain|resistance|language)\b/i.test(rest);
+      if (training || /^you gain the [^.]+? (?:skill |general )?feats?\.$/i.test(rest)) continue;
       not_encoded.push(`${published.name}: "${t}"`);
     }
   }

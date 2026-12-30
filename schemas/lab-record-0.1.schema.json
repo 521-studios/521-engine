@@ -975,6 +975,30 @@
               "feat": {
                 "$ref": "#/$defs/record_ref"
               },
+              "picks": {
+                "description": "What the feat's own choices hold, by choice id, a grant's answer first (fc82.39): { skill: [{ id: 'athletics', name: 'Athletics' }] } for Assurance (Athletics). Absent when it has none. A choice that takes another record isn't here: that record is an entry of its own.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              },
               "daily": {
                 "description": "From a daily pick (Combat Flexibility, fc82.13): it can change at the next daily preparations.",
                 "const": true

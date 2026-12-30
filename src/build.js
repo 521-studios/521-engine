@@ -152,6 +152,24 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // or equipped; then the ref fetched, the slot or grant path, the choice or grant that brought it, the application
   // whose choice or grant it answers, and the why of the step that brought it (a grant has none: a host walks parent).
   const expansions = new Map(); // '<expansion>:<name>' -> its object
+  // answers on a grant (doc 14 §2, fc82.39): { <choice id>: a value, { value, name } or { pick: '{app}/<choice id>' } },
+  // the granted record's choices the grant answers itself ("Assurance with Athletics"). Each is a pick whose source is
+  // the grant: it goes through tryStep as a step would, under the id <grant path>/<choice id>, but is no step.
+  const promised = []; // { s, app, from? (the granting application's slot whose pick it takes) }
+  const promise = (path, record, g, gpath, granted) => {
+    for (const [cid, a] of Object.entries(g.answers ?? {})) {
+      const slot = `${gpath}/${cid}`;
+      const c = granted.choices?.find((x) => x.id === cid);
+      if (!c) { mark('bad_reference', { app: gpath, slot }); continue; }
+      if ((c.level ?? 0) > level) continue;
+      const s = { id: slot, kind: 'choice', grant: gpath, params: { slot, pick: isObj(a) ? { value: a.value, ...(typeof a.name === 'string' ? { name: a.name } : {}) } : { value: a } } };
+      if (!isObj(a) || a.pick === undefined) { promised.push({ s, app: gpath }); continue; }
+      const id = /^\{app\}\/([^/]+)$/.exec(a.pick)?.[1];
+      if (id === undefined) mark('bad_record', { app: gpath, message: `an answer's pick reads only {app}/<choice id>, not ${a.pick}` });
+      else if (!record.choices?.some((x) => x.id === id)) mark('bad_reference', { app: gpath, slot: `${path}/${id}` });
+      else promised.push({ s, app: gpath, from: `${path}/${id}` });
+    }
+  };
   const addApp = (path, record, at, chain = new Set(), from = {}) => {
     if (apps.size >= CAP) {
       if (!marks.some((m) => m.code === 'too_many_applications')) mark('too_many_applications', { cap: CAP, at: path });
@@ -188,7 +206,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if (!ok) { mark('bad_record', { app: gpath, message: `not a valid user record: ${errors.join('; ')}` }); continue; }
       }
       if (apps.get(path).chain.has(granted.id)) mark('grant_loop', { app: gpath, record: granted.id });
-      else addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { how: 'granted', ref: g.ref, slot: gpath, via: g, parent: path });
+      else if (addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { how: 'granted', ref: g.ref, slot: gpath, via: g, parent: path })) promise(path, record, g, gpath, granted);
     }
     return true;
   };
@@ -317,14 +335,43 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const superseded = (s) => s.kind === 'choice' && s.params?.slot === 'root/level' && levelSteps.includes(s) && s !== top;
   let waiting = on.filter((s) => !superseded(s));
   for (const s of on) if (!waiting.includes(s)) status.set(s.id, { status: 'applied' });
-  for (let progress = true; progress;) {
-    progress = false;
-    waiting = waiting.filter((s) => {
-      if (!tryStep(s)) return true;
-      status.set(s.id, { status: 'applied' });
-      progress = true;
-      return false;
-    });
+  // Once nothing more applies, the grants' answers: one that takes a pick takes the smallest step id's, the one that
+  // counts. What an answer makes (a Lore) may let a step apply, so the passes go on until neither moves.
+  const pass = () => {
+    for (let progress = true, any = false; ; progress = false) {
+      waiting = waiting.filter((s) => {
+        if (!tryStep(s)) return true;
+        status.set(s.id, { status: 'applied' });
+        progress = any = true;
+        return false;
+      });
+      if (!progress) return any;
+    }
+  };
+  const kept = []; // the answers applied, as steps
+  // A grant's answer has its place before anyone's pick, so it's the person's that is extra.
+  const grantFirst = (a, b) => (b.grant !== undefined) - (a.grant !== undefined) || cmp(a.id, b.id);
+  // The fixed answers first: what they make may let a smaller step id apply before an answer reads that slot.
+  const answer = () => answerAll(promised.filter((p) => p.from === undefined)) || answerAll(promised.filter((p) => p.from !== undefined));
+  const answerAll = (some) => some.filter((p) => !kept.includes(p.s)).filter(({ s, from }) => {
+    if (from !== undefined) {
+      const source = [...on, ...kept].filter((x) => x.kind === 'choice' && x.params?.slot === from && status.get(x.id).status === 'applied').sort(grantFirst)[0];
+      if (!source) return false;
+      const { value, name } = source.params.pick;
+      s.params.pick = { value, ...(name !== undefined ? { name } : {}) };
+    }
+    if (!tryStep(s)) return false;
+    status.set(s.id, { status: 'applied' });
+    kept.push(s);
+    return true;
+  }).length > 0;
+  do pass(); while (answer());
+  // An answer that could never apply (a value no node takes) is the record's fault; one whose pick isn't made yet waits.
+  const pending = new Map(); // slot -> answers still to come from the granting slot
+  for (const { s, app, from } of promised) {
+    if (kept.includes(s)) continue;
+    if (from !== undefined && s.params.pick.value === undefined) pending.set(s.params.slot, 1);
+    else mark('bad_reference', { app, slot: s.params.slot, reason: status.get(s.id).reason });
   }
 
   // repeated: every copy of a record past what its `repeatable` allows, in load order (level, then path): true is
@@ -352,7 +399,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const { app, line } = s.params.on;
     const a = apps.get(app);
     const why = app === 'root' || app.startsWith('root/new:') ? "the rules' own arithmetic can't be crossed out"
-      : pickSteps.has(app) ? 'a value pick: change the pick' : a?.from.how === 'equipped' ? 'turn off its equip step'
+      : kept.some((s) => s.id === app) ? 'an answer a grant gives: cross out the feat' : pickSteps.has(app) ? 'a value pick: change the pick' : a?.from.how === 'equipped' ? 'turn off its equip step'
         : a === undefined || a.from.how === 'root' ? 'nothing to cross out' : undefined;
     if (why) { wait(s, why); continue; }
     const effects = line === undefined ? undefined : (a.record.effects ?? []).flatMap((e, i) => (canon(e) === canon(line) ? [i] : []));
@@ -378,7 +425,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const unsorted = [
     ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: record, user, crossed: crossedOut(path, record) })),
     ...expansions.values(),
-    ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user })),
+    ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user,
+      // Nobody can change a grant's answer, so it goes when what it answers is crossed out whole; a person's pick stays (fc82.39).
+      ...(p.step.grant !== undefined && crossed.get(p.app)?.whole ? { crossed: new Set(p.effects.map((_, i) => i)) } : {}) })),
   ];
   // User effects across the build (doc 14 §7), under four caps: effects; effects that read (a from), whose chains and
   // cycles cost the most; effect-node pairs once wildcards are matched, counted without building them (521-Architect);
@@ -572,7 +621,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // the build doesn't have marks its choice bad_reference and isn't checked.
   const applied = (s) => status.get(s.id).status === 'applied';
   const answers = new Map(); // slot -> applied steps, in stored order
-  for (const s of on) if (s.kind === 'choice' && applied(s) && s.params.slot !== 'root/level') answers.set(s.params.slot, [...(answers.get(s.params.slot) ?? []), s]);
+  for (const s of [...on, ...kept]) if (s.kind === 'choice' && applied(s) && s.params.slot !== 'root/level') answers.set(s.params.slot, [...(answers.get(s.params.slot) ?? []), s]);
   const reported = new Set();
   // where: { slot } or, for a pool, { slots } (every choice that names it).
   const read = (where, node) => {
@@ -592,7 +641,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   for (const [slot, c] of slots) {
     // Of picks past a count, a pool or a distinct value, the smallest step ids are kept and the rest marked: the most
     // recent picks are the extra ones (Devon, labs.md §5), whatever the stored order (fc82.4).
-    const got = [...(answers.get(slot) ?? [])].sort((a, b) => cmp(a.id, b.id));
+    const got = [...(answers.get(slot) ?? [])].sort(grantFirst);
     const raw = c.pool !== undefined && c.count === undefined ? Infinity : countOf(slot, c.count);
     const count = raw === undefined || Number.isNaN(raw) ? undefined : Math.max(0, raw);
     counts.set(slot, count);
@@ -600,7 +649,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     if (c.pool !== undefined) pools.set(c.pool, { slots: [...(pools.get(c.pool)?.slots ?? []), slot], got: [...(pools.get(c.pool)?.got ?? []), ...got] });
     const values = got.map((s) => ('value' in s.params.pick ? `value:${s.params.pick.value}` : entryOf(s.params.pick)));
     if (c.distinct) got.forEach((s, i) => values.indexOf(values[i]) < i && mark('not_distinct', { step: s.id, slot }));
+    // Print gives the answer, so it isn't checked against the list (a granted Lore on Assurance).
     for (const s of got) {
+      if (s.grant !== undefined) continue;
       const why = offList(c, s.params.pick, slot);
       if (why) mark('off_list', { step: s.id, slot, ...why });
     }
@@ -610,7 +661,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // slot is that slot's not_distinct, so it isn't marked again (decided by value, never by which pick not_distinct
   // marked). Two sources giving an entry's field differently mark list_conflict.
   const held = {};
-  const pickOf = new Map(picks.map((p) => [`${apps.get(p.app).record.id}@${p.step.id}`, p]));
+  const pickOf = new Map(picks.filter((p) => p.step.grant === undefined).map((p) => [`${apps.get(p.app).record.id}@${p.step.id}`, p]));
   const twice = (p, q) => p.slot === q.slot && p.value === q.value && p.choice.distinct;
   for (const list of graph.lists().sort()) {
     const { resolved, conflicts } = graph.explain(list);
@@ -633,7 +684,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   for (const [pool, { slots: named, got }] of pools) {
     const size = read({ slots: named }, pool);
     if (size === undefined) continue;
-    const ordered = [...got].sort((a, b) => cmp(a.id, b.id));
+    const ordered = [...got].sort(grantFirst);
     for (const s of ordered.slice(Math.max(0, size))) mark('over_pool', { step: s.id, slot: s.params.slot, pool, size });
     left.set(pool, size - ordered.length);
   }
@@ -757,7 +808,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const open = [
     ...(top ? [] : ['root/level']),
     // An optional choice (fc82.6: alternate boosts, voluntary flaws) is never waiting on an answer.
-    ...slots.filter(([slot, c]) => slot !== 'root/level' && !c.optional && (answers.get(slot)?.length ?? 0) < (counts.get(slot) ?? 0)
+    ...slots.filter(([slot, c]) => slot !== 'root/level' && !c.optional && (answers.get(slot)?.length ?? 0) + (pending.get(slot) ?? 0) < (counts.get(slot) ?? 0)
       && (c.pool === undefined || (left.get(c.pool) ?? 0) > 0)).map(([slot]) => slot),
   ];
 
@@ -772,7 +823,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     // Each application's printed rules its record leaves out (doc 14 §6), for a host to show beside the character.
     not_encoded: [...apps].filter(([, { record }]) => Array.isArray(record.not_encoded) && record.not_encoded.length)
       .map(([path, { record }]) => ({ app: path, record: record.id, rules: [...record.not_encoded] })),
-    picks: picks.map((p) => ({ step: p.step.id, slot: p.slot, value: p.value, ...(p.name ? { name: p.name } : {}), level: p.level, choice: p.choice })),
+    // One a grant answered (fc82.39) has the grant's path in place of a step.
+    picks: picks.map((p) => ({ ...(p.step.grant !== undefined ? { grant: p.step.grant } : { step: p.step.id }), slot: p.slot, value: p.value, ...(p.name ?? p.step.params.pick.name ? { name: p.name ?? p.step.params.pick.name } : {}), level: p.level, choice: p.choice })),
     steps: steps.map((s) => ({ id: s.id, ...status.get(s.id) })),
     marks,
     notes,

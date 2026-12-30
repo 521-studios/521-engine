@@ -192,8 +192,15 @@ function write(result, { name, license } = {}, graph, drawn) {
 
   const key = picks.filter((p) => p.slot.endsWith('/key-attribute')).sort((a, b) => cmp(a.step, b.step))[0];
   const givenApps = applications.filter((a) => a.how === 'given').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
+  // What a feat's own value choices hold, by choice id, with printed names (fc82.39: "Assurance (Athletics)"): a grant's
+  // answer first, then people's picks by step id.
+  const picked = (a) => {
+    const of = (a.record.choices ?? []).map((c) => [c.id, picks.filter((p) => p.slot === `${a.path}/${c.id}` && typeof p.value === 'string')
+      .sort((p, q) => (q.grant !== undefined) - (p.grant !== undefined) || cmp(p.step ?? '', q.step ?? '')).map((p) => ({ id: p.value, name: p.name ?? title(p.value) }))]).filter(([, ps]) => ps.length);
+    return of.length ? { picks: Object.fromEntries(of) } : {};
+  };
   const feats = applications.filter((a) => a.record.type === 'feat')
-    .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), ...(a.via?.daily === true ? { daily: true } : {}), path: a.path }))
+    .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), ...picked(a), ...(a.via?.daily === true ? { daily: true } : {}), path: a.path }))
     .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   const features = applications.filter((a) => a.record.type === 'class_feature')
     .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name, path: a.path }))

@@ -8,6 +8,7 @@ import { characterDocument, play } from '../pf2e/character.js';
 import { checkUserRecord } from '../src/user.js';
 import { NO_RULES, OVERLAYS } from '../pf2e/records/index.js';
 import feats from '../pf2e/records/feat/general_and_skill.js';
+import { FEAT_REFS } from '../pf2e/feat-refs.js';
 import { mergeOverlay, overlayFor } from '../pf2e/records.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { MODULES, RECORDS } from './fixtures/character/pf2e-records.js';
@@ -124,4 +125,89 @@ test('Fleet, Adopted Ancestry, Automatic Knowledge', () => {
 test('a user record\'s option can\'t carry effects', () => {
   const { ok, errors } = checkUserRecord({ name: 'x', choices: [{ id: 'c', options: [{ id: 'a', effects: [{ target: 'ac', value: 1 }] }] }] });
   assert.deepEqual([ok, errors], [false, ["choices/0: an option can't carry effects; use the choice's"]]);
+});
+
+// Backgrounds that give a feat with its choice made (fc82.39 PR 2b), in the printed shape of Scholar and Returned.
+const BG_ANSWER = F1.steps.find((s) => s.params.slot === 'root/background');
+const BG_STEP = BG_ANSWER.id;
+const BG_REF = BG_ANSWER.params.pick;
+const AONID = (name) => Object.entries(FEAT_REFS.remastered).find(([, r]) => r.name === name)[0];
+const background = (feat, note, skills = [], text = '') => ({ name: 'B', type: 'background', edition: 'remastered', 'entry-id': 'b',
+  background: { benefits: { text, training: { skills: skills.map((names) => ({ choices: names.map((name) => ({ name })) })), feats: [{ choices: [{ name: feat, note, link: { aonid: Number(AONID(feat)) } }] }] } } } });
+const withBackground = (published, more = [], load) => {
+  const steps = [...F1.steps.filter((s) => !String(s.params.slot).startsWith(`${BG_STEP}/`)), ...more];
+  const r = build(byKey.get('pf2e:rules:character'), steps, (ref) => (ref.game_id === BG_REF.game_id ? load ?? mergeOverlay(published) : ref.entry_id && !byKey.has(ref.game_id) ? record(ref.entry_id, ref.name) : byKey.get(ref.game_id ?? ref.id)), { registry: REGISTRY, lists: LISTS });
+  return Object.assign(r, { feat: characterDocument(r, { name: 'X' }).json.character.feats.find((f) => f.slot?.startsWith(`${BG_STEP}/`)), mine: r.marks.filter((m) => JSON.stringify(m).includes(BG_STEP) || more.some((s) => s.id === m.step)).map((m) => [m.code, m.step ?? m.app]), waits: r.open.filter((s) => s.startsWith(BG_STEP)) });
+};
+const pickOf = (slot, value, n) => ({ kind: 'choice', id: G(n), v: 1, params: { slot: `${BG_STEP}/${slot}`, pick: { value } } });
+
+test('a fixed answer: Assurance with Athletics, Additional Lore for Boneyard Lore', () => {
+  const a = withBackground(background('Assurance', 'with Athletics', [], 'You gain the Assurance skill feat with Athletics.'));
+  assert.deepEqual([a.feat.picks, a.mine, a.waits], [{ skill: [{ id: 'athletics', name: 'Athletics' }] }, [], []]);
+  assert.ok(!a.not_encoded.some((n) => n.app === BG_STEP), 'nothing left to quote');
+  assert.deepEqual(a.picks.filter((p) => p.grant).map((p) => [p.grant, p.step, p.value]), [[`${BG_STEP}/assurance`, undefined, 'athletics']]);
+  assert.ok(!a.steps.some((s) => s.id.includes('assurance')), 'an answer is no step');
+  const l = withBackground(background('Additional Lore', 'for Boneyard Lore'));
+  assert.deepEqual([l.feat.picks.lore, l.graph.resolve('rank.skills.boneyard_lore'), l.graph.explain('rank.skills.boneyard_lore').data.label, l.mine], [[{ id: 'boneyard_lore', name: 'Boneyard Lore' }], 1, 'Boneyard Lore', []]);
+  assert.deepEqual(withBackground(background('Assurance', 'with Piloting Lore')).mine, [], 'a granted Lore is not off the list');
+  // A step that needs the Lore an answer makes applies after it, wherever it is stored.
+  const raise = { kind: 'give', id: G(5), v: 1, params: { record: { entry_id: id('63c7') }, level: 1 } };
+  assert.equal(withBackground(background('Additional Lore', 'for Boneyard Lore'), [raise, { kind: 'choice', id: G(6), v: 1, params: { slot: `${G(5)}/lore`, pick: { value: 'boneyard_lore' } } }]).steps.find((s) => s.id === G(6)).status, 'applied');
+});
+
+test('an answer that takes the background\'s own pick: open until it is made, and the pick that counts', () => {
+  const scholar = background('Assurance', 'in your chosen skill', [['Arcana', 'Nature'], ['Academia Lore']]);
+  const none = withBackground(scholar);
+  assert.deepEqual([none.waits, none.feat.picks, none.mine], [[`${BG_STEP}/skill`], undefined, []], 'only the granting slot is open');
+  assert.deepEqual(withBackground(scholar, [pickOf('skill', 'nature', 1)]).feat.picks, { skill: [{ id: 'nature', name: 'Nature' }] });
+  for (const more of [[pickOf('skill', 'arcana', 2), pickOf('skill', 'nature', 1)], [pickOf('skill', 'nature', 1), pickOf('skill', 'arcana', 2)]]) {
+    const two = withBackground(scholar, more);
+    assert.deepEqual([two.feat.picks.skill.map((p) => p.id), two.mine], [['nature'], [['over_count', G(2)]]], 'the smallest step id, whatever the stored order');
+  }
+  const own = withBackground(scholar, [pickOf('skill', 'nature', 2), pickOf('assurance/skill', 'athletics', 1)]);
+  assert.deepEqual([own.feat.picks.skill.map((p) => p.id), own.mine], [['nature', 'athletics'], [['over_count', G(1)]]], 'the grant\'s answer comes first, though its pick is later');
+  assert.deepEqual(withBackground(background('Assurance', 'with the chosen lore', [['Acrobatics'], ['Driving Lore', 'Piloting Lore']]), [pickOf('skill', 'driving_lore', 1)]).feat.picks.skill[0].id, 'driving_lore');
+});
+
+test('a note that names no answer is quoted and the slot stays open; answers that can\'t work are marked; user records can\'t have them', () => {
+  for (const [feat, note, slot] of [['Assurance', 'with a skill of your deity', 'assurance/skill'], ['Terrain Expertise', 'with underground terrain', 'terrain_expertise/terrain']]) {
+    const r = withBackground(background(feat, note));
+    assert.deepEqual([r.waits, r.not_encoded.find((n) => n.app === BG_STEP).rules], [[`${BG_STEP}/${slot}`], [`B: ${feat} "${note}": not on the sheet`]]);
+  }
+  const by = (answers) => withBackground(undefined, [], { ...mergeOverlay(background('Assurance', 'with Athletics')), grants: [{ id: 'assurance', level: 1, ref: FEAT_REFS.remastered[AONID('Assurance')], answers }] }).marks.filter((m) => m.app === `${BG_STEP}/assurance`).map((m) => m.code);
+  assert.deepEqual([{ nope: 'x' }, { skill: { pick: 'root/level' } }, { skill: { pick: '{app}/nope' } }, { skill: 'Not A Name' }].map(by), [['bad_reference'], ['bad_record'], ['bad_reference'], ['bad_reference']]);
+  assert.equal(checkUserRecord({ name: 'x', grants: [{ id: 'g', ref: { id: 'y' }, answers: { skill: 'athletics' } }] }).ok, false);
+});
+
+test('crossing out a granted feat takes its answer with it, and a person\'s pick stays (Returned, Boneyard Lore)', () => {
+  const returned = background('Additional Lore', 'for Boneyard Lore');
+  const cross = (app, on = true) => ({ kind: 'cross', id: G(7), v: 1, on, params: { on: { app } } });
+  const feat = `${BG_STEP}/additional_lore`;
+  const lore = (more) => { const r = withBackground(returned, more); return [r.graph.resolve('rank.skills.boneyard_lore'), Object.hasOwn(characterDocument(r, { name: 'X' }).json.character.proficiencies.skills, 'boneyard_lore')]; };
+  assert.deepEqual([lore([]), lore([cross(feat)]), lore([cross(feat, false)])], [[1, true], [0, false], [1, true]]);
+  const own = withBackground(returned, [pickOf('additional_lore/lore', 'legal_lore', 1), cross(feat)]);
+  assert.deepEqual(['boneyard_lore', 'legal_lore'].map((l) => own.graph.resolve(`rank.skills.${l}`)), [0, 1]);
+  const alone = withBackground(returned, [cross(`${feat}/lore`)]);
+  assert.deepEqual([alone.steps.find((x) => x.id === G(7)), alone.graph.resolve('rank.skills.boneyard_lore')], [{ id: G(7), status: 'waiting', reason: 'an answer a grant gives: cross out the feat' }, 1]);
+  // What a person put into the Lore themselves stays applied.
+  const mine = [{ kind: 'give', id: G(5), v: 1, params: { record: { entry_id: id('63c7') }, level: 1 } }, { kind: 'choice', id: G(6), v: 1, params: { slot: `${G(5)}/lore`, pick: { value: 'boneyard_lore' } } }];
+  const kept = withBackground(returned, [...mine, cross(feat)]);
+  assert.deepEqual([kept.steps.find((x) => x.id === G(6)).status, kept.graph.resolve('rank.skills.boneyard_lore')], ['applied', 1]);
+});
+
+test('an answer read from another answer, and one whose smaller step waits on a Lore an answer makes', () => {
+  const assurance = (pick) => ({ id: 'assurance', level: 1, ref: FEAT_REFS.remastered[AONID('Assurance')], answers: { skill: { pick } } });
+  const skill = { id: 'skill', level: 1, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] };
+  const base = mergeOverlay(background('Assurance', 'with Athletics'));
+  const B = { id: 'feat-b', name: 'B', type: 'feat', choices: [skill], grants: [assurance('{app}/skill')] };
+  byKey.set('feat-b', B);
+  const chain = withBackground(undefined, [], { ...base, grants: [{ id: 'b', level: 1, ref: { id: 'feat-b' }, answers: { skill: 'athletics' } }] });
+  byKey.delete('feat-b');
+  assert.deepEqual(chain.picks.filter((p) => p.grant).map((p) => [p.grant.slice(BG_STEP.length), p.value]), [['/b', 'athletics'], ['/b/assurance', 'athletics']]);
+  const lore = { id: 'additional_lore', level: 1, ref: FEAT_REFS.remastered[AONID('Additional Lore')], answers: { lore: 'boneyard_lore' } };
+  for (const grants of [[lore, assurance('{app}/skill')], [assurance('{app}/skill'), lore]]) {
+    const r = withBackground(undefined, [pickOf('skill', 'nature', 2), pickOf('skill', 'boneyard_lore', 1)], { ...base, choices: [skill], grants });
+    assert.equal(r.picks.find((p) => p.grant?.endsWith('/assurance')).value, 'boneyard_lore', 'the pick that counts');
+  }
+  assert.equal(mergeOverlay(background('Assurance', 'with Piloting Lore or Driving Lore')).grants[0].answers, undefined, 'two Lores name no answer');
 });
