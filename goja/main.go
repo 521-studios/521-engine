@@ -38,7 +38,7 @@ var nodeOnlyTests = map[string]bool{"no-eval.test.js": true, "pf2e-modules.test.
 	"character-format.test.js": true, "play.test.js": true, "pf2e-general-feats.test.js": true}
 
 // Test files whose only Node need is reading fixtures: they get a readFileSync, URL and import.meta.url shim.
-var fixtureTests = map[string]bool{"templates.test.js": true, "printed-rules.test.js": true, "pf2e-equip.test.js": true, "pf2e-ancestries.test.js": true, "pf2e-rogue.test.js": true, "pf2e-spellcasting.test.js": true}
+var fixtureTests = map[string]bool{"templates.test.js": true, "printed-rules.test.js": true, "pf2e-equip.test.js": true, "pf2e-ancestries.test.js": true, "pf2e-rogue.test.js": true, "pf2e-spellcasting.test.js": true, "pf2e-wizard.test.js": true}
 
 const shim = `
 const __tests = [];

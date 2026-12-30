@@ -75,7 +75,6 @@ test('a Wizard on the sheet: spell attack and DC, slots, paths; "2nd-rank spells
   const p = (k) => r.doc.paths[`/character/spellcasting/0/${k}`].node;
   assert.deepEqual(['attack', 'dc', 'cantrips', 'rank', 'slots/3'].map(p), ['spellcasting.wizard.attack', 'spellcasting.wizard.dc', 'spellcasting.wizard.cantrips', 'rank.spellcasting.wizard', 'spellcasting.wizard.slots.3']);
   assert.ok(!r.not_encoded.some((x) => x.rules.some((l) => /-rank spells/.test(l))));
-  assert.ok(r.not_encoded.some((x) => x.rules.includes('expert spellcaster (level 7)')), 'its overlay is still to come');
   const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
   for (const c of [WIZARD, ...Object.values(CLASSES)]) assert.deepEqual(validate(schema.$defs.pf2e_character_section, on(c, { level: 20 }).doc.json.character, schema), [], c.name);
 });

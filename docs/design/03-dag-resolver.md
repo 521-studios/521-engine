@@ -142,7 +142,7 @@ class DAG {
 
   // Edge management
   addModifier(modifier)       // exactly one of value, from (a node name) or compute (a function of { graph, args });
-                              // explain() lists the nodes a compute read. op 'set' replaces the base:
+                              // explain() lists the nodes a compute read; only a compute may read a list (its entries). op 'set' replaces the base:
                               // the last set added wins, and add modifiers stack on top of it.
                               // where: { key: value } applies it only to target nodes whose data matches.
                               // against or situation: 'label' (an add, or an append, fc82.21) makes it situational:

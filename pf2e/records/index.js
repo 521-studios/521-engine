@@ -29,6 +29,9 @@ import fighterFeatures from './class_feature/fighter.js';
 import rogue from './class/rogue.js';
 import rogueFeatures from './class_feature/rogue.js';
 import rackets from './subclass/rackets.js';
+import wizard from './class/wizard.js';
+import wizardFeatures from './class_feature/wizard.js';
+import wizardSubclasses from './subclass/wizard.js';
 import toughness from './feat/toughness.js';
 import naturalAmbition from './feat/natural_ambition.js';
 import generalAndSkill from './feat/general_and_skill.js';
@@ -38,6 +41,6 @@ import noRules from './review/no_rules.js';
 
 export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir, ...playerCoreHeritages, ...playerCoreAncestries, ...heritageAttacks,
   climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, fistLegacy, ...shieldBash, ...animalAttacks, ...swimmingAnimalForms,
-  fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...rogueFeats];
+  fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, wizard, ...wizardFeatures, ...wizardSubclasses, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...rogueFeats];
 // Published feats, heritages and subclasses reviewed as needing nothing on the sheet (fc82.39).
 export const NO_RULES = noRules;

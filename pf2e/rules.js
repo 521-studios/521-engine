@@ -131,3 +131,7 @@ export const DEFAULT_RANKS = {
 
 // The four magical traditions (Player Core p. 297).
 export const TRADITIONS = ['arcane', 'divine', 'occult', 'primal'];
+
+// What print calls each class's focus spells: the ones pfsrd2's creature schema has as a spell_type.
+export const FOCUS_BLOCKS = ['Bard Composition Spells', 'Champion Devotion Spells', 'Cleric Domain Spells', 'Druid Order Spells', 'Magus Conflux Spells', 'Monk Ki Spells',
+  'Oracle Revelation Spells', 'Ranger Warden Spells', 'Sorcerer Bloodline Spells', 'Summoner Conduit Spells', 'Witch Hexes', 'Wizard School Spells'];
