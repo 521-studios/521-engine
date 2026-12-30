@@ -598,11 +598,17 @@ test('4dqj: a selection is offered only when its conditional holds on the creatu
   const { creature, patch_doc: pd } = applyTemplateResult(doc(9), tpl(0), [{ id: 'c1/e0', option_indices: [0] }]);
   assert.deepEqual(pd.applied_selections, ['c1/e0'], 'a saved answer to one no longer offered still applies, never a bad selection');
   assert.equal(creature.stat_block.offense.speed.movement.at(-1).name, 'fly 25 feet');
+  // qrc8p: listed with unmet: true, in template order; an empty answer picks nothing, so it isn't.
+  assert.deepEqual(pd.selections.map((s) => [s.id, s.conditional, s.unmet]), [['c1/e0', '$.creature_type.level <= 7', true], ['c2/e0', undefined, undefined]]);
+  const listed = (level, answer) => applyTemplateResult(doc(level), tpl(0), [{ id: 'c1/e0', ...answer }]).patch_doc.selections.map((s) => [s.id, 'unmet' in s]);
+  assert.deepEqual(listed(7, { option_indices: [0] }), [['c1/e0', false], ['c2/e0', false]], 'met: no unmet key');
+  for (const empty of [{}, { option_indices: [] }, { effects: [], spell_swaps: [], skill: '' }]) assert.deepEqual(listed(9, empty), [['c2/e0', false]], 'cleared');
   const defaulted = tpl(0);
   defaulted.monster_template.changes[1].effects[0].selection = { ...fly, options: [{ ...fly.options[0], default: true }] };
   const moves = (level) => applyTemplate(doc(level), defaulted).stat_block.offense.speed.movement.map((m) => m.name);
   assert.deepEqual(moves(7), ['25 feet', 'fly 25 feet'], 'offered: its default applies');
   assert.deepEqual(moves(9), ['25 feet'], 'not offered: its default does not');
+  assert.deepEqual(applyTemplate(doc(9), defaulted, [{ id: 'c1/e0', option_indices: [] }]).stat_block.offense.speed.movement.length, 1, 'cleared: nor then');
   const elf = { name: 'Elf', monster_template: { changes: [{ change_category: 'speed', effects: [{ operation: 'select', target: '$.offense.speed.movement', conditional: "$.offense.speed.movement[?(@.movement_type=='walk')].value < 30", selection: fly }] }] } };
   assert.equal(applyTemplateResult(doc(1), elf).patch_doc.selections.length, 1, 'a filter path: walk 25 < 30');
   const fast = doc(1);
