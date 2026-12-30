@@ -52,8 +52,8 @@ const own = (o, k) => (o !== null && typeof o === 'object' && Object.hasOwn(o, k
 // What a choice takes: a number, a value (options, effects or a list), or else a record.
 const kindOf = (c) => (c.number ? 'number' : c.options || c.effects || c.from?.list !== undefined ? 'value' : 'record');
 // A record's entry on a list a choice's or grant's adds names: its own (pf2e/records.js), or, for a homemade record, one with an
-// id from the record's, since two people's records can share a name. An entry already on a list is its own.
-const entryFor = (r) => r.entry ?? (r.sources ? r : { id: `own_${String(r.id).toLowerCase().replace(/[^a-z0-9]+/g, '_')}`, name: r.name, level: r.level, traits: r.traits ?? [] });
+// id from the record's (each character a pick's value can't hold is its code, so no two ids meet), since two people's records can share a name. An entry already on a list is its own.
+const entryFor = (r) => r.entry ?? (r.sources ? r : { id: `own_${String(r.id).replace(/[^a-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}`, name: r.name, level: r.level, traits: r.traits ?? [] });
 const SKIP = Symbol('skip'); // a filter value that can't be read: not checked
 // A give's record (fc82.19 c): a ref the host fetches, or { json } written in the step itself, which isn't fetched.
 const inline = (r) => r !== null && typeof r === 'object' && 'json' in r && r.lab === undefined && !composed(r);
@@ -836,6 +836,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (read({ slot }, x.node) === undefined) return SKIP;
       return number ? values[x.node] : graph.explain(x.node).data?.value;
     };
+    let off;
+    // A homemade filter or list entry may hold anything here, and never throws.
+    const traits = Array.isArray(record.traits) ? record.traits : [];
     for (const [k, want] of Object.entries(f ?? {})) {
       if (k === 'any') {
         if (Array.isArray(want) && want.every((g) => filterFails(g, record, slot))) return { reason: 'no filter in any holds' };
@@ -844,15 +847,16 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if (t !== SKIP && record.type !== t) return { reason: `type is not ${t}` };
       } else if (k === 'traits') {
         const need = (Array.isArray(want) ? want : [want]).map((t) => v(t)).filter((t) => t !== SKIP);
-        const lacks = need.filter((t) => !(record.traits ?? []).includes(t));
+        const lacks = need.filter((t) => !traits.includes(t));
         if (lacks.length) return { reason: `lacks traits ${lacks.join(', ')}` };
       } else if (k === 'not_traits') {
-        const has = want.filter((t) => (record.traits ?? []).includes(t));
+        const has = [want].flat().filter((t) => traits.includes(t));
         if (has.length) return { reason: `has traits ${has.join(', ')}` };
       } else if (k === 'on_list') {
         // The record's entry, or this entry, is on that list too (fc82.42: a school's curriculum).
+        // One that isn't is the GM's call, once everything else holds: below, with access.
         if (!graph.lists().includes(want)) read({ slot }, want);
-        else if (!entryOn(want, entryFor(record).id)) return { reason: `not on list ${want}` };
+        else if (!entryOn(want, entryFor(record).id)) off = want;
       } else if (k === 'access') {
         continue; // last, below
       } else if (k === 'any_trait') {
@@ -861,7 +865,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if (ids === undefined) { read({ slot }, want?.list); continue; }
         // empty: what to say while the list is empty, in the system's words.
         if (!ids.length) return { reason: typeof want.empty === 'string' ? want.empty : `${want.list} is empty` };
-        if (!ids.some((t) => (record.traits ?? []).includes(t))) return { reason: `has no trait of ${want.list}` };
+        if (!ids.some((t) => traits.includes(t))) return { reason: `has no trait of ${want.list}` };
       } else if (k === 'names') {
         // One of these printed names (fc82.38: "Assurance or Quick Repair", a background's feat choice).
         if (!Array.isArray(want) || !want.includes(record.name)) return { reason: `not ${Array.isArray(want) ? want.join(' or ') : 'a listed name'}` };
@@ -878,8 +882,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if ((min !== undefined && min !== SKIP && l < min) || (max !== undefined && max !== SKIP && l > max)) return { reason: `level ${l} is outside ${JSON.stringify(want)}` };
       } else return { reason: `unknown filter field ${k}` };
     }
+    if (off !== undefined) return { reason: `${ASK}: not on list ${off}` };
     // access: traits that need the GM's say (uncommon, rare), once everything else holds.
-    const ask = (f?.access ?? []).filter((t) => (record.traits ?? []).includes(t));
+    const ask = [f?.access ?? []].flat().filter((t) => traits.includes(t));
     return ask.length ? { reason: `${ASK}: ${ask.join(', ')}` } : undefined;
   }
 

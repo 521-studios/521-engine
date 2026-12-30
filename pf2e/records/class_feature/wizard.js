@@ -6,8 +6,8 @@ const ability = (id, name, text) => ({ target: 'abilities.automatic', op: 'add',
 const subclass = (id, kind) => ({ choices: [{ id, level: 1, from: { type: 'subclass', class: 'wizard', kind } }] });
 
 const LEARNED = 'spellcasting.wizard.learned';
-const SPELL = { traits: ['arcane'], not_traits: ['cantrip'] };
-const book = (id, level, rest, from) => ({ id, level, ...rest, adds: LEARNED, from: { type: 'spell', ...from, access: ['uncommon', 'rare', 'unique'] } });
+const SPELL = { traits: ['arcane'], not_traits: ['cantrip', 'focus'] };
+const book = (id, level, rest, from) => ({ id, level, ...rest, adds: LEARNED, from: { type: 'spell', not_traits: ['focus'], ...from, access: ['uncommon', 'rare', 'unique'] } });
 
 export default [
   // The numbers and slots are print's (pf2e/records.js, spellRules).
@@ -18,8 +18,9 @@ export default [
       book('book-cantrips', 1, { count: 10 }, { traits: ['arcane', 'cantrip'] }),
       book('book-1', 1, { count: 5 }, { ...SPELL, level: { min: 1, max: 1 } }),
       ...Array.from({ length: 19 }, (_, i) => i + 2).map((l) => book(`book-level-${l}`, l, { count: 2 }, { ...SPELL, level: { min: 1, max: Math.ceil(l / 2) } })),
-      // Learn a Spell: as many as you like, whenever.
-      book('learned', 1, { count: null, optional: true }, { traits: ['arcane'] }),
+      // Learn a Spell: as many as you like, of any rank; "You can gain access to a new spell of your tradition" by it, so an
+      // uncommon one doesn't ask.
+      { id: 'learned', level: 1, count: null, optional: true, adds: LEARNED, from: { type: 'spell', traits: ['arcane'], not_traits: ['focus'] } },
       { id: 'prepare-cantrips', level: 1, daily: true, count: { node: 'spellcasting.wizard.cantrips' }, prepares: { class: 'wizard', cantrips: true }, from: { list: LEARNED, traits: ['cantrip'] } },
       ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => ({ id: `prepare-${r}`, level: 2 * r - 1, daily: true, count: { node: `spellcasting.wizard.slots.${r}` }, prepares: { class: 'wizard', rank: r }, from: { list: LEARNED, level: { max: r }, not_traits: ['cantrip'] } })),
     ],

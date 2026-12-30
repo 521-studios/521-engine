@@ -215,10 +215,12 @@ function write(result, { name, license } = {}, graph, drawn) {
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), kind: a.record.kind, subclass: refOf(a), ...picked(a), path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   // A class's learned spells (the Wizard's spellbook), cantrips first, then by rank and name. One a person's own effect adds
-  // without a name or a rank is skipped and reported.
+  // without a name, or a rank from 1 to 10, is skipped and reported.
   const skipped = [];
-  const isCantrip = (e) => (e.traits ?? []).includes('cantrip');
-  const readable = (e) => typeof e.name === 'string' && e.name.trim() !== '' && Number.isInteger(e.level);
+  const isCantrip = (e) => Array.isArray(e.traits) && e.traits.includes('cantrip');
+  const readable = (e) => typeof e.name === 'string' && e.name.trim() !== '' && Number.isInteger(e.level) && e.level >= 1 && e.level <= 10;
+  // Its ref is its pick's, never one a person's own effect wrote.
+  const learnedRef = (e, list) => { const a = applications.find((x) => x.via?.adds === list && e.sources.includes(`${x.record.id}@${x.path}`)); return a ? { ref: refOf(a) } : {}; };
   const learnedOf = (node) => (result.held?.[`${node}.learned`] ?? []).filter(readable)
     .sort((a, b) => isCantrip(b) - isCantrip(a) || a.level - b.level || cmp(a.name, b.name) || cmp(a.id, b.id));
   // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a
@@ -234,7 +236,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     return [{ node, class: a.record.name, ...(tradition ? { tradition } : {}), ...(type ? { type } : {}), rank: graph.resolve(`rank.${node}`),
       ...(attribute ? { attribute, attack: graph.resolve(`${node}.attack`), dc: graph.resolve(`${node}.dc`) } : {}),
       ...(has.has(`${node}.cantrips`) ? { cantrips: graph.resolve(`${node}.cantrips`), slots } : {}),
-      ...((l) => (l.length ? { learned: l } : {}))(learnedOf(node).map((e) => ({ name: e.name, rank: e.level, ...(isCantrip(e) ? { cantrip: true } : {}), ...(e.ref ? { ref: refOf({ ref: e.ref, record: e }) } : {}) }))) }];
+      ...((l) => (l.length ? { learned: l } : {}))(learnedOf(node).map((e) => ({ name: e.name, rank: e.level, ...(isCantrip(e) ? { cantrip: true } : {}), ...learnedRef(e, `${node}.learned`) }))) }];
   });
   const character = {
     ...Object.fromEntries(TOP.map((t) => [t, top[t] ? refOf(top[t]) : null])),
@@ -410,7 +412,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   // Prepared spells (fc82.42): the picks of the choices that prepare one, by the slot's rank, highest first and cantrips last,
   // with a repeat counted, as pfsrd2-data writes a creature's "Arcane Prepared Spells".
   for (const { node, tradition, attack, dc, learned } of spellcasting) {
-    for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name or rank' });
+    for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
     const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));
     const ranks = new Map(); // rank, 0 for cantrips -> entry -> how many
     for (const p of picks.filter((x) => x.choice.prepares && `spellcasting.${x.choice.prepares.class}` === node)) {

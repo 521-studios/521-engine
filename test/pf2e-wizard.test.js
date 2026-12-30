@@ -198,7 +198,7 @@ test('the School of Unified Magical Theory: a 1st-level wizard feat, its own sch
   const r = wizard({ school });
   assert.deepEqual(r.graph.resolve('spells.focus').map((e) => e.name), ['hand of the apprentice']);
   assert.ok(autos(r).includes('School of Unified Magical Theory'));
-  assert.ok(lines(r).some((l) => l.includes('one 1st- rank spell of your choice')));
+  assert.ok(r.open.includes(`${SCHOOL}/book-1`), 'its extra 1st-rank spell');
 });
 
 test('a thesis or school of another kind is off the list', () => {

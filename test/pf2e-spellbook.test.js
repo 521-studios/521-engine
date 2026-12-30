@@ -7,6 +7,7 @@ import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, spellId } from '../pf2e/records.js';
 import { characterDocument } from '../pf2e/character.js';
+import { validate } from './helpers/json-schema.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
@@ -24,7 +25,8 @@ const taught = (label) => [...new RegExp(`^${label}: (.*)$`, 'm').exec(linked.te
 const CANTRIPS = Array.from({ length: 12 }, (_, i) => made(`Cantrip ${i}`, 1, { type: 'cantrip' }));
 const SPELLS = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => [r, Array.from({ length: 8 }, (_, i) => made(`Rank ${r} Spell ${i}`, r))]));
 const TAUGHT = { 0: taught('cantrips').map((n) => made(n, 1, { type: 'cantrip' })), ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => [r, taught(`${r}(?:st|nd|rd|th)`).map((n) => made(n, r))])) };
-const published = new Map([WIZARD, FIST, BATTLE, UNIFIED, ROOTED, DETECT, SHIELD, FIREBALL, BARRAGE, MIST, ARMOR, HEAL, VEIL, OLD_FIREBALL, TOADS, ...CANTRIPS, ...Object.values(SPELLS).flat(), ...Object.values(TAUGHT).flat()].map((p) => [p['entry-id'], p]));
+const FOCUS = Object.fromEntries(['learned', 'book-1', 'book-level-5'].map((k) => [k, made(`Focus ${k}`, 1, { type: 'focus', traits: ['Arcane'], traditions: [] })]));
+const published = new Map([...Object.values(FOCUS), WIZARD, FIST, BATTLE, UNIFIED, ROOTED, DETECT, SHIELD, FIREBALL, BARRAGE, MIST, ARMOR, HEAL, VEIL, OLD_FIREBALL, TOADS, ...CANTRIPS, ...Object.values(SPELLS).flat(), ...Object.values(TAUGHT).flat()].map((p) => [p['entry-id'], p]));
 
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
@@ -92,10 +94,12 @@ test('a book spell: its own tradition, rank and kind, and an uncommon one asks t
   assert.deepEqual(at('book-level-5', VEIL), ['off_list ask needs access, ask your GM: uncommon']);
   assert.deepEqual(at('book-level-4', VEIL), ['off_list rule level 3 is outside {"min":1,"max":2}'], 'the rank is the book\'s, whatever the GM says of access');
   assert.deepEqual(marks(wizard({ level: 5, more: [[`${SCHOOL}/curriculum-3`, FIREBALL], [`${SCHOOL}/curriculum-2`, VEIL], [`${SCHOOL}/curriculum-cantrip`, DETECT]] })).sort(),
-    ['off_list rule level 3 is outside {"min":2,"max":2}', 'off_list rule not on list spellcasting.wizard.curriculum']);
+    ['off_list ask needs access, ask your GM: not on list spellcasting.wizard.curriculum', 'off_list rule level 3 is outside {"min":2,"max":2}']);
 });
 
-test('Learn a Spell: as many as you like, never open and never over', () => {
+test('Learn a Spell: as many as you like, never open and never over, and no ask for an uncommon one; never a focus spell', () => {
+  assert.deepEqual(marks(wizard({ more: [[`${BOOK}/learned`, VEIL]] })), []);
+  assert.deepEqual(marks(wizard({ level: 5, more: ['learned', 'book-1', 'book-level-5'].map((slot) => [`${BOOK}/${slot}`, FOCUS[slot]]) })), Array(3).fill('off_list rule has traits focus'));
   const all = Object.values(SPELLS).flat();
   const r = wizard({ level: 1, more: all.map((s) => [`${BOOK}/learned`, s]) });
   assert.deepEqual([marks(r), learned(r).length, r.open.includes(`${BOOK}/learned`)], [[], all.length, false]);
@@ -117,7 +121,7 @@ test('ids: a name that starts with a number is a pick, and a homemade spell has 
   assert.ok(toads.steps.every((s) => s.status === 'applied'));
   assert.equal(block(toads).spell_list[0].spells[0].name, '500 toads');
   for (const [lab, name] of [['mine-1', 'Огонь'], ['mine-2', '火'], ['mine-3', 'Fireball']]) mine.set(lab, { id: `user:${lab}`, name, type: 'spell', level: 1, traits: ['arcane'] });
-  const r = wizard({ level: 5, more: [...['mine-1', 'mine-2', 'mine-3'].map((lab) => [`${BOOK}/learned`, { lab, name: mine.get(lab).name }]), [`${BOOK}/learned`, FIREBALL], [`${BOOK}/prepare-1`, { value: 'own_user_mine_1' }]] });
+  const r = wizard({ level: 5, more: [...['mine-1', 'mine-2', 'mine-3'].map((lab) => [`${BOOK}/learned`, { lab, name: mine.get(lab).name }]), [`${BOOK}/learned`, FIREBALL], [`${BOOK}/prepare-1`, { value: 'own_user_3a_mine_2d_1' }]] });
   assert.deepEqual(marks(r), ['homemade rule', 'homemade rule', 'homemade rule']);
   assert.equal(learned(r).length, 4);
   assert.deepEqual(block(r).spell_list.map((l) => l.spells.map((s) => [s.name, s.links])), [[['Огонь', undefined]]]);
@@ -134,8 +138,8 @@ test('a prepared spell comes from the book, at its rank or higher; the school\'s
   // Any curriculum spell of a suitable rank, however it got into the book.
   assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-2`, ARMOR), []);
   assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-cantrip`, SHIELD), []);
-  assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-cantrip`, DETECT), ['off_list rule not on list spellcasting.wizard.curriculum']);
-  assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-2`, SPELLS[2][0]), ['off_list rule not on list spellcasting.wizard.curriculum']);
+  assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-cantrip`, DETECT), ['off_list ask needs access, ask your GM: not on list spellcasting.wizard.curriculum']);
+  assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-2`, SPELLS[2][0]), ['off_list ask needs access, ask your GM: not on list spellcasting.wizard.curriculum']);
   // A spell a person's own effect puts in the book can be prepared as well.
   const given = wizard({ level: 5, more: [prep(`${BOOK}/prepare-1`, MIST)], steps: [{ kind: 'give', id: id(20), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'spellcasting.wizard.learned', op: 'add', entry: { id: 'spell_mist', name: 'Mist', level: 1, traits: ['arcane'] } }] } } } }] });
   assert.ok(!marks(given).some((m) => m.startsWith('off_list')));
@@ -143,6 +147,8 @@ test('a prepared spell comes from the book, at its rank or higher; the school\'s
 
 test('schools: Unified Magical Theory has no curriculum slots; a Rooted Wisdom branch\'s spells are its curriculum', () => {
   assert.deepEqual(wizard({ level: 20, school: UNIFIED }).open.filter((x) => x.startsWith(SCHOOL) && x.includes('curriculum')), []);
+  assert.deepEqual(marks(wizard({ school: UNIFIED, more: [[`${SCHOOL}/book-1`, BARRAGE]] })), []);
+  assert.deepEqual(marks(wizard({ school: UNIFIED, more: [[`${SCHOOL}/book-1`, SHIELD]] })), ['off_list rule has traits cantrip']);
   // Force Barrage and Mystic Armor are the Cascade Bearers' 1st-rank spells.
   assert.deepEqual(marks(wizard({ school: ROOTED, more: [[`${SCHOOL}/curriculum-1`, BARRAGE], [`${SCHOOL}/curriculum-1`, ARMOR]] })), []);
 });
@@ -162,10 +168,8 @@ test('the document: the book, and the day\'s spells as a creature\'s prepared bl
     [3, '(3rd)', true, [['shield', 1, undefined, SHIELD.aonid]]]]);
   assert.deepEqual(skipped, [{ list: 'spellcasting.wizard.learned', id: 'spell_mist', why: 'prepared, but not learned' }]);
   assert.equal(json.character.subclasses[0].picks, undefined);
-  // The schema names every field.
   const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
-  const { learned: field } = schema.$defs.pf2e_character_section.properties.spellcasting.items.properties;
-  for (const e of own.learned) assert.ok(Object.keys(e).every((k) => k in field.items.properties));
+  assert.deepEqual(validate(schema.$defs.pf2e_character_section, json.character, schema), []);
 });
 
 test('a build never changes a merged record, so a host may keep them: twice from the same frozen ones gives the same', () => {
@@ -176,4 +180,24 @@ test('a build never changes a merged record, so a host may keep them: twice from
   const [a, b] = [1, 2].map(() => { const r = wizard({ level: 20, more, load }); return JSON.stringify([r.doc(), r.marks, r.held, r.not_encoded]); });
   assert.equal(a, b);
   assert.equal(a, (() => { const r = wizard({ level: 20, more }); return JSON.stringify([r.doc(), r.marks, r.held, r.not_encoded]); })());
+});
+
+test('homemade shapes never throw or break the document: a filter of plain strings, an entry with odd fields, ids that differ by a character', () => {
+  const give = (json) => ({ kind: 'give', id: id(30), v: 1, params: { record: { json: { name: 'Mine', ...json } } } });
+  for (const from of [{ not_traits: 'cantrip' }, { not_traits: null }, { access: 'uncommon' }, { access: null }, { on_list: 5 }]) {
+    const r = wizard({ more: [[`${id(30)}/c`, BARRAGE]], steps: [give({ choices: [{ id: 'c', level: 1, from: { type: 'spell', ...from } }] })] });
+    assert.ok(r.doc(), JSON.stringify(from));
+  }
+  const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
+  const valid = (x) => validate(schema.$defs.pf2e_character_section, x, schema);
+  for (const [entry, listed] of [[{ traits: 5 }, 1], [{ traits: { a: 1 } }, 1], [{ traits: 'noncantrip' }, 1], [{ ref: { x: 1 } }, 1], [{ level: -1 }, 0], [{ level: 99 }, 0], [{ level: '1' }, 0]]) {
+    const r = wizard({ more: [[`${BOOK}/prepare-1`, { value: 'spell_a' }]], steps: [give({ effects: [{ target: 'spellcasting.wizard.learned', op: 'add', entry: { id: 'spell_a', name: 'A', level: 1, ...entry } }] })] });
+    const { json, skipped } = r.doc();
+    const got = json.character.spellcasting[0].learned ?? [];
+    assert.deepEqual([got, got.length + (skipped?.[0]?.list === 'spellcasting.wizard.learned' ? 1 : 0)], [listed ? [{ name: 'A', rank: 1 }] : [], 1], JSON.stringify(entry));
+    assert.deepEqual(valid(json.character), []);
+  }
+  const labs = ['m1', 'M1', 'm-1', 'm_1'];
+  for (const lab of labs) mine.set(lab, { id: `user:${lab}`, name: 'Same', type: 'spell', level: 1, traits: ['arcane'] });
+  assert.equal(learned(wizard({ more: labs.map((lab) => [`${BOOK}/learned`, { lab, name: 'Same' }]) })).length, 4);
 });
