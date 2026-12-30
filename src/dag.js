@@ -821,7 +821,8 @@ export class DAG {
     const removed = all.filter((e) => removes.has(e.id)).map((e) => ({ ...e, by: removes.get(e.id) }));
     if (removed.length) result.removed = removed;
     for (const [id, by] of removes) if (!byId.has(id)) modifiers.push(...by.map((source) => ({ source, op: 'remove', entry: { id }, kept: false, reason: `remove: nothing adds ${id}` })));
-    if (conflicts.length) result.conflicts = conflicts;
+    const live = conflicts.filter((c) => !removes.has(c.id)); // a removed entry's fields don't matter
+    if (live.length) result.conflicts = live;
     memo.set(name, result);
     return result;
   }

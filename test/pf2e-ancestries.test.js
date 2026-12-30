@@ -118,6 +118,12 @@ test('remove: an entry id alone, on a list, never in a user record; one nobody a
   assert.deepEqual([two.resolve('l'), two.explain('l').removed], [[], [{ id: 'a', sources: ['y', 'z'], by: ['x'] }]], 'every source of the entry');
   const none = g(remove()).explain('l');
   assert.deepEqual([none.removed, none.modifiers], [undefined, [{ source: 'x', op: 'remove', entry: { id: 'a' }, kept: false, reason: 'remove: nothing adds a' }]]);
+  const named = g(remove(), { target: 'l', op: 'add', entry: { id: 'a', name: 'A' } }, { target: 'l', op: 'add', entry: { id: 'a', name: 'B' } });
+  assert.equal(named.explain('l').conflicts, undefined, 'a removed entry has no conflict to mark');
+  // A pick can name what goes; its printed name isn't put on the remove.
+  const picked = build({ id: 'root', nodes: { l: { list: true } }, effects: [{ target: 'l', op: 'add', entry: { id: 'a' } }],
+    choices: [{ id: 'lose', level: 1, options: [{ id: 'a', name: 'Alpha' }], effects: [{ target: 'l', op: 'remove', entry: { id: '{pick}' } }] }] }, [choice('01', 'root/lose', { value: 'a' })], () => null, {});
+  assert.deepEqual([picked.marks, picked.held.l], [[], []]);
   // An instead that reads the list sees it without the entry.
   const reads = new DAG();
   reads.load({ id: 'root', nodes: { l: { list: true }, m: { list: true } }, effects: [{ target: 'l', op: 'add', entry: { id: 'a' } }, { target: 'm', op: 'add', entry: { id: 'p' }, instead: { has: 'a', in: 'l', entry: { id: 'q' } } }] });
