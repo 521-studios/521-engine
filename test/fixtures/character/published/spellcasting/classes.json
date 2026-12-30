@@ -1,0 +1,6720 @@
+{
+ "advanced_players_guide/oracle": {
+  "name": "Oracle",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "58676065-0c7a-4175-86b0-c5625870189b",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Charisma"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Charisma.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "divine spell attack rolls",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "divine spell DCs",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The oracular clarity class feature gives you a 10th-level spell slot that works differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Divine Spellcasting",
+     "level": 1,
+     "text": "Your mystery provides you with divine magical power. You can cast spells using the Cast a Spell activity, and you can supply material, somatic, and verbal components when casting spells. Your unconventional access to this divine power means you can usually replace material components with somatic components, so you don't need to use a material component pouch when casting spells.  \n  \n At 1st level, you can cast up to two 1st-level spells per day. You must know spells to cast them, and you learn them via the spell repertoire class feature. The number of spells you can cast each day is called your spell slots. As you increase in level as an oracle, your number of spells per day increases, as does the highest level of spells you can cast, as shown on Table 2–3: Oracle Spells per Day.  \n  \n Some of your spells require you to attempt a spell attack roll to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key ability is Charisma, your spell attack rolls and spell DCs use your Charisma modifier."
+    },
+    {
+     "name": "Spell Repertoire",
+     "level": 1,
+     "text": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-level spells of your choice and five cantrips of your choice. You choose these from the common spells from the divine spell list, or from other divine spells to which you have access. You can cast any spell in your spell repertoire by using a spell slot of an appropriate spell level.  \n  \n You add to this spell repertoire as you increase in level. Each time you get a spell slot (see Table 2–3), you add a spell of the same level to your spell repertoire. At 2nd level, you select another 1st-level spell; at 3rd level, you select two 2nd-level spells, and so on. When you add spells, you might add a higher-level version of a spell you already have, so you can cast a heightened version of that spell.  \n  \n Though you gain them at the same rate, your spell slots and the spells in your spell repertoire are separate. If a feat or other ability adds a spell to your spell repertoire, it wouldn't give you another spell slot, and vice versa."
+    }
+   ]
+  }
+ },
+ "advanced_players_guide/witch": {
+  "name": "Witch",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "3ee4cb47-ebf2-47d8-9032-de9ddb752a01",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Intelligence"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Intelligence.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack rolls of your spellcasting tradition, determined by your patron",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DCs of your spellcasting tradition, determined by your patron",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The patron conduit class feature gives you a 10th-level spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Witch Spellcasting",
+     "level": 1,
+     "text": "Using your familiar as a conduit, your patron provides you the power to cast spells. You can cast spells using the Cast a Spell activity, and you can supply material, somatic, and verbal components when casting spells.  \n  \n At 1st level, you can prepare up to two 1st-level spells and five cantrips each morning from the spells your familiar knows. Prepared spells remain available to you until you cast them or until you prepare your spells again. The number of spells you can prepare is called your spell slots.  \n  \n As you increase in level as a witch, your number of spell slots and the highest level of spells you can cast from spell slots increase, as shown in Table 2–7: Witch Spells per Day.  \n  \n Some of your spells require you to attempt a spell attack roll to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key ability is Intelligence, your spell attack rolls and spell DCs use your Intelligence modifier."
+    },
+    {
+     "name": "Hexes",
+     "level": 1,
+     "text": "Your patron and familiar teach you special spells called hexes. A hex is a short-term effect drawn directly from your patron's magic. As such, you can cast only one hex each turn; attempts to cast a second hex spell on that turn fail and the spellcasting actions are lost.  \n  \n Hexes are a type of focus spell. It costs 1 Focus Point to cast a focus spell, and you start with a focus pool of 1 Focus Point. You refill your focus pool during your daily preparations, and you can regain 1 Focus Point by spending 10 minutes using the Refocus activity to commune with your familiar. Focus spells are automatically heightened to half your level rounded up.   \n  \nFocus spells don't require spell slots, and you can't cast them using spell slots. Certain feats can give you more focus spells and increase the size of your focus pool, though your focus pool can never hold more than 3 Focus Points. The full rules for focus spells appear here.   \n  \nYou learn the *phase familiar* hex, which you can cast as a reaction to protect your familiar from harm. You learn most other hexes from witch lessons."
+    },
+    {
+     "name": "Defensive Robes",
+     "level": 13,
+     "text": "The flow of magic through your spellcasting and your defensive training combine to help you get out of the way before an attack. Your proficiency rank in unarmored defense increases to expert."
+    }
+   ]
+  }
+ },
+ "core_rulebook/bard": {
+  "name": "Bard",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "ef295f3a-857c-4ea1-a6bf-2fcbdf397621",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Charisma"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Charisma.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "occult spell attacks",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "occult spell DCs",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The magnum opus class feature gives you a 10th-level spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Occult Spellcasting",
+     "level": 1,
+     "text": "You draw upon magic from esoteric knowledge. You can cast occult spells using the Cast a Spell activity, and you can supply material, somatic, and verbal components when casting spells (see Casting Spells). Because you're a bard, you can usually play an instrument for spells requiring somatic or material components, as long as it takes at least one of your hands to do so. If you use an instrument, you don't need a material component pouch or another hand free. You can usually also play an instrument for spells requiring verbal components, instead of speaking.  \n  \nEach day, you can cast up to two 1st-level spells. You must know spells to cast them, and you learn them via the spell repertoire class feature. The number of spells you can cast each day is called your spell slots.  \n  \n As you increase in level as a bard, your number of spells per day increases, as does the highest level of spells you can cast, as shown on Table 3–6: Bard Spells per Day  \n  \n Some of your spells require you to attempt a spell attack roll to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key ability is Charisma, your spell attack rolls and spell DCs use your Charisma modifier. Details on calculating these statistics are found under Spell Attack Rolls."
+    },
+    {
+     "name": "Spell Repertoire",
+     "level": 1,
+     "text": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-level occult spells of your choice and five occult cantrips of your choice. You choose these from the common spells from the occult list or from other occult spells to which you have access. You can cast any spell in your spell repertoire by using a spell slot of an appropriate spell level.  \n  \n You add to this spell repertoire as you increase in level. Each time you get a spell slot (see Table 3–6), you add a spell to your spell repertoire of the same level. At 2nd level, you select another 1st-level spell; at 3rd level, you select two 2nd-level spells, and so on. When you add spells, you might add a higher-level version of a spell you already have, so you can cast a heightened version of that spell.  \n  \n Though you gain them at the same rate, your spell slots and the spells in your spell repertoire are separate. If a feat or other ability adds a spell to your spell repertoire, it wouldn't give you another spell slot, and vice versa."
+    }
+   ]
+  }
+ },
+ "core_rulebook/champion": {
+  "name": "Champion",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "7342f507-0bcd-4c9c-954f-f9e6c0c36137",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Strength",
+     "Dexterity"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to your choice of Strength or Dexterity.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "divine spell attacks",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "divine spell DCs",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "features": [
+    {
+     "name": "Devotion Spells",
+     "level": 1,
+     "text": "Your deity's power grants you special divine spells called devotion spells, which are a type of focus spell. It costs 1 Focus Point to cast a focus spell, and you start with a focus pool of 1 Focus Point. You refill your focus pool during your daily preparations, and you regain 1 Focus Point by spending 10 minutes using the Refocus activity to pray to your deity or do service toward their causes.  \n  \n Focus spells are automatically heightened to half your level rounded up. Certain feats can give you more focus spells and increase the size of your focus pool, though your focus pool can never hold more than 3 Focus Points. The full rules are found here. You gain a devotion spell depending on your cause, and you are trained in divine spell attack rolls and spell DCs. Your spellcasting ability is Charisma."
+    }
+   ]
+  }
+ },
+ "core_rulebook/cleric": {
+  "name": "Cleric",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "0798ae2c-9ff0-491e-950c-61200f87f190",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Wisdom"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Wisdom.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "divine spell attacks",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "divine spell DCs",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* Your divine font gives you additional heal or harm spells of this level. The number is equal to 1 + your Charisma modifier. † The miraculous spell class feature gives you a 10th-level spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2*",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3*",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2*",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3*",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2*",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3*",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2*",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3*",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2*",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3*",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2*",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3*",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2*",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3*",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2*",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3*",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2*"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3*"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1* †",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1* †",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Divine Spellcasting",
+     "level": 1,
+     "text": "Your deity bestows on you the power to cast divine spells. You can cast divine spells using the Cast a Spell activity, and you can supply material, somatic, and verbal components when casting spells (see Casting Spells). Because you're a cleric, you can usually hold a divine focus (such as a religious symbol) for spells requiring material components instead of needing to use a material component pouch. At 1st level, you can prepare two 1st-level spells and five cantrips each morning from the common spells on the divine spell list or from other divine spells to which you gain access. Prepared spells remain available to you until you cast them or until you prepare your spells again. The number of spells you can prepare is called your spell slots.  \n  \n As you increase in level as a cleric, the number of spells you can prepare each day increases, as does the highest level of spell you can cast, as shown in Table 3–9: Cleric Spells per Day.  \n  \n Some of your spells require you to attempt a spell attack roll to see how effective they are, or your enemies to roll against your spell DC (typically by attempting a saving throw). Since your key ability is Wisdom, your spell attack rolls and spell DCs use your Wisdom modifier. Details on calculating these statistics appear in Spell Attack Rolls."
+    }
+   ]
+  }
+ },
+ "core_rulebook/druid": {
+  "name": "Druid",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "5adf9b9d-a926-4d54-9ce2-c8d91b84412d",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Wisdom"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Wisdom.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "primal spell attacks",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "primal spell DCs",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The primal hierophant class feature gives you a 10th-level spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Primal Spellcasting",
+     "level": 1,
+     "text": "The power of the wild world flows through you. You can cast primal spells using the Cast a Spell activity, and you can supply material, somatic, and verbal components when casting spells (see Casting Spells). Because you're a druid, you can usually hold a primal focus (such as holly and mistletoe) for spells requiring material components instead of needing to use a material component pouch.  \n  \n At 1st level, you can prepare two 1st-level spells and five cantrips each morning from the common spells on the primal spell list, or from other primal spells to which you gain access. Prepared spells remain available to you until you cast them or until you prepare your spells again. The number of spells you can prepare is called your spell slots.  \n  \n As you increase in level as a druid, the number of spells you can prepare each day increases, as does the highest level of spell you can cast, as shown in Table 3–11: Druid Spells per Day.  \n  \n Some of your spells require you to attempt a spell attack roll to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key ability is Wisdom, your spell attack rolls and spell DCs use your Wisdom modifier. Details on calculating these statistics appear in Spell Attack Rolls."
+    },
+    {
+     "name": "Anathema",
+     "level": 1,
+     "text": "As stewards of the natural order, druids find affronts to nature anathema. If you perform enough acts that are anathema to nature, you lose your magical abilities that come from the druid class, including your primal spellcasting and the benefits of your order. These abilities can be regained only if you demonstrate your repentance by conducting an *atone* ritual.  \n  \n The following acts are anathema to all druids: \n* Using metal armor or shields.\n* Despoiling natural places.\n* Teaching the Druidic language to non-druids.\n Each druidic order also has additional anathema acts, detailed in the order’s entry.  \n  \nSee specific orders for more information."
+    }
+   ]
+  }
+ },
+ "core_rulebook/sorcerer": {
+  "name": "Sorcerer",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "b7bdfcc4-7b5b-4bc7-a2f8-25d9a546b404",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Charisma"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Charisma.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack rolls of your spellcasting tradition, as indicated by your bloodline",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DCs of your spellcasting tradition, as indicated by your bloodline",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The bloodline paragon class feature gives you a 10th-level spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "4"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "4",
+       "10": "1*",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "4"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "4",
+       "10": "1*",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "4"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Sorcerer Spellcasting",
+     "level": 1,
+     "text": "Your bloodline provides you with incredible magical power. You can cast spells using the Cast a Spell activity, and you can supply material, somatic, and verbal components when casting spells (see Casting Spells). Because you're a sorcerer, you can usually replace material components with somatic components, so you don't need to use a material component pouch.  \n  \n Each day, you can cast up to three 1st-level spells. You must know spells to cast them, and you learn them via the spell repertoire class feature. The number of spells you can cast each day is called your spell slots.  \n  \n As you increase in level as a sorcerer, your number of spells per day increases, as does the highest level of spells you can cast, as shown on Table 3–17: Sorcerer Spells per Day.  \n  \n Some of your spells require you to attempt a spell attack roll to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key ability is Charisma, your spell attack rolls and spell DCs use your Charisma modifier. Details on calculating these statistics appear in Spell Attack Rolls."
+    },
+    {
+     "name": "Spell Repertoire",
+     "level": 1,
+     "text": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-level spells of your choice and four cantrips of your choice, as well as an additional spell and cantrip from your bloodline. You choose these from the common spells from the tradition corresponding to your bloodline, or from other spells from that tradition to which you have access. You can cast any spell in your spell repertoire by using a spell slot of an appropriate spell level.  \n  \n You add to this spell repertoire as you increase in level. Each time you get a spell slot (see Table 3–17), you add a spell of the same level to your spell repertoire. When you gain access to a new level of spells, your first new spell is always the spell granted by your bloodline, but you can choose the other spells. At 2nd level, you select another 1st-level spell; at 3rd level, you gain a new spell from your bloodline and two other 2nd-level spells, and so on. When you add spells, you might select a higher-level version of a spell you already know so that you can cast a heightened version of that spell.  \n  \n Though you gain them at the same rate, your spell slots and the spells in your spell repertoire are separate. If a feat or other ability adds a spell to your spell repertoire, it wouldn't give you another spell slot, and vice versa."
+    }
+   ]
+  }
+ },
+ "core_rulebook/wizard": {
+  "name": "Wizard",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "2fd58401-593e-4e26-8f6c-cd29845cb7f9",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Intelligence"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Intelligence.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "arcane spell attacks",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "arcane spell DCs",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The archwizard’s spellcraft class feature gives you a 10th-level spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Arcane Spellcasting",
+     "level": 1,
+     "text": "Through dedicated study and practice, you can harness arcane power to cast spells. You can cast arcane spells using the Cast a Spell activity, and you can supply material, somatic, and verbal components when casting spells (see Casting Spells).  \n  \n At 1st level, you can prepare up to two 1st-level spells and five cantrips each morning from the spells in your spellbook (see below), plus one extra cantrip and spell of your chosen school of each level you can cast if you are a specialist wizard. Prepared spells remain available to you until you cast them or until you prepare your spells again. The number of spells you can prepare is called your spell slots.  \n  \n As you increase in level as a wizard, your number of spell slots and the highest level of spells you can cast from spell slots increase, shown in Table 3–19: Wizard Spells per Day.  \n  \n Some of your spells require you to attempt a spell attack roll to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key ability is Intelligence, your spell attack rolls and spell DCs use your Intelligence modifier. Details on calculating these statistics appear in Spell Attack Rolls."
+    },
+    {
+     "name": "Master Spellcaster",
+     "level": 15,
+     "text": "You command superlative spellcasting ability. Your proficiency ranks for arcane spell attack rolls and spell DCs increase to master."
+    }
+   ]
+  }
+ },
+ "dark_archive/psychic": {
+  "name": "Psychic",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "d3102eba-8ada-4b00-9665-3fbd010fadec",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Intelligence",
+     "Charisma"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Intelligence or Charisma, as determined by your choice of subconscious mind.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "links": [
+       {
+        "alt": "occult",
+        "aonid": 120,
+        "game-obj": "Traits",
+        "name": "occult",
+        "type": "link"
+       }
+      ],
+      "name": "occult spell attack rolls",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "occult spell DCs",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* Your conscious mind gives you three additional cantrips with amps. One cantrip is unique to your conscious mind. † The infinite mind class feature gives you a 10th-level spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "3*",
+      "level": 1,
+      "slots": {
+       "1": "1",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 2,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 3,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "1",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 4,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 5,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "1",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 6,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 7,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "1",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 8,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 9,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "1",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 10,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 11,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "1",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 12,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 13,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "2",
+       "7": "1",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 14,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "2",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 15,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "2",
+       "7": "2",
+       "8": "1",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 16,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "2",
+       "7": "2",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 17,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "2",
+       "7": "2",
+       "8": "2",
+       "9": "1"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 18,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "2",
+       "7": "2",
+       "8": "2",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 19,
+      "slots": {
+       "1": "2",
+       "10": "1†",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "2",
+       "7": "2",
+       "8": "2",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "3*",
+      "level": 20,
+      "slots": {
+       "1": "2",
+       "10": "1†",
+       "2": "2",
+       "3": "2",
+       "4": "2",
+       "5": "2",
+       "6": "2",
+       "7": "2",
+       "8": "2",
+       "9": "2"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Psychic Spellcasting",
+     "level": 1,
+     "text": "You access the vast well of power that resides within your own mind, calling forth psychic magic with nothing but thought and will. You can cast occult spells using the Cast a Spell activity. You alter some of the standard spell components when casting spells you know from your psychic spellcasting. Instead of speaking, you substitute any verbal components with a special mental component determined by your subconscious mind class feature. This represents how you exert your mind toward your intended effect. Any of these components impart the concentrate trait to the spell you're casting. You also substitute any material components with somatic components, though these tend to be simple movements of the hand or head compared to those used by other spellcasters. Your spells still have clear and noticeable visual and auditory manifestations, as normal for a spellcaster.  \n  \n Each day, you can cast one 1st-level spell. You must know spells to cast them, and you learn them via the spell repertoire class feature. The number of spells you can cast each day is called your spell slots.  \n  \n As you increase in level as a psychic, your number of spells per day increases, as does the highest level of spells you can cast, as shown on Table 2: Psychic Spells per Day.  \n  \n Some of your spells require you to attempt a spell attack roll to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key ability is determined by your subconscious mind, your spell attack rolls and spell DCs use the modifier for the ability stated in your subconscious mind."
+    },
+    {
+     "name": "Spell Repertoire",
+     "level": 1,
+     "text": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn one 1st-level occult spell of your choice and three occult cantrips of your choice. You choose these from the common spells from the occult list or from other occult spells to which you have access. You can cast any spell in your spell repertoire by using a spell slot of an appropriate spell level. Your choice of conscious mind also grants you additional spells in your repertoire, starting with an additional 1st-level spell and two cantrips listed in your conscious mind, which you cast as psi cantrips (see below).  \n  \n You add to this spell repertoire as you increase in level. Each time you get a spell slot (see Table 2), you add a spell to your spell repertoire of the same level. At 2nd level, you select another 1st-level spell; at 3rd level, you select one 2nd-level spell, and so on. When you add spells, you might add a higher-level version of a spell you already have, so you can cast a heightened version of that spell. Your conscious mind also adds additional spells to your repertoire as you gain spells of higher levels.  \n  \n Though you gain them at the same rate, your spell slots and the spells in your spell repertoire are separate. If a feat or other ability adds a spell to your spell repertoire, such as the spells you gain from your conscious mind, it wouldn't give you another spell slot, and vice versa."
+    }
+   ]
+  }
+ },
+ "player_core/bard": {
+  "name": "Bard",
+  "type": "class",
+  "edition": "remastered",
+  "entry-id": "a31a72bd-2bec-4dde-bfff-349c08543f3e",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Charisma"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an attribute boost to Charisma.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack modifier",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DC",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The magnum opus class feature gives you a 10th-rank spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Bard Spellcasting",
+     "level": 1,
+     "text": "You draw upon magic from esoteric knowledge. You are a spellcaster and can cast spells of the occult tradition using the Cast a Spell activity (see Casting Spells). As a bard, when you cast spells, your incantations might be musical riffs or clever limericks, your gestures might incorporate dance and dramatic pantomiming, and you might accompany your spellcasting by playing a musical instrument.  \n  \n Each day, you can cast up to two 1st-rank spells. You must know spells to cast them, and you learn them via the spell repertoire class feature. The number of spells you can cast each day is called your spell slots. As you increase in level as a bard, your number of spells per day increases, as does the highest rank of spells you can cast, as shown on the Bard Spells per Day table.  \n  \n Some of your spells require you to attempt a spell attack to see how effective they are or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key attribute is Charisma, your spell attack modifiers and spell DCs use your Charisma modifier."
+    },
+    {
+     "name": "Spell Repertoire",
+     "level": 1,
+     "text": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-rank occult spells of your choice and five occult cantrips of your choice. You choose these from the common spells from the occult list or from other occult spells to which you have access. You can cast any spell in your spell repertoire by using a spell slot of an appropriate spell rank.  \n  \n You add to this spell repertoire as you increase in level. Each time you get a spell slot (see the Bard Spells per Day table), you add a spell to your spell repertoire of the same rank. At 2nd level, you select another 1st-rank spell; at 3rd level, you select two 2nd-rank spells, and so on. When you add spells, you might add a higher-rank version of a spell you already have, so you can cast a heightened version of that spell.  \n  \n Though you gain them at the same rate, your spell slots and the spells in your spell repertoire are separate. If a feat or other ability adds a spell to your spell repertoire, it wouldn't give you another spell slot, and vice versa."
+    }
+   ]
+  }
+ },
+ "player_core/cleric": {
+  "name": "Cleric",
+  "type": "class",
+  "edition": "remastered",
+  "entry-id": "4edaa52d-92a0-45d9-8ad2-095324a2b43f",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Wisdom"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an attribute boost to Wisdom.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack modifier",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DC",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* Your divine font gives you additional heal or harm spells of this rank. The number is 4 at 1st level, 5 at 5th level, and 6 at 15th level. † The miraculous spell class feature gives you a 10th-rank spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2*",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3*",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2*",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3*",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2*",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3*",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2*",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3*",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2*",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3*",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2*",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3*",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2*",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3*",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2*",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3*",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2*"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3*"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1* †",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1* †",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Cleric Spellcasting",
+     "level": 1,
+     "text": "Your deity bestows on you the power to cast divine spells. You are a spellcaster, and you can cast spells of the divine tradition using the Cast a Spell activity. As a cleric, your chants generally invoke your deity and their powerful servants by name or title, while your gestures are followed by sacred symbols or other representations of your deity  \n  \n At 1st level, you can prepare two 1st-rank spells and five cantrips each morning from the common spells on the divine spell list or from other divine spells to which you gain access and learn via Learn a Spell. Prepared spells remain available to you until you cast them or until you prepare your spells again. The number of spells you can prepare each day is called your spell slots.   \n  \nAs you increase in level as a cleric, the number of spells you can prepare each day increases, as does the highest rank of spell you can cast, as shown in Cleric Spells per Day table above.  \n  \n Some of your spells require you to attempt a spell attack to see how effective they are or for your enemies to roll against your spell DC (typically by attempting a saving throw). Since your key attribute is Wisdom, your spell attack modifier and spell DC use your Wisdom modifier."
+    }
+   ]
+  }
+ },
+ "player_core/druid": {
+  "name": "Druid",
+  "type": "class",
+  "edition": "remastered",
+  "entry-id": "823fe315-d9ee-4184-9705-e940a65cbe7c",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Wisdom"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an attribute boost to Wisdom.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack modifier",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DC",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The primal hierophant class feature gives you a 10th-rank spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Druid Spellcasting",
+     "level": 1,
+     "text": "The power of the wild world flows through you. You are a spellcaster and can cast spells of the primal tradition using the Cast a Spell activity (see Casting Spells). As a druid, your spellcasting incantations might be pleas to the environment around you or the invocation of ancient vows; your hands might sway like willows or curl into clawlike shapes as your gestures direct your magic.  \n  \n At 1st level, you can prepare two 1st-rank spells and five cantrips each morning from the common spells on the primal spell list, or from other primal spells to which you gain access and learn via Learn a Spell. Prepared spells remain available to you until you cast them or until you prepare your spells again. The number of spells you can prepare each day is called your spell slots.  \n  \n As you increase in level as a druid, the number of spells you can prepare each day increases, as does the highest rank of spell you can cast, as shown in the Druid Spells per Day table.  \n  \n Some of your spells require you to attempt a spell attack to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key attribute is Wisdom, your spell attack modifier and spell DC use your Wisdom modifier."
+    },
+    {
+     "name": "Anathema",
+     "level": 1,
+     "text": "As stewards of the natural order, druids find affronts to nature anathema. If you repeatedly perform these acts, you lose your magical abilities from the druid class, including your druid spellcasting and the benefits of your order. These abilities can be regained only if you demonstrate your repentance with an *atone* ritual. The following acts are anathema to all druids."
+    }
+   ]
+  }
+ },
+ "player_core/witch": {
+  "name": "Witch",
+  "type": "class",
+  "edition": "remastered",
+  "entry-id": "83e0336b-a7d3-4454-849c-053f085db34e",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Intelligence"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an attribute boost to Intelligence.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack modifier",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DC",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The patron conduit class feature gives you a 10th-rank spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Witch Spellcasting",
+     "level": 1,
+     "text": "Using your familiar as a conduit, your patron provides you the power to cast spells. You are a spellcaster, and you can cast spells of your patron's tradition using the Cast a Spell activity. As a witch, when you cast spells, your incantations might rhyme, your gestures might be as simple as an ominous pointing finger or a complex folk sign, and your familiar might even echo your words or movements slightly as your patron's magic surges.  \n  \n At 1st level, you can prepare up to two 1st-rank spells and five cantrips each morning from the spells your familiar knows. Prepared spells remain available to you until you cast them or until you prepare your spells again. The number of spells you can prepare each day is called your spell slots.  \n  \n As you increase in level as a witch, the number of spells you can prepare each day increases, as does the highest rank of spell you can cast, as shown in the Witch Spells per Day table.  \n  \n Some of your spells require you to attempt a spell attack to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key attribute is Intelligence, your spell attack modifier and spell DC use your Intelligence modifier."
+    },
+    {
+     "name": "Hex Spells",
+     "level": 1,
+     "text": "As a favored agent of your patron, you can invoke their power for a more direct magical intervention. A hex is a spell shaped by your patron and sent to you through your familiar, rather than an ability you use directly. Your patron expects you to advance its interests and does not take kindly to repeated requests for aid; as such, you can use only one hex each turn, and any attempts to use a second hex on that turn fail and the actions are lost.  \n  \n Hex spells are a type of focus spell. It costs 1 Focus Point to cast a focus spell, and you start with a focus pool of 1 Focus Point. You refill your focus pool during your daily preparations, and you can regain 1 Focus Point by spending 10 minutes using the Refocus activity to commune with your familiar.  \n  \n Focus spells are automatically heightened to half your level rounded up, much like cantrips. Focus spells don't require spell slots, and you can't cast them using spell slots. Certain feats give you more focus spells. The maximum Focus Points your focus pool can hold is equal to the number of focus spells you have, but it can never be more than 3 points. The full rules for focus spells appear here. You learn your choice of the *patron's puppet* hex or *phase familiar* hex, which let you command your familiar or defend it from harm, respectively. You learn most other hexes from witch lessons."
+    },
+    {
+     "name": "Defensive Robes",
+     "level": 13,
+     "text": "The flow of magic through your spellcasting and your defensive training combine to help you get out of the way before an attack. Your proficiency rank in unarmored defense increases to expert."
+    }
+   ]
+  }
+ },
+ "player_core/wizard": {
+  "name": "Wizard",
+  "type": "class",
+  "edition": "remastered",
+  "entry-id": "94e5a738-8fdf-490d-9fa2-b5b381132730",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Intelligence"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an attribute boost to Intelligence.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack modifier",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DC",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The archwizard’s spellcraft class feature gives you a 10th-rank spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "2",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "3",
+       "10": "1*",
+       "2": "3",
+       "3": "3",
+       "4": "3",
+       "5": "3",
+       "6": "3",
+       "7": "3",
+       "8": "3",
+       "9": "3"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Wizard Spellcasting",
+     "level": 1,
+     "text": "Through dedicated study and practice, you can construct spells with academic rigor by shaping arcane magic. You are a spellcaster, and you can cast spells of the arcane tradition using the Cast a Spell activity. As a wizard, when you cast spells, your incantations likely specify exactly what forces you call on and how to shape them, and your gestures precisely shape and direct your magic while circles of arcane runes flare to life.  \n  \n At 1st level, you can prepare up to two 1st-rank spells and five cantrips each morning from the spells in your spellbook, as well as one extra curriculum cantrip and one extra curriculum spell of each rank you can cast from your arcane school. Prepared spells remain available to you until you cast them or until you prepare your spells again. The number of spells you can prepare is called your spell slots.  \n  \n As you increase in level as a wizard, the number of spells you can prepare each day increases, as does the highest rank of spell you can cast, as shown in the Wizard Spells per Day table.  \n  \n Some of your spells require you to attempt a spell attack to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key attribute is Intelligence, your spell attack modifier and spell DC use your Intelligence modifier."
+    },
+    {
+     "name": "Master Spellcaster",
+     "level": 15,
+     "text": "You command superlative spellcasting ability. Your proficiency ranks for spell attack modifier and spell DC increase to master."
+    }
+   ]
+  }
+ },
+ "player_core_2/champion": {
+  "name": "Champion",
+  "type": "class",
+  "edition": "remastered",
+  "entry-id": "c404899a-8b83-4177-9ba8-3fa413e809d0",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Strength",
+     "Dexterity"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an attribute boost to your choice of Strength or Dexterity.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack modifier",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DC",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "features": [
+    {
+     "name": "Devotion Spells",
+     "level": 1,
+     "text": "Your deity's power grants you special divine spells called devotion spells, which are a type of focus spell. Choose either *shields of the spirit* or a spell based on your deity's divine font (*lay on hands* if your deity allows heal, *touch of the void* if your deity allows harm).  \n  \n It costs 1 Focus Point to cast a focus spell. When you gain your first devotion spell, you also gain a focus pool of 1 Focus Point. You refill your focus pool during your daily preparations, and you regain 1 Focus Point by spending 10 minutes using the Refocus activity to pray to your deity or do service toward their causes.  \n  \n Your devotion spells are divine spells. Your spellcasting attribute is Charisma.  \n  \n Focus spells are automatically heightened to half your level rounded up. Certain feats give you more focus spells. The maximum Focus Points your focus pool can hold is equal to the number of focus spells you have, but can never be more than 3 points."
+    }
+   ]
+  }
+ },
+ "player_core_2/oracle": {
+  "name": "Oracle",
+  "type": "class",
+  "edition": "remastered",
+  "entry-id": "db0ee9fa-2bac-4072-83f5-e2d912ded957",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Charisma"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Charisma.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack modifier",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DC",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The oracular clarity class feature gives you a 10th-level spell slot that works differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "4"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "4",
+       "10": "1*",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "4"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "4",
+       "10": "1*",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "4"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Oracle Spellcasting",
+     "level": 1,
+     "text": "You have an unfiltered connection to the great powers of the universe and the planes beyond, and you can let this power spill forth in the form of divine magic. You are a spellcaster, and you can cast spells of the divine tradition using the Cast a Spell activity. As an oracle, when you cast spells, your incantations may spill from your lips rapidly as you speak in tongues or intone in a voice not quite your own, and your gestures might be wild and unrestrained as religious ecstasy briefly touches your mind.  \n  \n Each day, you can cast up to three 1st-rank spells. You must know spells to cast them, and you learn them via the spell repertoire class feature. The number of spells you can cast each day is called your spell slots.  \n  \n As you increase in level as an oracle, your number of spells per day increases, as does the highest rank of spells you can cast, as shown on the Oracle Spells per Day table.  \n  \n Some of your spells require you to attempt a spell attack to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key attribute is Charisma, your spell attack modifiers and spell DCs use your Charisma modifier."
+    },
+    {
+     "name": "Spell Repertoire",
+     "level": 1,
+     "text": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-rank divine spells of your choice and five divine cantrips of your choice. You choose these from the common spells on the divine list or from other divine spells to which you have access. You can cast any spell in your spell repertoire by using a spell slot of an appropriate spell rank.  \n  \n You add to this spell repertoire as you increase in level. Each time you get a spell slot (see the Oracle Spells per Day table), you add a spell to your spell repertoire of the same rank. At 2nd level, you select another 1st-rank spell; at 3rd level, you select two 2nd-rank spells, and so on. When you add spells, you might add a higher-rank version of a spell you already have, so you can cast a heightened version of that spell.  \n  \n Your spell slots and the spells in your spell repertoire are separate. If a feat or other ability adds a spell to your spell repertoire, it wouldn't give you another spell slot, and vice versa."
+    }
+   ]
+  }
+ },
+ "player_core_2/sorcerer": {
+  "name": "Sorcerer",
+  "type": "class",
+  "edition": "remastered",
+  "entry-id": "86c6b11b-b63c-4795-bac1-477a220d8b29",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Charisma"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Charisma.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack modifier",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DC",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The bloodline paragon class feature gives you a 10th-level spell slot that works a bit differently from other spell slots.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "3",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "3",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "3",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "3",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "3",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "3",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "3",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "3",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "3"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "4",
+       "10": "—",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "4"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "4",
+       "10": "1*",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "4"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "4",
+       "10": "1*",
+       "2": "4",
+       "3": "4",
+       "4": "4",
+       "5": "4",
+       "6": "4",
+       "7": "4",
+       "8": "4",
+       "9": "4"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Sorcerer Spellcasting",
+     "level": 1,
+     "text": "Your bloodline provides you with incredible magical power. You are a spellcaster and can cast spells using the Cast a Spell activity. The tradition from which your spells come is determined by your bloodline. As a sorcerer, you draw your power from within, and the gestures and incantations you use to shape your power might evoke the nature of your bloodline. For instance, a sorcerer with a demonic bloodline might chant guttural fiendish phrases or make brief curt gestures to cast a spell.  \n  \n Each day, you can cast up to three 1st-rank spells. You must know spells to cast them, and you learn them via the spell repertoire class feature. The number of spells you can cast each day is called your spell slots.  \n  \n As you increase in level as a sorcerer, your number of spells per day increases, as does the highest rank of spells you can cast, as shown on the Sorcerer Spells per Day table.  \n  \n Some of your spells require you to attempt a spell attack to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key attribute is Charisma, your spell attack modifier and spell DC use your Charisma modifier."
+    },
+    {
+     "name": "Spell Repertoire",
+     "level": 1,
+     "text": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-rank spells of your choice and four cantrips of your choice, as well as an additional spell and cantrip from your bloodline You choose these from the common spells from the tradition corresponding to your bloodline, or from other spells from that tradition to which you have access. You can cast any spell in your spell repertoire by using a spell slot of an appropriate spell rank.  \n  \n You add to this spell repertoire as you increase in level. Each time you get a spell slot (see the Sorcerer Spells per Day table), you add a spell to your spell repertoire of the same rank. When you gain a new rank of spells, your first new spell is always the sorcerous gift spell for that rank that's listed in your bloodline, but you can choose the other spells. At 2nd level, you select another 1st-rank spell; at 3rd level, you gain a new spell from your bloodline and two other 2nd-rank spells, and so on. When you add spells, you might select a higher-rank version of a spell you already know so that you can cast a heightened version of that spell.  \n  \n Though you gain them at the same rate, your spell slots and the spells in your spell repertoire are separate. If a feat or other ability adds a spell to your spell repertoire, it wouldn't give you another spell slot or vice versa."
+    }
+   ]
+  }
+ },
+ "secrets_of_magic/magus": {
+  "name": "Magus",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "7d3abc0f-2aa0-41c8-9ea5-63dc4634ccb3",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Strength",
+     "Dexterity"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to your choice of Strength or Dexterity.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "arcane spell attacks",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "arcane spell DCs",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "* The studious spells class feature gives you extra slots of this level for specific spells.",
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "1",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "2",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "2",
+       "2": "1",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "2",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "—",
+       "2": "2",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "—",
+       "2": "2",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "—",
+       "2": "—*",
+       "3": "2",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "—",
+       "2": "—*",
+       "3": "2",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "—",
+       "2": "—*",
+       "3": "—",
+       "4": "2",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "—",
+       "2": "—*",
+       "3": "—",
+       "4": "2",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—*",
+       "4": "—",
+       "5": "2",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—*",
+       "4": "—",
+       "5": "2",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—*",
+       "5": "—",
+       "6": "2",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—*",
+       "5": "—",
+       "6": "2",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—*",
+       "5": "—",
+       "6": "—",
+       "7": "2",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—*",
+       "5": "—",
+       "6": "—",
+       "7": "2",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—*",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "2",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—*",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "2",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—*",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "2",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—*",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "2",
+       "9": "2"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Arcane Spellcasting",
+     "level": 1,
+     "text": "You study spells so you can combine them with your attacks or solve problems that strength of arms alone can't handle. You can cast arcane spells using the Cast a Spell activity, and you can supply material, somatic, and verbal components when casting spells. Because you're a magus, you can draw replacement sigils with the tip of your weapon or your free hand for spells requiring material components, replacing them with somatic components instead of needing a material component pouch.  \n  \n At 1st level, you can prepare one 1st-level spell and five cantrips each morning from the spells in your spellbook (see below). Prepared spells remain available to you until you cast them or until you prepare your spells again. The number of spells you can prepare is called your spell slots.  \n  \n As you increase in level as a magus, your number of spell slots and the highest level of spells you can cast from spell slots increase, shown in Table 2–2: Magus Spells per Day. Because you split your focus between physical training and magical scholarship, you have no more than two spell slots of your highest level and, if you can cast 2nd-level spells or higher, two spell slots of 1 level lower than your highest spell level. For anything that requires the ability to cast spells of a certain level that's lower than the highest slots you have, you still qualify even if you no longer have spell slots at those levels.  \n  \n Some of your spells require you to attempt a spell attack roll to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Your spell attack rolls and spell DCs use your Intelligence modifier. Details on calculating these statistics appear in Spell Attack Roll."
+    }
+   ]
+  }
+ },
+ "secrets_of_magic/summoner": {
+  "name": "Summoner",
+  "type": "class",
+  "edition": "legacy",
+  "entry-id": "7762325c-be72-4912-b0cd-f113496f9937",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Charisma"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an ability boost to Charisma.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack rolls of your spellcasting tradition, determined by your eidolon",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DCs of your spellcasting tradition, determined by your eidolon",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "rows": [
+     {
+      "cantrips": "5",
+      "level": 1,
+      "slots": {
+       "1": "1",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 2,
+      "slots": {
+       "1": "2",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 3,
+      "slots": {
+       "1": "2",
+       "2": "1",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 4,
+      "slots": {
+       "1": "2",
+       "2": "2",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 5,
+      "slots": {
+       "1": "—",
+       "2": "2",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 6,
+      "slots": {
+       "1": "—",
+       "2": "2",
+       "3": "2",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 7,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "2",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 8,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "2",
+       "4": "2",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 9,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "2",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 10,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "2",
+       "5": "2",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 11,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "2",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 12,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "2",
+       "6": "2",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 13,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "2",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 14,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "2",
+       "7": "2",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 15,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "2",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 16,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "2",
+       "8": "2",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 17,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "2",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 18,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "2",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 19,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "2",
+       "9": "2"
+      }
+     },
+     {
+      "cantrips": "5",
+      "level": 20,
+      "slots": {
+       "1": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "2",
+       "9": "2"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Summoner Spellcasting",
+     "level": 1,
+     "text": "Your link to your eidolon grants you limited magic connected to your eidolon's nature. You can cast spells using the Cast a Spell activity, and you can supply material, somatic, and verbal components when casting spells. Because of the magic you draw from your eidolon, you can usually replace material components with somatic components, so you don't need a material component pouch.  \n  \n Each day, you can cast one 1st-level spell and five cantrips. You must know spells to cast them, and you learn them via the spell repertoire class feature. The number of spells you can cast each day is called your spell slots.  \n  \n As you increase in level as a summoner, the magical link with your eidolon grants you additional, more powerful spell slots. Your total number of spell slots and the highest level of spells you can cast are shown in Table 2–4: Summoner Spells per Day. Because of the way you draw magic from your connection to your eidolon, you begin to lose lower-level spell slots once you reach 5th level. The maximum number of spell slots you get from the summoner class is four, starting when you reach 4th level. For anything that requires the ability to cast spells of a certain level that's lower than the highest slots you have, you still qualify even if you no longer have spell slots at those levels.  \n  \n Some of your spells require you to attempt a spell attack roll to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key ability is Charisma, your spell attack rolls and spell DCs use your Charisma modifier. Details on calculating these statistics appear in Spell Attack Roll."
+    },
+    {
+     "name": "Spell Repertoire",
+     "level": 1,
+     "text": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-level spells of your choice and five cantrips of your choice. You choose these from the common spells from the tradition corresponding to your eidolon, or from other spells from that tradition to which you have access. You can cast any spell in your spell repertoire by using a spell slot of an appropriate spell level. Your spell slots and the spells in your spell repertoire are separate. If a feat or other ability adds a spell to your spell repertoire, it doesn't give you another spell slot, and vice versa.  \n  \n You add to this spell repertoire as you increase in level. Each time you get a spell slot (see Table 2–4: Summoner Spells per Day), you add a spell of the same level to your spell repertoire. At 2nd level, you select another 1st-level spell. At 3rd level, you add the first 2nd-level spell to your repertoire. At 4th level you gain your second and your spell repertoire reaches its maximum size of five spells.  \n  \n At 5th level, in addition to adding two 3rd-level spells to your repertoire, you lose your lowest level of spell slots. Any time you lose a level of spell slots, you lose two spells in your repertoire as well. These can come from spells you already know or out of the number of new spells you're learning. On levels in which you don't change your spell slots, you can swap out multiple spells, as described below."
+    }
+   ]
+  }
+ },
+ "war_of_immortals/animist": {
+  "name": "Animist",
+  "type": "class",
+  "edition": "remastered",
+  "entry-id": "e0b8e70e-4f86-4264-bde7-d38bf5ea8c97",
+  "class": {
+   "key_attribute": {
+    "attributes": [
+     "Wisdom"
+    ],
+    "subtype": "key_attribute",
+    "text": "At 1st level, your class gives you an attribute boost to Wisdom.",
+    "type": "stat_block_section"
+   },
+   "proficiencies": {
+    "spells": [
+     {
+      "name": "spell attack modifier",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     },
+     {
+      "name": "spell DC",
+      "rank": "trained",
+      "subtype": "proficiency",
+      "type": "stat_block_section"
+     }
+    ]
+   },
+   "spell_slots": {
+    "footnote": "The number before a plus sign indicates your spell slots via animist spellcasting, and the number after it indicates your spell slots from apparition spellcasting. For instance, a 2nd-level animist has “2+1” 1st-rank spell slots, meaning they can prepare two 1st-rank spells via animist spellcasting, and they also have one spell slot to spontaneously cast an apparition spell. *The supreme apparition class feature gives you a 10th-rank apparition slot that works a bit differently from other spells.",
+    "rows": [
+     {
+      "cantrips": "2+2",
+      "level": 1,
+      "slots": {
+       "1": "1+1",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+2",
+      "level": 2,
+      "slots": {
+       "1": "2+1",
+       "10": "—",
+       "2": "—",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+2",
+      "level": 3,
+      "slots": {
+       "1": "2+1",
+       "10": "—",
+       "2": "1+1",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+2",
+      "level": 4,
+      "slots": {
+       "1": "2+1",
+       "10": "—",
+       "2": "2+1",
+       "3": "—",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+2",
+      "level": 5,
+      "slots": {
+       "1": "2+1",
+       "10": "—",
+       "2": "2+1",
+       "3": "1+1",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+2",
+      "level": 6,
+      "slots": {
+       "1": "2+1",
+       "10": "—",
+       "2": "2+1",
+       "3": "2+1",
+       "4": "—",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+3",
+      "level": 7,
+      "slots": {
+       "1": "2+1",
+       "10": "—",
+       "2": "2+1",
+       "3": "2+1",
+       "4": "1+1",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+3",
+      "level": 8,
+      "slots": {
+       "1": "2+1",
+       "10": "—",
+       "2": "2+1",
+       "3": "2+1",
+       "4": "2+1",
+       "5": "—",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+3",
+      "level": 9,
+      "slots": {
+       "1": "2+1",
+       "10": "—",
+       "2": "2+1",
+       "3": "2+1",
+       "4": "2+1",
+       "5": "1+1",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+3",
+      "level": 10,
+      "slots": {
+       "1": "2+2",
+       "10": "—",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+1",
+       "5": "2+1",
+       "6": "—",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+3",
+      "level": 11,
+      "slots": {
+       "1": "2+2",
+       "10": "—",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+2",
+       "5": "2+1",
+       "6": "1+1",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+3",
+      "level": 12,
+      "slots": {
+       "1": "2+2",
+       "10": "—",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+2",
+       "5": "2+1",
+       "6": "2+1",
+       "7": "—",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+3",
+      "level": 13,
+      "slots": {
+       "1": "2+2",
+       "10": "—",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+2",
+       "5": "2+2",
+       "6": "2+1",
+       "7": "1+1",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+3",
+      "level": 14,
+      "slots": {
+       "1": "2+2",
+       "10": "—",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+2",
+       "5": "2+2",
+       "6": "2+1",
+       "7": "2+1",
+       "8": "—",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+4",
+      "level": 15,
+      "slots": {
+       "1": "2+2",
+       "10": "—",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+2",
+       "5": "2+2",
+       "6": "2+2",
+       "7": "2+1",
+       "8": "1+1",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+4",
+      "level": 16,
+      "slots": {
+       "1": "2+2",
+       "10": "—",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+2",
+       "5": "2+2",
+       "6": "2+2",
+       "7": "2+1",
+       "8": "2+1",
+       "9": "—"
+      }
+     },
+     {
+      "cantrips": "2+4",
+      "level": 17,
+      "slots": {
+       "1": "2+2",
+       "10": "—",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+2",
+       "5": "2+2",
+       "6": "2+2",
+       "7": "2+2",
+       "8": "2+1",
+       "9": "1+1"
+      }
+     },
+     {
+      "cantrips": "2+4",
+      "level": 18,
+      "slots": {
+       "1": "2+2",
+       "10": "—",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+2",
+       "5": "2+2",
+       "6": "2+2",
+       "7": "2+2",
+       "8": "2+1",
+       "9": "2+1"
+      }
+     },
+     {
+      "cantrips": "2+4",
+      "level": 19,
+      "slots": {
+       "1": "2+2",
+       "10": "0+1*",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+2",
+       "5": "2+2",
+       "6": "2+2",
+       "7": "2+2",
+       "8": "2+2",
+       "9": "2+1"
+      }
+     },
+     {
+      "cantrips": "2+4",
+      "level": 20,
+      "slots": {
+       "1": "2+2",
+       "10": "0+1*",
+       "2": "2+2",
+       "3": "2+2",
+       "4": "2+2",
+       "5": "2+2",
+       "6": "2+2",
+       "7": "2+2",
+       "8": "2+2",
+       "9": "2+1"
+      }
+     }
+    ],
+    "subtype": "class_spell_slots",
+    "type": "stat_block_section"
+   },
+   "features": [
+    {
+     "name": "Animist & Apparition Spellcasting",
+     "level": 1,
+     "text": "Your role as a spiritual medium connecting the mortal Universe to the realms beyond lets you cast your magic in two distinct ways: you both learn and prepare spells from the divine tradition yourself, and you also channel the knowledge and power of your attuned apparitions, gaining spell slots and a repertoire of spells from them that you can cast spontaneously.  \n  \n Regardless of which source you're drawing on, you are a spellcaster and can cast spells of the divine tradition using the Cast a Spell activity. As an animist, your incantations might take the form of reciting relevant snippets of legends—stories passed down orally—or they might see you calling nearby spirits to honor ancient vows. Your gestures could be elegant dances or full-body convulsions as generations of memories and otherworldly energies inherited from your spiritual allies surge through you.  \n  \n Some of your spells require you to attempt a spell attack to see how effective they are, or have your enemies roll against your spell DC (typically by attempting a saving throw). Since your key attribute is Wisdom, your spell attack modifiers and spell DC use your Wisdom modifier.  \n  \n The clearly delineated partnership between an animist and their apparitions means you can't cast your animist spells using your apparition spell slots or vice versa— your magics remain complementary and harmonious, yet as distinct as the two worlds from which they come."
+    }
+   ]
+  }
+ }
+}

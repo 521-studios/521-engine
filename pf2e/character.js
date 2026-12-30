@@ -5,8 +5,8 @@
 import { gearEntry, gearKind, raisedNote, shieldStats, strikeKind, strikeLabel, strikeTraits } from './apply.js';
 import { STRIKE_DATA, strikeMode } from './strikes.js';
 import { appendSegment, damageFormula, switchKey } from '../src/index.js';
-import { RARITY } from './records.js';
-import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
+import { RARITY, entryId } from './records.js';
+import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, TRADITIONS } from './rules.js';
 import { condition, conditionInfo } from './conditions.js';
 import { MODULES } from './modules.js';
 import { Registry } from '../src/registry.js';
@@ -56,7 +56,6 @@ const formulaFrom = (c, s, k) => damageFormula(...PARTS.map((p) => s[p].get(k)?.
 const words = (c) => `${c.persistent ? 'persistent ' : ''}${c.splash ? 'splash ' : ''}${c.type}`;
 const section = (subtype, rest = {}) => ({ ...rest, subtype, type: 'stat_block_section' });
 const title = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-const TRADITIONS = ['arcane', 'divine', 'occult', 'primal'];
 const ordinal = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 // Names by name, Common first (languages).
 const byName = (first) => (a, b) => (b.name === first) - (a.name === first) || cmp(a.name, b.name);
@@ -214,6 +213,20 @@ function write(result, { name, license } = {}, graph, drawn) {
   const subclasses = applications.filter((a) => a.record.type === 'subclass')
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), kind: a.record.kind, subclass: refOf(a), ...picked(a), path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
+  // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a
+  // class crossed out whole; one picked twice is listed once. A homemade record's own node can have no data.
+  const crossedOut = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
+  const casters = applications.filter((a) => a.record.type === 'class' && typeof a.record.name === 'string' && !crossedOut.has(a.path));
+  const spellcasting = casters.filter((a, i) => casters.findIndex((b) => entryId(b.record.name) === entryId(a.record.name)) === i).flatMap((a) => {
+    const node = `spellcasting.${entryId(a.record.name)}`;
+    if (!has.has(`rank.${node}`)) return [];
+    const { tradition, type } = graph.explain(`rank.${node}`).data ?? {};
+    const attribute = has.has(`${node}.attack`) ? graph.explain(`${node}.attack`).data?.attribute : undefined;
+    const slots = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((r) => has.has(`${node}.slots.${r}`) && graph.resolve(`${node}.slots.${r}`) > 0).map((r) => [r, graph.resolve(`${node}.slots.${r}`)]));
+    return [{ node, class: a.record.name, ...(tradition ? { tradition } : {}), ...(type ? { type } : {}), rank: graph.resolve(`rank.${node}`),
+      ...(attribute ? { attribute, attack: graph.resolve(`${node}.attack`), dc: graph.resolve(`${node}.dc`) } : {}),
+      ...(has.has(`${node}.cantrips`) ? { cantrips: graph.resolve(`${node}.cantrips`), slots } : {}) }];
+  });
   const character = {
     ...Object.fromEntries(TOP.map((t) => [t, top[t] ? refOf(top[t]) : null])),
     key_attribute: key?.value ?? null,
@@ -225,6 +238,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     feats: feats.map(({ path, ...f }) => f),
     class_features: features.map(({ path, ...f }) => f),
     ...(subclasses.length ? { subclasses: subclasses.map(({ path, ...s }) => s) } : {}),
+    ...(spellcasting.length ? { spellcasting: spellcasting.map(({ node, ...s }) => s) } : {}),
     // Everything put on the character without a slot (fc82.19 c): by level, then step id. A given feat or class feature
     // is in feats or class_features too, with no slot.
     // Notes (fc82.19, labs.md §3): by step id, each naming what it's about, never a place on the sheet.
@@ -507,6 +521,11 @@ function write(result, { name, license } = {}, graph, drawn) {
   listed('/character/feats', featApps);
   listed('/character/given', givenApps.map((a) => a.path));
   listed('/character/class_features', featureApps);
+  spellcasting.forEach(({ node, slots }, i) => {
+    for (const k of ['attack', 'dc', 'cantrips']) if (has.has(`${node}.${k}`)) place(`/character/spellcasting/${i}/${k}`, { node: `${node}.${k}` });
+    place(`/character/spellcasting/${i}/rank`, { node: `rank.${node}` });
+    for (const r of Object.keys(slots ?? {})) place(`/character/spellcasting/${i}/slots/${r}`, { node: `${node}.slots.${r}` });
+  });
   listed('/character/subclasses', subclasses.map((s) => s.path));
   listed('/stat_block/gear', equipped.map((a) => a.path));
   // A list entry names every application (or pick's step) that adds it: its sources are '<record>@<app>'.

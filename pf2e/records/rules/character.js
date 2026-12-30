@@ -27,7 +27,7 @@ export default {
   // A granted resistance is bonus_type resistance: two to one type don't add, the highest counts (Player Core p. 408).
   // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
   // #115). An increase ("+10 feet") is untyped and adds on top.
-  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', armor_specialization: 'highest', critical_specialization: 'highest' },
+  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
@@ -101,9 +101,8 @@ export default {
     // modifier and spell DC statistics. At 12th level, these proficiencies increase to expert. Unless noted otherwise,
     // Charisma is your spellcasting attribute modifier for innate spells." The rank is outside rank.*, so it isn't in
     // proficiencies; character.js writes the numbers only on an innate spells block.
-    // When casters come, a spellcaster's rank and this are the higher of the two, never added (521-Architect): the +1
-    // from 12th is an add today, so it must change then.
-    'spells.innate_rank': { base: 1 },
+    // A spellcasting class's rank counts too, and the highest is used, never the sum (521-Architect; fc82.42).
+    'spells.innate_rank': { base: 0 },
     'spells.innate_attack': { base: 0, data: { attribute: 'cha' } },
     'spells.innate_dc': { base: 10, data: { attribute: 'cha' } },
     // A skill's modifier; the host gives each one it lists a pointer (labs.md §7: the creature's skills list).
@@ -129,7 +128,8 @@ export default {
       proficient(`saves.${s}`, `rank.saves.${s}`),
     ]),
     proficient('class_dc', 'rank.class_dc'),
-    { target: 'spells.innate_rank', compute: FROM_LEVEL, args: { level: 12, value: 1 } },
+    { target: 'spells.innate_rank', value: 1, bonus_type: 'spell_rank' },
+    { target: 'spells.innate_rank', compute: FROM_LEVEL, args: { level: 12, value: 2 }, bonus_type: 'spell_rank' },
     ...['spells.innate_attack', 'spells.innate_dc'].flatMap((n) => [{ target: n, from: 'attributes.cha', bonus_type: 'ability' }, proficient(n, 'spells.innate_rank')]),
     ...SKILLS.flatMap((s) => [
       { target: `skills.${s}`, from: `attributes.${SKILL_ATTRIBUTES[s]}`, bonus_type: 'ability' },

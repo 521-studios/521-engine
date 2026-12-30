@@ -128,3 +128,6 @@ export const DEFAULT_RANKS = {
   skill: [[-1, 'trained'], [5, 'expert'], [9, 'master'], [17, 'legendary']],
   perception: [[-1, 'expert'], [7, 'master'], [13, 'legendary']],
 };
+
+// The four magical traditions (Player Core p. 297).
+export const TRADITIONS = ['arcane', 'divine', 'occult', 'primal'];
