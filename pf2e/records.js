@@ -2,8 +2,8 @@
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
 import { NO_RULES, OVERLAYS } from './records/index.js';
-import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from './rules.js';
-import { CLASS_HP, SKILL_SLOTS } from './modules.js';
+import { COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS } from './rules.js';
+import { CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
 import { defaultStrikes, strikeRules } from './strikes.js';
 import { bombMode, bombVariant, isBomb } from './bombs.js';
 import { armorRules } from './armor.js';
@@ -315,6 +315,65 @@ const GIVEN = new Set(['ancestry and background', 'attribute boosts', 'initial p
 const feat = (id, level, traits, kind) => ({ id, level, feat_kind: kind, from: { type: 'feat', traits, level: { max: level } } });
 const rankUp = (n, value) => ({ target: `rank.${n}`, op: 'rank', value });
 
+// A class's spellcasting from print (fc82.42): the rank of its spell attack and DC (one node, as every class raises both
+// together), the two numbers from its casting attribute, and its cantrips and slots, each row's change from the row above
+// (a Magus loses its low slots). By proficiencies.spells, not the table: a Champion casts and has none. The rank node's
+// data has the tradition and type (prepared or spontaneous) where print gives one for the whole class.
+const SLOT_RANKS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+function spellRules(c, cls) {
+  const [nodes, effects, not_encoded] = [{}, [], []];
+  const printed = list(c.proficiencies?.spells);
+  const rows = list(c.spell_slots?.rows).filter((r) => r && typeof r === 'object');
+  if (!printed.length && !rows.length) return { nodes, effects, not_encoded };
+  const n = `spellcasting.${cls}`;
+  const ranks = [...new Set(printed.map((e) => String(e?.rank ?? '').toLowerCase()))];
+  // "3", "—", or either with footnote marks ("2*", "1* †"). Any other cell ("2+1", the Animist's two kinds of slot) leaves
+  // the whole table quoted: some of its slots would read as all of them.
+  const cell = (v) => /^(\d+|—|)[*†\s]*$/.exec(String(v ?? '').trim());
+  const odd = [...new Set(rows.flatMap((r) => [r.cantrips, ...SLOT_RANKS.map((k) => r.slots?.[k])]).filter((v) => !cell(v)))];
+  // Every text of the class's features, a line each: the printed sentences below are in one of them.
+  const texts = [];
+  JSON.stringify(list(c.features), (k, v) => { if (k === 'text' && typeof v === 'string') texts.push(v); return v; });
+  const text = texts.join('\n');
+  if (ranks.length === 1 && RANK[ranks[0]]) {
+    const tradition = [...new Set([...printed.map((e) => /^(\w+) spell/i.exec(e.name ?? '')?.[1]), ...[...text.matchAll(/spells of the (\w+) tradition/gi)].map((m) => m[1])]
+      .map((t) => t?.toLowerCase()).filter((t) => TRADITIONS.includes(t)))];
+    const type = !rows.length || odd.length ? undefined : list(c.features).some((f) => f?.name === 'Spell Repertoire') ? 'spontaneous' : 'prepared';
+    nodes[`rank.${n}`] = { base: 0, data: { fold: 'rank', ...(tradition.length === 1 ? { tradition: tradition[0] } : {}), ...(type ? { type } : {}) } };
+    effects.push(rankUp(n, RANK[ranks[0]]), { target: 'spells.innate_rank', from: `rank.${n}`, bonus_type: 'spell_rank' });
+    // "your spell attack modifier and spell DC use your Intelligence modifier", or a Champion's "Your spellcasting attribute is Charisma".
+    const said = /spell attack (?:rolls?|modifiers?) and (?:your )?spell DCs? use your (\w+) modifier/i.exec(text) ?? /spellcasting (?:ability|attribute) is (\w+)/i.exec(text);
+    const by = attribute(said?.[1]);
+    if (by) {
+      nodes[`${n}.attack`] = { base: 0, data: { attribute: by } };
+      nodes[`${n}.dc`] = { base: 10, data: { attribute: by } };
+      for (const x of ['attack', 'dc']) effects.push({ target: `${n}.${x}`, from: `attributes.${by}`, bonus_type: 'ability' }, { target: `${n}.${x}`, compute: PROFICIENCY, args: { rank: `rank.${n}` } });
+    } else {
+      const quote = /[^.\n]*spell attack[^.\n]*spell DCs?[^.\n]*\buse\b[^.\n]*\./i.exec(text)?.[0].trim();
+      not_encoded.push(`Spell attack and spell DC: ${quote ? `"${quote}"` : 'their attribute isn\'t printed.'} Not on the sheet`);
+    }
+  } else not_encoded.push(`Spell attack and spell DC: ${ranks.length ? ranks.join(', ') : 'their proficiency isn\'t printed'}. Not on the sheet`);
+
+  if (!rows.length) return { nodes, effects, not_encoded };
+  const footnote = typeof c.spell_slots.footnote === 'string' ? c.spell_slots.footnote.trim() : '';
+  if (odd.length) {
+    not_encoded.push(`Spell slots: ${odd.map((v) => `"${v}"`).join(', ')} in the class's table can't be read, so its cantrips and slots aren't on the sheet.${footnote ? ` "${footnote}"` : ''}`);
+    return { nodes, effects, not_encoded };
+  }
+  const number = (v) => Number(cell(v)[1]) || 0;
+  for (const [node, at] of [[`${n}.cantrips`, (r) => r.cantrips], ...SLOT_RANKS.map((k) => [`${n}.slots.${k}`, (r) => r.slots?.[k]])]) {
+    nodes[node] = { base: 0 };
+    let had = 0;
+    for (const r of [...rows].sort((a, b) => a.level - b.level)) {
+      const now = number(at(r));
+      if (now !== had) effects.push({ target: node, value: now - had, level: r.level });
+      had = now;
+    }
+  }
+  if (footnote) not_encoded.push(`Spell slots: "${footnote}"`);
+  return { nodes, effects, not_encoded };
+}
+
 // The rules a class's printed fields give (doc 14 §6, fc82.7): its Hit Points, key attribute, initial proficiencies,
 // class skills, and its feat and skill-increase slots at every level. Its other named features are the overlay's to
 // grant: `features` lists them (with their levels) for a test to check. What it can't read goes to not_encoded.
@@ -377,6 +436,11 @@ function classRules(published) {
       effects: [rankUp('skills.{pick}', 1)] });
   }
 
+  const spells = spellRules(c, cls);
+  Object.assign(nodes, spells.nodes);
+  effects.push(...spells.effects);
+  not_encoded.push(...spells.not_encoded);
+
   // Slots at every level print gives (Player Core p. 37's table, the class's advancement).
   const features = [];
   for (const { level, features: names } of list(c.advancement?.levels).filter((e) => e && typeof e === 'object')) {
@@ -386,6 +450,8 @@ function classRules(published) {
       else if (f === 'skill feat') choices.push(feat(`skill-feat-${level}`, level, ['skill'], 'skill'));
       else if (f === 'general feat') choices.push(feat(`general-feat-${level}`, level, ['general'], 'general'));
       else if (f === 'skill increase') choices.push({ id: `skill-increase-${level}`, level, from: { list: 'skills' }, new: 'skill', effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
+      // "2nd-rank spells" is the slot table's.
+      else if (/^\d+(?:st|nd|rd|th)-(?:rank|level) spells$/.test(f) && list(c.spell_slots?.rows).length) continue;
       else if (!GIVEN.has(f)) features.push({ level, name: String(raw) });
     }
   }
