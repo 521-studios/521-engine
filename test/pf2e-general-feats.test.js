@@ -9,6 +9,7 @@ import { checkUserRecord } from '../src/user.js';
 import { NO_RULES, OVERLAYS } from '../pf2e/records/index.js';
 import generalAndSkill from '../pf2e/records/feat/general_and_skill.js';
 import fighterHumanElf from '../pf2e/records/feat/fighter_human_elf.js';
+import rogueFeats from '../pf2e/records/feat/rogue.js';
 import { degreeOf } from '../pf2e/degrees.js';
 import { FEAT_REFS } from '../pf2e/feat-refs.js';
 import { mergeOverlay, overlayFor } from '../pf2e/records.js';
@@ -35,7 +36,7 @@ const on = (start, level, picks = {}, more = []) => {
 };
 
 test('every one builds with no fault, at 1st and 20th level, and writes a document', () => {
-  for (const o of [...generalAndSkill, ...fighterHumanElf]) for (const level of [1, 20]) {
+  for (const o of [...generalAndSkill, ...fighterHumanElf, ...rogueFeats]) for (const level of [1, 20]) {
     const r = on(o.entry_id, level);
     assert.deepEqual(r.marks.filter((m) => m.kind === 'fault'), [], o.entry_id);
     characterDocument(r, { name: 'X' });
@@ -439,4 +440,19 @@ test('Ancestral Longevity: trained for the day, never a prerequisite, and nothin
   const up = { ...record(id('b4fd')), id: 'up', effects: [{ target: 'rank.skills.occultism', op: 'increase' }], choices: [] };
   byKey.set('up', up);
   assert.equal(feat('occultism', [{ kind: 'give', id: G(20), v: 1, params: { record: { id: 'up' }, level: 5 } }]).n('rank.skills.occultism'), 1);
+});
+
+test('Rogue feats up to 5th: each switch on the numbers print names, and only those', () => {
+  const NODES = ['ac', 'perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'skills.intimidation', 'skills.stealth'];
+  const by = (start, label, more) => { const r = on(start, 1, {}, more); return NODES.map((n) => r.when(label, n)).join(); };
+  assert.equal(by('16f6', { situation: 'with Nimble Dodge' }), '2,0,0,0,0,0,0');
+  assert.equal(by('e4ed', { situation: "to Demoralize with You're Next" }), '0,0,0,0,0,2,0');
+  assert.equal(by('fbd6', { situation: 'to Sneak with Underhanded Assault' }), '0,0,0,0,0,0,-2');
+  assert.deepEqual(['critical success', 'success', 'critical failure'].map((d) => by('6d89', { situation: `against the target of Predictable!, after a ${d}` })),
+    ['2,0,2,2,2,0,0', '1,0,1,1,1,0,0', '-1,0,-1,-1,-1,0,0']);
+  // Trap Finder: +1, and +2 from master in Thievery, not at expert.
+  const thievery = (value) => { byKey.set('thief', { ...record(id('16f6')), id: 'thief', effects: [{ target: 'rank.skills.thievery', op: 'rank', value }] }); return [{ kind: 'give', id: G(40), v: 1, params: { record: { id: 'thief' }, level: 1 } }]; };
+  const traps = (more) => [by('de3e', { against: 'traps' }, more), by('de3e', { situation: 'to find traps' }, more)];
+  assert.deepEqual([traps(), traps(thievery(2)), traps(thievery(3))], [['1,0,1,1,1,0,0', '0,1,0,0,0,0,0'], ['1,0,1,1,1,0,0', '0,1,0,0,0,0,0'], ['2,0,2,2,2,0,0', '0,2,0,0,0,0,0']]);
+  for (const o of rogueFeats) assert.ok(o.effects || o.not_encoded, o.entry_id);
 });

@@ -86,4 +86,26 @@ export default [
   { entry_id: '083dbcd0-8231-4586-bfe4-6926cba05188', name: 'Swipe' },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
+  // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41): inside an action, or a foe made off-guard,
+  // frightened or stupefied. Off-guard is sneak attack's switch, and Twin Distraction's class DC is on the sheet.
+  { entry_id: '7ae20419-6275-48f4-90b8-55bcd7be89b6', name: 'Brutal Beating' },
+  { entry_id: '1ad67ba3-8878-4264-a990-3dbbedc9441d', name: 'Clever Gambit' },
+  { entry_id: '48f6cc2e-78b0-4207-9318-d1858e122c77', name: 'Dread Striker' },
+  { entry_id: 'd2267026-9178-466e-830f-bbfcd5246e05', name: 'Head Stomp' },
+  { entry_id: '661b04ef-ce99-4f0d-adb1-f7efcc275237', name: 'Mobility' },
+  { entry_id: '67eda3db-63cc-470a-a8d9-ec76a5c1a62b', name: 'Mug' },
+  { entry_id: '748c0d23-2307-4d53-93a5-65ba73faa89e', name: 'Plant Evidence' },
+  { entry_id: '179a064c-82f0-49da-a886-4baec271af5c', name: 'Quick Draw' },
+  { entry_id: 'c0731cf2-660b-493d-8064-cb0bd25ffcc9', name: 'Reactive Pursuit' },
+  { entry_id: 'cb40886f-6a5d-40bb-92c9-ee5a3f206172', name: 'Sabotage' },
+  { entry_id: '64a9cfed-d2be-4ac7-b30c-9a0aefa2f68d', name: "Scoundrel's Surprise" },
+  { entry_id: '65e91e4d-c54a-4039-baff-f88e6c50d4ee', name: 'The Harder They Fall (Rogue)' },
+  { entry_id: '81991142-5a86-4554-8832-4aff79a0560b', name: 'Tumble Behind (Rogue)' },
+  { entry_id: 'dba19d5c-2c74-4622-a092-834731a8ff22', name: 'Twin Distraction' },
+  { entry_id: '4b9945e0-b5df-4491-a836-b80805676e68', name: 'Twin Feint' },
+  { entry_id: 'be0104a0-cfaf-4a70-9ebb-06124bf123e9', name: 'Unbalancing Blow' },
+  // The penalty or bonus is another creature's: a foe's Perception, saves and attacks, or your allies' initiative.
+  { entry_id: '3b055080-8ab2-4927-975a-2ca97aaa51a4', name: 'Distracting Feint' },
+  { entry_id: '00f678f9-fd6e-4ae1-a7f2-be409555b72b', name: 'Overextending Feint' },
+  { entry_id: '1b59c206-8e14-49e3-85b9-addb43cade96', name: "Scout's Warning" },
 ];
