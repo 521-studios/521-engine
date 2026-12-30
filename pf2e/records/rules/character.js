@@ -103,6 +103,8 @@ export default {
     // gains a pick for each it also trains (Player Core p. 92). A rank, so a pick that is the only one to train a skill
     // before the class gives something, and one the background already trained doesn't (fc82.44, nothing_new).
     ...Object.fromEntries(SKILLS.map((s) => [`skills.before_class.${s}`, RANK])),
+    // A skill the class trains, fixed or picked from its "X or Y" (never its free picks): each adds 1.
+    ...Object.fromEntries(SKILLS.map((s) => [`skills.class_trains.${s}`, { base: 0 }])),
   },
   effects: [
     ...ATTRIBUTES.map((a) => ({ target: `attributes.${a}`, compute: BOOSTED, args: { raw: `boosts.${a}` } })),
