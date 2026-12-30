@@ -93,7 +93,7 @@ export default [
   // Multilingual, p. 258.
   { entry_id: 'c31c2ef7-4ef7-40f5-8683-cf1382457bb6',
     nodes: { 'feat.{app}.languages': { base: 0 } },
-    effects: [{ target: 'feat.{app}.languages', compute: BY_RANK, args: { rank: 'rank.skills.society', by: [2, 2, 2, 3, 4] } }],
+    effects: [{ target: 'feats.multilingual', value: 1 }, { target: 'feat.{app}.languages', compute: BY_RANK, args: { rank: 'rank.skills.society', by: [2, 2, 2, 3, 4] } }],
     choices: [{ id: 'languages', level: 1, count: { node: 'feat.{app}.languages' }, distinct: true, from: { list: 'languages' }, options: [...COMMON_LANGUAGES, ...UNCOMMON_LANGUAGES], access: true,
       text: 'You learn two new languages, chosen from common languages, uncommon languages, and any others you have access to. You learn an additional language if you are or become a master in Society and again if you are or become legendary.',
       effects: [{ target: 'languages', op: 'add', entry: { id: '{pick}' } }] }] },

@@ -95,6 +95,7 @@ export function checkUserRecord(given, { typed = [] } = {}) {
     for (const k of ['against', 'situation']) if (str(e[k]) && e[k].trim() === '') bad(`${at}: ${k} is empty`);
     // An append takes only its component and a key (DAG #addAppend, fc82.21): the rest is refused here, so the step
     // waits rather than applying with a fault.
+    if (e.op === 'remove') bad(`${at}: remove isn't allowed in a user record`); // not needed yet (fc82.40)
     if (e.op === 'append') for (const k of ['from', 'bonus_type', 'where', 'level']) if (e[k] !== undefined) bad(`${at}: an append takes no ${k}`);
     if (e.id !== undefined && (e.op !== 'append' || !str(e.id) || !/^[a-z][a-z0-9_]*$/.test(e.id))) bad(`${at}: id is a plain name, on an append only`);
     if (e.op === 'append' && isObject(e.value)) for (const k of Object.keys(e.value)) if (!APPEND.includes(k)) bad(`${at}: ${k} isn't allowed in an appended component`);

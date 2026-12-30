@@ -1,0 +1,12 @@
+// The named features of the Dwarf, Halfling and Leshy (Player Core pp. 43, 59, 67, fc82.40); everything else about the
+// eight Player Core ancestries comes from print. Each is on the sheet with its printed text. The free clan dagger is the
+// player's to equip, so it takes runes and can be lost as any weapon can.
+const printed = (id, name) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, printed: true } });
+
+export default [
+  { entry_id: '6055c3be-dfba-4c48-89eb-bb164c819ff1', effects: [printed('clan_dagger', 'Clan Dagger')] },
+  // Whisper Elf's switch, by the same label.
+  { entry_id: 'eba37b80-2328-4b99-b3c2-c2baf19e2c8e',
+    effects: [printed('keen_eyes', 'Keen Eyes'), { target: 'perception', value: 2, bonus_type: 'circumstance', situation: 'to Seek hidden or undetected creatures within 30 feet' }] },
+  { entry_id: '13f4435f-3aa6-4bab-af49-bf14ba286da8', effects: [printed('plant_nourishment', 'Plant Nourishment')] },
+];

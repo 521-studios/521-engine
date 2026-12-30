@@ -304,7 +304,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const chosen = choice.options?.find((o) => o?.id === pick.value);
     const named = (choice.from?.list !== undefined ? listed(choice.from.list, pick.value)?.name : undefined) ?? chosen?.name;
     const asWritten = [...(choice.effects ?? []), ...(chosen?.effects ?? [])];
-    const effects = filled(asWritten, '{pick}', pick.value).map((e) => (typeof named === 'string' && e.entry?.id === pick.value && e.entry.name === undefined
+    const effects = filled(asWritten, '{pick}', pick.value).map((e) => (typeof named === 'string' && e.op !== 'remove' && e.entry?.id === pick.value && e.entry.name === undefined
       ? { ...e, entry: { ...e.entry, name: named } } : e));
     // A target, or a from, that doesn't exist waits: a record that adds it may still arrive. Under new, the root's
     // expansion makes the target, once, unless the root itself declares it: so whether it runs depends on the root

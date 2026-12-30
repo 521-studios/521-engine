@@ -11,15 +11,18 @@ import whisperElf from './heritage/whisper_elf.js';
 import woodlandElf from './heritage/woodland_elf.js';
 import aiuvarin from './heritage/aiuvarin.js';
 import dhampir from './heritage/dhampir.js';
+import playerCoreHeritages from './heritage/player_core.js';
 import climbingAnimal from './heritage/climbing_animal.js';
 import flyingAnimal from './heritage/flying_animal.js';
 import runningAnimal from './heritage/running_animal.js';
 import swimmingAnimal from './heritage/swimming_animal.js';
 import awakenedAnimal from './ancestry/awakened_animal.js';
+import playerCoreAncestries from './ancestry/player_core.js';
 import fist from './weapon/fist.js';
 import fistLegacy from './weapon/fist_legacy.js';
 import shieldBash from './weapon/shield_bash.js';
 import animalAttacks from './weapon/animal_attacks.js';
+import heritageAttacks from './weapon/heritage_attacks.js';
 import swimmingAnimalForms from './option/swimming_animal.js';
 import fighter from './class/fighter.js';
 import fighterFeatures from './class_feature/fighter.js';
@@ -29,7 +32,7 @@ import generalAndSkill from './feat/general_and_skill.js';
 import fighterHumanElf from './feat/fighter_human_elf.js';
 import noRules from './review/no_rules.js';
 
-export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir,
+export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir, ...playerCoreHeritages, ...playerCoreAncestries, ...heritageAttacks,
   climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, fistLegacy, ...shieldBash, ...animalAttacks, ...swimmingAnimalForms,
   fighter, ...fighterFeatures, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf];
 // Published feats and heritages reviewed as needing nothing on the sheet (fc82.39).

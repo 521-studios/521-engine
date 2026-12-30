@@ -275,7 +275,7 @@ export class DAG {
     // temporary (fc82.39): a rank until your next daily preparations. It counts, but as a floor under the finished rank.
     if (temporary !== undefined && (temporary !== true || op !== 'rank')) throw new Error(`modifier ${source} on ${target}: temporary is true, on op rank`);
     if (entry !== undefined || instead !== undefined) return this.#addEntry({ source, target, op, value, from, compute, bonus_type, against, level, effect, entry, instead, where });
-    if (this.#lists.has(target)) throw new Error(`modifier ${source} on ${target}: a list takes only an add with an entry`);
+    if (this.#lists.has(target) || op === 'remove') throw new Error(`modifier ${source} on ${target}: a list takes only an add with an entry`);
     if (!['add', 'set', 'append', ...RANK_OPS].includes(op)) throw new Error(`modifier ${source} on ${target}: op ${op} is not supported`);
     if (level !== undefined && !(Number.isInteger(level) && level >= 0)) throw new Error(`modifier ${source} on ${target}: level must be a whole number, 0 or more`);
     if (effect !== undefined && !(Number.isInteger(effect) && effect >= 0)) throw new Error(`modifier ${source} on ${target}: effect must be an index, 0 or more`);
@@ -315,7 +315,10 @@ export class DAG {
     const bad = (why) => new Error(`modifier ${source} on ${target}: ${why}`);
     // sources is the field resolve() gives each entry, so an entry can't carry its own.
     const ok = (e) => isObject(e) && typeof e.id === 'string' && e.id !== '' && (e.name === undefined || typeof e.name === 'string') && !Object.hasOwn(e, 'sources');
-    if (op !== 'add' || [value, from, compute, bonus_type, against, level].some((v) => v !== undefined)) throw bad('an entry is an add with only entry, instead and where');
+    // remove (fc82.40: Fungus Leshy, "You lose the plant trait"): the entry's id alone; it wins whatever the load order.
+    if (op === 'remove' && (instead !== undefined || !isObject(entry) || Object.keys(entry).join() !== 'id')) throw bad('a remove takes only an entry id');
+    if (op === 'remove' && target.includes('*')) throw bad('a remove names its list, with no wildcard');
+    if (!['add', 'remove'].includes(op) || [value, from, compute, bonus_type, against, level].some((v) => v !== undefined)) throw bad('an entry is an add with only entry, instead and where');
     if (!ok(entry)) throw bad('entry needs a non-empty string id, a string name if any, and no sources');
     if (instead !== undefined) {
       const { has, in: list, entry: other, ...rest } = isObject(instead) ? instead : {};
@@ -531,7 +534,7 @@ export class DAG {
     }
     for (const [name, damage] of Object.entries(obj.damage ?? {})) this.addDamage(name, damage, source);
     for (const [i, e] of (obj.effects ?? []).entries()) {
-      if (!['add', 'set', 'append', ...RANK_OPS].includes(e.op ?? 'add')) throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
+      if (!['add', 'set', 'append', 'remove', ...RANK_OPS].includes(e.op ?? 'add')) throw new Error(`${obj.id}: op ${e.op} is not supported yet`);
       if (e.condition !== undefined) throw new Error(`${obj.id}: conditions are not supported yet`);
       if (e.level !== undefined && !(Number.isInteger(e.level) && e.level >= 0)) throw new Error(`${obj.id}: effect on ${e.target}: level must be a whole number, 0 or more`);
       // An append has no level: it adds a damage component, which no fold reads.
@@ -781,13 +784,19 @@ export class DAG {
   // A list (fc82.2): its entries by id, each once, with every source that adds it, in the order they were added. The
   // name and data come from the first source that gives each field, so a bare pick of 'common' and a grant of
   // "Common" are one entry; two sources giving one field differently are listed in conflicts. An instead reads its
-  // list once that list resolves. A number effect that reached it by wildcard is listed, kept: false.
+  // list once that list resolves. A number effect that reached it by wildcard is listed, kept: false. An entry with a
+  // remove isn't held: removed lists it, with the sources that add it and the ones that remove it (by).
   #explainList(name, memo, path, via) {
     const lines = this.#targeting(name);
     const byId = new Map();
     const conflicts = [];
     const modifiers = [];
+    const removes = new Map(); // id -> sources
     for (const m of lines) {
+      if (m.op === 'remove') {
+        removes.set(m.entry.id, [...(removes.get(m.entry.id) ?? []), m.source]);
+        continue;
+      }
       if (m.entry === undefined) {
         modifiers.push({ source: m.source, op: m.op, ...(m.target !== name ? { target: m.target } : {}), kept: false, reason: `${m.op}: ${name} is a list` });
         continue;
@@ -807,9 +816,13 @@ export class DAG {
       }
       at.sources.push(m.source);
     }
-    const resolved = [...byId.values()].sort((a, b) => cmp(a.id, b.id));
-    const result = { node: name, list: true, resolved, modifiers };
-    if (conflicts.length) result.conflicts = conflicts;
+    const all = [...byId.values()].sort((a, b) => cmp(a.id, b.id));
+    const result = { node: name, list: true, resolved: all.filter((e) => !removes.has(e.id)), modifiers };
+    const removed = all.filter((e) => removes.has(e.id)).map((e) => ({ ...e, by: removes.get(e.id) }));
+    if (removed.length) result.removed = removed;
+    for (const [id, by] of removes) if (!byId.has(id)) modifiers.push(...by.map((source) => ({ source, op: 'remove', entry: { id }, kept: false, reason: `remove: nothing adds ${id}` })));
+    const live = conflicts.filter((c) => !removes.has(c.id)); // a removed entry's fields don't matter
+    if (live.length) result.conflicts = live;
     memo.set(name, result);
     return result;
   }

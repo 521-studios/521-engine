@@ -425,6 +425,10 @@ test('Ancestral Longevity: trained for the day, never a prerequisite, and nothin
   assert.equal(r.n('skills.occultism') - on('b4fd', 5).n('skills.occultism'), 7);
   assert.deepEqual(r.own, []);
   assert.ok(on('b4fd', 5).daily.includes(`${G(1)}/skill`));
+  // Its entry in the document says it's a daily pick (fc82.40); any other pick has no daily.
+  const entry = (x) => characterDocument(x, { name: 'X' }).json.character.feats.find((f) => f.picks?.skill)?.picks.skill;
+  assert.deepEqual(entry(r), [{ id: 'occultism', name: 'Occultism', daily: true }]);
+  assert.deepEqual(entry(on('52e2', 5, { skill: 'occultism' })), [{ id: 'occultism', name: 'Occultism' }]);
   // A lasting training in the same skill: the daily pick is the one that gives nothing.
   const both = feat('occultism', giving(20, '2dbd', 'skills', { value: 'occultism' }, 5));
   assert.deepEqual([both.n('rank.skills.occultism'), both.marks.filter((m) => m.code === 'nothing_new').map((m) => m.step)], [1, [G(10)]]);

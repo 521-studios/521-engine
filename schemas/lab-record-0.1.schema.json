@@ -993,6 +993,10 @@
                       },
                       "name": {
                         "type": "string"
+                      },
+                      "daily": {
+                        "description": "From a daily choice (Ancestral Longevity's skill, fc82.40): it can change at the next daily preparations.",
+                        "const": true
                       }
                     },
                     "additionalProperties": false
