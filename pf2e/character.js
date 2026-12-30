@@ -201,7 +201,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   };
   const picked = (a) => {
     const of = (a.record.choices ?? []).map((c) => [c.id, picks.filter((p) => p.slot === `${a.path}/${c.id}` && typeof p.value === 'string')
-      .sort((p, q) => (q.grant !== undefined) - (p.grant !== undefined) || cmp(p.step ?? '', q.step ?? '')).map((p) => ({ id: p.value, name: p.name || loreName(c, p.value) || title(p.value) }))]).filter(([, ps]) => ps.length);
+      .sort((p, q) => (q.grant !== undefined) - (p.grant !== undefined) || cmp(p.step ?? '', q.step ?? '')).map((p) => ({ id: p.value, name: p.name || loreName(c, p.value) || title(p.value), ...(c.daily === true ? { daily: true } : {}) }))]).filter(([, ps]) => ps.length);
     return of.length ? { picks: Object.fromEntries(of) } : {};
   };
   const feats = applications.filter((a) => a.record.type === 'feat')

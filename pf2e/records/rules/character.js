@@ -37,6 +37,8 @@ export default {
     'weapon_specialization': RANK,
     // Above 0, your level is your proficiency bonus with a weapon you're untrained in (Martial Experience, fc82.39).
     'weapons.untrained_level': { base: 0 },
+    // 1 for each Multilingual feat, which gives a Nomadic Halfling another language (fc82.40).
+    'feats.multilingual': { base: 0 },
     // A grant of critical specialization for Strikes at master or better (0 or 1): the Fighter's Weapon Mastery. Each
     // Strike reads it with its own ranks (pf2e/strikes.js, fc82.17).
     'critical_specialization.master': RANK,
