@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
-import { ARMOR_CHECK, MODULES, STRIKE_PROFICIENCY, WEAPON_SPECIALIZATION, WHEN_NODE } from '../pf2e/modules.js';
+import { ARMOR_CHECK, MODULES, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION, WHEN_NODE } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, printedRules, shippedRecords } from '../pf2e/records.js';
 import { strikeRules } from '../pf2e/strikes.js';
 import { validate } from './helpers/json-schema.js';
@@ -295,8 +295,10 @@ test('every shipped overlay types its Speeds and resistances, unless listed as a
 
 test('a Strike\'s proficiency is the better of its category and group, but an advanced weapon\'s group rank is its own (weapon_groups_advanced)', () => {
   const weapon = (category) => ({ name: 'W', stat_block: { traits: [], statistics: { category }, offense: { weapon_modes: [{ subtype: 'melee', weapon_group: { name: 'Dart' }, damage: [{ damage_type: 'piercing', dice_count: 1, die_size: 4, formula: '1d4' }] }] } } });
-  const ranks = (category) => strikeRules(weapon(category), { melee: { mode: 'melee' } }).effects.find((e) => e.args).args.ranks;
-  assert.deepEqual([ranks('Martial'), ranks('Advanced')], [['rank.weapons.martial', 'rank.weapon_groups.dart'], ['rank.weapons.advanced', 'rank.weapon_groups_advanced.dart']]);
+  const ranks = (category) => strikeRules(weapon(category), { melee: { mode: 'melee' } }).effects.find((e) => e.compute === STRIKE_RANK).args;
+  const [simple, martial, advanced] = [['rank.weapons.simple', 'rank.weapon_groups.dart'], ['rank.weapons.martial', 'rank.weapon_groups.dart'], ['rank.weapons.advanced', 'rank.weapon_groups_advanced.dart']];
+  const familiar = (r) => ({ node: 'strikes.{app}.melee.familiar', ranks: r });
+  assert.deepEqual([ranks('Simple'), ranks('Martial'), ranks('Advanced')], [{ ranks: simple }, { ranks: martial, familiar: familiar(simple) }, { ranks: advanced, familiar: familiar(martial) }]);
   assert.ok(ROOT.nodes['rank.weapon_groups.dart'] && ROOT.nodes['rank.weapon_groups_advanced.dart'], 'every group a published weapon names has both rank nodes');
   assert.throws(() => strikeRules({ name: 'W', stat_block: { offense: { weapon_modes: [{ subtype: 'melee' }] } } }, { r: { mode: 'ranged' } }), /needs a printed ranged mode/);
 });
@@ -378,7 +380,7 @@ test('shippedRecords lists our own records with the fields a host filters on, th
 });
 
 test('weapon specialization reads the Strike\'s own ranks: nothing when trained, an advanced weapon\'s group rank its own', () => {
-  const spec = MODULES[WEAPON_SPECIALIZATION];
+  const spec = ({ graph, args }) => MODULES[WEAPON_SPECIALIZATION]({ graph: { resolve: (n) => (n === 'r' ? MODULES[STRIKE_RANK]({ graph, args }) : graph.resolve(n)) }, args: { rank: 'r' } });
   const at = (tier, nodes) => (ranks) => spec({ graph: { resolve: (n) => (n === 'weapon_specialization' ? tier : nodes[n] ?? 0) }, args: { ranks } });
   const fighter = at(1, { 'rank.weapons.martial': 2, 'rank.weapons.advanced': 1, 'rank.weapon_groups.sword': 3, 'rank.weapon_groups_advanced.sword': 2 });
   assert.equal(fighter(['rank.weapons.advanced', 'rank.weapon_groups_advanced.dart']), 0, 'trained gets nothing');
@@ -386,10 +388,10 @@ test('weapon specialization reads the Strike\'s own ranks: nothing when trained,
   assert.equal(fighter(['rank.weapons.martial', 'rank.weapon_groups.sword']), 3);
   assert.equal(at(0, { 'rank.weapons.martial': 4 })(['rank.weapons.martial']), 0, 'no feature, no damage');
   assert.equal(at(2, { 'rank.weapons.martial': 4 })(['rank.weapons.martial']), 8);
-  // A Strike from print adds it with the same ranks as its attack.
+  // A Strike from print adds it with the same rank as its attack.
   const { effects } = strikeRules(read('weapons/player_core/fist'), { melee: { mode: 'melee' } });
   const [attack, dmg] = [effects.find((e) => e.compute === STRIKE_PROFICIENCY), effects.find((e) => e.compute === WEAPON_SPECIALIZATION)];
-  assert.deepEqual(dmg, { target: 'strikes.{app}.melee.damage.0.flat', compute: WEAPON_SPECIALIZATION, args: attack.args });
+  assert.deepEqual(dmg, { target: 'strikes.{app}.melee.damage.0.flat', compute: WEAPON_SPECIALIZATION, args: { rank: attack.args.rank } });
 });
 
 test('armor from print: Full Plate\'s rules and its modules, with no overlay (fc82.15)', () => {
@@ -492,16 +494,16 @@ test('critical specialization from print (fc82.17): each weapon\'s Strike carrie
   for (const [w, group] of [['fist', 'brawling'], ['longsword', 'sword'], ['sawtooth_saber', 'sword']]) {
     const json = read(`weapons/player_core/${w}`);
     const [name, { base, data }] = node(strikeRules(json, STRIKE));
-    assert.deepEqual([name, base, data], ['strikes.{app}.melee.critical_specialization', 0, { group, text: json.stat_block.offense.weapon_modes[0].weapon_group.text }], w);
+    assert.deepEqual([name, base, data], ['strikes.{app}.melee.critical_specialization', 0, { ...strikeRules(json, STRIKE).nodes['strikes.{app}.melee.map2'].data, group, text: json.stat_block.offense.weapon_modes[0].weapon_group.text }], w);
     assert.ok(data.text.length > 40, w);
   }
   const printed = strikeRules(read('weapons/player_core/longsword'), STRIKE);
   // No printed effect: no text in data, and a line naming the group.
   const bare = strikeRules({ name: 'W', stat_block: { offense: { weapon_modes: [{ subtype: 'melee', weapon_group: { name: 'Pick' }, damage: [{ damage_type: 'piercing', dice_count: 1, die_size: 4, formula: '1d4' }] }] } } }, STRIKE);
-  assert.deepEqual([node(bare)[1].data, bare.not_encoded], [{ group: 'pick' }, ['Critical specialization (pick): its effect isn\'t printed on this weapon']]);
+  assert.deepEqual([node(bare)[1].data, bare.not_encoded], [{ group: 'pick', weapon: 'w', category: '', traits: [], kind: 'melee' }, ['Critical specialization (pick): its effect isn\'t printed on this weapon']]);
   const mastery = OVERLAYS.find((o) => o.id === 'pf2e:class-feature:fighter:weapon-mastery');
   assert.deepEqual([mastery.effects, mastery.not_encoded], [[{ target: 'critical_specialization.master', op: 'rank', value: 1 }], undefined]);
-  const run = (rank, granted) => MODULES[printed.effects.at(-1).compute]({ graph: { resolve: (n) => (n === 'critical_specialization.master' ? granted : n.startsWith('rank.weapon_groups') ? rank : 0) }, args: printed.effects.at(-1).args });
+  const run = (rank, granted) => MODULES[printed.effects.at(-1).compute]({ graph: { resolve: (n) => (n === 'critical_specialization.master' ? granted : n === printed.effects.at(-1).args.rank ? rank : 0) }, args: printed.effects.at(-1).args });
   assert.deepEqual([run(2, 1), run(3, 1), run(4, 1), run(4, 0)], [0, 1, 1, 0]);
 });
 

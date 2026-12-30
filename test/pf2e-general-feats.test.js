@@ -19,7 +19,7 @@ const F1 = JSON.parse(readFileSync(new URL('../schemas/examples/pf2e-fighter-1.j
 const byKey = new Map(RECORDS.map((r) => [r.source?.game_id ?? r.id, r]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
-const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: [...COMMON_LANGUAGES, 'aklo', 'necril', 'wildsong'] };
+const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: [...COMMON_LANGUAGES, 'aklo', 'necril', 'wildsong'], uncommon_weapons: ['elven_curve_blade', 'sawtooth_saber'] };
 const G = (n) => `01JG4ZG00000000000000000${String(n).padStart(2, '0')}`;
 const id = (start) => { const o = OVERLAYS.find((x) => x.entry_id?.startsWith(start)); assert.ok(o, start); return o.entry_id; };
 const record = (entry_id, name = 'F') => mergeOverlay({ name, type: 'feat', 'entry-id': entry_id, feat: { level: 1, text: '', traits: [{ name: 'General' }] } }, overlayFor({ entry_id }));
@@ -374,4 +374,65 @@ test('Natural Skill: two different skills, trained before the class, so the clas
   const [a, b] = [late('athletics', 'arcana'), late('society', 'arcana')];
   assert.deepEqual([a.n(`class.${CLASS}.skill_slots`) - b.n(`class.${CLASS}.skill_slots`), a.marks.filter((m) => m.code === 'nothing_new').map((m) => m.step)], [0, [G(21)]]);
   assert.deepEqual(on('2dbd', 1, { skills: ['arcana', 'arcana'] }).own.map((m) => m[0]), ['not_distinct']);
+});
+
+// The four elf and human feats with new rules (fc82.39 PR 4). A Fighter: expert in simple and martial weapons, trained in advanced.
+const armed = (start, level, weapon, picks, { more = [], edit = (r) => r } = {}) => {
+  const json = JSON.parse(readFileSync(new URL(`./fixtures/character/published/weapons/player_core/${weapon}.json`, import.meta.url), 'utf8'));
+  byKey.set(weapon, edit(mergeOverlay(json, null)));
+  const r = on(start, level, picks, [{ kind: 'equip', id: G(30), v: 1, params: { item: { id: weapon } } }, ...more]);
+  const node = r.graph.names().find((n) => n.startsWith(`strikes.${G(30)}.`) && n.endsWith('.rank')).replace(/rank$/, '');
+  return Object.assign(r, { strike: (part) => r.n(`${node}${part}`), node });
+};
+
+test('Elven Weapon Familiarity: elf and listed weapons count as the next simpler category, with critical specialization at 5th', () => {
+  const saber = (l) => armed('0520', l, 'sawtooth_saber');
+  assert.deepEqual([saber(1).strike('familiar'), saber(1).strike('rank')], [0, 1], 'not an elf weapon');
+  const curve = (l) => armed('0520', l, 'elven_curve_blade');
+  assert.ok(curve(1).strike('familiar') > 0);
+  assert.deepEqual([1, 4, 5].map((l) => curve(l).strike('critical_specialization') > 0), [false, false, true]);
+  const bow = armed('0520', 5, 'longbow');
+  assert.ok(bow.strike('familiar') > 0 && bow.strike('critical_specialization') > 0);
+  assert.equal(armed('0520', 5, 'dagger').strike('critical_specialization'), 0);
+});
+
+test('Unconventional Weaponry: an advanced sword picked counts as martial, so a 5th-level Fighter is a master with it', () => {
+  const swords = { kind: 'choice', id: G(40), v: 1, params: { slot: `${CLASS}/weapon-mastery/group`, pick: { value: 'sword' } } };
+  const at = (l, weapon) => armed('693e', l, 'sawtooth_saber', weapon ? { weapon } : {}, { more: l === 5 ? [swords] : [] });
+  assert.deepEqual([at(1).strike('rank'), at(1, 'sawtooth_saber').strike('rank'), at(5).strike('rank'), at(5, 'sawtooth_saber').strike('rank')], [1, 2, 2, 3]);
+  assert.equal(at(5, 'sawtooth_saber').strike('attack') - at(5).strike('attack'), 2);
+  const r = at(5, 'sawtooth_saber');
+  assert.ok(r.graph.explain(`${r.node}attack`).modifiers.some((m) => m.reads?.includes(`${r.node}rank`)), 'the attack leads to its rank');
+  assert.ok(r.graph.explain(`${r.node}rank`).modifiers[0].reads.includes(`${r.node}familiar`), 'and the rank to the feat');
+  assert.deepEqual([at(5, 'elven_curve_blade').strike('rank'), at(1, 'dagger').own.map((m) => m[2]), at(1, '*').strike('rank')], [2, ['not on list uncommon_weapons'], 1]);
+});
+
+test('Martial Experience: level as the proficiency bonus with a weapon you are untrained in; trained in all of them at 11th', () => {
+  // The example Fighter is trained in every weapon, so this Strike's own ranks are taken away.
+  const none = (r) => ({ ...r, effects: r.effects.map((e) => (e.args?.ranks ? { ...e, args: { ranks: ['rank.skills.occultism'] } } : e)) });
+  const bonus = (start, l, edit) => { const r = armed(start, l, 'sawtooth_saber', {}, { edit }); return r.graph.explain(`${r.node}attack`).modifiers.find((m) => m.module && m.reads.includes(`${r.node}rank`)).value; };
+  assert.deepEqual([bonus('bc7b', 5, none), bonus('0520', 5, none), bonus('bc7b', 5)], [5, 0, 7], 'untrained, without the feat, and with a rank of its own');
+  const lines = (l) => on('bc7b', l).graph.explain('rank.weapons.advanced').modifiers.filter((m) => m.source.endsWith(`@${G(1)}`)).length;
+  assert.deepEqual([lines(10), lines(11)], [0, 1]);
+  assert.equal(on('bc7b', 5).graph.explain('strikes.root/fist.melee.attack').modifiers.some((m) => m.reads?.includes('weapons.untrained_level')), false, 'an unarmed attack is no weapon');
+});
+
+test('Ancestral Longevity: trained for the day, never a prerequisite, and nothing for an increase to build on', () => {
+  const feat = (skill, more) => on('b4fd', 5, { skill }, more);
+  const r = feat('occultism');
+  const { resolved, lasting, modifiers } = r.graph.explain('rank.skills.occultism');
+  assert.deepEqual([resolved, lasting, modifiers.map((m) => [m.temporary, m.kept])], [1, 0, [[true, true]]]);
+  assert.equal(r.n('skills.occultism') - on('b4fd', 5).n('skills.occultism'), 7);
+  assert.deepEqual(r.own, []);
+  assert.ok(on('b4fd', 5).daily.includes(`${G(1)}/skill`));
+  // A lasting training in the same skill: the daily pick is the one that gives nothing.
+  const both = feat('occultism', giving(20, '2dbd', 'skills', { value: 'occultism' }, 5));
+  assert.deepEqual([both.n('rank.skills.occultism'), both.marks.filter((m) => m.code === 'nothing_new').map((m) => m.step)], [1, [G(10)]]);
+  // Assurance needs a skill you're trained in, for good.
+  const assured = OVERLAYS.find((o) => o.choices?.some((c) => c.distinct === 'assurance')).entry_id.slice(0, 4);
+  assert.deepEqual(feat('occultism', giving(20, assured, 'skill', { value: 'occultism' }, 5)).own.map((m) => m[0]), ['off_list']);
+  // An increase counts from the lasting rank: untrained to trained, not trained to expert.
+  const up = { ...record(id('b4fd')), id: 'up', effects: [{ target: 'rank.skills.occultism', op: 'increase' }], choices: [] };
+  byKey.set('up', up);
+  assert.equal(feat('occultism', [{ kind: 'give', id: G(20), v: 1, params: { record: { id: 'up' }, level: 5 } }]).n('rank.skills.occultism'), 1);
 });

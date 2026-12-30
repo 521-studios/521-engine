@@ -265,7 +265,7 @@ export class DAG {
   // place when list `in` has an entry with id `has` ('or darkvision if your ancestry already has low-light vision').
   // situation: a label like against, for a place or a moment rather than a foe ('in forests'), printed as written with no
   // "vs." (fc82.19). It works as against does, and an effect has one or the other.
-  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id }) {
+  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id, temporary }) {
     this.#changed();
     if (situation !== undefined && vs !== undefined) throw new Error(`modifier ${source} on ${target}: against or situation, not both`);
     const against = situation ?? vs;
@@ -284,13 +284,15 @@ export class DAG {
     }
     if (id !== undefined) throw new Error(`modifier ${source} on ${target}: only an append takes an id`);
     const node = this.#nodes.get(target);
+    // temporary (fc82.39): a rank until your next daily preparations. It counts, but as a floor under the finished rank.
+    if (temporary !== undefined && (temporary !== true || op !== 'rank')) throw new Error(`modifier ${source} on ${target}: temporary is true, on op rank`);
     if (RANK_OPS.includes(op)) {
       const ok = op === 'rank' ? Number.isInteger(value) && value >= 0 && value <= LEGENDARY : value === undefined;
       if (!ok || [from, compute, bonus_type, where, against].some((v) => v !== undefined)) {
         throw new Error(`modifier ${source} on ${target}: ${op === 'rank' ? `rank takes only a value from 0 to ${LEGENDARY}` : 'increase takes no value'}, and a level`);
       }
       if (node && !isRank(node)) throw new Error(`modifier ${source} on ${target}: op ${op} needs a rank node (data.fold 'rank')`);
-      this.#push({ source, target, op, value, level });
+      this.#push({ source, target, op, value, level, temporary });
       return;
     }
     if (isRank(node)) throw new Error(`modifier ${source} on ${target}: a rank node takes only ops rank and increase, not ${op}`);
@@ -535,7 +537,7 @@ export class DAG {
       // An append has no level: it adds a damage component, which no fold reads.
       const at = e.op === 'append' || (level === undefined && e.level === undefined) ? undefined : Math.max(level ?? 0, e.level ?? 0);
       const args = e.args === undefined ? undefined : JSON.parse(JSON.stringify(e.args), (k, v) => fill(v));
-      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
+      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, temporary: e.temporary, level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
       if (e.entry !== undefined || e.instead !== undefined) Object.assign(m, { entry: e.entry, instead: e.instead && { ...e.instead, in: fill(e.instead.in) }, level: undefined });
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
@@ -725,6 +727,7 @@ export class DAG {
           Object.assign(entry, { value }, m.module === undefined ? {} : { module: m.module }, m.args ? { args: { ...m.args } } : {}, { reads });
         }
         if (m.level !== undefined) entry.level = m.level;
+        if (m.temporary) entry.temporary = true;
         if (m.target !== name) entry.target = m.target;
         if (m.where !== undefined) entry.where = copy(m.where);
         if (m.against !== undefined) entry.against = m.against;
@@ -813,15 +816,16 @@ export class DAG {
 
   // A rank (doc 14 §3), level by level from the base: the highest grant at that level, then each increase, never past
   // legendary. Lines that change nothing, or aren't rank ops, are kept: false with a reason. steps: the rank after each
-  // level that changed it, and the sources that did.
+  // level that changed it, and the sources that did. A temporary rank isn't one of them, so no increase builds on it: it's
+  // a floor under the finished rank, which is then in lasting ("you can't use it as a prerequisite").
   #fold(node, lines) {
     const modifiers = lines.map((m) => ({ ...m, ...(m.where ? { where: { ...m.where } } : {}), ...(m.reads ? { reads: [...m.reads] } : {}), kept: true }));
     for (const m of modifiers) if (!RANK_OPS.includes(m.op)) Object.assign(m, { kept: false, reason: `${m.op ?? 'add'}: a rank takes only rank and increase` });
-    const levels = [...new Set(modifiers.filter((m) => m.kept).map((m) => m.level ?? 0))].sort((a, b) => a - b);
+    const levels = [...new Set(modifiers.filter((m) => m.kept && !m.temporary).map((m) => m.level ?? 0))].sort((a, b) => a - b);
     let rank = node.base;
     const steps = [];
     for (const level of levels) {
-      const here = modifiers.filter((m) => m.kept && (m.level ?? 0) === level);
+      const here = modifiers.filter((m) => m.kept && !m.temporary && (m.level ?? 0) === level);
       const sources = [];
       // The highest grant first, so a lower one at the same level is the one listed as changing nothing.
       for (const m of here.filter((x) => x.op === 'rank').sort((a, b) => b.value - a.value)) {
@@ -838,7 +842,12 @@ export class DAG {
       }
       if (sources.length) steps.push({ level, rank, sources });
     }
-    return { modifiers, resolved: rank, steps };
+    const lasting = rank;
+    for (const m of modifiers.filter((x) => x.kept && x.temporary).sort((a, b) => b.value - a.value)) {
+      if (m.value > rank) rank = m.value;
+      else Object.assign(m, { kept: false, reason: `rank: already ${rank}` });
+    }
+    return { modifiers, resolved: rank, ...(rank !== lasting ? { lasting } : {}), steps };
   }
 
   // The modifiers aimed at name, exactly or by wildcard, in the order they were added.

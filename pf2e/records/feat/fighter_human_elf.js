@@ -89,4 +89,18 @@ export default [
   // Vicious Swing, p. 141, any melee Strike: one more weapon die, two from 10th, three from 18th.
   { entry_id: 'bb79c6e3-1387-43b3-9014-f6893b299b34',
     effects: [1, 10, 18].map((level) => ({ target: 'strikes.*.*.damage.0.count', where: { kind: 'melee', main: true }, value: 1, level, situation: 'with Vicious Swing' })) },
+  // Ancestral Longevity, p. 48. Its age prerequisite is the player's to meet.
+  { entry_id: 'b4fd3376-c223-41ba-9921-e3dbf34e5aec',
+    choices: [{ id: 'skill', level: 1, daily: true, from: { list: 'skills' }, new: 'skill', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1, temporary: true }] }] },
+  // Elven Weapon Familiarity, p. 48. Access is the GM's and the shop's, not a number.
+  { entry_id: '05205d84-1e86-434e-b203-87e29bdedb8b',
+    effects: [{ traits: 'elf' }, ...['longbow', 'composite_longbow', 'rapier', 'shortbow', 'composite_shortbow'].map((weapon) => ({ weapon }))]
+      .flatMap((where) => [{ target: 'strikes.*.*.familiar', value: 1, where }, { target: 'strikes.*.*.critical_specialization', value: 1, level: 5, where }]) },
+  // Martial Experience, p. 64.
+  { entry_id: 'bc7bb768-d3b0-447f-ac33-395a73fb3fce',
+    effects: [{ target: 'weapons.untrained_level', value: 1 }, ...['simple', 'martial', 'advanced'].map((c) => ({ target: `rank.weapons.${c}`, op: 'rank', value: 1, level: 11 }))] },
+  // Unconventional Weaponry, p. 64. The host's uncommon_weapons list: { id: weaponId(name), name } of each uncommon weapon.
+  { entry_id: '693e4020-b37b-4d94-a5cc-027ccd8cd3a4',
+    choices: [{ id: 'weapon', level: 1, from: { list: 'uncommon_weapons' }, effects: [{ target: 'strikes.*.*.familiar', value: 1, where: { weapon: '{pick}' } }] }],
+    not_encoded: ['Unconventional Weaponry: the weapon must have a trait corresponding to an ancestry or be common in another culture, and an advanced one needs you to be trained in all martial weapons. The list offers every uncommon weapon'] },
 ];

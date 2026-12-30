@@ -40,10 +40,11 @@ const keyOf = (ref) => (composed(ref) ? `${keyOf(ref.base)}+${JSON.stringify(ref
 const equipRef = (p) => (p?.variant === undefined ? p?.item : typeof p.variant === 'string' && p.variant !== '' && isObj(p.item) ? { ...p.item, variant: p.variant } : undefined);
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const fill = (s, key, value) => (typeof s === 'string' ? s.replaceAll(key, () => value) : s);
-// A record's effects with key ({pick} or {new}) filled in target, from, args and an entry's id (fc82.2).
+// A record's effects with key ({pick} or {new}) filled in target, from, args, where's strings and an entry's id (fc82.2).
 const filledEntry = (x, key, value) => (x === null || typeof x !== 'object' ? x : { ...x, id: fill(x.id, key, value) });
 const filled = (effects, key, value) => effects.map((e) => ({
   ...e, target: fill(e.target, key, value), ...(e.from !== undefined ? { from: fill(e.from, key, value) } : {}),
+  ...(e.where !== undefined ? { where: Object.fromEntries(Object.entries(e.where).map(([k, v]) => [k, fill(v, key, value)])) } : {}),
   ...(e.args !== undefined ? { args: JSON.parse(JSON.stringify(e.args), (k, v) => fill(v, key, value)) } : {}),
   ...(e.entry !== undefined ? { entry: filledEntry(e.entry, key, value) } : {}),
 }));
@@ -302,18 +303,20 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     // An option may carry its own effects, after the choice's (fc82.39): Canny Acumen's saves and Perception.
     const chosen = choice.options?.find((o) => o?.id === pick.value);
     const named = (choice.from?.list !== undefined ? listed(choice.from.list, pick.value)?.name : undefined) ?? chosen?.name;
-    const effects = filled([...(choice.effects ?? []), ...(chosen?.effects ?? [])], '{pick}', pick.value).map((e) => (typeof named === 'string' && e.entry?.id === pick.value && e.entry.name === undefined
+    const asWritten = [...(choice.effects ?? []), ...(chosen?.effects ?? [])];
+    const effects = filled(asWritten, '{pick}', pick.value).map((e) => (typeof named === 'string' && e.entry?.id === pick.value && e.entry.name === undefined
       ? { ...e, entry: { ...e.entry, name: named } } : e));
     // A target, or a from, that doesn't exist waits: a record that adds it may still arrive. Under new, the root's
     // expansion makes the target, once, unless the root itself declares it: so whether it runs depends on the root
-    // alone, never on which other record has applied (a record declaring the node shares it, §1).
+    // alone, never on which other record has applied (a record declaring the node shares it, §1). A wildcard the record
+    // wrote may reach nothing yet (every weapon's Strike, fc82.39); one in a pick's value is no wildcard.
     const x = choice.new === undefined ? undefined : own(root.expansions, choice.new);
     let expansion;
-    for (const e of effects) {
+    for (const [i, e] of effects.entries()) {
       if (e.from !== undefined && !nodes.has(e.from)) return wait(s, `no node ${e.from}`), false;
       const made = x && !own(root.nodes, e.target) && Object.keys(x.nodes ?? {}).some((n) => fill(n, '{new}', pick.value) === e.target);
       if (made) expansion = `${choice.new}:${pick.value}`;
-      else if (!nodes.has(e.target)) return wait(s, `no node ${e.target}`), false;
+      else if (!nodes.has(e.target) && !(asWritten[i].target?.includes('*') && !pick.value.includes('*'))) return wait(s, `no node ${e.target}`), false;
     }
     if (expansion && !expansions.has(expansion)) {
       const nodesOf = Object.fromEntries(Object.entries(x.nodes).map(([n, d]) => [fill(n, '{new}', pick.value), { ...d, data: { ...d.data } }]));
@@ -705,15 +708,16 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const by = new Set();
     const given = (node) => {
       const { base, lines } = linesOf(node);
-      const others = lines.filter((m) => m.source !== me && !spare.has(m.source));
       const mine = lines.filter((m) => m.source === me);
+      const others = lines.filter((m) => m.source !== me && !spare.has(m.source) && (!m.temporary || mine.every((x) => x.temporary)));
       return mine.length > 0 && mine.every((m) => {
-        const at = m.level ?? 0;
+        // A temporary rank gives nothing if the lasting rank, whatever its level, or another temporary one is as high.
+        const at = m.temporary ? Infinity : m.level ?? 0;
         // by: the first grant as high on its own, else every line before it, which together are.
         const enough = others.filter((o) => o.op === 'rank' && (o.level ?? 0) <= at && o.value >= m.value).sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || cmp(a.source, b.source))[0];
         if (enough) return by.add(enough.source), true;
         others.filter((o) => (o.level ?? 0) < at).forEach((o) => by.add(o.source));
-        return rankBefore(others, base, at) >= m.value;
+        return rankBefore(others.filter((o) => !o.temporary), base, at) >= m.value;
       });
     };
     if (![...new Set(live.map((e) => e.target))].every(given)) continue;
@@ -753,6 +757,11 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     left.set(pool, size - ordered.length);
   }
 
+  // The number a when tests: a temporary rank can't be a prerequisite, except for a pick that is daily too.
+  function lasting(c, node, slot) {
+    const at = read({ slot }, node);
+    return at === undefined || c.daily ? at : graph.explain(node).lasting ?? at;
+  }
   function offList(c, pick, slot) {
     if ('value' in pick) {
       // new (beside a list) and made (fc82.45) let a value the build made as that kind stand beside the list or options:
@@ -778,14 +787,14 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         // An option { id, when: { node, min?, max? } } is on the list while the node is within the inclusive range
         // (fc82.6.1); access doesn't reach it. A missing node is bad_reference, and the when isn't checked.
         const w = typeof opt === 'object' ? opt.when : undefined;
-        const at = w ? read({ slot }, w.node) : undefined;
+        const at = w ? lasting(c, w.node, slot) : undefined;
         if (at !== undefined && ((w.min !== undefined && at < w.min) || (w.max !== undefined && at > w.max))) return { reason: 'not in options' };
       }
       // The choice's own when (fc82.45), its node filled with the pick: "a skill you're trained in".
       if (c.when) {
         const { min, max } = c.when;
         const node = fill(c.when.node, '{pick}', pick.value);
-        const at = read({ slot }, node);
+        const at = lasting(c, node, slot);
         if (at !== undefined && min !== undefined && at < min) return { reason: `needs ${node} at ${min} or more` };
         if (at !== undefined && max !== undefined && at > max) return { reason: `needs ${node} at ${max} or less` };
       }

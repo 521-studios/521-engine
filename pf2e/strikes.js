@@ -2,12 +2,14 @@
 // attack attribute (Player Core p. 282: Dexterity for a ranged Strike, a thrown one included; finesse's better of
 // Strength and Dexterity in melee), Strength to damage in melee, for thrown, and half for propulsive (p. 283), volley's
 // -2 as a switch, and proficiency in its category or its group, whichever is better. Each application is its own Strike: {app} in every node (doc 14 §1). The character document places it.
-import { CRITICAL_SPECIALIZATION, FINESSE, PROPULSIVE, STRIKE_PROFICIENCY, WEAPON_SPECIALIZATION } from './modules.js';
+import { CRITICAL_SPECIALIZATION, FINESSE, PROPULSIVE, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION } from './modules.js';
 import { RARITIES, baseRune, itemRunes, propertyRunes, strikeKind } from './apply.js';
 import { CHARACTER_RUNE_DAMAGE } from './rules.js';
 
 const lower = (x) => String(x ?? '').toLowerCase();
 const id = (x) => lower(x).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+// A weapon's id: a Strike's data.weapon, and an id in the host's uncommon_weapons list (fc82.39).
+export const weaponId = (name) => id(name);
 // A trait's id from its name alone: 'Thrown 20 ft.' is thrown, 'Deadly d8' deadly (521-Architect, fc82.19).
 const traitId = (name) => id(String(name ?? '').replace(/\s+(\d|d\d).*$/i, ''));
 
@@ -60,15 +62,18 @@ export function strikeRules(json, strikes) {
     const n = `strikes.{app}.${name}`;
     // A group's rank covers its simple and martial weapons and unarmed attacks; its advanced weapons have their own
     // (fighter weapon mastery: "to expert with the advanced weapons in that group", Player Core p. 139).
-    const ranks = [`rank.weapons.${category}`, `rank.${category === 'advanced' ? 'weapon_groups_advanced' : 'weapon_groups'}.${id(mode.weapon_group?.name)}`];
+    const ranksAs = (c) => [`rank.weapons.${c}`, `rank.${c === 'advanced' ? 'weapon_groups_advanced' : 'weapon_groups'}.${id(mode.weapon_group?.name)}`];
+    // .rank is the Strike's rank; .familiar, above 0, makes it count as the next simpler category (fc82.39).
+    const simpler = { martial: 'simple', advanced: 'martial' }[category];
+    const rank = `${n}.rank`;
     // Critical specialization (fc82.17): above 0 while a grant covers it; data carries the group and its printed effect,
     // which the weapon's mode prints (pfsrd2-data: all 526 modes), for a host to show.
     const group = mode.weapon_group ?? {};
     const text = typeof group.text === 'string' && group.text ? group.text : undefined;
     if (!text) out.not_encoded.push(`Critical specialization (${lower(group.name) || 'no group'}): its effect isn't printed on this weapon`);
-    out.nodes[`${n}.critical_specialization`] = { base: 0, data: { group: id(group.name), ...(text ? { text } : {}) } };
     // Rarity is about access, not the weapon (a printed Strike never lists it).
     const data = { group: id(group.name), weapon: id(json.name), category, traits: [...new Set([...traits.filter((t) => !RARITIES.includes(t)).map(traitId), ...(mode.data_traits ?? [])])], kind: strikeKind(mode, s) };
+    Object.assign(out.nodes, { [`${n}.familiar`]: { base: 0, data }, [rank]: { base: 0, data }, [`${n}.critical_specialization`]: { base: 0, data: { ...data, ...(text ? { text } : {}) } } });
     // data.attribute (fc82.29): the attack's, Dexterity if ranged (kind before finesse: a thrown finesse dagger is Dex),
     // else Strength, unless finesse picks the better (conditions.js's own lines then); the main damage component's,
     // Strength when Strength goes to damage. Never map2 or map3, which read the attack.
@@ -114,13 +119,14 @@ export function strikeRules(json, strikes) {
     out.damage[`${n}.damage`] = { components };
     out.effects.push(
       finesse ? { target: `${n}.attack`, compute: FINESSE, bonus_type: 'ability' } : { target: `${n}.attack`, from: `attributes.${attackAttr}`, bonus_type: 'ability' },
-      { target: `${n}.attack`, compute: STRIKE_PROFICIENCY, args: { ranks } },
+      { target: `${n}.attack`, compute: STRIKE_PROFICIENCY, args: { rank, ...(category === 'unarmed' ? {} : { untrained: 'weapons.untrained_level' }) } },
+      { target: rank, compute: STRIKE_RANK, args: { ranks: ranksAs(category), ...(simpler ? { familiar: { node: `${n}.familiar`, ranks: ranksAs(simpler) } } : {}) } },
       { target: `${n}.map2`, from: `${n}.attack` },
       { target: `${n}.map3`, from: `${n}.attack` },
       ...(strDamage === 'full' ? [{ target: `${n}.damage.0.flat`, from: 'attributes.str', bonus_type: 'ability' }] : []),
       ...(strDamage === 'propulsive' ? [{ target: `${n}.damage.0.flat`, compute: PROPULSIVE, bonus_type: 'ability' }] : []),
-      ...(main ? [{ target: `${n}.damage.0.flat`, compute: WEAPON_SPECIALIZATION, args: { ranks } }] : []),
-      { target: `${n}.critical_specialization`, compute: CRITICAL_SPECIALIZATION, args: { ranks, min: 3, node: 'critical_specialization.master' } },
+      ...(main ? [{ target: `${n}.damage.0.flat`, compute: WEAPON_SPECIALIZATION, args: { rank } }] : []),
+      { target: `${n}.critical_specialization`, compute: CRITICAL_SPECIALIZATION, args: { rank, min: 3, node: 'critical_specialization.master' } },
       ...(potency > 0 ? [{ target: `${n}.attack`, value: potency, bonus_type: 'item' }] : []),
       ...(feet ? [{ target: `${n}.attack`, value: -2, situation: `target within ${feet} feet` }] : []),
       ...runeLines,
