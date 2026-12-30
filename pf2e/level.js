@@ -92,3 +92,43 @@ export function moveKnowledgeDcs(statBlock, from, to) {
   const knowledge = statBlock?.creature_type?.knowledge;
   for (const k of Array.isArray(knowledge) ? knowledge : []) if (Number.isFinite(k?.dc)) k.dc += b - a;
 }
+
+// ---- numbers print makes equal to the creature's level (6vuhg) ----
+// level_value: { times: 0.5 | 1 | 2, minimum? } beside an item's value: it is times x level rounded down, never below
+// minimum (0 when absent), and follows every later level change by the difference, so a GM's own bonus on it stays.
+// As Go's level_value.go.
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+export const isMarked = (item) => isObject(item) && Object.hasOwn(item, 'level_value');
+
+// What is wrong with an item's mark, or undefined.
+export function badMark(item) {
+  const m = item.level_value;
+  if (!isObject(m) || ![0.5, 1, 2].includes(m.times)) return `level_value on "${item.name ?? ''}": times must be 0.5, 1 or 2`;
+  return m.minimum === undefined || Number.isFinite(m.minimum) ? undefined : `level_value on "${item.name ?? ''}": minimum is not a number`;
+}
+export const levelValueAt = (mark, level) => Math.max(mark.minimum ?? 0, Math.floor(mark.times * level));
+
+// Each marked item in v, with its path: [[item, path], …]. The options in an embedded family aren't on the creature, so they are left out.
+export function markedItems(v, path = []) {
+  if (v === null || typeof v !== 'object' || (path.length === 2 && path[0] === 'creature_type' && path[1] === 'family')) return [];
+  return [...(isMarked(v) ? [[v, path]] : []), ...Object.entries(v).flatMap(([k, x]) => markedItems(x, [...path, k]))];
+}
+
+// Moves every marked item's value, and that number in its own display text, from one level to another. Returns what
+// moved as { path, from, to }; a bad mark, or one with no number, goes to warn and stays.
+export function moveLevelValues(statBlock, from, to, warn = () => {}) {
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) return [];
+  const moved = [];
+  for (const [item, path] of markedItems(statBlock)) {
+    const bad = badMark(item) ?? (Number.isFinite(item.value) ? undefined : `level_value on "${item.name ?? ''}": it has no value`);
+    if (bad) { warn(`${bad}; left alone`); continue; }
+    const was = item.value;
+    const now = was + levelValueAt(item.level_value, to) - levelValueAt(item.level_value, from);
+    if (now === was) continue;
+    item.value = now;
+    const whole = new RegExp(`(^|[^\\d])${String(was).replace('.', '\\.')}(?!\\d)`, 'g');
+    for (const k of ['name', 'text', 'formula']) if (typeof item[k] === 'string') item[k] = item[k].replace(whole, (_, a) => `${a}${now}`);
+    moved.push({ path: [...path, 'value'], from: was, to: now });
+  }
+  return moved;
+}

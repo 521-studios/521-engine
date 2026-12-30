@@ -15,7 +15,7 @@
 
 import { DAG, Registry, diff } from '../src/index.js';
 import { convertCreature } from './convert.js';
-import { moveKnowledgeDcs } from './level.js';
+import { badMark, isMarked, levelValueAt, markedItems, moveKnowledgeDcs, moveLevelValues } from './level.js';
 import { MODULES } from './modules.js';
 import { LEVEL_DCS, PF2E_STACKING } from './rules.js';
 import { TABLES } from './tables.js';
@@ -381,6 +381,7 @@ function applyAddItem(rv, eff) {
     if (!isNumber(item?.value)) return;
     if (item.subtype === 'resistance' || item.subtype === 'weakness') return addResistance(rv, arr, item, addName);
     const same = sameItem(arr.filter(isObject), addName, item);
+    if (same && mergeMarked(same, item)) return;
     if (same && isNumber(same.value) && item.value > same.value) same.value = item.value;
     return;
   }
@@ -389,6 +390,18 @@ function applyAddItem(rv, eff) {
   else if (eff.name) arr.push(arr.length > 0 && typeof arr[0] !== 'string' ? { name: eff.name } : eff.name);
   else throw new Error('add_item requires item or name');
   set(rv, arr);
+}
+
+// Merges item into a same-name entry when either has a level_value mark (6vuhg), and says whether it did: the higher
+// value and the mark, its minimum raised to the unmarked one's value, so a printed 7 that meets a marked 6 stays 7 and
+// is 8 at level 8. Of two marks, the higher value's stays. A bad mark on the creature counts as none.
+function mergeMarked(entry, item) {
+  const [a, b] = [entry, item].map((x) => (isMarked(x) && !badMark(x) ? x.level_value : undefined));
+  if (!isNumber(entry.value) || !isNumber(item.value) || (!a && !b)) return false;
+  if (a && b) { if (item.value > entry.value) entry.level_value = clone(b); }
+  else entry.level_value = { times: (a ?? b).times, minimum: Math.max((a ?? b).minimum ?? 0, a ? item.value : entry.value) };
+  entry.value = Math.max(entry.value, item.value);
+  return true;
 }
 
 // A resistance or weakness over same-name ones (ovqs). Only the highest applies (Player Core), and each entry keeps
@@ -407,9 +420,10 @@ function addResistance(rv, arr, item, addName) {
   const name = addName.toLowerCase();
   const added = { ...item, name: addName }; // compared under its add name (eff.name for a nameless item), as Go
   if (!arr.some((e) => isObject(e) && lowerOf(e.name) === name)) return; // only a string of that name: as before
-  if (arr.some((e) => covers(e, added, name))) return;
   const mods = modsOf(item).join('\n');
   let kept = arr.find((e) => isObject(e) && lowerOf(e.name) === name && modsOf(e).join('\n') === mods);
+  if (kept && mergeMarked(kept, item)) return set(rv, arr.filter((e) => e === kept || !covers(kept, e, name)));
+  if (arr.some((e) => covers(e, added, name))) return;
   if (kept) {
     if (!isNumber(kept.value)) return;
     kept.value = item.value;
@@ -800,6 +814,12 @@ function evaluateValueFrom(statBlock, expr, minimum) {
 // The effect with value_from worked out into its value, or undefined when it has nothing to apply here: the source
 // is missing (with no minimum to fall back on) or the wrong shape.
 function withComputedValue(statBlock, eff) {
+  // A level_value item's number comes from its mark (6vuhg); with no level on the creature it is the minimum, if any.
+  if (eff.operation === 'add_item' && isMarked(eff.item)) {
+    const level = statBlock.creature_type?.level;
+    const value = isNumber(level) ? levelValueAt(eff.item.level_value, level) : eff.item.level_value.minimum;
+    return value === undefined ? undefined : { ...eff, item: { ...eff.item, value } };
+  }
   if (!eff.value_from) return eff;
   let computed;
   try {
@@ -899,11 +919,30 @@ function applyEffectGroup(statBlock, effects) {
   return undefined;
 }
 
+// Fails a change on a bad level_value mark in what it adds, before any of it applies. Only an add_item's own item has
+// its number worked out; any other marked item needs one.
+function checkMarks(effects, pool, sections) {
+  for (const eff of effects) {
+    if (!isObject(eff)) continue;
+    let added = eff.operation === 'add_item' ? [eff.item] : [];
+    if (eff.operation === 'add_items') {
+      try { added = collectPoolItems({ ...eff, target: String(eff.target ?? '') }, pool, sections).flatMap(([, items]) => items); } catch { /* applying it says why */ }
+    }
+    for (const [item] of markedItems(added)) {
+      const own = eff.operation === 'add_item' && item === eff.item;
+      const bad = badMark(item) ?? (own && (Object.hasOwn(item, 'value') || eff.value_from) ? `level_value on "${item.name ?? ''}": not with a value or value_from`
+        : !own && !isNumber(item.value) ? `level_value on "${item.name ?? ''}": it has no value` : undefined);
+      if (bad) throw new Error(bad);
+    }
+  }
+}
+
 // Go's containsWildcard counts [*] only; a filter target goes through applySingleEffect.
 function applyChange(statBlock, change, pool, sections) {
   const level = statBlock.creature_type?.level;
   // A malformed remove_item fails before anything applies, even where its target resolves to nothing (c6b6).
   for (const eff of change.effects ?? []) if (isObject(eff) && eff.operation === 'remove_item') removedNames(eff);
+  checkMarks(change.effects ?? [], pool, sections);
   for (const effects of groupEffects(change.effects ?? [])) {
     if (effects[0].operation === 'add_items') {
       for (const eff of effects) {
@@ -916,7 +955,10 @@ function applyChange(statBlock, change, pool, sections) {
       continue;
     }
     if (effects[0].operation === 'select') continue;
+    const was = statBlock.creature_type?.level;
     applyEffectGroup(statBlock, effects);
+    // At once, so an item this change adds later, already at the new level, isn't moved again (6vuhg).
+    moveLevelValues(statBlock, was, statBlock.creature_type?.level, warn);
   }
   moveKnowledgeDcs(statBlock, level, statBlock.creature_type?.level);
 }
@@ -1232,7 +1274,7 @@ function applySelections(working, rules, chosen, pool, sections, resolveSpell, p
       }
     }
     if (effects.length === 0) continue;
-    const before = patches?.snapshot(unitsOf(effects));
+    const before = patches?.snapshot(unitsOf(effects, statBlock));
     for (const [i, eff] of effects.entries()) {
       let e = eff;
       if (from[i] !== undefined && isObject(e) && e.operation === 'remove_item') {
@@ -1339,7 +1381,7 @@ function applyRulesNow(creature, template, selections, resolveSpell, working, pa
   const changes = (rules.changes ?? []).length === 0 && pool.length > 0 ? [synthesizeAbilitiesChange(rules.abilities ?? [])] : rules.changes ?? [];
   if ((rules.changes ?? []).length > 0) warnUnconsumed(rules.changes, pool);
   for (const change of changes) {
-    const before = patches?.snapshot(unitsOf(change.effects ?? []));
+    const before = patches?.snapshot(unitsOf(change.effects ?? [], statBlock));
     applyChange(statBlock, change, pool, template.sections);
     patches?.add(before, change);
   }
@@ -1377,15 +1419,17 @@ const SECTION_FORM = '\u0000object';
 const STRIP_UNITS = new Set(['creature_type\0traits', 'creature_type\0creature_types', 'senses\0special_senses', 'defense\0automatic_abilities',
   'defense\0reactive_abilities', 'defense\0hitpoints', 'interaction_abilities', 'offense\0offensive_actions']);
 // The units effects can change: each target's section and key, the display text an adjustment rewrites in the
-// section above it, the size trait a size_increment renames, and the Recall Knowledge DCs a level change moves.
+// section above it, the size trait a size_increment renames, and the Recall Knowledge DCs
+// and level_value items a level change moves.
 // A target of any other shape (none in pfsrd2-data) reaches the whole stat block.
-function unitsOf(effects) {
+function unitsOf(effects, statBlock) {
   const units = new Set(['creature_type\0knowledge']);
   for (const eff of effects) {
     if (eff?.operation === 'select') continue;
     const target = eff?.target;
     if (typeof target !== 'string' || !/^\$\.[A-Za-z_]/.test(target) || target.includes('..')) return new Set(['*']);
     const [a, b] = segmentsOf(target);
+    if (a === 'creature_type' && (b === undefined || b === 'level')) for (const [, [x, y]] of markedItems(statBlock)) units.add(isObject(statBlock[x]) ? `${x}${UNIT}${y}` : x);
     if (b === undefined || b.startsWith('[') || b === '*') units.add(a);
     else units.add(`${a}${UNIT}${b}`);
     for (const k of DISPLAY_TEXT_KEYS) units.add(`${a}${UNIT}${k}`);

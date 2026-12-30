@@ -7,7 +7,7 @@ import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
 import { WEAPONS } from './weapons.js';
-import { averageDamage, defaultRank, moveKnowledgeDcs, proficiency, rate } from './level.js';
+import { averageDamage, defaultRank, isMarked, moveKnowledgeDcs, moveLevelValues, proficiency, rate } from './level.js';
 import { isBomb } from './bombs.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -666,7 +666,8 @@ function addFlat(formula, amount) {
 const objectOr = (v) => (isObject(v) ? v : {});
 const listOr = (v) => (Array.isArray(v) ? v : []);
 
-// The numbers a level step moves, each as [pointer, table, value the column is read from].
+// The numbers a level step moves, each as [pointer, table, value the column is read from]. Not one marked level_value
+// (6vuhg): moveLevelValues moves it.
 function levelNumbers(sb) {
   const out = [];
   const add = (pointer, table, value, by = value) => { if (Number.isFinite(value) && Number.isFinite(by)) out.push([pointer, table, by]); };
@@ -698,7 +699,7 @@ function levelNumbers(sb) {
     const average = damage.filter((c) => typeof c?.formula === 'string' && !c.persistent).reduce((t, c) => t + averageDamage(c.formula), 0);
     if (main >= 0) add(`${at}/attack/damage/${main}/formula`, 'strike_damage', average);
   });
-  return out;
+  return out.filter(([pointer]) => !isMarked(pointer.split('/').slice(2, -1).reduce((v, k) => v[k], sb)));
 }
 
 function levelStep(doc, { by, mode }) {
@@ -710,6 +711,7 @@ function levelStep(doc, { by, mode }) {
   if (!Number.isSafeInteger(type?.level)) return fail('the creature has no level to change');
   const [from, to] = [type.level, type.level + by];
   type.level = to;
+  moveLevelValues(out.stat_block, from, to);
   if (mode === 'keep') return { doc: out, status: 'applied' };
   for (const l of [from, to]) if (l < -1 || l > 24) return fail(`the GM Core tables run from level -1 to 24, so level ${l} can't move its numbers; keep them instead`);
   moveNumbers(out, from, to);
@@ -804,7 +806,7 @@ function moveResistance(v, from, to) {
 // numbers move as a level step moves them, the item alone in a stat block at section. Returns a new item; moved
 // lists each changed number ({ path in the item, from, to }) and left each number that stays as printed, with its
 // words ({ path, text }): a DC or dice in prose that didn't follow, a Strike's other damage, a number the tables
-// don't cover. Out of -1..24, nothing moves and every number is left; at the same level, nothing is either.
+// don't cover. Out of -1..24, only a level_value number moves and every other is left; at the same level, nothing is either.
 const PROSE_NUMBERS = /\bDC \d+\b|\b\d+d\d+(?:\s*[+-]\s*\d+)?\b(?: [a-z]+)?/g;
 // Fields that hold ids or another entry, not words the stat block prints: an md5 game-id reads as dice ('41d69'), and so
 // can a UUID entry-id ('-41d6-'). Gear entries spell theirs game_id and entry_id.
@@ -823,6 +825,7 @@ export function moveItem(section, item, fromLevel, toLevel) {
   const at = `${section}/0`;
   const inRange = [fromLevel, toLevel].every((l) => Number.isSafeInteger(l) && l >= -1 && l <= 24);
   const moved = inRange ? moveNumbers(doc, fromLevel, toLevel).filter((m) => m.pointer.startsWith(`${at}/`)) : [];
+  for (const m of moveLevelValues(doc.stat_block, fromLevel, toLevel)) moved.push({ pointer: `/stat_block/${m.path.join('/')}`, from: m.from, to: m.to });
   const movedAt = new Set(moved.map((m) => m.pointer.slice(at.length)));
   out.moved = moved.filter((m) => m.from !== m.to).map(({ pointer, from, to }) => ({ path: pointer.slice(at.length), from, to }));
   if (!inRange) {
