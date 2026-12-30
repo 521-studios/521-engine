@@ -399,6 +399,37 @@ function write(result, { name, license } = {}, graph, drawn) {
     }) }));
   }
 
+  // Focus spells (fc82.42): the spells.focus list, { id, name, aonid, class, block }, one block for each class and name of
+  // block ("Wizard School Spells"), as pfsrd2-data writes a creature's, with that class's numbers from character.spellcasting. "Focus spells
+  // are automatically heightened to half your level rounded up", as cantrips are (every class with them prints it). One pool,
+  // so every block has the same Focus Points.
+  const focus = new Map();
+  for (const e of result.held?.['spells.focus'] ?? []) {
+    const caster = spellcasting.find((c) => c.node === `spellcasting.${e.class}`);
+    const why = typeof e.name !== 'string' || e.name.trim() === '' ? 'no name' : !Number.isInteger(e.aonid) ? 'no aonid'
+      : typeof e.block !== 'string' || e.block.trim() === '' ? 'no block' : !caster ? 'no class that casts' : undefined;
+    if (why) { skipped.push({ list: 'spells.focus', id: e.id, why }); continue; }
+    const key = JSON.stringify([e.class, e.block]);
+    if (!focus.has(key)) focus.set(key, { ...caster, name: e.block, spells: [] });
+    focus.get(key).spells.push(e);
+  }
+  for (const { node, name, spells, tradition, attack, dc } of [...focus.values()].sort((a, b) => cmp(a.name, b.name) || cmp(a.node, b.node))) {
+    const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}/spells`;
+    if (dc !== undefined) {
+      place(`${where}/saving_throw/dc`, { node: `${node}.dc` });
+      place(`${where}/spell_attack`, { node: `${node}.attack` });
+    }
+    place(`${where}/focus_points`, { node: 'focus_points' });
+    sb.offense.offensive_actions.push(section('offensive_action', { name, offensive_action_type: 'spells', spells: section('spells', {
+      name, focus_points: value('focus_points'), ...(dc !== undefined ? { saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: attack } : {}),
+      ...(tradition ? { spell_tradition: title(tradition) } : {}), spell_type: name,
+      spell_list: [false, true].map((cantrips) => [cantrips, spells.filter((e) => (e.cantrip === true) === cantrips).sort((a, b) => cmp(a.name, b.name))]).filter(([, es]) => es.length)
+        .map(([cantrips, es]) => section('spell_list', { ...(cantrips ? { cantrips } : {}), level: rank, level_text: cantrips ? `(${ordinal(rank)})` : ordinal(rank), spells: es.map((e) => section('spell', {
+          name: e.name, count: 1, links: [{ alt: e.name, aonid: e.aonid, 'game-obj': 'Spells', name: e.name, type: 'link' }],
+        })) })),
+    }) }));
+  }
+
   // Reactions (fc82.13): the abilities.reactive list, each { id, name, aonid, game_obj }, written under reactive_abilities as
   // pfsrd2-data writes a creature's: its name, the reaction and its link (the link is the rules, as a printed creature has
   // it). A person's record can add here, so only a link to a known kind of record is written; the rest is skipped, reported.
@@ -425,11 +456,10 @@ function write(result, { name, license } = {}, graph, drawn) {
   // action among a creature's reactions too. Not a person's own record (its json is theirs), and not one crossed out
   // whole (its own row stays, struck through). By level, name and application path; class features add to the list.
   const reacts = (a) => a?.action_type?.name === 'Reaction' || (a?.action_type?.name === 'Free Action' && typeof a.trigger === 'string' && a.trigger.trim() !== '');
-  const struck = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
   // A class feature's are in its class's record, under the feature's name (fc82.41: Debilitating Strike).
   const bodyOf = (a) => (a.record.type === 'class_feature' ? [applications.find((x) => x.record.type === 'class' && x.record.json?.['entry-id'] === a.record.class?.entry_id)?.record.json.class?.features].flat().find((f) => f?.name === a.record.feature)
     : a.record.json?.[a.record.type]);
-  const printed = applications.filter((a) => ['feat', 'heritage', 'background', 'class_feature'].includes(a.record.type) && !a.user && !struck.has(a.path) && bodyOf(a))
+  const printed = applications.filter((a) => ['feat', 'heritage', 'background', 'class_feature'].includes(a.record.type) && !a.user && !crossedOut.has(a.path) && bodyOf(a))
     .sort((a, b) => a.level - b.level || cmp(a.record.name ?? '', b.record.name ?? '') || cmp(a.path, b.path));
   for (const a of printed) {
     const { json } = a.record;

@@ -131,3 +131,16 @@ test('overlayFor: an overlay by entry_id, else by id; null for none (doc 14 §6)
   const ids = OVERLAYS.flatMap((o) => [o.entry_id, o.id].filter(Boolean));
   assert.equal(new Set(ids).size, ids.length, 'no two overlays share a key');
 });
+
+test('a compute reads a list\'s entries; a from that names a list is still a missing node', () => {
+  const g = new DAG();
+  g.addNode('spells', { list: true });
+  g.addNode('count', { base: 0 });
+  g.addNode('copy', { base: 0 });
+  for (const id of ['a', 'b']) g.addModifier({ target: 'spells', source: id, op: 'add', entry: { id } });
+  g.addModifier({ target: 'count', source: 'r', compute: ({ graph }) => graph.resolve('spells').length });
+  g.addModifier({ target: 'copy', source: 'r', from: 'spells' });
+  assert.equal(g.resolve('count'), 2);
+  assert.deepEqual(g.explain('count').modifiers[0].reads, ['spells']);
+  assert.throws(() => g.resolve('copy'), (e) => e.code === 'missing_node');
+});

@@ -1,7 +1,7 @@
 // pf2e:rules:character (labs.md §5): the root every character is the answers to. Its numbers, ranks and lists, the
 // proficiency each ranked number takes, and the slots every character has (doc 14 §1, §2). Ancestries, heritages,
 // backgrounds and classes fill it in through their overlays.
-import { BOOSTED, FROM_LEVEL, PROFICIENCY, WHILE_UNARMORED } from '../../modules.js';
+import { BOOSTED, FOCUS_POINTS, FROM_LEVEL, PROFICIENCY, WHILE_UNARMORED } from '../../modules.js';
 import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, WEAPON_GROUPS } from '../../rules.js';
 import { VALUED_CONDITIONS } from '../../conditions.js';
 
@@ -62,6 +62,11 @@ export default {
     // Innate spells (fc82.10): plain data, { id: '<tradition>:<spell>', name, tradition, cantrip, aonid, ref }, written by
     // character.js as '<Tradition> Innate Spells'.
     'spells.innate': { list: true },
+    // Focus spells (fc82.42): plain data, { id, name, aonid, class, block, cantrip? }, written by character.js under block's
+    // name. The focus pool is one point for each focus spell known that costs one, at most 3 (Player Core p. 298), worked
+    // out from the list, so a spell two sources give counts once; a focus cantrip costs none.
+    'spells.focus': { list: true },
+    focus_points: { base: 0 },
     // Reactions (fc82.13): plain data, { id, name, aonid, game_obj }, written by character.js under reactive_abilities.
     'abilities.reactive': { list: true },
     // Automatic abilities (fc82.14): plain data, { id, name, text?, aonid?, game_obj?, on?, printed? }, written by
@@ -128,6 +133,7 @@ export default {
       proficient(`saves.${s}`, `rank.saves.${s}`),
     ]),
     proficient('class_dc', 'rank.class_dc'),
+    { target: 'focus_points', compute: FOCUS_POINTS },
     { target: 'spells.innate_rank', value: 1, bonus_type: 'spell_rank' },
     { target: 'spells.innate_rank', compute: FROM_LEVEL, args: { level: 12, value: 2 }, bonus_type: 'spell_rank' },
     ...['spells.innate_attack', 'spells.innate_dc'].flatMap((n) => [{ target: n, from: 'attributes.cha', bonus_type: 'ability' }, proficient(n, 'spells.innate_rank')]),

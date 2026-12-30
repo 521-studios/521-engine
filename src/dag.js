@@ -720,7 +720,8 @@ export class DAG {
         // An effect is named by its source and target, and by effect, its index in its record's effects, when loaded.
         const named = { source: m.source, target: m.target, ...(m.effect !== undefined ? { effect: m.effect } : {}) };
         const read = (n) => {
-          if (!this.#nodes.has(n)) throw fail('missing_node', `unknown node: ${n} (read by ${m.source} on ${name})`, { node: n, by: { ...named, node: name } });
+          // Only a compute may read a list: it gets the entries (fc82.42, Focus Points).
+          if (!this.#nodes.has(n) && !(m.compute !== undefined && this.#lists.has(n))) throw fail('missing_node', `unknown node: ${n} (read by ${m.source} on ${name})`, { node: n, by: { ...named, node: name } });
           const edge = { ...named, ...(m.from !== undefined ? { from: m.from } : { module: m.module }) };
           return this.#explain(n, memo, [...path, name], [...via, edge]).resolved;
         };

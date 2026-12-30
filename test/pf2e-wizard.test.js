@@ -1,0 +1,198 @@
+// The Wizard's features, arcane theses and arcane schools (Player Core pp. 192-200, fc82.42 PR 2), built on the real root
+// from copies of the published records, with every published remastered school.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Registry, build } from '../src/index.js';
+import { MODULES } from '../pf2e/modules.js';
+import { entryId, mergeOverlay, overlayFor, ownRecord, printedRules } from '../pf2e/records.js';
+import { characterDocument, play } from '../pf2e/character.js';
+import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
+
+const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
+const all = (o) => Object.fromEntries(Object.entries(o).flatMap(([book, names]) => names.split(' ').map((n) => [n, read(`subclasses/${book}/${n}`)])));
+const WIZARD = read('classes/player_core/wizard');
+const THESES = all({ player_core: 'experimental_spellshaping improved_familiar_attunement spell_blending spell_substitution staff_nexus' });
+const SCHOOLS = all({
+  player_core: 'school_of_ars_grammatica school_of_battle_magic school_of_civic_wizardry school_of_mentalism school_of_protean_form school_of_the_boundary school_of_unified_magical_theory',
+  prey_for_death: 'red_mantis_magic_school', pathfinder_215_to_blot_out_the_sun: 'school_of_magical_technologies',
+  rival_academies: 'school_of_rooted_wisdom school_of_thassilonian_rune_magic school_of_the_reclamation', shining_kingdoms: 'school_of_gates school_of_kalistrade',
+});
+const EVOCATION = read('subclasses/core_rulebook/evocation');
+const published = new Map([WIZARD, read('weapons/player_core/fist'), EVOCATION, ...Object.values(THESES), ...Object.values(SCHOOLS)].map((p) => [p['entry-id'], p]));
+const REGISTRY = new Registry();
+for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
+const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
+const ROOT = overlayFor({ id: 'pf2e:rules:character' });
+const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'], version: '1.0', book: p.sources[0].name, page: p.sources[0].page });
+// A made-up feat, by its level and traits, for the feat slots.
+const featRef = (name, level, traits) => ({ name, entry_id: `feat:${level}:${traits.join('+')}`, game_id: '0'.repeat(32), version: '1.0', book: 'Player Core', page: 1 });
+const recordFor = (ref) => {
+  if (ref.id === ROOT.id) return ROOT;
+  if (published.has(ref.entry_id)) return mergeOverlay(published.get(ref.entry_id), overlayFor(ref));
+  if (!ref.entry_id) return ownRecord(ref);
+  const [, level, traits] = /^feat:(\d+):(.*)$/.exec(ref.entry_id) ?? [undefined, 1, 'wizard'];
+  return mergeOverlay({ name: ref.name, type: 'feat', 'entry-id': ref.entry_id, feat: { level: Number(level), text: '', traits: traits.split('+').map((name) => ({ name })) } }, overlayFor(ref));
+};
+const id = (n) => `01JG4ZH00000000000000000${String(n).padStart(2, '0')}`;
+const choice = (n, slot, pick) => ({ kind: 'choice', id: id(n), v: 1, params: { slot, pick } });
+const give = (n, effects) => ({ kind: 'give', id: id(n), v: 1, params: { record: { json: { name: 'Mine', effects } } } });
+const [CLASS, THESIS, SCHOOL] = [id(2), id(5), id(6)];
+
+// Intelligence +2: a boost of the class's and one more.
+function wizard({ level = 1, thesis, school, more = [] } = {}) {
+  const r = build(ROOT, [choice(1, 'root/level', { number: level }), choice(2, 'root/class', refOf(WIZARD)), choice(3, 'root/boosts-1', { value: 'int' }),
+    ...(thesis ? [choice(5, `${CLASS}/arcane-thesis/thesis`, refOf(thesis))] : []), ...(school ? [choice(6, `${CLASS}/arcane-school/school`, refOf(school))] : []), ...more],
+  recordFor, { registry: REGISTRY, lists: LISTS });
+  return Object.assign(r, { n: (x) => r.graph.resolve(x), doc: () => characterDocument(r, { name: 'X' }) });
+}
+const lines = (r) => r.not_encoded.flatMap((x) => x.rules);
+const blocks = (json) => (json.stat_block.offense.offensive_actions ?? []).filter((a) => a.offensive_action_type === 'spells');
+const autos = (r) => (r.doc().json.stat_block.defense.automatic_abilities ?? []).map((a) => a.name);
+
+test('every named feature up to 20th level is granted at its printed level, and print leaves no line unread', () => {
+  const rules = printedRules(WIZARD);
+  const { grants, encodes } = overlayFor({ entry_id: WIZARD['entry-id'] });
+  assert.deepEqual(grants.map((g) => [g.feature, g.level]).sort(), rules.features.map((f) => [f.name.toLowerCase(), f.level]).sort());
+  for (const g of grants) assert.ok(WIZARD.class.features.some((f) => f.name === ownRecord(g.ref).feature && f.level === g.level), g.id);
+  assert.deepEqual(rules.not_encoded, encodes);
+  assert.equal(recordFor(refOf(WIZARD)).not_encoded, undefined);
+  for (const level of [1, 20]) {
+    const r = wizard({ level, thesis: THESES.spell_substitution, school: SCHOOLS.school_of_battle_magic });
+    assert.deepEqual([r.marks, r.doc().skipped], [[], undefined], `level ${level}`);
+  }
+});
+
+test('ranks at each level that raises one, and the spell attack and DC with them', () => {
+  const NODES = ['perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'weapons.simple', 'weapons.unarmed', 'weapons.martial', 'armor.unarmored', 'armor.light', 'spellcasting.wizard'];
+  const at = Object.fromEntries([1, 5, 7, 9, 11, 13, 15, 17, 19].map((level) => { const r = wizard({ level }); return [level, NODES.map((x) => r.n(`rank.${x}`)).join('')]; }));
+  assert.deepEqual(at, { 1: '1112110101', 5: '1122110101', 7: '1122110102', 9: '1222110102', 11: '2222220102', 13: '2222220202', 15: '2222220203', 17: '2223220203', 19: '2223220204' });
+  assert.deepEqual([6, 7, 14, 15, 18, 19].map((level) => { const r = wizard({ level }); return [r.n('spellcasting.wizard.attack'), r.n('spellcasting.wizard.dc')]; }),
+    [[10, 20], [13, 23], [20, 30], [23, 33], [26, 36], [29, 39]]);
+  assert.deepEqual([12, 13].map((level) => wizard({ level }).n('weapon_specialization')), [0, 1]);
+  const { json } = wizard({ level: 19 }).doc();
+  assert.equal(json.character.spellcasting[0].slots[10], 1);
+  assert.ok(json.stat_block.defense.automatic_abilities.some((a) => a.name === "Archwizard's Spellcraft" && a.text.includes("you can't use 10th-rank slots")));
+});
+
+test('every published remastered school: its initial spell is print\'s, and what isn\'t read yet is named', () => {
+  for (const [k, s] of Object.entries(SCHOOLS)) {
+    const printed = s.subclass.sections.find((x) => x.name === 'School Spells');
+    const initial = /initial: \*([^*]+)\*/.exec(printed.text)?.[1];
+    const r = wizard({ school: s });
+    const focus = r.graph.resolve('spells.focus').map((e) => [e.name, e.aonid]);
+    assert.deepEqual(focus, initial ? [[initial, printed.links.find((l) => l.name === initial).aonid]] : [], k);
+    assert.equal(r.n('focus_points'), initial ? 1 : 0, k);
+    assert.deepEqual(r.marks, [], k);
+    assert.equal(lines(r).some((l) => l.includes('its curriculum spells')), s.subclass.sections.some((x) => x.name === 'Curriculum'), k);
+    assert.ok(!lines(r).some((l) => l.includes("rules aren't read yet")), k);
+  }
+  assert.equal(Object.values(SCHOOLS).filter((s) => wizard({ school: s }).n('focus_points') === 0).length, 1, 'only the runelords\' has none of its own');
+  assert.ok(lines(wizard({ school: SCHOOLS.school_of_rooted_wisdom })).some((l) => l.includes('Branch Curriculums (Cascade Bearers, Emerald Boughs, Rain-Scribes, Tempest-Sun Mages, Uzunjati)')));
+  const rune = lines(wizard({ school: SCHOOLS.school_of_thassilonian_rune_magic }));
+  assert.ok(rune.some((l) => l.includes('prints no initial school spell')) && rune.some((l) => l.includes('Sin Curriculums (Envy, Gluttony, Greed, Lust, Pride, Sloth, Wrath)')));
+  // A legacy school prints no sections: it says so, and gives nothing.
+  const legacy = wizard({ school: EVOCATION });
+  assert.ok(lines(legacy).includes("Evocation: its rules aren't read yet"));
+  assert.equal(legacy.n('focus_points'), 0);
+});
+
+test('a school whose initial spell has no link says so; a malformed one never throws', () => {
+  const school = (sections) => printedRules({ name: 'Odd', type: 'subclass', subclass: { class: 'Wizard', kind: 'Arcane School', sections } });
+  assert.deepEqual(school([{ name: 'School Spells', text: 'initial: *lost spell*', links: [] }]).not_encoded, ['Odd: its initial school spell, lost spell, has no link. Not on the sheet']);
+  for (const x of [undefined, 3, [null, 3], [{ name: 'School Spells' }], [{ name: 'School Spells', text: 4, links: 'x' }], [{ name: 'School Spells', links: [null] }, { name: 'Odd', sections: [null] }]]) assert.deepEqual(school(x).effects, []);
+});
+
+test('the focus spell block: as a creature\'s, with the class\'s attack and DC, heightened, and conditions reach it', () => {
+  const r = wizard({ level: 5, school: SCHOOLS.school_of_battle_magic });
+  const { json, paths } = r.doc();
+  const [block, ...rest] = blocks(json);
+  assert.equal(rest.length, 0);
+  const { spells } = block;
+  assert.deepEqual([block.name, spells.spell_type, spells.spell_tradition, spells.focus_points, spells.spell_attack, spells.saving_throw.dc, spells.saving_throw.text],
+    ['Wizard School Spells', 'Wizard School Spells', 'Arcane', 1, 9, 19, 'DC 19']);
+  assert.deepEqual(spells.spell_list.map((l) => [l.level, l.level_text, l.spells.map((s) => [s.name, s.links[0].aonid])]), [[3, '3rd', [['force bolt', 1896]]]]);
+  const at = `/stat_block/offense/offensive_actions/${json.stat_block.offense.offensive_actions.indexOf(block)}/spells`;
+  assert.deepEqual(['focus_points', 'spell_attack', 'saving_throw/dc'].map((k) => paths[`${at}/${k}`].node), ['focus_points', 'spellcasting.wizard.attack', 'spellcasting.wizard.dc']);
+  const [drawn] = blocks(play(r, { conditions: [{ name: 'stupefied', value: 2 }] }).drawn);
+  assert.deepEqual([drawn.spells.spell_attack, drawn.spells.saving_throw.dc, drawn.spells.saving_throw.text], [7, 17, 'DC 17']);
+  assert.deepEqual(blocks(wizard().doc().json), []);
+});
+
+test('Focus Points: one for each focus spell that costs one, at most 3, the same spell once; a cantrip none', () => {
+  const spell = (name, rest = {}) => ({ target: 'spells.focus', op: 'add', entry: { id: entryId(name), name, aonid: 1, class: 'wizard', block: 'Wizard School Spells', ...rest } });
+  const w = (...effects) => wizard({ school: SCHOOLS.school_of_battle_magic, more: [give(30, effects)] });
+  const points = (...effects) => w(...effects).n('focus_points');
+  assert.equal(points(spell('a')), 2);
+  assert.equal(points(spell('a'), spell('b')), 3);
+  assert.equal(points(spell('a'), spell('b'), spell('c')), 3);
+  assert.equal(points(spell('force bolt', { aonid: 1896 })), 1);
+  const cantrip = w(spell('hum', { cantrip: true }));
+  assert.equal(cantrip.n('focus_points'), 1);
+  assert.deepEqual(blocks(cantrip.doc().json)[0].spells.spell_list.map((l) => [l.cantrips, l.level_text, l.spells.length]), [[undefined, '1st', 1], [true, '(1st)', 1]]);
+  // explain() names the list it counts.
+  assert.deepEqual(cantrip.graph.explain('focus_points').modifiers[0].reads, ['spells.focus']);
+  // An entry the sheet can't place is skipped and reported.
+  const why = (rest) => w(spell('odd', rest)).doc().skipped?.map((s) => [s.list, s.id, s.why]);
+  assert.deepEqual([why({ class: 'bard' }), why({ class: 3 }), why({ block: '' }), why({ aonid: 'x' })],
+    ['no class that casts', 'no class that casts', 'no block', 'no aonid'].map((x) => [['spells.focus', 'odd', x]]));
+});
+
+test('crossing out the school takes its focus spell and its point', () => {
+  const r = wizard({ school: SCHOOLS.school_of_battle_magic, more: [{ kind: 'cross', id: id(40), v: 1, params: { on: { app: SCHOOL } } }] });
+  assert.deepEqual([r.n('focus_points'), blocks(r.doc().json)], [0, []]);
+});
+
+test('Experimental Spellshaping: a 1st-level spellshape feat, and from 4th a daily one of up to half your level', () => {
+  const reasons = (level, slot, ref) => wizard({ level, thesis: THESES.experimental_spellshaping, more: [choice(7, `${THESIS}/${slot}`, ref)] }).marks.map((m) => m.code);
+  const shape = (level, ...more) => featRef('Shape', level, ['Spellshape', 'Wizard', ...more]);
+  assert.deepEqual([reasons(1, 'feat', shape(1)), reasons(1, 'feat', shape(2)), reasons(1, 'feat', featRef('Plain', 1, ['Wizard']))], [[], ['off_list'], ['off_list']]);
+  for (const [level, max] of [[4, 2], [5, 2], [6, 3], [20, 10]]) assert.deepEqual([reasons(level, 'daily-feat', shape(max)), reasons(level, 'daily-feat', shape(max + 1))], [[], ['off_list']], `level ${level}`);
+  const open = (level) => wizard({ level, thesis: THESES.experimental_spellshaping });
+  assert.deepEqual([3, 4].map((level) => open(level).daily.includes(`${THESIS}/daily-feat`)), [false, true]);
+});
+
+test('the other theses: Familiar is granted; a rule that changes no number is on the sheet; what waits is quoted', () => {
+  const r = (k) => wizard({ thesis: THESES[k] });
+  const familiar = r('improved_familiar_attunement');
+  assert.deepEqual(familiar.doc().json.character.feats.map((f) => [f.kind, f.feat.name, f.slot]), [['class', 'Familiar', `${THESIS}/familiar`]]);
+  assert.ok(autos(familiar).includes('Drain Familiar'));
+  assert.ok(autos(r('spell_substitution')).includes('Spell Substitution'));
+  for (const k of ['improved_familiar_attunement', 'spell_blending', 'staff_nexus']) {
+    // Each quoted line is print's, word for word.
+    const quoted = lines(r(k)).filter((l) => l.startsWith(`${THESES[k].name}: "`)).map((l) => /"(.*)" Not on the sheet/.exec(l)[1]);
+    assert.ok(quoted.length, k);
+    for (const q of quoted) assert.ok(THESES[k].subclass.text.includes(q), q);
+  }
+  const { subclasses } = r('spell_blending').doc().json.character;
+  assert.deepEqual(subclasses.map((s) => [s.kind, s.subclass.name, s.slot]), [['arcane_thesis', 'Spell Blending', `${CLASS}/arcane-thesis/thesis`]]);
+});
+
+test('the text abilities are print\'s', () => {
+  const texts = JSON.stringify([WIZARD, Object.values(THESES), Object.values(SCHOOLS)]);
+  for (const k of ['spell_substitution', 'improved_familiar_attunement']) assert.ok(wizard({ thesis: THESES[k] }).doc().json.stat_block.defense.automatic_abilities.length > 1, k);
+  const [bond] = wizard().doc().json.stat_block.defense.automatic_abilities;
+  assert.equal(bond.name, 'Drain Bonded Item');
+  for (const s of bond.text.split(/(?<=\.) /).slice(1)) assert.ok(texts.includes(s.replace(/^Requirements: /, '')), s);
+});
+
+test('the School of Unified Magical Theory: a 1st-level wizard feat, its own school spell, and no curriculum', () => {
+  const school = SCHOOLS.school_of_unified_magical_theory;
+  const marks = (ref) => wizard({ school, more: [choice(7, `${SCHOOL}/feat`, ref)] }).marks.map((m) => m.code);
+  assert.deepEqual([marks(featRef('One', 1, ['Wizard'])), marks(featRef('Two', 2, ['Wizard'])), marks(featRef('Other', 1, ['Bard']))], [[], ['off_list'], ['off_list']]);
+  const r = wizard({ school });
+  assert.deepEqual(r.graph.resolve('spells.focus').map((e) => e.name), ['hand of the apprentice']);
+  assert.ok(autos(r).includes('School of Unified Magical Theory'));
+  assert.ok(lines(r).some((l) => l.includes('one 1st- rank spell of your choice')));
+});
+
+test('a thesis or school of another kind is off the list', () => {
+  const swap = wizard({ thesis: SCHOOLS.school_of_battle_magic, school: THESES.staff_nexus });
+  assert.deepEqual(swap.marks.map((m) => [m.code, m.reason]).sort(), [['off_list', 'kind is not arcane_school'], ['off_list', 'kind is not arcane_thesis']]);
+});
+
+test('crossing out the class whole leaves no spell attack, DC or slots, and no school spells block', () => {
+  const r = wizard({ school: SCHOOLS.school_of_battle_magic, more: [{ kind: 'cross', id: id(40), v: 1, params: { on: { app: CLASS } } }] });
+  const { json } = r.doc();
+  assert.deepEqual([json.character.spellcasting, blocks(json)], [undefined, []]);
+});

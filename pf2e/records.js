@@ -236,6 +236,29 @@ function shieldAttacks(published) {
   return { json: { ...published, stat_block: { ...sb, offense: { ...sb.offense, weapon_modes: [...(sb.offense?.weapon_modes ?? []), ...modes] } } }, strikes, not_encoded };
 }
 
+// A Wizard's arcane school from print (fc82.42): its initial school spell, a focus spell, matched by name to its link. The
+// advanced one is the Advanced School Spell feat's. The curriculum isn't read yet, and a school's other parts (a branch, a
+// sin) are named, so nothing goes missing silently. undefined for any other subclass, and a legacy school, which prints no sections.
+function schoolRules(published) {
+  const s = published?.subclass;
+  if (published?.type !== 'subclass' || s?.class !== 'Wizard' || s.kind !== 'Arcane School') return undefined;
+  const sections = list(s.sections).filter((x) => typeof x?.name === 'string');
+  const spells = sections.find((x) => x.name === 'School Spells');
+  if (!spells) return undefined;
+  const effects = [];
+  const not_encoded = [];
+  const initial = /^\s*initial:\s*\*([^*]+)\*\s*$/im.exec(spells.text ?? '')?.[1].trim();
+  const link = initial && list(spells.links).find((l) => l?.name === initial && l['game-obj'] === 'Spells' && Number.isInteger(l.aonid));
+  if (link) effects.push({ target: 'spells.focus', op: 'add', entry: { id: entryId(initial), name: initial, aonid: link.aonid, class: 'wizard', block: 'Wizard School Spells' } });
+  else not_encoded.push(`${published.name}: ${initial ? `its initial school spell, ${initial}, has no link` : 'it prints no initial school spell of its own'}. Not on the sheet`);
+  for (const x of sections) {
+    const parts = list(x.sections).map((y) => y?.name).filter((n) => typeof n === 'string');
+    if (x.name === 'Curriculum') not_encoded.push(`${published.name}: its curriculum spells, and the extra cantrip and spell of each rank you prepare from them, aren't on the sheet yet`);
+    else if (parts.length) not_encoded.push(`${published.name}: ${x.name} (${parts.join(', ')}): not on the sheet`);
+  }
+  return { nodes: {}, effects, choices: [], not_encoded };
+}
+
 // The rules an ancestry's printed fields give (doc 14 §6, fc82.6), so its overlay never repeats a number: Hit Points
 // (or Hit Points by size, through the size choice), Speeds, its boosts and flaws with Player Core's alternate boosts
 // and voluntary flaws (p. 24), its additional languages, its size choice, and its name as ancestry.trait.
@@ -244,6 +267,8 @@ export function printedRules(published) {
   if (published?.stat_block?.subtype === 'shield') return shieldRules(published);
   if (published?.background !== null && typeof published?.background === 'object' && !Array.isArray(published.background)) return backgroundRules(published);
   if (published?.class !== null && typeof published?.class === 'object' && !Array.isArray(published.class)) return classRules(published);
+  const school = schoolRules(published);
+  if (school) return school;
   const a = published?.ancestry;
   if (a === null || typeof a !== 'object') return { nodes: {}, effects: [], choices: [], not_encoded: [] };
   const nodes = {};
@@ -504,7 +529,7 @@ const repeatable = (text) => {
 export function mergeOverlay(published, overlay, { variant } = {}) {
   // A published feat or heritage with no overlay and not reviewed as needing nothing says so (fc82.39), so a sheet
   // never looks complete when it isn't.
-  const unread = overlay == null && ['feat', 'heritage', 'subclass'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
+  const unread = overlay == null && !schoolRules(published) && ['feat', 'heritage', 'subclass'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
   overlay ??= {};
   const grade = graded(published, variant);
   const armed = shieldAttacks(grade.json);

@@ -124,6 +124,9 @@ const finesseDamageEnfeebled = ({ graph, args }) => {
   return Math.max(str - args.value, dex) - Math.max(str, dex);
 };
 
+// Focus Points (Player Core p. 298): one for each focus spell known that costs a point, at most 3.
+const focusPoints = ({ graph }) => Math.min(3, graph.resolve('spells.focus').filter((e) => e.cantrip !== true).length);
+
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:82c58646b5cb': strikeRank, 'cmp:d83fea3f596e': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
@@ -133,7 +136,8 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:f890761a6062': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:cd62f6605366': alreadyTrained,
-  'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled };
+  'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
+  'cmp:07ad089564f1': focusPoints };
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';
@@ -164,3 +168,4 @@ export const SMALL_DIE = 'cmp:fe09cd947d7c';
 export const FINESSE_DAMAGE = 'cmp:4df4d85ea58a';
 export const FINESSE_DAMAGE_CLUMSY = 'cmp:379d7661e25f';
 export const FINESSE_DAMAGE_ENFEEBLED = 'cmp:a5111249930e';
+export const FOCUS_POINTS = 'cmp:07ad089564f1';
