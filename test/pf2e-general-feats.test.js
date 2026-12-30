@@ -107,6 +107,7 @@ test('switches: Incredible Initiative shares Battlefield Surveyor\'s label and d
   assert.ok(breath.held['degrees.saves.reflex'].some((e) => e.id === 'breath-control'));
   assert.equal(on('ece5', 1).when({ situation: 'against a device or trap you trigger while disarming it' }, 'ac'), 2);
   for (const n of ['ac', 'saves.will']) assert.equal(on('30fe', 1).when({ situation: 'against a spell you critically succeeded at recognizing' }, n), 1);
+  assert.equal(on('b866', 1).when({ situation: 'against a disease or poison successfully treated on you' }, 'saves.fortitude'), 4);
   assert.equal(play(breath, { on: [{ against: 'inhaled threats' }] }).switches.unused?.length ?? 0, 0);
 });
 

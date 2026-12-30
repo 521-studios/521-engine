@@ -46,7 +46,8 @@ export default [
   // Automatic Knowledge, p. 252.
   { entry_id: 'a2f2226b-0d56-4959-94ec-8ed18fd7f15e',
     choices: [{ id: 'skill', level: 1, options: ['arcana', 'crafting', 'medicine', 'nature', 'occultism', 'religion', 'society'].map((s) => ({ id: s, when: { node: `rank.skills.${s}`, min: 2 } })),
-      text: "Choose a skill you're an expert in that has the Recall Knowledge action and for which you have the Assurance feat." }] },
+      text: "Choose a skill you're an expert in that has the Recall Knowledge action and for which you have the Assurance feat." }],
+    not_encoded: ["Automatic Knowledge: whether you have Assurance with the skill isn't checked, and an expert Lore isn't offered"] },
   // Bargain Hunter, p. 252.
   { entry_id: 'de0cd3de-464d-4c37-9a7c-f84e7a3cbef8',
     not_encoded: ['Bargain Hunter: "if you select Bargain Hunter during character creation at 1st level, you start play with an additional 2 gp." No money on the sheet'] },
@@ -54,14 +55,16 @@ export default [
   { entry_id: 'ccda23f7-b34f-4cd6-a23e-1ae6f230ab0f',
     effects: SAVES.flatMap((s) => [{ target: `saves.${s}`, value: 1, bonus_type: 'circumstance', against: 'inhaled threats' },
       { target: `degrees.saves.${s}`, op: 'add', entry: { id: 'breath-control', from: 'success', to: 'critical_success', traits: ['inhaled'],
-        text: 'If you roll a success on a saving throw against an inhaled threat, such as an inhaled poison, you get a critical success instead.' } }]) },
+        text: 'If you roll a success on a saving throw against an inhaled threat, such as an inhaled poison, you get a critical success instead.' } }]),
+    not_encoded: ['Breath Control: "You can hold your breath for 25 times as long as usual before suffocating." Not on the sheet'] },
   // Canny Acumen, p. 253.
   { entry_id: '10da3f21-13ff-4bb0-8342-e50a3711e5aa',
     choices: [{ id: 'proficiency', level: 1, text: 'Choose Fortitude saves, Reflex saves, Will saves, or Perception.',
       options: [...SAVES.map((s) => [s, `saves.${s}`]), ['perception', 'perception']].map(([id, n]) => ({ id, effects: [rank(n, 2), rank(n, 3, 17)] })) }] },
   // Courtly Graces, p. 254. "If you use the normal skills in those situations, you receive a +1 circumstance bonus to the check instead."
   { entry_id: '015a57c3-1648-40cf-9386-4c368cd03a5c',
-    effects: [circumstance('skills.diplomacy', 1, 'to Make an Impression on a noble'), circumstance('skills.deception', 1, 'to Impersonate a noble')] },
+    effects: [circumstance('skills.diplomacy', 1, 'to Make an Impression on a noble'), circumstance('skills.deception', 1, 'to Impersonate a noble')],
+    not_encoded: ['Courtly Graces: "You can use Society to Make an Impression on a noble, as well as with Impersonate to pretend to be a type of noble or a specific individual noble." Not on the sheet'] },
   // Diehard, p. 254.
   { entry_id: '3885f116-af47-4f6b-b236-50ad6e8860f4',
     not_encoded: ['Diehard: "You die from the dying condition at dying 5, rather than dying 4." Not on the sheet'] },
@@ -79,6 +82,9 @@ export default [
   { entry_id: 'a54116fc-768a-4722-a910-b47cf3d6f1c4',
     effects: [circumstance('skills.intimidation', 1, 'to Coerce or Demoralize a target you can physically menace'),
       byRank('intimidation', [0, 0, 0, 2, 2], 'to Coerce or Demoralize a target you can physically menace', { node: 'attributes.str', min: 5 })] },
+  // Lie to Me.
+  { entry_id: '496ae2b7-edac-4ebf-bcad-521c6caee02b',
+    not_encoded: ['Lie to Me: "If you can engage in conversation with someone trying to Lie to you, use your Deception DC if it is higher than your Perception DC to determine whether they succeed." Not on the sheet'] },
   // Magical Crafting, p. 258.
   { entry_id: '24efa599-dd8e-4c8b-8fa4-abc6f5c4cc2c',
     not_encoded: ['Magical Crafting: "you gain formulas for four common magic items of 2nd level or lower." No formula book on the sheet'] },
@@ -106,6 +112,10 @@ export default [
   // Recognize Spell, p. 261. "**Critical Success** You ... gain a +1 circumstance bonus to your saving throw or your AC against it."
   { entry_id: '30fe5986-49a4-4e88-b764-5556a8449095',
     effects: ['ac', ...SAVES.map((s) => `saves.${s}`)].map((n) => circumstance(n, 1, 'against a spell you critically succeeded at recognizing')) },
+  // Robust Recovery. "When you Treat a Disease or a Poison, or someone else uses one of these actions on you, increase the circumstance bonus granted on a success to +4": your own next save, when you're the patient.
+  { entry_id: 'b866cefd-fa0c-40aa-93be-c7fa6b2ec680',
+    effects: [circumstance('saves.fortitude', 4, 'against a disease or poison successfully treated on you')],
+    not_encoded: ['Robust Recovery: "if the result of the patient’s saving throw is a success, the patient gets a critical success." Not on the sheet'] },
   // Seasoned, p. 262.
   { entry_id: 'b61bc4d7-07d3-46ae-be23-ff369f3c8ba9',
     effects: [byRank('crafting', ONE_TWO, 'to Craft food and drink')],
