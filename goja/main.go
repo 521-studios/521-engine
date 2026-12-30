@@ -35,7 +35,7 @@ var (
 // Test files that read the source tree from disk; they test the repo, not the engine.
 var nodeOnlyTests = map[string]bool{"no-eval.test.js": true, "pf2e-modules.test.js": true, "creature-conversion.test.js": true, "pf2e-level-data.test.js": true, "conditions.test.js": true, "template-parity.test.js": true,
 	// The format 0.1 fixture replay (md5 refs, schema files). build()'s own tests, when it exists, run under goja.
-	"character-format.test.js": true, "play.test.js": true}
+	"character-format.test.js": true, "play.test.js": true, "pf2e-general-feats.test.js": true}
 
 // Test files whose only Node need is reading fixtures: they get a readFileSync, URL and import.meta.url shim.
 var fixtureTests = map[string]bool{"templates.test.js": true, "printed-rules.test.js": true, "pf2e-equip.test.js": true}

@@ -280,9 +280,11 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       return addApp(s.id, record, at, undefined, { how: 'picked', ref: pick, slot, via: choice, parent: path, why: whyOf(s) }) || capped();
     }
     if (typeof pick.value !== 'string' || !NAME.test(pick.value)) return wait(s, 'not a valid name'), false;
-    // An entry a list pick adds takes the list's printed name, if it has one (fc82.1).
-    const named = choice.from?.list !== undefined ? listed(choice.from.list, pick.value)?.name : undefined;
-    const effects = filled(choice.effects ?? [], '{pick}', pick.value).map((e) => (typeof named === 'string' && e.entry?.id === pick.value && e.entry.name === undefined
+    // An entry a pick adds takes the list's printed name, or its option's, if it has one (fc82.1).
+    // An option may carry its own effects, after the choice's (fc82.39): Canny Acumen's saves and Perception.
+    const chosen = choice.options?.find((o) => o?.id === pick.value);
+    const named = (choice.from?.list !== undefined ? listed(choice.from.list, pick.value)?.name : undefined) ?? chosen?.name;
+    const effects = filled([...(choice.effects ?? []), ...(chosen?.effects ?? [])], '{pick}', pick.value).map((e) => (typeof named === 'string' && e.entry?.id === pick.value && e.entry.name === undefined
       ? { ...e, entry: { ...e.entry, name: named } } : e));
     // A target, or a from, that doesn't exist waits: a record that adds it may still arrive. Under new, the root's
     // expansion makes the target, once, unless the root itself declares it: so whether it runs depends on the root
@@ -639,10 +641,16 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   function offList(c, pick, slot) {
     if ('value' in pick) {
       if (c.from?.list !== undefined && listed(c.from.list, pick.value) === undefined) return { reason: `not on list ${c.from.list}` };
+      // A choice that makes a new one (a Lore the player names) doesn't offer what the rules already have: Athletics.
+      if (c.new !== undefined && !c.options && !c.from && Object.keys(own(root.expansions, c.new)?.nodes ?? {}).some((n) => own(root.nodes, fill(n, '{new}', pick.value)))) return { reason: `not a new ${c.new}` };
       // access (fc82.6): print offers these and "any other … to which you have access", which is the GM's call.
       if (c.options) {
         const opt = c.options.find((o) => (typeof o === 'string' ? o : o?.id) === pick.value);
-        if (opt === undefined) return { reason: c.access ? ASK : 'not in options' };
+        if (opt === undefined) {
+          // A value off a list whose options carry the effects has none of them, so the mark says it counts for nothing.
+          const nothing = !c.effects?.length && c.options.some((o) => o?.effects);
+          return { reason: `${c.access ? ASK : 'not in options'}${nothing ? '; it changes nothing' : ''}` };
+        }
         // An option { id, when: { node, min?, max? } } is on the list while the node is within the inclusive range
         // (fc82.6.1); access doesn't reach it. A missing node is bad_reference, and the when isn't checked.
         const w = typeof opt === 'object' ? opt.when : undefined;
@@ -740,7 +748,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // Every mark names its kind; one about a step, or a step's application, carries the step's why.
   const byId = new Map(steps.map((s) => [s.id, s]));
   for (const m of marks) {
-    m.kind = KIND[m.code] === 'rule' && m.code === 'off_list' && m.reason === ASK ? 'ask' : KIND[m.code] ?? 'fault';
+    m.kind = KIND[m.code] === 'rule' && m.code === 'off_list' && m.reason.startsWith(ASK) ? 'ask' : KIND[m.code] ?? 'fault';
     const why = whyOf(byId.get(m.step ?? m.app) ?? {});
     if (why !== undefined) m.why = why;
   }

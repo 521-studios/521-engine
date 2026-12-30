@@ -90,6 +90,8 @@ export const ROAD_MAPS = {
 // Proficiency ranks, in order.
 // Player Core p. 89, Common Languages. No published language record says whether it is common, so the list is here.
 export const COMMON_LANGUAGES = ['common', 'draconic', 'dwarven', 'elven', 'fey', 'gnomish', 'goblin', 'halfling', 'jotun', 'orcish', 'sakvroth'];
+// Player Core p. 89, Uncommon Languages. Regional languages are uncommon too, but need access (its next table).
+export const UNCOMMON_LANGUAGES = ['aklo', 'chthonian', 'diabolic', 'empyrean', 'kholo', 'muan', 'necril', 'petran', 'pyric', 'shadowtongue', 'sussuran', 'talican', 'thalassic'];
 
 // A character's Speeds other than walking (fc82.6: a Climbing Animal's climb Speed); 0 is none.
 // A user effect on one of these with no bonus_type gets a hint (checkUserRecord's typed): an untyped Speed or

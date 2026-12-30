@@ -1,0 +1,167 @@
+// General and skill feats, levels 1 to 5 (Player Core pp. 252-265, fc82.39), and the legacy Assurance that legacy
+// backgrounds give. Each was read in full; those that need nothing on the sheet are in review/no_rules.js.
+// A passive bonus in some situation is a switch, off until play() turns it on. Rules that grow go to 20th level.
+import { BY_RANK, UNTRAINED_IMPROVISATION } from '../../modules.js';
+import { COMMON_LANGUAGES, SKILL_ATTRIBUTES, UNCOMMON_LANGUAGES } from '../../rules.js';
+
+const rank = (n, value, level) => ({ target: `rank.${n}`, op: 'rank', value, ...(level ? { level } : {}) });
+const circumstance = (target, value, situation) => ({ target, value, bonus_type: 'circumstance', situation });
+// "+1 circumstance ... If you are a master in <skill>, this bonus increases to +2."
+const byRank = (skill, by, situation, more = {}) => ({ target: `skills.${skill}`, compute: BY_RANK, args: { rank: `rank.skills.${skill}`, by, ...more }, bonus_type: 'circumstance', situation });
+const ONE_TWO = [1, 1, 1, 2, 2];
+const SAVES = ['fortitude', 'reflex', 'will'];
+// "Choose a skill you're trained in": the pick has no number of its own on the sheet.
+const assurance = (entry_id) => ({ entry_id, choices: [{ id: 'skill', level: 1, from: { list: 'skills' }, text: "Choose a skill you're trained in." }] });
+
+export default [
+  // Additional Lore, p. 252. "At 3rd, 7th, and 15th levels, you gain an additional skill increase you can apply only to the chosen Lore subcategory."
+  // Taken later, it has the increases of the levels already passed at once (at 8th, rank 3). Print doesn't settle that; it's our reading.
+  { entry_id: '63c799b2-0e41-44e5-b6e1-59fcb03c5e6f',
+    choices: [{ id: 'lore', level: 1, new: 'skill', text: 'Choose a Lore skill subcategory.', effects: [rank('skills.{pick}', 1),
+      ...[3, 7, 15].map((level) => ({ target: 'rank.skills.{pick}', op: 'increase', level }))] }] },
+  // Adopted Ancestry, p. 252.
+  { entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d',
+    choices: [{ id: 'ancestry', level: 1, access: true,
+      options: ['Dwarf', 'Elf', 'Gnome', 'Goblin', 'Halfling', 'Human', 'Leshy', 'Orc'].map((name) => ({ id: name.toLowerCase(), name })),
+      text: "Choose a common ancestry or another ancestry to which you have access. You can select its ancestry feats, as long as they don't require any physiological feature that you lack, as determined by the GM.",
+      effects: [{ target: 'ancestry.feat_traits', op: 'add', entry: { id: '{pick}' } }] }],
+    not_encoded: ["Adopted Ancestry: a feat that needs a physical feature you lack isn't checked; the GM decides"] },
+  // Alchemical Crafting, p. 252.
+  { entry_id: '29922731-ff7e-4c83-9d7d-b728b0930133',
+    not_encoded: ['Alchemical Crafting: "you immediately add the formulas for four common 1st-level alchemical items to your formula book." No formula book on the sheet'] },
+  // Ancestral Paragon, p. 252.
+  { entry_id: '95d2b332-98a0-4c52-a2fb-1aca0cfbf2ba',
+    choices: [{ id: 'ancestry-feat', level: 1, feat_kind: 'ancestry', text: 'You gain a 1st-level ancestry feat.',
+      from: { type: 'feat', any_trait: { list: 'ancestry.feat_traits', empty: 'choose an ancestry first' }, level: { max: 1 } } }] },
+  // Arcane Sense, p. 252. The innate block writes a cantrip at its automatic rank, which isn't this feat's.
+  { entry_id: '373aef72-ada1-4d49-9d9f-1f1b2b497e35',
+    not_encoded: ['Arcane Sense: "You can cast 1st-rank detect magic at will as an arcane innate spell. If you’re a master in Arcana, the spell is heightened to 3rd rank; if you’re legendary, it is heightened to 4th rank." Not among the innate spells on the sheet'] },
+  // Armor Proficiency, p. 252. Print gives the next type you lack; the player names it, and a type out of turn is marked.
+  { entry_id: '6897ee66-cc90-44b2-8c76-d52f971a898b',
+    choices: [{ id: 'armor', level: 1, options: ['light', { id: 'medium', when: { node: 'rank.armor.light', min: 1 } }, { id: 'heavy', when: { node: 'rank.armor.medium', min: 1 } }],
+      text: 'You become trained in light armor. If you already were trained in light armor, you gain training in medium armor. If you were trained in both, you become trained in heavy armor.',
+      effects: [rank('armor.{pick}', 1), rank('armor.{pick}', 2, 13)] }] },
+  // Assurance, p. 252, and Core Rulebook p. 258 (legacy, the same words).
+  assurance('a0d9e06f-9aa6-48e8-8c1e-304503884162'), assurance('960d3d79-fe50-4a50-95d3-868039463efd'),
+  // Automatic Knowledge, p. 252.
+  { entry_id: 'a2f2226b-0d56-4959-94ec-8ed18fd7f15e',
+    choices: [{ id: 'skill', level: 1, options: ['arcana', 'crafting', 'medicine', 'nature', 'occultism', 'religion', 'society'].map((s) => ({ id: s, when: { node: `rank.skills.${s}`, min: 2 } })),
+      text: "Choose a skill you're an expert in that has the Recall Knowledge action and for which you have the Assurance feat." }],
+    not_encoded: ["Automatic Knowledge: whether you have Assurance with the skill isn't checked, and an expert Lore isn't offered"] },
+  // Bargain Hunter, p. 252.
+  { entry_id: 'de0cd3de-464d-4c37-9a7c-f84e7a3cbef8',
+    not_encoded: ['Bargain Hunter: "if you select Bargain Hunter during character creation at 1st level, you start play with an additional 2 gp." No money on the sheet'] },
+  // Breath Control, p. 253.
+  { entry_id: 'ccda23f7-b34f-4cd6-a23e-1ae6f230ab0f',
+    effects: SAVES.flatMap((s) => [{ target: `saves.${s}`, value: 1, bonus_type: 'circumstance', against: 'inhaled threats' },
+      { target: `degrees.saves.${s}`, op: 'add', entry: { id: 'breath-control', from: 'success', to: 'critical_success', traits: ['inhaled'],
+        text: 'If you roll a success on a saving throw against an inhaled threat, such as an inhaled poison, you get a critical success instead.' } }]),
+    not_encoded: ['Breath Control: "You can hold your breath for 25 times as long as usual before suffocating." Not on the sheet'] },
+  // Canny Acumen, p. 253.
+  { entry_id: '10da3f21-13ff-4bb0-8342-e50a3711e5aa',
+    choices: [{ id: 'proficiency', level: 1, text: 'Choose Fortitude saves, Reflex saves, Will saves, or Perception.',
+      options: [...SAVES.map((s) => [s, `saves.${s}`]), ['perception', 'perception']].map(([id, n]) => ({ id, effects: [rank(n, 2), rank(n, 3, 17)] })) }] },
+  // Courtly Graces, p. 254. "If you use the normal skills in those situations, you receive a +1 circumstance bonus to the check instead."
+  { entry_id: '015a57c3-1648-40cf-9386-4c368cd03a5c',
+    effects: [circumstance('skills.diplomacy', 1, 'to Make an Impression on a noble'), circumstance('skills.deception', 1, 'to Impersonate a noble')],
+    not_encoded: ['Courtly Graces: "You can use Society to Make an Impression on a noble, as well as with Impersonate to pretend to be a type of noble or a specific individual noble." Not on the sheet'] },
+  // Diehard, p. 254.
+  { entry_id: '3885f116-af47-4f6b-b236-50ad6e8860f4',
+    not_encoded: ['Diehard: "You die from the dying condition at dying 5, rather than dying 4." Not on the sheet'] },
+  // Fleet, p. 256.
+  { entry_id: '594b65bb-8031-4046-9e03-6a1fde6f7a57',
+    effects: [{ target: 'speed', value: 5 }] },
+  // Hefty Hauler, p. 256.
+  { entry_id: '6d57f57a-4747-4149-ae71-234269a75aac',
+    not_encoded: ['Hefty Hauler: "Increase your maximum and encumbered Bulk limits by 2." No Bulk limits on the sheet'] },
+  // Incredible Initiative, p. 256.
+  { entry_id: '033dfe57-3fb1-4523-bc84-506968a21521',
+    effects: [circumstance('perception', 2, 'for initiative')],
+    not_encoded: ["Incredible Initiative: its +2 also counts when you roll a skill for initiative, such as Stealth; it's shown on Perception only"] },
+  // Intimidating Prowess, p. 257. "If your Strength modifier is +5 or higher and you are a master in Intimidation, this bonus increases to +2."
+  { entry_id: 'a54116fc-768a-4722-a910-b47cf3d6f1c4',
+    effects: [circumstance('skills.intimidation', 1, 'to Coerce or Demoralize a target you can physically menace'),
+      byRank('intimidation', [0, 0, 0, 2, 2], 'to Coerce or Demoralize a target you can physically menace', { node: 'attributes.str', min: 5 })] },
+  // Lie to Me.
+  { entry_id: '496ae2b7-edac-4ebf-bcad-521c6caee02b',
+    not_encoded: ['Lie to Me: "If you can engage in conversation with someone trying to Lie to you, use your Deception DC if it is higher than your Perception DC to determine whether they succeed." Not on the sheet'] },
+  // Magical Crafting, p. 258.
+  { entry_id: '24efa599-dd8e-4c8b-8fa4-abc6f5c4cc2c',
+    not_encoded: ['Magical Crafting: "you gain formulas for four common magic items of 2nd level or lower." No formula book on the sheet'] },
+  // Multilingual, p. 258.
+  { entry_id: 'c31c2ef7-4ef7-40f5-8683-cf1382457bb6',
+    nodes: { 'feat.{app}.languages': { base: 0 } },
+    effects: [{ target: 'feat.{app}.languages', compute: BY_RANK, args: { rank: 'rank.skills.society', by: [2, 2, 2, 3, 4] } }],
+    choices: [{ id: 'languages', level: 1, count: { node: 'feat.{app}.languages' }, distinct: true, from: { list: 'languages' }, options: [...COMMON_LANGUAGES, ...UNCOMMON_LANGUAGES], access: true,
+      text: 'You learn two new languages, chosen from common languages, uncommon languages, and any others you have access to. You learn an additional language if you are or become a master in Society and again if you are or become legendary.',
+      effects: [{ target: 'languages', op: 'add', entry: { id: '{pick}' } }] }] },
+  // Natural Medicine, p. 258.
+  { entry_id: 'd2db1e0a-78ed-4bd7-a6fb-2437a0077c84',
+    effects: [circumstance('skills.nature', 2, "to Treat Wounds in the wilderness, at the GM's determination")] },
+  // Nimble Crawl, p. 259. Its Speeds are inside the Crawl action.
+  { entry_id: 'bd570e45-6758-4bab-85a1-85551f95f7a3',
+    not_encoded: ["Nimble Crawl: if you're legendary in Acrobatics, you aren't off-guard while prone; the prone condition still lowers your AC"] },
+  // Oddity Identification, p. 259.
+  { entry_id: '64c5a043-0839-4b53-9d32-9af5af07ccc2',
+    effects: [circumstance('skills.occultism', 2, 'to Identify Magic or Recall Knowledge about magic that twists minds, fights against fortune, or reveals secrets')] },
+  // Pet, p. 259.
+  { entry_id: '8afff8a9-82f0-4379-87d7-2a23fdaf3f61',
+    choices: [{ id: 'pet-abilities', level: 1, count: 2, distinct: true, access: true, text: 'When you gain your pet, choose two of the following abilities. If your pet is an animal that naturally has one of these abilities, you must select that ability. The GM might add some familiar abilities.',
+      options: ['amphibious', 'burrower', 'climber', 'darkvision', 'echolocation', 'fast_movement', 'flier', 'manual_dexterity', 'scent', 'tough'] }],
+    not_encoded: ["Pet: the pet's own numbers aren't on the sheet"] },
+  // Recognize Spell, p. 261. "**Critical Success** You ... gain a +1 circumstance bonus to your saving throw or your AC against it."
+  { entry_id: '30fe5986-49a4-4e88-b764-5556a8449095',
+    effects: ['ac', ...SAVES.map((s) => `saves.${s}`)].map((n) => circumstance(n, 1, 'against a spell you critically succeeded at recognizing')) },
+  // Robust Recovery. "When you Treat a Disease or a Poison, or someone else uses one of these actions on you, increase the circumstance bonus granted on a success to +4": your own next save, when you're the patient.
+  { entry_id: 'b866cefd-fa0c-40aa-93be-c7fa6b2ec680',
+    effects: [circumstance('saves.fortitude', 4, 'against a disease or poison successfully treated on you')],
+    not_encoded: ['Robust Recovery: "if the result of the patient’s saving throw is a success, the patient gets a critical success." Not on the sheet'] },
+  // Seasoned, p. 262.
+  { entry_id: 'b61bc4d7-07d3-46ae-be23-ff369f3c8ba9',
+    effects: [byRank('crafting', ONE_TWO, 'to Craft food and drink')],
+    not_encoded: ["Seasoned: the bonus is also +2 if you're a master in Cooking Lore or Alcohol Lore, and covers elixirs if you have Alchemical Crafting and potions if you have Magical Crafting"] },
+  // Sign Language, p. 262.
+  { entry_id: '1b9963fd-7954-4fb2-af58-7cfe217c7983',
+    not_encoded: ["Sign Language: the sign languages of the languages you know aren't in the languages line"] },
+  // Skill Training, p. 262. It can be taken after the class, so it isn't training from before it (skills.before_class).
+  { entry_id: '52e2d466-eb46-4244-b763-bf1d6f3b2679',
+    choices: [{ id: 'skill', level: 1, from: { list: 'skills' }, text: 'You become trained in the skill of your choice.', effects: [rank('skills.{pick}', 1)] }] },
+  // Specialty Crafting, p. 262.
+  { entry_id: '2d091102-d073-4ecf-b76a-9f6ea9bb8fa7',
+    choices: [{ id: 'specialty', level: 1, text: "Select one of the specialties. If it's unclear whether the specialty applies, the GM decides.", options: [
+      ['alchemy', 'alchemical items such as elixirs'],
+      ['artistry', 'fine art, including jewelry'],
+      ['blacksmithing', 'durable metal goods, including metal armor'],
+      ['bookmaking', 'books and paper'],
+      ['glassmaking', 'glass, including glassware and windows'],
+      ['leatherworking', 'leather goods, including leather armor'],
+      ['pottery', 'ceramic goods'],
+      ['shipbuilding', 'ships and boats'],
+      ['stonemasonry', 'stone goods and structures'],
+      ['tailoring', 'clothing'],
+      ['weaving', 'textiles, baskets, and rugs'],
+      ['woodworking', 'wooden goods and structures'],
+    ].map(([id, items]) => ({ id, effects: [byRank('crafting', ONE_TWO, `to Craft ${items}`)] })) }] },
+  // Terrain Expertise, p. 263.
+  { entry_id: '46960020-566e-4dab-892d-3d1d497442c2',
+    choices: [{ id: 'terrain', level: 1, options: ['aquatic', 'arctic', 'desert', 'forest', 'mountain', 'plains', 'sky', 'swamp', 'underground']
+      .map((id) => ({ id, effects: [circumstance('skills.survival', 1, `in ${id} terrain`)] })), text: 'Choose one type of terrain.' }] },
+  // Terrain Stalker, p. 263.
+  { entry_id: '84c914c1-11c9-448f-b0a2-a49188e14750',
+    choices: [{ id: 'terrain', level: 1, options: ['rubble', 'snow', 'underbrush'], text: 'Select one type of difficult terrain.' }] },
+  // Untrained Improvisation, p. 264. "This doesn't allow you to use the skill's trained actions."
+  { entry_id: '396a828d-5038-41d9-80d6-a74f68aa9428',
+    effects: Object.keys(SKILL_ATTRIBUTES).map((s) => ({ target: `skills.${s}`, compute: UNTRAINED_IMPROVISATION, args: { rank: `rank.skills.${s}` } })) },
+  // Virtuosic Performer, p. 264.
+  { entry_id: '7aa057cf-d698-42a4-9c89-bfba9f0dcc85',
+    choices: [{ id: 'specialty', level: 1, text: "Select one specialty. If it's unclear whether the specialty applies, the GM decides.",
+      options: ['acting', 'comedy', 'dance', 'keyboards', 'oratory', 'percussion', 'singing', 'strings', 'winds'].map((id) => ({ id, effects: [byRank('performance', ONE_TWO, `for ${id}`)] })) }] },
+  // Wary Disarmament, p. 265.
+  { entry_id: 'ece54eda-2193-4244-8376-c1f7b5408b42',
+    effects: ['ac', ...SAVES.map((s) => `saves.${s}`)].map((n) => circumstance(n, 2, 'against a device or trap you trigger while disarming it')) },
+  // Weapon Proficiency, p. 265.
+  { entry_id: '9aefc55a-0765-4999-9822-c418ddaaa50b',
+    choices: [{ id: 'weapons', level: 1, options: [{ id: 'martial', effects: [rank('weapons.martial', 1), rank('weapons.martial', 2, 11)] }, { id: 'advanced_weapon', when: { node: 'rank.weapons.martial', min: 1 } }],
+      text: 'You become trained in all martial weapons. If you were already trained in all martial weapons, you become trained in one advanced weapon of your choice.' }],
+    not_encoded: ["Weapon Proficiency: one advanced weapon of your choice, trained and expert from 11th level, isn't read: its Strike still shows as untrained in advanced weapons"] },
+];
