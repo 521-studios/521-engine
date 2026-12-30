@@ -39,7 +39,8 @@ function answersOf(feat, note, choices, edition) {
   if (name) return entryId(name) in SKILL_ATTRIBUTES || (/ Lore$/.test(name) && !/ (?:or|and) |[,(]/.test(name)) ? { [id]: { value: entryId(name), name } } : undefined;
   const lore = /^with the chosen lore$/i.test(note);
   if (!lore && !/^(?:(?:with|in) (?:your|the) chosen skill|with that skill|with the skill you chose to become trained in\b.*)$/i.test(note)) return undefined;
-  const from = choices.filter((c) => /^skill/.test(c.id) && c.count === undefined && lore === (c.new !== undefined));
+  // A choice of any skill has new too (fc82.45), beside its list; a Lore's has no list.
+  const from = choices.filter((c) => /^skill/.test(c.id) && c.count === undefined && lore === (c.new !== undefined && c.from === undefined));
   return from.length === 1 ? { [id]: { pick: `{app}/${from[0].id}` } } : undefined;
 }
 
@@ -118,7 +119,7 @@ function backgroundRules(published) {
     const answered = []; // the notes a grant's answer covers, so a sentence isn't quoted for them
     // An entry print gives only on a condition ("If you have the Underdog persona trait") isn't given; it's quoted (review of #162).
     const conditional = (e, what) => (typeof e?.condition === 'string' ? (not_encoded.push(`${published.name}: ${what} "${e.condition}": not on the sheet`), true) : false);
-    const before = (s) => ({ target: `skills.before_class.${s}`, value: 1 });
+    const before = (s) => ({ target: `skills.before_class.${s}`, op: 'rank', value: 1 });
     const names_ = (e) => list(e?.choices).map((c) => c?.name).filter((x) => typeof x === 'string');
     for (const e of list(training.skills)) {
       const names = names_(e);
@@ -129,7 +130,7 @@ function backgroundRules(published) {
       // Only choices take an id, so a fixed skill doesn't move them: 'skill', 'skill-2'.
       const next = () => `skill${skill++ ? `-${skill}` : ''}`;
       const lore = (x) => /\blore$/i.test(x);
-      if (!names.length) { choices.push({ id: next(), level: 1, ...many, from: { list: 'skills' }, text, effects: [rankUp('skills.{pick}', 1), before('{pick}')] }); continue; }
+      if (!names.length) { choices.push({ id: next(), level: 1, ...many, from: { list: 'skills' }, new: 'skill', text, effects: [rankUp('skills.{pick}', 1), before('{pick}')] }); continue; }
       // "Lore" alone is a Lore the player names.
       if (names.some((x) => x.toLowerCase() === 'lore')) { choices.push({ id: next(), level: 1, ...many, new: 'skill', text, effects: [rankUp('skills.{pick}', 1)] }); continue; }
       const ids = names.map(entryId);
@@ -363,7 +364,7 @@ function classRules(published) {
     // Intelligence plus the class's number, at least 0, plus one per skill the class trains that was already trained.
     nodes['class.{app}.skill_slots'] = { base: 0 };
     effects.push({ target: 'class.{app}.skill_slots', compute: SKILL_SLOTS, args: { min: 0, plus: p.additional_skills, trains: 'class.{app}.trains', skills: Object.keys(SKILL_ATTRIBUTES) } });
-    choices.push({ id: 'skills', level: 1, count: { node: 'class.{app}.skill_slots' }, distinct: true, from: { list: 'skills' },
+    choices.push({ id: 'skills', level: 1, count: { node: 'class.{app}.skill_slots' }, distinct: true, from: { list: 'skills' }, new: 'skill',
       text: "If your class would make you trained in a skill you're already trained in (typically due to your background), you can select another skill to become trained in. (Player Core p. 92)",
       effects: [rankUp('skills.{pick}', 1)] });
   }
@@ -376,7 +377,7 @@ function classRules(published) {
       if (f === `${published.name.toLowerCase()} feat`) choices.push(feat(`${cls}-feat-${level}`, level, [cls], 'class'));
       else if (f === 'skill feat') choices.push(feat(`skill-feat-${level}`, level, ['skill'], 'skill'));
       else if (f === 'general feat') choices.push(feat(`general-feat-${level}`, level, ['general'], 'general'));
-      else if (f === 'skill increase') choices.push({ id: `skill-increase-${level}`, level, from: { list: 'skills' }, effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
+      else if (f === 'skill increase') choices.push({ id: `skill-increase-${level}`, level, from: { list: 'skills' }, new: 'skill', effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
       else if (!GIVEN.has(f)) features.push({ level, name: String(raw) });
     }
   }

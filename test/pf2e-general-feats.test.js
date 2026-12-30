@@ -71,7 +71,7 @@ test('Untrained Improvisation: level - 2, - 1 from 5th, the level from 7th, only
 
 test('Additional Lore: trained, and its own increase at 3rd, 7th and 15th', () => {
   assert.deepEqual([1, 3, 7, 15].map((l) => on('63c7', l, { lore: 'legal_lore' }).n('rank.skills.legal_lore')), [1, 2, 3, 4]);
-  assert.deepEqual([on('63c7', 1, { lore: 'legal_lore' }).own, on('63c7', 8, { lore: 'athletics' }).own], [[], [['off_list', 'rule', 'not a new skill']]], 'a core skill is no Lore');
+  assert.deepEqual([on('63c7', 1, { lore: 'sailing_lore' }).own, on('63c7', 8, { lore: 'athletics' }).own], [[], [['off_list', 'rule', 'not a new skill']]], 'a core skill is no Lore');
 });
 
 test('Multilingual: two languages, a third at Society master; common and uncommon are on its list, others ask the GM', () => {
@@ -85,7 +85,8 @@ test('Multilingual: two languages, a third at Society master; common and uncommo
 });
 
 test('Armor and Weapon Proficiency: a type out of turn is marked; expert from 13th and 11th', () => {
-  assert.deepEqual(on('6897', 1, { armor: 'heavy' }).own, [], 'the Fighter has medium');
+  assert.deepEqual(['light', 'heavy'].map((armor) => on('6897', 1, { armor }).own), [[['nothing_new', 'info', undefined]], [['nothing_new', 'info', undefined]]], 'in turn, but the Fighter has every armor');
+  assert.deepEqual([on('9aef', 1, { weapons: 'martial' }).own.map((m) => m[0]), on('6897', 13, { armor: 'heavy' }).own.map((m) => m[0])], [['nothing_new'], ['nothing_new']], 'a Fighter is expert in it from 11th');
   const heavy = (l) => on('6897', l, { armor: 'heavy' }).graph.explain('rank.armor.heavy').modifiers.filter((m) => String(m.source).endsWith(G(10))).map((m) => m.value);
   assert.deepEqual([heavy(12), heavy(13)], [[1], [1, 2]]);
   const r = on('9aef', 1, { weapons: 'advanced_weapon' });
@@ -119,10 +120,13 @@ test('Fleet, Adopted Ancestry, Automatic Knowledge', () => {
   assert.deepEqual(on('8aff', 1, { 'pet-abilities': ['scent', 'speech'] }).own, [['off_list', 'ask', 'needs access, ask your GM']]);
   assert.deepEqual(on('8c34', 1, { ancestry: 'kholo' }).own, [['off_list', 'ask', 'needs access, ask your GM']]);
   assert.deepEqual(on('a2f2', 1, { skill: 'athletics' }).own, [['off_list', 'rule', 'not in options']]);
-  assert.deepEqual(on('a2f2', 1, { skill: 'arcana' }).own, [['off_list', 'rule', 'not in options']], 'not an expert');
+  assert.deepEqual(on('a2f2', 1, { skill: 'arcana' }).own, [['off_list', 'rule', 'needs rank.skills.arcana at 2 or more']]);
 });
 
 test('a user record\'s option can\'t carry effects', () => {
+  for (const [more, why] of [[{ made: 'skill' }, "made isn't allowed"], [{ when: { node: 'ac', min: 1 } }, "when isn't allowed"], [{ distinct: 'assurance' }, 'distinct has the wrong shape']]) {
+    assert.deepEqual(checkUserRecord({ name: 'x', choices: [{ id: 'c', options: ['a'], ...more }] }).errors, [`choices/0: ${why}`]);
+  }
   const { ok, errors } = checkUserRecord({ name: 'x', choices: [{ id: 'c', options: [{ id: 'a', effects: [{ target: 'ac', value: 1 }] }] }] });
   assert.deepEqual([ok, errors], [false, ["choices/0: an option can't carry effects; use the choice's"]]);
 });
@@ -166,6 +170,9 @@ test('an answer that takes the background\'s own pick: open until it is made, an
   }
   const own = withBackground(scholar, [pickOf('skill', 'nature', 2), pickOf('assurance/skill', 'athletics', 1)]);
   assert.deepEqual([own.feat.picks.skill.map((p) => p.id), own.mine], [['nature', 'athletics'], [['over_count', G(1)]]], 'the grant\'s answer comes first, though its pick is later');
+  // Raised by Belief: any skill, with its new for a Lore, is still the chosen skill.
+  const belief = background('Assurance', 'with that skill', [[]]);
+  assert.deepEqual([withBackground(belief, [pickOf('skill', 'nature', 1)]).feat.picks.skill[0].id, withBackground(belief).waits], ['nature', [`${BG_STEP}/skill`]]);
   assert.deepEqual(withBackground(background('Assurance', 'with the chosen lore', [['Acrobatics'], ['Driving Lore', 'Piloting Lore']]), [pickOf('skill', 'driving_lore', 1)]).feat.picks.skill[0].id, 'driving_lore');
 });
 
@@ -210,4 +217,82 @@ test('an answer read from another answer, and one whose smaller step waits on a 
     assert.equal(r.picks.find((p) => p.grant?.endsWith('/assurance')).value, 'boneyard_lore', 'the pick that counts');
   }
   assert.equal(mergeOverlay(background('Assurance', 'with Piloting Lore or Driving Lore')).grants[0].answers, undefined, 'two Lores name no answer');
+});
+
+// Lores in skill choices, a feat's second copy, and picks that give nothing new (fc82.45, fc82.44). withBackground is
+// Player Core's Skilled Human Fighter; the background is the one under test.
+const HERITAGE = F1.steps.find((s) => s.params.slot === 'root/heritage').id;
+const CLASS = F1.steps.find((s) => s.params.slot === 'root/class').id;
+const SKILLED = F1.steps.find((s) => s.params.slot === `${HERITAGE}/skill`).id;
+const swapped = (published, step, pick, more = [], level = 1) => {
+  const steps = F1.steps.filter((s) => !String(s.params.slot).startsWith(`${BG_STEP}/`))
+    .map((s) => (s.id === step ? { ...s, params: { ...s.params, pick } } : s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: level } } } : s));
+  const r = build(byKey.get('pf2e:rules:character'), [...steps, ...more], (ref) => (ref.game_id === BG_REF.game_id ? mergeOverlay(published) : ref.entry_id && !byKey.has(ref.game_id) ? record(ref.entry_id, ref.name) : byKey.get(ref.game_id ?? ref.id)), { registry: REGISTRY, lists: LISTS });
+  return Object.assign(r, { got: r.marks.filter((m) => !['given', 'over_count', 'repeated'].includes(m.code)).map((m) => [m.step, m.code]) });
+};
+const giving = (n, start, choice, pick, level = 1) => [{ kind: 'give', id: G(n), v: 1, params: { record: { entry_id: id(start) }, level } }, { kind: 'choice', id: G(n + 1), v: 1, params: { slot: `${G(n)}/${choice}`, pick } }];
+
+test('a Lore in any skill choice is made, applied and unmarked, and keeps its printed name', () => {
+  const sea = { value: 'sailing_lore', name: 'Sailing Lore' };
+  const plain = background('Quick Repair');
+  const human = swapped(plain, SKILLED, sea, [], 5);
+  assert.deepEqual([human.got, human.graph.resolve('rank.skills.sailing_lore')], [[], 2]);
+  const cls = F1.steps.find((s) => s.params.slot === `${CLASS}/skills`).id;
+  const raised = swapped(plain, cls, sea, [{ kind: 'choice', id: '01JG4Z00000000000000000001', v: 1, params: { slot: `${CLASS}/skill-increase-3`, pick: { value: 'sailing_lore' } } }], 3);
+  assert.deepEqual([raised.got, raised.graph.resolve('rank.skills.sailing_lore'), raised.graph.explain('rank.skills.sailing_lore').data.label], [[], 2, 'Sailing Lore'], 'the increase has the smaller step id, but no name');
+  assert.deepEqual(swapped(plain, SKILLED, { value: 'athletcs' }).got, [[SKILLED, 'off_list']]);
+});
+
+test('a skill two choices train: the background\'s and the class\'s give another pick (Player Core p. 92), the rest are marked', () => {
+  const bg = (names) => background('Quick Repair', undefined, names.map((n) => [n]));
+  // Athletics is the class's own (its choice of two), so neither the background nor the class pick is wasted.
+  assert.deepEqual(swapped(bg(['Athletics']), SKILLED, { value: 'stealth' }).got, []);
+  assert.deepEqual(swapped(bg([]), SKILLED, { value: 'athletics' }).got, []);
+  for (const [level, marks] of [[1, [[SKILLED, 'nothing_new']]], [4, [[SKILLED, 'nothing_new']]], [5, []]]) {
+    assert.deepEqual(swapped(bg(['Stealth']), SKILLED, { value: 'stealth' }, [], level).got, marks, `expert from 5th: ${level}`);
+  }
+  // Before the class, so the class's free pick of Medicine is the wasted one, though its step id is smaller.
+  assert.deepEqual(swapped(bg([]), SKILLED, { value: 'medicine' }).got.map(([, c]) => c), ['nothing_new']);
+  // A Lore has no other pick to give, whether the background trains it or a feat it grants does.
+  const lore = { value: 'boneyard_lore' };
+  assert.deepEqual(swapped(bg(['Boneyard Lore']), SKILLED, lore).got, [[SKILLED, 'nothing_new']]);
+  assert.deepEqual(swapped(background('Additional Lore', 'for Boneyard Lore'), SKILLED, lore).got, [[SKILLED, 'nothing_new']]);
+});
+
+test('Assurance needs a trained skill; Automatic Knowledge takes an expert Lore', () => {
+  assert.deepEqual([on('a0d9', 1, { skill: 'athletics' }).own, on('a0d9', 1, { skill: 'legal_lore' }).own], [[], []]);
+  assert.deepEqual([on('a0d9', 1, { skill: 'arcana' }).own, on('a0d9', 1, { skill: 'sailing_lore' }).own], [[['off_list', 'rule', 'needs rank.skills.arcana at 1 or more']], [['off_list', 'rule', 'not on list skills']]]);
+  const expert = giving(5, '63c7', 'lore', { value: 'sailing_lore' });
+  assert.deepEqual([on('a2f2', 3, { skill: 'sailing_lore' }, expert).own, on('a2f2', 2, { skill: 'sailing_lore' }, expert).own], [[], [['off_list', 'rule', 'needs rank.skills.sailing_lore at 2 or more']]]);
+});
+
+test('a Lore Assurance takes shows its printed name, and an empty name is none', () => {
+  const steps = (name) => [...giving(3, '52e2', 'skill', { value: 'mi_go_lore', name }), ...giving(5, '52e2', 'skill', { value: 'mi_go_lore', name: 'Mi-Go Lore' }), ...giving(7, 'a0d9', 'skill', { value: 'mi_go_lore' })];
+  for (const name of ['', null, undefined]) {
+    const { character, stat_block } = characterDocument(swapped(background('Quick Repair'), SKILLED, { value: 'stealth' }, steps(name)), { name: 'X' }).json;
+    assert.deepEqual([character.feats.filter((f) => f.picks?.skill).at(-1).picks.skill, stat_block.statistics.skills.some((s) => s.name === 'Mi-Go Lore')], [[{ id: 'mi_go_lore', name: 'Mi-Go Lore' }], true], String(name));
+  }
+});
+
+test('a second copy of a feat takes a different pick, across editions, with one mark', () => {
+  const again = (start, choice, first, second, other = start) => on(start, 7, { [choice]: first }, giving(5, other, choice, { value: second })).marks.filter((m) => m.step).map((m) => [m.code, m.step, m.by]);
+  const same = (n) => [['not_distinct', G(n), n === 6 ? G(10) : G(6)]];
+  assert.deepEqual([again('a0d9', 'skill', 'athletics', 'athletics', '960d'), again('a0d9', 'skill', 'athletics', 'survival')], [same(10), []], 'legacy Assurance too');
+  assert.deepEqual(again('52e2', 'skill', 'arcana', 'arcana'), same(10), 'Skill Training: no nothing_new beside it');
+  assert.deepEqual(again('63c7', 'lore', 'sea_lore', 'sea_lore'), same(10));
+  assert.deepEqual(again('4696', 'terrain', 'forest', 'forest'), same(10));
+  assert.deepEqual(again('84c9', 'terrain', 'snow', 'snow'), same(10));
+});
+
+test('a grant\'s answer is in the group and never marked; under a feat crossed out whole it isn\'t in it', () => {
+  const athletics = background('Assurance', 'with Athletics');
+  const answer = `${BG_STEP}/assurance`;
+  const cross = { kind: 'cross', id: G(20), v: 1, params: { on: { app: answer } } };
+  const mine = giving(5, 'a0d9', 'skill', { value: 'athletics' });
+  const marks = (more, pub = athletics) => swapped(pub, SKILLED, { value: 'stealth' }, more).marks.filter((m) => m.code === 'not_distinct').map((m) => [m.step, m.by]);
+  assert.deepEqual([marks(mine), marks([...mine, cross])], [[[G(6), `${answer}/skill`]], []]);
+  const own = { kind: 'choice', id: G(8), v: 1, params: { slot: `${answer}/skill`, pick: { value: 'survival' } } };
+  assert.deepEqual(marks([own, cross, ...giving(5, 'a0d9', 'skill', { value: 'survival' })]), [[G(8), G(6)]], 'a person\'s own pick there still counts');
+  const twice = { ...athletics, background: { benefits: { text: '', training: { skills: [], feats: [0, 1].flatMap(() => athletics.background.benefits.training.feats) } } } };
+  assert.deepEqual([swapped(twice, SKILLED, { value: 'stealth' }).picks.filter((p) => p.grant).length, marks([], twice)], [2, []]);
 });

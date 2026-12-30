@@ -194,9 +194,14 @@ function write(result, { name, license } = {}, graph, drawn) {
   const givenApps = applications.filter((a) => a.how === 'given').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
   // What a feat's own value choices hold, by choice id, with printed names (fc82.39: "Assurance (Athletics)"): a grant's
   // answer first, then people's picks by step id.
+  // A pick of a Lore something else made (Assurance's) takes the Lore's own name.
+  const loreName = (c, s) => {
+    const label = (c.new ?? c.made) === 'skill' && graph.hasNode(`rank.skills.${s}`) ? graph.explain(`rank.skills.${s}`).data?.label : undefined;
+    return label !== s ? label : undefined;
+  };
   const picked = (a) => {
     const of = (a.record.choices ?? []).map((c) => [c.id, picks.filter((p) => p.slot === `${a.path}/${c.id}` && typeof p.value === 'string')
-      .sort((p, q) => (q.grant !== undefined) - (p.grant !== undefined) || cmp(p.step ?? '', q.step ?? '')).map((p) => ({ id: p.value, name: p.name ?? title(p.value) }))]).filter(([, ps]) => ps.length);
+      .sort((p, q) => (q.grant !== undefined) - (p.grant !== undefined) || cmp(p.step ?? '', q.step ?? '')).map((p) => ({ id: p.value, name: p.name || loreName(c, p.value) || title(p.value) }))]).filter(([, ps]) => ps.length);
     return of.length ? { picks: Object.fromEntries(of) } : {};
   };
   const feats = applications.filter((a) => a.record.type === 'feat')

@@ -61,7 +61,7 @@ test('a value pick that is not a name, or whose target is missing, waits', () =>
 test('an expansion runs once, under new, and two picks of one name share it', () => {
   const records = { f: rec('f', { choices: [{ id: 'lore', level: 1, new: 'thing', effects: [{ target: 'rank.t.{pick}', op: 'rank', value: 2 }] }] }) };
   const r = run(records, [choice('A', 'root/lore', { value: 'legal', name: 'Legal Lore' }), choice('B', 'root/pick', { id: 'f' }), choice('C', 'B/lore', { value: 'legal' })]);
-  assert.deepEqual(r.marks, []);
+  assert.deepEqual(r.marks, [{ code: 'nothing_new', step: 'A', slot: 'root/lore', by: ['f@C'], kind: 'info' }], 'C gives rank 2');
   assert.equal(r.graph.resolve('rank.t.legal'), 2);
   assert.equal(r.graph.explain('rank.t.legal').data.label, 'Legal Lore');
   assert.deepEqual(r.applications.map((a) => a.path), ['root', 'B']);
@@ -162,6 +162,7 @@ test("a level outside the choice's range waits, a number choice's own node takes
     assert.deepEqual(r.marks.filter((m) => m.code !== 'over_count').map(({ code, step, by, app, first }) => ({ code, step, by, app, first })), [
       { code: 'superseded', step: 'L2', by: 'L1', app: undefined, first: undefined },
       { code: 'repeated', step: undefined, by: undefined, app: 'B', first: 'A' },
+      { code: 'nothing_new', step: 'S2', by: ['root-record@S1'], app: undefined, first: undefined },
     ]);
     assert.equal(r.graph.explain('rank.t.legal').data.label, 'One');
   }
@@ -223,7 +224,7 @@ test('many cycles drop in few rounds; a missing pool names its choices; distinct
   const root = { ...ROOT, choices: [{ id: 'p', level: 1, pool: 'nope', options: ['x'], effects: [{ target: 'a.{pick}', value: 1 }] }, { id: 'q', level: 1, pool: 'nope', distinct: true, from: { type: 'feat' } }] };
   const v = (version) => ({ entry_id: 'e1', version });
   const two = build(root, [choice('A', 'root/q', v('1.3')), choice('B', 'root/q', v('1.4'))], () => rec('f'));
-  assert.deepEqual(two.marks, [{ code: 'repeated', app: 'B', record: 'f', first: 'A', kind: 'rule' }, { code: 'not_distinct', step: 'B', slot: 'root/q', kind: 'rule' }, { code: 'bad_reference', slots: ['root/p', 'root/q'], node: 'nope', kind: 'fault' }]);
+  assert.deepEqual(two.marks, [{ code: 'repeated', app: 'B', record: 'f', first: 'A', kind: 'rule' }, { code: 'not_distinct', step: 'B', slot: 'root/q', by: 'A', kind: 'rule' }, { code: 'bad_reference', slots: ['root/p', 'root/q'], node: 'nope', kind: 'fault' }]);
 });
 
 // fc82 step 4 PR 4 (521-Architect, #92): each equipped weapon is its own Strike, so a weapon record puts {app} in
@@ -271,4 +272,55 @@ test('an option with when is on the list while its node is in range, inclusive; 
   // access offers values off the list, not an option whose when fails.
   assert.deepEqual([marks(when({ node: 'a.x', min: 1 }, true), 'y'), marks(when({ node: 'a.x', min: 1 }, true), 'z')], [[['off_list', 'not in options']], [['off_list', 'needs access, ask your GM']]]);
   assert.deepEqual(marks(when({ node: 'no.such', min: 1 }), 'y'), [['bad_reference', 'no.such']]);
+});
+
+// fc82.44 and fc82.45 (doc 14 §4, §5).
+const SKILLS = {
+  id: 'skills', nodes: { level: { base: 1 }, 'rank.s.climb': { base: 0, data: { fold: 'rank' } }, 'rank.s.swim': { base: 0, data: { fold: 'rank' } } },
+  expansions: { s: { names: { end: '_lore', text: 'not a skill or a Lore' }, nodes: { 'rank.s.{new}': { base: 0, data: { fold: 'rank' } } }, effects: [] } },
+  choices: [
+    { id: 'level', level: 1, number: { min: 1, max: 20 }, node: 'level' },
+    { id: 'train', level: 1, count: 3, from: { list: 's' }, new: 's', effects: [{ target: 'rank.s.{pick}', op: 'rank', value: 1 }] },
+    { id: 'raise', level: 3, count: 3, from: { list: 's' }, new: 's', effects: [{ target: 'rank.s.{pick}', op: 'increase' }] },
+    { id: 'late', level: 7, count: 3, from: { list: 's' }, new: 's', effects: [{ target: 'rank.s.{pick}', op: 'rank', value: 1 }] },
+    { id: 'own', level: 1, count: 3, new: 's', effects: [{ target: 'rank.s.{pick}', op: 'rank', value: 1 }] },
+    { id: 'use', level: 1, count: 3, from: { list: 's' }, made: 's', when: { node: 'rank.s.{pick}', min: 1 }, distinct: 'use' },
+    { id: 'use-2', level: 1, options: ['climb', { id: 'swim', when: { node: 'level', min: 5 } }], made: 's', when: { node: 'rank.s.{pick}', min: 1, max: 2 }, distinct: 'use' },
+  ],
+};
+const skills = (level, picks, order = (x) => x) => {
+  const r = build(SKILLS, order([choice('L', 'root/level', { number: level }), ...picks.map(([slot, value], i) => choice(`S${i}`, `root/${slot}`, { value }))]), () => null, { lists: { s: ['climb', 'swim'] } });
+  return Object.assign(r, { got: r.marks.map((m) => [m.step, m.code, m.reason ?? m.by]) });
+};
+
+test('new beside a list makes what the list lacks, by names the expansion allows; made only takes what is made', () => {
+  assert.deepEqual([skills(3, [['train', 'sea_lore'], ['raise', 'sea_lore']]), skills(3, [['raise', 'sea_lore']])].map((r) => [r.got, r.graph.resolve('rank.s.sea_lore')]), [[[], 2], [[], 1]]);
+  for (const slot of ['train', 'own']) {
+    const typo = skills(1, [[slot, 'clmb']]);
+    assert.deepEqual([typo.got, typo.graph.resolve('rank.s.clmb')], [[['S0', 'off_list', 'not a skill or a Lore']], 1], 'made and applied, but marked');
+  }
+  assert.deepEqual(skills(1, [['own', 'climb']]).got, [['S0', 'off_list', 'not a new s']]);
+  assert.deepEqual(skills(1, [['use', 'sea_lore'], ['use-2', 'air_lore']]).got, [['S0', 'off_list', 'not on list s'], ['S1', 'off_list', 'not in options']], 'no bad_reference for a Lore nobody made');
+  assert.deepEqual(skills(1, [['train', 'sea_lore'], ['train', 'air_lore'], ['use', 'sea_lore'], ['use-2', 'air_lore']]).got, []);
+});
+
+test("a choice's when reads its pick's node, after the list, and with an option's own", () => {
+  assert.deepEqual(skills(1, [['use', 'climb']]).got, [['S0', 'off_list', 'needs rank.s.climb at 1 or more']]);
+  assert.deepEqual(skills(1, [['train', 'swim'], ['use-2', 'swim']]).got, [['S1', 'off_list', 'not in options']]);
+  assert.deepEqual([skills(5, [['use-2', 'swim']]).got, skills(5, [['train', 'swim'], ['use-2', 'swim']]).got], [[['S0', 'off_list', 'needs rank.s.swim at 1 or more']], []]);
+  assert.deepEqual(skills(3, [['train', 'climb'], ['raise', 'climb'], ['raise', 'climb'], ['use-2', 'climb']]).got, [['S3', 'off_list', 'needs rank.s.climb at 2 or less']]);
+});
+
+test('a distinct group spans slots: the later step is marked, with the one that has it, in either stored order', () => {
+  for (const order of [(x) => x, (x) => [...x].reverse()]) {
+    assert.deepEqual(skills(1, [['train', 'climb'], ['use-2', 'climb'], ['use', 'climb']], order).got, [['S2', 'not_distinct', 'S1']]);
+  }
+});
+
+test('nothing_new: a rank already there before its level, increases included, or given at its level', () => {
+  const climb = (level, ...slots) => skills(level, slots.map((s) => [s, 'climb'])).got;
+  assert.deepEqual(climb(7, 'late', 'raise'), [['S0', 'nothing_new', ['skills@S1']]], 'trained by the increase at 3rd');
+  assert.deepEqual(climb(3, 'train', 'raise'), []);
+  assert.deepEqual(climb(7, 'late', 'train'), [['S0', 'nothing_new', ['skills@S1']]], 'the lower level gives it, whatever the step ids');
+  assert.deepEqual(climb(1, 'train', 'train', 'train'), [['S2', 'nothing_new', ['skills@S0']], ['S1', 'nothing_new', ['skills@S0']]], 'one is left');
 });

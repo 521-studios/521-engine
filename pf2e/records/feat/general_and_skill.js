@@ -10,15 +10,16 @@ const circumstance = (target, value, situation) => ({ target, value, bonus_type:
 const byRank = (skill, by, situation, more = {}) => ({ target: `skills.${skill}`, compute: BY_RANK, args: { rank: `rank.skills.${skill}`, by, ...more }, bonus_type: 'circumstance', situation });
 const ONE_TWO = [1, 1, 1, 2, 2];
 const SAVES = ['fortitude', 'reflex', 'will'];
-// "Choose a skill you're trained in": the pick has no number of its own on the sheet.
-const assurance = (entry_id) => ({ entry_id, choices: [{ id: 'skill', level: 1, from: { list: 'skills' }, text: "Choose a skill you're trained in." }] });
+// "Choose a skill you're trained in": the pick has no number of its own on the sheet. "Each time, choose a different
+// skill": one distinct group for both editions.
+const assurance = (entry_id) => ({ entry_id, choices: [{ id: 'skill', level: 1, from: { list: 'skills' }, made: 'skill', when: { node: 'rank.skills.{pick}', min: 1 }, distinct: 'assurance', text: "Choose a skill you're trained in." }] });
 
 export default [
   // Additional Lore, p. 252. "At 3rd, 7th, and 15th levels, you gain an additional skill increase you can apply only to the chosen Lore subcategory."
   // Taken later, it has the increases of the levels already passed at once (at 8th, rank 3). Print doesn't settle that; it's our reading.
   // Core Rulebook p. 258 (legacy) says the same.
   ...['63c799b2-0e41-44e5-b6e1-59fcb03c5e6f', '655cba39-ecaf-42c1-b7b0-28123b1d01d6'].map((entry_id) => ({ entry_id,
-    choices: [{ id: 'lore', level: 1, new: 'skill', text: 'Choose a Lore skill subcategory.', effects: [rank('skills.{pick}', 1),
+    choices: [{ id: 'lore', level: 1, new: 'skill', distinct: 'additional_lore', text: 'Choose a Lore skill subcategory.', effects: [rank('skills.{pick}', 1),
       ...[3, 7, 15].map((level) => ({ target: 'rank.skills.{pick}', op: 'increase', level }))] }] })),
   // Adopted Ancestry, p. 252.
   { entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d',
@@ -46,9 +47,9 @@ export default [
   assurance('a0d9e06f-9aa6-48e8-8c1e-304503884162'), assurance('960d3d79-fe50-4a50-95d3-868039463efd'),
   // Automatic Knowledge, p. 252.
   { entry_id: 'a2f2226b-0d56-4959-94ec-8ed18fd7f15e',
-    choices: [{ id: 'skill', level: 1, options: ['arcana', 'crafting', 'medicine', 'nature', 'occultism', 'religion', 'society'].map((s) => ({ id: s, when: { node: `rank.skills.${s}`, min: 2 } })),
+    choices: [{ id: 'skill', level: 1, options: ['arcana', 'crafting', 'medicine', 'nature', 'occultism', 'religion', 'society'], made: 'skill', when: { node: 'rank.skills.{pick}', min: 2 }, distinct: 'automatic_knowledge',
       text: "Choose a skill you're an expert in that has the Recall Knowledge action and for which you have the Assurance feat." }],
-    not_encoded: ["Automatic Knowledge: whether you have Assurance with the skill isn't checked, and an expert Lore isn't offered"] },
+    not_encoded: ["Automatic Knowledge: whether you have Assurance with the skill isn't checked"] },
   // Bargain Hunter, p. 252.
   { entry_id: 'de0cd3de-464d-4c37-9a7c-f84e7a3cbef8',
     not_encoded: ['Bargain Hunter: "if you select Bargain Hunter during character creation at 1st level, you start play with an additional 2 gp." No money on the sheet'] },
@@ -126,7 +127,7 @@ export default [
     not_encoded: ["Sign Language: the sign languages of the languages you know aren't in the languages line"] },
   // Skill Training, p. 262. It can be taken after the class, so it isn't training from before it (skills.before_class).
   { entry_id: '52e2d466-eb46-4244-b763-bf1d6f3b2679',
-    choices: [{ id: 'skill', level: 1, from: { list: 'skills' }, text: 'You become trained in the skill of your choice.', effects: [rank('skills.{pick}', 1)] }] },
+    choices: [{ id: 'skill', level: 1, from: { list: 'skills' }, new: 'skill', distinct: 'skill_training', text: 'You become trained in the skill of your choice.', effects: [rank('skills.{pick}', 1)] }] },
   // Specialty Crafting, p. 262.
   { entry_id: '2d091102-d073-4ecf-b76a-9f6ea9bb8fa7',
     choices: [{ id: 'specialty', level: 1, text: "Select one of the specialties. If it's unclear whether the specialty applies, the GM decides.", options: [
@@ -145,11 +146,11 @@ export default [
     ].map(([id, items]) => ({ id, effects: [byRank('crafting', ONE_TWO, `to Craft ${items}`)] })) }] },
   // Terrain Expertise, p. 263.
   { entry_id: '46960020-566e-4dab-892d-3d1d497442c2',
-    choices: [{ id: 'terrain', level: 1, options: ['aquatic', 'arctic', 'desert', 'forest', 'mountain', 'plains', 'sky', 'swamp', 'underground']
+    choices: [{ id: 'terrain', level: 1, distinct: 'terrain_expertise', options: ['aquatic', 'arctic', 'desert', 'forest', 'mountain', 'plains', 'sky', 'swamp', 'underground']
       .map((id) => ({ id, effects: [circumstance('skills.survival', 1, `in ${id} terrain`)] })), text: 'Choose one type of terrain.' }] },
   // Terrain Stalker, p. 263.
   { entry_id: '84c914c1-11c9-448f-b0a2-a49188e14750',
-    choices: [{ id: 'terrain', level: 1, options: ['rubble', 'snow', 'underbrush'], text: 'Select one type of difficult terrain.' }] },
+    choices: [{ id: 'terrain', level: 1, distinct: 'terrain_stalker', options: ['rubble', 'snow', 'underbrush'], text: 'Select one type of difficult terrain.' }] },
   // Untrained Improvisation, p. 264. "This doesn't allow you to use the skill's trained actions."
   { entry_id: '396a828d-5038-41d9-80d6-a74f68aa9428',
     effects: Object.keys(SKILL_ATTRIBUTES).map((s) => ({ target: `skills.${s}`, compute: UNTRAINED_IMPROVISATION, args: { rank: `rank.skills.${s}` } })) },
