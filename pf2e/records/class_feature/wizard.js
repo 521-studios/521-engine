@@ -5,9 +5,25 @@ const rank = (n, value) => ({ target: `rank.${n}`, op: 'rank', value });
 const ability = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const subclass = (id, kind) => ({ choices: [{ id, level: 1, from: { type: 'subclass', class: 'wizard', kind } }] });
 
+const LEARNED = 'spellcasting.wizard.learned';
+const SPELL = { traits: ['arcane'], not_traits: ['cantrip'] };
+const book = (id, level, rest, from) => ({ id, level, ...rest, adds: LEARNED, from: { type: 'spell', ...from, access: ['uncommon', 'rare', 'unique'] } });
+
 export default [
   // The numbers and slots are print's (pf2e/records.js, spellRules).
-  feature('wizard-spellcasting', 'Wizard Spellcasting', { not_encoded: ["Wizard Spellcasting: your spellbook and the spells you prepare aren't on the sheet yet"] }),
+  // The spellbook (p. 194) is a list, so a spell from anywhere can be prepared; the school adds its curriculum's (records.js).
+  feature('wizard-spellcasting', 'Wizard Spellcasting', {
+    nodes: { [LEARNED]: { list: true } },
+    choices: [
+      book('book-cantrips', 1, { count: 10 }, { traits: ['arcane', 'cantrip'] }),
+      book('book-1', 1, { count: 5 }, { ...SPELL, level: { min: 1, max: 1 } }),
+      ...Array.from({ length: 19 }, (_, i) => i + 2).map((l) => book(`book-level-${l}`, l, { count: 2 }, { ...SPELL, level: { min: 1, max: Math.ceil(l / 2) } })),
+      // Learn a Spell: as many as you like, whenever.
+      book('learned', 1, { count: null, optional: true }, { traits: ['arcane'] }),
+      { id: 'prepare-cantrips', level: 1, daily: true, count: { node: 'spellcasting.wizard.cantrips' }, prepares: { class: 'wizard', cantrips: true }, from: { list: LEARNED, traits: ['cantrip'] } },
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => ({ id: `prepare-${r}`, level: 2 * r - 1, daily: true, count: { node: `spellcasting.wizard.slots.${r}` }, prepares: { class: 'wizard', rank: r }, from: { list: LEARNED, level: { max: r }, not_traits: ['cantrip'] } })),
+    ],
+  }),
   feature('arcane-thesis', 'Arcane Thesis', subclass('thesis', 'arcane_thesis')),
   feature('arcane-school', 'Arcane School', subclass('school', 'arcane_school')),
   feature('arcane-bond', 'Arcane Bond', {

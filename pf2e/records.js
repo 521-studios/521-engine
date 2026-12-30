@@ -23,6 +23,10 @@ export function overlayFor(ref) {
 // published languages or 582 traits share one. The host's lists use it too.
 export const entryId = (name) => String(name).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
+// A spell's id on a list (fc82.42), by name: every published pair of one name is one spell printed twice (521-Architect). The
+// prefix keeps "500 Toads" a name a pick can hold.
+export const spellId = (name) => `spell_${entryId(name)}`;
+
 // Rarity is about access to an ancestry or heritage, not a trait of the character.
 export const RARITY = new Set(['common', 'uncommon', 'rare', 'unique']);
 
@@ -239,6 +243,41 @@ function shieldAttacks(published) {
 // A Wizard's arcane school from print (fc82.42): its initial school spell, a focus spell, matched by name to its link. The
 // advanced one is the Advanced School Spell feat's. The curriculum isn't read yet, and a school's other parts (a branch, a
 // sin) are named, so nothing goes missing silently. undefined for any other subclass, and a legacy school, which prints no sections.
+// A published spell (fc82.42), without the rest of mergeOverlay: a book has up to 150, and none of its text is a rule the
+// sheet reads. Its rank is its level, and its traditions are among its traits, so the same filters read a spell and a feat.
+function spellRecord(published) {
+  const s = published.spell;
+  const traits = [...new Set([...list(s.traits).map((t) => t?.name), ...(s.spell_type === 'focus' ? ['focus'] : []),
+    ...list(s.spell_access).filter((a) => a?.access_type === 'tradition').map((a) => a.name)].filter((n) => typeof n === 'string' && n !== '').map(entryId))];
+  const own = { name: published.name, level: s.rank, traits };
+  return { id: published['entry-id'] ?? published['game-id'], type: 'spell', ...own, entry: { id: spellId(published.name), ...own, aonid: published.aonid }, json: published, effects: [] };
+}
+
+// The spells a curriculum prints ("1st: *alarm*, *charm*"), each with its link; missing: the ones without one.
+const CURRICULUM = /^\s*(?:cantrips|\d+(?:st|nd|rd|th)):(.*)$/gim;
+function curriculum(section) {
+  const spells = [];
+  const missing = [];
+  for (const [, line] of String(section?.text ?? '').matchAll(CURRICULUM)) for (const [, name] of line.matchAll(/\*([^*\\]+)\*(?:\\\*)?/g)) {
+    const link = list(section.links).find((l) => l?.name === name && l['game-obj'] === 'Spells');
+    if (link) spells.push({ id: spellId(name), name, aonid: link.aonid });
+    else missing.push(name);
+  }
+  for (const x of list(section?.sections)) { const more = curriculum(x); spells.push(...more.spells); missing.push(...more.missing); }
+  return { spells, missing };
+}
+// The book spells and prepared spells a school adds (Player Core pp. 194-198): at 1st level a curriculum cantrip and two 1st-rank
+// spells, then one spell of each new rank; and one more cantrip and spell of each rank prepared, from any of the
+// curriculum's in the book.
+const LEARNED = 'spellcasting.wizard.learned';
+const TAUGHT = 'spellcasting.wizard.curriculum';
+const CURRICULUM_CHOICES = [
+  { id: 'curriculum-cantrip', level: 1, adds: LEARNED, from: { type: 'spell', traits: ['cantrip'], on_list: TAUGHT } },
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `curriculum-${r}`, level: 2 * r - 1, ...(r === 1 ? { count: 2 } : {}), adds: LEARNED, from: { type: 'spell', level: { min: r, max: r }, not_traits: ['cantrip'], on_list: TAUGHT } })),
+  { id: 'prepare-curriculum-cantrip', level: 1, daily: true, prepares: { class: 'wizard', cantrips: true }, from: { list: LEARNED, traits: ['cantrip'], on_list: TAUGHT } },
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `prepare-curriculum-${r}`, level: 2 * r - 1, daily: true, prepares: { class: 'wizard', rank: r }, from: { list: LEARNED, level: { max: r }, not_traits: ['cantrip'], on_list: TAUGHT } })),
+];
+
 function schoolRules(published) {
   const s = published?.subclass;
   if (published?.type !== 'subclass' || s?.class !== 'Wizard' || s.kind !== 'Arcane School') return undefined;
@@ -247,16 +286,23 @@ function schoolRules(published) {
   if (!spells) return undefined;
   const effects = [];
   const not_encoded = [];
+  const taught = new Map();
   const initial = /^\s*initial:\s*\*([^*]+)\*\s*$/im.exec(spells.text ?? '')?.[1].trim();
   const link = initial && list(spells.links).find((l) => l?.name === initial && l['game-obj'] === 'Spells' && Number.isInteger(l.aonid));
   if (link) effects.push({ target: 'spells.focus', op: 'add', entry: { id: `wizard:${entryId(initial)}`, name: initial, aonid: link.aonid, class: 'wizard', block: 'Wizard School Spells' } });
   else not_encoded.push(`${published.name}: ${initial ? `its initial school spell, ${initial}, has no link` : 'it prints no initial school spell of its own'}. Not on the sheet`);
   for (const x of sections) {
     const parts = list(x.sections).map((y) => y?.name).filter((n) => typeof n === 'string');
-    if (x.name === 'Curriculum') not_encoded.push(`${published.name}: its curriculum spells, and the extra cantrip and spell of each rank you prepare from them, aren't on the sheet yet`);
+    // A branch's or a sin's spells are offered with the rest: the list can't tell which one is yours.
+    const { spells: some, missing } = curriculum(x);
+    for (const s of some) if (!taught.has(s.id)) taught.set(s.id, s);
+    if (missing.length) not_encoded.push(`${published.name}: ${missing.join(', ')}: no link, so not in the curriculum`);
+    if (parts.length && some.length) not_encoded.push(`${published.name}: ${x.name} (${parts.join(', ')}): the curriculum has the spells of all of them, so take only your own's. Its other rules aren't on the sheet`);
     else if (parts.length) not_encoded.push(`${published.name}: ${x.name} (${parts.join(', ')}): not on the sheet`);
   }
-  return { nodes: {}, effects, choices: [], not_encoded };
+  if (!taught.size) return { nodes: {}, effects, choices: [], not_encoded };
+  effects.push(...[...taught.values()].map((entry) => ({ target: TAUGHT, op: 'add', entry })));
+  return { nodes: { [TAUGHT]: { list: true } }, effects, choices: CURRICULUM_CHOICES, not_encoded };
 }
 
 // The rules an ancestry's printed fields give (doc 14 §6, fc82.6), so its overlay never repeats a number: Hit Points
@@ -527,6 +573,7 @@ const repeatable = (text) => {
 };
 
 export function mergeOverlay(published, overlay, { variant } = {}) {
+  if (overlay == null && published?.type === 'spell' && published.spell) return spellRecord(published);
   // A published feat or heritage with no overlay and not reviewed as needing nothing says so (fc82.39), so a sheet
   // never looks complete when it isn't.
   const unread = overlay == null && !schoolRules(published) && ['feat', 'heritage', 'subclass'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);

@@ -15,3 +15,4 @@ Also (fc82.36), from pfsrd2-data at 4550874b32: Treasure Vault (Remastered)'s Ra
 Also (h1hn.64, bd he5ov): longsword_potency_striking_flaming_silver (remastered, +1 striking flaming, low-grade Silver Weapon) and longsword_cold_iron (legacy, Cold Iron Weapon, no grade), as the staging data API's apply route returned them at pfsrd2-data-api e7a8c1ee on 2026-12-28, with each rune's ids and stat_block.material.
 Also (fc82.38), from pfsrd2-data at 4550874b32: Player Core's Guard, in backgrounds/player_core/.
 Also (fc82.40), from pfsrd2-data at c1ae6bd8cc: the other six Player Core ancestries and every other Player Core heritage, in ancestries/player_core/ and heritages/player_core/.
+Also (fc82.42 PR 3), from pfsrd2-data at c1ae6bd8cc: ten spells, in spells/: Player Core's Detect Magic, Shield, Fireball, Force Barrage, Mist, Mystic Armor, Heal and Veil of Privacy, the Core Rulebook's Fireball, and NPC Core's 500 Toads.

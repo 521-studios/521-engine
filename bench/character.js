@@ -11,6 +11,9 @@ import { build } from '../src/build.js';
 import { Registry } from '../src/registry.js';
 import { USER_CAPS } from '../src/user.js';
 import { characterDocument, play } from '../pf2e/character.js';
+import { MODULES } from '../pf2e/modules.js';
+import { mergeOverlay, overlayFor, spellId } from '../pf2e/records.js';
+import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 
 const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS = ['acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature',
@@ -211,6 +214,58 @@ export function run({ now, runs = 15, warm = 3 }) {
       play_conditions: time(() => play(result, { conditions: [{ name: 'frightened', value: 2 }, { name: 'prone' }, { name: 'off-guard', against: 'the flanker' }] })),
     };
   };
+  // A spellbook (fc82.42 PR 3, 521-Architect): 64 or 150 spells in the book and 43 prepared, on the realistic character and
+  // on a 20th-level Wizard on the real root (its class and school records cut to the fields the rules read, no feats or
+  // ancestry). replay: every record merged already, as a host must keep them. first: nothing merged yet, a host's first build.
+  // A spell is made up, about the size of print's (10 KB).
+  const spell = (i) => {
+    const [name, cantrip] = [`Spell ${i}`, i < 11];
+    return { name, type: 'spell', 'entry-id': `spell:${i}`, aonid: i, sources: [{ name: 'Player Core', page: 1 }], spell: { name, rank: cantrip ? 1 : 1 + (i % 9), spell_type: cantrip ? 'cantrip' : 'spell', text: 'x'.repeat(8000),
+      traits: [cantrip ? 'Cantrip' : 'Fire', 'Concentrate', 'Manipulate'].map((t) => ({ name: t, text: 'y'.repeat(200) })), spell_access: ['arcane', 'primal'].map((t) => ({ access_type: 'tradition', name: t })) } };
+  };
+  const published = new Map(Array.from({ length: 150 }, (_, i) => spell(i)).map((p) => [p['entry-id'], p]));
+  const SLOTS = Array.from({ length: 20 }, (_, i) => ({ level: i + 1, cantrips: 5, slots: Object.fromEntries(Array.from({ length: 10 }, (_, r) => [r + 1, 2 * r + 1 > i + 1 ? 0 : r === 9 ? 1 : 2 * r + 1 === i + 1 ? 2 : 3])) }));
+  const WIZARD = { name: 'Wizard', type: 'class', 'entry-id': '94e5a738-8fdf-490d-9fa2-b5b381132730', sources: [], class: { hit_points: 6, key_attribute: { attributes: ['Intelligence'] }, spell_slots: { rows: SLOTS },
+    proficiencies: { spells: [{ name: 'arcane spell attack modifier', rank: 'trained' }] }, features: [{ name: 'Wizard Spellcasting', level: 1, text: 'your spell attack modifier and spell DC use your Intelligence modifier.' }] } };
+  const SCHOOL = { name: 'School', type: 'subclass', 'entry-id': 'school', sources: [], subclass: { class: 'Wizard', kind: 'Arcane School', sections: [{ name: 'School Spells', text: '' }, { name: 'Curriculum',
+    text: Array.from({ length: 10 }, (_, r) => `${r ? `${r}th` : 'cantrips'}: ${Array.from({ length: 2 }, (_, k) => `*Spell ${r ? 10 + r + 9 * k : k}*`).join(', ')}`).join('\n'),
+    links: Array.from({ length: 40 }, (_, i) => ({ name: `Spell ${i}`, 'game-obj': 'Spells', aonid: i })) }] } };
+  for (const p of [WIZARD, SCHOOL]) published.set(p['entry-id'], p);
+  const pf2e = new Registry();
+  for (const [h, fn] of Object.entries(MODULES)) pf2e.addModule(h, fn);
+  const book = (top, steps, load, slots, count, options) => {
+    let n = 0;
+    const pick = (slot, p) => ({ kind: 'choice', id: `01BENCHZ${String(n++).padStart(4, '0')}`, v: 1, params: { slot, pick: p } });
+    const all = [...steps, ...Array.from({ length: count }, (_, i) => pick(slots.book, { entry_id: `spell:${i}`, name: `Spell ${i}` })),
+      ...Array.from({ length: 43 }, (_, i) => (i < 6 ? pick(slots.cantrips, { value: spellId(`Spell ${i}`) }) : pick(slots.prepare(1 + (i % 9)), { value: spellId(`Spell ${11 + (i % 53)}`) })))];
+    const keep = (kept = new Map()) => (ref) => { const k = ref.entry_id ?? ref.id; if (!kept.has(k)) kept.set(k, load(ref)); return kept.get(k); };
+    const cached = keep();
+    const go = (l) => characterDocument(build(top, all, l, options), { name: 'Bench' });
+    const check = build(top, all, cached, options);
+    const at = Object.keys(check.held).find((l) => l.endsWith('.learned'));
+    if (check.status !== 'done' || check.held[at].length !== count || check.steps.some((s) => s.status !== 'applied')) throw new Error(`bench spellbook: ${check.status}, ${check.held[at].length} spells, ${JSON.stringify(check.steps.find((s) => s.status !== 'applied'))}`);
+    return { applications: check.applications.length, replay: time(() => go(cached)), first: time(() => go(keep())) };
+  };
+  // The Fist the root grants has no published record here, so it's a blank one.
+  const merged = (ref) => (published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref)) : ref.entry_id ? { id: ref.entry_id, name: ref.name, type: 'option' } : overlayFor(ref));
+  const spellbooks = {};
+  {
+    const base = generate({ shape: 'realistic' });
+    const list = 'spellcasting.wizard.learned';
+    const top = { ...base.root, nodes: { ...base.root.nodes, [list]: { list: true } }, choices: [...base.root.choices,
+      { id: 'book', level: 1, count: null, adds: list, from: { type: 'spell', traits: ['arcane'], access: ['uncommon', 'rare'] } },
+      ...Array.from({ length: 10 }, (_, r) => ({ id: `prepare-${r}`, level: 1, count: 10, daily: true, prepares: { class: 'wizard', ...(r ? { rank: r } : { cantrips: true }) }, from: { list, ...(r ? { not_traits: ['cantrip'] } : { traits: ['cantrip'] }) } }))] };
+    const load = (ref) => (ref.entry_id?.startsWith('spell:') ? merged(ref) : base.records.get(ref.id));
+    const real = overlayFor({ id: 'pf2e:rules:character' });
+    const [C, S] = ['01BENCHC', '01BENCHS'];
+    const steps = [['01BENCHA', 'root/level', { number: 20 }], [C, 'root/class', { entry_id: WIZARD['entry-id'], name: 'Wizard' }], [S, `${C}/arcane-school/school`, { entry_id: 'school', name: 'School' }]]
+      .map(([id, slot, pick]) => ({ kind: 'choice', id, v: 1, params: { slot, pick } }));
+    for (const n of [64, 150]) {
+      spellbooks[`realistic_${n}`] = book(top, base.steps, load, { book: 'root/book', cantrips: 'root/prepare-0', prepare: (r) => `root/prepare-${r}` }, n, { registry });
+      spellbooks[`wizard_${n}`] = book(real, steps, merged, { book: `${C}/wizard-spellcasting/learned`, cantrips: `${C}/wizard-spellcasting/prepare-cantrips`, prepare: (r) => `${C}/wizard-spellcasting/prepare-${r}` }, n,
+        { registry: pf2e, lists: { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES } });
+    }
+  }
   // Many cycles (521-Architect, #92): one record with n effects that each read their own target, so build() drops
   // every one. A user record could do this; the time sets the size cap user records need (doc 14 §7).
   const cycles = (n) => {
@@ -298,5 +353,5 @@ export function run({ now, runs = 15, warm = 3 }) {
   const fit = Math.floor((USER_CAPS.pairs - USER_CAPS.appends) / (USER_CAPS.appends + 1));
   user_worst.keyed_wild = switches([...Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:w${i}`, type: 'feat', name: `w${i}`, effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }] })),
     { id: 'user:wz', type: 'feat', name: 'wz', effects: Array.from({ length: fit }, (_, i) => ({ target: `${D}.*.count`, value: 1, ...(i % 2 ? { against: `line ${i}` } : {}) })) }]);
-  return { realistic: measure('realistic'), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst };
+  return { realistic: measure('realistic'), spellbooks, stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst };
 }
