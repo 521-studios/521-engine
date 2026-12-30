@@ -741,7 +741,7 @@ test('60qw: Nue\'s Monstrous Howl, two saves 2 apart, moves each once', () => {
   assert.deepEqual(howl(ELITE).saving_throw.map((st) => st.dc), [29, 31]);
   assert.match(howl(WEAK).text, /a DC 25 Will save \(DC 27 at night\)/);
 });
-test('60qw: the outcome fields take only a dc change, only after "DC "; "27/29" moves both', () => {
+test('60qw: the outcome fields take only a dc change, only where the text has a DC; "27/29" moves both', () => {
   const withHowl = () => {
     const doc = goblin();
     doc.stat_block.offense.offensive_actions.push({ offensive_action_type: 'ability', ability: {
@@ -758,6 +758,39 @@ test('60qw: the outcome fields take only a dc change, only after "DC "; "27/29" 
   assert.equal(howl.text, 'DC 29/31.');
   assert.deepEqual([howl.effect, howl.success, howl.failure, howl.critical_success, howl.critical_failure],
     ['A DC 29 save, 27 feet.', 'DC 29', 'DC 31', 'DC 31', 'DC 29 and DC 31']);
+});
+
+// The same cases as pfsrd2-data-api's Go engine.
+test('ggdro: a dc change rewrites only DCs in the text: not a distance, a duration, a Rupture value or a flat check\'s DC', () => {
+  // [the save's DC, the text, its text with Elite (+2)]; the same text in effect gives the same.
+  const cases = [
+    [30, 'Fire in a 30-foot cone (DC 30 basic Reflex save), then a 30 foot line.', 'Fire in a 30-foot cone (DC 32 basic Reflex save), then a 30 foot line.'],
+    [24, "It can't use it again for 24 hours. DC 24 Will.", "It can't use it again for 24 hours. DC 26 Will."],
+    [40, 'It can Escape, but the DC to do so is 40, rather than its Athletics DC.', 'It can Escape, but the DC to do so is 42, rather than its Athletics DC.'],
+    [18, 'the DC for its Stench ability increases to 18 and its Stealth bonus drops.', 'the DC for its Stench ability increases to 20 and its Stealth bonus drops.'],
+    [29, 'DC of 29, DC is 29, DC 29', 'DC of 31, DC is 31, DC 31'],
+    [40, 'DC 40, 6d6 acid, Escape DC 40, Rupture 40', 'DC 42, 6d6 acid, Escape DC 42, Rupture 40'],
+    [40, 'The cyst has AC 40, 50 HP.', 'The cyst has AC 40, 50 HP.'],
+    [30, 'It uses its own DC, pulling the target up to 30 feet closer.', 'It uses its own DC, pulling the target up to 30 feet closer.'],
+    [20, 'The flat check to stop the bleeding starts at DC 20.', 'The flat check to stop the bleeding starts at DC 20.'],
+    [20, 'The DC of the flat check to stop the bleeding starts at 20.', 'The DC of the flat check to stop the bleeding starts at 20.'],
+    [16, 'if the caster succeeds at a DC 16 secret flat check.', 'if the caster succeeds at a DC 16 secret flat check.'],
+    [15, 'It can attempt an additional flat DC 15 check.', 'It can attempt an additional flat DC 15 check.'],
+    [5, 'a flat check with a DC equal to 5 + its level', 'a flat check with a DC equal to 5 + its level'],
+    [19, '(DC 19 basic Reflex save), after which it must attempt a DC 15 flat check', '(DC 21 basic Reflex save), after which it must attempt a DC 15 flat check'],
+    [15, 'A DC 15 Will save; on a failure, a DC 15 flat check.', 'A DC 17 Will save; on a failure, a DC 15 flat check.'],
+    [22, 'a DC 15 flat check and then a DC 22 Will save', 'a DC 15 flat check and then a DC 24 Will save'],
+    [1, 'a DC 11 flat check (the DC of this flat check increases by 1 each round)', 'a DC 11 flat check (the DC of this flat check increases by 1 each round)'],
+    [22, 'a DC 15 flat check, and the DC to Escape is 22', 'a DC 15 flat check, and the DC to Escape is 24'],
+    [10, 'a DC 15 flat check, but with help the flat check is DC 10', 'a DC 15 flat check, but with help the flat check is DC 10'],
+    [21, 'must succeed at a DC 21 Will save or become flat-footed. Flat-footed creatures: DC 21.', 'must succeed at a DC 23 Will save or become flat-footed. Flat-footed creatures: DC 23.'],
+  ];
+  const withText = (text, saves) => applyTemplate({ name: 'X', stat_block: { creature_type: { level: 5 }, defense: { automatic_abilities: [{ name: 'Test', text, effect: text, saving_throw: saves.map((dc) => ({ dc, text: `DC ${dc}` })) }] } } }, ELITE).stat_block.defense.automatic_abilities[0];
+  for (const [dc, text, want] of cases) {
+    const a = withText(text, [dc]);
+    assert.deepEqual([a.text, a.effect, a.saving_throw[0].dc, a.saving_throw[0].text], [want, want, dc + 2, `DC ${dc + 2}`], text);
+  }
+  assert.equal(withText('DC 27, or DC 29 at night; range 27 feet', [27, 29]).text, 'DC 29, or DC 31 at night; range 27 feet', 'each once');
 });
 
 test('1exr: a template leaves a flat check\'s DC and its text alone', () => {

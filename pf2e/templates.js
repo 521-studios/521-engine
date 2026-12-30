@@ -284,21 +284,32 @@ function ancestorsOf(statBlock, path, parent) {
   return found;
 }
 
-// The outcome fields, where a changed dc is rewritten only where it follows "DC ".
+// The outcome fields, which only a changed dc is rewritten in.
 const DC_TEXT_KEYS = ['effect', 'success', 'failure', 'critical_success', 'critical_failure'];
-// The rewrites waiting for the end of the effect group being applied: map -> key -> old -> new. Done together, so a
-// number one rewrite writes is never rewritten again by the next (two saves 2 apart under +2).
+// Whether the number between before and after is a DC (ggdro, the same rule as pfsrd2-data-api's Go engine): "DC" stands
+// before it with no digit or stop between ("DC 30", "DC 27/29", "the DC to Escape is 29", "the DC drops to 25"), and it isn't a flat
+// check's, which is fixed (1exr). Any other number is a distance, a duration, a Rupture value or another thing's AC.
+const DC_LEAD = /\bDC\b[^\d.,;|\n]*(?:\d+\/)?$/;
+const FLAT_BEFORE = /\bflat (?:DC |check[^.;|\n]*)$/i;
+const FLAT_AFTER = /^ (?:[\w-]+ )?flat check/i;
+// "A DC 15 flat check, or a DC 20 Will save": a flat check that has its DC already doesn't take the next one.
+const FLAT_DONE = /\bDC \d+ (?:[\w-]+ )?flat check/gi;
+const isDcAt = (before, after) => DC_LEAD.test(before) && !FLAT_BEFORE.test(before.replace(FLAT_DONE, '')) && !FLAT_AFTER.test(after);
+// The rewrites waiting for the end of the effect group being applied: map -> key -> { dc, other } -> old -> new. A dc's
+// are written only where the text has a DC, any other number's only where it hasn't. Done together, so a number one
+// rewrite writes is never rewritten again by the next (two saves 2 apart under +2).
 let pendingText = null;
 function updateSiblingText(statBlock, target, rv, oldVal, newVal) {
   if (oldVal === newVal) return;
-  const keys = segmentsOf(target).at(-1) === 'dc' ? [...DISPLAY_TEXT_KEYS, ...DC_TEXT_KEYS] : DISPLAY_TEXT_KEYS;
+  const kind = segmentsOf(target).at(-1) === 'dc' ? 'dc' : 'other';
+  const keys = kind === 'dc' ? [...DISPLAY_TEXT_KEYS, ...DC_TEXT_KEYS] : DISPLAY_TEXT_KEYS;
   for (const m of ancestorsOf(statBlock, target, rv.parent)) {
     if (!pendingText.has(m)) pendingText.set(m, new Map());
     const byKey = pendingText.get(m);
     for (const key of keys) {
       if (typeof m[key] !== 'string') continue;
-      if (!byKey.has(key)) byKey.set(key, new Map());
-      const olds = byKey.get(key);
+      if (!byKey.has(key)) byKey.set(key, { dc: new Map(), other: new Map() });
+      const olds = byKey.get(key)[kind];
       if (!olds.has(formatNum(oldVal))) olds.set(formatNum(oldVal), formatNum(newVal));
     }
   }
@@ -317,10 +328,9 @@ function flushText() {
   for (const [m, byKey] of batch) {
     for (const [key, olds] of byKey) {
       if (typeof m[key] !== 'string') continue;
-      const lead = DC_TEXT_KEYS.includes(key) ? '(DC )' : '(^|[^\\d])';
       // (?!\d), not a consumed boundary, so "27/29" still finds the 29.
-      const pattern = new RegExp(`${lead}(${[...olds.keys()].map(escapeRegExp).join('|')})(?!\\d)`, 'g');
-      m[key] = m[key].replace(pattern, (_, a, n) => `${a}${olds.get(n)}`);
+      const pattern = new RegExp(`(^|[^\\d])(${[...olds.dc.keys(), ...olds.other.keys()].map(escapeRegExp).join('|')})(?!\\d)`, 'g');
+      m[key] = m[key].replace(pattern, (was, a, n, at, all) => `${a}${olds[isDcAt(all.slice(0, at) + a, all.slice(at + was.length)) ? 'dc' : 'other'].get(n) ?? n}`);
     }
   }
 }
