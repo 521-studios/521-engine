@@ -349,9 +349,13 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     }
   };
   const kept = []; // the answers applied, as steps
-  const answer = () => promised.filter((p) => !kept.includes(p.s)).filter(({ s, from }) => {
+  // A grant's answer has its place before anyone's pick, so it's the person's that is extra.
+  const grantFirst = (a, b) => (b.grant !== undefined) - (a.grant !== undefined) || cmp(a.id, b.id);
+  // The fixed answers first: what they make may let a smaller step id apply before an answer reads that slot.
+  const answer = () => answerAll(promised.filter((p) => p.from === undefined)) || answerAll(promised.filter((p) => p.from !== undefined));
+  const answerAll = (some) => some.filter((p) => !kept.includes(p.s)).filter(({ s, from }) => {
     if (from !== undefined) {
-      const source = on.filter((x) => x.kind === 'choice' && x.params?.slot === from && status.get(x.id).status === 'applied').sort((a, b) => cmp(a.id, b.id))[0];
+      const source = [...on, ...kept].filter((x) => x.kind === 'choice' && x.params?.slot === from && status.get(x.id).status === 'applied').sort(grantFirst)[0];
       if (!source) return false;
       const { value, name } = source.params.pick;
       s.params.pick = { value, ...(name !== undefined ? { name } : {}) };
@@ -618,8 +622,6 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const applied = (s) => status.get(s.id).status === 'applied';
   const answers = new Map(); // slot -> applied steps, in stored order
   for (const s of [...on, ...kept]) if (s.kind === 'choice' && applied(s) && s.params.slot !== 'root/level') answers.set(s.params.slot, [...(answers.get(s.params.slot) ?? []), s]);
-  // A grant's answer has its place before anyone's pick, so it's the person's that is extra.
-  const grantFirst = (a, b) => (b.grant !== undefined) - (a.grant !== undefined) || cmp(a.id, b.id);
   const reported = new Set();
   // where: { slot } or, for a pool, { slots } (every choice that names it).
   const read = (where, node) => {

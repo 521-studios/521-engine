@@ -36,7 +36,7 @@ function answersOf(feat, note, choices, edition) {
   const ref = FEAT_REFS[edition][feat?.link?.aonid];
   if (typeof note !== 'string' || !id || !ref || !overlayFor(ref)?.choices?.some((c) => c.id === id)) return undefined;
   const name = /^(?:with|for) ([A-Z].*)$/.exec(note)?.[1];
-  if (name) return entryId(name) in SKILL_ATTRIBUTES || / Lore$/.test(name) ? { [id]: { value: entryId(name), name } } : undefined;
+  if (name) return entryId(name) in SKILL_ATTRIBUTES || (/ Lore$/.test(name) && !/ (?:or|and) |[,(]/.test(name)) ? { [id]: { value: entryId(name), name } } : undefined;
   const lore = /^with the chosen lore$/i.test(note);
   if (!lore && !/^(?:(?:with|in) (?:your|the) chosen skill|with that skill|with the skill you chose to become trained in\b.*)$/i.test(note)) return undefined;
   const from = choices.filter((c) => /^skill/.test(c.id) && c.count === undefined && lore === (c.new !== undefined));
