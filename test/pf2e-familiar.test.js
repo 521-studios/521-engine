@@ -237,3 +237,98 @@ test("the Pet feat: a pet of its own beside a familiar, with two abilities for g
   assert.deepEqual([keen.pet().senses.perception.value, keen.familiar().senses.perception.value > 23], [23, true]);
   assert.equal(make([], { steps: [{ kind: 'cross', id: id(90), v: 1, params: { on: { app: F } } }] }).pet(), undefined);
 });
+
+// Specific familiars (fc82.60; Player Core 2 pp. 170-171).
+const SPECIFIC = Object.fromEntries(shippedRecords().filter((r) => r.type === 'specific_familiar').map((r) => [r.id.split(':').at(-1), r.ref]));
+// more: [slot under the specific familiar, pick]; it's always the first pick after the class.
+const SPEC = id(40);
+const specific = (name, { level = 20, more = [], steps = [], ...rest } = {}) => witch({ level, ...rest, steps: [
+  { kind: 'choice', id: SPEC, v: 1, params: { slot: `${AT}/specific`, pick: SPECIFIC[name] } },
+  ...more.map(([slot, pick], i) => ({ kind: 'choice', id: id(41 + i), v: 1, params: { slot: `${SPEC}/${slot}`, pick } })), ...steps] });
+// Enhanced Familiar's two more, for those that need 7 or 8.
+const enhanced = give(80, [{ target: 'familiar.abilities', value: 2 }]);
+const fixed = (f) => f.abilities.filter((a) => a.kind === 'fixed' && !['Pet', 'Communication'].includes(a.name)).map((a) => a.name);
+
+test('all 44 specific familiars build with their granted and own abilities, and fit the schema', () => {
+  assert.equal(Object.keys(SPECIFIC).length, 44);
+  for (const [name, ref] of Object.entries(SPECIFIC)) {
+    const record = ownRecord(ref);
+    const r = specific(name, { steps: [enhanced] });
+    const f = r.familiar();
+    assert.deepEqual(validate(schema.$defs.pf2e_familiar, f, schema), [], name);
+    assert.deepEqual(r.marks.filter((m) => m.kind === 'fault' || m.code === 'prerequisite'), [], name);
+    // An uncommon or rare one is the GM's to allow.
+    assert.equal(r.marks.some((m) => m.code === 'off_list' && m.kind === 'ask'), record.traits.some((t) => ['uncommon', 'rare'].includes(t)), name);
+    assert.equal(f.specific.name, record.name);
+    const names = fixed(f);
+    for (const g of record.grants) assert.ok(names.includes(ownRecord(g.ref).name), `${name}: ${g.id}`);
+    for (const e of record.effects.filter((x) => x.target === 'familiar.fixed')) assert.ok(f.abilities.some((a) => a.name === e.entry.name && a.text.length > 20), `${name}: ${e.entry.name}`);
+  }
+});
+
+test('a specific familiar takes its abilities out of the day\'s, and one you have too few for is marked', () => {
+  // A Witch has 3 a day at 1st, 4 at 6th.
+  const r = specific('spellslime', { level: 6 });
+  assert.deepEqual([r.familiar().abilities_per_day, needs(r), r.open.includes(`${AT}/abilities`)], [0, [], false]);
+  assert.deepEqual(needs(specific('spellslime', { level: 5 })), ['4 familiar abilities a day']);
+  const extra = specific('poppet', { level: 1, abilities: ['flier', 'speech'] });
+  assert.deepEqual([extra.familiar().abilities_per_day, extra.marks.filter((m) => m.code === 'over_pool')], [2, []]);
+  assert.ok(specific('poppet', { level: 1, abilities: ['flier', 'speech', 'scent'] }).marks.some((m) => m.code === 'over_pool'));
+});
+
+test('what specific familiars change: AC, Hit Points, Speeds, senses, weaknesses, resistances, languages', () => {
+  const at = (name, level, more) => specific(name, { level, more }).familiar();
+  const names = (list) => (list ?? []).map((x) => [x.name, x.value]);
+  const slime = at('spellslime', 6);
+  assert.deepEqual([slime.defense.ac.value, traits(slime), hp(slime).hp, hp(slime).immunities.map((x) => x.name), slime.senses.special_senses.map((s) => s.name)], [16, ['Minion', 'Ooze'], 42, ['critical hits', 'precision damage'], ['Darkvision', 'Magic Scent']]);
+  const wyrd = at('aeon_wyrd', 4);
+  assert.deepEqual([speeds(wyrd), names(hp(wyrd).weaknesses), traits(wyrd)], [[['fly', 25]], [['sonic', 4]], ['Construct', 'Minion']]);
+  assert.deepEqual([speeds(at('talking_head', 3)), hp(at('spirit_guide', 3)).hp], [[['walk', 15]], 25]);
+  const imp = specific('imp', { level: 18 });
+  assert.deepEqual([names(hp(imp.familiar()).resistances), skills(imp.familiar()).Deception, imp.open.filter((s) => s.startsWith(`${SPEC}/`))], [[['poison', 9]], 18 + imp.n('attributes.int'), [`${SPEC}/speech/language`]]);
+  assert.deepEqual(names(hp(at('imp_older', 20)).resistances).map(([n]) => n).sort(), ['fire', 'poison']);
+  assert.deepEqual([names(hp(at('nosoi', 1)).resistances), names(hp(at('nosoi', 12)).resistances)], [[], [['negative', 6], ['poison', 6]]]);
+  // A poppet reinforced for the day costs an ability.
+  const poppet = at('poppet', 1, [['reinforced', { value: 'reinforced' }]]);
+  assert.deepEqual([names(hp(at('poppet', 1)).weaknesses), hp(poppet).weaknesses, poppet.abilities_per_day], [[['fire', 1]], undefined, 1]);
+  // A pipefox speaks what you do and one more.
+  const fox = specific('pipefox', { level: 12, more: [['language', { value: 'draconic' }]], steps: [give(50, [{ target: 'languages', op: 'add', entry: { id: 'elven', name: 'Elven' } }])] });
+  assert.deepEqual(fox.familiar().languages.languages.map((l) => l.name), ['Elven', 'Draconic']);
+});
+
+test("an elemental's element: its trait, immunity and the Speed that goes with it", () => {
+  const as = (name, value) => { const r = specific(name, { level: 12, more: [['element', { value }]] }); assert.deepEqual(needs(r), []); return r.familiar(); };
+  assert.deepEqual(speeds(as('elemental_wisp', 'wood')), [['walk', 25], ['climb', 25]]);
+  assert.deepEqual(speeds(as('elemental_wisp', 'water')), [['walk', 25], ['swim', 25]]);
+  const scamp = as('elemental_scamp', 'air');
+  assert.deepEqual([speeds(scamp), traits(scamp), hp(scamp).immunities.map((x) => x.name)], [[['walk', 25], ['fly', 25]], ['Air', 'Elemental', 'Minion'], ['air', 'bleed', 'paralyzed', 'poison', 'sleep']]);
+  assert.deepEqual(traits(as('elemental_scamp', 'wood')), ['Elemental', 'Minion', 'Plant', 'Wood']);
+  assert.deepEqual(traits(specific('mood_cloud').familiar()), ['Air', 'Elemental', 'Minion']);
+  assert.deepEqual(hp(as('elemental_wisp_older', 'fire')).resistances.map((x) => [x.name, x.value]), [['fire', 9]]);
+});
+
+test('a homunculus and a shadow familiar meet what other abilities need', () => {
+  const porter = [['porter', REF.valet]];
+  const h = specific('homunculus', { level: 20, more: porter });
+  assert.deepEqual([needs(h), fixed(h.familiar()).includes('Valet')], [[], true]);
+  assert.deepEqual(needs(specific('shadow_familiar', { abilities: ['darkeater'], steps: [enhanced] })), []);
+  assert.deepEqual(needs(specific('imp', { abilities: ['darkeater'], steps: [enhanced] })).length, 1);
+  // "No more than one ability that changes its creature trait."
+  assert.deepEqual(needs(specific('imp', { abilities: ['dragon'], steps: [enhanced] })), ['no other ability that changes its creature trait']);
+});
+
+test('a crossed-out specific familiar takes all of itself with it', () => {
+  const cross = { kind: 'cross', id: id(95), v: 1, params: { on: { app: SPEC } } };
+  const plain = witch({ level: 12 });
+  const r = specific('elemental_wisp', { level: 12, more: [['element', { value: 'wood' }]], steps: [cross] });
+  assert.deepEqual(r.familiar(), plain.familiar());
+});
+
+test("two familiars: a crossed-out one's form and abilities go with it (fc82.91)", () => {
+  const second = { kind: 'give', id: id(97), v: 1, params: { record: { id: 'pf2e:familiar', name: 'Familiar', book: 'Player Core', page: 212 }, level: 1 } };
+  const cross = { kind: 'cross', id: id(98), v: 1, params: { on: { app: `${CLASS}/familiar` } } };
+  const make = (...steps) => witch({ level: 2, abilities: ['tough'], more: [[`${AT}/form`, { value: 'aquatic' }]], steps: [second, ...steps] }).familiar();
+  assert.deepEqual([speeds(make()), hp(make()).hp], [[['swim', 25]], 14]);
+  const left = make(cross);
+  assert.deepEqual([speeds(left), hp(left).hp, fixed(left), left.abilities.some((a) => a.name === 'Tough')], [[['walk', 25]], 10, [], false]);
+});

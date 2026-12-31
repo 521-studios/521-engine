@@ -136,11 +136,13 @@ export function withPrerequisites(result) {
     }
     const parts = need.node.split('*');
     const names = parts.length === 1 ? [need.node] : graph.names().filter((n) => n.startsWith(parts[0]) && n.endsWith(parts[1]));
-    const v = Math.max(0, ...names.filter((n) => graph.hasNode(n)).map((n) => graph.resolve(n)));
+    const values = names.filter((n) => graph.hasNode(n)).map((n) => graph.resolve(n));
+    const v = values.length ? Math.max(...values) : 0;
     return v >= (need.min ?? -Infinity) && v <= (need.max ?? Infinity);
   };
+  // What a specific familiar grants, it has whatever the ability needs.
   for (const a of live) {
-    const lacks = a.user || a.record.type !== 'familiar_ability' ? [] : list(a.record.needs).filter((x) => !has(x, a.path)).map((x) => x.text);
+    const lacks = a.user || a.how === 'granted' || !['familiar_ability', 'specific_familiar'].includes(a.record.type) ? [] : list(a.record.needs).filter((x) => !has(x, a.path)).map((x) => x.text);
     if (lacks.length) marks.push({ code: 'prerequisite', app: a.path, text: lacks.join('; '), kind: 'rule', ...(a.why !== undefined ? { why: a.why } : {}) });
   }
   for (const a of live) {
