@@ -342,11 +342,16 @@ function patronRules(published) {
   // Every published one is 1st rank. "Even if it's not on your tradition's spell list", so it isn't checked against it.
   const learns = (x, text) => {
     if (!TAUGHT_SPELLS.test(text)) return say(`the spell your familiar learns: "${text}" Not on the sheet`);
-    const spells = [...text.matchAll(/\*([^*]+)\*/g)].map(([, name]) => [name, linked(x, name)]).filter(([, aonid]) => aonid)
+    const names = [...text.matchAll(/\*([^*]+)\*/g)].map((m) => m[1]);
+    const spells = names.map((name) => [name, linked(x, name)]).filter(([, aonid]) => aonid)
       .map(([name, aonid]) => ({ target: 'spellcasting.witch.learned', op: 'add', entry: { id: spellId(name), name: spellName(name), level: 1, aonid } }));
-    if (spells.length === 1) effects.push(spells[0]);
+    // One of two is a pick even if the other has no link.
+    if (names.length === 1) effects.push(...spells);
     else if (spells.length) choices.push({ id: 'lesson-spell', level: 1, options: spells.map((e) => ({ id: e.entry.id, name: e.entry.name, effects: [e] })) });
   };
+  // What a lesson says before its "You gain the ..." is flavor in print; a sentence that gives something is quoted.
+  const before = (text) => { for (const t of sentences(text).slice(0, -1)) if (/\bgains?\b|\byou can\b/i.test(t)) say(`"${t}" Not on the sheet`); };
+  for (const x of list(s.sections)) if (typeof x?.name !== 'string' && typeof x?.text === 'string') say(`"${x.text.trim()}" Not on the sheet`);
   for (const x of sections) {
     const text = String(x.text ?? '').trim();
     const id = entryId(text);
@@ -354,7 +359,7 @@ function patronRules(published) {
     const lesson = /^Lesson of /.test(x.name) ? LESSON.exec(text) : null;
     if (x.name === 'Spell List' && TRADITIONS.includes(id)) { found.add('spell list'); effects.push({ target: 'spellcasting.witch.tradition', op: 'add', entry: { id, name: spellName(id) } }); }
     else if (x.name === 'Patron Skill' && Object.hasOwn(SKILL_ATTRIBUTES, id)) { found.add('skill'); effects.push(rankUp(`skills.${id}`, 1), { target: `skills.class_trains.${id}`, value: 1 }, { target: `class.witch.trains.${id}`, value: 1 }); }
-    else if (lesson) { found.add('hex cantrip').add('spell for your familiar'); hex(x, lesson[1]); learns(x, lesson[2].trim()); }
+    else if (lesson) { found.add('hex cantrip').add('spell for your familiar'); before(text.slice(0, lesson.index)); hex(x, lesson[1]); learns(x, lesson[2].trim()); }
     else if (x.name === 'Hex Cantrip' && starred) { found.add('hex cantrip'); hex(x, starred); }
     else if (x.name === 'Granted Spell') { found.add('spell for your familiar'); learns(x, text); }
     else if (/^Familiar of /.test(x.name) && text) effects.push({ target: 'abilities.automatic', op: 'add', entry: { id: entryId(x.name), name: x.name, text } });

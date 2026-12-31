@@ -36,6 +36,13 @@ function witch(patron, { level = 1, more = [], steps = [] } = {}) {
   const r = build(ROOT, [...picks.map(([slot, p], i) => ({ kind: 'choice', id: id(i + 1), v: 1, params: { slot, pick: p.sources ? refOf(p) : p } })), ...steps], recordFor, { registry: REGISTRY, lists: LISTS });
   return Object.assign(r, { n: (x) => r.graph.resolve(x), doc: () => characterDocument(r, { name: 'X' }) });
 }
+// A copy of a spell with other traits, on the records.
+function made(p, name, traits, rest) {
+  const copy = { ...JSON.parse(JSON.stringify(p)), name, 'entry-id': `made:${name}` };
+  Object.assign(copy.spell, { traits: traits.map((t) => ({ name: t })), ...rest });
+  published.set(copy['entry-id'], copy);
+  return copy;
+}
 const lines = (r) => r.not_encoded.flatMap((x) => x.rules);
 const codes = (r) => r.marks.map((m) => [m.code, m.reason]);
 const held = (r, list) => (r.held[`spellcasting.witch.${list}`] ?? []);
@@ -59,6 +66,7 @@ test('ranks at each level that raises one, and the spell attack, DC and slots wi
   const NODES = ['perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'weapons.simple', 'weapons.unarmed', 'weapons.martial', 'armor.unarmored', 'armor.light', 'spellcasting.witch'];
   const at = Object.fromEntries([1, 5, 7, 9, 11, 13, 15, 17, 19].map((level) => { const r = witch(FLAME, { level }); return [level, NODES.map((x) => r.n(`rank.${x}`)).join('')]; }));
   assert.deepEqual(at, { 1: '1112110101', 5: '1212110101', 7: '1212110102', 9: '1222110102', 11: '2222220102', 13: '2222220202', 15: '2222220203', 17: '2223220203', 19: '2223220204' });
+  assert.deepEqual(witch(FLAME, { level: 17 }).held['degrees.saves.will'].map((e) => [e.from, e.to]), [['success', 'critical_success']]);
   assert.deepEqual([12, 13].map((level) => witch(FLAME, { level }).n('weapon_specialization')), [0, 1]);
   const [one, five, last] = [1, 5, 19].map((level) => witch(FLAME, { level }).doc().json.character.spellcasting[0]);
   assert.deepEqual([one.tradition, one.type, one.attribute, one.attack, one.dc, one.cantrips, one.slots], ['divine', 'prepared', 'int', 4, 14, 5, { 1: 2 }]);
@@ -122,6 +130,11 @@ test('a patron that prints less, or something else, says so and never throws', (
   const more = lesson('You gain the *a* hex cantrip and your familiar learns *b*. You also gain *c*.', [link('a', 1), link('b', 2)]);
   assert.ok(more.not_encoded.includes('Odd: the spell your familiar learns: "*b*. You also gain *c*." Not on the sheet'), 'a sentence more is quoted, not lost');
   assert.ok(lesson('You gain the *a* hex cantrip and your familiar learns *b*.', [link('a', 1)]).not_encoded.includes('Odd: b has no link. Not on the sheet'));
+  const early = lesson('Your patron is cruel. You also gain +1 AC. You gain the *a* hex cantrip and your familiar learns *b*.', [link('a', 1), link('b', 2)]).not_encoded;
+  assert.deepEqual(early.filter((l) => /AC|cruel/.test(l)), ['Odd: "You also gain +1 AC." Not on the sheet']);
+  assert.ok(patron([{ name: 'Spell List', text: 'occult' }, { text: 'You gain +1 AC.' }]).not_encoded.includes('Odd: "You gain +1 AC." Not on the sheet'));
+  const half = lesson('You gain the *a* hex cantrip and your familiar learns your choice of *b* or *c*.', [link('a', 1), link('b', 2)]);
+  assert.deepEqual([half.choices.map((c) => c.options.map((o) => o.id)), half.effects.map((e) => e.target)], [[['spell_b']], ['spells.focus']], 'still a pick');
   assert.ok(patron([{ name: 'Notes', text: 'x' }]).not_encoded.some((l) => /its spell list, skill, hex cantrip, spell for your familiar can't be read/.test(l)));
   for (const x of [undefined, 3, [], [null, 3], [{ name: 'Lesson of Odds' }], [{ name: 'Lesson of Odds', text: 4, links: 'x' }], [{ name: 'Granted Spell', text: '*b*', links: [null] }]]) assert.deepEqual(patron(x).effects, []);
   const bare = mergeOverlay({ name: 'Bare', type: 'subclass', 'entry-id': 'x', subclass: { class: 'Witch', kind: 'Patron' } }, null);
@@ -134,10 +147,17 @@ test('the patron\'s skill is a class skill: one you had already gives another pi
 });
 
 test('the spells the familiar learns: of the patron\'s tradition, none before a patron, and what each level opens', () => {
+  const kinds = (patron, slot, spell) => witch(patron, { more: [[`${CLASS}/familiar/${slot}`, spell]] }).marks.map((m) => m.kind);
   const pick = (patron, slot, spell, level = 1) => codes(witch(patron, { level, more: [[`${CLASS}/familiar/${slot}`, spell]] }));
   assert.deepEqual([pick(FLAME, 'familiar-1', SPELL.bane), pick(SHADOW, 'familiar-1', SPELL.heal).map(([c]) => c)], [[], ['off_list']]);
   assert.deepEqual(pick(undefined, 'familiar-1', SPELL.bane), [['off_list', 'choose a patron first']]);
   assert.deepEqual([pick(FLAME, 'familiar-cantrips', SPELL.shield), pick(FLAME, 'familiar-cantrips', SPELL.bane).map(([c]) => c), pick(FLAME, 'learned', SPELL.bane)], [[], ['off_list'], []]);
+  const rare = made(SPELL.bane, 'Rare Bane', ['Uncommon', 'Divine']);
+  const focus = made(SPELL.bane, 'Focus Bane', ['Divine'], { spell_type: 'focus' });
+  assert.deepEqual([kinds(FLAME, 'familiar-1', rare), kinds(FLAME, 'learned', rare), kinds(FLAME, 'learned', focus)], [['ask'], [], ['rule']]);
+  assert.ok(!witch(FLAME).open.includes(`${CLASS}/familiar/learned`), 'Learn a Spell is never waiting');
+  const both = witch(FLAME, { more: [SPELL.bane, SPELL.heal].map((s) => [`${CLASS}/familiar/learned`, s]) });
+  assert.deepEqual(codes(both), [], 'and has no limit');
   // The patron's own, taken again.
   assert.deepEqual(pick(SHADOW, 'familiar-1', SPELL.fear).map(([c]) => c), ['repeated']);
   const choices = ownRecord({ id: 'pf2e:class-feature:witch:familiar' }).choices.filter((c) => c.count);
@@ -153,6 +173,12 @@ test('prepared spells: from what the familiar knows, the patron\'s too, in a blo
   assert.deepEqual([prepared.name, prepared.spell_tradition, prepared.spell_attack, prepared.spell_list.map((l) => [l.level_text, l.spells.map((s) => s.name)])], ['Occult Prepared Spells', 'Occult', 4, [['1st', ['fear']], ['(1st)', ['detect magic']]]]);
   assert.deepEqual([hexes.name, hexes.spell_type, hexes.spell_tradition, hexes.focus_points, hexes.spell_list.map((l) => [l.cantrips, l.spells.map((s) => s.name)])], ['Witch Hexes', 'Witch Hexes', 'Occult', 1, [[undefined, ['phase familiar']], [true, ['shroud of night']]]]);
   assert.deepEqual(codes(witch(SHADOW, { more: [at('witch-spellcasting/prepare-1', { value: 'spell_soothe' })] })).map(([c]) => c), ['off_list']);
+  // A cantrip in a slot, a spell among the cantrips, and a 2nd-rank spell in a 1st-rank slot.
+  const wrong = (slot, spell, level = 3) => codes(witch(SHADOW, { level, more: [at('familiar/learned', spell), at(`witch-spellcasting/${slot}`, { value: spellId(spell.name) })] })).map(([c]) => c);
+  const second = made(SPELL.fear, 'Second', ['Occult'], { rank: 2 });
+  assert.deepEqual([wrong('prepare-1', SPELL.detect_magic), wrong('prepare-cantrips', SPELL.soothe), wrong('prepare-1', second), wrong('prepare-2', second)], [['off_list'], ['off_list'], ['off_list'], []]);
+  const hexAt = (value) => witch(SHADOW, { more: [at('hexes/hex', { value })] }).held['spells.focus'].find((e) => !e.cantrip).aonid;
+  assert.deepEqual([hexAt('patrons_puppet'), hexAt('phase_familiar')], [1882, 1884]);
   assert.ok(autos(r).Hexes.startsWith('You can use only one hex each turn'));
 });
 
