@@ -74,3 +74,7 @@ test('a class with no repertoire asks the GM; crossed out, the class is as befor
   const see = ({ doc, open, said }) => [doc.character.feats, doc.character.spellcasting, doc.stat_block.defense, open, said.filter(([c]) => c !== 'crossed_out')];
   for (const level of [1, 19]) assert.deepEqual(see(make(level, [cross(ARCH)])), see(make(level, [], { archetype: false })));
 });
+
+test('the class crossed out takes the archetype with it', () => {
+  assert.deepEqual([[], [cross(CLASS)]].map((more) => 'Wellspring Magic' in make(5, more).lines), [true, false]);
+});
