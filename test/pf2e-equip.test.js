@@ -1008,6 +1008,8 @@ test('an equipped item\'s gear line carries its ids, runes and material, or pend
   const { entry_id, ...noEntry } = sword;
   assert.deepEqual(without((i) => { delete i.stat_block.runes[2]['game-id']; }), { ...sword, pending: 'rune' }, 'a rune with no id');
   assert.deepEqual(without((i) => { delete i.stat_block.material['game-id']; }), { ...sword, pending: 'rune' }, 'a material with no id');
+  assert.deepEqual(without((i) => { for (const x of [i.stat_block.runes[2], i.stat_block.material]) { delete x['game-obj']; delete x.aonid; } }), { ...sword, runes: [potency, striking, flaming], material: silver }, 'no aonid, so no game-obj');
+  assert.equal(without((i) => { i.name = 'Longsword (Fine)'; i.stat_block.variants = [{ name: 'Longsword' }, { name: 'Longsword (Fine)' }]; }).variant, 'Longsword (Fine)');
   assert.deepEqual(without((i) => { delete i['entry-id']; delete i.stat_block.runes; delete i.stat_block.material; }), noEntry);
   assert.deepEqual(without((i) => { delete i['game-id']; }), {}, "a person's own item");
   // A later rename by a rune step replaces the same data.
