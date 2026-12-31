@@ -1,8 +1,8 @@
 // pf2e:rules:character (labs.md §5): the root every character is the answers to. Its numbers, ranks and lists, the
 // proficiency each ranked number takes, and the slots every character has (doc 14 §1, §2). Ancestries, heritages,
 // backgrounds and classes fill it in through their overlays.
-import { BOOSTED, FOCUS_POINTS, FROM_LEVEL, PROFICIENCY, WHILE_UNARMORED } from '../../modules.js';
-import { RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, WEAPON_GROUPS } from '../../rules.js';
+import { BOOSTED, FOCUS_POINTS, FROM_LEVEL, PROFICIENCY, WHEN_RANKED, WHILE_UNARMORED } from '../../modules.js';
+import { RECALL_PREY, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, WEAPON_GROUPS } from '../../rules.js';
 import { VALUED_CONDITIONS } from '../../conditions.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -25,9 +25,10 @@ const FIST = { name: 'Fist', entry_id: 'c01d2f4d-3983-4fe9-b945-8dd4ebdb6673', g
 export default {
   id: 'pf2e:rules:character', name: 'Character', type: 'rule',
   // A granted resistance is bonus_type resistance: two to one type don't add, the highest counts (Player Core p. 408).
+  // multiple_attack is a lower multiple attack penalty (Flurry, fc82.64): two of them don't add, the lowest penalty counts.
   // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
   // #115). An increase ("+10 feet") is untyped and adds on top.
-  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', familiar_abilities: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', die_step: 'highest' },
+  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', familiar_abilities: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', armor_rank: 'highest', multiple_attack: 'highest', die_step: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
@@ -68,6 +69,10 @@ export default {
     // feature must read something else.
     'armor.worn': { base: 0, data: { max: 1 } },
     'armor.unarmored_bonus': { base: 0 },
+    // Your rank in what you wear, or in unarmored defense (Outwit, fc82.64).
+    'armor.rank': { base: 0 },
+    // Above 0 from 17th level: Flurry's lower penalties with a weapon you're a master in, and Outwit's +4 with a Lore you are.
+    'flurry.master': { base: 0 }, 'outwit.master': { base: 0 },
     // Innate spells (fc82.10): plain data, { id: '<tradition>:<spell>', name, tradition, cantrip, aonid, ref }, written by
     // character.js as '<Tradition> Innate Spells'.
     'spells.innate': { list: true },
@@ -135,6 +140,7 @@ export default {
     proficient('perception', 'rank.perception'),
     // Unarmored AC (Player Core p. 271): Dex and unarmored defense, while no armor is worn; armor gives its own.
     proficient('armor.unarmored_bonus', 'rank.armor.unarmored'),
+    { target: 'armor.rank', compute: WHILE_UNARMORED, args: { node: 'rank.armor.unarmored' }, bonus_type: 'armor_rank' },
     { target: 'ac', compute: WHILE_UNARMORED, args: { node: 'attributes.dex' }, bonus_type: 'ability' },
     { target: 'ac', compute: WHILE_UNARMORED, args: { node: 'armor.unarmored_bonus' } },
     ...[['fortitude', 'con'], ['reflex', 'dex'], ['will', 'wis']].flatMap(([s, a]) => [
@@ -174,6 +180,7 @@ export default {
       effects: [
         { target: 'skills.{new}', from: 'attributes.int', bonus_type: 'ability' },
         proficient('skills.{new}', 'rank.skills.{new}'),
+        { target: 'skills.{new}', compute: WHEN_RANKED, args: { rank: 'rank.skills.{new}', min: 3, node: 'outwit.master', value: 4 }, bonus_type: 'circumstance', situation: RECALL_PREY },
       ],
     },
   },

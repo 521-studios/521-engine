@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mergeOverlay, overlayFor } from '../../../pf2e/records.js';
 import { OVERLAYS } from '../../../pf2e/records/index.js';
-import { CRITICAL_SPECIALIZATION, MODULES as PF2E_MODULES, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION } from '../../../pf2e/modules.js';
+import { MODULES as PF2E_MODULES, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION, WHEN_RANKED } from '../../../pf2e/modules.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const GROUPS = ['axe', 'bow', 'brawling', 'club', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'spear', 'sword'];
@@ -149,7 +149,7 @@ const LONGSWORD = {
     { target: 'strikes.{app}.melee.map3', from: 'strikes.{app}.melee.attack' },
     { target: 'strikes.{app}.melee.damage.0.flat', from: 'attributes.str', bonus_type: 'ability' },
     { target: 'strikes.{app}.melee.damage.0.flat', compute: WEAPON_SPECIALIZATION, args: { rank: 'strikes.{app}.melee.rank' } },
-    { target: 'strikes.{app}.melee.critical_specialization', compute: CRITICAL_SPECIALIZATION, args: { rank: 'strikes.{app}.melee.rank', min: 3, node: 'critical_specialization.master' } },
+    { target: 'strikes.{app}.melee.critical_specialization', compute: WHEN_RANKED, args: { rank: 'strikes.{app}.melee.rank', min: 3, node: 'critical_specialization.master' } },
   ],
 };
 // A shield's +2 counts only when raised; the sheet shows it as a note, not in AC.

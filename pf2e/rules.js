@@ -139,3 +139,14 @@ export const FOCUS_BLOCKS = ['Bard Composition Spells', 'Champion Devotion Spell
 // raises that has the node too, since its own can come first.
 export const FAMILIAR = { id: 'pf2e:familiar' };
 export const FAMILIAR_ABILITIES = { 'familiar.abilities': { base: 2 } };
+
+// The skills Recall Knowledge uses, as effects' targets (Player Core p. 231): every Intelligence skill, so every Lore, and three more.
+export const RECALL_KNOWLEDGE = [{ target: 'skills.*', where: { attribute: 'int' } }, ...['medicine', 'nature', 'religion'].map((s) => ({ target: `skills.${s}` }))];
+// The Ranger's Outwit's switch for it (fc82.64).
+export const RECALL_PREY = 'to Recall Knowledge about your hunted prey';
+
+// What a Ranger's warden spell gives beside its entry on spells.focus (Player Core p. 153): "When you first gain a warden spell,
+// you become trained in spell attacks and spell DCs", expert with Ranger Expertise and master with Masterful Hunter, each only
+// "If you have warden spells", so whatever gives one has all three.
+export const WARDEN = [[1, 1], [2, 9], [3, 17]].map(([value, level]) => ({ target: 'rank.spellcasting.ranger', op: 'rank', value, level }));
+export const wardenSpell = (name, aonid) => ({ target: 'spells.focus', op: 'add', entry: { id: `ranger:${name.replaceAll("'", '').replaceAll(' ', '_')}`, name, aonid, class: 'ranger', block: 'Ranger Warden Spells' } });

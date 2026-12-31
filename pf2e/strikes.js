@@ -2,7 +2,7 @@
 // attack attribute (Player Core p. 282: Dexterity for a ranged Strike, a thrown one included; finesse's better of
 // Strength and Dexterity in melee), Strength to damage in melee, for thrown, and half for propulsive (p. 283), volley's
 // -2 as a switch, and proficiency in its category or its group, whichever is better. Each application is its own Strike: {app} in every node (doc 14 §1). The character document places it.
-import { CRITICAL_SPECIALIZATION, FINESSE, FINESSE_DAMAGE, PROPULSIVE, SMALL_DIE, SNEAK_ATTACK, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION } from './modules.js';
+import { FINESSE, FINESSE_DAMAGE, PROPULSIVE, SMALL_DIE, SNEAK_ATTACK, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION, WHEN_RANKED } from './modules.js';
 import { RARITIES, baseRune, itemRunes, propertyRunes, strikeKind } from './apply.js';
 import { CHARACTER_RUNE_DAMAGE } from './rules.js';
 
@@ -10,6 +10,8 @@ const lower = (x) => String(x ?? '').toLowerCase();
 const id = (x) => lower(x).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 // The switch sneak attack and the critical specializations that need it share.
 export const OFF_GUARD = 'off-guard creatures';
+// The switch for everything the Ranger's Hunt Prey turns on (fc82.64).
+export const HUNTED_PREY = 'your hunted prey';
 // A weapon's id: a Strike's data.weapon, and an id in the host's uncommon_weapons list (fc82.39).
 export const weaponId = (name) => id(name);
 // A trait's id from its name alone: 'Thrown 20 ft.' is thrown, 'Deadly d8' deadly (521-Architect, fc82.19).
@@ -136,10 +138,12 @@ export function strikeRules(json, strikes) {
       { target: rank, compute: STRIKE_RANK, bonus_type: 'strike_rank', args: { ranks: ranksAs(category), ...(simpler ? { familiar: { node: `${n}.familiar`, ranks: ranksAs(simpler) } } : {}) } },
       { target: `${n}.map2`, from: `${n}.attack` },
       { target: `${n}.map3`, from: `${n}.attack` },
+      // Flurry at 17th (fc82.64): -2 and -4 (agile -1 and -2) with a weapon you're a master in.
+      ...[['map2', 3], ['map3', 6]].map(([m, value]) => ({ target: `${n}.${m}`, compute: WHEN_RANKED, args: { rank, min: 3, node: 'flurry.master', value }, bonus_type: 'multiple_attack', against: HUNTED_PREY })),
       ...(strDamage === 'full' ? [{ target: `${n}.damage.0.flat`, ...(finesse ? { compute: FINESSE_DAMAGE } : { from: 'attributes.str' }), bonus_type: 'ability' }] : []),
       ...(strDamage === 'propulsive' ? [{ target: `${n}.damage.0.flat`, compute: PROPULSIVE, bonus_type: 'ability' }] : []),
       ...(main ? [{ target: `${n}.damage.0.flat`, compute: WEAPON_SPECIALIZATION, args: { rank } }] : []),
-      { target: `${n}.critical_specialization`, compute: CRITICAL_SPECIALIZATION, args: { rank, min: 3, node: 'critical_specialization.master' } },
+      { target: `${n}.critical_specialization`, compute: WHEN_RANKED, args: { rank, min: 3, node: 'critical_specialization.master' } },
       ...(max && typed.length ? [{ target: `${n}.critical_specialization`, compute: SMALL_DIE, args: { node: 'critical_specialization.small_die', die: `${n}.damage.0.die`, max }, bonus_type: 'critical_specialization', against: OFF_GUARD }] : []),
       ...(potency > 0 ? [{ target: `${n}.attack`, value: potency, bonus_type: 'item' }] : []),
       ...(feet ? [{ target: `${n}.attack`, value: -2, situation: `target within ${feet} feet` }] : []),
