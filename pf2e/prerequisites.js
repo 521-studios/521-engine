@@ -1,0 +1,175 @@
+// Whether each feat a person picked has its printed prerequisites (fc82.57, 521-Architect; doc 14 §4). build() stays free of
+// it: withPrerequisites(result) returns build()'s result with a rule mark, code prerequisite, for each feat that lacks one,
+// so the character document colours what the feat gives, and with prerequisites: [{ app, unread: [words] }], the printed parts
+// this can't read ("not checked: ..."). Nothing is ever refused, and a part that isn't sure is never marked.
+//
+// A part is one of the "; "-separated pieces, all of which must hold. It's read as a list joined by "or", or by "and" and
+// commas; one that mixes the two, or an "and" with a piece that isn't read, isn't read. What can be read: a rank ("expert in
+// *Stealth*"), an attribute ("Strength +2", legacy "Strength 14"), and a feat, class feature, heritage or subclass by the link print gives its name.
+// Everything is as it was at the level the feat was taken, with all that was gained at that level. A daily pick is as of now.
+import { entryId } from './records.js';
+import { OVERLAYS } from './records/index.js';
+import { SKILL_ATTRIBUTES } from './rules.js';
+
+const RANKS = { trained: 1, expert: 2, master: 3, legendary: 4 };
+const NUMBERS = {
+  perception: 'perception', 'fortitude saves': 'saves.fortitude', 'reflex saves': 'saves.reflex', 'will saves': 'saves.will',
+  'light armor': 'armor.light', 'medium armor': 'armor.medium', 'heavy armor': 'armor.heavy', 'unarmored defense': 'armor.unarmored',
+  'unarmed attacks': 'weapons.unarmed', 'simple weapons': 'weapons.simple', 'martial weapons': 'weapons.martial', 'advanced weapons': 'weapons.advanced',
+};
+const ATTRIBUTE = /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) (?:\+(\d)|(\d\d))$/;
+// The published kinds of record the engine applies under their own ids, and the word print puts after a subclass's name.
+const KINDS = new Set(['Feats', 'Heritages', 'ArcaneSchools', 'ArcaneThesis', 'Bloodlines', 'Causes', 'ConsciousMinds', 'Doctrines', 'DruidicOrders', 'Eidolons', 'HuntersEdge', 'HybridStudies', 'Innovations',
+  'Instincts', 'Methodologies', 'Muses', 'Mysteries', 'Patrons', 'Practices', 'Rackets', 'ResearchFields', 'Styles', 'SubconsciousMinds', 'Ways']);
+const NOUN = /^(?: (?:muse|racket|doctrine|order|instinct|innovation|methodology|mystery|cause|practice|subconscious mind|conscious mind|hybrid study|research field))?$/;
+// Links that name a class feature: matched by name, since a feature has no id of its own.
+const FEATURES = new Set(['Classes', 'Actions', 'MonsterAbilities']);
+const SOCIAL = ['deception', 'diplomacy', 'intimidation'];
+const VERSATILE_PERFORMANCE = 'versatile performance';
+const MULTIFARIOUS_MUSE = 'multifarious muse';
+
+const lower = (s) => String(s ?? '').toLowerCase().replaceAll('’', "'");
+const list = (x) => (Array.isArray(x) ? x : []);
+const plain = (s) => s.replaceAll('*', '').trim();
+const boosted = (n) => (n > 4 ? 4 + Math.floor((n - 4) / 2) : n); // Player Core p. 19, as modules.js's BOOSTED
+// What a sentence says of a rank. One about "it" or "them" is read with the sentence before.
+const RANKED = /\b(?:trained|expert|master|legendary|proficien\w*|skill increases?)\b/i;
+const ranked = (text, level) => String(text ?? '').split(/(?<=[.!?])\s+|\n+/)
+  .flatMap((t, i, all) => (RANKED.test(t) ? [{ level, sentence: /\b(?:it|them|both|each)\b/i.test(t) && i ? `${all[i - 1]} ${t}` : t }] : []));
+// It gives a rank and doesn't say in what: "a skill of your choice", "the chosen saving throw".
+const GIVES = /\b(?:becomes?|gains?|increases?|instead|choice|choose|chosen|determined|awaken)\b/i;
+const FAMILIES = {
+  skills: [/\bskills?\b(?! (?:feat|check|action))/i], saves: [/\b(?:saves?|saving throws?)\b/i, /\b(?:Fortitude|Reflex|Will)\b/],
+  weapons: [/\b(?:weapons?|attacks?)\b/i, /\b(?:simple|martial|advanced|unarmed|spell attacks?)\b/i], armor: [/\b(?:armors?|defenses?)\b/i, /\b(?:light|medium|heavy|unarmored)\b/i],
+};
+const unnamed = (family, t) => Object.hasOwn(FAMILIES, family) && GIVES.test(t) && FAMILIES[family][0].test(t) && !FAMILIES[family][1]?.test(t);
+// Every string of a record's body but its traits' descriptions, its links and its own prerequisite.
+const strings = (x) => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => (['traits', 'links', 'prerequisite'].includes(k) ? [] : strings(v))) : []);
+let named; // the class features we have records of, so one a character lacks is known to be lacking
+const features = () => (named ??= new Set(OVERLAYS.filter((o) => o.type === 'class_feature').map((o) => lower(o.name))));
+
+// A prerequisite's parts: { text, any, atoms }, atoms undefined for one that isn't read. An atom is { rank, node, skill? },
+// { attribute, min }, { link, name } or undefined.
+export function readPrerequisite(feat) {
+  const links = list(feat?.links);
+  return String(typeof feat?.prerequisite === 'string' ? feat.prerequisite : '').split(';').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean).map((text) => {
+    const names = [];
+    const bare = text.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, (_, n) => `\u0001${names.push(n.trim()) - 1}\u0001`).replace(/\b(in )?either (?=\u0001)/i, '$1');
+    const [or, and] = [/\bor\b/i.test(bare), /\band\b/i.test(bare)];
+    // "master in either *Arcana* or *Nature*, expert in the other", "..., depending on bloodline": any one of them isn't enough.
+    if ((or && and) || /\b(?:as well as|the other|depending)\b/i.test(bare)) return { text };
+    let rank; // "trained in *Arcana* or *Nature*": the rank is both's
+    const atoms = bare.split(/\s*,\s*(?:(?:or|and)\s+)*|\s+(?:(?:or|and)\s+)+/i).filter(Boolean).map((piece) => {
+      const [, word, rest] = /^(?:(trained|expert|master|legendary) in )?(.*)$/i.exec(piece);
+      if (word) rank = RANKS[word.toLowerCase()];
+      const starred = /^\u0001(\d+)\u0001(.*)$/.exec(rest);
+      if (!starred) {
+        const at = ATTRIBUTE.exec(rest);
+        if (at && !word) return { attribute: at[1].slice(0, 3).toLowerCase(), min: at[2] !== undefined ? Number(at[2]) : Math.floor((Number(at[3]) - 10) / 2) };
+        return rank && Object.hasOwn(NUMBERS, lower(rest)) ? { rank, node: NUMBERS[lower(rest)] } : undefined;
+      }
+      const name = names[starred[1]];
+      const link = links.find((l) => l?.name === name) ?? links.find((l) => lower(l?.name) === lower(name));
+      const id = entryId(name);
+      // A skill, or a Lore by its own name; a link of a skill's name may be another kind's (Nature is a domain too).
+      if (Object.hasOwn(SKILL_ATTRIBUTES, id) || /_lore$/.test(id)) return rank && starred[2] === '' ? { rank, node: `skills.${id}`, skill: id } : undefined;
+      if (word || !NOUN.test(starred[2]) || !(KINDS.has(link?.['game-obj']) || FEATURES.has(link?.['game-obj']))) return undefined;
+      return { link, name };
+    });
+    // "trained in *Intimidation* and at least one of *Arcana*, *Nature*...": a list with a piece that isn't read may not be all of them.
+    return or || atoms.every(Boolean) ? { text, any: or, atoms } : { text };
+  });
+}
+
+export function withPrerequisites(result) {
+  const { graph, applications } = result;
+  const gone = new Set(list(result.crossed).filter((c) => c.line === undefined).map((c) => c.app));
+  const hidden = (a) => typeof a.via?.shown_while === 'string' && !(graph.hasNode(a.via.shown_while) && graph.resolve(a.via.shown_while) > 0);
+  const live = applications.filter((a) => !gone.has(a.path) && !hidden(a));
+  const parents = new Map(applications.map((a) => [a.path, a]));
+  const under = (a, test) => { for (let x = a; x; x = parents.get(x.parent)) if (test(x)) return true; return false; };
+  const daily = new Set(live.filter((a) => under(a, (x) => x.via?.daily === true)));
+  const nameOf = (a) => lower(a.record.name ?? a.record.json?.name);
+  const lines = new Map(list(result.not_encoded).map((x) => [x.app, x.rules]));
+
+  // Something on the character that isn't read may give what looks missing: a record with no rules yet, or a not_encoded
+  // line. Then it isn't known to be missing. said: what each says of a rank, a sentence at a time (521-Architect).
+  const vague = new Map(); // application -> { text, said: [{ level, sentence }] }
+  for (const a of live) {
+    const rules = list(lines.get(a.path));
+    if (!rules.length) continue;
+    const { json } = a.record;
+    const texts = [...rules, ...(rules.some((l) => /its rules aren't read yet$/.test(l)) ? strings(json?.[json?.type]) : [])];
+    const said = texts.flatMap((t) => ranked(t, 0));
+    // A class with no rules yet has only its features' names: "juggernaut (level 7)".
+    for (const l of rules) {
+      const [, name, level] = /^(.+) \(level (\d+)\)$/.exec(l) ?? [];
+      for (const f of name ? list(json?.class?.features) : []) if (lower(f?.name) === lower(name) && f.level === Number(level)) said.push(...ranked(f.text, f.level));
+    }
+    vague.set(a, { text: lower(texts.join('\n')), said });
+  }
+  const maybe = (has, word) => has.some((a) => vague.get(a)?.text.includes(word));
+  const maybeRank = (has, at, { node, skill }) => {
+    const [family, own] = node.split('.');
+    const word = new RegExp(`\\b${(skill ?? own ?? family).replaceAll('_', ' ')}\\b`, 'i');
+    return has.some((a) => vague.get(a)?.said.some(({ level, sentence: t }) => level <= at && ((own === 'will' ? /\bWill\b/ : word).test(t) || unnamed(family, t))));
+  };
+
+  const marks = [];
+  const prerequisites = [];
+  for (const a of live) {
+    const feat = a.record.type === 'feat' ? a.record.json?.feat : undefined;
+    if (a.how !== 'picked' || a.user || typeof feat?.prerequisite !== 'string') continue;
+    const today = daily.has(a);
+    const at = today ? result.level : a.level;
+    // Not itself or what it gives; and a feat for the day counts only for another day's one, of its own slot's level or higher.
+    const by = live.filter((x) => (daily.has(x) ? today && x.level <= a.level : x.level <= at));
+    const has = by.filter((x) => !under(x, (y) => y === a));
+    const rankAt = (node) => {
+      if (!graph.hasNode(`rank.${node}`)) return 0;
+      const { steps, modifiers, resolved } = graph.explain(`rank.${node}`);
+      if (!steps) return resolved;
+      return Math.max(0, ...steps.filter((s) => s.level <= at).map((s) => s.rank), ...(today ? modifiers.filter((m) => m.temporary && (m.level ?? 0) <= at).map((m) => m.value) : []));
+    };
+    // What isn't a boost (an item's) counts whenever it came, so it's never marked wrongly.
+    const attributeAt = (t) => {
+      const boosts = graph.explain(`boosts.${t}`);
+      const later = boosts.modifiers.filter((m) => m.kept && (m.level ?? 0) > at).reduce((n, m) => n + m.value, 0);
+      return graph.resolve(`attributes.${t}`) - boosted(boosts.resolved) + boosted(boosts.resolved - later);
+    };
+    const id = (link, x) => Number.isInteger(link.aonid) && (x?.aonid === link.aonid || x?.alternate_link?.aonid === link.aonid);
+    // A name is a feat's or a class feature's: Immediate Rebuke links *Reactive Strike* as the feat, which a Fighter has as a feature.
+    const same = (link, name, { record }) => (KINDS.has(link['game-obj']) && record.json?.['game-obj'] === link['game-obj'] && id(link, record.json))
+      || ((link['game-obj'] === 'Feats' || FEATURES.has(link['game-obj'])) && ['class_feature', 'feat'].includes(record.type) && nameOf({ record }) === lower(name));
+    // "your muse is now also a muse of that type": the muse the feat Multifarious Muse gives requires,
+    // that feat's own included.
+    const muses = by.filter((x) => !gone.has(x.parent) && nameOf(parents.get(x.parent) ?? { record: {} }) === MULTIFARIOUS_MUSE).flatMap((x) => readPrerequisite(x.record.json?.feat)).flatMap((p) => p.atoms ?? []).filter((x) => x?.link?.['game-obj'] === 'Muses');
+    const performs = list(a.record.traits).includes('skill') && has.some((x) => nameOf(x) === VERSATILE_PERFORMANCE);
+    // true, false, or undefined: not known.
+    const holds = (x) => {
+      if (!x) return undefined;
+      if (x.attribute) return attributeAt(x.attribute) >= x.min;
+      if (x.node) {
+        const r = Math.max(rankAt(x.node), performs && SOCIAL.includes(x.skill) ? rankAt('skills.performance') : 0);
+        return r >= x.rank || (maybeRank(has, at, x) ? undefined : false);
+      }
+      const { link, name } = x;
+      const muse = link['game-obj'] === 'Muses';
+      if (has.some((y) => same(link, name, y)) || (muse && muses.some((m) => id(link, m.link) || lower(m.name) === lower(name)))) return true;
+      if (FEATURES.has(link['game-obj']) && !features().has(lower(name))) return undefined;
+      // A subclass can come from a feat that says only "choose a muse".
+      return maybe(has, lower(name)) || (!['Feats', 'Heritages'].includes(link['game-obj']) && maybe(has, lower(name).split(' ').at(-1))) ? undefined : false;
+    };
+    const lacks = [];
+    const unread = [];
+    for (const { text, any, atoms } of readPrerequisite(feat)) {
+      const got = atoms?.map(holds) ?? [undefined];
+      const met = any ? got.includes(true) || (got.includes(undefined) ? undefined : false) : !got.includes(false) && (got.includes(undefined) ? undefined : true);
+      if (met === false) lacks.push(plain(text));
+      else if (met === undefined) unread.push(plain(text));
+    }
+    if (lacks.length) marks.push({ code: 'prerequisite', app: a.path, text: lacks.join('; '), kind: 'rule', ...(a.why !== undefined ? { why: a.why } : {}) });
+    if (unread.length) prerequisites.push({ app: a.path, unread });
+  }
+  return { ...result, marks: [...result.marks, ...marks], prerequisites };
+}

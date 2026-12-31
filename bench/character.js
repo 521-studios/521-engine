@@ -13,6 +13,7 @@ import { USER_CAPS } from '../src/user.js';
 import { characterDocument, play } from '../pf2e/character.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, spellId } from '../pf2e/records.js';
+import { withPrerequisites } from '../pf2e/prerequisites.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 
 const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -184,6 +185,30 @@ const stats = (ms) => {
 
 // now(): a millisecond clock. Times each build's steps `runs` times after `warm` warm-up runs: the realistic build
 // is what the budget is for; the stress build has no pass mark (521-Architect, #88).
+// Feat prerequisites (fc82.57): a 20th-level character on the real root with a feat at each level, each with three printed
+// parts (a rank, an attribute, the feat before it). built: build() alone; checked: the same and withPrerequisites().
+export function prerequisites(time) {
+  const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
+  const root = overlayFor({ id: 'pf2e:rules:character' });
+  const top = { ...root, choices: [...root.choices, ...LEVELS.map((level) => ({ id: `bench-${level}`, level, from: { type: 'feat' } }))] };
+  const skills = Object.keys(SKILL_ATTRIBUTES);
+  const feats = new Map(LEVELS.map((n) => {
+    const skill = skills[n % skills.length];
+    return [`feat:${n}`, mergeOverlay({ name: `Feat ${n}`, type: 'feat', 'game-obj': 'Feats', aonid: n, 'entry-id': `feat:${n}`, sources: [{ name: 'Player Core', page: 1 }],
+      feat: { level: n, text: 'x'.repeat(1000), traits: [{ name: 'General' }], prerequisite: `trained in *${skill}*; Strength +1; *Feat ${n - 1}*`, links: [{ name: skill, 'game-obj': 'Skills', aonid: 1 }, { name: `Feat ${n - 1}`, 'game-obj': 'Feats', aonid: n - 1 }] } },
+    { entry_id: `feat:${n}`, effects: [{ target: `rank.skills.${skill}`, op: 'rank', value: 1 }] })];
+  }));
+  const load = (ref) => feats.get(ref.entry_id) ?? (ref.entry_id ? { id: ref.entry_id, name: ref.name, type: 'option' } : overlayFor(ref));
+  const steps = [['root/level', { number: 20 }], ...[1, 5, 10, 15, 20].map((l) => [`root/boosts-${l}`, { value: 'str' }]), ...LEVELS.map((n) => [`root/bench-${n}`, { entry_id: `feat:${n}`, name: `Feat ${n}` }])]
+    .map(([slot, pick], i) => ({ kind: 'choice', id: `01BENCHP${String(i).padStart(4, '0')}`, v: 1, params: { slot, pick } }));
+  const registry = new Registry();
+  for (const [h, fn] of Object.entries(MODULES)) registry.addModule(h, fn);
+  const go = () => build(top, steps, load, { registry, lists: { skills, languages: COMMON_LANGUAGES } });
+  const lacks = withPrerequisites(go()).marks.filter((m) => m.code === 'prerequisite').length;
+  if (lacks !== 1) throw new Error(`bench prerequisites: ${lacks} feats marked, not only the first`);
+  return { built: time(go), checked: time(() => withPrerequisites(go())) };
+}
+
 export function run({ now, runs = 15, warm = 3 }) {
   const registry = modules();
   const time = (fn, n = runs, w = warm) => {
@@ -353,5 +378,5 @@ export function run({ now, runs = 15, warm = 3 }) {
   const fit = Math.floor((USER_CAPS.pairs - USER_CAPS.appends) / (USER_CAPS.appends + 1));
   user_worst.keyed_wild = switches([...Array.from({ length: USER_CAPS.appends }, (_, i) => ({ id: `user:w${i}`, type: 'feat', name: `w${i}`, effects: [{ target: D, op: 'append', against: `label ${i}`, value: FIRE }] })),
     { id: 'user:wz', type: 'feat', name: 'wz', effects: Array.from({ length: fit }, (_, i) => ({ target: `${D}.*.count`, value: 1, ...(i % 2 ? { against: `line ${i}` } : {}) })) }]);
-  return { realistic: measure('realistic'), spellbooks, stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst };
+  return { realistic: measure('realistic'), spellbooks, prerequisites: prerequisites(time), stress: measure('stress'), many_cycles: Object.fromEntries([100, 400, 1000].map((n) => [n, cycles(n)])), user_worst };
 }

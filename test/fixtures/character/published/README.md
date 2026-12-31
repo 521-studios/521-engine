@@ -23,3 +23,4 @@ Also (fc82.54), from pfsrd2-data at fa83882422: Player Core's Cleric, and ten de
 Also (fc82.54 PR 2), from pfsrd2-data at fa83882422: Player Core's two doctrines, in subclasses/, its Death, Healing and Sun domains, in domains/, its Domain Initiate and Deadly Simplicity, in feats/, its Bane, Breathe Fire and Ring of Truth, and the Core Rulebook's Burning Hands, in spells/, and Gods of the Expanse's Sky Keepers (page 0: a web post), in deities/.
 Also (fc82.54 PR 3), from pfsrd2-data at fa83882422: Player Core's other 17 Cleric feats up to 4th level, in feats/player_core/.
 Also (fc82.58), from pfsrd2-data at fa83882422: Player Core's Witch, in classes/player_core/, and all 26 published patrons, legacy ones too, in subclasses/.
+Also (fc82.57), from pfsrd2-data at fa83882422: Player Core 2's Barbarian, Champion and Monk, in classes/player_core_2/, and Catfolk Lore and Adrenaline Rush, in feats/player_core_2/.

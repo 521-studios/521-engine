@@ -1,5 +1,5 @@
 // Cleric feats, levels 1 to 4 (Player Core pp. 113-116, fc82.54). Each was read in full; those that need nothing on the sheet are in
-// review/no_rules.js, and Cantrip Expansion is in feat/wizard.js. Prerequisites are shown as printed, never checked (doc 14 §6).
+// review/no_rules.js, and Cantrip Expansion is in feat/wizard.js. Prerequisites are checked, never enforced (pf2e/prerequisites.js).
 const SAVES = ['fortitude', 'reflex', 'will'];
 const saves = (situation) => SAVES.map((s) => ({ target: `saves.${s}`, value: 2, bonus_type: 'circumstance', situation }));
 const FONT = [['heal', 1554], ['harm', 1552]];
