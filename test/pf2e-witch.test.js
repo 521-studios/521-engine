@@ -22,10 +22,12 @@ const PATRONS = Object.fromEntries(Object.entries({
 const [SHADOW, STEWARD, FLAME, INSCRIBED, SNOW, RESENTMENT] = ['starless_shadow', 'wilding_steward', 'faiths_flamekeeper', 'the_inscribed_one', 'silence_in_snow', 'the_resentment'].map((n) => PATRONS[`player_core/${n}`]);
 const SPELL = Object.fromEntries('bane fear heal shield detect_magic mist soothe'.split(' ').map((n) => [n, read(`spells/player_core/${n}`)]));
 const FEAT = Object.fromEntries('basic_lesson cackle cauldron witchs_armaments familiars_language rites_of_convocation sympathetic_strike'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
+const SENESCHAL = read('archetypes/war_of_immortals/seneschal');
+const CHARGE = ['feats/war_of_immortals/seneschal_witch_dedication', 'feats/player_core/witchs_charge', 'feats/war_of_immortals/seneschal_spell', 'feats/war_of_immortals/patrons_glamour'].map(read);
 const HOWL = ['portents_of_the_haruspex', 'scatter_swarm'].map((n) => read(`feats/howl_of_the_wild/${n}`));
 const OLDER = Object.fromEntries('basic_lesson cackle cauldron eldritch_nails familiars_language improved_familiar_witch living_hair rites_of_convocation wortwitch cantrip_expansion enhanced_familiar counterspell conceal_spell reach_spell widen_spell'.split(' ').map((n) => [n, read(`feats/advanced_players_guide/${n}`)]));
 OLDER.tresses = read('feats/pathfinder_166_despair_on_danger_island/syu_tak-nwas_skillful_tresses');
-const published = new Map([WITCH, ...Object.values(FEAT), ...Object.values(OLDER), ...HOWL, read('weapons/player_core/fist'), ...Object.values(PATRONS), ...Object.values(SPELL)].map((p) => [p['entry-id'], p]));
+const published = new Map([WITCH, SENESCHAL, ...CHARGE, ...Object.values(FEAT), ...Object.values(OLDER), ...HOWL, read('weapons/player_core/fist'), ...Object.values(PATRONS), ...Object.values(SPELL)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -314,4 +316,54 @@ test('Improved Familiar: a specific familiar needs two abilities fewer; Wortwitc
   // "This leshy replaces your previous familiar": one or the other.
   const both = feat(2, OLDER.wortwitch, {}, [[`${id(4)}/body`, plant], [`${AT}/specific`, refTo('poppet')]]);
   assert.deepEqual(both.marks.filter((m) => m.code === 'over_max').map((m) => [m.node, m.kind, m.apps.length]), [['familiar.forms', 'rule', 2]]);
+});
+
+test('a Seneschal (War of Immortals p. 62): manifest will and a spell of its choice for the patron\'s lesson, whatever the patron', () => {
+  const ids = (r, list) => (r.held[list] ?? []).map((e) => e.id).sort();
+  const HEXES = 'spells.focus';
+  const ARCH = id(4);
+  for (const [name, patron] of Object.entries(PATRONS)) {
+    const [plain, r] = [witch(patron), witch(patron, { more: [[`${CLASS}/class-archetype`, SENESCHAL]] })];
+    assert.deepEqual([ids(r, HEXES), ids(r, 'spellcasting.witch.learned')], [['witch:manifest_will'], []], name);
+    // What isn't the lesson stays: its spell list, skill and familiar.
+    assert.deepEqual([r.held['spellcasting.witch.tradition'], r.held['familiar.fixed'], Object.keys(SKILL_ATTRIBUTES).map((s) => r.n(`rank.skills.${s}`))],
+      [plain.held['spellcasting.witch.tradition'], plain.held['familiar.fixed'], Object.keys(SKILL_ATTRIBUTES).map((s) => plain.n(`rank.skills.${s}`))], name);
+    assert.ok(r.open.includes(`${ARCH}/familiar-spell`) && !r.open.some((s) => s.endsWith('/lesson-spell')), name);
+    assert.deepEqual(r.replaced.map((x) => x.name).filter((x, i, all) => all.indexOf(x) === i), ['Patron’s lesson'], name);
+  }
+  const two = witch(SHADOW, { level: 2, more: [[`${CLASS}/class-archetype`, SENESCHAL], [`${ARCH}/familiar-spell`, SPELL.bane]] });
+  assert.deepEqual([two.marks.filter((m) => m.kind !== 'info'), ids(two, 'spellcasting.witch.learned')], [[], ['spell_bane']]);
+  // No picked spell of another tradition without a mark; crossed out, the lesson is back.
+  assert.deepEqual(witch(SHADOW, { more: [[`${CLASS}/class-archetype`, SENESCHAL], [`${ARCH}/familiar-spell`, SPELL.heal]] }).marks.map((m) => m.code), ['off_list']);
+  const { json } = two.doc();
+  assert.deepEqual(json.character.feats.map((f) => f.feat.name).sort(), ['Seneschal Witch Dedication', "Witch's Charge"]);
+  assert.deepEqual(validate(schema.$defs.pf2e_character_section, json.character, schema), []);
+  assert.deepEqual(json.character.class_archetype.replaced, ['Patron’s lesson']);
+  assert.ok(JSON.stringify(json.stat_block).includes('manifest will') && !JSON.stringify(json.stat_block).includes('shroud of night'));
+  assert.ok(!two.not_encoded.some((x) => x.rules.some((l) => /aren't read yet/.test(l))));
+  const off = witch(SHADOW, { more: [[`${CLASS}/class-archetype`, SENESCHAL]], steps: [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }] });
+  assert.deepEqual([ids(off, HEXES), ids(off, 'spellcasting.witch.learned')], [['witch:shroud_of_night'], ['spell_fear']]);
+});
+
+test('a Seneschal\'s spell is common and of 1st rank; manifest will is a cantrip; a patron given, or a second one, has no lesson either', () => {
+  const ARCH = id(4);
+  const seneschal = (more = [], steps = []) => witch(SHADOW, { more: [[`${CLASS}/class-archetype`, SENESCHAL], ...more], steps });
+  const learn = (spell) => seneschal([[`${ARCH}/familiar-spell`, spell]]).marks.map((m) => [m.code, m.kind]);
+  assert.deepEqual([['Plain', ['occult']], ['Uncommon', ['uncommon', 'occult']], ['Second', ['occult'], { rank: 2 }], ['Cantrip', ['occult', 'cantrip']], ['Focus', ['occult', 'focus'], { spell_type: 'focus' }]].map(([n, traits, rest]) => learn(made(SPELL.bane, n, traits, rest))),
+    [[], [['off_list', 'ask']], [['off_list', 'rule']], [['off_list', 'rule']], [['off_list', 'rule']]]);
+  const r = seneschal();
+  assert.deepEqual(r.held['spells.focus'].map((e) => [e.name, e.aonid, e.cantrip]), [['manifest will', 2147, true]]);
+  const taught = (x) => [x.held['spells.focus'].map((e) => e.id), held(x, 'learned').map((e) => e.id)];
+  const second = seneschal([[`${CLASS}/patron/patron`, SNOW]]);
+  assert.deepEqual([taught(second), codes(second).map(([c]) => c)], [[['witch:manifest_will'], []], ['over_count']]);
+  const given = witch(undefined, { more: [[`${CLASS}/class-archetype`, SENESCHAL]], steps: [{ kind: 'give', id: id(50), v: 1, params: { record: refOf(SHADOW), level: 1 } }] });
+  assert.deepEqual([taught(given), given.held['spellcasting.witch.tradition'].map((e) => e.id)], [[['witch:manifest_will'], []], ['occult']]);
+  // Another class's subclass given to them isn't their patron, so it keeps what it gives.
+  const order = read('subclasses/player_core/storm');
+  published.set(order['entry-id'], order);
+  const both = seneschal([], [{ kind: 'give', id: id(50), v: 1, params: { record: refOf(order), level: 1 } }]);
+  assert.deepEqual([both.replaced.map((x) => x.app), both.held['spells.focus'].length], [[id(3)], 2]);
+  // Crossed out, the spell it taught goes with it.
+  const off = seneschal([[`${ARCH}/familiar-spell`, SPELL.bane]], [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }]);
+  assert.deepEqual(taught(off), [['witch:shroud_of_night'], ['spell_fear']]);
 });

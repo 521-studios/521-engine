@@ -31,7 +31,8 @@ const SUN = read('domains/player_core/sun');
 const SABER = read('weapons/player_core/sawtooth_saber');
 const WARRIOR = read('archetypes/war_of_immortals/warrior_of_legend');
 const [WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE] = ['feats/war_of_immortals/warrior_of_legend_dedication', 'feats/player_core/diehard', 'weapons/player_core/glaive', 'feats/war_of_immortals/heroic_defiance'].map(read);
-const published = new Map([WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
+const [SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW] = ['archetypes/war_of_immortals/seneschal', 'classes/player_core/witch', 'feats/war_of_immortals/seneschal_witch_dedication', 'subclasses/player_core/starless_shadow'].map(read);
+const published = new Map([SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW, WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES, weapons: [['scimitar', 'Martial'], ['scythe', 'Martial'], ['glaive', 'Martial'], ['crossbow', 'Simple'], ['sickle', 'Simple'], ['sawtooth_saber', 'Advanced']].map(([w, category]) => ({ id: w, name: w, category })) };
@@ -152,7 +153,7 @@ test('an archetype of another class is marked; one whose prerequisite isn\'t a c
 });
 
 test('every archetype\'s drops and fixes name parts of its own class, and a fix is the record it names', () => {
-  const CLASSES = { [VINDICATOR['entry-id']]: RANGER, [AVENGER['entry-id']]: ROGUE, [WARRIOR['entry-id']]: FIGHTER };
+  const CLASSES = { [VINDICATOR['entry-id']]: RANGER, [AVENGER['entry-id']]: ROGUE, [WARRIOR['entry-id']]: FIGHTER, [SENESCHAL['entry-id']]: WITCH };
   const all = OVERLAYS.filter((o) => o.drops || o.fixes);
   assert.deepEqual(all.map((o) => o.entry_id), Object.keys(CLASSES));
   for (const o of all) {
@@ -160,6 +161,8 @@ test('every archetype\'s drops and fixes name parts of its own class, and a fix 
     for (const d of o.drops) {
       const grant = d.grant && cls.grants.find((g) => g.id === d.grant);
       assert.ok(!d.grant || grant, d.name);
+      // at: the record a player picks there, here a patron; not every patron has a choice of spell.
+      if (d.at) { assert.ok(d.at === 'patron/patron' && (d.choice === 'lesson-spell' || d.effects.every((t) => recordFor(refOf(SHADOW)).effects.some((e) => e.target === t)))); continue; }
       const on = d.grant && (d.effects || d.choice) ? recordFor(grant.ref) : cls;
       assert.ok((d.effects ?? []).every((t) => on.effects.some((e) => e.target === t)) && (!d.choice || on.choices.some((c) => c.id === d.choice)), d.name);
     }
