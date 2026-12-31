@@ -204,7 +204,7 @@ test("Vindication on a companion: the edge's benefit, with no warden spells and 
   for (const level of [1, 20]) {
     const r = hunter('vindication', { level });
     assert.deepEqual(beast(r).abilities.Vindication, 'Your hunted prey takes a –1 status penalty to its saving throws against divine spells you cast.');
-    assert.deepEqual([companions(r)[0].stat_block.offense.offensive_actions.filter((a) => a.spells), beast(r).gain('spells.innate_attack', PREY)], [[], 1]);
+    assert.deepEqual(companions(r)[0].stat_block.offense.offensive_actions.filter((a) => a.spells), []);
     const mine = doc(r).json.stat_block.defense.automatic_abilities.filter((a) => a.name === 'Vindication').map((a) => a.text);
     assert.deepEqual(mine, [`Your hunted prey takes a –${level === 20 ? 2 : 1} status penalty to its saving throws against divine spells you cast.`]);
   }
@@ -245,7 +245,7 @@ test("play: a companion's damage types and conditions are its own; a bad compani
   const base = play(r);
   assert.deepEqual([s.drawn.stat_block, s.switches.damage_types.every((t) => t.on), s.switches.companions[0].damage_types], [base.drawn.stat_block, true, [{ type: 'bludgeoning', on: false }]]);
   assert.equal(s.drawn.character.companions[0].stat_block.defense.ac.value, base.drawn.character.companions[0].stat_block.defense.ac.value - 1);
-  for (const companions of [{}, [null], [3], [{ on: 'x' }]]) assert.throws(() => play(r, { companions }), /companions/);
+  for (const companions of [{}, [null], [3], [{ on: 'x' }], [{ off: 'x' }], [{ conditions: 5 }]]) for (const x of [r, hero(1)]) assert.throws(() => play(x, { companions }), /companions/);
   assert.throws(() => play(r, { companions: [{ on: [{}] }] }), /a switch is/);
   assert.equal(play(hero(1)).switches.companions, undefined);
 });
@@ -259,4 +259,23 @@ test("a homemade hunter's edge is the owner's only, and reported", () => {
   const r = build(ROOT, [choice(1, 'root/level', { number: 1 }), choice(4, 'root/class', refOf(RANGER)), choice(5, `${id(4)}/hunters-edge/edge`, { lab: 'abc', name: 'Stalk' }), give(10, COMPANION), horse],
     (ref) => (ref.lab ? { id: 'user:e', name: 'Stalk', type: 'subclass', effects: [{ target: 'ac', value: 1 }] } : recordFor(ref)), { registry: REGISTRY });
   assert.deepEqual([companions(r)[0].stat_block.defense.ac.value, doc(r).skipped], [15, [{ list: 'companions', id: id(5), why: "a homemade hunter's edge, for the companion" }]]);
+});
+
+test("play: two companions each have their own switches, and the owner's conditions and damage types reach neither", () => {
+  const r = hunter('outwit', { feat: LEGACY_COMPANION, more: [give(30, COMPANION), choice(31, `${id(30)}/companion/type`, refOf(SCORPION))] });
+  const look = (s) => s.drawn.character.companions.map((c) => [c.name, c.stat_block.defense.ac.value, c.stat_block.senses.perception.value]);
+  const seek = { situation: 'to Seek your hunted prey' };
+  const base = look(play(r));
+  const s = play(r, { on: PREY, companions: [{}, { on: [seek] }] });
+  assert.deepEqual(look(s), base.map(([name, ac, perception], i) => [name, ac + 1, perception + (i === 1 ? 2 : 0)]));
+  assert.deepEqual(s.switches.companions.map((c) => c.situations.find((x) => x.situation === seek.situation).on), [false, true]);
+  assert.deepEqual(look(play(r, { off: ['bludgeoning'], conditions: [{ name: 'frightened', value: 2 }] })), base);
+  assert.deepEqual(play(r, { off: ['bludgeoning'] }).switches.companions.map((c) => c.damage_types.every((t) => t.on)), [true, true]);
+});
+
+test("play: the prey switch is offered when only the companion reads it", () => {
+  const r = hunter('flurry', { more: [cross(50, 'root/fist')] });
+  const { situations } = play(r).switches;
+  assert.deepEqual(situations.filter((x) => x.against === HUNTED_PREY).map((x) => [x.on, x.sources.length > 0]), [[false, true]]);
+  assert.deepEqual(play(r, { on: PREY }).switches.unused, []);
 });

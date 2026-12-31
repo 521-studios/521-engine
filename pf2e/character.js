@@ -761,7 +761,7 @@ export function play(result, { on: given = [], off = [], conditions = [], compan
   if (!Array.isArray(conditions) || !conditions.every((c) => c !== null && typeof c === 'object' && typeof c.name === 'string')) {
     throw new Error('play takes conditions: [{ name, value?, ...options }]');
   }
-  if (!Array.isArray(companions) || !companions.every((c) => c !== null && typeof c === 'object' && !Array.isArray(c) && (c.on === undefined || Array.isArray(c.on)))) throw new Error('play takes companions: [{ on, off, conditions }]');
+  if (!Array.isArray(companions) || !companions.every((c) => c !== null && typeof c === 'object' && !Array.isArray(c) && ['on', 'off', 'conditions'].every((k) => c[k] === undefined || Array.isArray(c[k])))) throw new Error('play takes companions: [{ on, off, conditions }]');
   const loaded = [];
   const listed = new Set();
   for (const { name: cname, value, ...options } of conditions) {
