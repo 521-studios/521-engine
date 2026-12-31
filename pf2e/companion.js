@@ -94,9 +94,10 @@ function make(result) {
     // The barding it wears (pf2e/barding.js). One that folds counts only unfolded, and "If the mount is already wearing barding,
     // this has no effect."
     const worn = live.filter((a) => a.for === base.path).sort((a, b) => cmp(a.path, b.path));
-    const solid = worn.filter((a) => !a.record.companion.folds);
-    const unfolded = worn.filter((a) => a.record.companion.folds && pickOf(result, `${a.path}/form`)?.value === 'barding');
-    parts.push(...(solid.length ? solid : unfolded.slice(0, 1)));
+    // Only one is its armor: the first, and a second is marked (over_max). What magic ones do besides still counts.
+    const solid = worn.filter((a) => !a.record.companion.folds && a.record.companion.armor.length);
+    const armor = solid[0] ?? worn.find((a) => a.record.companion.folds && pickOf(result, `${a.path}/form`)?.value === 'barding');
+    parts.push(...worn.map((a) => ({ ...a, record: { ...a.record, companion: { effects: [...(a === armor ? a.record.companion.armor : []), ...a.record.companion.effects] } } })));
     start();
     const steps = [{ kind: 'choice', id: 'level', v: 1, params: { slot: 'root/level', pick: { number: result.level } } },
       ...parts.map((a) => ({ kind: 'give', id: a.path, v: 1, params: { level: Math.max(1, a.level), record: { id: a.record.id, part: { ...a.record.companion, id: a.record.id, name: a.record.name ?? a.record.json?.name, type: 'companion' } } } }))];

@@ -18,15 +18,15 @@ export function bardingRules(weight) {
 
 // What an overlay's barding field gives the record. { weight }, or { by_grade }: a grade's name to its { weight?, effects? }, or
 // 'printed', whose grades name their weight and size, "Barding (Light; Small or Medium)". effects: the item's own.
-// folds: worn as a saddle until its form is picked. Its companion block is what the companion gets; companion.js reads fits
-// (the sizes it's for) and folds. Its own effects count on the owner's side, for the companion {for} names.
+// folds: worn as a saddle until its form is picked. Its companion block is what the companion gets; companion.js reads armor
+// (counted for one barding only), fits (the sizes it's for) and folds. Its own effects count on the owner's side, for the companion {for} names.
 export function bardingRecord(b, variant) {
   const printed = b.by_grade === 'printed' ? /\((light|heavy); ([^)]+)\)$/i.exec(variant ?? '') : undefined;
   const grade = b.by_grade === undefined ? {} : printed ? { weight: printed[1].toLowerCase() } : b.by_grade[variant];
   const weight = b.weight ?? grade?.weight;
   const { effects, not_encoded } = grade && weight ? bardingRules(weight) : { effects: [], not_encoded: [] };
   return {
-    companion: { effects: [...effects, ...(b.effects ?? []), ...(grade?.effects ?? [])], ...(printed ? { fits: printed[2].split(' or ').map((s) => s.trim()) } : {}), ...(b.folds ? { folds: true } : {}) },
+    companion: { armor: effects, effects: [...(b.effects ?? []), ...(grade?.effects ?? [])], ...(printed ? { fits: printed[2].split(' or ').map((s) => s.trim()) } : {}), ...(b.folds ? { folds: true } : {}) },
     effects: [...(b.folds ? [] : [{ target: 'companions.{for}.barding', value: 1 }]), ...(b.invested ? [{ target: 'companions.{for}.invested', value: 1 }] : [])],
     not_encoded: grade ? not_encoded : ['Choose a grade: no numbers until one is named'],
   };

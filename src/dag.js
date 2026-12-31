@@ -507,9 +507,12 @@ export class DAG {
     const saved = whole
       ? [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules), new Map(this.#damage), [...this.#appends], new Set(this.#lists)]
       : [this.#modifiers.length, new Map(this.#rules), new Set(Object.keys(obj.nodes ?? {}).filter((n) => this.#nodes.has(n) || this.#lists.has(n)))];
+    const limits = this.#limits;
+    if (obj.limits !== undefined) this.#limits = new Map(limits);
     try {
       this.#load(obj, registry, app === undefined ? obj.id : `${obj.id}@${app}`, level, fill);
     } catch (err) {
+      this.#limits = limits;
       if (whole) [this.#nodes, this.#modifiers, this.#rules, this.#damage, this.#appends, this.#lists] = saved;
       else {
         for (const name of Object.keys(obj.nodes ?? {})) if (!saved[2].has(name)) this.#nodes.delete(name) || this.#lists.delete(name);
@@ -533,6 +536,9 @@ export class DAG {
     }
     for (const [type, limit] of Object.entries(obj.limits ?? {})) {
       if (this.#limits.has(type)) throw new Error(`${obj.id}: a limit on ${type} is already registered`);
+      if (!isObject(limit) || !Array.isArray(limit.on) || !limit.on.every((t) => typeof t === 'string') || typeof limit.reason !== 'string' || (limit.max !== undefined && !(isObject(limit.max) && Object.values(limit.max).every(Number.isFinite)))) {
+        throw new Error(`${obj.id}: a limit on ${type} needs on (node names), a reason, and max (numbers by node) if any`);
+      }
       this.#limits.set(type, limit);
     }
     for (const [name, node] of Object.entries(obj.nodes ?? {})) {

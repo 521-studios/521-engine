@@ -413,3 +413,15 @@ test("two bardings, or a third invested item, are marked on the owner's steps", 
   assert.deepEqual(over(hero(1, horse, z(40), z(41, SADDLE), z(42, ITEMS['knights_of_lastwall/barding_saddle']))), [['rule', `companions.${AT}.invested`, 3, 2, [id(40), id(41), id(42)]]]);
   assert.deepEqual(over(hero(1, horse, equip(40, PLAIN, light), equip(41, PLAIN, { variant: light.variant }))), [], 'a spare is only carried');
 });
+
+test('of two bardings the first is the armor, and the second adds only its own magic', () => {
+  const at = (...more) => { const g = own(hero(1, horse, ...more)); return [g.resolve('ac'), g.view([{ situation: 'with Barding of the Zephyr activated' }]).resolve('speed.fly')]; };
+  assert.deepEqual([at(equip(40, PLAIN, heavy), equip(41, PLAIN, light)), at(equip(40, PLAIN, light), equip(41, PLAIN, heavy)), at(equip(40, PLAIN, heavy), equip(41, ZEPHYR, { for: AT })), at(equip(40, PLAIN, { for: AT }), equip(41, PLAIN, light))],
+    [[18, 0], [16, 0], [18, 20], [16, 0]]);
+});
+
+test('barding on a mature horse: AC, and Speed until its Strength meets heavy barding\'s', () => {
+  const at = (level, params) => { const [c] = companions(hero(level, horse, give(20, MATURE), equip(40, PLAIN, params))); return [c.stat_block.defense.ac.value, c.stat_block.offense.speed.movement[0].value]; };
+  // 10 + Dex 3 + trained; Strength is +4.
+  assert.deepEqual([at(4, light), at(4, heavy), at(8, heavy)], [[20, 40], [22, 30], [26, 30]]);
+});
