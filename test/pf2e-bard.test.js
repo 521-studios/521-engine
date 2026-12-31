@@ -31,7 +31,8 @@ const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAG
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
 const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'], version: '1.0', book: p.sources[0].name, page: p.sources[0].page });
 // A muse's feat isn't a fixture: its name and level are enough.
-const recordFor = (ref) => (ref.id === ROOT.id ? ROOT : published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref)) : ref.entry_id
+let odd; // a record of any shape, for the last test
+const recordFor = (ref) => (ref.id === ROOT.id ? ROOT : ref.name === 'Odd' ? odd : published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref)) : ref.entry_id
   ? mergeOverlay({ name: ref.name, type: 'feat', 'entry-id': ref.entry_id, feat: { level: 1, text: '', traits: [{ name: 'Bard' }] } }, overlayFor(ref)) : ownRecord(ref));
 const id = (n) => `01JG4ZH000000000000000${String(n).padStart(4, '0')}`;
 const at = (feature) => `${id(2)}/${feature}`;
@@ -173,11 +174,19 @@ test('the document: compositions, the repertoire with each rank\'s slots on its 
   assert.ok(play(r, { conditions: [{ name: 'stupefied', value: 2 }] }));
 });
 
-test('homemade shapes never throw: an odd adds, rank or unless', () => {
-  const odd = [null, 7, [], {}, { list: null, rank: 1 }, { list: 'spellcasting.bard.learned', rank: 'x' }, { list: 'spellcasting.bard.learned', rank: null }, { list: 'nowhere', rank: 1 }];
-  for (const adds of odd) for (const unless of [null, {}, 'mine']) {
-    const json = { name: 'Mine', effects: [{ target: 'spellcasting.bard.learned', op: 'add', unless, entry: { id: 'x', name: 'X', level: 1 } }], choices: [{ id: 'mine', level: 1, adds, from: { type: 'spell' } }] };
-    const r = bard({ steps: [{ kind: 'give', id: id(40), v: 1, params: { record: { json } } }, { kind: 'choice', id: id(41), v: 1, params: { slot: `${id(40)}/mine`, pick: refOf(FEAR) } }] });
-    assert.deepEqual(validate(schema.$defs.pf2e_character_section, r.doc().json.character, schema), [], JSON.stringify({ adds, unless }));
+test('odd shapes never throw or break the document: an adds, a rank, an unless, and a homemade spell under 1st rank', () => {
+  // A record's own load, since a person's own record may not have adds or unless.
+  const list = 'spellcasting.bard.learned';
+  const ODD = { ...refOf(FEAR), name: 'Odd' };
+  for (const adds of [null, 7, [], {}, { list: null, rank: 1 }, { list, rank: 'x' }, { list, rank: null }, { list, rank: -1 }, { list: 'nowhere', rank: 1 }, { list, rank: 1 }]) for (const unless of [null, {}, 'mine']) {
+    odd = { id: 'odd', name: 'Odd', type: 'feat', effects: [{ target: list, op: 'add', unless, entry: { id: 'spell_odd', name: 'X', level: 1 } }], choices: [{ id: 'mine', level: 1, adds, from: { type: 'spell' } }] };
+    const r = bard({ steps: [{ kind: 'give', id: id(40), v: 1, params: { record: ODD } }, { kind: 'choice', id: id(41), v: 1, params: { slot: `${id(40)}/mine`, pick: refOf(FEAR) } }] });
+    const why = JSON.stringify({ adds, unless });
+    assert.deepEqual(r.steps.slice(-2).map((s) => s.status), ['applied', 'applied'], why);
+    assert.equal(learned(r).includes('spell_odd'), unless !== 'mine', why);
+    assert.deepEqual(validate(schema.$defs.pf2e_character_section, r.doc().json.character, schema), [], why);
   }
+  odd = { id: 'odd', name: 'Odd', type: 'spell', level: -3, traits: ['occult'] };
+  const r = bard({ more: [[slotFor(1), ODD]] });
+  assert.deepEqual([rows(r).find((s) => s.name === 'Odd').own_rank, validate(schema.$defs.pf2e_character_section, r.doc().json.character, schema)], [undefined, []]);
 });
