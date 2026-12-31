@@ -9,7 +9,7 @@ const SLOT = (r) => `spellcasting.wizard.slots.${r}`;
 const EXTRA = (r) => `spellcasting.wizard.curriculum_slots.${r}`;
 // One of Spell Blending's trades: slots of your own and of the school's extra ones, of a rank, for more of a node.
 const trade = (from, own, extra, to, gain) => ({ id: `rank_${from}${extra ? '_curriculum' : ''}`, name: `Rank ${from}${extra ? (own ? ', one from the curriculum' : ', from the curriculum') : ''}`,
-  when: { node: extra ? EXTRA(from) : SLOT(from), min: 0 },
+  when: { node: extra ? EXTRA(from) : SLOT(from), min: 0, off: `you don't have ${extra ? `an extra rank ${from} slot from your school` : `enough rank ${from} slots`} to trade` },
   effects: [...(own ? [{ target: SLOT(from), value: -own }] : []), ...(extra ? [{ target: EXTRA(from), value: -1 }] : []), { target: to, value: gain }] });
 
 export default [
@@ -31,6 +31,8 @@ export default [
   // slots you don't have leaves a rank below 0, and the option's when marks it. None uses or makes a 10th-rank
   // slot: "you can't use 10th-rank slots with abilities that give you more spell slots" (Archwizard's Spellcraft).
   { entry_id: '9bbeaae4-5a05-4f2d-a7e2-ef2a9f0a80e0',
+    // The school's, declared here too: one without a curriculum has none, so its trades are marked, not left waiting.
+    nodes: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => [EXTRA(r), { base: 0 }])),
     choices: [
       ...[2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `blend-${r}`, level: 2 * r - 1, daily: true, optional: true,
         options: [r - 2, r - 1].filter((from) => from > 0).flatMap((from) => [trade(from, 2, 0, SLOT(r), 1), trade(from, 1, 1, SLOT(r), 1)]) })),

@@ -215,10 +215,10 @@ test('Spell Blending: two slots of a rank for one up to two ranks higher, one bo
   // Both pairs of a rank's four slots, the school's one of them.
   assert.deepEqual(show(at([['blend-2', 'rank_1'], ['blend-3', 'rank_1_curriculum']])), [[], '043', '011', 5]);
   // Slots you don't have, a second bonus slot of a rank, and a rank not one or two below.
-  assert.deepEqual(marks(at([['blend-2', 'rank_1'], ['blend-3', 'rank_1']])), ['off_list rule not in options', 'off_list rule not in options']);
-  assert.deepEqual(marks(at([['blend-2', 'rank_1_curriculum'], ['blend-3', 'rank_1_curriculum']])), ['off_list rule not in options', 'off_list rule not in options']);
+  assert.deepEqual(marks(at([['blend-2', 'rank_1'], ['blend-3', 'rank_1']])), ['off_list rule you don\'t have enough rank 1 slots to trade', 'off_list rule you don\'t have enough rank 1 slots to trade']);
+  assert.deepEqual(marks(at([['blend-2', 'rank_1_curriculum'], ['blend-3', 'rank_1_curriculum']])), ['off_list rule you don\'t have an extra rank 1 slot from your school to trade', 'off_list rule you don\'t have an extra rank 1 slot from your school to trade']);
   assert.deepEqual(marks(at([['blend-3', 'rank_1'], ['blend-3', 'rank_2']])), ['over_count rule']);
-  assert.deepEqual(marks(at([['blend-cantrips', 'rank_4']])), ['off_list rule not in options']);
+  assert.deepEqual(marks(at([['blend-cantrips', 'rank_4']])), ['off_list rule you don\'t have enough rank 4 slots to trade']);
   assert.deepEqual(marks(at([['blend-4', 'rank_1']], { level: 7 })), ['off_list rule not in options; it changes nothing']);
   // A rank you can't cast has no slot for it, none makes a 10th-rank slot or trades one, and no trade is ever left open.
   assert.equal(at([['blend-4', 'rank_2']]).steps.at(-1).status, 'waiting');
@@ -227,6 +227,10 @@ test('Spell Blending: two slots of a rank for one up to two ranks higher, one bo
   const full = at([['blend-3', 'rank_1_curriculum']]);
   assert.ok(!full.open.includes(`${SCHOOL}/prepare-curriculum-1`) && full.open.includes(`${SCHOOL}/prepare-curriculum-2`));
   assert.equal(full.doc().json.character.spellcasting[0].slots[3], 3);
-  // With no curriculum there is no such slot to trade.
-  assert.equal(at([['blend-3', 'rank_1_curriculum']], { school: UNIFIED }).steps.at(-1).status, 'waiting');
+  // With no curriculum there is no such slot to trade: a rule mark, with nothing missing, waiting or left to prepare.
+  const unified = at([['blend-3', 'rank_1_curriculum']], { school: UNIFIED });
+  assert.deepEqual([marks(unified), unified.steps.at(-1).status], [['off_list rule you don\'t have an extra rank 1 slot from your school to trade'], 'applied']);
+  assert.deepEqual(marks(at([['blend-3', 'rank_1']], { school: UNIFIED })), []);
+  // A bonus slot can go into the next trade: print neither allows nor forbids it.
+  assert.deepEqual(show(at([['blend-2', 'rank_1'], ['blend-3', 'rank_2'], ['blend-cantrips', 'rank_3']])), [[], '122', '111', 7]);
 });

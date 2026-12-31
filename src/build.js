@@ -811,7 +811,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         // (fc82.6.1); access doesn't reach it. A missing node is bad_reference, and the when isn't checked.
         const w = typeof opt === 'object' ? opt.when : undefined;
         const at = w ? lasting(c, w.node, slot) : undefined;
-        if (at !== undefined && ((w.min !== undefined && at < w.min) || (w.max !== undefined && at > w.max))) return { reason: 'not in options' };
+        if (at !== undefined && ((w.min !== undefined && at < w.min) || (w.max !== undefined && at > w.max))) return { reason: typeof w.off === 'string' ? w.off : 'not in options' }; // off: the mark's words for a person
       }
       // The choice's own when (fc82.45), its node filled with the pick: "a skill you're trained in".
       if (c.when) {
