@@ -29,7 +29,7 @@ export function familiarSection({ result, graph, value, live, picked, spellcasti
   const half = Math.floor(level / 2);
   const resists = Math.max(1, half, value(`${kind}.greater_resistance`) > 0 ? 3 + half : 0, value(`${kind}.major_resistance`) > 0 ? level : 0);
   // half: a resistance of its own, not by the Resistance ability (a nosoi's).
-  const resistances = held('resistances').map((e) => section('resistance', { name: e.name, value: e.half ? half : resists })).filter((r) => r.value > 0);
+  const resistances = held('resistances').map((e) => section('resistance', { name: e.name, value: e.half ? half : resists })).filter((r, i, all) => r.value > 0 && !all.some((x, j) => x.name === r.name && (x.value > r.value || (x.value === r.value && j < i))));
   const weaknesses = held('weaknesses').map((e) => section('weakness', { name: e.name, value: level }));
   const immunities = held('immunities').map((e) => section('immunity', { name: e.name })).sort((a, b) => cmp(a.name, b.name));
   // A pipefox speaks all of yours, and one more.

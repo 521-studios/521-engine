@@ -261,6 +261,7 @@ test('all 44 specific familiars build with their granted and own abilities, and 
     assert.equal(r.marks.some((m) => m.code === 'off_list' && m.kind === 'ask'), record.traits.some((t) => ['uncommon', 'rare'].includes(t)), name);
     assert.equal(f.specific.name, record.name);
     const names = fixed(f);
+    assert.equal(new Set(names).size, names.filter((n) => n !== 'Skilled').length + (names.includes('Skilled') ? 1 : 0), `${name}: a row twice`);
     for (const g of record.grants) assert.ok(names.includes(ownRecord(g.ref).name), `${name}: ${g.id}`);
     for (const e of record.effects.filter((x) => x.target === 'familiar.fixed')) assert.ok(f.abilities.some((a) => a.name === e.entry.name && a.text.length > 20), `${name}: ${e.entry.name}`);
   }
@@ -288,12 +289,19 @@ test('what specific familiars change: AC, Hit Points, Speeds, senses, weaknesses
   assert.deepEqual([names(hp(imp.familiar()).resistances), skills(imp.familiar()).Deception, imp.open.filter((s) => s.startsWith(`${SPEC}/`))], [[['poison', 9]], 18 + imp.n('attributes.int'), [`${SPEC}/speech/language`]]);
   assert.deepEqual(names(hp(at('imp_older', 20)).resistances).map(([n]) => n).sort(), ['fire', 'poison']);
   assert.deepEqual([names(hp(at('nosoi', 1)).resistances), names(hp(at('nosoi', 12)).resistances)], [[], [['negative', 6], ['poison', 6]]]);
+  // With the Resistance ability for poison too, the higher of the two.
+  const both = specific('nosoi', { level: 12, abilities: [['resistance', 'poison', 'fire'], 'greater_resistance'], steps: [enhanced] });
+  assert.deepEqual([names(hp(both.familiar()).resistances).sort(), both.marks.filter((m) => m.code === 'already_has')], [[['fire', 9], ['negative', 6], ['poison', 9]], []]);
+  // A talking head's Skilled is for arcana, occultism or a Lore.
+  const head = (value) => specific('talking_head', { more: [['skill', { value }]] });
+  assert.deepEqual([skills(head('occultism').familiar()).Occultism > 20, head('occultism').marks, head('athletics').marks.map((m) => m.code)], [true, [], ['off_list']]);
+  assert.deepEqual(specific('talking_head').open.filter((s) => s.startsWith(SPEC)), [`${SPEC}/skill`, `${SPEC}/speech/language`]);
   // A poppet reinforced for the day costs an ability.
   const poppet = at('poppet', 1, [['reinforced', { value: 'reinforced' }]]);
   assert.deepEqual([names(hp(at('poppet', 1)).weaknesses), hp(poppet).weaknesses, poppet.abilities_per_day], [[['fire', 1]], undefined, 1]);
   // A pipefox speaks what you do and one more.
   const fox = specific('pipefox', { level: 12, more: [['language', { value: 'draconic' }]], steps: [give(50, [{ target: 'languages', op: 'add', entry: { id: 'elven', name: 'Elven' } }])] });
-  assert.deepEqual(fox.familiar().languages.languages.map((l) => l.name), ['Elven', 'Draconic']);
+  assert.deepEqual([fox.familiar().languages.languages.map((l) => l.name), fox.marks.filter((m) => m.code === 'off_list')], [['Elven', 'Draconic'], []]);
 });
 
 test("an elemental's element: its trait, immunity and the Speed that goes with it", () => {
