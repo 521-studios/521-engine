@@ -30,8 +30,8 @@ const INTERROGATE = read('feats/war_of_immortals/interrogate');
 const SUN = read('domains/player_core/sun');
 const SABER = read('weapons/player_core/sawtooth_saber');
 const WARRIOR = read('archetypes/war_of_immortals/warrior_of_legend');
-const [WARRIOR_FEAT, DIEHARD, GLAIVE] = ['feats/war_of_immortals/warrior_of_legend_dedication', 'feats/player_core/diehard', 'weapons/player_core/glaive'].map(read);
-const published = new Map([WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
+const [WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE] = ['feats/war_of_immortals/warrior_of_legend_dedication', 'feats/player_core/diehard', 'weapons/player_core/glaive', 'feats/war_of_immortals/heroic_defiance'].map(read);
+const published = new Map([WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES, weapons: [['scimitar', 'Martial'], ['scythe', 'Martial'], ['glaive', 'Martial'], ['crossbow', 'Simple'], ['sickle', 'Simple'], ['sawtooth_saber', 'Advanced']].map(([w, category]) => ({ id: w, name: w, category })) };
@@ -336,6 +336,9 @@ test('its dedication: damage equal to its doomed value, the highest on, and parr
   const ac = (...situations) => r.graph.view(situations.map((situation) => ({ situation }))).resolve('ac') - r.n('ac');
   const [plain, has] = ['a spear or polearm', 'a spear or polearm that has parry'].map((w) => `parrying with ${w}, without heavy armor or a shield`);
   assert.deepEqual([ac(plain), ac(has), ac(plain, has)], [1, 2, 2]);
+  const four = warrior({ level: 4, more: [choice(30, `${CLASS}/fighter-feat-4`, DEFIANCE)] });
+  const saves = (on) => ['fortitude', 'reflex', 'will'].map((s) => four.graph.view(on).resolve(`saves.${s}`) - four.n(`saves.${s}`));
+  assert.deepEqual(saves([{ situation: 'with Heroic Defiance' }]), [1, 1, 1]);
 });
 
 test('crossed out, the Fighter is as before; on another class nothing is a fault', () => {

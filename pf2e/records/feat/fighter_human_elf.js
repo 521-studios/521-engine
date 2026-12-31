@@ -14,6 +14,9 @@ const weapons = (part, kind, line) => ['simple', 'martial', 'advanced'].map((cat
 const CONTROL = 'effects that would control you';
 
 export default [
+  // Heroic Defiance, War of Immortals p. 67, the Warrior of Legend's.
+  { entry_id: '438ad67c-516f-412c-9d1d-3c0e36a40e55', effects: SAVES.map((s) => ({ target: `saves.${s}`, value: 1, bonus_type: 'status', situation: 'with Heroic Defiance' })),
+    not_encoded: ['Heroic Defiance: "You gain temporary Hit Points equal to your level". Not on the sheet'] },
   // Warrior of Legend Dedication, War of Immortals p. 66. Its damage is a switch for each doomed value, of which the highest on counts:
   // with Diehard you die at dying 5, so 4 is the most you live with.
   { entry_id: '02822996-4c02-4659-9a10-98191d2428ec', stacking: { doomed: 'highest' }, effects: [
