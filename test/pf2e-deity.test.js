@@ -94,6 +94,12 @@ test('a deity with no alignment field: the cantrip is a question where the page 
   assert.ok(!questions(run(REMASTERED, [R(deity('Iomedae', 'remastered'))]), 'c7/e0').some(([id]) => id === 'cantrip'));
 });
 
+test("domain spells are in the deity's order, however they are answered", () => {
+  const [a, b] = domains('remastered', 'Death', 'Healing');
+  const names = (picks) => spells(run(REMASTERED, [R(deity('Pharasma', 'remastered'), { domains: picks })], { doc: golem(12) }), DOMAIN);
+  assert.deepEqual(names([b, a]), names([a, b]));
+});
+
 test('either edition is allowed', () => {
   const r = run(LEGACY, [L(deity('Gozreh', 'remastered'), { domains: domains('remastered', 'Air', 'Water') })]);
   assert.equal(spells(r, DOMAIN).length, 2);
@@ -148,7 +154,7 @@ test("an answer the deity doesn't offer is left out, asked again and named", () 
 test("a deity that can't be used is a bad selection; a wrong link is a fault in our data", () => {
   const nobody = { entry_id: 'nope', name: 'Nobody' };
   assert.throws(() => run(REMASTERED, [R(nobody)]), bad(/selection "c7\/e0": .*"Nobody" not found/));
-  assert.throws(() => run(REMASTERED, [R(undefined)]), bad(/no deity is named/));
+  for (const record of [undefined, {}, { 'game-obj': 'Deities', aonid: 290 }]) assert.throws(() => run(REMASTERED, [R(record)]), bad(/no deity is named/));
   assert.throws(() => run(REMASTERED, [R(deity('Atheism', 'remastered'))]), bad(/Atheism gives nothing/));
   assert.throws(() => run(REMASTERED, [R(domains('remastered', 'Death')[0])]), bad(/is not a deity/));
   assert.throws(() => run(REMASTERED, [R(deity('Pharasma', 'remastered'))], { resolveRecord: undefined }), bad(/no record resolver/));

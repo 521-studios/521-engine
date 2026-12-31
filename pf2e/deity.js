@@ -94,7 +94,7 @@ const PARTS = {
     const options = named(benefits.domains).map(domain);
     const picked = ask('domains', `Choose ${part.count} of the deity's domains.`, part.count, options.map((o) => o.ref));
     if (picked.length === 0) return [];
-    const docs = picked.map((ref) => options.find((o) => o.ref === ref).doc);
+    const docs = options.filter((o) => picked.includes(o.ref)).map((o) => o.doc); // the deity's order, however answered
     const spells = docs.map((d) => d.domain_spell);
     const advanced = part.advanced && level >= part.advanced.level;
     if (advanced) spells.push(...docs.map((d) => d.advanced_domain_spell));
@@ -124,9 +124,9 @@ export function deityPick(spec, choice, level, resolveRecord) {
   if (spec.from?.type !== 'deity' || !isObject(spec.parts)) throw new Error('choose_deity needs from.type "deity" and parts');
   const unknown = Object.keys(spec.parts).filter((k) => !Object.hasOwn(PARTS, k));
   if (unknown.length) throw new Error(`choose_deity has no part ${unknown.join(', ')}`);
-  if (!isObject(choice.record)) throw badSelection('no deity is named (record)');
+  if (!choice.record?.entry_id && !choice.record?.game_id) throw badSelection('no deity is named (record needs an entry_id or game_id)');
   if (!resolveRecord) throw badSelection('a deity is not supported here (no record resolver)');
-  const id = choice.record.entry_id ?? choice.record.game_id;
+  const id = choice.record.entry_id || choice.record.game_id;
   // One entry printed in two books is one entry.
   const find = (ref, what) => {
     const got = resolveRecord(ref);
