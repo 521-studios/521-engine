@@ -1,6 +1,6 @@
-// What a companion's support benefit adds to its owner's Strikes (fc82.76; Player Core pp. 207-211, Core Rulebook pp. 215-217, and the other books' types, fc82.83), behind one
+// What a companion's support benefit adds to its owner's Strikes, and a few types' to its owner's attack rolls, saves or AC (fc82.76; Player Core pp. 207-211, Core Rulebook pp. 215-217, and the other books' types, fc82.83), behind one
 // switch. When it counts (in its reach, while riding it) is in the printed benefit, character.companions' support_benefit. The other
-// types' benefits change only the foe or where you stand, or give damage of no type (the zombies') or a die that grows (the gray
+// types' benefits change only the foe, an ally or where you stand, or give damage of no type (the zombies') or a die that grows (the gray
 // bladeling), so they're that text alone.
 import { PER_DIE, WHEN_NODE } from '../../modules.js';
 
@@ -13,7 +13,14 @@ const dice = (entry_id, ...values) => ({ entry_id, ends_with_parent: true, nodes
 ] });
 const charge = (by, more) => ({ target: 'strikes.*.*.damage.0.flat', where: { kind: 'melee', main: true, ...more }, compute: PER_DIE, args: { by }, bonus_type: 'circumstance', situation });
 
+const you = (entry_id, ...effects) => ({ entry_id, ends_with_parent: true, ...(effects.some((e) => e.args) ? { nodes: { 'companions.advanced': { base: 0, data: { max: 1 } } } } : {}), effects: effects.map((e) => ({ bonus_type: 'circumstance', situation, ...e })) });
+
 export default [
+  // A bonus of your own: the capybara's and the draft lizard's on your next attack roll, the griffon's, and the cragstone bear's while it's
+  // adjacent, +2 "if your bear is nimble or savage".
+  ...['14385514-989f-4507-a123-0498d9beb1fb', 'fca9dce1-ccfe-4d23-ab77-69b994212047'].map((entry_id) => you(entry_id, { target: 'strikes.*.*.attack', value: 1 })),
+  you('0152a968-906d-4845-85eb-8ddd8571cb17', ...['fortitude', 'reflex', 'will'].map((s) => ({ target: `saves.${s}`, value: 2, situation: `${situation}, against emotion effects` }))),
+  you('31aa2335-af7d-4b04-9389-0a56721da2b8', { target: 'ac', value: 1 }, { target: 'ac', compute: WHEN_NODE, args: { node: 'companions.advanced', value: 2 } }),
   dice('d61c0579-1a16-4800-a738-620439ac9f46', { die: 8, type: 'slashing', notes: 'from your bear' }),
   dice('702730d2-44d2-4078-989e-2eb9d0611cd3', { die: 4, type: 'bleed', persistent: true }),
   dice('1158745a-4a67-4abd-86c9-96b1985cc773', { die: 6, type: 'bleed', persistent: true }),

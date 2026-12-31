@@ -14,7 +14,7 @@ import { validate } from './helpers/json-schema.js';
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const read = (p) => json(`./fixtures/character/published/${p}.json`);
 const named = (dir, paths) => Object.fromEntries(paths.split(' ').map((p) => [p.split('/').pop(), read(`${dir}/${p}`)]));
-const TYPES = named('animal_companions', 'player_core/horse player_core/shark book_of_the_dead/ghost book_of_the_dead/zombie pathfinder_209_destroyers_doom/wyvern the_fall_of_plaguestone/fiery_leopard core_rulebook/cat rage_of_elements/fire_elemental rage_of_elements/water_elemental howl_of_the_wild/riding_tarantula howl_of_the_wild/roc pathfinder_154_siege_of_the_dinosaurs/cave_pterosaur shining_kingdoms/severed_head monsters_of_myth/ulgrem-lurann');
+const TYPES = named('animal_companions', 'player_core/horse player_core/shark book_of_the_dead/ghost book_of_the_dead/zombie pathfinder_209_destroyers_doom/wyvern the_fall_of_plaguestone/fiery_leopard core_rulebook/cat rage_of_elements/fire_elemental rage_of_elements/water_elemental howl_of_the_wild/riding_tarantula howl_of_the_wild/roc pathfinder_154_siege_of_the_dinosaurs/cave_pterosaur shining_kingdoms/severed_head shining_kingdoms/cragstone_bear howl_of_the_wild/griffon grand_bazaar/capybara monsters_of_myth/ulgrem-lurann');
 const GROWN = named('companion_advancements', 'player_core/nimble player_core/savage dark_archive/unseen secrets_of_magic/shade world_guide/indomitable legends/genie-touched legends/deep_diver legends/steadfast_strider legends/wildfire_scorcher legends/wind_chaser player_core/ambusher player_core/wrecker');
 const NAMES = 'nimble savage ambusher bully daredevil racer tracker wrecker'.split(' ');
 const [LEGACY, REMASTERED] = ['core_rulebook', 'player_core'].map((b) => named('companion_advancements', NAMES.map((n) => `${b}/${n}`).join(' ')));
@@ -60,7 +60,7 @@ test('a type has the level print gives it, and one too young for it is marked, n
 test('undead and mindless: immunities once each, no skill but two from any source, and what it does without a command', () => {
   const zombie = of(TYPES.zombie, 4);
   assert.deepEqual([names(zombie.hp.immunities), names(zombie.hp.automatic_abilities)], [['death effects', 'disease', 'poison', 'mental'], ['negative healing']]);
-  assert.deepEqual(zombie.c.notes, ['At 0 Hit Points it falls unconscious and is dying, unlike most undead', "It's mindless: without a command it can only repeat its last one"]);
+  assert.deepEqual(zombie.c.notes, ['At 0 Hit Points it falls unconscious and is dying, unlike most undead', "It's mindless: without a command it can only repeat its last one, and what trains it in a skill other than Acrobatics or Athletics, or raises its Intelligence, doesn't count"]);
   // Mature trains Intimidation, Stealth and Survival; not here. Trained is level + 2.
   assert.deepEqual(['Acrobatics', 'Athletics', 'Intimidation', 'Stealth', 'Survival'].map((n) => skill(zombie.c, n).value), [7, 9, 0, 1, 1]);
   const head = of(TYPES.severed_head, 1);
@@ -103,7 +103,7 @@ test("the Fiery Leopard is the Cat with its own fire on top; one with no base an
 test("in nimble or savage's place: Unseen, Genie-Touched, and Indomitable for a megafauna companion", () => {
   const at = (grown, more) => of(TYPES.horse, 8, { grown, ...more });
   const unseen = at(GROWN.unseen);
-  assert.deepEqual([unseen.c.stage, attributes(unseen.c), strikes(unseen.c), skill(unseen.c, 'Stealth').value, unseen.marks], ['unseen', [5, 4, 4, -4, 4, 0], ['hoof: 2d6+8 bludgeoning'], 16 + 2, ['ask needs access, ask your GM: uncommon']]);
+  assert.deepEqual([unseen.c.stage, attributes(unseen.c), strikes(unseen.c), skill(unseen.c, 'Stealth').value, unseen.marks], ['unseen', [5, 4, 4, -4, 4, 0], ['hoof: 2d6+8 bludgeoning'], 8 + 4 + 4, ['ask needs access, ask your GM: uncommon']]);
   assert.match(unseen.c.stat_block.offense.offensive_actions[0].attack.damage[0].notes, /\+1d4 precision vs\. off-guard/);
   assert.equal(unseen.c.stat_block.offense.offensive_actions[1].name, 'Gallop', 'its type\'s advanced maneuver');
   const [marked, fits, not] = [at(GROWN.indomitable), at(GROWN.indomitable, { megafauna: true }), at(GROWN.nimble, { megafauna: true })];
@@ -153,6 +153,36 @@ test("another book's support benefit is on its owner's Strikes, two kinds of dic
   const notes = (level, more) => of(TYPES['ulgrem-lurann'], level, { ...more, more: [sword] }).doc.json.stat_block.offense.offensive_actions.find((x) => x.attack?.weapon === 'longsword').attack.damage[0].notes;
   assert.equal(notes(1), '+1d4 piercing while your companion supports you (from your Ulgrem-Lurann), +1d4 electricity while your companion supports you (from your Ulgrem-Lurann)');
   assert.match(notes(8, { grown: GROWN.unseen }), /\+2d4 piercing .*\+2d4 electricity /);
+});
+
+test("a support benefit that's a bonus of your own: attack rolls, saves or AC", () => {
+  const cragstone = TYPES.cragstone_bear;
+  const ac = (level, more) => of(cragstone, level, more).doc.json.stat_block.defense.ac.modifiers.map((m) => m.name);
+  assert.deepEqual([ac(1), ac(8, { grown: GROWN.savage })], [['+1 circumstance while your companion supports you'], ['+2 circumstance while your companion supports you']]);
+  assert.match(of(TYPES.griffon, 14).doc.json.stat_block.defense.saves.modifiers[0].name, /^\+2 circumstance to all saves while your companion supports you, against emotion effects$/);
+  const sword = { kind: 'equip', id: id(40), v: 1, params: { item: refOf(LONGSWORD) } };
+  assert.match(of(TYPES.capybara, 1, { more: [sword] }).doc.json.stat_block.offense.offensive_actions.find((x) => x.attack?.weapon === 'longsword').attack.bonus.modifiers[0].name, /^\+1 circumstance while/);
+});
+
+test("the cat's precision damage is on its Strikes, and Unseen's beside it; a cat trained in Stealth stays expert", () => {
+  const cat = of(TYPES.cat, 8, { grown: GROWN.unseen });
+  assert.match(of(TYPES.cat, 1).c.stat_block.offense.offensive_actions[0].attack.damage[0].notes, /^\+1d4 precision vs\. off-guard creatures$/);
+  assert.equal(cat.c.stat_block.offense.offensive_actions[0].attack.damage[0].notes.match(/\+1d4 precision/g).length, 2);
+  assert.equal(skill(cat.c, 'Stealth').value, 8 + 4 + 5);
+  // Mature and Unseen given at one level: still expert.
+  const at8 = (s) => ({ ...s, params: { ...s.params, level: 8 } });
+  const r = build(ROOT, [choice(1, 'root/level', { number: 8 }), choice(2, 'root/ancestry', refOf(HUMAN)), give(10, COMPANION), choice(11, `${id(10)}/companion/type`, refOf(TYPES.cat)),
+    at8(give(20, MATURE)), at8(give(21, INCREDIBLE)), choice(22, `${id(21)}/advancement`, refOf(GROWN.unseen))], recordFor, { registry: REGISTRY });
+  assert.equal(skill(characterDocument(r, { name: 'X' }).json.character.companions[0], 'Stealth').value, 8 + 4 + 5);
+});
+
+test('a record with entries that can\'t be read leaves them out, and never throws', () => {
+  const odd = JSON.parse(JSON.stringify(TYPES.horse));
+  Object.assign(odd, { 'entry-id': '00000000-0000-4000-8000-000000000001' });
+  Object.assign(odd.animal_companion, { immunities: [null, { name: 'fire' }], weaknesses: [null, { name: 'cold', level_value: {} }], resistances: [{ name: 'fire' }, { name: 'acid', value: 'x' }], special: [null, 'abc', { name: 'x' }], skills: [null, { name: 'Survival' }] });
+  published.set(odd['entry-id'], odd);
+  const { c, hp } = of(odd, 1);
+  assert.deepEqual([names(hp.immunities), hp.weaknesses, hp.resistances, c.special, hp.hp, skill(c, 'Survival').value], [['fire'], undefined, undefined, undefined, 16, 4]);
 });
 
 test('words with a number for each of three stages', () => {

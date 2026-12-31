@@ -5,7 +5,7 @@
 import { Registry } from '../src/registry.js';
 import { build } from '../src/build.js';
 import { CLASS_HP, MODULES, WHEN_NODE } from './modules.js';
-import { strikeRules } from './strikes.js';
+import { OFF_GUARD, strikeRules } from './strikes.js';
 import { RESISTANCES, SKILL_ATTRIBUTES } from './rules.js';
 import { gearEntry } from './apply.js';
 import { OVERLAYS } from './records/index.js';
@@ -39,6 +39,8 @@ const MORE_DICE = /^(?:The|Your) [\w ]+['’]s ([\w ]+) attack deals an addition
 const PER_WEAPON_DIE = /^The [\w ]+['’]s ([\w ]+) attack deals additional (\w+) damage equal to (\d+) \+ 1 per weapon damage die\.$/;
 // "The fiery leopard's natural attacks deal 1 fire damage (...). This damage increases to 1d4 when the fiery leopard becomes a nimble or savage animal companion."
 const ALL_ATTACKS = /natural attacks deal (\d+) (\w+) damage\b[^.]*\. This damage increases to (\d+)d(\d+) when the [\w ]+ becomes a nimble or savage animal companion\.$/;
+// "Your cat deals 1d4 extra precision damage against off-guard targets."
+const PRECISION = /^Your [\w ]+ deals (\d+)d(\d+) extra precision damage against (?:off-guard|flat-footed) targets\.$/;
 // An attack's printed "plus" with no number of its own (the roc's Grab, the giant wasp's poison), which its Strike's damage keeps.
 const plusOf = (c, a) => (list(c.special).some((s) => [MORE_DICE, PER_WEAPON_DIE].some((re) => re.exec(s?.text ?? '')?.[1] === a.weapon)) ? [] : list(a.damage).filter((d) => typeof d?.effect === 'string'));
 function attackRecord(a, i, more, perDie) {
@@ -88,18 +90,23 @@ const immunitiesOf = (c) => each([...list(c.immunities), ...Object.entries(TRAIT
 // "The only skills in which a mindless companion is trained are Acrobatics and Athletics, and it can't become trained in other skills", whatever
 // would train it; nor does a specialization raise its Intelligence.
 const mindful = (e) => !/^rank\.skills\.(?!acrobatics$|athletics$)/.test(e.target) && e.target !== 'attributes.int';
+// A record's lists with only entries that can be read: one with no words or number is left out, not shown as undefined.
+const ROWS = { immunities: (x) => typeof x.name === 'string', weaknesses: (x) => typeof x.name === 'string' && Number.isFinite(x.level_value ? x.level_value.times : x.value), special: (x) => typeof x.text === 'string', skills: (x) => typeof x.name === 'string' };
+ROWS.resistances = ROWS.weaknesses;
+const tidy = (c) => ({ ...c, ...Object.fromEntries(Object.entries(ROWS).filter(([k]) => c[k] !== undefined).map(([k, ok]) => [k, list(c[k]).filter((x) => x !== null && typeof x === 'object' && ok(x))])) });
 // The Fiery Leopard is its base and what it prints itself: { json's animal_companion, joined }.
 const joined = (own, base) => (!base ? own : { ...base, ...own, traits: each([...list(base.traits), ...list(own.traits)]), special: [...list(base.special), ...list(own.special)] });
 
 // A published animal_companion's rules (PFSRD2-Parser-remx): its sizes a choice of the owner's, the rest for the companion.
 export function companionType(published) {
-  const c = published.animal_companion ?? {};
+  const c = tidy(published.animal_companion ?? {});
   const add = (target, name, more = {}) => ({ target, op: 'add', entry: { id: id(name), name, ...more } });
   const skills = list(c.skills).map((s) => id(s?.name));
   const sizes = list(c.sizes).map((s) => s.toLowerCase());
   const base = c.base_companion ? BASES[c.base_companion.aonid] : undefined;
   const mindless = hasTrait(c, 'mindless');
   const all = list(c.special).map((s) => ALL_ATTACKS.exec(s?.text ?? '')).find(Boolean);
+  const precision = list(c.special).map((s) => PRECISION.exec(s?.text ?? '')).find(Boolean);
   const order = /^You are a member of the (\w+) order\.?$/i.exec(c.access ?? '')?.[1];
   return {
     // Its owner's picks read it: an Ambusher can't be mindless.
@@ -123,6 +130,7 @@ export function companionType(published) {
           entry: { id: 'void_healing', ...(published.edition === 'legacy' ? { name: 'negative healing', aonid: 42 } : { name: 'void healing', aonid: 83 }), game_obj: 'MonsterAbilities', on: 'hitpoints' } }] : []),
         // "Resistances fire (equal to the water elemental's level)".
         ...list(c.resistances).filter((x) => RESISTANCES.includes(id(x?.name))).map((x) => ({ target: `resistances.${id(x.name)}`, ...(x.level_value ? { from: 'level' } : { value: x.value }), bonus_type: 'resistance' })),
+        ...(precision ? [{ target: 'strikes.*.*.damage', op: 'append', value: { count: Number(precision[1]), die: Number(precision[2]), type: 'precision' }, against: OFF_GUARD }] : []),
         ...(all ? [{ target: 'strikes.*.*.damage', op: 'append', value: { count: 0, die: Number(all[4]), flat: Number(all[1]), type: all[2] } },
           { target: `strikes.*.*.damage.${published['entry-id']}@{app}.count`, compute: WHEN_NODE, args: { node: 'companion.advanced', value: Number(all[3]) } },
           { target: `strikes.*.*.damage.${published['entry-id']}@{app}.flat`, compute: WHEN_NODE, args: { node: 'companion.advanced', value: -all[1] } }] : []),
@@ -168,7 +176,7 @@ function make(result) {
   const typed = bases.map((base) => ({ base, type: live.filter((a) => a.slot === `${base.path}/type` && !a.user && a.record.companion && a.record.json?.animal_companion).sort((a, b) => cmp(a.path, b.path))[0] })).filter((x) => x.type)
     // The Fiery Leopard's Cat, which its type grants.
     .map((x) => ({ ...x, from: live.find((a) => a.parent === x.type.path && a.record.type === 'animal_companion' && a.record.json?.animal_companion) }))
-    .map((x) => ({ ...x, c: joined(x.type.record.json.animal_companion, x.from?.record.json.animal_companion) }))
+    .map((x) => ({ ...x, c: joined(tidy(x.type.record.json.animal_companion), x.from && tidy(x.from.record.json.animal_companion)) }))
     .filter((x) => NUMBERS.every((k) => Number.isInteger(x.c[k])));
   return typed.map(({ base, type, from, c }, i) => {
     // ponytail: a stage goes to the first companion. A second is marked today; Beastmaster needs a choice of which.
@@ -215,8 +223,13 @@ function make(result) {
     parts.push(...worn.map((a) => ({ ...a, record: { ...a.record, companion: { effects: [...(a === armor ? a.record.companion.armor : []), ...a.record.companion.effects] } } })));
     if (hasTrait(c, 'mindless')) parts.forEach((a, n) => { parts[n] = { ...a, record: { ...a.record, companion: { ...a.record.companion, effects: a.record.companion.effects.filter((e) => mindful(e) || ((a === type || a === from) && e.target === 'attributes.int')) } } }; });
     start();
+    // "Increase its proficiency rank in Stealth to expert": counted after Mature's step up, even if both came at one level.
+    const isMature = (a) => a.record.id === 'pf2e:companion:mature';
+    const before = (a) => Math.max(1, Math.min(a.level, result.level - 1));
+    const grew = parts.filter(isMature).map(before)[0] ?? 0;
+    const levelOf = (a) => (isMature(a) ? before(a) : Math.max(1, a.level, a.record.type === 'companion_advancement' ? Math.min(grew + 1, result.level) : 0));
     const steps = [{ kind: 'choice', id: 'level', v: 1, params: { slot: 'root/level', pick: { number: result.level } } },
-      ...parts.map((a) => ({ kind: 'give', id: a.path, v: 1, params: { level: Math.max(1, a.level), record: { id: a.record.id, part: { ...a.record.companion, id: a.record.id, name: a.record.name ?? a.record.json?.name, type: 'companion' } } } }))];
+      ...parts.map((a) => ({ kind: 'give', id: a.path, v: 1, params: { level: levelOf(a), record: { id: a.record.id, part: { ...a.record.companion, id: a.record.id, name: a.record.name ?? a.record.json?.name, type: 'companion' } } } }))];
     return { base, type, c, sizeAt: `${(from ?? type).path}/size`, hunts, worn, advancements, abilities, lacks, result: build(root, steps, (ref) => ref.part ?? null, { registry }) };
   });
 }
@@ -277,7 +290,7 @@ export function companionSection(result, write, place, skipped) {
     advancements.forEach((a, j) => place(`${at}/advancements/${j}`, { app: [a.path] }));
     const notes = [...misfits, ...lacks,
       ...(hasTrait(c, 'undead') ? ['At 0 Hit Points it falls unconscious and is dying, unlike most undead'] : []),
-      ...(hasTrait(c, 'mindless') && o.mature ? ["It's mindless: without a command it can only repeat its last one"] : [])];
+      ...(hasTrait(c, 'mindless') && o.mature ? ["It's mindless: without a command it can only repeat its last one, and what trains it in a skill other than Acrobatics or Athletics, or raises its Intelligence, doesn't count"] : [])];
     // node is in the companion's graph, companionBuilds(result)[companion].result.graph.
     for (const [p, x] of Object.entries(paths)) if (p.startsWith('/stat_block')) place(`${at}${p}`, { ...x, companion: i });
     place(at, { app: [base.path] });

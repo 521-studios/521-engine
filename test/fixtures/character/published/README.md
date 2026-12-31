@@ -43,4 +43,4 @@ Also (fc82.60), from pfsrd2-data at 9c6c424994: Pet in feats/player_core/.
 
 Also (fc82.59), from pfsrd2-data at f73a09a66a: the Advanced Player's Guide versions of the feats a Witch can take up to 4th level, and Syu Tak-Nwa's Skillful Tresses, in feats/.
 
-Also (fc82.83), from pfsrd2-data at 54303c06e4: twelve animal companions outside Player Core (Ghost, Zombie, Wyvern, Fiery Leopard, the Core Rulebook's Cat, Fire and Water Elemental, Riding Tarantula, Roc, Cave Pterosaur, Severed Head, Ulgrem-Lurann) in animal_companions/, every companion advancement outside Player Core in companion_advancements/, and Legacy of the Lost God's Specialized Companion in feats/.
+Also (fc82.83), from pfsrd2-data at 54303c06e4: fifteen animal companions outside Player Core (Ghost, Zombie, Wyvern, Fiery Leopard, the Core Rulebook's Cat, Fire and Water Elemental, Riding Tarantula, Roc, Cave Pterosaur, Severed Head, Cragstone Bear, Griffon, Capybara, Ulgrem-Lurann) in animal_companions/, every companion advancement outside Player Core in companion_advancements/, and Legacy of the Lost God's Specialized Companion in feats/.
