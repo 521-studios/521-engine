@@ -155,17 +155,21 @@ export default [
   { entry_id: '191d5205-f846-43f9-b600-30c0e8661c13', name: 'Reach Spell' },
   { entry_id: '4031b179-8c2e-4101-9ee7-8f87c78bbdb8', name: 'Widen Spell' },
   { entry_id: '9ab3b7b6-3edd-4714-bc38-e7526d90ff7a', name: "Syu Tak-Nwa's Skillful Tresses" },
-  // Druid feats, levels 1 to 4 (Player Core pp. 128-131, Howl of the Wild p. 56, fc82.61), and the legacy ones with no remastered
-  // version (Secrets of Magic pp. 198-199, Dark Archive p. 64, Absalom p. 185) or that the legacy Storm order gives.
+  // Druid feats, levels 1 to 4 (Player Core pp. 128-131, Howl of the Wild p. 56, fc82.61), the older versions of them (Core Rulebook pp. 131-135,
+  // Advanced Player's Guide p. 124, fc82.63), and the legacy ones with none (Secrets of Magic pp. 198-199, Dark Archive p. 64, Absalom p. 185).
   // Weather's penalties, or difficult terrain, that you ignore: neither is on the sheet.
   { entry_id: '6e610651-0bda-41ef-ae1c-a950abaf52a5', name: 'Storm Born' },
   { entry_id: 'db0f323b-41e8-4891-a501-721b46afcd99', name: 'Storm Born' },
   { entry_id: '897fb172-a336-4771-ae0e-5b05ea445b48', name: 'Forest Passage' },
+  { entry_id: 'cc2f9424-24e5-440d-af5b-8b1d9a31720c', name: 'Woodland Stride' },
   // "replace a spell you’ve prepared ... with a summon animal or summon plant or fungus spell": that's changing its pick.
   { entry_id: 'ceb967c9-4633-46ad-9cfa-623ad75fd624', name: 'Call of the Wild' },
   { entry_id: '5c4c9745-5280-4a81-b71d-544668adac7c', name: 'Elemental Summons' },
+  { entry_id: 'dc2acd70-867e-47c5-aead-30d157524dcf', name: 'Call of the Wild' },
+  { entry_id: '0a374968-5807-4ab3-996d-10db8a5277c2', name: 'Elemental Summons' },
   // What it changes is the spell you cast next, or happens inside its action, reaction or activity.
   { entry_id: 'a7164a4f-28ba-47f7-8a56-af518b79a3f7', name: 'Form Control' },
+  { entry_id: '830cbae7-f0bd-4923-a900-31f4ab7cacf5', name: 'Form Control' },
   { entry_id: 'e1ff7df8-da49-44ad-aae4-c95e6014e482', name: 'Snowdrift Spell' },
   { entry_id: 'f33342bb-838d-431f-ab6a-7a10bcc42a48', name: 'Brutal Crush' },
   { entry_id: 'e1da6769-01ae-4b3c-9fc5-fe009c786311', name: 'Creature Comforts' },

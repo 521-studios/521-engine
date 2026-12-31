@@ -50,7 +50,7 @@ const saves = (f) => ['fort', 'ref', 'will'].map((s) => f.defense.saves[s].value
 const give = (n, effects) => ({ kind: 'give', id: id(n), v: 1, params: { record: { json: { name: 'Gift', effects } } } });
 
 test("Player Core's 41 abilities and other books' 23, each with its AoN id, page and printed text", () => {
-  const all = ALL.map((r) => ownRecord(r.ref));
+  const all = ALL.filter((r) => !r.id.endsWith('_older')).map((r) => ownRecord(r.ref));
   const records = all.filter((r) => r.source.book === 'Player Core');
   assert.deepEqual([records.length, all.length, new Set(all.map((r) => r.aonid)).size, new Set(all.map((r) => r.id)).size], [41, 64, 64, 64]);
   assert.deepEqual(records.map((r) => r.aonid).sort((a, b) => a - b), Array.from({ length: 41 }, (_, i) => 108 + i));
