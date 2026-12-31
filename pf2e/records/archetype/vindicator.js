@@ -4,7 +4,7 @@ const rank = (n, value, level) => ({ target: `rank.${n}`, op: 'rank', value, ...
 const ref = (name, entry_id, game_id) => ({ name, entry_id, game_id, version: '1.0', book: 'War of Immortals', page: 64 });
 
 export default [
-  { entry_id: '0c8a8f0e-36c6-449a-b26b-7cc0e80f6897',
+  { entry_id: '0c8a8f0e-36c6-449a-b26b-7cc0e80f6897', ends_with_parent: true,
     drops: [
       { name: 'Nature', effects: ['rank.skills.nature', 'skills.class_trains.nature', 'class.ranger.trains.nature'] },
       { name: 'Trackless Journey', grant: 'trackless-journey' },

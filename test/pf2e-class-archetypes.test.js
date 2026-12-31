@@ -33,7 +33,8 @@ const WARRIOR = read('archetypes/war_of_immortals/warrior_of_legend');
 const [WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE] = ['feats/war_of_immortals/warrior_of_legend_dedication', 'feats/player_core/diehard', 'weapons/player_core/glaive', 'feats/war_of_immortals/heroic_defiance'].map(read);
 const [SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW] = ['archetypes/war_of_immortals/seneschal', 'classes/player_core/witch', 'feats/war_of_immortals/seneschal_witch_dedication', 'subclasses/player_core/starless_shadow'].map(read);
 const [HARBINGER, CLERIC, CREED, HARBINGER_FEAT] = ['archetypes/divine_mysteries/battle_harbinger', 'classes/player_core/cleric', 'subclasses/divine_mysteries/battle_creed', 'feats/divine_mysteries/battle_harbinger_dedication'].map(read);
-const published = new Map([HARBINGER, CLERIC, CREED, HARBINGER_FEAT, SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW, WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
+const [WAR_MAGE, WIZARD, BATTLE_MAGIC, WAR_MAGE_FEAT] = ['archetypes/battlecry/war_mage', 'classes/player_core/wizard', 'subclasses/player_core/school_of_battle_magic', 'feats/battlecry/war_mage_dedication'].map(read);
+const published = new Map([WAR_MAGE, WIZARD, BATTLE_MAGIC, WAR_MAGE_FEAT, HARBINGER, CLERIC, CREED, HARBINGER_FEAT, SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW, WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES, weapons: [['scimitar', 'Martial'], ['scythe', 'Martial'], ['glaive', 'Martial'], ['crossbow', 'Simple'], ['sickle', 'Simple'], ['sawtooth_saber', 'Advanced']].map(([w, category]) => ({ id: w, name: w, category })) };
@@ -154,7 +155,7 @@ test('an archetype of another class is marked; one whose prerequisite isn\'t a c
 });
 
 test('every archetype\'s drops and fixes name parts of its own class, and a fix is the record it names', () => {
-  const CLASSES = { [VINDICATOR['entry-id']]: RANGER, [AVENGER['entry-id']]: ROGUE, [WARRIOR['entry-id']]: FIGHTER, [SENESCHAL['entry-id']]: WITCH, [HARBINGER['entry-id']]: CLERIC };
+  const CLASSES = { [VINDICATOR['entry-id']]: RANGER, [AVENGER['entry-id']]: ROGUE, [WARRIOR['entry-id']]: FIGHTER, [SENESCHAL['entry-id']]: WITCH, [HARBINGER['entry-id']]: CLERIC, [WAR_MAGE['entry-id']]: WIZARD };
   const AT = { 'patron/patron': SHADOW, 'deity/deity': DEITY.sarenrae };
   const all = OVERLAYS.filter((o) => o.drops || o.fixes);
   assert.deepEqual(all.map((o) => o.entry_id), Object.keys(CLASSES));
@@ -177,13 +178,24 @@ test('every archetype\'s drops and fixes name parts of its own class, and a fix 
   }
 });
 
+test('crossed out, every archetype leaves its class as it was: nothing it gave, filled in or replaced', () => {
+  for (const [arch, cls] of [[VINDICATOR, RANGER], [AVENGER, ROGUE], [WARRIOR, FIGHTER], [SENESCHAL, WITCH], [HARBINGER, CLERIC], [WAR_MAGE, WIZARD]]) {
+    const make = (...more) => build(ROOT, [choice(1, 'root/level', { number: 9 }), choice(4, 'root/class', cls), ...more], recordFor, { registry: REGISTRY, lists: LISTS });
+    const see = (r) => [r.applications.filter((a) => !a.ended && a.path !== ARCH).map((a) => a.path).sort(), r.graph.names().filter((n) => n.startsWith('rank.') && !n.endsWith('_lore')).map((n) => [n, r.graph.resolve(n)]), r.open.filter((s) => !s.startsWith(`${ARCH}/`))];
+    assert.ok(JSON.stringify(see(make(choice(5, `${CLASS}/class-archetype`, arch)))) !== JSON.stringify(see(make())), arch.name);
+    assert.deepEqual(see(make(choice(5, `${CLASS}/class-archetype`, arch), cross)), see(make()), arch.name);
+  }
+});
+
 test('on another class it\'s marked, and nothing is a fault', () => {
   for (const level of [1, 5]) {
     const r = withPrerequisites(build(ROOT, [choice(1, 'root/level', { number: level }), choice(4, 'root/class', FIGHTER), choice(5, `${CLASS}/class-archetype`, VINDICATOR), choice(6, `${ARCH}/deity`, DEITY.sarenrae)], recordFor, { registry: REGISTRY, lists: LISTS }));
     assert.deepEqual(r.marks.map((m) => [m.code, m.kind, m.reason]), [['off_list', 'rule', 'class is not fighter']]);
     assert.equal(r.graph.resolve('rank.skills.religion'), 1);
-    const h = withPrerequisites(build(ROOT, [choice(1, 'root/level', { number: level }), choice(4, 'root/class', FIGHTER), choice(5, `${CLASS}/class-archetype`, HARBINGER)], recordFor, { registry: REGISTRY, lists: LISTS }));
-    assert.deepEqual(h.marks.map((m) => [m.code, m.kind, m.reason]), [['off_list', 'rule', 'class is not fighter']]);
+    for (const other of [HARBINGER, WAR_MAGE]) {
+      const h = withPrerequisites(build(ROOT, [choice(1, 'root/level', { number: level }), choice(4, 'root/class', FIGHTER), choice(5, `${CLASS}/class-archetype`, other)], recordFor, { registry: REGISTRY, lists: LISTS }));
+      assert.deepEqual(h.marks.map((m) => [m.code, m.kind, m.reason]), [...(other === WAR_MAGE ? [['repeated', 'rule', undefined]] : []), ['off_list', 'rule', 'class is not fighter']]); // Shield Block, a Fighter's too
+    }
   }
 });
 

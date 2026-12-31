@@ -7,6 +7,8 @@ import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { entryId, mergeOverlay, overlayFor, ownRecord, printedRules } from '../pf2e/records.js';
 import { characterDocument, play } from '../pf2e/character.js';
+import { withPrerequisites } from '../pf2e/prerequisites.js';
+import { validate } from './helpers/json-schema.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
@@ -244,4 +246,62 @@ test('what the feats change: two cantrips, a force die on every Strike, +1 to sa
   assert.equal(wizard({ level: 5, thesis: THESES.improved_familiar_attunement, more: [choice(7, `${CLASS}/wizard-feat-2`, refOf(FEATS.enhanced_familiar))] }).doc().json.character.familiar.abilities_per_day, 5);
   const prodigy = take(FEATS.spellbook_prodigy);
   assert.deepEqual(prodigy.doc().json.character.feats.map((f) => [f.kind, f.feat.name]).sort(), [['class', 'Spellbook Prodigy'], ['skill', 'Magical Shorthand']]);
+});
+
+// The War Mage (Battlecry! p. 68, fc82.66), a Wizard's class archetype.
+const MAGE = Object.fromEntries(Object.entries({ archetype: 'archetypes/battlecry/war_mage', dedication: 'feats/battlecry/war_mage_dedication', dressing: 'feats/battlecry/mages_field_dressing', reinforcement: 'feats/battlecry/shield_spell_reinforcement',
+  siege: 'feats/battlecry/siege_ritualist', lore: 'feats/player_core/additional_lore', block: 'feats/player_core/shield_block', warrior: 'backgrounds/player_core/warrior', longsword: 'weapons/player_core/longsword' }).map(([k, p]) => [k, read(p)]));
+for (const p of Object.values(MAGE)) published.set(p['entry-id'], p);
+const ARCH = id(4);
+const mage = ({ more = [], ...o } = {}) => wizard({ ...o, more: [choice(4, `${CLASS}/class-archetype`, refOf(MAGE.archetype)), ...more] });
+const codes = (r) => r.marks.map((m) => [m.code, m.reason]);
+const sword = { kind: 'equip', id: id(40), v: 1, params: { item: refOf(MAGE.longsword) } };
+
+test('a War Mage: battle magic, Shield Block and armor for the bond, thesis and robes', () => {
+  const at = (r) => ['armor.light', 'armor.medium', 'armor.heavy', 'armor.unarmored'].map((n) => r.n(`rank.${n}`)).join('');
+  assert.deepEqual([1, 10, 11, 13, 20].map((level) => at(mage({ level }))), ['1101', '1101', '2202', '2202', '2202']);
+  assert.deepEqual([1, 11, 13].map((level) => at(wizard({ level }))), ['0001', '0001', '0002']);
+  const r = mage({ level: 13 });
+  assert.deepEqual(codes(r), []);
+  const { character } = r.doc().json;
+  assert.deepEqual([character.subclasses.map((s) => s.subclass.name), character.class_archetype.replaced], [['School of Battle Magic'], ['Arcane Bond', 'Arcane Thesis', 'Defensive Robes']]);
+  assert.deepEqual(character.feats.map((f) => f.feat.name).sort(), ['Additional Lore', 'Shield Block', 'War Mage Dedication']);
+  assert.ok(!r.open.some((s) => /thesis|\/school$/.test(s)) && !autos(r).includes('Drain Bonded Item') && autos(r).includes('War Magic'));
+  assert.ok(!lines(r).some((l) => /aren't read/.test(l)));
+  const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
+  assert.deepEqual(validate(schema.$defs.pf2e_character_section, character, schema), []);
+  // The school's own slots, as any battle mage's.
+  assert.deepEqual(character.spellcasting, wizard({ level: 13, school: SCHOOLS.school_of_battle_magic }).doc().json.character.spellcasting);
+});
+
+test('martial weapons count as simple ones, at whatever rank those are', () => {
+  const rank = (make, level) => make({ level, more: [sword] }).n(`strikes.${id(40)}.melee.rank`);
+  assert.deepEqual([rank(wizard, 1), rank(mage, 1), rank(mage, 10), rank(mage, 11)], [0, 1, 1, 2]);
+  assert.equal(mage().n('rank.weapons.martial'), 0);
+});
+
+test('War Mage Dedication: Warfare Lore, and another Lore if a background or the class trained it', () => {
+  const slot = `${ARCH}/dedication/lore`;
+  const lore = (more, level = 2) => mage({ level, more });
+  const warrior = choice(10, 'root/background', refOf(MAGE.warrior));
+  const trained = choice(11, `${CLASS}/skills`, { value: 'warfare_lore' });
+  for (const [more, open] of [[[], false], [[warrior], true], [[trained], true], [[warrior, trained], true]]) {
+    const r = lore(more);
+    assert.deepEqual([r.n('rank.skills.warfare_lore'), r.open.includes(slot)], [1, open]);
+  }
+  assert.ok(!lore([warrior], 1).open.includes(slot));
+  assert.equal(lore([warrior], 3).n('rank.skills.warfare_lore'), 2, "Additional Lore's increases still come");
+  const both = lore([warrior, choice(12, slot, { value: 'sailing_lore' })]);
+  assert.deepEqual([both.n('rank.skills.sailing_lore'), both.open.includes(slot), both.marks], [1, false, []]);
+  assert.deepEqual(codes(lore([choice(12, slot, { value: 'sailing_lore' })])).map(([c]) => c), ['over_count']);
+});
+
+test('a War Mage\'s own answers are marked, its feats are read, and crossed out, the Wizard is as before', () => {
+  assert.deepEqual(codes(mage({ school: SCHOOLS.school_of_mentalism })), [['off_list', 'War Mage gives School of Battle Magic']]);
+  const four = mage({ level: 4, more: [MAGE.dressing, MAGE.reinforcement, MAGE.siege].map((f, i) => ({ kind: 'give', id: id(20 + i), v: 1, params: { record: refOf(f) } })) });
+  assert.deepEqual([lines(four).filter((l) => /aren't read/.test(l)), lines(four).filter((l) => /^Siege Ritualist/.test(l)).length], [[], 3]);
+  assert.deepEqual(withPrerequisites(mage({ level: 2 })).marks, []);
+  const [plain, off] = [wizard({ level: 13, more: [sword] }), mage({ level: 13, more: [sword, { kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }] })];
+  const see = (r) => [r.doc().json.character.feats, r.doc().json.character.proficiencies, r.doc().json.character.spellcasting, autos(r), r.n(`strikes.${id(40)}.melee.rank`), r.open];
+  assert.deepEqual(see(off), see(plain));
 });

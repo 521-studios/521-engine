@@ -473,11 +473,12 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // What a class archetype fixes ends with the archetype (fc82.66).
   const ended = (app) => {
     const a = apps.get(app);
-    // A record picked on one that ends so goes with it, as a value picked there does.
-    const by = a?.from.fixed ?? (a?.record.ends_with_parent === true || (a?.from.how === 'picked' && apps.get(a.from.parent)?.record.ends_with_parent === true) ? a.from.parent : undefined);
+    // What was given or picked on one that ends so goes with it, as a value picked there does.
+    const by = a?.from.fixed ?? (a?.record.ends_with_parent === true || (['granted', 'picked'].includes(a?.from.how) && apps.get(a.from.parent)?.record.ends_with_parent === true) ? a.from.parent : undefined);
     if (by !== undefined) return crossed.get(by)?.whole === true || ended(by) || dropped(by);
-    // What an ended record gave ends with it (a fixed dedication's Toughness). A person's cross-out of a record leaves what it gave.
-    return a?.from.how === 'granted' && ended(a.from.parent);
+    // What an ended record gave, and what was picked on it, ends with it (a fixed dedication's Toughness). A person's cross-out of a record
+    // leaves what it gave, unless it's ends_with_parent.
+    return ['granted', 'picked'].includes(a?.from.how) && ended(a.from.parent);
   };
   // drops (fc82.66): the parts of what a record is picked on that it replaces: { grant } by the grant's id, or { effects } by their targets (a grant's, with both),
   // with the part's name. A dropped grant, and what it grants, has no effects and no slots. It's a rule, not a cross-out, so nothing is
@@ -588,8 +589,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     ...expansions.values(),
     ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user,
       // Nobody can change a grant's answer, so it goes when what it answers is crossed out whole; a person's pick stays (fc82.39),
-      // unless what it answers ends with its parent: that's all of one thing (fc82.60, a familiar's aquatic form).
-      ...((p.step.grant !== undefined && crossed.get(p.app)?.whole) || dropped(p.app) || closed.get(p.slot)?.gives || (apps.get(p.app).record.ends_with_parent === true && (crossed.get(p.app)?.whole || ended(p.app))) ? { crossed: new Set(p.effects.map((_, i) => i)) } : {}) })),
+      // unless what it answers ends with its parent: that's all of one thing (fc82.60, a familiar's aquatic form). What has ended has no answers.
+      ...((p.step.grant !== undefined && crossed.get(p.app)?.whole) || dropped(p.app) || ended(p.app) || closed.get(p.slot)?.gives || (apps.get(p.app).record.ends_with_parent === true && crossed.get(p.app)?.whole) ? { crossed: new Set(p.effects.map((_, i) => i)) } : {}) })),
   ];
   // User effects across the build (doc 14 §7), under four caps: effects; effects that read (a from), whose chains and
   // cycles cost the most; effect-node pairs once wildcards are matched, counted without building them (521-Architect);
@@ -805,7 +806,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const v = read({ slot }, c?.node);
     return v === undefined ? undefined : Math.max(c.min ?? 0, v + (c.plus ?? 0));
   })());
-  const slots = [...apps].filter(([path]) => !dropped(path)).flatMap(([path, { record }]) => (record.choices ?? []).filter((c) => (c.level ?? 0) <= level).map((c) => [`${path}/${c.id}`, choiceAt(path, c)]));
+  const slots = [...apps].filter(([path]) => !dropped(path) && !ended(path)).flatMap(([path, { record }]) => (record.choices ?? []).filter((c) => (c.level ?? 0) <= level).map((c) => [`${path}/${c.id}`, choiceAt(path, c)]));
   const pools = new Map(); // pool node -> applied steps across its choices
   const counts = new Map();
   // distinct: true is one slot's own; a string is a group, every choice with that string across the build (fc82.45:

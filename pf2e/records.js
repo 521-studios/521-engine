@@ -127,6 +127,8 @@ function backgroundRules(published) {
     // An entry print gives only on a condition ("If you have the Underdog persona trait") isn't given; it's quoted (review of #162).
     const conditional = (e, what) => (typeof e?.condition === 'string' ? (not_encoded.push(`${published.name}: ${what} "${e.condition}": not on the sheet`), true) : false);
     const before = (s) => ({ target: `skills.before_class.${s}`, op: 'rank', value: 1 });
+    // A Lore's before_class says nothing, so one trained here is noted with the class's picks, for "if you were already trained" (fc82.66).
+    const noted = (s) => ({ target: `skills.class_picks.${s}`, value: 1, tally: true });
     const names_ = (e) => list(e?.choices).map((c) => c?.name).filter((x) => typeof x === 'string');
     for (const e of list(training.skills)) {
       const names = names_(e);
@@ -137,14 +139,14 @@ function backgroundRules(published) {
       // Only choices take an id, so a fixed skill doesn't move them: 'skill', 'skill-2'.
       const next = () => `skill${skill++ ? `-${skill}` : ''}`;
       const lore = (x) => /\blore$/i.test(x);
-      if (!names.length) { choices.push({ id: next(), level: 1, ...many, from: { list: 'skills' }, new: 'skill', text, effects: [rankUp('skills.{pick}', 1), before('{pick}')] }); continue; }
+      if (!names.length) { choices.push({ id: next(), level: 1, ...many, from: { list: 'skills' }, new: 'skill', text, effects: [rankUp('skills.{pick}', 1), before('{pick}'), noted('{pick}')] }); continue; }
       // "Lore" alone is a Lore the player names.
-      if (names.some((x) => x.toLowerCase() === 'lore')) { choices.push({ id: next(), level: 1, ...many, new: 'skill', text, effects: [rankUp('skills.{pick}', 1)] }); continue; }
+      if (names.some((x) => x.toLowerCase() === 'lore')) { choices.push({ id: next(), level: 1, ...many, new: 'skill', text, effects: [rankUp('skills.{pick}', 1), noted('{pick}')] }); continue; }
       const ids = names.map(entryId);
       // A core skill trained here is trained before the class (fc82.38); a Lore never is a class's.
       const core = ids.every((s) => s in SKILL_ATTRIBUTES);
-      if (ids.length === 1 && !many.count) effects.push({ ...rankUp(`skills.${ids[0]}`, 1), ...(lore(names[0]) ? { new: 'skill' } : {}) }, ...(core ? [before(ids[0])] : []));
-      else choices.push({ id: next(), level: 1, ...many, options: ids, ...(names.some(lore) ? { new: 'skill' } : {}), effects: [rankUp('skills.{pick}', 1), ...(core ? [before('{pick}')] : [])] });
+      if (ids.length === 1 && !many.count) effects.push({ ...rankUp(`skills.${ids[0]}`, 1), ...(lore(names[0]) ? { new: 'skill' } : {}) }, ...(core ? [before(ids[0])] : [noted(ids[0])]));
+      else choices.push({ id: next(), level: 1, ...many, options: ids, ...(names.some(lore) ? { new: 'skill' } : {}), effects: [rankUp('skills.{pick}', 1), core ? before('{pick}') : noted('{pick}')] });
     }
     let feat = 0;
     for (const e of list(training.feats)) {
