@@ -376,7 +376,7 @@ test('shippedRecords lists our own records with the fields a host filters on, th
     assert.deepEqual(validate(schema.$defs.choice_params, { slot: 'root/x', pick: r.ref }, schema), [], r.id);
   }
   assert.deepEqual(all.find((r) => r.id === 'pf2e:animal-attack:claw'), { ref: { id: 'pf2e:animal-attack:claw', name: 'Claw', book: 'Howl of the Wild', page: 23 }, id: 'pf2e:animal-attack:claw', name: 'Claw', type: 'weapon', traits: ['agile', 'finesse', 'unarmed'], book: 'Howl of the Wild', page: 23 });
-  assert.equal(all.filter((r) => r.type === 'class_feature').length, 73);
+  assert.equal(all.filter((r) => r.type === 'class_feature').length, 77);
 });
 
 test('weapon specialization reads the Strike\'s own ranks: nothing when trained, an advanced weapon\'s group rank its own', () => {

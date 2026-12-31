@@ -387,10 +387,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // any number, a number that many copies (fc82.39: "up to three times"), anything else one.
   const copies = new Map();
   // Equipped items aren't counted: owning two daggers isn't a rules problem.
-  // Nor are spells learned at a rank: Fear at 1st and at 3rd are two, and adds (below) marks the same one twice.
+  // Nor are prepared spells, since one can fill two slots, or spells learned at a rank: Fear at 1st and at 3rd are two, and adds (below) marks the same one twice.
   const equipped = new Set(on.filter((s) => s.kind === 'equip').map((s) => s.id));
   for (const [path, a] of [...apps].sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
-    if (!equipped.has(path) && a.from.via?.adds?.rank === undefined) copies.set(a.record.id, [...(copies.get(a.record.id) ?? []), path]);
+    if (!equipped.has(path) && a.from.via?.adds?.rank === undefined && !a.from.via?.prepares) copies.set(a.record.id, [...(copies.get(a.record.id) ?? []), path]);
   }
   for (const [record, [first, ...rest]] of copies) {
     const r = apps.get(first).record.repeatable;
@@ -438,8 +438,17 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // unless: '<choice id>' (fc82.42): the effect stops counting once a pick of that choice of its record's applies, unless that's
   // crossed out whole. A muse's spell, swapped for another.
   const swapped = new Set([...apps].flatMap(([p, { from }]) => (from.parent !== undefined && from.via?.id !== undefined && !crossed.get(p)?.whole ? [`${from.parent}/${from.via.id}`] : [])));
+  // if_listed: { list, id, category } (fc82.54): the effect counts only if the host's list has that id with one of those
+  // categories (a deity's favored weapon that is simple). A list the host didn't give, or one without the id, is a line.
+  const unlisted = new Map(); // app -> its lines
+  const listedAs = (app, c) => {
+    const entry = listed(c.list, c.id);
+    if (typeof entry?.category === 'string') return c.category.includes(entry.category.toLowerCase());
+    unlisted.set(app, [...new Set([...(unlisted.get(app) ?? []), `The host's ${c.list} list has no category for ${c.id}, so what depends on it isn't on the sheet`])]);
+    return false;
+  };
   const outOf = (app, record) => {
-    const gone = (record.effects ?? []).flatMap((e, i) => (e?.unless !== undefined && swapped.has(`${app}/${e.unless}`) ? [i] : []));
+    const gone = (record.effects ?? []).flatMap((e, i) => ((e?.unless !== undefined && swapped.has(`${app}/${e.unless}`)) || (e?.if_listed !== undefined && !listedAs(app, e.if_listed)) ? [i] : []));
     return gone.length ? new Set([...gone, ...(crossedOut(app, record) ?? [])]) : crossedOut(app, record);
   };
   // adds (fc82.42): a choice or grant that puts its record on a list, a spell in a spellbook; { list, rank } for one learned at a
@@ -891,11 +900,17 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       return number ? values[x.node] : graph.explain(x.node).data?.value;
     };
     let off;
+    let ask;
     // A homemade filter or list entry may hold anything here, and never throws.
     const traits = Array.isArray(record.traits) ? record.traits : [];
     for (const [k, want] of Object.entries(f ?? {})) {
       if (k === 'any') {
-        if (Array.isArray(want) && want.every((g) => filterFails(g, record, slot))) return { reason: 'no filter in any holds' };
+        // One branch holding is enough. If none does and one only needs the GM's say, so does this (fc82.54), once the rest holds.
+        const fails = Array.isArray(want) ? want.map((g) => filterFails(g, record, slot)) : [];
+        if (fails.length && fails.every(Boolean)) {
+          ask = fails.find((x) => x.ask);
+          if (!ask) return { reason: 'no filter in any holds' };
+        }
       } else if (k === 'type') {
         const t = v(want);
         if (t !== SKIP && record.type !== t) return { reason: `type is not ${t}` };
@@ -909,10 +924,15 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       } else if (k === 'on_list') {
         // The record's entry, or this entry, is on that list too (fc82.42: a school's curriculum).
         // One that isn't is the GM's call, once everything else holds: below, with access.
+        // only: true, the list is print's whole offer, so one that isn't on it breaks the rule. A renamed spell's other
+        // edition is on it too, by the link its record has (fc82.54).
         // { list, off } gives the mark's words for a person ("not in your school's curriculum"); a bare list name is named.
         const l = want?.list ?? want;
         if (!graph.lists().includes(l)) read({ slot }, l);
-        else if (!entryOn(l, entryFor(record).id)) off = typeof want?.off === 'string' ? want.off : `not on list ${l}`;
+        else if (!entryOn(l, entryFor(record).id) && !(record.alternate !== undefined && graph.explain(l).resolved.some((e) => e.aonid === record.alternate))) {
+          off = typeof want?.off === 'string' ? want.off : `not on list ${l}`;
+          if (want?.only === true) return { reason: off };
+        }
       } else if (k === 'not_on_list') {
         // { list, off }: that list has no entry for it from another choice, at any rank (Esoteric Polymath's spell of the day).
         const id = entryFor(record).id;
@@ -946,8 +966,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     }
     if (off !== undefined) return { reason: `${off}, ask your GM`, ask: true };
     // access: traits that need the GM's say (uncommon, rare), once everything else holds.
-    const ask = [f?.access ?? []].flat().filter((t) => traits.includes(t));
-    return ask.length ? { reason: `${ASK}: ${ask.join(', ')}`, ask: true } : undefined;
+    const rare = [f?.access ?? []].flat().filter((t) => traits.includes(t));
+    return rare.length ? { reason: `${ASK}: ${rare.join(', ')}`, ask: true } : ask;
   }
 
   // A node whose data.max the build exceeds (fc82.15: two suits of armor, armor.worn max 1) is marked, not refused: the
@@ -1018,8 +1038,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     applications: [...apps].map(([path, { record, level: at, from, user }]) => ({ path, record, level: at,
       ...Object.fromEntries(Object.entries(from).filter(([, v]) => v !== undefined)), ...(user ? { user: true } : {}) })),
     // Each application's printed rules its record leaves out (doc 14 §6), for a host to show beside the character.
-    not_encoded: [...apps].filter(([, { record }]) => Array.isArray(record.not_encoded) && record.not_encoded.length)
-      .map(([path, { record }]) => ({ app: path, record: record.id, rules: [...record.not_encoded] })),
+    not_encoded: [...apps].map(([path, { record }]) => ({ app: path, record: record.id, rules: [...(Array.isArray(record.not_encoded) ? record.not_encoded : []), ...(unlisted.get(path) ?? [])] })).filter((x) => x.rules.length),
     // One a grant answered (fc82.39) has the grant's path in place of a step.
     picks: picks.map((p) => ({ ...(p.step.grant !== undefined ? { grant: p.step.grant } : { step: p.step.id }), slot: p.slot, value: p.value, ...(p.name ?? p.step.params.pick.name ? { name: p.name ?? p.step.params.pick.name } : {}), level: p.level, choice: p.choice })),
     steps: steps.map((s) => ({ id: s.id, ...status.get(s.id) })),

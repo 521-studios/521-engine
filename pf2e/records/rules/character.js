@@ -27,7 +27,7 @@ export default {
   // A granted resistance is bonus_type resistance: two to one type don't add, the highest counts (Player Core p. 408).
   // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
   // #115). An increase ("+10 feet") is untyped and adds on top.
-  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest' },
+  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', die_step: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
@@ -41,6 +41,11 @@ export default {
     // 1 for the skill your deity trains, which each class with a deity counts as its own.
     'rank.weapons.favored': RANK,
     ...Object.fromEntries(SKILLS.map((s) => [`deity.trains.${s}`, { base: 0 }])),
+    // Its granted spells and domains, for a class's choices to read, and the font: the spells you can put in its slots. Two
+    // fonts are a choice, so deity.font_choices is 1 (the count of the class's font choice).
+    'deity.spells': { list: true }, 'deity.domains': { list: true }, 'deity.alternate_domains': { list: true }, 'deity.font': { list: true }, 'deity.font_choices': { base: 0 },
+    // What a doctrine or feat gives Strikes with the favored weapon, and above 0 in simple if one is simple or unarmed.
+    'favored.critical': { base: 0 }, 'favored.die_step': { base: 0 }, 'favored.simple': { base: 0 },
     // 1 for each Multilingual feat, which gives a Nomadic Halfling another language (fc82.40).
     'feats.multilingual': { base: 0 },
     // Sneak attack (the Rogue, fc82.41): its dice, and above 0 in any_weapon, any weapon within the Ruffian's die limit takes it.
