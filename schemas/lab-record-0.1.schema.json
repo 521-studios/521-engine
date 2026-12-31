@@ -200,8 +200,9 @@
           "minLength": 1
         },
         "page": {
+          "description": "0: a source without pages (a web post). A display leaves the page out.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 0
         }
       },
       "additionalProperties": false
@@ -229,8 +230,9 @@
           "minLength": 1
         },
         "page": {
+          "description": "0: a source without pages (a web post). A display leaves the page out.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 0
         }
       },
       "additionalProperties": false
@@ -908,6 +910,27 @@
               },
               "additionalProperties": false
             },
+            "favored_weapon": {
+              "description": "Optional: the rank with a deity's favored weapon, and the names print gives it (fc82.54). Absent when a class gives no rank with it.",
+              "type": "object",
+              "required": [
+                "rank",
+                "weapons"
+              ],
+              "properties": {
+                "rank": {
+                  "$ref": "#/$defs/rank"
+                },
+                "weapons": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
             "weapon_groups": {
               "description": "A rank for one weapon group's simple and martial weapons and unarmed attacks, as fighter weapon mastery gives (Player Core p. 139). It doesn't cover the group's advanced weapons: see weapon_groups_advanced.",
               "$ref": "#/$defs/ranks"
@@ -1233,6 +1256,34 @@
                   "10": {
                     "type": "integer",
                     "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              },
+              "font": {
+                "description": "Optional: a divine font (fc82.54). slots at rank, the highest the class casts below 10th, holding only these spells.",
+                "type": "object",
+                "required": [
+                  "slots",
+                  "rank",
+                  "spells"
+                ],
+                "properties": {
+                  "slots": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "rank": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
+                  },
+                  "spells": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 },
                 "additionalProperties": false

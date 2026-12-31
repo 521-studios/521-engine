@@ -189,6 +189,11 @@ function write(result, { name, license } = {}, graph, drawn) {
   }
   for (const list of ['skills', 'weapon_groups', 'weapon_groups_advanced']) if (proficiencies[list]) proficiencies[list] = Object.fromEntries(Object.entries(proficiencies[list]).sort(([a], [b]) => cmp(a, b)));
 
+  const crossedOut = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
+  // The favored weapon (fc82.54): the rank, and the names print gives.
+  const favored = [...new Set(applications.filter((a) => a.record.type === 'deity' && !crossedOut.has(a.path)).flatMap((a) => a.record.json?.deity?.devotee_benefits?.favored_weapon ?? []).map((w) => w?.name).filter((n) => typeof n === 'string'))];
+  if (favored.length && graph.resolve('rank.weapons.favored') > 0) proficiencies.favored_weapon = { rank: graph.resolve('rank.weapons.favored'), weapons: favored };
+
   const key = picks.filter((p) => p.slot.endsWith('/key-attribute')).sort((a, b) => cmp(a.step, b.step))[0];
   const givenApps = applications.filter((a) => a.how === 'given').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
   // What a feat's own value choices hold, by choice id, with printed names (fc82.39: "Assurance (Athletics)"): a grant's
@@ -204,7 +209,9 @@ function write(result, { name, license } = {}, graph, drawn) {
       .sort((p, q) => (q.grant !== undefined) - (p.grant !== undefined) || cmp(p.step ?? '', q.step ?? '')).map((p) => ({ id: p.value, name: p.name || loreName(c, p.value) || title(p.value), ...(c.daily === true ? { daily: true } : {}) }))]).filter(([, ps]) => ps.length);
     return of.length ? { picks: Object.fromEntries(of) } : {};
   };
-  const feats = applications.filter((a) => a.record.type === 'feat')
+  // A grant shown only while a node is above 0 (Warpriest's Deadly Simplicity, fc82.54).
+  const hidden = (a) => typeof a.via?.shown_while === 'string' && (has.has(a.via.shown_while) ? graph.resolve(a.via.shown_while) : 0) <= 0;
+  const feats = applications.filter((a) => a.record.type === 'feat' && !hidden(a))
     .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), ...picked(a), ...(a.via?.daily === true ? { daily: true } : {}), path: a.path }))
     .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   const features = applications.filter((a) => a.record.type === 'class_feature')
@@ -231,9 +238,15 @@ function write(result, { name, license } = {}, graph, drawn) {
   const signed = new Set(picks.filter((p) => p.choice.signature === true).map((p) => `${p.choice.from?.list}\u0000${p.value}`));
   const learnedOf = (node) => (result.held?.[`${node}.learned`] ?? []).filter(readable)
     .sort((a, b) => isCantrip(b) - isCantrip(a) || a.level - b.level || cmp(a.name, b.name) || cmp(a.id, b.id));
+  // A divine font (fc82.54): its slots, at the highest rank the class has below 10th, and the spell they hold.
+  const fontOf = (node, slots) => {
+    const spells = (result.held?.['deity.font'] ?? []).filter((e) => typeof e.name === 'string' && Number.isInteger(e.aonid));
+    const n = has.has(`${node}.font_slots`) ? graph.resolve(`${node}.font_slots`) : 0;
+    const rank = Math.max(0, ...Object.keys(slots).map(Number).filter((r) => r < 10));
+    return n > 0 && rank > 0 && spells.length ? { font: { slots: n, rank, spells: spells.map((e) => e.name) } } : {};
+  };
   // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a
   // class crossed out whole; one picked twice is listed once. A homemade record's own node can have no data.
-  const crossedOut = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
   const casters = applications.filter((a) => a.record.type === 'class' && typeof a.record.name === 'string' && !crossedOut.has(a.path));
   const spellcasting = casters.filter((a, i) => casters.findIndex((b) => entryId(b.record.name) === entryId(a.record.name)) === i).flatMap((a) => {
     const node = `spellcasting.${entryId(a.record.name)}`;
@@ -244,6 +257,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     return [{ node, class: a.record.name, ...(tradition ? { tradition } : {}), ...(type ? { type } : {}), rank: graph.resolve(`rank.${node}`),
       ...(attribute ? { attribute, attack: graph.resolve(`${node}.attack`), dc: graph.resolve(`${node}.dc`) } : {}),
       ...(has.has(`${node}.cantrips`) ? { cantrips: graph.resolve(`${node}.cantrips`), slots } : {}),
+      ...fontOf(node, slots),
       ...((l) => (l.length ? { learned: l } : {}))(learnedOf(node).map((e) => ({ name: e.name, rank: e.level, ...(Number.isInteger(e.own_level) && e.own_level > 0 && e.own_level !== e.level ? { own_rank: e.own_level } : {}), ...(isCantrip(e) ? { cantrip: true } : {}), ...(signed.has(`${node}.learned\u0000${e.id}`) ? { signature: true } : {}), ...learnedRef(e, `${node}.learned`) }))) }];
   });
   const character = {
@@ -324,7 +338,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   for (const a of applications.filter((x) => x.record.strikes).sort(byPath)) {
     // A grant shown only while a node is above 0 and nothing else applies its record (the root's Fist, which an
     // animal attack replaces, or a picked Fist repeats).
-    if (typeof a.via?.shown_while === 'string' && ((has.has(a.via.shown_while) ? result.graph.resolve(a.via.shown_while) : 0) <= 0 || applications.some((b) => b !== a && b.record.id === a.record.id))) continue;
+    if (typeof a.via?.shown_while === 'string' && (hidden(a) || applications.some((b) => b !== a && b.record.id === a.record.id))) continue;
     const item = a.record.json;
     for (const [id, s] of Object.entries(a.record.strikes)) {
       const mode = strikeMode(item, s);
@@ -421,7 +435,9 @@ function write(result, { name, license } = {}, graph, drawn) {
   // Prepared spells (fc82.42): the picks of the choices that prepare one, by the slot's rank, highest first and cantrips last,
   // with a repeat counted, as pfsrd2-data writes a creature's "Arcane Prepared Spells".
   // A spontaneous caster's (the Bard's) has the whole repertoire, with each rank's slots on its last spell, as a creature's has.
-  for (const { node, tradition, type, attack, dc, learned, slots } of spellcasting) {
+  // A Cleric prepares from the whole list, so its picks are the spells themselves; the font's spell is listed with its slots.
+  const pickedSpells = applications.filter((a) => a.via?.prepares && a.record.entry && !crossedOut.has(a.path)).sort((a, b) => cmp(a.path, b.path));
+  for (const { node, tradition, type, attack, dc, learned, slots, font } of spellcasting) {
     for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
     const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));
     const ranks = new Map(); // rank, 0 for cantrips -> entry -> how many
@@ -431,6 +447,19 @@ function write(result, { name, license } = {}, graph, drawn) {
       const r = p.choice.prepares.cantrips ? 0 : p.choice.prepares.rank;
       if (!ranks.has(r)) ranks.set(r, new Map());
       ranks.get(r).set(e, (ranks.get(r).get(e) ?? 0) + 1);
+    }
+    const prepared = new Map(); // one spell in two slots is one row
+    for (const a of pickedSpells.filter((x) => `spellcasting.${x.via.prepares.class}` === node)) {
+      const r = a.via.prepares.cantrips ? 0 : a.via.prepares.rank;
+      const e = prepared.get(a.record.entry.id) ?? a.record.entry;
+      prepared.set(e.id, e);
+      if (!ranks.has(r)) ranks.set(r, new Map());
+      ranks.get(r).set(e, (ranks.get(r).get(e) ?? 0) + 1);
+    }
+    // Versatile Font lets one font hold two spells: how many of each is the day's, so with two the first has the count.
+    for (const e of font ? (result.held['deity.font'] ?? []).filter((x) => x.name === font.spells[0]) : []) {
+      if (!ranks.has(font.rank)) ranks.set(font.rank, new Map());
+      ranks.get(font.rank).set({ ...e }, font.slots);
     }
     const kind = type === 'spontaneous' ? 'Spontaneous Spells' : 'Prepared Spells';
     if (type === 'spontaneous') for (const e of book.values()) {

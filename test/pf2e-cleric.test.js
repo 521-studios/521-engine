@@ -16,13 +16,19 @@ const [FIST, LONGSWORD, CROSSBOW] = ['fist', 'longsword', 'crossbow'].map((n) =>
 const DEITIES = Object.fromEntries(Object.entries({
   sarenrae: 'player_core/sarenrae_the_dawnflower', shelyn: 'player_core/shelyn_the_eternal_rose', urgathoa: 'player_core/urgathoa_the_pallid_princess',
   gozreh: 'player_core/gozreh_the_wind_and_the_waves', abadar: 'player_core/abadar_master_of_the_first_vault', atheism: 'player_core/atheism',
-  jezelda: 'divine_mysteries/jezelda_mistress_of_the_hungry_moon', razmir: 'divine_mysteries/razmir_the_living_god', malthus: 'divine_mysteries/malthus_the_five-beaked', legacy: 'core_rulebook/sarenrae_the_dawnflower',
+  jezelda: 'divine_mysteries/jezelda_mistress_of_the_hungry_moon', razmir: 'divine_mysteries/razmir_the_living_god', malthus: 'divine_mysteries/malthus_the_five-beaked', legacy: 'core_rulebook/sarenrae_the_dawnflower', expanse: 'gods_of_the_expanse/sky_keepers',
 }).map(([k, p]) => [k, read(`deities/${p}`)]));
 const GUARD = read('backgrounds/player_core/guard');
-const published = new Map([CLERIC, FIST, LONGSWORD, CROSSBOW, GUARD, ...Object.values(DEITIES)].map((p) => [p['entry-id'], p]));
+const [CLOISTERED, WARPRIEST] = ['cloistered_cleric', 'warpriest'].map((n) => read(`subclasses/player_core/${n}`));
+const [SUN, HEALING, DEATH] = ['sun', 'healing', 'death'].map((n) => read(`domains/player_core/${n}`));
+const [DOMAIN_INITIATE, DEADLY_SIMPLICITY, SHIELD_BLOCK] = ['domain_initiate', 'deadly_simplicity', 'shield_block'].map((n) => read(`feats/player_core/${n}`));
+const SPELL = Object.fromEntries(['bane', 'breathe_fire', 'ring_of_truth', 'heal', 'shield', 'detect_magic', 'fireball', 'force_barrage'].map((n) => [n, read(`spells/player_core/${n}`)]));
+SPELL.burning_hands = read('spells/core_rulebook/burning_hands');
+const published = new Map([CLOISTERED, WARPRIEST, SUN, HEALING, DEATH, DOMAIN_INITIATE, DEADLY_SIMPLICITY, SHIELD_BLOCK, ...Object.values(SPELL), CLERIC, FIST, LONGSWORD, CROSSBOW, GUARD, ...Object.values(DEITIES)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
-const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
+const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES,
+  weapons: [['longsword', 'Martial'], ['crossbow', 'Simple'], ['scimitar', 'Martial'], ['scythe', 'Martial'], ['trident', 'Martial']].map(([w, category]) => ({ id: w, name: w, category })) };
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
 const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'], version: '1.0', book: p.sources[0].name, page: p.sources[0].page });
 const recordFor = (ref) => (ref.id === ROOT.id ? ROOT : published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref)) : ownRecord(ref));
@@ -30,11 +36,11 @@ const id = (n) => `01JG4ZH000000000000000${String(n).padStart(4, '0')}`;
 const CLASS = id(2);
 const DEITY = id(3);
 
-function cleric(deity, { level = 1, more = [], gear, steps: extra = [] } = {}) {
+function cleric(deity, { level = 1, more = [], gear, lists = LISTS, steps: extra = [] } = {}) {
   const picks = [['root/level', { number: level }], ['root/class', CLERIC], ...(deity ? [[`${CLASS}/deity/deity`, DEITIES[deity]]] : []), ...more];
   const steps = picks.map(([slot, p], i) => ({ kind: 'choice', id: id(i + 1), v: 1, params: { slot, pick: p.sources ? refOf(p) : p } }));
   if (gear) steps.push({ kind: 'equip', id: id(50), v: 1, params: { item: refOf(gear) } });
-  const r = build(ROOT, [...steps, ...extra], recordFor, { registry: REGISTRY, lists: LISTS });
+  const r = build(ROOT, [...steps, ...extra], recordFor, { registry: REGISTRY, lists });
   return Object.assign(r, { n: (x) => r.graph.resolve(x), doc: () => characterDocument(r, { name: 'X' }).json });
 }
 let made = 0;
@@ -50,13 +56,14 @@ const lines = (r) => r.not_encoded.flatMap((x) => x.rules);
 const traits = (r) => r.held.traits.map((e) => e.name);
 const autos = (r) => Object.fromEntries((r.doc().stat_block.defense.automatic_abilities ?? []).map((a) => [a.name, a.text]));
 
-test('the class: every named feature is granted or named as not read, and its lines a deity gives are gone', () => {
+test('the class: every named feature is granted, or a doctrine gives it, and its lines a deity gives are gone', () => {
   const granted = overlayFor({ entry_id: CLERIC['entry-id'] }).grants.map((g) => g.feature);
   const names = printedRules(CLERIC).features.map((f) => f.name.toLowerCase());
   assert.ok(granted.every((g) => names.includes(g)));
   for (const g of overlayFor({ entry_id: CLERIC['entry-id'] }).grants) assert.equal(g.level, printedRules(CLERIC).features.find((f) => f.name.toLowerCase() === g.feature).level, g.id);
   const own = lines(cleric('sarenrae', { level: 20 }));
-  for (const n of names.filter((x) => !granted.includes(x))) assert.ok(own.some((l) => l.toLowerCase().startsWith(`${n} (level`)), n);
+  // Its doctrine's later parts are the doctrine's.
+  assert.deepEqual(names.filter((x) => !granted.includes(x)), ['second doctrine', 'third doctrine', 'fourth doctrine', 'fifth doctrine', 'final doctrine']);
   assert.ok(!own.some((l) => /favored weapon of your deity|choice of deity/.test(l)));
 });
 
@@ -115,14 +122,14 @@ test('the favored weapon: a Strike with it takes the better rank, by its printed
   assert.deepEqual([rank('sword', LONGSWORD), rank('sarenrae', LONGSWORD)], [1, 0]);
   assert.deepEqual([rank('malthus', CROSSBOW), rank('jezelda', LONGSWORD)], [1, 0], 'the better of two trained ranks, never the sum');
   assert.ok(lines(cleric('jezelda')).some((l) => /two favored weapons \(claw, scimitar\)/.test(l)));
-  const wheres = printedRules(DEITIES.jezelda).effects.filter((e) => e.where).map((e) => e.where.weapon);
+  const wheres = printedRules(DEITIES.jezelda).effects.filter((e) => e.where && e.target.endsWith('.rank')).map((e) => e.where.weapon);
   assert.deepEqual(wheres, ['claw', 'claws', 'scimitar']);
-  assert.deepEqual(printedRules(DEITIES.malthus).effects.filter((e) => e.where).map((e) => e.where.weapon), ['crossbow'], 'printed as Light Crossbow');
+  assert.deepEqual(printedRules(DEITIES.malthus).effects.filter((e) => e.where && e.target.endsWith('.rank')).map((e) => e.where.weapon), ['crossbow'], 'printed as Light Crossbow');
 });
 test('odd homemade names are read as names, never as object keys', () => {
   const odd = changed(DEITIES.sarenrae, { favored_weapon: [{ name: 'constructor', aonid: 0 }], divine_skill: [{ name: 'constructor' }] });
   DEITIES.odd = odd;
-  assert.deepEqual(printedRules(odd).effects.filter((e) => e.where).map((e) => e.where.weapon), ['constructor']);
+  assert.deepEqual(printedRules(odd).effects.filter((e) => e.where && e.target.endsWith('.rank')).map((e) => e.where.weapon), ['constructor']);
   assert.deepEqual(marks(cleric('odd')), []);
   assert.ok(lines(cleric('odd')).some((l) => /divine skill constructor: ask your GM/.test(l)));
 });
@@ -137,4 +144,104 @@ test('a deity with nothing for a cleric is marked and stays; what one leaves out
   assert.deepEqual(printedRules(part).not_encoded.filter((l) => /prints no/.test(l)), [`${part.name}: it prints no domains`]);
   assert.deepEqual(marks(cleric('legacy')), []);
   assert.ok(lines(cleric('legacy')).some((l) => /its divine sanctification: "Generated per Remaster/.test(l)), 'a legacy deity prints none');
+});
+
+const DOCTRINE = [`${CLASS}/doctrine/doctrine`];
+const as = (doctrine, more = []) => ({ more: [[...DOCTRINE, doctrine], ...more] }); // the doctrine is id(4), its picks after it
+const PREPARE = (r) => `${CLASS}/cleric-spellcasting/prepare-${r}`;
+const spellLists = (r) => (r.doc().stat_block.offense.offensive_actions ?? []).filter((x) => x.spells?.name === 'Divine Prepared Spells').flatMap((x) => x.spells.spell_list)
+  .map((l) => [l.cantrips ? 0 : l.level, l.spells.map((s) => `${s.name} x${s.count ?? 1}`)]);
+
+test('prepared spells: the divine list, its deity\'s, one spell in two slots, and nothing else', () => {
+  const r = cleric('sarenrae', { level: 5, more: [[PREPARE(1), SPELL.bane], [PREPARE(1), SPELL.bane], [PREPARE(1), SPELL.breathe_fire], [PREPARE(3), SPELL.fireball], [PREPARE('cantrips'), SPELL.shield], [PREPARE('cantrips'), SPELL.detect_magic]] });
+  assert.deepEqual(marks(r), []);
+  assert.deepEqual(spellLists(r), [[3, ['fireball x1', 'heal x5']], [1, ['bane x2', 'breathe fire x1']], [0, ['detect magic x1', 'shield x1']]].map(([l, n]) => [l, n]));
+  // Not divine and not this deity's; a higher rank than the slot; a rank not reached yet.
+  assert.deepEqual(marks(cleric('sarenrae', { level: 5, more: [[PREPARE(1), SPELL.force_barrage]] })).map((m) => m.slice(0, 2)), [['off_list', 'rule']]);
+  assert.deepEqual(marks(cleric('shelyn', { level: 5, more: [[PREPARE(3), SPELL.fireball]] })).map((m) => m.slice(0, 2)), [['off_list', 'rule']]);
+  assert.deepEqual(marks(cleric('sarenrae', { level: 5, more: [[PREPARE(1), SPELL.fireball]] })).map((m) => m.slice(0, 2)), [['off_list', 'rule']]);
+  assert.equal(cleric('sarenrae', { level: 1, more: [[PREPARE(2), SPELL.breathe_fire]] }).steps.at(-1).status, 'waiting');
+});
+
+test('a granted spell counts by its other edition too: the remaster renamed Burning Hands', () => {
+  assert.deepEqual(marks(cleric('sarenrae', { more: [[PREPARE(1), SPELL.burning_hands]] })), []);
+  assert.equal(marks(cleric('shelyn', { more: [[PREPARE(1), SPELL.burning_hands]] })).length, 1);
+});
+
+test('an uncommon divine spell asks the GM until it is learned', () => {
+  const ring = [PREPARE(3), SPELL.ring_of_truth];
+  assert.deepEqual(marks(cleric('sarenrae', { level: 5, more: [ring] })).map((m) => m.slice(0, 2)), [['off_list', 'ask']]);
+  assert.deepEqual(marks(cleric('sarenrae', { level: 5, more: [ring, [`${CLASS}/cleric-spellcasting/learned`, SPELL.ring_of_truth]] })), []);
+});
+
+test('an any filter with no filters in it holds nothing', () => {
+  const pick = (any) => {
+    const json = { name: 'House rule', choices: [{ id: 'x', level: 1, from: { type: 'spell', any } }] };
+    const steps = [{ kind: 'give', id: id(60), v: 1, params: { record: { json } } }, { kind: 'choice', id: id(61), v: 1, params: { slot: `${id(60)}/x`, pick: refOf(SPELL.bane) } }];
+    return marks(cleric('sarenrae', { steps })).filter((m) => m[0] === 'off_list').length;
+  };
+  assert.deepEqual([pick([]), pick([{ traits: ['divine'] }])], [1, 0]);
+});
+
+test('divine font: its slots by level, at the highest rank but never 10th, with one spell or a choice of two', () => {
+  const font = (d, level, more) => cleric(d, { level, more }).doc().character.spellcasting[0].font;
+  assert.deepEqual([1, 4, 5, 15, 19, 20].map((l) => { const f = font('sarenrae', l); return [f.slots, f.rank]; }), [[4, 1], [4, 2], [5, 3], [6, 8], [6, 9], [6, 9]]);
+  assert.deepEqual([font('sarenrae', 1).spells, font('urgathoa', 1).spells], [['heal'], ['harm']]);
+  const slot = `${CLASS}/divine-font/font`;
+  assert.ok(cleric('abadar').open.includes(slot) && !cleric('sarenrae').open.includes(slot));
+  assert.equal(font('abadar', 1), undefined);
+  assert.deepEqual(font('abadar', 1, [[slot, { value: 'harm' }]]).spells, ['harm']);
+  assert.deepEqual(marks(cleric('abadar', { more: [[slot, { value: 'harm' }]] })), []);
+  assert.equal(font('atheism', 1), undefined);
+  assert.deepEqual(spellLists(cleric('urgathoa')), [[1, ['harm x4']]]);
+});
+
+const ranksOf = (r, names) => names.map((n) => r.n(`rank.${n}`));
+test('Cloistered Cleric: its parts by level, and a domain of its deity\'s', () => {
+  const NAMES = ['saves.fortitude', 'spellcasting.cleric', 'weapons.favored', 'weapons.simple', 'weapons.martial', 'armor.light'];
+  const at = (level) => ranksOf(cleric('sarenrae', { level, ...as(CLOISTERED) }), NAMES);
+  assert.deepEqual([1, 3, 7, 11, 15, 19].map(at), [[1, 1, 1, 1, 0, 0], [2, 1, 1, 1, 0, 0], [2, 2, 1, 1, 0, 0], [2, 2, 2, 2, 0, 0], [2, 3, 2, 2, 0, 0], [2, 4, 2, 2, 0, 0]]);
+  const slot = `${id(4)}/domain-initiate/domain`;
+  assert.ok(cleric('sarenrae', as(CLOISTERED)).open.includes(slot));
+  const r = cleric('sarenrae', as(CLOISTERED, [[slot, SUN]]));
+  assert.deepEqual([marks(r), r.graph.resolve('spells.focus').map((e) => [e.name, e.aonid]), r.n('focus_points')], [[], [['dazzling flash', SUN.domain.domain_spell.aonid]], 1]);
+  assert.ok(r.doc().stat_block.offense.offensive_actions.some((x) => x.name === 'Cleric Domain Spells'));
+  assert.deepEqual(marks(cleric('sarenrae', as(CLOISTERED, [[slot, DEATH]]))), [['off_list', 'rule', "not one of your deity's domains"]]);
+  // Taken again, a different domain each time.
+  const again = (x) => cleric('sarenrae', { ...as(CLOISTERED, [[slot, SUN], [`${id(70)}/domain`, x]]), steps: [{ kind: 'give', id: id(70), v: 1, params: { record: refOf(DOMAIN_INITIATE) } }] });
+  assert.deepEqual([HEALING, SUN].map((x) => marks(again(x)).map((m) => m[0]).sort()), [['given'], ['given', 'not_distinct', 'repeated']]);
+});
+
+test('Warpriest: its parts by level, and Deadly Simplicity only with a simple or unarmed favored weapon', () => {
+  const NAMES = ['saves.fortitude', 'spellcasting.cleric', 'weapons.favored', 'weapons.simple', 'weapons.martial', 'armor.medium', 'armor.heavy'];
+  const at = (level) => ranksOf(cleric('sarenrae', { level, ...as(WARPRIEST) }), NAMES);
+  assert.deepEqual([1, 3, 7, 11, 13, 15, 19].map(at), [[2, 1, 1, 1, 0, 1, 0], [2, 1, 1, 1, 1, 1, 0], [2, 1, 2, 2, 2, 1, 0], [2, 2, 2, 2, 2, 1, 0], [2, 2, 2, 2, 2, 2, 0], [3, 2, 2, 2, 2, 2, 0], [3, 3, 3, 2, 2, 2, 0]]);
+  DEITIES.fists = changed(DEITIES.sarenrae, { favored_weapon: [{ name: 'fist', aonid: 356 }] });
+  const feats = (d, o) => cleric(d, { ...as(WARPRIEST), ...o }).doc().character.feats.map((f) => f.feat.name);
+  assert.deepEqual(['sword', 'malthus', 'fists'].map((d) => feats(d).includes('Deadly Simplicity')), [false, true, true]);
+  assert.ok(feats('sword').includes('Shield Block'));
+  const die = (d, gear, mode) => cleric(d, { ...as(WARPRIEST), gear }).n(`strikes.${id(50)}.${mode}.damage.0.die`);
+  assert.deepEqual([die('malthus', CROSSBOW, 'ranged'), die('sword', LONGSWORD, 'melee'), die('sword', CROSSBOW, 'ranged')], [10, 8, 8]);
+  // Critical specialization with the favored weapon only: 7th for a Warpriest, 11th for a Cloistered Cleric.
+  const crit = (doctrine, level, gear = LONGSWORD) => cleric('sword', { level, ...as(doctrine), gear }).n(`strikes.${id(50)}.${gear === CROSSBOW ? 'ranged' : 'melee'}.critical_specialization`);
+  assert.deepEqual([crit(WARPRIEST, 6), crit(WARPRIEST, 7), crit(WARPRIEST, 7, CROSSBOW), crit(CLOISTERED, 10), crit(CLOISTERED, 11)], [0, 1, 0, 0, 1]);
+  // Without the host's list the category isn't known, so it says so.
+  const bare = { ...LISTS, weapons: undefined };
+  assert.ok(!feats('malthus', { lists: bare }).includes('Deadly Simplicity'));
+  assert.ok(lines(cleric('malthus', { ...as(WARPRIEST), lists: bare })).some((l) => /weapons list has no category for crossbow/.test(l)));
+  assert.ok(!lines(cleric('malthus', as(WARPRIEST))).some((l) => /has no category/.test(l)));
+});
+
+test('the document: the favored weapon\'s rank and names, and page 0 for a source without pages', () => {
+  const p = cleric('jezelda', { level: 7, ...as(WARPRIEST) }).doc().character;
+  assert.deepEqual(p.proficiencies.favored_weapon, { rank: 2, weapons: ['claw', 'scimitar'] });
+  assert.deepEqual(validate(schema.$defs.pf2e_character_section, p, schema), []);
+  // The doctrine still raises the rank with the deity crossed out, but no weapon is favored then.
+  const crossed = cleric('sword', { level: 7, ...as(WARPRIEST), steps: [{ kind: 'cross', id: id(80), v: 1, params: { on: { app: DEITY } } }] });
+  assert.deepEqual([crossed.n('rank.weapons.favored'), crossed.doc().character.proficiencies.favored_weapon], [2, undefined]);
+  const web = cleric('expanse', { more: [[...DOCTRINE, WARPRIEST], [PREPARE(1), SPELL.bane]] }).doc().character;
+  assert.equal(web.deities[0].deity.page, 0);
+  assert.deepEqual(validate(schema.$defs.pf2e_character_section, web, schema), []);
+  web.deities[0].deity.page = -1;
+  assert.ok(validate(schema.$defs.pf2e_character_section, web, schema).length > 0);
 });

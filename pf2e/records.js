@@ -250,7 +250,9 @@ function spellRecord(published) {
   const traits = [...new Set([...list(s.traits).map((t) => t?.name), ...(s.spell_type === 'focus' ? ['focus'] : []),
     ...list(s.spell_access).filter((a) => a?.access_type === 'tradition').map((a) => a.name)].filter((n) => typeof n === 'string' && n !== '').map(entryId))];
   const own = { name: published.name, level: s.rank, traits };
-  return { id: published['entry-id'] ?? published['game-id'], type: 'spell', ...own, entry: { id: spellId(published.name), ...own, aonid: published.aonid }, json: published, effects: [] };
+  // alternate: the other edition's AoN id, for a list that names that one.
+  const other = published.alternate_link?.aonid;
+  return { id: published['entry-id'] ?? published['game-id'], type: 'spell', ...own, ...(Number.isInteger(other) ? { alternate: other } : {}), entry: { id: spellId(published.name), ...own, aonid: published.aonid }, json: published, effects: [] };
 }
 
 // The spells a curriculum prints ("1st: *alarm*, *charm*"), each with its link; missing: the ones without one.
@@ -311,10 +313,12 @@ function schoolRules(published) {
 }
 
 // A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
-// anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored). Its granted spells, font and
-// domains are read with the spells. An animal's natural attack ("jaws") links to the Fist, so a weapon goes by its
+// anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored), and its granted spells,
+// font and domains, on lists (deity.spells, deity.font, deity.domains, deity.alternate_domains). An animal's natural attack ("jaws") links to the Fist, so a weapon goes by its
 // printed name, and an unarmed one's Strike may be named either way (jaw, jaws). Printed names a weapon no longer has:
 const FAVORED_AS = { light_crossbow: 'crossbow', heavy_mace: 'mace' };
+// The font's spell, remastered: every deity links to the legacy one.
+const FONTS = Object.fromEntries([['heal', 1554], ['harm', 1552]].map(([id, aonid]) => [id, { target: 'deity.font', op: 'add', entry: { id, name: id, aonid } }]));
 const FISTS = [1, 356]; // the Fist's AoN ids, Core Rulebook and Player Core
 const ATONE = 'If you gain the opposing trait in some way, you lose the previous trait until you complete an atone ritual.';
 const BENEFITS = { cleric_spells: 'granted spells', divine_font: 'divine font', divine_skill: 'divine skill', domains: 'domains', favored_weapon: 'favored weapon', divine_sanctification: 'divine sanctification' };
@@ -345,17 +349,42 @@ function deityRules(published) {
   if (known.length === 1 && !unknown.length) effects.push(...trains(known[0]));
   else if (known.length) choices.push({ id: 'divine-skill', level: 1, options: known, effects: trains('{pick}') });
 
+  // Lists of what it offers, by name; a font of one spell is yours at once, two are the class's choice.
+  const named = (key) => list(b[key]).map((x) => x?.spell ?? x).filter((x) => typeof x?.name === 'string' && x.name.trim());
+  const onto = (target, x, id) => effects.push({ target, op: 'add', entry: { id, name: x.name, ...(Number.isInteger(x.aonid) ? { aonid: x.aonid } : {}) } });
+  for (const x of named('cleric_spells')) onto('deity.spells', x, spellId(x.name));
+  for (const x of named('domains')) onto('deity.domains', x, entryId(x.name));
+  for (const x of named('alternate_domains')) onto('deity.alternate_domains', x, entryId(x.name));
+  const fonts = [...new Set(named('divine_font').map((x) => entryId(x.name)))].filter((x) => Object.hasOwn(FONTS, x));
+  if (fonts.length === 1) effects.push(FONTS[fonts[0]]);
+  else if (fonts.length) effects.push({ target: 'deity.font_choices', value: 1 });
+
   const weapons = list(b.favored_weapon).filter((x) => typeof x?.name === 'string');
   if (weapons.length) effects.push(rankUp('weapons.favored', 1));
   for (const w of weapons) {
     const id = entryId(w.name);
-    const ids = FISTS.includes(w.aonid) ? [id, id.endsWith('s') ? id.slice(0, -1) : `${id}s`] : [Object.hasOwn(FAVORED_AS, id) ? FAVORED_AS[id] : id];
-    effects.push(...ids.map((weapon) => ({ target: 'strikes.*.*.rank', from: 'rank.weapons.favored', bonus_type: 'strike_rank', where: { weapon } })));
+    const unarmed = FISTS.includes(w.aonid);
+    const ids = unarmed ? [id, id.endsWith('s') ? id.slice(0, -1) : `${id}s`] : [Object.hasOwn(FAVORED_AS, id) ? FAVORED_AS[id] : id];
+    effects.push(...ids.flatMap((weapon) => [{ target: 'strikes.*.*.rank', from: 'rank.weapons.favored', bonus_type: 'strike_rank', where: { weapon } },
+      { target: 'strikes.*.*.critical_specialization', from: 'favored.critical', bonus_type: 'critical_specialization', where: { weapon } },
+      // Deadly Simplicity's bigger die: a simple weapon or an unarmed attack only.
+      { target: 'strikes.*.*.damage.0.die', from: 'favored.die_step', where: { weapon, category: unarmed ? 'unarmed' : 'simple' } }]));
+    // Whether one is simple or unarmed: the deity prints no category, so the host's weapons list gives it.
+    effects.push({ target: 'favored.simple', value: 1, ...(unarmed ? {} : { if_listed: { list: 'weapons', id: ids[0], category: ['simple', 'unarmed'] } }) });
   }
   if (weapons.length > 1) not_encoded.push(`${published.name}: print names two favored weapons (${weapons.map((w) => w.name).join(', ')}); both count here. Ask your GM if both do`);
   if (typeof b.favored_weapon_note === 'string') not_encoded.push(`${published.name}: "${b.favored_weapon_note}". Not checked`);
   if (typeof d.anathema === 'string' && d.anathema.trim() && d.anathema.trim().toLowerCase() !== 'none') effects.push({ target: 'abilities.automatic', op: 'add', entry: { id: 'anathema', name: 'Anathema', text: d.anathema.trim() } });
   return { nodes: {}, effects, choices, not_encoded, breaks };
+}
+
+// A domain (fc82.54), picked by Domain Initiate: its initial spell is a focus spell. The advanced one is a feat's.
+// ponytail: always the cleric's; give the choice's class once a Champion can pick one.
+function domainRules(published) {
+  const x = published.domain.domain_spell;
+  const ok = typeof x?.name === 'string' && Number.isInteger(x.aonid);
+  return { nodes: {}, choices: [], effects: ok ? [{ target: 'spells.focus', op: 'add', entry: { id: `cleric:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'cleric', block: 'Cleric Domain Spells' } }] : [],
+    not_encoded: ok ? [] : [`${published.name}: it prints no domain spell with a link. Not on the sheet`] };
 }
 
 // The rules an ancestry's printed fields give (doc 14 §6, fc82.6), so its overlay never repeats a number: Hit Points
@@ -367,6 +396,7 @@ export function printedRules(published) {
   if (published?.background !== null && typeof published?.background === 'object' && !Array.isArray(published.background)) return backgroundRules(published);
   if (published?.class !== null && typeof published?.class === 'object' && !Array.isArray(published.class)) return classRules(published);
   if (published?.deity !== null && typeof published?.deity === 'object' && !Array.isArray(published.deity)) return deityRules(published);
+  if (published?.type === 'domain' && published.domain !== null && typeof published.domain === 'object') return domainRules(published);
   const school = schoolRules(published);
   if (school) return school;
   const a = published?.ancestry;
@@ -647,6 +677,8 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(traits.length ? { traits } : {}),
     // A heritage's ancestry, by name (fc82.6): the remastered and legacy Elf are different records.
     ...(typeof published?.heritage?.ancestry?.name === 'string' ? { ancestry: entryId(published.heritage.ancestry.name) } : {}),
+    // A domain's entry has the id its deity's list gives it, its name (fc82.54).
+    ...(published?.type === 'domain' && typeof published.name === 'string' ? { entry: { id: entryId(published.name), name: published.name } } : {}),
     // A subclass's class and kind, for a choice's filter (fc82.41): rogue, racket.
     ...(published?.type === 'subclass' ? Object.fromEntries(['class', 'kind'].filter((k) => typeof body?.[k] === 'string').map((k) => [k, entryId(body[k])])) : {}),
     ...((r) => (r ? { repeatable: r } : {}))(published?.type === 'feat' ? repeatable(JSON.stringify(body ?? null)) : undefined),
