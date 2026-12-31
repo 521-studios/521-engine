@@ -15,6 +15,7 @@ export default {
     'spellcasting.ranger.tradition': { list: true },
   },
   effects: [
+    { target: 'class.ranger', value: 1 },
     ...['attack', 'dc'].flatMap((x) => [{ target: `spellcasting.ranger.${x}`, from: 'attributes.wis', bonus_type: 'ability' },
       { target: `spellcasting.ranger.${x}`, compute: PROFICIENCY, args: { rank: 'rank.spellcasting.ranger' } }]),
     { target: 'spells.innate_rank', from: 'rank.spellcasting.ranger', bonus_type: 'spell_rank' },

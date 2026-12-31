@@ -817,11 +817,15 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   published = armed?.json ?? hafted ?? grade.json;
   const body = published?.[published?.type] ?? published?.stat_block;
   const traits = (Array.isArray(body?.traits) ? body.traits : []).map((t) => t?.name).filter((n) => typeof n === 'string' && n !== '').map(entryId);
+  // A snare's entry on the formulas list (fc82.65), by name, so both editions are one formula; a grade is a formula of its own.
+  const snare = published?.type === 'equipment' && traits.includes('snare');
+  const level = (snare ? (body.variants ?? []).find((v) => v?.name === variant)?.level : undefined) ?? body?.level;
   const own = {
     ...((published?.['entry-id'] ?? published?.['game-id']) !== undefined ? { id: published['entry-id'] ?? published['game-id'] } : {}),
     ...(typeof published?.name === 'string' ? { name: published.name } : {}),
     ...(typeof published?.type === 'string' ? { type: published.type } : {}),
-    ...(Number.isInteger(body?.level) ? { level: body.level } : {}),
+    ...(Number.isInteger(level) ? { level } : {}),
+    ...(snare ? { entry: { id: `item_${entryId(published.name)}`, name: published.name, level, traits, aonid: published.aonid } } : {}),
     ...(traits.length ? { traits } : {}),
     // A heritage's ancestry, by name (fc82.6): the remastered and legacy Elf are different records.
     ...(typeof published?.heritage?.ancestry?.name === 'string' ? { ancestry: entryId(published.heritage.ancestry.name) } : {}),

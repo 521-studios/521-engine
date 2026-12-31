@@ -1,6 +1,6 @@
 // Ranger feats, levels 1 to 4 (Player Core pp. 157-159, fc82.64), and the legacy ones with no remastered version. Each was read
 // in full; those that need nothing on the sheet are in review/no_rules.js. Shared ones are in feat/druid.js (Animal Companion) and
-// feat/fighter_human_elf.js (Twin Parry).
+// feat/fighter_human_elf.js (Twin Parry), and Snare Specialist's in feat/snares.js.
 import { WHEN_RANKED } from '../../modules.js';
 import { PICKED_WARDEN, WARDEN, wardenSpell } from '../../rules.js';
 
@@ -67,8 +67,6 @@ export default [
   // Haft Striker Stance, War of Immortals p. 59: the haft is a mode of the weapon's own (withHaft, pf2e/records.js).
   { entry_id: 'f49bf896-b326-4a9b-9a94-dbcadec1cdec', effects: [{ target: 'stance.haft_striker', value: 1 }],
     not_encoded: ['Haft Striker Stance: "you can use feats and abilities that normally require you to be wielding two melee weapons each in a different hand, treating the haft as the second weapon, but you can\'t use abilities that require you to be wielding a two-handed weapon." The sheet doesn\'t check it'] },
-  // Snare Specialist, Core Rulebook p. 172 (bd_521Studios-fc82.65).
-  line('a41d4df3-73d7-4fcd-a160-f466f9245cd9', "Snare Specialist: the snares' formulas and the ones you prepare each day aren't on the sheet"),
   // Vindicator Dedication, War of Immortals p. 64: with it, the Vindication edge needs no GM's say.
   { entry_id: '6ad801c4-a1d4-4e48-883b-6725b4708f3f', nodes: { 'ranger.vindicator': { list: true } },
     effects: [{ target: 'ranger.vindicator', op: 'add', entry: { id: 'vindication', name: 'Vindication' } }],

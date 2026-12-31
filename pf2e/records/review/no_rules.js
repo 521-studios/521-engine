@@ -176,6 +176,9 @@ export default [
   { entry_id: '72097624-8016-4c35-bb00-27d430bc6432', name: 'Running Reload' },
   { entry_id: 'f8496028-a6d0-4c3b-ad2a-80ba988ad107', name: 'Relentless Stalker' },
   { entry_id: 'aabdbe6a-3504-4a6a-b0e6-e9c09d19274a', name: 'Natural Conduit' },
+  // Surprise Snare (Player Core 2 p. 216) and Snare Commando (Ancestry Guide p. 39): inside the action or reaction.
+  { entry_id: '907f5ba2-0412-4651-8dea-715ef6b434ea', name: 'Surprise Snare' },
+  { entry_id: 'ecaefc98-11b7-49e7-94e2-ec005270ae1d', name: 'Snare Commando' },
   // What you can Impersonate, not a number.
   { entry_id: '3d1f1fdc-dfcd-4b66-9b17-0f2adea5b8fe', name: "Wolf in Sheep's Clothing" },
 ];
