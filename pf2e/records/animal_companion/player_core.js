@@ -5,7 +5,8 @@ import { PER_DIE, WHEN_NODE } from '../../modules.js';
 
 const situation = 'while your companion supports you';
 // "If your bear is nimble or savage, the slashing damage increases to 2d8": one die more, however many of the two it is.
-const dice = (entry_id, value) => ({ entry_id, nodes: { 'companions.advanced': { base: 0, data: { max: 1 } } }, effects: [
+// ponytail: with two companions (marked), an advanced one's extra die goes to both; Beastmaster needs a node for each.
+const dice = (entry_id, value) => ({ entry_id, ends_with_parent: true, nodes: { 'companions.advanced': { base: 0, data: { max: 1 } } }, effects: [
   { target: 'strikes.*.*.damage', op: 'append', value: { count: 1, ...value }, situation },
   { target: `strikes.*.*.damage.${entry_id}@{app}.count`, compute: WHEN_NODE, args: { node: 'companions.advanced', value: 1 } },
 ] });
@@ -20,5 +21,5 @@ export default [
   dice('394d9d7e-c5b8-4317-919c-1be70624a71a', { die: 8, type: 'slashing', notes: 'from your shark, if the Strike deals slashing or piercing damage' }),
   // The horse: "a circumstance bonus to damage for that Strike equal to twice the number of weapon damage dice. If your weapon already
   // has the jousting weapon trait, increase the trait's damage bonus by 2 per die instead": 1 a die with the trait, so 3.
-  { entry_id: '65182e45-6bd3-47f4-9df0-a10f315d835a', effects: [charge(2), charge(3, { traits: 'jousting' })] },
+  { entry_id: '65182e45-6bd3-47f4-9df0-a10f315d835a', ends_with_parent: true, effects: [charge(2), charge(3, { traits: 'jousting' })] },
 ];

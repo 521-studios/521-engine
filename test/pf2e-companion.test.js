@@ -286,6 +286,18 @@ test("a companion's support adds its dice to every Strike of its owner's while t
   assert.equal(companions(with_(BEAR))[0].stat_block.offense.offensive_actions[0].attack.damage.length, 1, "never on the companion's own");
 });
 
+test('no companion, no support: crossing out the companion or its type takes the switch off the owner', () => {
+  for (const [type, on] of [[BEAR, 2], [HORSE, 1]]) {
+    const r = (...more) => hero(14, choice(11, `${AT}/type`, refOf(type)), ...more);
+    const switches = (x) => play(x).switches.situations.filter((s) => s.situation === SUPPORT.situation).length;
+    assert.deepEqual([supported(r())[0].length, switches(r())], [on, 1]);
+    for (const app of [AT, id(11)]) {
+      const gone = r(cross(50, app));
+      assert.deepEqual([companions(gone), supported(gone), switches(gone)], [undefined, supported(hero(14), []), 0], `${type.name} ${app}`);
+    }
+  }
+});
+
 test("the horse's support: twice the weapon's dice on a melee Strike, three times with jousting", () => {
   const flat = (r, on) => supported(r, on).map(([d]) => d[0]);
   const sword = hero(14, horse, equip(40, LONGSWORD));
