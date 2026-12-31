@@ -88,10 +88,8 @@ test('the racket in the document: its own list, with what its choices hold; the 
   assert.ok(json.character.class_features.some((f) => f.name === "Rogue's Racket"));
   assert.deepEqual([r.n('rank.skills.society'), r.n('rank.skills.occultism'), r.n('rank.skills.arcana')], [1, 1, 0]);
   assert.equal(rogue(undefined, { cls: 'fighter', key: 'str' }).doc().json.character.subclasses, undefined);
-  // Only a racket of the Rogue's; one not read yet says so.
-  const avenger = rogue('avenger');
-  assert.deepEqual(bad(avenger), []);
-  assert.ok(avenger.not_encoded.some((x) => x.rules.includes("Avenger: its rules aren't read yet")));
+  // Only a racket of the Rogue's; the Avenger's needs its archetype (pf2e-class-archetypes.test.js).
+  assert.deepEqual(bad(rogue('avenger')), [['off_list', 'for Avengers, ask your GM']]);
   assert.equal(bad(rogue(undefined, { more: [choice(5, `${FEATURE}/racket`, refOf(GUARD))] }))[0][0], 'off_list');
 });
 

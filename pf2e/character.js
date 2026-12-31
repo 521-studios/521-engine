@@ -230,7 +230,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   const archetype = applications.filter((a) => a.record.type === 'archetype').sort((a, b) => cmp(a.slot ?? '~', b.slot ?? '~') || cmp(a.path, b.path))[0];
   const replaced = [...new Set((result.replaced ?? []).filter((x) => x.by === archetype?.path).map((x) => x.name))];
   // The deity a class's Deity feature holds (fc82.54), written as a subclass is.
-  const deities = applications.filter((a) => a.record.type === 'deity')
+  const deities = applications.filter((a) => a.record.type === 'deity' && !a.ended)
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), deity: refOf(a), ...picked(a), path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   // A class's learned spells (the Wizard's spellbook), cantrips first, then by rank and name. One a person's own effect adds

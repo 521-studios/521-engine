@@ -57,9 +57,10 @@ const entryFor = (r) => r.entry ?? (r.sources ? r : { id: `own_${String(r.id).re
 const SKIP = Symbol('skip'); // a filter value that can't be read: not checked
 // A give's record (fc82.19 c): a ref the host fetches, or { json } written in the step itself, which isn't fetched.
 const inline = (r) => r !== null && typeof r === 'object' && 'json' in r && r.lab === undefined && !composed(r);
-// A record picked on a choice with `without` (fc82.66): less those effects, by target, those choices, and the lines that say so. A Vindicator's deity doesn't train
+// A record picked on a choice with `without` (fc82.66): less those effects, by target (or '<list>:<entry id>'), those choices, and the lines that say so. A Vindicator's deity doesn't train
 // its divine skill.
-const without = (record, w) => (w === undefined ? record : { ...record, effects: (record.effects ?? []).filter((e) => !w.effects.some((t) => (t.endsWith('.*') ? e.target.startsWith(t.slice(0, -1)) : t === e.target))),
+// It's there only for the archetype, so it ends with it.
+const without = (record, w) => (w === undefined ? record : { ...record, ends_with_parent: true, effects: (record.effects ?? []).filter((e) => !w.effects.some((t) => (t.endsWith('.*') ? e.target.startsWith(t.slice(0, -1)) : t === e.target || t === `${e.target}:${e.entry?.id}`))),
   choices: (record.choices ?? []).filter((c) => !w.choices.includes(c.id)), ...(record.not_encoded ? { not_encoded: record.not_encoded.filter((l) => !l.includes(w.lines)) } : {}) });
 const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s.params.record : undefined);
 // Each mark's kind (fc82.19, 521-Architect): rule, a departure from the book a GM may approve (red until then); ask, a

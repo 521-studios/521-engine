@@ -4,7 +4,7 @@
 import { NO_RULES, OVERLAYS } from './records/index.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, wardenSpell } from './rules.js';
 import { CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
-import { defaultStrikes, strikeRules } from './strikes.js';
+import { HUNTED_PREY, OFF_GUARD, defaultStrikes, strikeRules } from './strikes.js';
 import { itemRunes } from './apply.js';
 import { bombMode, bombVariant, isBomb } from './bombs.js';
 import { armorRules } from './armor.js';
@@ -504,6 +504,10 @@ function deityRules(published) {
       { target: 'strikes.*.*.critical_specialization', from: 'favored.critical', bonus_type: 'critical_specialization', where: { weapon } },
       // Deadly Simplicity's bigger die: a simple weapon or an unarmed attack only.
       { target: 'strikes.*.*.damage.0.die', from: 'favored.die_step', bonus_type: 'die_step', where: { weapon, category: unarmed ? 'unarmed' : 'simple' } }]));
+    // The Avenger racket's: a critical hit's specialization while the target is off-guard, and sneak attack against your prey with one that
+    // sneak attack doesn't already reach.
+    effects.push(...ids.flatMap((weapon) => [{ target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', where: { weapon }, against: OFF_GUARD },
+      { target: 'strikes.*.*.sneak_attack', from: 'sneak_attack.dice', where: { weapon, sneaks: false }, against: HUNTED_PREY }].map((e) => ({ ...e, if_on: [AVENGER_RACKET] }))));
     // Whether one is simple or unarmed: the deity prints no category, so the host's weapons list gives it.
     effects.push({ target: 'favored.simple', value: 1, ...(unarmed ? {} : { if_listed: { list: 'weapons', id: ids[0], category: ['simple', 'unarmed'] } }) });
   }
@@ -680,6 +684,7 @@ function spellRules(c, cls) {
 const UNREAD_PREREQUISITE = 'its prerequisite';
 // "You must be a ranger."
 const classOf = (a) => /^You must be an? (\w+)/.exec(a?.prerequisite ?? '')?.[1];
+const AVENGER_RACKET = '943f24e2-1d20-452b-8355-5ce0eb32f043';
 const VINDICATOR_ID = '0c8a8f0e-36c6-449a-b26b-7cc0e80f6897';
 const RANGER_ID = '6adeef88-33ae-44f3-aa02-f7228fccd372';
 function classRules(published) {
@@ -734,7 +739,7 @@ function classRules(published) {
   }
   if (Number.isInteger(p.additional_skills)) {
     // Intelligence plus the class's number, at least 0, plus one per skill the class trains that was already trained.
-    nodes['class.{app}.skill_slots'] = { base: 0 };
+    nodes['class.{app}.skill_slots'] = { base: 0, data: { class: cls } };
     effects.push({ target: 'class.{app}.skill_slots', compute: SKILL_SLOTS, args: { min: 0, plus: p.additional_skills, trains: `class.${cls}.trains`, skills: Object.keys(SKILL_ATTRIBUTES) } });
     choices.push({ id: 'skills', level: 1, count: { node: 'class.{app}.skill_slots' }, distinct: true, from: { list: 'skills' }, new: 'skill',
       text: "If your class would make you trained in a skill you're already trained in (typically due to your background), you can select another skill to become trained in. (Player Core p. 92)",

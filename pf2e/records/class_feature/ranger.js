@@ -14,7 +14,9 @@ const WEAPONS = ['simple', 'martial', 'unarmed'];
 const PREY_CHECKS = [['perception', 'to Seek your hunted prey'], ['skills.survival', 'to Track your hunted prey']];
 
 export default [
+  // Ranger Dedication and the Avenger give it too, and having it twice is no more.
   feature('hunt-prey', 'Hunt Prey', {
+    repeatable: true,
     effects: [...PREY_CHECKS.map(([target, situation]) => ({ target, value: 2, bonus_type: 'circumstance', situation })),
       text('hunt_prey', 'Hunt Prey', "You ignore the penalty for making ranged attacks within your second range increment against the prey you're hunting.")],
   }),
