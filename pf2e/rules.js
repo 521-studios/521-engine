@@ -149,4 +149,7 @@ export const RECALL_PREY = 'to Recall Knowledge about your hunted prey';
 // you become trained in spell attacks and spell DCs", expert with Ranger Expertise and master with Masterful Hunter, each only
 // "If you have warden spells", so whatever gives one has all three.
 export const WARDEN = [[1, 1], [2, 9], [3, 17]].map(([value, level]) => ({ target: 'rank.spellcasting.ranger', op: 'rank', value, level }));
-export const wardenSpell = (name, aonid) => ({ target: 'spells.focus', op: 'add', entry: { id: `ranger:${name.replaceAll("'", '').replaceAll(' ', '_')}`, name, aonid, class: 'ranger', block: 'Ranger Warden Spells' } });
+const WARDEN_BLOCK = { class: 'ranger', block: 'Ranger Warden Spells' };
+// The id is the one a pick of the same spell has, so a spell from two feats is one entry.
+export const wardenSpell = (name, aonid) => ({ target: 'spells.focus', op: 'add', entry: { id: `ranger:spell_${name.replaceAll("'", '').replaceAll(' ', '_')}`, name, aonid, ...WARDEN_BLOCK } });
+export const PICKED_WARDEN = { list: 'spells.focus', entry: { id: 'ranger:{id}', ...WARDEN_BLOCK } };

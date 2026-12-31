@@ -76,7 +76,7 @@ export function strikeRules(json, strikes) {
     const text = typeof group.text === 'string' && group.text ? group.text : undefined;
     if (!text) out.not_encoded.push(`Critical specialization (${lower(group.name) || 'no group'}): its effect isn't printed on this weapon`);
     // Rarity is about access, not the weapon (a printed Strike never lists it).
-    const data = { group: id(group.name), weapon: id(json.name), category, traits: [...new Set([...traits.filter((t) => !RARITIES.includes(t)).map(traitId), ...(mode.data_traits ?? [])])], kind: strikeKind(mode, s) };
+    const data = { group: id(group.name), weapon: id(mode.weapon ?? json.name), category, traits: [...new Set([...traits.filter((t) => !RARITIES.includes(t)).map(traitId), ...(mode.data_traits ?? [])])], kind: strikeKind(mode, s) };
     Object.assign(out.nodes, { [`${n}.familiar`]: { base: 0, data }, [rank]: { base: 0, data }, [`${n}.critical_specialization`]: { base: 0, data: { ...data, ...(text ? { text } : {}) } } });
     // data.attribute (fc82.29): the attack's, Dexterity if ranged (kind before finesse: a thrown finesse dagger is Dex),
     // else Strength, unless finesse picks the better (conditions.js's own lines then); the main damage component's,

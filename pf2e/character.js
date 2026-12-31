@@ -343,6 +343,8 @@ function write(result, { name, license } = {}, graph, drawn) {
     if (gearKind(a.record.json) === 'shield' && shieldStats(a.record.json).length) entry.modifiers = shieldStats(a.record.json);
     sb.gear.push(entry);
   }
+  // "Double your weapons' range increments": an unarmed attack isn't a weapon.
+  const far = (item, mode) => value('weapons.far_shot') > 0 && String(mode.category ?? item.stat_block?.statistics?.category).toLowerCase() !== 'unarmed';
   for (const a of applications.filter((x) => x.record.strikes).sort(byPath)) {
     // A grant shown only while a node is above 0 and nothing else applies its record (the root's Fist, which an
     // animal attack replaces, or a picked Fist repeats).
@@ -352,6 +354,7 @@ function write(result, { name, license } = {}, graph, drawn) {
       const mode = strikeMode(item, s);
       // A mistake in the overlay, not in the build: say so.
       if (!mode) throw new Error(`${a.record.id}: Strike ${id} uses weapon mode ${JSON.stringify(s?.mode)}, which ${item?.name ?? 'its published record'} lacks`);
+      if (typeof s.shown_while === 'string' && !(value(s.shown_while) > 0)) continue;
       const at = strikeKind(mode, s);
       const n = `strikes.${a.path}.${id}`;
       const label = strikeLabel(at);
@@ -403,7 +406,7 @@ function write(result, { name, license } = {}, graph, drawn) {
               ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k) && k !== 'rune')), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });
           }),
           // Reload from 1 (fc82.32, yf4yg): strikeTraits writes it, with its unit.
-          traits: strikeTraits(item, mode, at),
+          traits: strikeTraits(item, mode, at, { far: far(item, mode) }),
         }),
       }));
       place(where, { app: a.path });
@@ -524,7 +527,7 @@ function write(result, { name, license } = {}, graph, drawn) {
       ...(tradition ? { spell_tradition: title(tradition) } : {}), spell_type: FOCUS_BLOCKS.includes(name) ? name : 'Focus Spells',
       spell_list: [false, true].map((cantrips) => [cantrips, spells.filter((e) => (e.cantrip === true) === cantrips).sort((a, b) => cmp(a.name, b.name))]).filter(([, es]) => es.length)
         .map(([cantrips, es]) => section('spell_list', { ...(cantrips ? { cantrips } : {}), level: rank, level_text: cantrips ? `(${ordinal(rank)})` : ordinal(rank), spells: es.map((e) => section('spell', {
-          name: e.name, count: 1, links: [{ alt: e.name, aonid: e.aonid, 'game-obj': 'Spells', name: e.name, type: 'link' }],
+          name: e.name.toLowerCase(), count: 1, links: [{ alt: e.name.toLowerCase(), aonid: e.aonid, 'game-obj': 'Spells', name: e.name.toLowerCase(), type: 'link' }],
         })) })),
     }) }));
   }

@@ -5,6 +5,7 @@ import { NO_RULES, OVERLAYS } from './records/index.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS } from './rules.js';
 import { CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
 import { defaultStrikes, strikeRules } from './strikes.js';
+import { itemRunes } from './apply.js';
 import { bombMode, bombVariant, isBomb } from './bombs.js';
 import { armorRules } from './armor.js';
 import { FEAT_REFS } from './feat-refs.js';
@@ -777,6 +778,23 @@ function graded(published, variant) {
 // A printed limit is a number: "a second time" or "twice" 2, "a third time" 3, "up to five times" 5. A level the
 // later copies need ("a second time if you're 14th level or higher") isn't read.
 const REPEATABLE = /\byou can (?:select|take|choose) this (?:ancestry )?feat (?:more than once|multiple times|again|a second time|twice|up to (\w+) times)\b|\b(?:if|when) you (?:select|take|choose) this feat (?:again|more than once|multiple times)\b|\beach time you (?:select|take|choose) this feat\b/i;
+// Haft Striker Stance (War of Immortals p. 59, fc82.64): a two-handed hammer, spear or polearm has one more mode, its haft, "a
+// simple weapon dealing 1d4 bludgeoning damage ... in the club group and has the agile and finesse traits". It "shares any
+// fundamental runes": potency is on the mode and striking is its number of dice (every such weapon prints one). It's a
+// weapon of its own, so what names the weapon (a deity's favored one) doesn't reach it. Listed only with the feat.
+const CLUB = { name: 'Club', text: 'You knock the target away from you up to 10 feet (you choose the distance). This is forced movement.' };
+export const HAFT_STANCE = 'stance.haft_striker';
+function withHaft(published) {
+  const modes = published?.stat_block?.offense?.weapon_modes;
+  const main = published?.type === 'weapon' && Array.isArray(modes) ? modes.find((m) => m?.subtype === 'melee' && String(m.hands) === '2' && ['Hammer', 'Spear', 'Polearm'].includes(m.weapon_group?.name)) : undefined;
+  if (!main) return undefined;
+  const { potency, dice } = itemRunes({ stat_block: { offense: { weapon_modes: [main] } } });
+  const haft = { id: 'haft', subtype: 'melee', own_traits: true, name: `${published.name} (haft)`, weapon: 'haft', category: 'simple', weapon_group: { ...CLUB },
+    traits: ['Agile', 'Finesse', ...(potency ? ['Magical'] : [])].map((name) => ({ name })),
+    damage: [{ formula: `${dice}d4`, damage_type: 'bludgeoning', dice_count: dice, die_size: 4 }],
+    ...(potency ? { modifiers: [{ bonus_type: 'item', subtype: 'attack', bonus_value: potency }] } : {}) };
+  return { ...published, stat_block: { ...published.stat_block, offense: { ...published.stat_block.offense, weapon_modes: [...modes, haft] } } };
+}
 const TIMES = { two: 2, three: 3, four: 4, five: 5 };
 const repeatable = (text) => {
   const m = REPEATABLE.exec(text);
@@ -794,7 +812,8 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   overlay ??= {};
   const grade = graded(published, variant);
   const armed = shieldAttacks(grade.json);
-  published = armed?.json ?? grade.json;
+  const hafted = withHaft(grade.json);
+  published = armed?.json ?? hafted ?? grade.json;
   const body = published?.[published?.type] ?? published?.stat_block;
   const traits = (Array.isArray(body?.traits) ? body.traits : []).map((t) => t?.name).filter((n) => typeof n === 'string' && n !== '').map(entryId);
   const own = {
@@ -828,7 +847,8 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   if (overlay.encodes) rules.not_encoded = rules.not_encoded.filter((line) => !overlay.encodes.includes(line));
   // An overlay that lists Strikes and writes none of their nodes gets them from the printed mode (fc82.6: the Fist).
   // A published weapon whose overlay lists none gets its Strikes from print (fc82.33); an overlay's own win whole.
-  const strikes = overlay.strikes ?? grade.strikes ?? armed?.strikes ?? (published?.type === 'weapon' ? defaultStrikes(published) : undefined);
+  let strikes = overlay.strikes ?? grade.strikes ?? armed?.strikes ?? (published?.type === 'weapon' ? defaultStrikes(published) : undefined);
+  if (hafted && strikes) strikes = { ...strikes, haft: { mode: 'haft', shown_while: HAFT_STANCE } };
   rules.not_encoded.push(...(grade.not_encoded ?? []), ...(armed?.not_encoded ?? []));
   if (unread) rules.not_encoded.push(`${published.name ?? 'This record'}: its rules aren't read yet`);
   let built;

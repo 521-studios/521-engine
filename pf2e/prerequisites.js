@@ -50,7 +50,7 @@ let named; // the class features we have records of, so one a character lacks is
 const features = () => (named ??= new Set(OVERLAYS.filter((o) => o.type === 'class_feature').map((o) => lower(o.name))));
 
 // A prerequisite's parts: { text, any, atoms }, atoms undefined for one that isn't read. An atom is { rank, node, skill? },
-// { attribute, min }, { link, name } or undefined.
+// { attribute, min }, { link, name }, { focus: a class whose focus spells count } or undefined.
 export function readPrerequisite(feat) {
   const links = list(feat?.links);
   return String(typeof feat?.prerequisite === 'string' ? feat.prerequisite : '').split(';').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean).map((text) => {
@@ -65,6 +65,7 @@ export function readPrerequisite(feat) {
     const atoms = bare.split(/\s*,\s*(?:(?:or|and)\s+)*|\s+(?:(?:or|and)\s+)+/i).filter(Boolean).map((piece) => {
       const [, word, rest] = /^(?:(trained|expert|master|legendary) in )?(.*)$/i.exec(piece);
       if (word) rank = RANKS[word.toLowerCase()];
+      if (!word && lower(rest) === 'warden spells') return { focus: 'ranger' };
       const starred = /^\u0001(\d+)\u0001(.*)$/.exec(rest);
       if (!starred) {
         const at = ATTRIBUTE.exec(rest);
@@ -175,6 +176,12 @@ export function withPrerequisites(result) {
       if (x.node) {
         const r = Math.max(rankAt(x.node), performs && SOCIAL.includes(x.skill) ? rankAt('skills.performance') : 0);
         return r >= x.rank || (maybeRank(has, at, x) ? undefined : false);
+      }
+      // Warden spells: a focus spell the character has as a Ranger, whatever its traits (vindicator's mark has none).
+      if (x.focus) {
+        const paths = new Set(has.map((y) => y.path));
+        return list(result.held?.['spells.focus']).some((e) => e.class === x.focus && list(e.sources).some((s) => { const at = s.slice(s.lastIndexOf('@') + 1); return paths.has(pickedOn.get(at) ?? at); }))
+          || (maybe(has, 'warden spell') ? undefined : false);
       }
       const { link, name } = x;
       const muse = link['game-obj'] === 'Muses';

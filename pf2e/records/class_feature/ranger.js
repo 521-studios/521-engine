@@ -36,7 +36,7 @@ export default [
   feature('ranger-expertise', 'Ranger Expertise', { effects: [rank('class_dc', 2)] }), // and WARDEN's (pf2e/rules.js)
   feature('wardens-endurance', "Warden's Endurance", { effects: [rank('saves.fortitude', 3), degree('fortitude', 'wardens-endurance', 'success', 'critical_success', 'When you roll a success on a Fortitude save, you get a critical success instead.')] }),
   feature('medium-armor-expertise', 'Medium Armor Expertise', { effects: each(ARMOR, 2) }),
-  feature('unimpeded-journey', 'Unimpeded Journey', { effects: [text('unimpeded_journey', 'Unimpeded Journey')] }),
+  feature('unimpeded-journey', 'Unimpeded Journey', { nodes: { 'ranger.unimpeded_journey': { base: 0 } }, effects: [text('unimpeded_journey', 'Unimpeded Journey'), { target: 'ranger.unimpeded_journey', value: 1 }] }),
   feature('martial-weapon-mastery', 'Martial Weapon Mastery', { effects: each(WEAPONS.map((w) => `weapons.${w}`), 3) }),
   feature('greater-natural-reflexes', 'Greater Natural Reflexes', {
     effects: [rank('saves.reflex', 4), degree('reflex', 'greater-natural-reflexes', 'critical_failure', 'failure', 'When you roll a critical failure on a Reflex save, you get a failure instead.'),

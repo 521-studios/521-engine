@@ -707,3 +707,11 @@ So both fit the 250 ms budget, though a busy machine measured 150 spells at up t
   - Outwit's 17th-level numbers go by rank. `armor.rank` is your rank in the armor you wear, or in unarmored defense. A Lore's is on the root's `skill` expansion, which reads `outwit.master`.
   - The Vindication edge is an `ask` until `ranger.vindicator` holds it, which Vindicator Dedication does. It makes warden spells divine, as the Vindicator archetype says. The archetype isn't in pfsrd2-data, so its other adjustments are a line.
   - Print gives the Ranger no spell proficiency, so the class declares `spellcasting.ranger` untrained, and `WARDEN` (`pf2e/rules.js`) goes on whatever gives a warden spell. A class with an untrained spell rank isn't in `character.spellcasting`.
+- **Ranger feats, 1st to 4th level** (fc82.64 PR 2, agreed with 521-Architect; Player Core pp. 157-159):
+  - Legacy feats covered are the ones with no remastered version, among them seven from the Advanced Player's Guide that each give a named warden spell, remastered where there is one.
+  - Initiate and Advanced Warden pick a published spell by the traits `ranger` and `focus` and by rank: initial 1st, advanced 2nd (master 3rd, peerless 5th). A legacy spell, told by its school trait, or one of another rank is an `ask`. Our data doesn't name the tiers.
+  - `adds` takes `entry`: fields the choice puts on what it adds, `{id}` in its `id` being the record's own. A picked warden spell gets its class and block this way, and the same id as a feat's fixed one.
+  - "warden spells" as a prerequisite reads the entries of `spells.focus` whose class is `ranger`, not the spell's traits. "An animal companion" is returned as not checked until fc82.56.
+  - Haft Striker Stance: every two-handed hammer, spear and polearm has one more weapon mode, `haft`, with the weapon's potency and striking. A Strike's `shown_while` names a node, and the document leaves the Strike out while it's 0; here that's `stance.haft_striker`, which the feat sets. It isn't the weapon by name, so a favored weapon's lines don't reach it.
+  - Far Shot sets `weapons.far_shot`, and the document doubles the distance in a weapon's Range and Thrown traits.
+  - Favored Terrain has a switch for plains' +10 feet, with Unimpeded Journey; its other second benefits are a line. Companions and snares are lines (fc82.56, fc82.65).
