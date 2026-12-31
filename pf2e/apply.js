@@ -459,7 +459,8 @@ const gearData = (item) => {
   const variants = item.stat_block.variants;
   const ids = { ...idsOf(item), qty: 1, ...(Array.isArray(variants) && variants.some((v) => v?.name === item.name) ? { variant: item.name } : {}) };
   const { material, runes: etched } = item.stat_block;
-  const runes = (isBomb(item) || !Array.isArray(etched) ? [] : etched).map((r) => idsOf(r, 'equipment') && { ...idsOf(r, 'equipment'), ...(Number.isSafeInteger(r.level) ? { grade: r.level } : {}) });
+  const runes = (isBomb(item) || !Array.isArray(etched) ? [] : etched).map((r) => idsOf(r, 'equipment') && { ...idsOf(r, 'equipment'), ...(Number.isSafeInteger(r.level) ? { grade: r.level } : {}),
+    ...(isObject(r.choices) && Object.keys(r.choices).length ? { choices: copy(r.choices) } : {}) }); // what was chosen for it (4fnk6)
   const made = isObject(material) ? idsOf(material, 'equipment') && { ...idsOf(material, 'equipment'), ...(['low', 'standard', 'high'].includes(material.grade) ? { grade: material.grade } : {}) } : null;
   if (runes.includes(undefined) || made === undefined) return { ...ids, pending: 'rune' };
   return { ...ids, ...(runes.length ? { runes } : {}), ...(made ? { material: made } : {}) };
@@ -1308,12 +1309,22 @@ const isGameId = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const isEntryId = (v) => typeof v === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
 const GEAR_TYPES = ['armor', 'equipment', 'shields', 'weapons'];
 const badPart = (x, grade) => !isObject(x) || !isGameId(x.game_id) || !GEAR_TYPES.includes(x.entry_type) || (x.entry_id !== undefined && !isEntryId(x.entry_id)) || (x.grade !== undefined && !grade(x.grade)) || JSON.stringify(x).length > 1000;
+// A rune's choices, as pfsrd2-data-api's ParseChoices takes them: { damage_type: 'fire' }. Sizes are in UTF-8 bytes.
+const bytes = (s) => [...s].reduce((n, c) => { const p = c.codePointAt(0); return n + (p < 0x80 ? 1 : p < 0x800 ? 2 : p < 0x10000 ? 3 : 4); }, 0);
+const isWord = (s) => typeof s === 'string' && s.trim() !== '' && bytes(s) <= 100;
+const isAnswer = (v) => (Array.isArray(v) ? v.length >= 1 && v.length <= 20 && v.every(isWord) : isWord(v));
+const isChoices = (c) => isObject(c) && Object.keys(c).length >= 1 && Object.keys(c).length <= 8 && Object.entries(c).every(([k, v]) => isWord(k) && isAnswer(v));
+const badRune = (r) => {
+  if (!isObject(r) || r.choices === undefined) return badPart(r, Number.isSafeInteger);
+  const { choices, ...rest } = r;
+  return !isChoices(choices) || badPart(rest, Number.isSafeInteger);
+};
 function badGear(gear) {
   if (!isObject(gear)) return 'gear must be an object';
   const { runes, material, variant, game_id, entry_id, entry_type, ...rest } = gear;
   if (Object.keys(rest).length) return `gear has unknown keys: ${Object.keys(rest).join(', ').slice(0, 100)}`;
-  if (runes !== undefined && (!Array.isArray(runes) || runes.length > 20 || runes.some((r) => badPart(r, Number.isSafeInteger)))) return 'gear.runes must be a list of at most 20 runes, each with a game_id, an entry_type and, if any, a whole-number grade';
-  if (material !== undefined && material !== null && badPart(material, (g) => ['low', 'standard', 'high'].includes(g))) return 'gear.material must be null or have a game_id, an entry_type and, if any, a grade of low, standard or high';
+  if (runes !== undefined && (!Array.isArray(runes) || runes.length > 20 || runes.some(badRune))) return 'gear.runes must be a list of at most 20 runes, each with a game_id, an entry_type and, if any, a whole-number grade and choices (1 to 8, each answered by text or a list of 1 to 20)';
+  if (material !== undefined && material !== null && (material.choices !== undefined || badPart(material, (g) => ['low', 'standard', 'high'].includes(g)))) return 'gear.material must be null or have a game_id, an entry_type and, if any, a grade of low, standard or high';
   if (variant !== undefined && variant !== null && (typeof variant !== 'string' || variant === '' || variant.length > 200)) return 'gear.variant must be null or a name';
   if (GEAR_IDS.some((k) => gear[k] !== undefined) && !(isGameId(game_id) && isEntryId(entry_id) && GEAR_TYPES.includes(entry_type))) return 'gear.game_id, entry_id and entry_type go together, each a valid id or type';
   return undefined;

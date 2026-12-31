@@ -1012,6 +1012,9 @@ test('an equipped item\'s gear line carries its ids, runes and material, or pend
   assert.equal(without((i) => { i.name = 'Longsword (Fine)'; i.stat_block.variants = [{ name: 'Longsword' }, { name: 'Longsword (Fine)' }]; }).variant, 'Longsword (Fine)');
   assert.deepEqual(without((i) => { delete i['entry-id']; delete i.stat_block.runes; delete i.stat_block.material; }), noEntry);
   assert.deepEqual(without((i) => { delete i['game-id']; }), {}, "a person's own item");
+  // Fire and cold on two runes; an unanswered one has no key (4fnk6).
+  const chosen = without((i) => { const f = i.stat_block.runes[2]; i.stat_block.runes = [{ ...f, choices: { damage_type: 'fire' } }, { ...f, choices: { damage_type: 'cold' } }, { ...f, choices: {} }]; });
+  assert.deepEqual(chosen.runes, [{ ...flaming, choices: { damage_type: 'fire' } }, { ...flaming, choices: { damage_type: 'cold' } }, flaming]);
   // A later rename by a rune step replaces the same data.
   const out = tagItems(apply(warrior(), step('equip', { item: SILVER })), '01EQ');
   const target = `${gearId(out, '+1 striking flaming silver longsword')}/name`;
