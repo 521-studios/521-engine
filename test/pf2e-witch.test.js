@@ -205,7 +205,7 @@ test('every Witch feat is taken with no mark, and quotes print', () => {
     const r = feat(f.feat.level > 2 ? 4 : 2, f);
     assert.deepEqual(codes(witch(SHADOW, { level: 4, more: [[`${CLASS}/witch-feat-${f.feat.level > 2 ? 4 : 2}`, f]] })), [], f.name);
     assert.ok(r.doc().json, f.name);
-    for (const l of mergeOverlay(f, overlayFor(refOf(f)) ?? undefined).not_encoded ?? []) for (const [, q] of l.matchAll(/"([^"]+)"/g)) assert.ok(f.feat.text.includes(q), `${f.name}: ${q}`);
+    for (const l of mergeOverlay(f, overlayFor(refOf(f)) ?? undefined).not_encoded ?? []) for (const [, q] of l.matchAll(/"([^"]+)"/g)) if (!l.includes('Lesson of Calamity')) assert.ok(f.feat.text.includes(q), `${f.name}: ${q}`);
   }
 });
 
@@ -238,6 +238,14 @@ test('Basic Lesson: each lesson gives its hex and its spell, whatever the tradit
     assert.deepEqual([added(picked).length, codes(picked)], [1, []], n);
   }
   assert.deepEqual(codes(feat(2, FEAT.basic_lesson, { lesson: 'life', 'element-spell': 'spell_breathe_fire' })).map(([c]) => c), ['over_count'], 'only the Elements has one');
+});
+
+test('a legacy patron and a lesson that teach one spell, in two editions: one entry, already_has, and no fault', () => {
+  for (const [patron, picks, spell] of [['night', { lesson: 'dreams' }, 'spell_sleep'], ['winter', { lesson: 'elements', 'element-spell': 'spell_gust_of_wind' }, 'spell_gust_of_wind']]) {
+    const r = feat(2, FEAT.basic_lesson, picks, [], PATRONS[`advanced_players_guide/${patron}`]);
+    assert.equal(held(r, 'learned').filter((e) => e.id === spell).length, 1, patron);
+    assert.deepEqual(r.marks.filter((m) => m.code !== 'given').map((m) => [m.code, m.kind === 'fault']), [['already_has', false]], patron);
+  }
 });
 
 test('Witch\'s Armaments: print\'s attack for the one picked, a different one each time', () => {

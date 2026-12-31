@@ -28,7 +28,9 @@ export default [
       ] },
       // The Lesson of the Elements' "your choice of": none for another lesson.
       { id: 'element-spell', level: 1, count: { node: ELEMENT }, options: ELEMENTS.map(([name, aonid]) => ({ id: spellId(name), name, effects: [spell(name, aonid)] })) },
-    ] },
+    ],
+    // The one basic lesson in no core book. An option can't ask for access, so it's a line.
+    not_encoded: ['Basic Lesson: the uncommon Lesson of Calamity (Pathfinder #169: Kindled Magic p. 75), "You gain the stumbling curse hex, and your familiar learns ill omen", isn\'t one of the options'] },
   // Cauldron, p. 186.
   { entry_id: '1b1ed7ca-59eb-4ee0-9660-86588a1083d7', not_encoded: [
     'Cauldron: "You can use the Craft activity to create oils and potions. You immediately gain the formulas for four common 1st-level oils or potions. At 4th level and every 2 levels beyond that, you gain the formula for a common oil or potion of that level or lower". Formulas aren\'t on the sheet',
