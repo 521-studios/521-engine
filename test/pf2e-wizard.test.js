@@ -170,6 +170,33 @@ test('Focus Points: one for each focus spell that costs one, at most 3, the same
     ['no class that casts', 'no class that casts', 'no block', 'no aonid'].map((x) => [['spells.focus', 'wizard:odd', x]]));
 });
 
+test('a school crossed out asks for nothing, and the spells picked on it go with no mark (fc82.96)', () => {
+  const cross = { kind: 'cross', id: id(40), v: 1, params: { on: { app: SCHOOL } } };
+  const WRONG = featRef('Wrong', 9, ['Fighter']);
+  const under = (xs, f) => xs.filter((x) => f(x)?.startsWith(`${SCHOOL}/`));
+  for (const [k, school] of Object.entries(SCHOOLS)) {
+    const at = (...more) => wizard({ level: 5, school, more });
+    const slot = at().open.find((x) => x.startsWith(`${SCHOOL}/`) && !/(branch|sin)$/.test(x));
+    assert.ok(slot, k);
+    const picked = at(choice(41, slot, WRONG));
+    assert.ok(picked.marks.some((m) => m.slot === slot && m.code === 'off_list'), `${k}: marked while the school counts`);
+    const gone = at(choice(41, slot, WRONG), cross);
+    assert.deepEqual([under(gone.open, (x) => x), under(gone.marks, (m) => m.slot), gone.marks.filter((m) => m.code === 'crossed_out').length], [[], [], 1], k);
+    assert.ok(!gone.open.includes(`${CLASS}/arcane-school/school`), `${k}: the school is still the answer`);
+    // Turned off, it's all back.
+    assert.deepEqual(at({ ...cross, on: false }).open, at().open, k);
+  }
+});
+
+test("a sin's spell that the school's own curriculum has too stays with that line crossed out (fc82.96)", () => {
+  const school = SCHOOLS.school_of_thassilonian_rune_magic;
+  const line = recordFor(refOf(school)).effects.find((e) => e.entry?.name === 'mind probe');
+  const lust = choice(7, `${SCHOOL}/sin`, { value: 'lust' });
+  const cross = { kind: 'cross', id: id(40), v: 1, params: { on: { app: SCHOOL, line } } };
+  const probes = (...more) => wizard({ school, more }).held['spellcasting.wizard.curriculum'].filter((e) => e.name === 'mind probe').length;
+  assert.deepEqual([probes(), probes(lust), probes(cross), probes(lust, cross)], [1, 1, 0, 1]);
+});
+
 test('crossing out the school takes its focus spell and its point', () => {
   const r = wizard({ school: SCHOOLS.school_of_battle_magic, more: [{ kind: 'cross', id: id(40), v: 1, params: { on: { app: SCHOOL } } }] });
   assert.deepEqual([r.n('focus_points'), blocks(r.doc().json)], [0, []]);

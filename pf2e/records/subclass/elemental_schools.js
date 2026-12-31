@@ -15,7 +15,7 @@ export default [
   ['metal', 'Metal', 'serrate', 1380, 'repel metal', 1381],
   ['water', 'Water', 'rising surf', 1310, 'pulverizing cascade', 1311],
   ['wood', 'Wood', 'arms of nature', 1418, 'wood walk', 1419],
-].map(([element, name, initial, one, advanced, two]) => ({ id: `pf2e:elemental-school:${element}`, name: `Elemental School (${name})`, type: 'subclass', class: 'wizard', kind: 'arcane_school',
+].map(([element, name, initial, one, advanced, two]) => ({ id: `pf2e:elemental-school:${element}`, name: `Elemental School (${name})`, type: 'subclass', class: 'wizard', kind: 'arcane_school', ends_with_parent: true,
   source: { book: 'Rage of Elements', page: 58 }, traits: ['elemental_school', element], nodes: schoolSlots.nodes,
   effects: [focus(initial, one), { ...focus(advanced, two), if_on: [ADVANCED_SCHOOL_SPELL] }, ...schoolSlots.effects],
   choices: curriculumChoices({ traits: [element] }, ACCESS) }));
