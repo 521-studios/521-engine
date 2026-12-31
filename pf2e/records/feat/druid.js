@@ -28,8 +28,10 @@ export default [
   leshy('1d726ecc-b3c5-4010-b3fe-9e7f37815638', "Your choice of either the plant or fungus familiar ability; this doesn't count against your usual limit of familiar abilities."),
   leshy('07bd1b6a-0904-4238-8c1f-c6adcea31190', 'A Tiny plant (or fungus for a fungus leshy).'),
   // Animal Companion, p. 127 and Core Rulebook p. 133, and Mature Animal Companion, p. 130 (bd_521Studios-fc82.56).
-  ...['e34ad671-9c0d-4164-95ab-e8a428b9eaba', 'eca3dc31-8fac-4460-8abf-dcf28038a9ba'].map((id) => line(id, "Animal Companion: the companion isn't on the sheet")),
-  line('3a5849e0-e8eb-4110-9e6a-f03b20beb907', "Mature Animal Companion: the companion isn't on the sheet"),
+  ...['e34ad671-9c0d-4164-95ab-e8a428b9eaba', 'eca3dc31-8fac-4460-8abf-dcf28038a9ba'].map((entry_id) => ({ entry_id, grants: [{ id: 'companion', level: 1, ref: { id: 'pf2e:companion' } }],
+    not_encoded: ["Animal Companion: what a ranger's companion gains from Hunt Prey and the hunter's edge isn't on the sheet"] })),
+  // The Druid's at 4th and the Ranger's at 6th (p. 159). Its Stride or Strike without a command is in the feat's text.
+  ...['3a5849e0-e8eb-4110-9e6a-f03b20beb907', '18d4ec6d-6336-408d-816b-a5edd6e32727'].map((entry_id) => ({ entry_id, grants: [{ id: 'mature', level: 1, ref: { id: 'pf2e:companion:mature' } }] })),
   // Animal Empathy and Plant Empathy, p. 127.
   line('8fcbc7fc-971c-440d-a919-77e804f6730c', 'Animal Empathy: "You can ask questions of, receive answers from, and use the Diplomacy skill with animals." Not on the sheet'),
   line('9dc18eaf-7da1-4417-8676-f210c3ad8dab', 'Plant Empathy: "You can ask questions of, receive answers from, and use the Diplomacy skill with plants and fungus." Not on the sheet'),

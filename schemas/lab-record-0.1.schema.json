@@ -1850,6 +1850,57 @@
           },
           "additionalProperties": false
         },
+        "companions": {
+          "description": "The character's animal companions (fc82.56; Player Core p. 206), each a creature with its own numbers; only one is allowed unless something says otherwise. Absent when there is none, or its type isn't picked yet.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type",
+              "stage",
+              "stat_block"
+            ],
+            "properties": {
+              "name": {
+                "description": "What the player calls it, else its type's name.",
+                "type": "string"
+              },
+              "type": {
+                "description": "The published animal companion.",
+                "$ref": "#/$defs/record_ref"
+              },
+              "stage": {
+                "enum": [
+                  "young",
+                  "mature"
+                ]
+              },
+              "mount": {
+                "description": "It has the mount special ability.",
+                "const": true
+              },
+              "support_benefit": {
+                "description": "What it does for you when it Supports you, as printed.",
+                "type": "string"
+              },
+              "special": {
+                "description": "Its Special entry, as printed.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "stat_block": {
+                "description": "Its numbers, in the creature shape, as the character's own stat_block. Its size names each it could be (\"Medium or Large\") until one is picked.",
+                "$ref": "#/$defs/pf2e_stat_block"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
         "spellcasting": {
           "description": "One entry for each class that casts spells (fc82.42). tradition is absent when print gives none or both and no one patron has given a Witch's (fc82.58), type when print doesn't say; attribute, attack and dc when its attribute isn't read; cantrips and slots (a count for each spell rank it has) when it prints no table or one that isn't read. Absent when no class casts.",
           "type": "array",

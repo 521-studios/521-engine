@@ -9,6 +9,7 @@ import { itemRunes } from './apply.js';
 import { bombMode, bombVariant, isBomb } from './bombs.js';
 import { armorRules } from './armor.js';
 import { FEAT_REFS } from './feat-refs.js';
+import { companionType } from './companion.js';
 
 // The overlay for a ref: by its entry_id (a published record's), else its id (a rule's, such as pf2e:rules:character).
 // null if there is none: such a record loads with no rules (§6). Indexed on first use, since goja's bundle defines
@@ -528,6 +529,7 @@ export function printedRules(published) {
   if (published?.type === 'domain' && published.domain !== null && typeof published.domain === 'object') return domainRules(published);
   const subclass = subclassRules(published);
   if (subclass) return subclass;
+  if (published?.type === 'animal_companion') return companionType(published);
   const a = published?.ancestry;
   if (a === null || typeof a !== 'object') return { nodes: {}, effects: [], choices: [], not_encoded: [] };
   const nodes = {};
@@ -883,6 +885,8 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     // Grants from print (a shield's Shield Bash, fc82.35) after the overlay's; one the overlay grants already, by id, isn't added.
     ...(rules.grants?.length ? { grants: [...(overlay.grants ?? []), ...rules.grants.filter((g) => !(overlay.grants ?? []).some((o) => o?.id === g.id))] } : {}),
     ...(rules.not_encoded.length ? { not_encoded: [...(overlay.not_encoded ?? []), ...rules.not_encoded] } : {}),
+    // For the companion's own build (fc82.56, pf2e/companion.js).
+    ...(rules.companion ? { companion: rules.companion } : {}),
     // Rule breaks the printed record carries (fc82.28): { id, node, text }, each an off_book mark on its own node.
     ...(rules.breaks?.length ? { breaks: [...(overlay.breaks ?? []), ...rules.breaks] } : {}),
   };
@@ -891,7 +895,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
 // Every record of our own a host can offer a player (doc 14 §6), for it to filter as it filters the data API's records:
 // its ref (format 0.1's shipped ref, which a pick saves) and the fields a filter reads. The rules root isn't one.
 export function shippedRecords() {
-  return OVERLAYS.filter((o) => o.id && !o.entry_id && !['rule', 'familiar'].includes(o.type)).map((o) => {
+  return OVERLAYS.filter((o) => o.id && !o.entry_id && !['rule', 'familiar', 'companion'].includes(o.type)).map((o) => {
     const src = o.json?.sources?.[0];
     const { book, page } = src ? { book: src.name, page: src.page } : (o.source ?? o.class ?? {});
     const name = o.name ?? o.json?.name;
