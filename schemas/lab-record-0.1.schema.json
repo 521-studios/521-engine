@@ -1165,7 +1165,7 @@
           }
         },
         "spellcasting": {
-          "description": "One entry for each class that casts spells (fc82.42). tradition and type are absent when print leaves them to a subclass or gives both; attribute, attack and dc when its attribute isn't read; cantrips and slots (a count for each spell rank it has) when it prints no table or one that isn't read. Absent when no class casts.",
+          "description": "One entry for each class that casts spells (fc82.42). tradition is absent when print gives none or both and no one patron has given a Witch's (fc82.58), type when print doesn't say; attribute, attack and dc when its attribute isn't read; cantrips and slots (a count for each spell rank it has) when it prints no table or one that isn't read. Absent when no class casts.",
           "type": "array",
           "minItems": 1,
           "items": {
