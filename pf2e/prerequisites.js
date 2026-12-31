@@ -177,9 +177,10 @@ export function withPrerequisites(result) {
         const r = Math.max(rankAt(x.node), performs && SOCIAL.includes(x.skill) ? rankAt('skills.performance') : 0);
         return r >= x.rank || (maybeRank(has, at, x) ? undefined : false);
       }
-      // Warden spells: a focus spell the character has as a Ranger, whatever its traits (vindicator's mark has none).
+      // Warden spells: a focus spell the character has as a Ranger, whatever its traits (vindicator's mark has none). One picked on
+      // a feat that's crossed out isn't on the sheet, so it doesn't count.
       if (x.focus) {
-        const paths = new Set(has.map((y) => y.path));
+        const paths = new Set(has.filter((y) => !gone.has(y.parent)).map((y) => y.path));
         return list(result.held?.['spells.focus']).some((e) => e.class === x.focus && list(e.sources).some((s) => { const at = s.slice(s.lastIndexOf('@') + 1); return paths.has(pickedOn.get(at) ?? at); }))
           || (maybe(has, 'warden spell') ? undefined : false);
       }

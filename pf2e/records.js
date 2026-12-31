@@ -786,7 +786,8 @@ const CLUB = { name: 'Club', text: 'You knock the target away from you up to 10 
 export const HAFT_STANCE = 'stance.haft_striker';
 function withHaft(published) {
   const modes = published?.stat_block?.offense?.weapon_modes;
-  const main = published?.type === 'weapon' && Array.isArray(modes) ? modes.find((m) => m?.subtype === 'melee' && String(m.hands) === '2' && ['Hammer', 'Spear', 'Polearm'].includes(m.weapon_group?.name)) : undefined;
+  // A combination weapon has its hands in its statistics, not on the mode.
+  const main = published?.type === 'weapon' && Array.isArray(modes) ? modes.find((m) => m?.subtype === 'melee' && String(m.hands ?? published.stat_block.statistics?.hands) === '2' && ['Hammer', 'Spear', 'Polearm'].includes(m.weapon_group?.name)) : undefined;
   if (!main) return undefined;
   const { potency, dice } = itemRunes({ stat_block: { offense: { weapon_modes: [main] } } });
   const haft = { id: 'haft', subtype: 'melee', own_traits: true, name: `${published.name} (haft)`, weapon: 'haft', category: 'simple', weapon_group: { ...CLUB },

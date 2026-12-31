@@ -45,7 +45,8 @@ export default [
       'Favored Terrain: of the second benefits Unimpeded Journey gives at 11th level, only the +10 feet in plains is on the sheet'] },
   // Hunter's Aim, p. 158: a ranged weapon Strike, so no unarmed attack.
   { entry_id: '0a602308-0645-4ba0-b75d-764fb25a80a1',
-    effects: ['simple', 'martial', 'advanced'].map((category) => circumstance('strikes.*.*.attack', 2, "with Hunter's Aim, against your hunted prey", { where: { kind: 'ranged', category } })) },
+    effects: ['simple', 'martial', 'advanced'].map((category) => circumstance('strikes.*.*.attack', 2, "with Hunter's Aim, against your hunted prey", { where: { kind: 'ranged', category } })),
+    not_encoded: ['Hunter\'s Aim: "ignore your prey\'s concealed condition and any lesser cover". Not on the sheet'] },
   // United Assault, Knights of Lastwall p. 82.
   line('c6c87c70-1dcf-4b08-9173-a8d0c7f15339', 'United Assault: "a circumstance bonus to damage rolls equal to the number of other different creatures that damaged the target since the end of the target\'s last turn, to a maximum of a +4 circumstance bonus". Not on the sheet'),
   // Companion's Cry, p. 159.

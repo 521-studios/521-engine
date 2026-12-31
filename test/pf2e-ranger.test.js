@@ -198,6 +198,13 @@ test('"warden spells" as a prerequisite: any ranger focus spell taken by then, v
     return r.marks.filter((m) => m.code === 'prerequisite').map((m) => m.text);
   };
   assert.deepEqual([pick([]), pick([feat(30, 'gravity_weapon')]), pick([], 'vindication')], [['warden spells'], [], []]);
+  // Picked on Initiate Warden; not once that's crossed out, nor before its spell is picked.
+  const initiate = [choice(30, `${id(4)}/ranger-feat-1`, refOf(FEATS.initiate_warden)), choice(31, `${id(30)}/spell`, refOf(SPELLS['player_core/gravity_weapon']))];
+  const cross = { kind: 'cross', id: id(35), v: 1, params: { on: { app: id(30) } } };
+  assert.deepEqual([pick(initiate), pick([...initiate, cross]), pick(initiate.slice(0, 1))], [[], ['warden spells'], ['warden spells']]);
+  // A spell gained at 4th doesn't count for a feat taken at 2nd.
+  const early = (level) => withPrerequisites(ranger('flurry', { level: 4, more: [feat(30, 'gravity_weapon', level), choice(40, `${id(4)}/ranger-feat-2`, refOf(FEATS.natural_conduit))] })).marks.filter((m) => m.code === 'prerequisite').length;
+  assert.deepEqual([early(1), early(4)], [0, 1]);
 });
 
 test('Far Shot doubles range increments, thrown ones too, and leaves the rest', () => {
@@ -248,6 +255,13 @@ test("Haft Striker Stance: a two-handed spear's haft, with its potency and strik
   const better = haft(ranger('flurry', { level: 4, gear: 'longspear', more: stance }));
   published.set(runed['entry-id'], GEAR.longspear);
   assert.deepEqual([better.bonus.bonuses, better.damage[0].formula, better.traits.map((t) => t.name)], [[8, 4, 0], '2d4+1', ['Agile', 'Finesse', 'Magical']]);
+  // Any two-handed hammer, spear or polearm; no other. It's a weapon of its own, and takes no property rune.
+  const merged = (group, hands, more = {}) => { const w = JSON.parse(JSON.stringify(GEAR.longspear)); Object.assign(w.stat_block, more); Object.assign(w.stat_block.offense.weapon_modes[0], { hands, weapon_group: { ...w.stat_block.offense.weapon_modes[0].weapon_group, name: group } }); return mergeOverlay(w, undefined); };
+  assert.deepEqual([['Hammer', '2'], ['Polearm', '2'], ['Spear', '1'], ['Sword', '2']].map((x) => 'haft' in merged(...x).strikes), [true, true, false, false]);
+  assert.ok(merged('Hammer', undefined, { statistics: { ...GEAR.longspear.stat_block.statistics, hands: 2 } }).strikes.haft, 'a combination weapon');
+  const flaming = merged('Spear', '2', { runes: [{ name: 'Flaming', form: 'property' }] });
+  const parts = (s) => flaming.damage[`strikes.{app}.${s}.damage`].components.filter((c) => c.type === 'fire').length;
+  assert.deepEqual([parts('haft'), flaming.nodes['strikes.{app}.haft.attack'].data.weapon, flaming.nodes['strikes.{app}.melee.attack'].data.weapon], [0, 'haft', 'longspear']);
   // It isn't offered to play when it isn't listed.
   assert.ok(!Object.values(play(ranger('flurry', { level: 4, gear: 'longspear' }), {}).paths).some((p) => p.node?.includes('.haft.')));
 });
