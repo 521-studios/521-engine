@@ -429,7 +429,7 @@ function mergeMarked(entry, item) {
   const [a, b] = [entry, item].map((x) => (isMarked(x) && !badMark(x) ? x.level_value : undefined));
   if (!isNumber(entry.value) || !isNumber(item.value) || (!a && !b)) return false;
   if (a && b) { if (item.value > entry.value) entry.level_value = clone(b); }
-  else entry.level_value = { times: (a ?? b).times, minimum: Math.max((a ?? b).minimum ?? 0, a ? item.value : entry.value) };
+  else entry.level_value = { ...clone(a ?? b), minimum: Math.max((a ?? b).minimum ?? 0, a ? item.value : entry.value) };
   entry.value = Math.max(entry.value, item.value);
   return true;
 }

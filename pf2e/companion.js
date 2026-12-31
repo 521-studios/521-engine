@@ -4,7 +4,8 @@
 // a part (red, blue, crossed out) is the owner's to say: this build's own marks aren't used.
 import { Registry } from '../src/registry.js';
 import { build } from '../src/build.js';
-import { CLASS_HP, MODULES, WHEN_NODE } from './modules.js';
+import { CLASS_HP, LEVEL_VALUE, MODULES, WHEN_NODE } from './modules.js';
+import { badMark, isMarked, levelValueAt } from './level.js';
 import { OFF_GUARD, strikeRules } from './strikes.js';
 import { RESISTANCES, SKILL_ATTRIBUTES } from './rules.js';
 import { gearEntry } from './apply.js';
@@ -91,7 +92,7 @@ const immunitiesOf = (c) => each([...list(c.immunities), ...Object.entries(TRAIT
 // would train it; nor does a specialization raise its Intelligence.
 const mindful = (e) => !/^rank\.skills\.(?!acrobatics$|athletics$)/.test(e.target) && e.target !== 'attributes.int';
 // A record's lists with only entries that can be read: one with no words or number is left out, not shown as undefined.
-const ROWS = { immunities: (x) => typeof x.name === 'string', weaknesses: (x) => typeof x.name === 'string' && Number.isFinite(x.level_value ? x.level_value.times : x.value), special: (x) => typeof x.text === 'string', skills: (x) => typeof x.name === 'string' };
+const ROWS = { immunities: (x) => typeof x.name === 'string', weaknesses: (x) => typeof x.name === 'string' && (isMarked(x) ? !badMark(x) : Number.isFinite(x.value)), special: (x) => typeof x.text === 'string', skills: (x) => typeof x.name === 'string' };
 ROWS.resistances = ROWS.weaknesses;
 const tidy = (c) => ({ ...c, ...Object.fromEntries(Object.entries(ROWS).filter(([k]) => c[k] !== undefined).map(([k, ok]) => [k, list(c[k]).filter((x) => x !== null && typeof x === 'object' && ok(x))])) });
 // The Fiery Leopard is its base and what it prints itself: { json's animal_companion, joined }.
@@ -129,7 +130,7 @@ export function companionType(published) {
         ...(hasTrait(c, 'undead') || list(c.automatic_abilities).some((a) => /^(void|negative) healing$/i.test(a?.name)) ? [{ target: 'abilities.automatic', op: 'add',
           entry: { id: 'void_healing', ...(published.edition === 'legacy' ? { name: 'negative healing', aonid: 42 } : { name: 'void healing', aonid: 83 }), game_obj: 'MonsterAbilities', on: 'hitpoints' } }] : []),
         // "Resistances fire (equal to the water elemental's level)".
-        ...list(c.resistances).filter((x) => RESISTANCES.includes(id(x?.name))).map((x) => ({ target: `resistances.${id(x.name)}`, ...(x.level_value ? { from: 'level' } : { value: x.value }), bonus_type: 'resistance' })),
+        ...list(c.resistances).filter((x) => RESISTANCES.includes(id(x?.name))).map((x) => ({ target: `resistances.${id(x.name)}`, ...(isMarked(x) ? { compute: LEVEL_VALUE, args: x.level_value } : { value: x.value }), bonus_type: 'resistance' })),
         ...(precision ? [{ target: 'strikes.*.*.damage', op: 'append', value: { count: Number(precision[1]), die: Number(precision[2]), type: 'precision' }, against: OFF_GUARD }] : []),
         ...(all ? [{ target: 'strikes.*.*.damage', op: 'append', value: { count: 0, die: Number(all[4]), flat: Number(all[1]), type: all[2] } },
           { target: `strikes.*.*.damage.${published['entry-id']}@{app}.count`, compute: WHEN_NODE, args: { node: 'companion.advanced', value: Number(all[3]) } },
@@ -272,7 +273,7 @@ export function companionSection(result, write, place, skipped) {
     const hp = stat_block.defense.hitpoints[0];
     const immunities = immunitiesOf(c);
     if (immunities.length) hp.immunities = immunities;
-    if (list(c.weaknesses).length) hp.weaknesses = c.weaknesses.map(({ level_value, ...w }) => ({ ...w, ...(level_value ? { value: level_value.times * result.level } : {}) }));
+    if (list(c.weaknesses).length) hp.weaknesses = c.weaknesses.map(({ level_value, ...w }) => ({ ...w, ...(level_value ? { value: levelValueAt(level_value, result.level) } : {}) }));
     const more = advancements.flatMap((a) => list(a.record.companion.resistances));
     if (more.length) hp.resistances = [...list(hp.resistances), ...more];
     for (const s of list(c.skills).filter((x) => list(x.modifiers).length)) {
