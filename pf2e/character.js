@@ -195,7 +195,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
 
   const crossedOut = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
   // The favored weapon (fc82.54): the rank, and the names print gives.
-  const favored = [...new Set(applications.filter((a) => a.record.type === 'deity' && !crossedOut.has(a.path)).flatMap((a) => a.record.json?.deity?.devotee_benefits?.favored_weapon ?? []).map((w) => w?.name).filter((n) => typeof n === 'string'))];
+  const favored = [...new Set(applications.filter((a) => a.record.type === 'deity' && !a.ended && !crossedOut.has(a.path)).flatMap((a) => a.record.json?.deity?.devotee_benefits?.favored_weapon ?? []).map((w) => w?.name).filter((n) => typeof n === 'string'))];
   if (favored.length && graph.resolve('rank.weapons.favored') > 0) proficiencies.favored_weapon = { rank: graph.resolve('rank.weapons.favored'), weapons: favored };
 
   const key = picks.filter((p) => p.slot.endsWith('/key-attribute')).sort((a, b) => cmp(a.step, b.step))[0];

@@ -22,14 +22,14 @@ const DEITY = { ...Object.fromEntries(['sarenrae_the_dawnflower', 'urgathoa_the_
 const armed = (entry, name, aonid) => { const d = JSON.parse(JSON.stringify(DEITY.sarenrae)); d['entry-id'] = entry; d.deity.devotee_benefits.favored_weapon = [{ name, aonid }]; return d; };
 Object.assign(DEITY, { sickle: armed('00000000-0000-4000-8000-000000000011', 'sickle', 364), saber: armed('00000000-0000-4000-8000-000000000012', 'sawtooth saber', 423) });
 const FIGHTER = read('classes/player_core/fighter');
-const [ROGUE, RACKET, RUFFIAN, AVENGER_FEAT] = ['classes/player_core/rogue', 'subclasses/war_of_immortals/avenger', 'subclasses/player_core/ruffian', 'feats/war_of_immortals/avenger_dedication'].map(read);
+const [RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT] = ['feats/player_core/ranger_dedication', 'classes/player_core/rogue', 'subclasses/war_of_immortals/avenger', 'subclasses/player_core/ruffian', 'feats/war_of_immortals/avenger_dedication'].map(read);
 const [FLAIL, DAGGER] = ['flail', 'dagger'].map((w) => read(`weapons/player_core/${w}`));
 const SHIELD_BLOCK = read('feats/player_core/shield_block');
 const [DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN] = ['war_of_immortals/vindicator_dedication', 'player_core/deadly_simplicity', 'player_core/domain_initiate', 'player_core/initiate_warden'].map((p) => read(`feats/${p}`));
 const INTERROGATE = read('feats/war_of_immortals/interrogate');
 const SUN = read('domains/player_core/sun');
 const SABER = read('weapons/player_core/sawtooth_saber');
-const published = new Map([ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
+const published = new Map([RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES, weapons: [['scimitar', 'Martial'], ['scythe', 'Martial'], ['glaive', 'Martial'], ['crossbow', 'Simple'], ['sickle', 'Simple'], ['sawtooth_saber', 'Advanced']].map(([w, category]) => ({ id: w, name: w, category })) };
@@ -232,6 +232,10 @@ test('an Avenger at 1st level: its skills for the Rogue\'s, its racket filled in
   assert.deepEqual(r.c.subclasses.map((s) => s.subclass.name), ['Avenger']);
   const names = (x) => x.doc.stat_block.defense.automatic_abilities.map((a) => a.name);
   assert.deepEqual([names(r).includes('Hunt Prey'), names(r).includes('Surprise Attack'), names(rogue({ archetype: null, deity: null })).includes('Surprise Attack')], [true, false, true]);
+  // Hunt Prey again, as Ranger Dedication gives it, is no more and no mark.
+  const twice = rogue({ level: 4, more: [choice(30, `${CLASS}/rogue-feat-4`, RANGER_FEAT)] });
+  assert.ok(twice.c.feats.some((f) => f.feat.name === 'Ranger Dedication'));
+  assert.deepEqual([twice.said.filter(([c]) => c === 'repeated'), names(twice).filter((n) => n === 'Hunt Prey').length], [[], 1]);
   // No sanctification, which print gives only the Vindicator; its anathema stays.
   assert.deepEqual([same.held.traits.some((t) => t.id === 'unholy'), names(same).includes('Sanctification'), names(same).includes('Anathema')], [false, false, true]);
   assert.ok(!r.open.some((s) => s.endsWith('/sanctification')));
@@ -242,7 +246,7 @@ test('an Avenger at 1st level: its skills for the Rogue\'s, its racket filled in
 
 test('its racket: Strength, medium armor and the favored weapon\'s rank, at the levels the Rogue raises them', () => {
   const ranks = (level) => { const r = rogue({ level }); return ['armor.medium', 'armor.light', 'weapons.favored', 'weapons.martial'].map((n) => r.n(`rank.${n}`)); };
-  assert.deepEqual([1, 5, 13, 19].map(ranks), [[1, 1, 1, 1], [1, 1, 2, 2], [2, 2, 3, 3], [3, 3, 3, 3]]);
+  assert.deepEqual([1, 4, 5, 12, 13, 18, 19].map(ranks), [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 2, 2], [1, 1, 2, 2], [2, 2, 3, 3], [2, 2, 3, 3], [3, 3, 3, 3]]);
   const str = { kind: 'choice', id: id(21), v: 1, params: { slot: `${CLASS}/key-attribute`, pick: { value: 'str' } } };
   assert.deepEqual(rogue({ more: [str] }).said, []);
   const r = rogue({ level: 2 });
