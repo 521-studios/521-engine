@@ -879,6 +879,14 @@ test('raose: every DC of one change is rewritten once in the text, whatever targ
   assert.equal(run({ text: 'DC 22, Escape DC 20.', saving_throw: [save(22)], checks: [escape(20)] }, twice).text, 'DC 23, Escape DC 20.');
 });
 
+test('raose: words a later effect of the change writes are left as written', () => {
+  const at = '$.defense.automatic_abilities[*]';
+  const template = { name: 'T', monster_template: { changes: [{ change_category: 'combat_stats', text: 'x', effects: [
+    { operation: 'adjustment', target: `${at}.saving_throw[*].dc`, value: 2 }, { operation: 'replace', target: `${at}.text`, value: 'New DC 22 Fort.' }] }] } };
+  const out = applyTemplate({ name: 'X', stat_block: { creature_type: { level: 5 }, defense: { automatic_abilities: [{ subtype: 'ability', text: 'DC 22 Fort.', failure: 'A DC 22 save again.', saving_throw: [{ subtype: 'save_dc', dc: 22, text: 'DC 22' }] }] } } }, template).stat_block.defense.automatic_abilities[0];
+  assert.deepEqual([out.text, out.failure, out.saving_throw[0].dc], ['New DC 22 Fort.', 'A DC 24 save again.', 24]);
+});
+
 test('ggdro: a dc change rewrites only DCs in the text: not a distance, a duration, a Rupture value or a flat check\'s DC', () => {
   // [the save's DC, the text, its text with Elite (+2)]; the same text in effect gives the same.
   const cases = [

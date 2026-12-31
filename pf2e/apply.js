@@ -607,8 +607,8 @@ function dcMentions(ability, fields, was = new Map()) {
     const same = entries.filter((e) => e.dc === dc);
     return hitsIn(ability, `DC ${dc}`, fields).map((h) => {
       // A degree's own DC is in that degree's words, when it has any.
-      const here = same.filter((e) => e.degree === undefined || e.degree === h.field || typeof ability[e.degree] !== 'string');
-      const all = here.length ? here : same;
+      const all = same.filter((e) => e.degree === undefined || e.degree === h.field || typeof ability[e.degree] !== 'string');
+      if (!all.length) return { ...h, all: [] }; // a DC that isn't stored
       const told = all.map((e) => ({ e, own: e.degree === h.field, length: Math.max(-1, ...spans(e, valueAt(ability, h.field)).filter(([a, b]) => a <= h.start && b >= h.end).map(([a, b]) => b - a)) }))
         .filter((x) => x.length > 0).sort((a, b) => b.length - a.length || b.own - a.own);
       const [x, y] = told;
@@ -626,7 +626,7 @@ function followDcs(ability, was) {
   const fields = prose(ability);
   if (dcEntries(ability).some(({ entry }) => hitsIn(ability, `DC ${was.get(entry)?.dc ?? entry.dc}`, fields).length === 0)) return;
   const swaps = dcMentions(ability, fields, was).flatMap(({ all, owner, ...h }) => {
-    const to = new Set(all.map((e) => e.dc)).size === 1 ? all[0].dc : owner?.dc;
+    const to = new Set(all.map((e) => e.dc)).size === 1 ? all[0].dc : owner?.dc; // none: whose it is isn't known
     return to === undefined ? [] : [{ ...h, to: `DC ${to}` }];
   }).sort((a, b) => b.start - a.start);
   for (const h of swaps) {

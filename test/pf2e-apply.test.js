@@ -783,6 +783,15 @@ test("a degree of success's own DCs follow in that degree's words", () => {
   assert.deepEqual(words(edit(doc, 'saving_throw/@base.item.0', 31)), ['DC 31 Reflex.', 'Grabbed (Escape DC 33).', 'Restrained (Escape DC 33), then a DC 25 Will save.']);
 });
 
+test("a degree's check never takes another field's DC of the same number, one no entry stores", () => {
+  const doc = engulfer({ text: 'DC 33 Reflex.', failure: 'Grabbed (Escape DC 33).', degree_effects: [{ degree: 'failure', checks: [check(33, 'Escape DC 33')] }] });
+  const words = (a) => [a.text, a.failure];
+  assert.deepEqual(words(edit(doc, 'degree_effects/@base.item.0/checks/@base.item.0', 30)), ['DC 33 Reflex.', 'Grabbed (Escape DC 30).']);
+  assert.equal(proseSpan(ability(doc), ability(doc).degree_effects[0].checks[0]), null);
+  const leveled = ability(apply(doc, step('level', { by: 2, mode: 'move' })));
+  assert.deepEqual(words(leveled), ['DC 33 Reflex.', `Grabbed (Escape DC ${leveled.degree_effects[0].checks[0].dc}).`]);
+});
+
 test('a level move moves every check and degree DC on the spell DC table, and their words all at once', () => {
   const moved = (from, to, fields) => { const doc = engulfer(fields); doc.stat_block.creature_type.level = from; return ability(apply(doc, step('level', { by: to - from, mode: 'move' }))); };
   const dcs = (a) => [a, ...(a.degree_effects ?? [])].flatMap((x) => [...(x.saving_throw ?? []), ...(x.checks ?? [])]).map((e) => e.dc);

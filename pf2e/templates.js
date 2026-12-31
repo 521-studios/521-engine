@@ -625,6 +625,7 @@ function applyReplace(statBlock, rv, eff) {
   const value = clone(eff.value); // the template's own object stays its own
   if (Array.isArray(eff.keep) && isObject(old) && isObject(value)) for (const k of eff.keep) if (Object.hasOwn(old, k)) value[k] = old[k];
   set(rv, value);
+  if (typeof value === 'string') pendingDcs?.rewrites.get(rv.parent)?.delete(rv.key); // new words: an earlier DC change isn't about them
   if (isNumber(old) && isNumber(eff.value)) updateSiblingText(statBlock, eff.target, rv, old, eff.value);
 }
 
