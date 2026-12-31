@@ -430,7 +430,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const equipped = new Set(on.filter((s) => s.kind === 'equip').map((s) => s.id));
   const markCopies = (counts) => {
     const copies = new Map();
-    for (const [path, a] of [...apps].filter(([p, a]) => counts(a) && !dropped(p)).sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
+    for (const [path, a] of [...apps].filter(([p, a]) => counts(a) && !crossed.get(p)?.whole && !ended(p) && !dropped(p)).sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
       if (!equipped.has(path) && a.from.via?.adds?.rank === undefined && !a.from.via?.prepares) copies.set(sameAs(a.record), [...(copies.get(sameAs(a.record)) ?? []), path]);
     }
     for (const [first, ...rest] of copies.values()) {
@@ -518,9 +518,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // the same record there already, no later, the grant isn't given. Otherwise that choice of the granting record isn't open.
   for (const [path, { record, level: at, from }] of [...apps].filter(([, a]) => a.from.how === 'granted' && a.from.via?.instead !== undefined).sort(([p], [q]) => cmp(p, q))) {
     if (ended(path) || dropped(path)) continue;
-    const had = [...apps].some(([p, a]) => p !== path && sameAs(a.record) === sameAs(record) && a.level <= at && !crossed.get(p)?.whole && !ended(p) && !dropped(p));
+    const slot = `${from.parent}/${from.via.instead}`;
+    const had = [...apps].some(([p, a]) => p !== path && a.from.slot !== slot && sameAs(a.record) === sameAs(record) && a.level <= at && !crossed.get(p)?.whole && !ended(p) && !dropped(p));
     if (had) droppedOf.set(path, true);
-    else closed.set(`${from.parent}/${from.via.instead}`, { reason: `only if you already have ${record.name}` });
+    else closed.set(slot, { reason: `only if you already have ${record.name}` });
   }
   markCopies((a) => !shy.has(sameAs(a.record))); // here, since a grant an archetype drops is no copy
   const crossedOut = (app, record) => {
