@@ -22,7 +22,7 @@ export default [
   { entry_id: '02822996-4c02-4659-9a10-98191d2428ec', stacking: { doomed: 'highest' }, effects: [
     circumstance('ac', 1, 'parrying with a spear or polearm, without heavy armor or a shield'), circumstance('ac', 2, 'parrying with a spear or polearm that has parry, without heavy armor or a shield'),
     ...['spear', 'polearm'].flatMap((group) => [1, 2, 3, 4].map((value) => ({ target: 'strikes.*.*.damage.0.flat', value, bonus_type: 'doomed', where: { group }, situation: `while doomed ${value}` }))),
-  ] },
+  ], not_encoded: ['Warrior of Legend Dedication: "spears and polearms you wield gain the parry trait". It isn\'t among the weapon\'s traits; the bonus to AC is a switch'] },
   // Ageless Patience, p. 48.
   { entry_id: 'fdf9d128-b493-4f13-9a8d-34fd805ceb00',
     effects: ['perception', 'skills.*'].map((n) => circumstance(n, 2, 'when you spend twice as much time as normal')),

@@ -430,7 +430,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const equipped = new Set(on.filter((s) => s.kind === 'equip').map((s) => s.id));
   const markCopies = (counts) => {
     const copies = new Map();
-    for (const [path, a] of [...apps].filter(([, a]) => counts(a)).sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
+    for (const [path, a] of [...apps].filter(([p, a]) => counts(a) && !dropped(p)).sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
       if (!equipped.has(path) && a.from.via?.adds?.rank === undefined && !a.from.via?.prepares) copies.set(sameAs(a.record), [...(copies.get(sameAs(a.record)) ?? []), path]);
     }
     for (const [first, ...rest] of copies.values()) {
@@ -440,7 +440,6 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       for (const path of rest.slice(r === true ? Infinity : r - 1)) mark('repeated', { app: path, record: apps.get(path).record.id, first });
     }
   };
-  markCopies((a) => !shy.has(sameAs(a.record)));
 
   // Crossed out (fc82.20, labs.md §5): an application that was granted, picked or given, whole or one line of its record.
   // The application stays, with its choices, answers and grants; only its own effects stop counting, before the user
@@ -505,6 +504,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       replaced.push({ by, app, name: d.name, effects });
     }
   }
+  markCopies((a) => !shy.has(sameAs(a.record))); // here, since a grant an archetype drops is no copy
   const crossedOut = (app, record) => {
     const gone = droppedOf.get(app);
     const c = ended(app) || dropped(app) ? { whole: true, lines: new Set() } : gone ? { ...crossed.get(app), lines: new Set([...gone, ...(crossed.get(app)?.lines ?? [])]) } : crossed.get(app);

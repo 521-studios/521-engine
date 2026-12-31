@@ -314,6 +314,9 @@ test('a Warrior of Legend: no heavy armor or Shield Block, both skills, its curs
   assert.match(r.abilities.find((a) => a.name === 'Cursed Weakness').text, /doomed 2 whenever you take damage from your cursed weakness, slashing/);
   assert.deepEqual([11, 17].map((level) => armor(warrior({ level }))), [[2, 2, 2, 0], [3, 3, 3, 0]]);
   assert.equal(warrior({ archetype: null }).weak, undefined);
+  // Shield Block as a general feat is the only one they have; a Fighter who isn't a Warrior has it twice.
+  const block = (archetype) => warrior({ level: 3, archetype, more: [choice(30, `${CLASS}/general-feat-3`, SHIELD_BLOCK)] }).said.map(([c]) => c);
+  assert.deepEqual([block(WARRIOR), block(null)], [[], ['repeated']]);
 });
 
 test('its weapon groups: spears and polearms both, and another is the player\'s, marked', () => {
@@ -322,6 +325,9 @@ test('its weapon groups: spears and polearms both, and another is the player\'s,
   assert.deepEqual([five.said, five.open.filter((s) => /group|feat-2$/.test(s) && !s.includes('skill'))], [[], []]);
   const sword = warrior({ level: 5, more: [choice(30, `${CLASS}/weapon-mastery/group`, { value: 'sword' })] });
   assert.deepEqual([groups(sword)[2], sword.said], ['3/2', [['off_list', 'rule', 'Warrior Of Legend replaces Weapon group']]]);
+  // Weapon Legend's too, at 13th.
+  const legend = warrior({ level: 13, more: [choice(30, `${CLASS}/weapon-legend/group`, { value: 'sword' })] });
+  assert.deepEqual([groups(legend)[2], legend.said], ['4/3', [['off_list', 'rule', 'Warrior Of Legend replaces Weapon group']]]);
   // An answer to the skill it replaces gives nothing, and so no other skill in its place.
   const skill = warrior({ more: [choice(30, `${CLASS}/class-skill`, { value: 'athletics' })] });
   assert.deepEqual([trained(skill), slots(skill), skill.said], [['acrobatics', 'athletics'], 3, [['off_list', 'rule', 'Warrior Of Legend replaces Acrobatics or Athletics']]]);
@@ -331,7 +337,7 @@ test('its dedication: damage equal to its doomed value, the highest on, and parr
   const doomed = (r, ...values) => r.graph.view(values.map((v) => ({ situation: `while doomed ${v}` }))).explain(`strikes.${id(20)}.melee.damage`).formula;
   const r = warrior({ level: 2 });
   assert.deepEqual(r.c.feats.map((f) => f.feat.name).sort(), ['Diehard', 'Warrior Of Legend Dedication']);
-  assert.deepEqual([doomed(r), doomed(r, 2), doomed(r, 1, 2)], ['1d8 slashing', '1d8+2 slashing', '1d8+2 slashing']);
+  assert.deepEqual([doomed(r), doomed(r, 2), doomed(r, 1, 2), doomed(r, 3), doomed(r, 4)], ['1d8 slashing', '1d8+2 slashing', '1d8+2 slashing', '1d8+3 slashing', '1d8+4 slashing']);
   assert.equal(doomed(warrior({ level: 2, wields: FLAIL }), 2), '1d6 bludgeoning');
   const ac = (...situations) => r.graph.view(situations.map((situation) => ({ situation }))).resolve('ac') - r.n('ac');
   const [plain, has] = ['a spear or polearm', 'a spear or polearm that has parry'].map((w) => `parrying with ${w}, without heavy armor or a shield`);
