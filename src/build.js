@@ -598,7 +598,6 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // are dropped together. Dropping an effect never makes a new failure, so the nodes already passed stay good, and
   // each round drops at least one effect, so this ends. The graph is built once: a dropped effect is removed in place.
   const graph = load();
-  if (shy.size) markCopies((a) => shy.has(a.record.id) && !(typeof a.from.via?.shown_while === 'string' && !(graph.names().includes(a.from.via.shown_while) && graph.resolve(a.from.via.shown_while) > 0)));
   // A user effect whose target names nothing in the build is marked and does nothing; the rest of its record applies.
   // (A published record's is the overlay's mistake, caught by its own tests.)
   const numbers = new Set(graph.names());
@@ -679,6 +678,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     graph.removeEffects(drop);
     from = first;
   }
+  // Every node resolves now, so whether a grant is hidden can be read (a homemade cycle on unarmed.fist would throw before).
+  const hidden = ({ from: { via } }) => typeof via?.shown_while === 'string' && !(numbers.has(via.shown_while) && graph.resolve(via.shown_while) > 0);
+  markCopies((a) => shy.has(a.record.id) && !hidden(a));
   for (const [app, { path, effects }] of [...cycles].sort(([a], [b]) => cmp(a, b))) mark('cycle', { app, effects: [...effects].sort((a, b) => a - b), path });
   const values = graph.resolveAll();
 

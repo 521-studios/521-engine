@@ -28,10 +28,11 @@ export default [
   // Divine Infusion, p. 116: "the target" can be you.
   { entry_id: '72e86793-f806-4a8b-aad9-acbd90e2a97a',
     not_encoded: ['Divine Infusion: "the target then deals an additional 1d6 damage with its melee weapons and unarmed attacks until the end of its next turn." Not on the sheet when you target yourself'] },
-  // Raise Symbol, p. 116. A shield's raised AC is on the sheet already.
+  // Raise Symbol, p. 116.
   { entry_id: '6663d2a8-c2ce-474f-930a-b113693a8767',
     effects: [...saves('with your religious symbol raised'), ...SAVES.map((s) => ({ target: `degrees.saves.${s}`, op: 'add', entry: { id: 'raise-symbol', from: 'success', to: 'critical_success', traits: ['vitality', 'void'],
-      text: 'While your religious symbol is raised, if you roll a success at a saving throw against a vitality or void effect, you get a critical success instead.' } }))] },
+      text: 'While your religious symbol is raised, if you roll a success at a saving throw against a vitality or void effect, you get a critical success instead.' } }))],
+    not_encoded: ['Raise Symbol: "If the religious symbol you’re raising is a shield, such as with Emblazon Armaments, you gain the effects of Raise a Shield when you use this action and the effects of this action when you Raise a Shield." Its bonus to saves is a switch of its own: turn it on when you raise the shield'] },
   // Restorative Strike, p. 116.
   { entry_id: 'fc165e67-2187-4d98-a8df-74943e9d429c',
     effects: [{ target: 'strikes.*.melee.attack', value: 1, bonus_type: 'status', situation: "with Restorative Strike and your deity's favored weapon" }] },

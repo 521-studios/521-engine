@@ -291,3 +291,9 @@ test('a grant that is hidden is no copy: Deadly Simplicity by hand is repeated o
   const by = (d) => marks(cleric(d, { ...as(WARPRIEST), steps: gives(DEADLY_SIMPLICITY) })).map((m) => m[0]).sort();
   assert.deepEqual([by('sword'), by('malthus')], [['given'], ['given', 'repeated']]);
 });
+
+test('a homemade rule that breaks the node a hidden grant reads is dropped and marked, and never throws', () => {
+  const broken = (effects) => marks(cleric('sarenrae', { steps: [{ kind: 'give', id: id(60), v: 1, params: { record: { json: { name: 'Odd', effects } } } }] })).map((m) => m[0]);
+  assert.ok(broken([{ target: 'unarmed.fist', from: 'unarmed.fist' }]).includes('cycle'));
+  assert.ok(broken([{ target: 'unarmed.fist', from: 'nowhere.x' }]).includes('bad_reference'));
+});
