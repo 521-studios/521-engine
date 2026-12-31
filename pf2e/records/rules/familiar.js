@@ -1,13 +1,13 @@
 // A familiar (Player Core p. 212): "You gain the Pet general feat, except that your pet has special abilities." What gives one
 // grants this record; pf2e/familiar.js writes character.familiar from it. The Pet feat's own (p. 259) is made from it below, with nodes
 // of its own under pet., since you can have both.
-import { asPet, FAMILIAR, FAMILIAR_ABILITIES, PET } from '../../rules.js';
+import { asPet, FAMILIAR, FAMILIAR_ABILITIES, FAMILIAR_FORMS, PET, SPECIFIC_FEWER } from '../../rules.js';
 
 const add = (list, id, name) => ({ target: `familiar.${list}`, op: 'add', entry: { id, name } });
 const familiar = {
   id: FAMILIAR.id, name: 'Familiar', type: 'familiar', ends_with_parent: true, source: { book: 'Player Core', page: 212 },
   nodes: {
-    ...FAMILIAR_ABILITIES,
+    ...FAMILIAR_ABILITIES, ...SPECIFIC_FEWER, ...FAMILIAR_FORMS,
     // Those (once, however many sources: root stacking) and any a feat adds beside the pool (Leshy Familiar Secrets).
     'familiar.abilities_per_day': { base: 0 },
     // Abilities it always has, beside the picks (a patron's).

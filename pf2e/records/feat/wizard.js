@@ -8,16 +8,17 @@ export default [
   // Cantrip Expansion, p. 101: two more to prepare, or two more in a repertoire, which is the same number. Any class's: a
   // character has one that casts.
   // ponytail: one with two casting classes gets it on both; give it a choice of class when a build can have two.
-  { entry_id: '7366f2e8-f2a5-4b53-bb8e-9d0b426a0004', effects: [{ target: 'spellcasting.*.cantrips', value: 2 }] },
+  // The older one says the same (fc82.59).
+  ...['7366f2e8-f2a5-4b53-bb8e-9d0b426a0004', 'cce60adc-e873-475c-9505-91e31ce54fbe'].map((entry_id) => ({ entry_id, effects: [{ target: 'spellcasting.*.cantrips', value: 2 }] })),
   // Bespell Strikes, p. 202.
   { entry_id: '2c15ba47-cca3-4200-9a99-60a0adbdf9af',
     effects: [{ target: 'strikes.*.*.damage', op: 'append', value: { count: 1, die: 6, type: 'force' }, situation: 'with Bespell Strikes' }],
     not_encoded: ['Bespell Strikes: it "gains the associated trait (see below) if it didn’t have it already", and "If the spell dealt a different type of damage, the Strike deals this type of damage instead". The sheet shows force damage, and not the trait. It goes on "one weapon you’re wielding" or "one of your unarmed attacks", so turn the switch on only for that one'] },
   // Energy Ablation, p. 201.
   { entry_id: '4db0ddbf-1102-4a18-ae81-47cc4cf685b7', not_encoded: ['Energy Ablation: "you gain resistance to an energy damage type of your choice equal to the spell’s rank. The resistance lasts until the end of your next turn." Not on the sheet'] },
-  // Familiar, p. 201, and Enhanced Familiar, p. 129.
+  // Familiar, p. 201, and Enhanced Familiar, p. 129, in both editions.
   { entry_id: '15a1fa59-5c91-4e36-965d-db8c05a2c37d', grants: [{ id: 'familiar', level: 1, ref: FAMILIAR }] },
-  { entry_id: 'f5b0961b-ed52-4759-b0ec-b9c4ce587557', nodes: FAMILIAR_ABILITIES, effects: [{ target: 'familiar.abilities', value: 2 }] },
+  ...['f5b0961b-ed52-4759-b0ec-b9c4ce587557', 'db8bf26b-c31a-426c-990b-68e398116bc2'].map((entry_id) => ({ entry_id, nodes: FAMILIAR_ABILITIES, effects: [{ target: 'familiar.abilities', value: 2 }] })),
   // Spell Protection Array, p. 202.
   { entry_id: 'a195bf9c-57eb-4641-92c7-cdf7a18e2e6e', effects: ['fortitude', 'reflex', 'will'].map((s) => ({ target: `saves.${s}`, value: 1, bonus_type: 'status', situation: 'against magic, in a Spell Protection Array' })) },
   // Spellbook Prodigy, p. 201.

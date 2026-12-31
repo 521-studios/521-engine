@@ -133,6 +133,8 @@ test('a user record\'s option can\'t carry effects', () => {
   }
   const { ok, errors } = checkUserRecord({ name: 'x', choices: [{ id: 'c', options: [{ id: 'a', effects: [{ target: 'ac', value: 1 }] }] }] });
   assert.deepEqual([ok, errors], [false, ["choices/0: an option can't carry effects; use the choice's"]]);
+  for (const access of [true, [], [1], 'rare']) assert.equal(checkUserRecord({ name: 'x', choices: [{ id: 'c', options: [{ id: 'a', access }] }] }).ok, false);
+  assert.equal(checkUserRecord({ name: 'x', choices: [{ id: 'c', options: [{ id: 'a', access: ['rare'] }] }] }).ok, true);
 });
 
 // Backgrounds that give a feat with its choice made (fc82.39 PR 2b), in the printed shape of Scholar and Returned.

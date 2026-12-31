@@ -311,6 +311,12 @@ test("a choice's when reads its pick's node, after the list, and with an option'
   assert.deepEqual(skills(3, [['train', 'climb'], ['raise', 'climb'], ['raise', 'climb'], ['use-2', 'climb']]).got, [['S3', 'off_list', 'needs rank.s.climb at 2 or less']]);
 });
 
+test("an option's own access asks, once its when holds", () => {
+  const record = { ...SKILLS, choices: [SKILLS.choices[0], { id: 'c', level: 1, options: [{ id: 'x', access: ['uncommon'], when: { node: 'level', min: 5 } }] }] };
+  const why = (level) => build(record, [choice('L', 'root/level', { number: level }), choice('S', 'root/c', { value: 'x' })], () => null, { lists: { s: ['climb'] } }).marks.map((m) => [m.kind, m.reason]);
+  assert.deepEqual([why(3), why(5)], [[['rule', 'not in options']], [['ask', 'needs access, ask your GM: uncommon']]]);
+});
+
 test('a distinct group spans slots: the later step is marked, with the one that has it, in either stored order', () => {
   for (const order of [(x) => x, (x) => [...x].reverse()]) {
     assert.deepEqual(skills(1, [['train', 'climb'], ['use-2', 'climb'], ['use', 'climb']], order).got, [['S2', 'not_distinct', 'S1']]);
