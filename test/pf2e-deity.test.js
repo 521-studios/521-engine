@@ -151,6 +151,29 @@ test("an answer the deity doesn't offer is left out, asked again and named", () 
   assert.deepEqual(listing(run(LEGACY, [L(deity('Iomedae', 'legacy'), { font: 'harm' })]), 'c8/e0').dropped_answers, [{ id: 'font', answer: 'harm' }]);
 });
 
+test("fields of the host's own on the choice's record are ignored", () => {
+  const ref = deity('Gozreh', 'remastered');
+  assert.deepEqual(run(LEGACY, [L({ ...ref, edition: 'remastered' })]).creature, run(LEGACY, [L(ref)]).creature);
+});
+
+test('missing names the parts the deity has nothing for, of those the page takes, and never one with a question', () => {
+  const missing = (family, record, over, answers) => {
+    const as = (ref) => resolveRecord(ref).map((d) => (d.deity ? { ...d, deity: over(d.deity) } : d));
+    return listing(run(family, [(family === LEGACY ? L : R)(record, answers)], { resolveRecord: as }), family === LEGACY ? 'c8/e0' : 'c7/e0').missing;
+  };
+  const same = (d) => d;
+  const iomedae = deity('Iomedae', 'legacy');
+  const pharasma = deity('Pharasma', 'remastered');
+  assert.equal(missing(LEGACY, iomedae, same), undefined);
+  assert.equal(missing(REMASTERED, deity('Apsu', 'remastered'), same), undefined, 'open questions');
+  assert.equal(missing(REMASTERED, deity('Sarenrae', 'remastered'), same), undefined, 'an optional question');
+  assert.deepEqual(missing(REMASTERED, pharasma, same), ['sanctification']);
+  for (const alignment of ['No Alignment', 'Any', undefined]) assert.deepEqual(missing(LEGACY, iomedae, (d) => ({ ...d, alignment })), ['alignment'], String(alignment));
+  const bare = (d) => ({ ...d, devotee_benefits: {} });
+  assert.deepEqual(missing(LEGACY, iomedae, bare), ['font', 'domains', 'weapon']);
+  assert.deepEqual(missing(REMASTERED, pharasma, bare, { weapon: 'dagger' }), ['sanctification', 'domains', 'weapon'], 'an answer to nothing changes nothing');
+});
+
 test("a deity that can't be used is a bad selection; a wrong link is a fault in our data", () => {
   const nobody = { entry_id: 'nope', name: 'Nobody' };
   assert.throws(() => run(REMASTERED, [R(nobody)]), bad(/selection "c7\/e0": .*"Nobody" not found/));
