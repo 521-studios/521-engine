@@ -529,16 +529,16 @@ Before the review a dropped cycle reloaded the whole graph: 1,000 took 1,486 ms 
 
 Together these took the stress build, as it was first generated, from 369 ms to 4 ms in Node, and from 5,101 ms to 92 ms in goja. `#checkPointer` didn't show in the profile, so it's unchanged.
 
-**With a spellbook** (fc82.42 PR 3; the bench's `spellbooks`). 64 or 150 spells in the book and 43 prepared, on the realistic build and on a 20th-level Wizard with no feats. goja on ares, GOMAXPROCS=2, median ms over three runs at a load of 8 to 11, so they are high: the realistic build with no spells measured 48-56 in the same runs. "First" is a build with nothing merged yet, over two runs.
+**With a spellbook** (fc82.42 PR 3; the bench's `spellbooks`). 64 or 150 spells in the book and 43 prepared, on the realistic build and on a 20th-level Wizard with no feats. goja on ares, GOMAXPROCS=2, median ms over three steady runs on 2026-12-31 (load 8 to 10; the realistic build with no spells took 32-35). A fourth, the first, is left out: another job disturbed it, and it had 96 for Realistic, 64. "First" is a build with nothing merged yet.
 
 | | Records kept | First | Kept, scaled ×2.8 to ×3.7 |
 |---|---|---|---|
-| Realistic, 64 | 53-65 | 64-65 | about 148-242 |
-| Realistic, 150 | 72-90 | 77-101 | about 202-333 |
-| Wizard, 64 | 40-42 | 88-93 | about 111-154 |
-| Wizard, 150 | 57-79 | 122-135 | about 159-292 |
+| Realistic, 64 | 47-51 | 50-52 | about 132-188 |
+| Realistic, 150 | 62-63 | 65-67 | about 174-233 |
+| Wizard, 64 | 28-32 | 76-77 | about 78-120 |
+| Wizard, 150 | 46-47 | 93-96 | about 128-174 |
 
-So 64 spells fit the 250 ms budget, and 150 can pass it on a slow container, which 521-Architect accepts. A first build of the Wizard may pass it too: about 246-344 with 64 spells and 340-498 with 150.
+So both fit the 250 ms budget, though a busy machine measured 150 spells at up to 90 ms, about 333 scaled. A first build of the Wizard may pass it: about 212-285 with 64 spells and 260-354 with 150. Measure again on staging once the character route is there; if a kept 150-spell build passes 400 ms, spells get lighter, and saved characters don't change (521-Architect).
 
 ## 10. What PSRD-Engine and PCGen taught (for this doc)
 
