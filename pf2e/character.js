@@ -221,7 +221,10 @@ function write(result, { name, license } = {}, graph, drawn) {
   const readable = (e) => typeof e.name === 'string' && e.name.trim() !== '' && Number.isInteger(e.level) && e.level >= 1 && e.level <= 10;
   // Its ref is its pick's, never one a person's own effect wrote.
   const adders = new Map(applications.filter((a) => a.via?.adds !== undefined).map((a) => [`${a.record.id}@${a.path}`, a]));
-  const learnedRef = (e, list) => { const a = e.sources.map((s) => adders.get(s)).find((x) => x?.via.adds === list); return a ? { ref: refOf(a) } : {}; };
+  // One no pick gave (a muse's spell) has its AoN id instead.
+  const learnedRef = (e, list) => { const a = e.sources.map((s) => adders.get(s)).find((x) => (x?.via.adds?.list ?? x?.via.adds) === list); return a ? { ref: refOf(a) } : Number.isInteger(e.aonid) ? { aonid: e.aonid } : {}; };
+  // The signature spells: entries the picks of a signature choice name.
+  const signed = new Set(picks.filter((p) => p.choice.signature === true).map((p) => `${p.choice.from?.list}\u0000${p.value}`));
   const learnedOf = (node) => (result.held?.[`${node}.learned`] ?? []).filter(readable)
     .sort((a, b) => isCantrip(b) - isCantrip(a) || a.level - b.level || cmp(a.name, b.name) || cmp(a.id, b.id));
   // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a
@@ -237,7 +240,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     return [{ node, class: a.record.name, ...(tradition ? { tradition } : {}), ...(type ? { type } : {}), rank: graph.resolve(`rank.${node}`),
       ...(attribute ? { attribute, attack: graph.resolve(`${node}.attack`), dc: graph.resolve(`${node}.dc`) } : {}),
       ...(has.has(`${node}.cantrips`) ? { cantrips: graph.resolve(`${node}.cantrips`), slots } : {}),
-      ...((l) => (l.length ? { learned: l } : {}))(learnedOf(node).map((e) => ({ name: e.name, rank: e.level, ...(isCantrip(e) ? { cantrip: true } : {}), ...learnedRef(e, `${node}.learned`) }))) }];
+      ...((l) => (l.length ? { learned: l } : {}))(learnedOf(node).map((e) => ({ name: e.name, rank: e.level, ...(Number.isInteger(e.own_level) && e.own_level > 0 && e.own_level !== e.level ? { own_rank: e.own_level } : {}), ...(isCantrip(e) ? { cantrip: true } : {}), ...(signed.has(`${node}.learned\u0000${e.id}`) ? { signature: true } : {}), ...learnedRef(e, `${node}.learned`) }))) }];
   });
   const character = {
     ...Object.fromEntries(TOP.map((t) => [t, top[t] ? refOf(top[t]) : null])),
@@ -412,7 +415,8 @@ function write(result, { name, license } = {}, graph, drawn) {
 
   // Prepared spells (fc82.42): the picks of the choices that prepare one, by the slot's rank, highest first and cantrips last,
   // with a repeat counted, as pfsrd2-data writes a creature's "Arcane Prepared Spells".
-  for (const { node, tradition, attack, dc, learned } of spellcasting) {
+  // A spontaneous caster's (the Bard's) has the whole repertoire, with each rank's slots on its last spell, as a creature's has.
+  for (const { node, tradition, type, attack, dc, learned, slots } of spellcasting) {
     for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
     const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));
     const ranks = new Map(); // rank, 0 for cantrips -> entry -> how many
@@ -423,19 +427,26 @@ function write(result, { name, license } = {}, graph, drawn) {
       if (!ranks.has(r)) ranks.set(r, new Map());
       ranks.get(r).set(e, (ranks.get(r).get(e) ?? 0) + 1);
     }
+    const kind = type === 'spontaneous' ? 'Spontaneous Spells' : 'Prepared Spells';
+    if (type === 'spontaneous') for (const e of book.values()) {
+      const r = isCantrip(e) ? 0 : e.level;
+      if (!ranks.has(r)) ranks.set(r, new Map());
+      ranks.get(r).set(e, 1);
+    }
     if (!ranks.size) continue;
-    const name = `${tradition ? `${title(tradition)} ` : ''}Prepared Spells`;
+    const name = `${tradition ? `${title(tradition)} ` : ''}${kind}`;
     const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}/spells`;
     if (dc !== undefined) {
       place(`${where}/saving_throw/dc`, { node: `${node}.dc` });
       place(`${where}/spell_attack`, { node: `${node}.attack` });
     }
     sb.offense.offensive_actions.push(section('offensive_action', { name, offensive_action_type: 'spells', spells: section('spells', {
-      name, ...(dc !== undefined ? { saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: attack } : {}), ...(tradition ? { spell_tradition: title(tradition) } : {}), spell_type: 'Prepared Spells',
+      name, ...(dc !== undefined ? { saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: attack } : {}), ...(tradition ? { spell_tradition: title(tradition) } : {}), spell_type: kind,
       spell_list: [...ranks].sort(([a], [b]) => b - a).map(([r, es]) => section('spell_list', { ...(r ? {} : { cantrips: true }), level: r || rank, level_text: r ? ordinal(r) : `(${ordinal(rank)})`,
-        spells: [...es].sort(([a], [b]) => cmp(a.name, b.name) || cmp(a.id, b.id)).map(([e, count]) => {
+        spells: [...es].sort(([a], [b]) => cmp(a.name, b.name) || cmp(a.id, b.id)).map(([e, count], i, all) => {
+          const n = type === 'spontaneous' && r && i === all.length - 1 ? slots?.[r] : undefined;
           const spell = Number.isInteger(e.aonid) ? e.name.toLowerCase() : e.name; // print's are lower case
-          return section('spell', { name: spell, count, ...(count > 1 ? { count_text: `×${count}` } : {}), ...(Number.isInteger(e.aonid) ? { links: [{ alt: spell, aonid: e.aonid, 'game-obj': 'Spells', name: spell, type: 'link' }] } : {}) });
+          return section('spell', { name: spell, ...(n ? { count_text: `${n} slot${n === 1 ? '' : 's'}` } : { count, ...(count > 1 ? { count_text: `×${count}` } : {}) }), ...(Number.isInteger(e.aonid) ? { links: [{ alt: spell, aonid: e.aonid, 'game-obj': 'Spells', name: spell, type: 'link' }] } : {}) });
         }) })),
     }) }));
   }
