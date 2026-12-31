@@ -6,7 +6,8 @@ import { Registry, build, refsOf } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
 import { withPrerequisites } from '../pf2e/prerequisites.js';
-import { characterDocument } from '../pf2e/character.js';
+import { characterDocument, play } from '../pf2e/character.js';
+import { HUNTED_PREY, OFF_GUARD } from '../pf2e/strikes.js';
 import { OVERLAYS } from '../pf2e/records/index.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { validate } from './helpers/json-schema.js';
@@ -21,12 +22,14 @@ const DEITY = { ...Object.fromEntries(['sarenrae_the_dawnflower', 'urgathoa_the_
 const armed = (entry, name, aonid) => { const d = JSON.parse(JSON.stringify(DEITY.sarenrae)); d['entry-id'] = entry; d.deity.devotee_benefits.favored_weapon = [{ name, aonid }]; return d; };
 Object.assign(DEITY, { sickle: armed('00000000-0000-4000-8000-000000000011', 'sickle', 364), saber: armed('00000000-0000-4000-8000-000000000012', 'sawtooth saber', 423) });
 const FIGHTER = read('classes/player_core/fighter');
+const [RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT] = ['feats/player_core/ranger_dedication', 'classes/player_core/rogue', 'subclasses/war_of_immortals/avenger', 'subclasses/player_core/ruffian', 'feats/war_of_immortals/avenger_dedication'].map(read);
+const [FLAIL, DAGGER] = ['flail', 'dagger'].map((w) => read(`weapons/player_core/${w}`));
 const SHIELD_BLOCK = read('feats/player_core/shield_block');
 const [DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN] = ['war_of_immortals/vindicator_dedication', 'player_core/deadly_simplicity', 'player_core/domain_initiate', 'player_core/initiate_warden'].map((p) => read(`feats/${p}`));
 const INTERROGATE = read('feats/war_of_immortals/interrogate');
 const SUN = read('domains/player_core/sun');
 const SABER = read('weapons/player_core/sawtooth_saber');
-const published = new Map([read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
+const published = new Map([RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES, weapons: [['scimitar', 'Martial'], ['scythe', 'Martial'], ['glaive', 'Martial'], ['crossbow', 'Simple'], ['sickle', 'Simple'], ['sawtooth_saber', 'Advanced']].map(([w, category]) => ({ id: w, name: w, category })) };
@@ -137,15 +140,17 @@ test('the order of the steps changes nothing, and refsOf names what it fixes', (
 });
 
 test('an archetype of another class is marked; one whose prerequisite isn\'t a class is an ask; both say they aren\'t read', () => {
-  const unread = (r) => r.not_encoded.flatMap((x) => x.rules).filter((l) => /archetype|Avenger|Elementalist/.test(l));
-  const [a, e] = [AVENGER, ELEMENTALIST].map((archetype) => ranger({ archetype, deity: null }));
-  assert.deepEqual([a.said, unread(a)], [[['off_list', 'rule', 'class is not ranger']], ["Avenger: its rules aren't read yet"]]);
+  const unread = (r) => r.not_encoded.flatMap((x) => x.rules).filter((l) => /archetype|Unread|Elementalist/.test(l));
+  const mine = { ...JSON.parse(JSON.stringify(AVENGER)), name: 'Unread', 'entry-id': '00000000-0000-4000-8000-000000000014' }; // any Rogue's nobody has read
+  published.set(mine['entry-id'], mine);
+  const [a, e] = [mine, ELEMENTALIST].map((archetype) => ranger({ archetype, deity: null }));
+  assert.deepEqual([a.said, unread(a)], [[['off_list', 'rule', 'class is not ranger']], ["Unread: its rules aren't read yet"]]);
   assert.deepEqual([e.said, unread(e)], [[['off_list', 'ask', 'needs access, ask your GM: its prerequisite']], ["Elementalist: its rules aren't read yet"]]);
-  assert.deepEqual([a, e].map((r) => [skills(r)[0], r.c.class_archetype.archetype.name]), [[1, 'Avenger'], [1, 'Elementalist']]);
+  assert.deepEqual([a, e].map((r) => [skills(r)[0], r.c.class_archetype.archetype.name]), [[1, 'Unread'], [1, 'Elementalist']]);
 });
 
 test('every archetype\'s drops and fixes name parts of its own class, and a fix is the record it names', () => {
-  const CLASSES = { [VINDICATOR['entry-id']]: RANGER };
+  const CLASSES = { [VINDICATOR['entry-id']]: RANGER, [AVENGER['entry-id']]: ROGUE };
   const all = OVERLAYS.filter((o) => o.drops || o.fixes);
   assert.deepEqual(all.map((o) => o.entry_id), Object.keys(CLASSES));
   for (const o of all) {
@@ -201,4 +206,78 @@ test('a deity whose divine skill print doesn\'t name says nothing of it to a Vin
   DEITY.odd = odd;
   assert.ok(recordFor(refOf(odd)).not_encoded.some((l) => l.includes('divine skill')));
   assert.ok(!ranger({ deity: 'odd' }).not_encoded.some((x) => x.rules.some((l) => l.includes('divine skill'))));
+});
+
+// The Avenger (War of Immortals p. 58). wields: a weapon's record; favored: the deity's, by name.
+const favoring = (name, aonid) => { const d = armed(`00000000-0000-4000-8000-0000000000${20 + aonid % 10}`, name, aonid); published.set(d['entry-id'], d); return d; };
+function rogue({ archetype = AVENGER, deity = DEITY.sarenrae, level = 1, wields, more = [], reverse = false } = {}) {
+  const steps = [choice(1, 'root/level', { number: level }), choice(4, 'root/class', ROGUE), ...(archetype ? [choice(5, `${CLASS}/class-archetype`, archetype)] : []), ...(deity ? [choice(6, `${ARCH}/deity`, deity)] : []),
+    ...(wields ? [{ kind: 'equip', id: id(20), v: 1, params: { item: refOf(wields) } }] : []), ...more];
+  const r = withPrerequisites(build(ROOT, reverse ? steps.reverse() : steps, recordFor, { registry: REGISTRY, lists: LISTS }));
+  const doc = characterDocument(r, { name: 'X' }).json;
+  assert.deepEqual(validate(schema.$defs.pf2e_character_section, doc.character, schema), []);
+  return Object.assign(r, { n: (x) => r.graph.resolve(x), doc, c: doc.character, said: r.marks.filter((m) => m.kind !== 'info').map((m) => [m.code, m.kind, m.text ?? m.reason ?? m.slot]) });
+}
+const trained = (r) => Object.keys(SKILL_ATTRIBUTES).filter((s) => r.n(`rank.skills.${s}`) > 0);
+const slots = (r) => r.n(`class.${CLASS}.skill_slots`);
+
+test('an Avenger at 1st level: its skills for the Rogue\'s, its racket filled in, Hunt Prey for Surprise Attack', () => {
+  const r = rogue();
+  assert.deepEqual([r.status, r.said, trained(r), slots(r)], ['done', [], ['intimidation', 'medicine', 'religion', 'stealth'], 3]);
+  assert.equal(slots(rogue({ archetype: null, deity: null })), 7);
+  // Urgathoa's skill is Intimidation, which it already has: another of its choice.
+  const same = rogue({ deity: DEITY.urgathoa });
+  assert.deepEqual([trained(same), slots(same)], [['intimidation', 'religion', 'stealth'], 4]);
+  assert.deepEqual(r.c.class_archetype, { archetype: refOf(AVENGER), slot: `${CLASS}/class-archetype`, replaced: ['Surprise Attack'] });
+  assert.deepEqual(r.c.subclasses.map((s) => s.subclass.name), ['Avenger']);
+  const names = (x) => x.doc.stat_block.defense.automatic_abilities.map((a) => a.name);
+  assert.deepEqual([names(r).includes('Hunt Prey'), names(r).includes('Surprise Attack'), names(rogue({ archetype: null, deity: null })).includes('Surprise Attack')], [true, false, true]);
+  // Hunt Prey again, as Ranger Dedication gives it, is no more and no mark.
+  const twice = rogue({ level: 4, more: [choice(30, `${CLASS}/rogue-feat-4`, RANGER_FEAT)] });
+  assert.ok(twice.c.feats.some((f) => f.feat.name === 'Ranger Dedication'));
+  assert.deepEqual([twice.said.filter(([c]) => c === 'repeated'), names(twice).filter((n) => n === 'Hunt Prey').length], [[], 1]);
+  // No sanctification, which print gives only the Vindicator; its anathema stays.
+  assert.deepEqual([same.held.traits.some((t) => t.id === 'unholy'), names(same).includes('Sanctification'), names(same).includes('Anathema')], [false, false, true]);
+  assert.ok(!r.open.some((s) => s.endsWith('/sanctification')));
+  assert.ok(r.c.deities.length === 1 && !r.not_encoded.some((x) => x.rules.some((l) => /aren't (on the sheet|read yet)/.test(l))));
+  const reversed = rogue({ reverse: true });
+  assert.deepEqual([trained(reversed), slots(reversed), reversed.c.class_archetype], [trained(r), slots(r), r.c.class_archetype]);
+});
+
+test('its racket: Strength, medium armor and the favored weapon\'s rank, at the levels the Rogue raises them', () => {
+  const ranks = (level) => { const r = rogue({ level }); return ['armor.medium', 'armor.light', 'weapons.favored', 'weapons.martial'].map((n) => r.n(`rank.${n}`)); };
+  assert.deepEqual([1, 4, 5, 12, 13, 18, 19].map(ranks), [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 2, 2], [1, 1, 2, 2], [2, 2, 3, 3], [2, 2, 3, 3], [3, 3, 3, 3]]);
+  const str = { kind: 'choice', id: id(21), v: 1, params: { slot: `${CLASS}/key-attribute`, pick: { value: 'str' } } };
+  assert.deepEqual(rogue({ more: [str] }).said, []);
+  const r = rogue({ level: 2 });
+  assert.deepEqual([r.said, r.c.feats.map((f) => f.feat.name)], [[], ['Avenger Dedication']]);
+});
+
+test('its favored weapon: sneak attack only against off-guard prey, and critical specialization against anyone off-guard', () => {
+  const [guard, prey] = [{ against: OFF_GUARD }, { against: HUNTED_PREY }];
+  const at = `strikes.${id(20)}.melee`;
+  const dice = (r, on) => /(\d)d6 precision/.exec(r.graph.view(on).explain(`${at}.damage`).formula)?.[1] ?? '0';
+  const all = (r) => [[], [guard], [prey], [guard, prey]].map((on) => `${dice(r, on)} ${r.graph.view(on).resolve(`${at}.critical_specialization`)}`);
+  const flail = favoring('flail', 1);
+  assert.deepEqual(all(rogue({ deity: flail, wields: FLAIL, level: 5 })), ['0 0', '0 1', '0 0', '2 1']);
+  assert.deepEqual(all(rogue({ wields: FLAIL, level: 5 })), ['0 0', '0 0', '0 0', '0 0'], 'not the deity\'s weapon');
+  // One it reaches anyway doesn't get the dice twice.
+  assert.deepEqual(all(rogue({ deity: favoring('dagger', 2), wields: DAGGER, level: 1 })), ['0 0', '1 1', '0 0', '1 1']);
+  const offered = (r) => play(r, {}).switches.situations.map((s) => s.against).filter(Boolean);
+  assert.ok(offered(rogue({ deity: flail, wields: FLAIL })).includes(HUNTED_PREY));
+  assert.ok(!offered(rogue({ wields: FLAIL })).includes(HUNTED_PREY));
+});
+
+test('the Avenger racket is for Avengers, and another racket on one is the player\'s', () => {
+  const racket = (r) => choice(21, `${CLASS}/rogues-racket/racket`, r);
+  assert.deepEqual(rogue({ archetype: null, deity: null, more: [racket(RACKET)] }).said.map(([c, k]) => [c, k]), [['off_list', 'ask']]);
+  const ruffian = rogue({ more: [racket(RUFFIAN)] });
+  assert.deepEqual([ruffian.said, ruffian.c.subclasses.map((s) => s.subclass.name)], [[['off_list', 'rule', 'Avenger gives Avenger']], ['Ruffian']]);
+  const off = rogue({ more: [cross] });
+  // Its deity goes with it.
+  assert.deepEqual([off.c.deities, off.n('rank.weapons.favored')], [undefined, 0]);
+  assert.deepEqual([trained(off), slots(off), off.open.includes(`${CLASS}/rogues-racket/racket`)], [['stealth'], 7, true]);
+  // On a class that isn't a Rogue, nothing of the Rogue's.
+  const fighter = build(ROOT, [choice(1, 'root/level', { number: 2 }), choice(4, 'root/class', FIGHTER), choice(5, `${CLASS}/class-archetype`, AVENGER)], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual([fighter.marks.filter((m) => m.kind === 'fault'), fighter.graph.resolve(`class.${CLASS}.skill_slots`)], [[], 3]);
 });

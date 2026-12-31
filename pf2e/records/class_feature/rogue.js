@@ -14,8 +14,10 @@ const LIGHT = ['armor.light', 'armor.unarmored'];
 const WEAPONS = ['weapons.simple', 'weapons.martial', 'weapons.unarmed'];
 
 export default [
+  // The Avenger racket is for Avengers, as the Ranger's Vindication edge is for Vindicators.
   feature('rogues-racket', "Rogue's Racket", {
-    choices: [{ id: 'racket', level: 1, from: { type: 'subclass', class: 'rogue', kind: 'racket' } }],
+    nodes: { 'rogue.avenger': { list: true } },
+    choices: [{ id: 'racket', level: 1, from: { type: 'subclass', class: 'rogue', kind: 'racket', any: [{ not_traits: ['avenger'] }, { on_list: { list: 'rogue.avenger', off: 'for Avengers' } }] } }],
   }),
   // Each Strike it reaches reads the dice (pf2e/strikes.js).
   feature('sneak-attack', 'Sneak Attack', { effects: [1, 5, 11, 17].map((level) => ({ target: 'sneak_attack.dice', value: 1, level })) }),

@@ -142,7 +142,7 @@ export function strikeRules(json, strikes) {
     // weapon attack ... For a ranged attack with a thrown melee weapon, that weapon must also be agile or finesse."
     if (typed.length) {
       const qualifies = agile || traits.includes('finesse') || (ranged && mode.subtype === 'ranged');
-      out.nodes[`${n}.sneak_attack`] = { base: 0, data };
+      out.nodes[`${n}.sneak_attack`] = { base: 0, data: { ...data, sneaks: qualifies } };
       out.effects.push({ target: `${n}.damage.${components.length}.count`, from: `${n}.sneak_attack` }, { target: `${n}.sneak_attack`, compute: SNEAK_ATTACK, args: { qualifies, die: `${n}.damage.0.die`, ...(max ? { max } : {}) } });
       components.push({ count: 0, die: 6, flat: 0, type: 'precision', against: OFF_GUARD, needs: `${n}.sneak_attack`, ...data });
     }

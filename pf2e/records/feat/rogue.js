@@ -8,6 +8,9 @@ const circumstance = (target, value, situation) => ({ target, value, bonus_type:
 const trap = (target, label) => ({ target, compute: BY_RANK, args: { rank: 'rank.skills.thievery', by: [1, 1, 1, 2, 2] }, bonus_type: 'circumstance', ...label });
 
 export default [
+  // Avenger Dedication, War of Immortals p. 58.
+  { entry_id: 'd8d65127-99c8-4378-81f5-6b271164dbbe', effects: SAVES.map((n) => ({ target: n, value: 1, bonus_type: 'status', against: 'divine spells and effects that deal spirit damage' })),
+    not_encoded: ['Avenger Dedication: "You can use Religion to Coerce, Gather Information, or Track as long as you are in a town or city with a church dedicated to your deity". Not on the sheet'] },
   // Nimble Dodge, p. 169.
   { entry_id: '16f6e088-1794-4500-a7ba-4bd14ad20ff4', effects: [circumstance('ac', 2, 'with Nimble Dodge')] },
   // Trap Finder, p. 169. What it lets you find and disable changes no number.

@@ -626,9 +626,15 @@ export class DAG {
       if (seen.has(n)) return;
       seen.add(n);
       if (this.#damage.has(n)) {
-        const { owner } = this.#damage.get(n);
-        for (const c of this.#explainDamage(n, memo).components) {
-          if (c.passthrough || c.absent) continue;
+        const { owner, keys } = this.#damage.get(n);
+        for (const [i, c] of this.#explainDamage(n, memo).components.entries()) {
+          if (c.passthrough) continue;
+          if (c.absent) {
+            // One a switch could bring (the Avenger's sneak attack against their prey) offers that switch and its own.
+            const { needs } = keys?.[i] ?? {};
+            if (needs === undefined || !(this.#explain(needs, memo).situational ?? []).some((x) => x.modifiers.some((m) => m.value !== 0))) continue;
+            visit(needs);
+          }
           add(c.source === undefined && owner !== undefined ? { ...c, source: owner } : c);
           for (const p of ['count', 'die', 'flat']) visit(c[p].node);
         }
