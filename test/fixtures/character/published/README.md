@@ -41,4 +41,6 @@ Also (fc82.71), from pfsrd2-data at 9c6c424994: the Core Rulebook versions of th
 
 Also (fc82.60), from pfsrd2-data at 9c6c424994: Pet in feats/player_core/.
 
+Also (fc82.63), from pfsrd2-data at 54303c06e4: the older versions of the Druid's feats up to 4th level in feats/core_rulebook/ and feats/advanced_players_guide/.
+
 Also (fc82.59), from pfsrd2-data at f73a09a66a: the Advanced Player's Guide versions of the feats a Witch can take up to 4th level, and Syu Tak-Nwa's Skillful Tresses, in feats/.

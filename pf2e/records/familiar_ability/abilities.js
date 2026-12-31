@@ -154,6 +154,11 @@ const LESHY = [
   ["purify_air", "Purify Air", "Your familiar recycles air, providing enough oxygen for a Medium creature in areas with stale air, such as a sealed chamber or extradimensional space. Creatures within a 15-foot emanation of the leshy gain a +2 circumstance bonus to their saving throws against inhaled poison effects, olfactory effects, or other effects that rely on breathing (such as toxic cloud), at the GM’s discretion."],
   ["verdant_burst", "Verdant Burst", "When your familiar dies, it releases its primal energy to cast the 3-action version of heal, heightened to a rank 1 lower than your highest-rank spell slot. The heal spell gains a status bonus equal to twice the spell’s rank to the Hit Points it restores to plants. You must be able to cast 2nd-rank spells using spell slots to select this familiar ability."],
 ];
+// The Advanced Player's Guide's (p. 124), for its own Leshy Familiar Secrets; Grasping Tendrils is in the same words.
+const OLDER_LESHY = [
+  ["purify_air_older", "Purify Air", "Your familiar recycles air, providing enough oxygen for a Medium creature in areas with stale air, such as a sealed chamber or extradimensional space. If the leshy is within the area of an inhaled poison effect or an effect that relies on smell, creatures within a 15-foot emanation from the leshy gain a +2 circumstance bonus to their saving throws against the effect."],
+  ["verdant_burst_older", "Verdant Burst", "When your familiar dies, it releases its primal energy to cast the 3-action version of heal, heightened to a level 1 lower than your highest-level spell slot. The heal spell gains a status bonus equal to twice the spell's level to the Hit Points it restores to plants. You must be able to cast 2nd-level spells using spell slots to select this familiar ability.", RULES.verdant_burst.needs],
+];
 
 const record = (id, name, page, kind, text, rest, book = 'Player Core') => ({ id: `pf2e:familiar-ability:${id}`, name, type: 'familiar_ability', ends_with_parent: true, kind, text, source: { book, page }, ...rest, ...RULES[id] });
 
@@ -168,6 +173,7 @@ const PET_FEAT = { entry_id: '8afff8a9-82f0-4379-87d7-2a23fdaf3f61', nodes: { 'p
 export default [
   ...ABILITIES.map(([id, name, aonid, page, kind, text]) => record(id, name, page, kind, text, { aonid })),
   ...OTHERS.map(([id, name, aonid, page, kind, text, book]) => record(id, name, page, kind, text, { aonid }, book)),
-  ...LESHY.map(([id, name, text]) => record(id, name, 130, 'familiar', text, { traits: ['leshy_familiar'] })),
+  ...LESHY.map(([id, name, text]) => record(id, name, 130, 'familiar', text, { traits: ['leshy_familiar', ...(id === 'grasping_tendrils' ? ['leshy_familiar_older'] : [])] })),
+  ...OLDER_LESHY.map(([id, name, text, needs]) => record(id, name, 124, 'familiar', text, { traits: ['leshy_familiar_older'], ...(needs ? { needs } : {}) }, "Advanced Player's Guide")),
   PET_FEAT,
 ];

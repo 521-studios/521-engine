@@ -838,6 +838,10 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(published?.type === 'subclass' ? Object.fromEntries(['class', 'kind'].filter((k) => typeof body?.[k] === 'string').map((k) => [k, entryId(body[k])])) : {}),
     // nimble and savage are advanced, Ambusher and the rest specialization (fc82.74).
     ...(published?.type === 'companion_advancement' && typeof published.companion_advancement?.kind === 'string' ? { kind: published.companion_advancement.kind } : {}),
+    // A feat's older and newer version are one feat (fc82.63), when each links the other: Eldritch Nails links Witch's Armaments, which
+    // links Living Hair.
+    ...(published?.type === 'feat' && Number.isInteger(published.aonid) && published.alternate_link?.['game-obj'] === 'Feats' && Number.isInteger(published.alternate_link.aonid)
+      ? { same_as: `feat:${[published.aonid, published.alternate_link.aonid].sort((a, b) => a - b).join('-')}` } : {}),
     ...((r) => (r ? { repeatable: r } : {}))(published?.type === 'feat' ? repeatable(JSON.stringify(body ?? null)) : undefined),
   };
   overlay = { ...own, ...overlay };
