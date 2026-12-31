@@ -80,6 +80,12 @@ test('repeatable as a number (fc82.39, "up to three times"): copies past it are 
   assert.deepEqual([marks(3), marks(2), marks(true), marks(undefined)], [[], ['repeated'], [], ['repeated', 'repeated']]);
 });
 
+test('two records with one same_as are copies, and the one that allows more counts, whichever came first (fc82.63)', () => {
+  const pair = (order, n) => ({ both: rec('both', { grants: order.map((id) => ({ id, level: 1, ref: { id } })) }), old: rec('old', { same_as: 'x' }), young: rec('young', { same_as: 'x', repeatable: n }) });
+  const marks = (order, n) => run(pair(order, n), [choice('A', 'root/pick', { id: 'both' })]).marks.map((m) => [m.code, m.record]);
+  for (const order of [['old', 'young'], ['young', 'old']]) assert.deepEqual([marks(order, true), marks(order, 2), marks(order)], [[], [], [['repeated', 'young']]], order.join());
+});
+
 test('a global node declared again with a different base is marked node_conflict, and its effects still apply', () => {
   const records = { h: rec('h', { nodes: { 'a.x': { base: 7 } }, effects: [{ target: 'a.x', value: 2 }] }) };
   const r = run(records, [choice('A', 'root/pick', { id: 'h' })]);

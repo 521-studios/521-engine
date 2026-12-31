@@ -24,8 +24,13 @@ const MORE = Object.fromEntries(Object.entries({
   player_core: 'anthropomorphic_shape call_of_the_wild elemental_summons enhanced_familiar forest_passage form_control leshy_familiar_secrets mature_animal_companion_druid order_explorer order_magic poison_resistance reach_spell snowdrift_spell verdant_weapon widen_spell',
   howl_of_the_wild: 'brutal_crush creature_comforts rip_and_tear', secrets_of_magic: 'fire_resistance natural_swimmer sheltering_cave', dark_archive: 'cryptic_spell', absalom_city_of_lost_omens: 'irezoko_tattoo',
 }).flatMap(([book, names]) => names.split(' ').map((n) => [n, read(`feats/${book}/${n}`)])));
+// The older versions of the feats above (fc82.63).
+const OLDER = Object.fromEntries(Object.entries({
+  core_rulebook: 'call_of_the_wild form_control mature_animal_companion_druid order_explorer order_magic poison_resistance thousand_faces woodland_stride',
+  advanced_players_guide: 'elemental_summons enhanced_familiar leshy_familiar_secrets reach_spell verdant_weapon widen_spell',
+}).flatMap(([book, names]) => names.split(' ').map((n) => [n, read(`feats/${book}/${n}`)])));
 const ROCK_DWARF = read('heritages/player_core/rock_dwarf');
-const published = new Map([DRUID, ROCK_DWARF, ...Object.values(MORE), ...Object.values(FEAT), ...Object.values(ORDERS), ...FIRST, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
+const published = new Map([DRUID, ROCK_DWARF, ...Object.values(OLDER), ...Object.values(MORE), ...Object.values(FEAT), ...Object.values(ORDERS), ...FIRST, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -100,6 +105,8 @@ test('prepared spells are any primal one of the slot\'s rank or lower; an uncomm
   assert.deepEqual(druid({ more: [[`${S}/learned`, rare], [`${S}/prepare-1`, rare]] }).marks.filter((m) => m.slot === `${S}/prepare-1`), []);
 });
 
+// Secrets of Magic's orders link ids no spell has any more.
+const MOVED = { 1059: 1308, 1053: 1306, 1056: 1310 };
 test('every published order at 1st level: skill, feat, order spell, membership and anathema are print\'s', () => {
   assert.equal(Object.keys(ORDERS).length, 13);
   for (const [k, o] of Object.entries(ORDERS)) {
@@ -110,7 +117,7 @@ test('every published order at 1st level: skill, feat, order spell, membership a
     assert.deepEqual(r.marks, [], k);
     const skill = of('Skills').name.toLowerCase();
     assert.deepEqual(['rank.skills', 'skills.class_trains', 'class.druid.trains'].map((n) => r.n(`${n}.${skill}`)), [1, 1, 1], k);
-    const focus = r.held['spells.focus'].find((e) => e.aonid === of('Spells').aonid);
+    const focus = r.held['spells.focus'].find((e) => e.aonid === (MOVED[of('Spells').aonid] ?? of('Spells').aonid));
     assert.deepEqual([focus?.name, focus?.block, r.n('focus_points') >= 1], [of('Spells').name.toLowerCase(), 'Druid Order Spells', true], k);
     assert.ok(r.doc().json.character.feats.some((f) => f.feat.name === of('Feats').name && f.kind === 'class'), k);
     const variant = ['Cultivation', 'Spore'].includes(o.name);
@@ -184,7 +191,7 @@ const rows = (r) => r.doc().json.character.familiar.abilities.filter((a) => !['P
 const leshyAt = `${id(3)}/feat`; // the order's step gives the feat
 
 test('every druid feat up to 4th level is read, and quotes print', () => {
-  const feats = [...Object.values(FEAT), ...FIRST, ...Object.values(MORE)];
+  const feats = [...Object.values(FEAT), ...FIRST, ...Object.values(MORE), ...Object.values(OLDER)];
   for (const f of feats) {
     const o = overlayFor({ entry_id: f['entry-id'] });
     const print = JSON.stringify([f.feat.text, f.feat.special]).replaceAll('*', '');
@@ -284,6 +291,47 @@ test('Order Magic: the order spell of an order picked with Order Explorer, and a
   const not = take(ANIMAL, 4, ['$/druid-feat-2', MORE.order_explorer], [`${id(10)}/order`, { value: 'leaf' }], ['$/druid-feat-4', MORE.order_magic], [`${id(12)}/order`, { value: 'storm' }]);
   assert.deepEqual(all(not), [['off_list', 'not an order you selected with Order Explorer']]);
   assert.deepEqual(all(take(ANIMAL, 4, ['$/druid-feat-4', MORE.order_magic], [`${id(10)}/order`, { value: 'animal' }])), [['off_list', 'not an order you selected with Order Explorer'], ['prerequisite', 'Order Explorer']]);
+});
+
+test('the older feats: one with its newer version is a repeat, and Order Explorer and Order Magic work across both', () => {
+  const NEWER = { thousand_faces: 'anthropomorphic_shape', woodland_stride: 'forest_passage' };
+  for (const [n, f] of Object.entries(OLDER)) {
+    const both = take(LEAF, 4, ['$/druid-feat-2', MORE[NEWER[n] ?? n]], ['$/druid-feat-4', f]);
+    assert.equal(both.marks.some((m) => m.code === 'repeated'), !['order_explorer', 'order_magic'].includes(n), n);
+  }
+  const E = (n, f) => [`$/druid-feat-${n}`, f.order_explorer];
+  const twice = take(ANIMAL, 4, E(2, MORE), E(4, OLDER), [`${id(10)}/order`, { value: 'leaf' }], [`${id(11)}/order`, { value: 'leaf' }]);
+  assert.deepEqual(codes(twice).map(([c]) => c), ['not_distinct']);
+  // The older orders' spells, as each order's own record links them.
+  for (const [k, was, now] of [['flame', 1059, 1308], ['stone', 1053, 1306], ['wave', 1056, 1310]]) {
+    const o = ORDERS[`secrets_of_magic/${k}`];
+    assert.ok(JSON.stringify(o).includes(`"aonid":${was},`), k);
+    assert.ok(druid({ more: [[ORDER, o]] }).held['spells.focus'].some((e) => e.aonid === now), k);
+  }
+  for (const [k, o] of Object.entries(ORDERS).filter(([x]) => /^(core|secrets)/.test(x))) {
+    const l = [o.subclass, ...(o.subclass.sections ?? [])].flatMap((x) => x.links ?? []).find((x) => x['game-obj'] === 'Spells');
+    const order = orderId(o.name);
+    const r = take(order === 'animal' ? LEAF : ANIMAL, 4, E(2, OLDER), [`${id(10)}/order`, { value: order }], ['$/druid-feat-4', OLDER.order_magic], [`${id(12)}/order`, { value: order }]);
+    assert.deepEqual([all(r), r.n('focus_points'), r.held['spells.focus'].some((e) => e.name === l.name.toLowerCase() && e.aonid === (MOVED[l.aonid] ?? l.aonid))], [[], 2, true], k);
+  }
+});
+
+test('one feat in two versions only if each links the other, and not for two classes\' feats', () => {
+  const as = (aonid, other) => mergeOverlay({ type: 'feat', name: 'X', aonid, feat: {}, ...(other ? { alternate_link: { 'game-obj': 'Feats', aonid: other } } : {}) }).same_as;
+  assert.deepEqual([as(5, 9), as(9, 5), as(5), as(7, 9) === as(9, 5), as(499, 4709), as(4709, 499)], ['feat:5-9', 'feat:5-9', undefined, false, undefined, undefined]);
+});
+
+test('the older Leshy Familiar Secrets has its own words for two of its three abilities; older Poison Resistance is the same number', () => {
+  const own = shippedRecords().filter((r) => r.traits.includes('leshy_familiar_older')).map((r) => r.ref);
+  assert.deepEqual(own.map((s) => s.name).sort(), ['Grasping Tendrils', 'Purify Air', 'Verdant Burst']);
+  for (const s of own) assert.ok(OLDER.leshy_familiar_secrets.feat.text.replaceAll('*', '').includes(`${s.name} ${ownRecord(s).text}`), s.name);
+  const F = ['$/druid-feat-4', OLDER.leshy_familiar_secrets];
+  const older = own.find((s) => s.name === 'Purify Air');
+  const r = take(LEAF, 4, F, [`${id(10)}/ability`, older]);
+  assert.deepEqual([all(r), r.doc().json.character.familiar.abilities_per_day, rows(r)], [[], 3, [['Purify Air', 'familiar']]]);
+  assert.deepEqual(all(take(LEAF, 4, F, [`${id(10)}/ability`, SECRETS.purify_air])), [['off_list', 'lacks traits leshy_familiar_older']]);
+  assert.deepEqual(all(take(LEAF, 4, F, [`${leshyAt}/familiar/abilities`, older])), [['off_list', 'has traits leshy_familiar_older']]);
+  assert.equal(take(LEAF, 5, ['$/druid-feat-4', OLDER.poison_resistance]).n('resistances.poison'), 2);
 });
 
 test('an unread feat turns an order\'s mark off only if it speaks of a druidic order', () => {

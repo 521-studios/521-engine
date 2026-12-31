@@ -392,6 +392,8 @@ export const ORDER_FEATS = {
 };
 // The remaster renamed the Wild order Untamed.
 export const orderId = (name) => ((id) => (id === 'wild' ? 'untamed' : id))(entryId(String(name).replace(/ order$/i, '')));
+// Secrets of Magic's orders link these spells by AoN ids no spell has any more: wildfire, crushing ground and rising surf.
+const MOVED_SPELLS = { 1059: 1308, 1053: 1306, 1056: 1310 };
 function orderRules(published) {
   const s = published?.subclass;
   if (published?.type !== 'subclass' || s?.class !== 'Druid' || s.kind !== 'Druidic Order' || typeof published.name !== 'string') return undefined;
@@ -427,7 +429,7 @@ function orderRules(published) {
   if (feat && Object.hasOwn(ORDER_FEATS, feat.aonid)) grants.push({ id: 'feat', level: 1, ref: ORDER_FEATS[feat.aonid], feat_kind: 'class' });
   else missing.push('druid feat');
   const spell = link(parts.spell, 'Spells');
-  if (spell) effects.push({ target: 'spells.focus', op: 'add', entry: { id: `druid:${entryId(spell.name)}`, name: spell.name.toLowerCase(), aonid: spell.aonid, class: 'druid', block: 'Druid Order Spells' } });
+  if (spell) effects.push({ target: 'spells.focus', op: 'add', entry: { id: `druid:${entryId(spell.name)}`, name: spell.name.toLowerCase(), aonid: MOVED_SPELLS[spell.aonid] ?? spell.aonid, class: 'druid', block: 'Druid Order Spells' } });
   else missing.push('order spell');
   const anathema = String(parts.anathema?.text ?? '').trim();
   if (anathema) effects.push({ target: 'abilities.automatic', op: 'add', entry: { id: `${id}_order_anathema`, name: `Anathema (${published.name} Order)`, text: anathema } });
@@ -808,6 +810,8 @@ const repeatable = (text) => {
   return true;
 };
 
+// AoN links the older Wild Empathy, a Ranger's, with Animal Empathy (Druid): two classes' feats, not one feat's versions.
+const TWO_FEATS = [499, 4709];
 export function mergeOverlay(published, overlay, { variant } = {}) {
   if (overlay == null && published?.type === 'spell' && published.spell) return spellRecord(published);
   // A published feat or heritage with no overlay and not reviewed as needing nothing says so (fc82.39), so a sheet
@@ -838,6 +842,10 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(published?.type === 'subclass' ? Object.fromEntries(['class', 'kind'].filter((k) => typeof body?.[k] === 'string').map((k) => [k, entryId(body[k])])) : {}),
     // nimble and savage are advanced, Ambusher and the rest specialization (fc82.74).
     ...(published?.type === 'companion_advancement' && typeof published.companion_advancement?.kind === 'string' ? { kind: published.companion_advancement.kind } : {}),
+    // A feat's older and newer version are one feat (fc82.63): each has the other's AoN id, so both get one key. Eldritch Nails links
+    // Witch's Armaments, which links Living Hair, so it shares its key with nothing.
+    ...(published?.type === 'feat' && Number.isInteger(published.aonid) && !TWO_FEATS.includes(published.aonid) && published.alternate_link?.['game-obj'] === 'Feats' && Number.isInteger(published.alternate_link.aonid)
+      ? { same_as: `feat:${[published.aonid, published.alternate_link.aonid].sort((a, b) => a - b).join('-')}` } : {}),
     ...((r) => (r ? { repeatable: r } : {}))(published?.type === 'feat' ? repeatable(JSON.stringify(body ?? null)) : undefined),
   };
   overlay = { ...own, ...overlay };

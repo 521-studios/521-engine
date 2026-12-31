@@ -393,23 +393,27 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
 
   // repeated: every copy of a record past what its `repeatable` allows, in load order (level, then path): true is
   // any number, a number that many copies (fc82.39: "up to three times"), anything else one.
+  // same_as (fc82.63): two records that are one thing to a person, a feat's older and newer version, count as one.
+  const sameAs = (record) => record.same_as ?? record.id;
   // A record a grant gives with shown_while waits for the graph: hidden, the grant is no copy (fc82.54: a Warpriest's Deadly
   // Simplicity, when the favored weapon is martial).
-  const shy = new Set([...apps.values()].filter((a) => typeof a.from.via?.shown_while === 'string').map((a) => a.record.id));
+  const shy = new Set([...apps.values()].filter((a) => typeof a.from.via?.shown_while === 'string').map((a) => sameAs(a.record)));
   // Equipped items aren't counted: owning two daggers isn't a rules problem.
   // Nor are prepared spells, since one can fill two slots, or spells learned at a rank: Fear at 1st and at 3rd are two, and adds (below) marks the same one twice.
   const equipped = new Set(on.filter((s) => s.kind === 'equip').map((s) => s.id));
   const markCopies = (counts) => {
     const copies = new Map();
     for (const [path, a] of [...apps].filter(([, a]) => counts(a)).sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
-      if (!equipped.has(path) && a.from.via?.adds?.rank === undefined && !a.from.via?.prepares) copies.set(a.record.id, [...(copies.get(a.record.id) ?? []), path]);
+      if (!equipped.has(path) && a.from.via?.adds?.rank === undefined && !a.from.via?.prepares) copies.set(sameAs(a.record), [...(copies.get(sameAs(a.record)) ?? []), path]);
     }
-    for (const [record, [first, ...rest]] of copies) {
-      const r = apps.get(first).record.repeatable;
-      for (const path of rest.slice(r === true ? Infinity : Number.isInteger(r) && r > 1 ? r - 1 : 0)) mark('repeated', { app: path, record, first });
+    for (const [first, ...rest] of copies.values()) {
+      // Of two versions, the one that allows more counts, whichever was taken first.
+      const allow = [first, ...rest].map((p) => apps.get(p).record.repeatable);
+      const r = allow.includes(true) || Math.max(1, ...allow.filter(Number.isInteger));
+      for (const path of rest.slice(r === true ? Infinity : r - 1)) mark('repeated', { app: path, record: apps.get(path).record.id, first });
     }
   };
-  markCopies((a) => !shy.has(a.record.id));
+  markCopies((a) => !shy.has(sameAs(a.record)));
 
   // Crossed out (fc82.20, labs.md §5): an application that was granted, picked or given, whole or one line of its record.
   // The application stays, with its choices, answers and grants; only its own effects stop counting, before the user
@@ -693,7 +697,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   }
   // Every node resolves now, so whether a grant is hidden can be read (a homemade cycle on unarmed.fist would throw before).
   const hidden = ({ from: { via } }) => typeof via?.shown_while === 'string' && !(numbers.has(via.shown_while) && graph.resolve(via.shown_while) > 0);
-  markCopies((a) => shy.has(a.record.id) && !hidden(a));
+  markCopies((a) => shy.has(sameAs(a.record)) && !hidden(a));
   for (const [app, { path, effects }] of [...cycles].sort(([a], [b]) => cmp(a, b))) mark('cycle', { app, effects: [...effects].sort((a, b) => a - b), path });
   const values = graph.resolveAll();
 

@@ -1,5 +1,4 @@
-// Druid feats, levels 1 to 4 (Player Core pp. 127-131, fc82.61), and the legacy ones with no remastered version or that a legacy
-// order gives. Each was read in full; those that need nothing on the sheet are in review/no_rules.js, and Enhanced Familiar is in
+// Druid feats, levels 1 to 4 (Player Core pp. 127-131, fc82.61), and the older versions of them. Each was read in full; those that need nothing on the sheet are in review/no_rules.js, and Enhanced Familiar is in
 // feat/wizard.js.
 import { BY_RANK, HALF_LEVEL_MIN_1 } from '../../modules.js';
 import { FAMILIAR } from '../../rules.js';
@@ -14,6 +13,8 @@ const resists = (entry_id, type, bonus_type, against) => ({ entry_id,
 // [id, name, its initial order spell, the spell's AoN id, remastered where there is one]
 const ORDERS = [['animal', 'Animal', 'heal animal', 1855], ['cultivation', 'Cultivation', 'cornucopia', 1856], ['flame', 'Flame', 'wildfire', 1308], ['leaf', 'Leaf', 'cornucopia', 1856],
   ['spore', 'Spore', 'mushroom patch', 2442], ['stone', 'Stone', 'crushing ground', 1306], ['storm', 'Storm', 'tempest surge', 1860], ['untamed', 'Untamed', 'untamed shift', 1862], ['wave', 'Wave', 'rising surf', 1310]];
+// The older orders' (Core Rulebook pp. 131-132): [spell, AoN id], where print's isn't the one above.
+const OLDER_SPELLS = { animal: ['heal animal', 474], leaf: ['goodberry', 473], storm: ['tempest surge', 479], untamed: ['wild morph', 480] };
 const each = (node) => Object.fromEntries(ORDERS.map(([id]) => [`druid.${node}.${id}`, { base: 0 }]));
 const member = (id, name) => ({ target: 'druid.orders', op: 'add', entry: { id, name } });
 
@@ -53,8 +54,11 @@ export default [
   line('9dc18eaf-7da1-4417-8676-f210c3ad8dab', 'Plant Empathy: "You can ask questions of, receive answers from, and use the Diplomacy skill with plants and fungus." Not on the sheet'),
   // Verdant Weapon, p. 128.
   line('417945f3-4103-4f6c-a0ec-cb7af25ef24d', 'Verdant Weapon: "imprinting it with the potential of a single level 0 weapon you are trained with and that has no mechanical parts or metal components". Add that weapon as gear; the sheet doesn\'t check it'),
-  // Order Explorer, p. 129. The feat's own prerequisite says whether it's of the order picked (pf2e/prerequisites.js).
-  { entry_id: 'f67f4843-843b-4201-882f-74e00b4fefd1', repeatable: true,
+  // The Advanced Player's Guide's, p. 124.
+  line('d2eb9c99-8136-47d9-b47c-027da824bc11', 'Verdant Weapon: "imprinting it with the potential of a single level 0 weapon you are trained with and that has no mechanical parts or metal components". Add that weapon as gear; the sheet doesn\'t check it',
+    'Verdant Weapon: "It also becomes a primal focus." Not on the sheet'),
+  // Order Explorer, p. 129, and Core Rulebook p. 134, in the same words. The feat's own prerequisite says whether it's of the order picked (pf2e/prerequisites.js).
+  ...['f67f4843-843b-4201-882f-74e00b4fefd1', '760c2660-9e32-46e9-931f-cd84a2b5edd8'].map((entry_id) => ({ entry_id, repeatable: true,
     nodes: { 'druid.orders': { list: true }, ...each('own_order'), ...each('explored') },
     choices: [
       { id: 'order', level: 1, distinct: 'order-explorer', text: 'Choose an order other than your own.', options: ORDERS.map(([id, name]) => ({ id, name, when: { node: `druid.own_order.${id}`, max: 0, off: 'your own order' },
@@ -62,19 +66,22 @@ export default [
       { id: 'feat', level: 1, feat_kind: 'class', text: 'You gain a 1st-level feat that lists that order as a prerequisite.',
         from: { type: 'feat', names: ['Animal Companion', 'Leshy Familiar', 'Storm Born', 'Untamed Form', 'Wild Shape', 'Fire Lung', 'Steadying Stone', 'Shore Step'] } },
     ],
-    not_encoded: ['Order Explorer: "If you commit acts anathema to your new order, you lose all feats and abilities requiring that order but retain your other druid feats and abilities." Not on the sheet'] },
-  // Order Magic, p. 131.
-  { entry_id: '923b82fb-89fe-424f-859d-ad427afe3950', repeatable: true, nodes: each('explored'),
+    not_encoded: ['Order Explorer: "If you commit acts anathema to your new order, you lose all feats and abilities requiring that order but retain your other druid feats and abilities." Not on the sheet'] })),
+  // Order Magic, p. 131, and Core Rulebook p. 135, with the older orders' spells.
+  ...[['923b82fb-89fe-424f-859d-ad427afe3950', {}], ['5fd776dc-58e1-4545-a4ee-6fe9f1f48d56', OLDER_SPELLS]].map(([entry_id, older]) => ({ entry_id, repeatable: true, nodes: each('explored'),
     choices: [{ id: 'order', level: 1, distinct: 'order-magic', text: 'Choose an order you have selected with Order Explorer.',
-      options: ORDERS.map(([id, name, spell, aonid]) => ({ id, name, when: { node: `druid.explored.${id}`, min: 1, off: 'not an order you selected with Order Explorer' }, effects: [focus(spell, aonid)] })) }] },
-  // Poison Resistance, p. 129, and Fire Resistance, Secrets of Magic p. 199.
+      options: ORDERS.map(([id, name, ...spell]) => ({ id, name, when: { node: `druid.explored.${id}`, min: 1, off: 'not an order you selected with Order Explorer' }, effects: [focus(...(older[id] ?? spell))] })) }] })),
+  // Poison Resistance, p. 129 and Core Rulebook p. 77, and Fire Resistance, Secrets of Magic p. 199.
   resists('e5aef90d-715d-430b-bfa2-3b96337fe890', 'poison', 'status', 'poisons'),
+  resists('482c48b3-592d-4d51-8bca-8c6dfb06f17f', 'poison', 'status', 'poisons'),
   resists('c92f2706-5fd9-4b31-8f91-a1ba4f83c72e', 'fire', 'circumstance', 'fire effects'),
-  // Leshy Familiar Secrets, p. 130: one more a day, from its own three.
-  { entry_id: '66cc9635-53ce-4e28-bd45-d2963a2f8a6c', nodes: { 'familiar.abilities_per_day': { base: 0 } }, effects: [{ target: 'familiar.abilities_per_day', value: 1 }],
-    choices: [{ id: 'ability', level: 1, daily: true, from: { type: 'familiar_ability', traits: ['leshy_familiar'] }, text: 'You can select one additional familiar ability each day, which must be one of the leshy familiar abilities.' }] },
+  // Leshy Familiar Secrets, p. 130, and Advanced Player's Guide p. 124: one more a day, from its own three (Purify Air isn't the same).
+  ...[['66cc9635-53ce-4e28-bd45-d2963a2f8a6c', 'leshy_familiar'], ['94657c4b-1f2e-4f2f-b0ce-a5033ccfcb10', 'leshy_familiar_older']].map(([entry_id, trait]) => ({ entry_id, nodes: { 'familiar.abilities_per_day': { base: 0 } }, effects: [{ target: 'familiar.abilities_per_day', value: 1 }],
+    choices: [{ id: 'ability', level: 1, daily: true, from: { type: 'familiar_ability', traits: [trait] }, text: 'You can select one additional familiar ability each day, which must be one of the leshy familiar abilities.' }] })),
   // Anthropomorphic Shape, p. 129.
   line('4f6fe91e-aa62-477f-b463-f3bb8d7d4707', 'Anthropomorphic Shape: "You add the shapes listed in *humanoid form* to your untamed form list." The forms aren\'t on the sheet'),
+  // Thousand Faces, Core Rulebook p. 135.
+  line('14df2268-bc1a-4662-84a0-dbad00f0100f', 'Thousand Faces: "You add the forms listed in *humanoid form* to your *wild shape* list." The forms aren\'t on the sheet'),
   // Fire Lung, Shore Step and Steadying Stone, Secrets of Magic p. 198.
   line('e9c3fe90-7af3-4ac2-8ebf-c7ad5fea59f8', 'Fire Lung: "You can breathe normally in areas of ash and smoke without risk of suffocation, and you ignore the concealed condition from smoke." Not on the sheet',
     'Fire Lung: "You need only a successful DC 10 flat check to recover from persistent fire damage, rather than DC 15 (and the DC when receiving particularly effective assistance is 5 instead of 10)." Not on the sheet'),
