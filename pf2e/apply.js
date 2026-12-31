@@ -192,11 +192,15 @@ const wields = (weapon, base) => {
 };
 const itemBonus = (mods, subtype) =>
   Math.max(0, ...(Array.isArray(mods) ? mods : []).filter((m) => m?.bonus_type === 'item' && m.subtype === subtype && Number.isFinite(m.bonus_value)).map((m) => m.bonus_value));
+// A mode's own damage, without what a property rune's published effect added (fc82.81): each such entry has rune, the rune's
+// name in lower case without its grade.
+export const ownDamage = (mode) => (Array.isArray(mode?.damage) ? mode.damage : []).filter((d) => d?.rune === undefined);
+export const runeEntries = (mode) => (Array.isArray(mode?.damage) ? mode.damage : []).filter((d) => typeof d?.rune === 'string');
 export function itemRunes(item) {
   const sb = item.stat_block;
   if (sb.subtype !== 'shield' && sb.offense?.weapon_modes?.length) {
     const mode = sb.offense.weapon_modes.find(isObject) ?? {};
-    const dice = mode.damage?.[0]?.dice_count;
+    const dice = ownDamage(mode)[0]?.dice_count;
     return { potency: itemBonus(mode.modifiers, 'attack'), dice: Number.isInteger(dice) && dice > 0 ? dice : 1, resilient: 0 };
   }
   // Not a weapon: armor or a shield, or a character's plain gear (a backpack), which has no defense.
@@ -206,17 +210,19 @@ const GRADES = 'lesser|moderate|greater|major|true';
 // A composed item's property runes (data API /items/apply records them in stat_block.runes), lowercased.
 // The catalog names a grade after the rune ('Flaming (Greater)'); printed gear puts it first ('greater flaming').
 const runeWords = (r) => lower(r.name).trim().replace(new RegExp(`^(.+) \\((${GRADES})\\)$`), '$2 $1');
-export const propertyRunes = (item) => (Array.isArray(item.stat_block.runes) ? item.stat_block.runes : [])
-  .filter((r) => r?.form === 'property' && typeof r.name === 'string').map(runeWords);
-// The same runes with what the crafter chose (data API item apply's choices, bd 3lz7g), each { name, choices? } (fc82.28).
+export const propertyRunes = (item) => propertyRuneEntries(item).map((r) => r.name);
+// The same runes with what the crafter chose (data API item apply's choices, bd 3lz7g) and the rune's own edition, which an item
+// composed before 2027 lacks: each { name, choices?, edition? } (fc82.28).
 export const propertyRuneEntries = (item) => (Array.isArray(item.stat_block.runes) ? item.stat_block.runes : [])
   .filter((r) => r?.form === 'property' && typeof r.name === 'string')
-  .map((r) => ({ name: lower(r.name).trim().replace(new RegExp(`^(.+) \\((${GRADES})\\)$`), '$2 $1'), ...(isObject(r.choices) ? { choices: r.choices } : {}) }));
+  .map((r) => ({ name: runeWords(r), ...(isObject(r.choices) ? { choices: r.choices } : {}), ...(typeof r.edition === 'string' ? { edition: r.edition } : {}) }));
 export const baseRune = (name) => name.replace(new RegExp(`^(?:${GRADES}) `), '');
-// Own keys only, so a rune named 'constructor' adds nothing. A rune and its greater form count once.
-const runeDamage = (runes, edition) => {
+// Own keys only, so a rune named 'constructor' adds nothing. A rune and its greater form count once. A mode's rune entry
+// counts only where the table doesn't have its rune already.
+const runeDamage = (item, mode, edition) => {
   const table = edition === 'legacy' ? LEGACY_PROPERTY_RUNE_DAMAGE : PROPERTY_RUNE_DAMAGE;
-  return [...new Set(runes.map(baseRune))].filter((r) => Object.prototype.hasOwnProperty.call(table, r)).map((r) => table[r]);
+  const tabled = [...new Set(propertyRunes(item).map(baseRune))].filter((r) => Object.prototype.hasOwnProperty.call(table, r));
+  return [...tabled.map((r) => table[r]), ...runeEntries(mode).filter((d) => !tabled.includes(d.rune) && typeof d.formula === 'string').map(({ rune: _, dice_count: _c, die_size: _s, ...d }) => copy(d))];
 };
 const tier = (n, word) => (n > 0 ? `${['', '', 'greater ', 'major '][n] ?? ''}${word} ` : '');
 
@@ -363,7 +369,8 @@ function equipWeapon(out, item, replaces) {
     const better = (x, y) => { const [a, b] = [rank(x), rank(y)]; const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 ? a[i] > b[i] : JSON.stringify(x.attack) < JSON.stringify(y.attack); };
     const ref = pool.reduce((a, b) => (better(b, a) ? b : a)).attack;
     const [, count, , refFlat = 0] = ref.damage[0].formula.match(DICE);
-    const die = Number.isInteger(mode.damage?.[0]?.die_size) ? mode.damage[0].die_size : (mode.damage?.[0]?.formula ?? '').match(DICE)?.[2];
+    const [main] = ownDamage(mode);
+    const die = Number.isInteger(main?.die_size) ? main.die_size : (main?.formula ?? '').match(DICE)?.[2];
     if (!die) return { reason: `${item.name} has no damage dice`, broken: true };
     const traits = strikeTraits(item, mode, kind, { zero: true });
     const str = Number.isInteger(sb.statistics?.str) ? sb.statistics.str : 0;
@@ -385,8 +392,8 @@ function equipWeapon(out, item, replaces) {
           attack_type: kind,
           bonus: { bonuses: [first, first - step, first - 2 * step], subtype: 'attack_bonus', type: 'stat_block_section' },
           damage: [
-            { damage_type: mode.damage[0].damage_type, formula: `${dice}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' },
-            ...runeDamage(propertyRunes(item), out.edition).map((d) => ({ ...d, subtype: 'attack_damage', type: 'stat_block_section' })),
+            { damage_type: main.damage_type, formula: `${dice}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`, subtype: 'attack_damage', type: 'stat_block_section' },
+            ...runeDamage(item, mode, out.edition).map((d) => ({ ...d, subtype: 'attack_damage', type: 'stat_block_section' })),
             // Templates applied before the equip (Elite's +2): the new Strike inherits them from its base, as it does the attack bonus.
             ...ref.damage.slice(1).filter(templateDamage).map(copy),
           ],

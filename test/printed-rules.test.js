@@ -588,6 +588,41 @@ test('runes: holy is 1d4 spirit, 2d4 vs. unholy, offered only on its Strike; leg
   assert.equal(strikeOf(vit.doc, vit.id(0)).damage[0].notes, '+2d6 persistent vitality vs. undead');
 });
 
+test("runes: a damage entry the item apply marked with its rune (fc82.81) isn't counted beside the engine's own; a rune the engine doesn't have counts from it", () => {
+  const MARKED = read('composed/longsword_potency_striking_flaming_marked');
+  // item: a composed item; the host loads it whatever the ref says.
+  const made = (item) => runed([composedRef([POTENCY, STRIKING, FLAMING])], { edit: () => JSON.parse(JSON.stringify(item)) });
+  const damage = ({ doc, id }) => strikeOf(doc, id(0)).damage.map((d) => [d.formula, d.damage_type, d.notes, d.persistent]);
+  const change = (f) => { const x = JSON.parse(JSON.stringify(MARKED)); f(x.stat_block.runes, x.stat_block.offense.weapon_modes[0], x); return x; };
+  const properties = (item) => { const { r, id } = made(item); return r.not_encoded.find((x) => x.app === id(0)).rules.filter((t) => t.startsWith('Property')); };
+  const before = runed([composedRef([POTENCY, STRIKING, FLAMING])]);
+  assert.deepEqual([damage(made(MARKED)), properties(MARKED)], [damage(before), ['Property rune flaming: only its extra damage is on the sheet']]);
+  assert.deepEqual(damage(made(MARKED)).map((d) => d.slice(0, 2)), [[damage(before)[0][0], 'slashing'], ['1d6', 'fire']]);
+  assert.match(damage(before)[0][0], /^2d8/);
+  assert.deepEqual(strikeOf(made(MARKED).doc, made(MARKED).id(0)).bonus, strikeOf(before.doc, before.id(0)).bonus);
+  // Whichever the item apply lists first, the weapon's own dice are the main damage.
+  assert.deepEqual(damage(made(change((_, m) => m.damage.reverse()))), damage(before));
+  // A record twice, or with its greater form, is one rune; with no marked entry (an item saved earlier) the table's counts.
+  assert.deepEqual(damage(made(change((runes) => runes.push({ ...runes[2] }, { ...runes[2], name: 'Flaming (Greater)' })))), damage(before));
+  assert.deepEqual(damage(made(change((_, m) => m.damage.pop()))), damage(before));
+  // Decaying isn't in the table: its entry counts, once, and says the rest isn't on the sheet.
+  const decaying = change((runes, m) => { runes[2].name = 'Decaying'; m.damage[1] = { ...m.damage[1], damage_type: 'void', formula: '1d4', die_size: 4, rune: 'decaying' }; });
+  assert.deepEqual([damage(made(decaying)).slice(1), properties(decaying)], [[['1d4', 'void', undefined, undefined]], ['Property rune decaying: only its extra damage is on the sheet']]);
+  assert.equal(made(decaying).r.graph.explain(`strikes.${made(decaying).id(0)}.melee.damage`).components[1].rune, 'decaying');
+  // An entry whose record is gone still counts.
+  assert.deepEqual(damage(made(change((runes) => runes.pop()))).slice(1), [['1d6', 'fire', undefined, undefined]]);
+  // A mode with nothing but a rune's damage has no Strike of its own.
+  const { doc, id } = made(change((_, m) => m.damage.shift()));
+  assert.ok(!Object.entries(doc.paths).some(([p, x]) => /offensive_actions\/\d+$/.test(p) && x.app === id(0)));
+});
+
+test("runes: a rune's own edition says which printing's damage it is, before the weapon's", () => {
+  const holy = (edition, weapon) => { const { doc, id } = runed([composedRef([POTENCY, STRIKING, HOLY])], { edit: (x) => { x.edition = weapon; if (edition) x.stat_block.runes[2].edition = edition; return x; } }); return strikeOf(doc, id(0)).damage.slice(1).map((d) => d.damage_type).concat(strikeOf(doc, id(0)).damage[0].notes ?? []); };
+  assert.deepEqual([holy('legacy', 'remastered'), holy('remastered', 'legacy'), holy(undefined, 'legacy'), holy(undefined, 'remastered')], [['+1d6 good vs. evil'], ['spirit'], ['+1d6 good vs. evil'], ['spirit']]);
+  const greater = (names) => { const { doc, id } = runed([composedRef([POTENCY, STRIKING, HOLY])], { edit: (x) => { const [a, b, c] = x.stat_block.runes; x.stat_block.runes = [a, b, ...names.map((name) => ({ ...c, name }))]; return x; } }); return strikeOf(doc, id(0)).damage[0].notes; };
+  assert.deepEqual([['Vitalizing', 'Vitalizing (Greater)'], ['Vitalizing (Greater)', 'Vitalizing']].map(greater), Array(2).fill('+2d6 persistent vitality vs. undead'));
+});
+
 test('runes: an unknown property rune is not_encoded and adds nothing; a two-mode weapon\'s striking raises the mode its Strike uses', () => {
   const odd = runed([composedRef([POTENCY, STRIKING, HOLY])], { edit: (x) => { x.stat_block.runes[2].name = 'Kinslayer'; return x; } });
   assert.equal(strikeOf(odd.doc, odd.id(0)).damage.length, 1);
