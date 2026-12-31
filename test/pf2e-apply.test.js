@@ -856,6 +856,8 @@ test("a rename keeps a rune's choices, and one of a wrong shape fails (4fnk6)", 
     const r = applyStep(armed(), rename('dagger', { runes: [rune(c)] }));
     assert.deepEqual([r.status, /choices/.test(r.reason)], ['failed', true], JSON.stringify(c)?.slice(0, 60));
   }
+  // The same name, with only a choice made.
+  assert.deepEqual(gearLine(apply(armed(), rename(gearLine(armed()).name, { runes: [rune({ damage_type: 'cold' })] }))).runes, [rune({ damage_type: 'cold' })]);
   assert.equal(applyStep(armed(), rename('dagger', { material: { ...rune({ a: 'x' }), grade: 'low' } })).status, 'failed', 'not on a material');
   // The line's own choices (a ring of fire resistance) stay, and params.gear doesn't take them.
   const ring = armed({ choices: { damage_type: 'fire' } });

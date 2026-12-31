@@ -109,6 +109,12 @@ export const ARMOR_RESISTANCE_RUNES = {
   'energy-absorbing': { value: 5, greater: 10, types: ['acid', 'cold', 'electricity', 'fire'],
     text: 'its reaction, which deals damage of its type when it resists damage from a foe (4d6 at greater), isn\'t encoded' },
 };
+// Which runes ask the crafter for something, for a picker (ipu6q): by the rune's name in lower case without its grade, the key its
+// answer goes under in the rune's choices, and what the book lists. A list is one option of several traits. Bane is Secrets of Magic's.
+export const RUNE_CHOICES = {
+  ...Object.fromEntries(Object.entries(ARMOR_RESISTANCE_RUNES).map(([rune, { types }]) => [rune, { key: 'damage_type', options: types }])),
+  bane: { key: 'creature_trait', options: ['aberration', 'animal', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'monitor', 'ooze', ['fungus', 'plant']] },
+};
 export const RESISTANCES = ['acid', 'bleed', 'bludgeoning', 'cold', 'electricity', 'energy', 'fire', 'force', 'mental', 'physical', 'piercing',
   'poison', 'precision', 'slashing', 'sonic', 'spirit', 'vitality', 'void'];
 

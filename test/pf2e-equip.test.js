@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { applyStep, gearEntry, strikeTraits, tagItems, untagItems } from '../pf2e/apply.js';
+import { RUNE_CHOICES } from '../pf2e/rules.js';
 
 // Trimmed from pfsrd2-data (schema 1.4): Boggard Warrior and Scout, and catalog items. Inline so goja runs it.
 const link = (name, aonid, obj) => ({ links: [{ alt: name, aonid, 'game-obj': obj, name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' });
@@ -1053,6 +1054,20 @@ test('runes and a material: the silver longsword is swapped away and unequipped 
   assert.deepEqual(gearOf(apply(out, step('equip', { item: DAGGER, replaces: strikeId }))).filter((n) => /longsword|dagger/.test(n)), ['dagger']);
   const off = apply(out, step('unequip', { target: gearId(out, line), item: SILVER }));
   assert.deepEqual([gearOf(off).includes(line), strikes(off).some(([w]) => w === 'longsword')], [false, false]);
+});
+
+test("a shield's reinforcing rune is in its line's name and links (ipu6q)", () => {
+  const shield = (name, ids = { aonid: 2811, 'game-obj': 'Equipment' }) => ({ name: 'Steel Shield', aonid: 3, 'game-obj': 'Shields', stat_block: { subtype: 'shield', defense: { ac_bonus: { bonus_type: 'shield', bonus_value: 2 }, hitpoints: { hardness: 13, hp: 104, break_threshold: 52 } }, runes: [{ form: 'fundamental', slot: 'reinforcing', name, ...ids }] } });
+  const out = tagItems(apply(warrior(), step('equip', { item: shield('Reinforcing Rune (Supreme)') })), '01EQ');
+  const line = out.stat_block.gear.at(-1);
+  assert.deepEqual([line.name, line.links.map((l) => [l.name, l.aonid])], ['supreme reinforcing steel shield', [['supreme reinforcing', 2811], ['steel shield', 3]]]);
+  assert.equal(gearEntry(shield('Reinforcing Rune', {})).name, 'reinforcing steel shield');
+  assert.equal(gearEntry(shield('Reinforcing Rune', {})).links.length, 1, 'no aonid, no link');
+  assert.deepEqual(apply(out, step('unequip', { target: gearId(out, line.name), item: shield('Reinforcing Rune (Supreme)') })).stat_block.gear.map((g) => g.name), gearOf(warrior()));
+});
+
+test('the runes that ask for a choice, by name without a grade', () => {
+  assert.deepEqual(Object.entries(RUNE_CHOICES).map(([rune, c]) => [rune, c.key, c.options.length]), [['energy-resistant', 'damage_type', 4], ['energy-absorbing', 'damage_type', 4], ['bane', 'creature_trait', 13]]);
 });
 
 test('runes: characters share it; a shield\'s own Strikes never take a reinforcing rune\'s Magical', () => {
