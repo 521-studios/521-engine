@@ -17,3 +17,4 @@ Also (fc82.38), from pfsrd2-data at 4550874b32: Player Core's Guard, in backgrou
 Also (fc82.40), from pfsrd2-data at c1ae6bd8cc: the other six Player Core ancestries and every other Player Core heritage, in ancestries/player_core/ and heritages/player_core/.
 Also (fc82.42 PR 3), from pfsrd2-data at c1ae6bd8cc: ten spells, in spells/: Player Core's Detect Magic, Shield, Fireball, Force Barrage, Mist, Mystic Armor, Heal and Veil of Privacy, the Core Rulebook's Fireball, and NPC Core's 500 Toads.
 Also (fc82.42 PR 4), from pfsrd2-data at c1ae6bd8cc: Player Core's 14 Wizard feats up to 5th level, and Magical Shorthand, in feats/player_core/.
+Also (fc82.42 PR 5), from pfsrd2-data at c1ae6bd8cc: Player Core's Bard, its four muses, Fear, Soothe, Counter Performance and Courageous Anthem, Howl of the Wild's Zoophonia, and the Core Rulebook's Enigma.

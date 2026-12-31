@@ -386,9 +386,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // any number, a number that many copies (fc82.39: "up to three times"), anything else one.
   const copies = new Map();
   // Equipped items aren't counted: owning two daggers isn't a rules problem.
+  // Nor are spells learned at a rank: Fear at 1st and at 3rd are two, and adds (below) marks the same one twice.
   const equipped = new Set(on.filter((s) => s.kind === 'equip').map((s) => s.id));
   for (const [path, a] of [...apps].sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
-    if (!equipped.has(path)) copies.set(a.record.id, [...(copies.get(a.record.id) ?? []), path]);
+    if (!equipped.has(path) && a.from.via?.adds?.rank === undefined) copies.set(a.record.id, [...(copies.get(a.record.id) ?? []), path]);
   }
   for (const [record, [first, ...rest]] of copies) {
     const r = apps.get(first).record.repeatable;
@@ -433,20 +434,40 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const inForce = (e, at) => (e.level ?? 0) <= level && (e.taken_by === undefined || at <= e.taken_by);
   // Load in a fixed order: by level, then by application path (doc 14 §5, step 5). A global node a second
   // application declares is shared; a different base or data marks node_conflict.
-  // adds (fc82.42): a choice or grant that puts its record on a list, a spell in a spellbook. A copy of one already there,
-  // another printing included (its entry has the same id), is marked repeated and adds nothing: the first one's entry stays.
+  // unless: '<choice id>' (fc82.42): the effect stops counting once a pick of that choice of its record's applies, unless that's
+  // crossed out whole. A muse's spell, swapped for another.
+  const swapped = new Set([...apps].flatMap(([p, { from }]) => (from.parent !== undefined && from.via?.id !== undefined && !crossed.get(p)?.whole ? [`${from.parent}/${from.via.id}`] : [])));
+  const outOf = (app, record) => {
+    const gone = (record.effects ?? []).flatMap((e, i) => (e?.unless !== undefined && swapped.has(`${app}/${e.unless}`) ? [i] : []));
+    return gone.length ? new Set([...gone, ...(crossedOut(app, record) ?? [])]) : crossedOut(app, record);
+  };
+  // adds (fc82.42): a choice or grant that puts its record on a list, a spell in a spellbook; { list, rank } for one learned at a
+  // rank (a repertoire's), which its id then has. A copy of one already there, another printing included (its entry has the
+  // same id), or of one a record's own effect gives, is marked repeated and adds nothing: the first one's entry stays.
   const added = new Map(); // app -> its record with that entry
   const has = new Map(); // list and entry id -> the first app that adds it
-  for (const [path, { record, from }] of [...apps].filter(([p, a]) => a.from.via?.adds !== undefined && !crossed.get(p)?.whole).sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
-    const entry = { ...entryFor(record), ref: from.ref };
-    const key = `${from.via.adds}\u0000${entry.id}`;
+  const adding = [...apps].filter(([p, a]) => a.from.via?.adds !== undefined && !crossed.get(p)?.whole).sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q));
+  const addsTo = ({ adds }) => (adds === Object(adds) ? adds : { list: adds });
+  const onto = new Set(adding.map(([, a]) => addsTo(a.from.via).list));
+  if (onto.size) for (const [path, { record, level: at }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
+    const out = outOf(path, record);
+    (record.effects ?? []).forEach((e, i) => {
+      const key = `${e?.target}\u0000${e?.entry?.id}`;
+      if (e?.op === 'add' && onto.has(e.target) && e.entry && inForce(e, at) && !out?.has(i) && !has.has(key)) has.set(key, path);
+    });
+  }
+  for (const [path, { record, from }] of adding) {
+    const { list, rank } = addsTo(from.via);
+    const e = entryFor(record);
+    const entry = { ...e, ...(rank === undefined ? {} : { id: `${e.id}_${rank}`, level: rank, own_level: e.level }), ref: from.ref };
+    const key = `${list}\u0000${entry.id}`;
     if (!has.has(key)) {
       has.set(key, path);
-      added.set(path, { ...record, effects: [...(record.effects ?? []), { target: from.via.adds, op: 'add', entry }] });
+      added.set(path, { ...record, effects: [...(record.effects ?? []), { target: list, op: 'add', entry }] });
     } else if (!marks.some((m) => m.code === 'repeated' && m.app === path)) mark('repeated', { app: path, record: record.id, first: has.get(key) });
   }
   const unsorted = [
-    ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: added.get(path) ?? record, user, crossed: crossedOut(path, record) })),
+    ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: added.get(path) ?? record, user, crossed: outOf(path, record) })),
     ...expansions.values(),
     ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user,
       // Nobody can change a grant's answer, so it goes when what it answers is crossed out whole; a person's pick stays (fc82.39).
