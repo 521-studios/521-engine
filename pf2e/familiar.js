@@ -1,0 +1,58 @@
+// The character document's character.familiar (bd_521Studios-jylja; Player Core pp. 212 and 259), its parts in the creature
+// shapes. It isn't a stat block: it "doesn't have or use its own attribute modifiers". write() (character.js) hands over what it uses.
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+export function familiarSection({ result, graph, value, live, picked, spellcasting, section, title, place }) {
+  // Two sources are one familiar.
+  const bases = live.filter((a) => a.record.id === 'pf2e:familiar').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
+  const base = bases[0];
+  if (!base) return undefined;
+  const at = '/character/familiar';
+  const held = (list) => (result.held?.[`familiar.${list}`] ?? []).filter((e) => typeof e.id === 'string').map((e) => ({ ...e, name: typeof e.name === 'string' && e.name.trim() ? e.name : title(e.id) }));
+  const level = value('level');
+  // "Your spellcasting attribute modifier + your level instead of 3 + your level if it's higher": the class's that gives it.
+  const byPath = new Map(result.applications.map((a) => [a.path, a]));
+  let giver = base;
+  while (giver && giver.record.type !== 'class') giver = byPath.get(giver.parent ?? giver.slot?.slice(0, giver.slot.lastIndexOf('/')));
+  const { attribute } = spellcasting.find((c) => c.class === giver?.record.name) ?? spellcasting[0] ?? {};
+  const casting = attribute ? value(`attributes.${attribute}`) : 0;
+  const keen = level + Math.max(3, casting);
+  // "Equal to yours before applying circumstance or status bonuses or penalties": by type, a switched-on one's too.
+  const yours = (n) => graph.explain(n).modifiers.filter((m) => m.kept !== false && ['circumstance', 'status'].includes(m.bonus_type)).reduce((v, m) => v - m.value, value(n));
+
+  const speeds = Object.fromEntries(['land', 'swim', 'climb', 'fly', 'burrow'].map((s) => [s, value(`familiar.speed.${s}`)]));
+  if (value('familiar.amphibious') > 0) speeds.land = speeds.swim = Math.max(speeds.land, speeds.swim);
+  const movement = Object.entries(speeds).filter(([, v]) => v > 0).map(([s, v]) => section('speed', { movement_type: s === 'land' ? 'walk' : s, name: `${s === 'land' ? '' : `${s} `}${v} feet`, value: v }));
+  const senses = held('senses').filter((e, _, all) => e.id !== 'low_light_vision' || !all.some((x) => x.id === 'darkvision')).map((e) => section('ability', { name: e.name, ability_type: 'special_sense',
+    ...(typeof e.acuity === 'string' ? { modifiers: [section('modifier', { name: e.acuity })] } : {}), ...(Number.isFinite(e.range) ? { range: section('range', { range: e.range, text: `${e.range} feet`, unit: 'feet' }) } : {}) }));
+  const resists = value('familiar.major_resistance') > 0 ? level : Math.max(1, Math.floor(level / 2));
+  const resistances = held('resistances').map((e) => section('resistance', { name: e.name, value: resists }));
+  const immunities = held('immunities').map((e) => section('immunity', { name: e.name })).sort((a, b) => cmp(a.name, b.name));
+  const languages = held('languages').map((e) => section('language', { name: e.name }));
+  const skills = [['Acrobatics', keen], ['Stealth', keen], ...held('skills').map((e) => [e.name, level + casting])].sort(([a], [b]) => cmp(a, b)).map(([name, v]) => section('skill', { name, value: v }));
+
+  const abilities = [
+    ...held('fixed').filter((e) => typeof e.text === 'string').map((e) => ({ row: { name: e.name, kind: 'fixed', text: e.text }, app: (e.sources ?? []).map((s) => s.slice(s.lastIndexOf('@') + 1)) })),
+    ...live.filter((a) => a.record.type === 'familiar_ability').map((a) => ({ row: { name: a.record.name, kind: a.record.kind, ...(a.record.text ? { text: a.record.text } : {}),
+      ...(Number.isInteger(a.record.aonid) ? { aonid: a.record.aonid } : {}), ...(a.record.source ? { source: a.record.source } : {}), ...picked(a) }, app: [a.path] }))
+      .sort((a, b) => cmp(a.row.name, b.row.name) || cmp(a.app[0], b.app[0])),
+  ];
+  abilities.forEach((x, i) => place(`${at}/abilities/${i}`, { app: x.app }));
+  place(at, { app: [base.path] });
+  place(`${at}/abilities_per_day`, { node: 'familiar.abilities' });
+  const said = (id) => { const p = bases.map((b) => result.picks.find((x) => x.slot === `${b.path}/${id}`)).find(Boolean); return p ? { [id]: typeof p.name === 'string' && p.name.trim() ? p.name : title(p.value) } : {}; };
+  return {
+    ...said('name'), ...said('animal'), level, size: 'Tiny', traits: held('traits').map((e) => ({ name: e.name, type: 'trait' })).sort((a, b) => cmp(a.name, b.name)),
+    senses: section('senses', { perception: section('perception', { value: keen }), special_senses: senses }),
+    skills, other_skills: level,
+    ...(languages.length ? { languages: section('languages', { languages }) } : {}),
+    defense: section('defense', {
+      ac: section('armor_class', { value: yours('ac') }),
+      saves: section('saves', Object.fromEntries([['fort', 'Fort', 'fortitude'], ['ref', 'Ref', 'reflex'], ['will', 'Will', 'will']].map(([k, name, n]) => [k, section('save', { name, value: yours(`saves.${n}`) })]))),
+      hitpoints: [section('hitpoints', { hp: level * value('familiar.hp_per_level'), ...(immunities.length ? { immunities } : {}), ...(resistances.length ? { resistances } : {}) })],
+    }),
+    speed: section('speeds', { movement }),
+    abilities_per_day: value('familiar.abilities'),
+    abilities: abilities.map((x) => x.row),
+  };
+}

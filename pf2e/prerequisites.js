@@ -6,6 +6,7 @@
 // A part is one of the "; "-separated pieces, all of which must hold. It's read as a list joined by "or", or by "and" and
 // commas; one that mixes the two, or an "and" with a piece that isn't read, isn't read. What can be read: a rank ("expert in
 // *Stealth*"), an attribute ("Strength +2", legacy "Strength 14"), and a feat, class feature, heritage or subclass by the link print gives its name.
+// A familiar's ability says what it needs in its record's needs (records/familiar_ability), read as of now.
 // Everything is as it was at the level the feat was taken, with all that was gained at that level. A daily pick is as of now.
 import { entryId } from './records.js';
 import { OVERLAYS } from './records/index.js';
@@ -117,6 +118,22 @@ export function withPrerequisites(result) {
 
   const marks = [];
   const prerequisites = [];
+  // A need: { ability: id }, { list, id } (or pick: its choice whose answer is the id), or { node, min, max } (a * in it is any one). One that names nothing here is lacking.
+  const has = (need, path) => {
+    if (need.ability) return live.some((x) => x.record.id === need.ability);
+    if (need.list) {
+      const ids = need.pick ? list(result.picks).filter((p) => p.slot === `${path}/${need.pick}`).map((p) => p.value) : [need.id];
+      return ids.every((x) => list(result.held?.[need.list]).some((e) => e.id === x));
+    }
+    const parts = need.node.split('*');
+    const names = parts.length === 1 ? [need.node] : graph.names().filter((n) => n.startsWith(parts[0]) && n.endsWith(parts[1]));
+    const v = Math.max(0, ...names.filter((n) => graph.hasNode(n)).map((n) => graph.resolve(n)));
+    return v >= (need.min ?? -Infinity) && v <= (need.max ?? Infinity);
+  };
+  for (const a of live) {
+    const lacks = a.user || a.record.type !== 'familiar_ability' ? [] : list(a.record.needs).filter((x) => !has(x, a.path)).map((x) => x.text);
+    if (lacks.length) marks.push({ code: 'prerequisite', app: a.path, text: lacks.join('; '), kind: 'rule', ...(a.why !== undefined ? { why: a.why } : {}) });
+  }
   for (const a of live) {
     const feat = a.record.type === 'feat' ? a.record.json?.feat : undefined;
     if (a.how !== 'picked' || a.user || typeof feat?.prerequisite !== 'string') continue;

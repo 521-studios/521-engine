@@ -752,6 +752,585 @@
         }
       }
     },
+    "pf2e_familiar": {
+      "description": "The character's familiar (Player Core pp. 212, 259), its parts in the creature shapes. Not a stat block: it has no attribute modifiers. Absent when there is none.",
+      "type": "object",
+      "required": [
+        "level",
+        "size",
+        "traits",
+        "senses",
+        "skills",
+        "other_skills",
+        "defense",
+        "speed",
+        "abilities_per_day",
+        "abilities"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "What the player calls it."
+        },
+        "animal": {
+          "type": "string",
+          "description": "What it is, in the player's words."
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "size": {
+          "const": "Tiny"
+        },
+        "traits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "const": "trait"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "senses": {
+          "type": "object",
+          "required": [
+            "perception",
+            "special_senses",
+            "subtype",
+            "type"
+          ],
+          "properties": {
+            "perception": {
+              "type": "object",
+              "required": [
+                "value",
+                "subtype",
+                "type"
+              ],
+              "properties": {
+                "value": {
+                  "type": "integer"
+                },
+                "subtype": {
+                  "const": "perception"
+                },
+                "type": {
+                  "const": "stat_block_section"
+                }
+              },
+              "additionalProperties": false
+            },
+            "special_senses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "ability_type",
+                  "subtype",
+                  "type"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "ability_type": {
+                    "const": "special_sense"
+                  },
+                  "modifiers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "subtype",
+                        "type"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "subtype": {
+                          "const": "modifier"
+                        },
+                        "type": {
+                          "const": "stat_block_section"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "range": {
+                    "type": "object",
+                    "required": [
+                      "range",
+                      "text",
+                      "unit",
+                      "subtype",
+                      "type"
+                    ],
+                    "properties": {
+                      "range": {
+                        "type": "integer"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "const": "feet"
+                      },
+                      "subtype": {
+                        "const": "range"
+                      },
+                      "type": {
+                        "const": "stat_block_section"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "subtype": {
+                    "const": "ability"
+                  },
+                  "type": {
+                    "const": "stat_block_section"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "subtype": {
+              "const": "senses"
+            },
+            "type": {
+              "const": "stat_block_section"
+            }
+          },
+          "additionalProperties": false
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "value",
+              "subtype",
+              "type"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "type": "integer"
+              },
+              "subtype": {
+                "const": "skill"
+              },
+              "type": {
+                "const": "stat_block_section"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "other_skills": {
+          "type": "integer",
+          "description": "Its modifier with every skill not in skills: its level."
+        },
+        "languages": {
+          "type": "object",
+          "required": [
+            "languages",
+            "subtype",
+            "type"
+          ],
+          "properties": {
+            "languages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "subtype",
+                  "type"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "subtype": {
+                    "const": "language"
+                  },
+                  "type": {
+                    "const": "stat_block_section"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "subtype": {
+              "const": "languages"
+            },
+            "type": {
+              "const": "stat_block_section"
+            }
+          },
+          "additionalProperties": false
+        },
+        "defense": {
+          "type": "object",
+          "required": [
+            "ac",
+            "saves",
+            "hitpoints",
+            "subtype",
+            "type"
+          ],
+          "properties": {
+            "ac": {
+              "type": "object",
+              "required": [
+                "value",
+                "subtype",
+                "type"
+              ],
+              "properties": {
+                "value": {
+                  "type": "integer"
+                },
+                "subtype": {
+                  "const": "armor_class"
+                },
+                "type": {
+                  "const": "stat_block_section"
+                }
+              },
+              "additionalProperties": false
+            },
+            "saves": {
+              "type": "object",
+              "required": [
+                "fort",
+                "ref",
+                "will",
+                "subtype",
+                "type"
+              ],
+              "properties": {
+                "fort": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "value",
+                    "subtype",
+                    "type"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "integer"
+                    },
+                    "subtype": {
+                      "const": "save"
+                    },
+                    "type": {
+                      "const": "stat_block_section"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "ref": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "value",
+                    "subtype",
+                    "type"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "integer"
+                    },
+                    "subtype": {
+                      "const": "save"
+                    },
+                    "type": {
+                      "const": "stat_block_section"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "will": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "value",
+                    "subtype",
+                    "type"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "integer"
+                    },
+                    "subtype": {
+                      "const": "save"
+                    },
+                    "type": {
+                      "const": "stat_block_section"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "subtype": {
+                  "const": "saves"
+                },
+                "type": {
+                  "const": "stat_block_section"
+                }
+              },
+              "additionalProperties": false
+            },
+            "hitpoints": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "hp",
+                  "subtype",
+                  "type"
+                ],
+                "properties": {
+                  "hp": {
+                    "type": "integer"
+                  },
+                  "immunities": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "subtype",
+                        "type"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "subtype": {
+                          "const": "immunity"
+                        },
+                        "type": {
+                          "const": "stat_block_section"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "minItems": 1
+                  },
+                  "resistances": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "value",
+                        "subtype",
+                        "type"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "integer"
+                        },
+                        "subtype": {
+                          "const": "resistance"
+                        },
+                        "type": {
+                          "const": "stat_block_section"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "minItems": 1
+                  },
+                  "subtype": {
+                    "const": "hitpoints"
+                  },
+                  "type": {
+                    "const": "stat_block_section"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "subtype": {
+              "const": "defense"
+            },
+            "type": {
+              "const": "stat_block_section"
+            }
+          },
+          "additionalProperties": false
+        },
+        "speed": {
+          "type": "object",
+          "required": [
+            "movement",
+            "subtype",
+            "type"
+          ],
+          "properties": {
+            "movement": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "movement_type",
+                  "name",
+                  "value",
+                  "subtype",
+                  "type"
+                ],
+                "properties": {
+                  "movement_type": {
+                    "enum": [
+                      "walk",
+                      "swim",
+                      "climb",
+                      "fly",
+                      "burrow"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "integer"
+                  },
+                  "subtype": {
+                    "const": "speed"
+                  },
+                  "type": {
+                    "const": "stat_block_section"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "subtype": {
+              "const": "speeds"
+            },
+            "type": {
+              "const": "stat_block_section"
+            }
+          },
+          "additionalProperties": false
+        },
+        "abilities_per_day": {
+          "type": "integer",
+          "description": "How many familiar or master abilities can be picked each day. The fixed ones aren't counted."
+        },
+        "abilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "fixed",
+                  "familiar",
+                  "master"
+                ],
+                "description": "fixed: it always has it (Pet, Communication, a patron's); else picked for the day."
+              },
+              "text": {
+                "type": "string"
+              },
+              "aonid": {
+                "type": "integer",
+                "description": "Its AoN Familiars id."
+              },
+              "source": {
+                "type": "object",
+                "required": [
+                  "book",
+                  "page"
+                ],
+                "properties": {
+                  "book": {
+                    "type": "string"
+                  },
+                  "page": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "picks": {
+                "description": "What the subclass's own choices hold, by choice id, a grant's answer first (fc82.39): { skill: [{ id: 'athletics', name: 'Athletics' }] } for Assurance (Athletics). Absent when it has none. A choice that takes another record isn't here: that record is an entry of its own.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "daily": {
+                        "description": "From a daily choice (Ancestral Longevity's skill, fc82.40): it can change at the next daily preparations.",
+                        "const": true
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "pf2e_character_section": {
       "description": "What a character has and a creature doesn't. Every slot is the slot of the step or grant that brought the entry, so a reader can find the choice behind it. An unfinished character (open not empty) has null for what isn't chosen yet.",
       "type": "object",
@@ -1163,6 +1742,9 @@
             },
             "additionalProperties": false
           }
+        },
+        "familiar": {
+          "$ref": "#/$defs/pf2e_familiar"
         },
         "spellcasting": {
           "description": "One entry for each class that casts spells (fc82.42). tradition is absent when print gives none or both and no one patron has given a Witch's (fc82.58), type when print doesn't say; attribute, attack and dc when its attribute isn't read; cantrips and slots (a count for each spell rank it has) when it prints no table or one that isn't read. Absent when no class casts.",

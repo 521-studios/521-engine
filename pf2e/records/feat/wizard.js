@@ -1,5 +1,7 @@
 // Wizard feats, levels 1 to 5 (Player Core pp. 101, 128-129, 186-187, 201-202, fc82.42). Each was read in full; those that need
 // nothing on the sheet are in review/no_rules.js.
+import { FAMILIAR, FAMILIAR_ABILITIES } from '../../rules.js';
+
 const SHORTHAND = { name: 'Magical Shorthand', entry_id: '7aec0f58-57d9-45f1-9859-eb1a678f1bb6', game_id: '899e9c0be8fccde0b2f8d9926d50715b', version: '1.0', book: 'Player Core', page: 258 };
 
 export default [
@@ -14,9 +16,8 @@ export default [
   // Energy Ablation, p. 201.
   { entry_id: '4db0ddbf-1102-4a18-ae81-47cc4cf685b7', not_encoded: ['Energy Ablation: "you gain resistance to an energy damage type of your choice equal to the spell’s rank. The resistance lasts until the end of your next turn." Not on the sheet'] },
   // Familiar, p. 201, and Enhanced Familiar, p. 129.
-  { entry_id: '15a1fa59-5c91-4e36-965d-db8c05a2c37d', not_encoded: ['Familiar: "You gain a familiar." It isn\'t on the sheet'] },
-  { entry_id: 'f5b0961b-ed52-4759-b0ec-b9c4ce587557', not_encoded: ['Enhanced Familiar: "You can select four familiar or master abilities each day, instead of two." Not on the sheet',
-    'Enhanced Familiar: "[Witch] Add the bonus familiar abilities you gain for being a witch to this amount. [Wizard] If your arcane thesis is improved familiar attunement, your familiar\'s base number of familiar abilities, before adding any extra abilities from the arcane thesis, is four." Not on the sheet'] },
+  { entry_id: '15a1fa59-5c91-4e36-965d-db8c05a2c37d', grants: [{ id: 'familiar', level: 1, ref: FAMILIAR }] },
+  { entry_id: 'f5b0961b-ed52-4759-b0ec-b9c4ce587557', nodes: FAMILIAR_ABILITIES, effects: [{ target: 'familiar.abilities', value: 2 }] },
   // Spell Protection Array, p. 202.
   { entry_id: 'a195bf9c-57eb-4641-92c7-cdf7a18e2e6e', effects: ['fortitude', 'reflex', 'will'].map((s) => ({ target: `saves.${s}`, value: 1, bonus_type: 'status', situation: 'against magic, in a Spell Protection Array' })) },
   // Spellbook Prodigy, p. 201.
