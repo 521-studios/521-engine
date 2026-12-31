@@ -593,16 +593,62 @@ const hitsIn = (ability, needle, fields = prose(ability)) =>
   fields.flatMap((field) => wholeAt(valueAt(ability, field), needle).map((start) => ({ field, start, end: start + needle.length })));
 const swapAt = (s, hits, to) => hits.reduceRight((acc, h) => acc.slice(0, h.start) + to + acc.slice(h.end), s);
 
+// Every DC an ability stores: its saves and its checks (1n2za), and those of its degrees of success, each { entry, degree? }.
+const dcEntries = (ability) => [ability, ...listOr(ability.degree_effects).filter(isObject)]
+  .flatMap((x) => [...listOr(x.saving_throw), ...listOr(x.checks)].filter((e) => Number.isFinite(e?.dc)).map((entry) => ({ entry, ...(x === ability ? {} : { degree: x.degree }) })));
+// Each "DC n" in fields that a stored DC has, as { field, start, end, all, owner }: all the entries with that DC, and the one
+// the words are about. Two of one number are told apart by the words each was printed with, the longest winning: in
+// "DC 33, … Escape DC 33" the second is "Escape DC 33"'s. No owner if they can't be. was: entry -> its { dc, text } before a change.
+function dcMentions(ability, fields, was = new Map()) {
+  const entries = dcEntries(ability).map((e) => ({ dc: e.entry.dc, text: e.entry.text, ...was.get(e.entry), ...e }));
+  // The words may have emphasis the entry's text lacks: "*Escape* DC 33".
+  const spans = (e, s) => (typeof e.text !== 'string' || !e.text.trim() ? [] : [...s.matchAll(new RegExp(e.text.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\*{0,2}\\s+\\*{0,2}'), 'g'))].map((m) => [m.index, m.index + m[0].length]));
+  return [...new Set(entries.map((e) => e.dc))].flatMap((dc) => {
+    const same = entries.filter((e) => e.dc === dc);
+    return hitsIn(ability, `DC ${dc}`, fields).map((h) => {
+      // A degree's own DC is in that degree's words, when it has any.
+      const here = same.filter((e) => e.degree === undefined || e.degree === h.field || typeof ability[e.degree] !== 'string');
+      const all = here.length ? here : same;
+      const told = all.map((e) => ({ e, own: e.degree === h.field, length: Math.max(-1, ...spans(e, valueAt(ability, h.field)).filter(([a, b]) => a <= h.start && b >= h.end).map(([a, b]) => b - a)) }))
+        .filter((x) => x.length > 0).sort((a, b) => b.length - a.length || b.own - a.own);
+      const [x, y] = told;
+      // One whose words are nowhere could be the one meant.
+      const lost = all.some((e) => !fields.some((f) => typeof valueAt(ability, f) === 'string' && spans(e, valueAt(ability, f)).length));
+      const owner = all.length === 1 ? all[0] : lost || !x || (y && y.length === x.length && y.own === x.own) ? undefined : x.e;
+      return { ...h, all: all.map((e) => e.entry), owner: owner?.entry };
+    });
+  });
+}
+// The ability's words follow its changed DCs, all at once, so none is changed twice. A mention goes to its owner's new DC, or to the
+// one every entry it could be now has. was as in dcMentions. Nothing moves while a stored DC isn't in the words at all: they are
+// stale, and whose number a match is can't be told.
+function followDcs(ability, was) {
+  const fields = prose(ability);
+  if (dcEntries(ability).some(({ entry }) => hitsIn(ability, `DC ${was.get(entry)?.dc ?? entry.dc}`, fields).length === 0)) return;
+  const swaps = dcMentions(ability, fields, was).flatMap(({ all, owner, ...h }) => {
+    const to = new Set(all.map((e) => e.dc)).size === 1 ? all[0].dc : owner?.dc;
+    return to === undefined ? [] : [{ ...h, to: `DC ${to}` }];
+  }).sort((a, b) => b.start - a.start);
+  for (const h of swaps) {
+    const path = h.field.split('/');
+    const holder = path.length > 1 ? valueAt(ability, path.slice(0, -1).join('/')) : ability;
+    holder[path.at(-1)] = swapAt(holder[path.at(-1)], [h], h.to);
+  }
+}
+
 // Where an ability's sentence states one of its saves' DC ('DC 41') or damage entries' formula ('13d10'), for the Lab
-// to make clickable. null unless that is said exactly once in text and effect together, and no other entry of the
-// same list shares it. A save's DC skips an 'Escape DC n' (Engulf: 'DC 33, … Escape DC 33').
+// to make clickable, or a check's. null unless that is said exactly once in text and effect together, and no other entry
+// shares it, or its own words tell it apart. A save's DC skips an 'Escape DC n' (Engulf: 'DC 33, … Escape DC 33').
 export function proseSpan(ability, entry) {
   const needle = needleOf(entry);
-  const list = Number.isFinite(entry?.dc) ? ability?.saving_throw : ability?.damage;
-  if (!isObject(ability) || needle === undefined || !Array.isArray(list)) return null;
-  if (list.filter((e) => needleOf(e) === needle).length > 1) return null;
-  const hits = hitsIn(ability, needle, SENTENCE)
-    .filter((h) => !/Escape $/i.test(valueAt(ability, h.field).slice(0, h.start)));
+  if (!isObject(ability) || needle === undefined) return null;
+  if (Number.isFinite(entry.dc)) {
+    const mine = dcMentions(ability, SENTENCE).filter((h) => h.owner === entry && (entry.subtype === 'action_check' || !/Escape\*{0,2} $/i.test(valueAt(ability, h.field).slice(0, h.start))));
+    return mine.length === 1 ? (({ field, start, end }) => ({ field, start, end }))(mine[0]) : null;
+  }
+  const list = ability.damage;
+  if (!Array.isArray(list) || list.filter((e) => needleOf(e) === needle).length > 1) return null;
+  const hits = hitsIn(ability, needle, SENTENCE);
   return hits.length === 1 ? hits[0] : null;
 }
 
@@ -625,10 +671,12 @@ export function damageWordsSpan(ability, entry, list = ability?.damage) {
 // unless another entry has the old or the new number, or the prose no longer states another entry's (it is stale,
 // and whose number a match is can't be told). A DC said twice changes both; damage only where it is said once, since a
 // second '1d4' is often something else ('for 1d4 rounds').
-function follow(doc, pointer, was) {
+// A level move has many DCs to follow, so it calls followDcs itself, once an ability: dcs false leaves the ability's words to it.
+const DC_LISTS = ['saving_throw', 'checks'];
+function follow(doc, pointer, was, { dcs = true } = {}) {
   const keys = pointer.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
   const up = (n) => keys.slice(0, -n).reduce((v, k) => v?.[k], doc);
-  const [entry, field, list, ability] = [up(1), keys.at(-1), keys.at(-3), up(3)];
+  const [entry, field, list, ability] = [up(1), keys.at(-1), keys.at(-3), keys.at(-5) === 'degree_effects' ? up(5) : up(3)];
   const now = entry?.[field];
   const reword = (obj, hits, to) => {
     for (const f of new Set(hits.map((h) => h.field))) {
@@ -653,14 +701,18 @@ function follow(doc, pointer, was) {
   if (pointer === '/stat_block/defense/ac/value' && Array.isArray(entry.modifiers)) {
     entry.modifiers = entry.modifiers.map((m) => { const r = typeof m?.name === 'string' && m.name.match(RAISED); return r ? { ...m, name: `${Number(r[1]) + now - was} with shield raised` } : m; });
   }
-  if (field === 'dc' && (list === 'saving_throw' || keys.at(-2) === 'saving_throw')) reword(entry, own('text', `DC ${was}`), `DC ${now}`);
+  if (field === 'dc' && (DC_LISTS.includes(list) || keys.at(-2) === 'saving_throw')) {
+    const before = { dc: was, text: entry.text };
+    reword(entry, own('text', `DC ${was}`), `DC ${now}`);
+    if (dcs && DC_LISTS.includes(list) && isObject(ability) && ability.subtype === 'ability' && Number.isFinite(was) && Number.isFinite(now)) followDcs(ability, new Map([[entry, before]]));
+    return;
+  }
   if (!isObject(ability) || ability.subtype !== 'ability' || !Array.isArray(ability[list])) return;
   const [from, to] = [needleOf({ [field]: was }), needleOf({ [field]: now })];
   if (from === undefined || to === undefined) return;
   const others = ability[list].filter((e) => e !== entry && needleOf(e) !== undefined);
   if (others.some((e) => needleOf(e) === from || needleOf(e) === to || hitsIn(ability, needleOf(e)).length === 0)) return;
   const hits = hitsIn(ability, from);
-  if (field === 'dc' && list === 'saving_throw') reword(ability, hits, `DC ${now}`);
   if (field === 'formula' && list === 'damage' && hits.length === 1) reword(ability, hits, now);
 }
 
@@ -689,9 +741,13 @@ function levelNumbers(sb) {
   });
   add('/stat_block/senses/perception/value', 'perception', sb.senses?.perception?.value);
   listOr(sb.statistics?.skills).forEach((s, i) => add(`/stat_block/statistics/skills/${i}/value`, 'skill', s?.value));
-  const abilityDcs = (ability, at) => (Array.isArray(ability?.saving_throw) ? ability.saving_throw : [])
+  const dcsOf = (x, at) => DC_LISTS.forEach((list) => listOr(x?.[list])
     // A flat check's DC doesn't scale with level (h1hn.27); a GM can still change it by hand.
-    .forEach((st, j) => st?.save_type !== 'Flat Check' && add(`${at}/saving_throw/${j}/dc`, 'spell_dc', st?.dc));
+    .forEach((st, j) => st?.save_type !== 'Flat Check' && add(`${at}/${list}/${j}/dc`, 'spell_dc', st?.dc)));
+  const abilityDcs = (ability, at) => {
+    dcsOf(ability, at);
+    listOr(ability?.degree_effects).forEach((d, i) => dcsOf(d, `${at}/degree_effects/${i}`));
+  };
   for (const k of ['automatic_abilities', 'reactive_abilities']) listOr(d[k]).forEach((a, i) => abilityDcs(a, `/stat_block/defense/${k}/${i}`));
   listOr(sb.interaction_abilities).forEach((a, i) => abilityDcs(a, `/stat_block/interaction_abilities/${i}`));
   listOr(sb.offense?.offensive_actions).forEach((action, i) => {
@@ -764,6 +820,7 @@ const isWeapon = (name) => {
 // the table prints at the new level (reshapeDamage).
 function moveNumbers(doc, from, to) {
   const moved = [];
+  const dcs = new Map(); // an ability -> its changed DCs, each entry's { dc, text } before
   for (const [pointer, table, value] of levelNumbers(doc.stat_block)) {
     const t = TABLES[table];
     const col = t.columns.indexOf(rate(table, from, value));
@@ -790,11 +847,17 @@ function moveNumbers(doc, from, to) {
     if (delta === 0 && table !== 'resistance') now = was;
     // A number the rule moved to the same value is still handled: moveItem doesn't list it as left (monster-lab).
     if (now !== was) {
+      const before = { dc: was, text: parent.text };
       parent[key] = now;
-      follow(doc, pointer, was);
+      follow(doc, pointer, was, { dcs: false });
+      if (key === 'dc' && DC_LISTS.includes(keys.at(-3))) {
+        const ability = keys.slice(0, keys.at(-5) === 'degree_effects' ? -5 : -3).reduce((v, k) => v[k], doc);
+        if (ability.subtype === 'ability') dcs.set(ability, (dcs.get(ability) ?? new Map()).set(parent, before));
+      }
     }
     moved.push({ pointer, from: was, to: now });
   }
+  for (const [ability, was] of dcs) followDcs(ability, was);
   return moved;
 }
 

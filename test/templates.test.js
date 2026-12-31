@@ -856,6 +856,29 @@ test('60qw: the outcome fields take only a dc change, only where the text has a 
 });
 
 // The same cases as pfsrd2-data-api's Go engine.
+test('raose: every DC of one change is rewritten once in the text, whatever targets they are on: a save and a check 2 apart, checks in a degree', () => {
+  const PLACES = ['$.defense.automatic_abilities[*]', '$.interaction_abilities[*]'];
+  const LISTS = ['saving_throw[*].dc', 'checks[*].dc', 'degree_effects[*].checks[*].dc', 'degree_effects[*].saving_throw[*].dc'];
+  const by = (value, lists = LISTS) => ({ name: 'T', monster_template: { changes: [{ change_category: 'combat_stats', text: 'x', effects: PLACES.flatMap((p) => lists.map((l) => ({ operation: 'adjustment', target: `${p}.${l}`, value }))) }] } });
+  const run = (ability, template) => applyTemplate({ name: 'X', stat_block: { creature_type: { level: 5 }, defense: { automatic_abilities: [{ subtype: 'ability', ...ability }] } } }, template).stat_block.defense.automatic_abilities[0];
+  const save = (dc) => ({ subtype: 'save_dc', dc, text: `DC ${dc}` });
+  const escape = (dc) => ({ subtype: 'action_check', dc, text: `Escape DC ${dc}`, action: { name: 'Escape' } });
+  // Living Grove's Engulf, and Swordkeeper's Central Weapon the other way round.
+  for (const [s, c] of [[22, 20], [30, 32]]) for (const n of [2, -2]) for (const lists of [LISTS, [...LISTS].reverse()]) {
+    const out = run({ text: `DC ${s}, 5d8 bludgeoning, Escape DC ${c}, Rupture ${c}.`, saving_throw: [save(s)], checks: [escape(c)] }, by(n, lists));
+    assert.deepEqual([out.text, out.saving_throw[0].text, out.checks[0].text], [`DC ${s + n}, 5d8 bludgeoning, Escape DC ${c + n}, Rupture ${c}.`, `DC ${s + n}`, `Escape DC ${c + n}`]);
+  }
+  const deg = run({ text: 'DC 24 Reflex.', failure: 'Grabbed (Escape DC 22), then a DC 26 Will save or a DC 15 flat check.', saving_throw: [save(24), { ...save(15), save_type: 'Flat Check' }], degree_effects: [{ degree: 'failure', checks: [escape(22)], saving_throw: [save(26)] }] }, by(2));
+  assert.deepEqual([deg.text, deg.failure, deg.saving_throw[1].dc], ['DC 26 Reflex.', 'Grabbed (Escape DC 24), then a DC 28 Will save or a DC 15 flat check.', 15]);
+  // Soul Mask: one number stored three times.
+  assert.equal(run({ text: 'DC 40 Athletics, DC 40 Thievery, DC 40 Fortitude.', saving_throw: [save(40)], checks: [{ dc: 40, text: 'DC 40 Athletics' }, { dc: 40, text: 'DC 40 Thievery' }] }, by(2)).text, 'DC 42 Athletics, DC 42 Thievery, DC 42 Fortitude.');
+  // One DC changed twice in a change, and then again by the next change.
+  const twice = by(2);
+  twice.monster_template.changes[0].effects.push({ operation: 'adjustment', target: "$.defense.automatic_abilities[?(@.subtype=='ability')].saving_throw[*].dc", value: 1 });
+  twice.monster_template.changes.push(by(-2).monster_template.changes[0]);
+  assert.equal(run({ text: 'DC 22, Escape DC 20.', saving_throw: [save(22)], checks: [escape(20)] }, twice).text, 'DC 23, Escape DC 20.');
+});
+
 test('ggdro: a dc change rewrites only DCs in the text: not a distance, a duration, a Rupture value or a flat check\'s DC', () => {
   // [the save's DC, the text, its text with Elite (+2)]; the same text in effect gives the same.
   const cases = [
