@@ -25,6 +25,7 @@ import animalAttacks from './weapon/animal_attacks.js';
 import heritageAttacks from './weapon/heritage_attacks.js';
 import witchsArmaments from './weapon/witchs_armaments.js';
 import swimmingAnimalForms from './option/swimming_animal.js';
+import animalCompanions from './animal_companion/player_core.js';
 import companionAdvancements from './companion_advancement/player_core.js';
 import fighter from './class/fighter.js';
 import fighterFeatures from './class_feature/fighter.js';
@@ -66,7 +67,7 @@ import bardFeats from './feat/bard.js';
 import noRules from './review/no_rules.js';
 
 export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir, ...playerCoreHeritages, ...playerCoreAncestries, ...heritageAttacks, ...witchsArmaments,
-  climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, fistLegacy, ...shieldBash, ...animalAttacks, ...swimmingAnimalForms, ...companionAdvancements,
+  climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, fistLegacy, ...shieldBash, ...animalAttacks, ...swimmingAnimalForms, ...companionAdvancements, ...animalCompanions,
   ...barding, fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, wizard, ...wizardFeatures, ...wizardSubclasses, bard, ...bardFeatures, ...muses, cleric, ...clericFeatures, ...doctrines, ...clericFeats, witch, ...witchFeatures, ...witchFeats, druid, ...druidFeatures, ...druidFeats, ranger, ...rangerFeatures, ...edges, ...rangerFeats, ...snareFeats, ...companion, familiar, ...familiarAbilities, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...rogueFeats, ...bardFeats, ...wizardFeats];
 // Published feats, heritages and subclasses reviewed as needing nothing on the sheet (fc82.39).
 export const NO_RULES = noRules;

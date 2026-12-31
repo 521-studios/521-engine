@@ -1,6 +1,6 @@
 // Number nodes, damage nodes, typed modifiers, data-driven stacking, explain().
 // Modifier values are static (`value`), read another node (`from`), or come from a vetted
-// compute module (`compute`: a function of { graph, args }, where graph.resolve(name) reads a node and args are the
+// compute module (`compute`: a function of { graph, target, args }, where graph.resolve(name) reads a node and args are the
 // effect's own). A node with data.fold 'rank' is a proficiency rank (doc 14 §3): it takes only ops rank and increase,
 // folded level by level. A failed resolve throws an Error with a code: 'cycle' (path, and the source that reads each
 // next node), 'missing_node' (a node a modifier reads; by names that modifier) or 'unknown_node'. A loaded effect is
@@ -745,7 +745,7 @@ export class DAG {
         else if (m.compute === undefined) entry.value = m.value;
         else {
           const reads = [];
-          const value = m.compute({ graph: { resolve: (n) => (reads.push(n), read(n)) }, ...(m.args ? { args: m.args } : {}) });
+          const value = m.compute({ target: name, graph: { resolve: (n) => (reads.push(n), read(n)) }, ...(m.args ? { args: m.args } : {}) });
           if (!Number.isFinite(value)) throw new Error(`compute for ${name} from ${m.source} returned ${value}, not a finite number`);
           Object.assign(entry, { value }, m.module === undefined ? {} : { module: m.module }, m.args ? { args: { ...m.args } } : {}, { reads });
         }

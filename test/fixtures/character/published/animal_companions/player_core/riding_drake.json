@@ -172,6 +172,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "69e6b8bf-c4dc-413a-8ae1-ab0fd372d25a",
         "game-id": "f31704572455b8d77a8bd97c0045fde6",
         "game-obj": "Traits",
         "links": [
@@ -216,6 +217,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "c4b857a8-4d0f-4502-824d-84d950184a1d",
         "game-id": "56f1257037b862f01182b562f44329a8",
         "game-obj": "Traits",
         "name": "Dragon",
@@ -251,6 +253,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "9b32d2ef-25fc-4819-81c2-7f6b9cae774f",
         "game-id": "e991d9a7fe72dc8f8dde689809a2b24e",
         "game-obj": "Traits",
         "links": [
@@ -335,6 +338,7 @@
   },
   "aonid": 77,
   "edition": "remastered",
+  "entry-id": "07655871-ac3d-4ca5-9349-c3471e475cb3",
   "game-id": "769f9d5b3d3d9fd7c35ded823fc01855",
   "game-obj": "AnimalCompanions",
   "license": {

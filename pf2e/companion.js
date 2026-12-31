@@ -4,7 +4,7 @@
 // a part (red, blue, crossed out) is the owner's to say: this build's own marks aren't used.
 import { Registry } from '../src/registry.js';
 import { build } from '../src/build.js';
-import { CLASS_HP, MODULES } from './modules.js';
+import { CLASS_HP, MODULES, WHEN_NODE } from './modules.js';
 import { strikeRules } from './strikes.js';
 import { SKILL_ATTRIBUTES } from './rules.js';
 import { gearEntry } from './apply.js';
@@ -31,11 +31,15 @@ export const atStage = (text, o) => (typeof text !== 'string' ? text : AT_STAGE.
 
 // A printed attack as a weapon record of its own, so its Strike is built as every other's. ponytail: print gives a companion's
 // attack no weapon group; brawling, as other unarmed attacks, until something reads it.
-function attackRecord(a, i) {
+// more: dice its Special gives this attack, and how many more once it's specialized (the scorpion's stinger, fc82.77).
+const MORE_DICE = /^The [\w ]+'s ([\w ]+) attack deals an additional (\d+)d(\d+) (\w+) damage or (\d+)d\3 \4 damage if the [\w ]+ is a specialized companion\.$/;
+function attackRecord(a, i, more) {
   const mode = { name: a.weapon, subtype: a.attack_type, traits: list(a.traits), weapon_group: { name: 'Brawling' }, ...(a.range ? { range: a.range } : {}),
     damage: list(a.damage).map((d) => { const m = /^(\d+)d(\d+)$/.exec(d?.formula ?? ''); return m ? { ...d, dice_count: Number(m[1]), die_size: Number(m[2]) } : d; }) };
+  if (more) mode.damage = [...mode.damage.filter((d) => d.dice_count), { damage_type: more[4], formula: `${more[2]}d${more[3]}`, dice_count: Number(more[2]), die_size: Number(more[3]) }];
   const json = { name: a.weapon, type: 'weapon', stat_block: { traits: [], statistics: { category: 'Unarmed' }, offense: { weapon_modes: [mode] } } };
   const { not_encoded: _, ...rules } = strikeRules(json, { [a.attack_type]: { mode: a.attack_type } });
+  if (more) rules.effects.push({ target: `strikes.{app}.${a.attack_type}.damage.${mode.damage.length - 1}.count`, compute: WHEN_NODE, args: { node: 'companion.specialized', value: more[5] - more[2] } });
   return { id: `pf2e:companion:attack-${i}`, name: a.weapon, type: 'weapon', json, ...rules };
 }
 
@@ -62,7 +66,7 @@ export function companionType(published) {
         // The bat's: "the bat can use hearing as a precise sense within this range", on the range, with precise its link.
         ...list(c.senses).map((s) => [s, s.modifiers?.[0]?.name ?? s.range?.modifiers?.[0]?.links?.[0]?.name]).map(([s, acuity]) => add('senses', s.name, { ...(acuity ? { acuity } : {}), ...(Number.isFinite(s.range?.range) ? { range: s.range.range } : {}) })),
       ],
-      grants: list(c.attacks).map(attackRecord).map((part, i) => ({ id: `attack-${i}`, ref: { id: part.id, part } })),
+      grants: list(c.attacks).map((a, i) => attackRecord(a, i, list(c.special).map((s) => MORE_DICE.exec(s?.text ?? '')).find((m) => m?.[1] === a.weapon))).map((part, i) => ({ id: `attack-${i}`, ref: { id: part.id, part } })),
     },
   };
 }

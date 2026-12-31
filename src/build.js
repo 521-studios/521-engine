@@ -438,8 +438,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     crossings.push({ step: s.id, app, ...(line !== undefined ? { line, effects } : {}) });
     mark('crossed_out', { step: s.id, app, ...(effects ? { effects } : {}) });
   }
+  // ends_with_parent (fc82.76): a record whose own effects stop too when what it was picked for is crossed out whole: a companion's type.
   const crossedOut = (app, record) => {
-    const c = crossed.get(app);
+    const c = record.ends_with_parent === true && crossed.get(apps.get(app)?.from.parent)?.whole ? { whole: true, lines: new Set() } : crossed.get(app);
     if (!c) return undefined;
     return new Set((record.effects ?? []).flatMap((e, i) => (c.lines.has(i) || (c.whole && !(typeof e?.target === 'string' && e.target.includes('{app}'))) ? [i] : [])));
   };

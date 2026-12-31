@@ -52,6 +52,7 @@
               "type": "alternate_link"
             },
             "edition": "remastered",
+            "entry-id": "ec01bcfe-07cf-4827-8665-04b3bb237f9b",
             "game-id": "6a57956799f3d30121d529e48f12904c",
             "game-obj": "Traits",
             "name": "Finesse",
@@ -109,6 +110,7 @@
               "type": "alternate_link"
             },
             "edition": "remastered",
+            "entry-id": "4bd1bc65-b4b9-4f85-bc38-936f83e7a8f0",
             "game-id": "52e96f4918ed43308370f4576b59947c",
             "game-obj": "Traits",
             "name": "Agile",
@@ -144,6 +146,7 @@
               "type": "alternate_link"
             },
             "edition": "remastered",
+            "entry-id": "ec01bcfe-07cf-4827-8665-04b3bb237f9b",
             "game-id": "6a57956799f3d30121d529e48f12904c",
             "game-obj": "Traits",
             "name": "Finesse",
@@ -280,6 +283,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "d14b2208-66fa-41f9-95e3-857e9ab62cb7",
         "game-id": "24a5a0d7db8088ac55fd5dc902b7ad1c",
         "game-obj": "Traits",
         "name": "Animal",
@@ -315,6 +319,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "9b32d2ef-25fc-4819-81c2-7f6b9cae774f",
         "game-id": "e991d9a7fe72dc8f8dde689809a2b24e",
         "game-obj": "Traits",
         "links": [
@@ -399,6 +404,7 @@
   },
   "aonid": 69,
   "edition": "remastered",
+  "entry-id": "19290713-a62b-4b3b-9e2e-04910ac0145c",
   "game-id": "b3f43b2548a891094400071f037f9d7e",
   "game-obj": "AnimalCompanions",
   "license": {

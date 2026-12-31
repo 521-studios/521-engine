@@ -161,6 +161,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "d14b2208-66fa-41f9-95e3-857e9ab62cb7",
         "game-id": "24a5a0d7db8088ac55fd5dc902b7ad1c",
         "game-obj": "Traits",
         "name": "Animal",
@@ -196,6 +197,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "39079c38-3252-4884-b6fd-ca734419be16",
         "game-id": "978beb291b7b1c2b3bd65e46fa769e12",
         "game-obj": "Traits",
         "name": "Aquatic",
@@ -231,6 +233,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "9b32d2ef-25fc-4819-81c2-7f6b9cae774f",
         "game-id": "e991d9a7fe72dc8f8dde689809a2b24e",
         "game-obj": "Traits",
         "links": [
@@ -315,6 +318,7 @@
   },
   "aonid": 79,
   "edition": "remastered",
+  "entry-id": "394d9d7e-c5b8-4317-919c-1be70624a71a",
   "game-id": "28d907b5de24b24553431a5cc74670c3",
   "game-obj": "AnimalCompanions",
   "license": {
