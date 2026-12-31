@@ -5,6 +5,13 @@ import { HALF_LEVEL_MIN_1 } from '../../modules.js';
 const ability = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const FAMILIAR = { name: 'Familiar', entry_id: '15a1fa59-5c91-4e36-965d-db8c05a2c37d', game_id: '372ea947cdb0a74b282230be2ee5b91d', version: '1.0', book: 'Player Core', page: 201 };
 
+const SLOT = (r) => `spellcasting.wizard.slots.${r}`;
+const EXTRA = (r) => `spellcasting.wizard.curriculum_slots.${r}`;
+// One of Spell Blending's trades: slots of your own and of the school's extra ones, of a rank, for more of a node.
+const trade = (from, own, extra, to, gain) => ({ id: `rank_${from}${extra ? '_curriculum' : ''}`, name: `Rank ${from}${extra ? (own ? ', one from the curriculum' : ', from the curriculum') : ''}`,
+  when: { node: extra ? EXTRA(from) : SLOT(from), min: 0, off: `you don't have ${extra ? `an extra rank ${from} slot from your school` : `enough rank ${from} slots`} to trade` },
+  effects: [...(own ? [{ target: SLOT(from), value: -own }] : []), ...(extra ? [{ target: EXTRA(from), value: -1 }] : []), { target: to, value: gain }] });
+
 export default [
   // Experimental Spellshaping: a daily feat "that has a level requirement of no more than half your level".
   { entry_id: '6f27b755-55d8-430e-a1d8-f2519d8f9252',
@@ -19,9 +26,19 @@ export default [
     grants: [{ id: 'familiar', level: 1, ref: FAMILIAR, feat_kind: 'class' }],
     effects: [{ target: 'abilities.automatic', op: 'remove', entry: { id: 'drain_bonded_item' } }, ability('drain_familiar', 'Drain Familiar', 'You store your magical energy in your familiar, rather than an item you own; you gain the Drain Familiar free action instead of Drain Bonded Item. Drain Familiar can be used any time an ability would allow you to use Drain Bonded Item and functions identically, except that you draw magic from your familiar instead of an item.')],
     not_encoded: ['Improved Familiar Attunement: "Your familiar gains an extra ability, and it gains an additional extra ability when you reach 6th, 12th, and 18th levels." Not on the sheet'] },
-  // Spell Blending: its trades come after prepared spells (fc82.42).
+  // Spell Blending: for each rank you can cast, up to one bonus slot, for two slots of a rank one or two lower; and one slot
+  // for two cantrips. An option names the rank traded, _curriculum when one of its slots is the school's extra one. A trade of
+  // slots you don't have leaves a rank below 0, and the option's when marks it. None uses or makes a 10th-rank
+  // slot: "you can't use 10th-rank slots with abilities that give you more spell slots" (Archwizard's Spellcraft).
   { entry_id: '9bbeaae4-5a05-4f2d-a7e2-ef2a9f0a80e0',
-    not_encoded: ['Spell Blending: "During your daily preparations, you can trade two spell slots of the same spell rank for a bonus spell slot of up to 2 spell ranks higher than the traded spell slots. You can exchange as many spell slots as you have available. Bonus spell slots must be of a spell rank you can normally cast, and each bonus spell slot must be of a different spell rank. You can also trade any spell slot for two additional cantrips, though you can\'t trade more than one spell slot at a time for additional cantrips in this way." Not on the sheet'] },
+    // The school's, declared here too: one without a curriculum has none, so its trades are marked, not left waiting.
+    nodes: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => [EXTRA(r), { base: 0 }])),
+    choices: [
+      ...[2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `blend-${r}`, level: 2 * r - 1, daily: true, optional: true,
+        options: [r - 2, r - 1].filter((from) => from > 0).flatMap((from) => [trade(from, 2, 0, SLOT(r), 1), trade(from, 1, 1, SLOT(r), 1)]) })),
+      { id: 'blend-cantrips', level: 1, daily: true, optional: true,
+        options: [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((from) => [trade(from, 1, 0, 'spellcasting.wizard.cantrips', 2), trade(from, 0, 1, 'spellcasting.wizard.cantrips', 2)]) },
+    ] },
   // Spell Substitution: changes no number.
   { entry_id: '5e794e73-5c31-44bc-91bc-16d21c39a506',
     effects: [ability('spell_substitution', 'Spell Substitution', 'You can spend 10 minutes to empty one of your prepared spell slots and prepare a different spell from your spellbook in its place. If you are interrupted during such a swap, the original spell remains prepared and can still be cast. You can try again to swap out the spell later, but you must start the process over again.')] },

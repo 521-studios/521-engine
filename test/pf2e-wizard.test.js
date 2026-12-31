@@ -173,7 +173,7 @@ test('the other theses: Familiar is granted; a rule that changes no number is on
   assert.deepEqual(familiar.doc().json.character.feats.map((f) => [f.kind, f.feat.name, f.slot]), [['class', 'Familiar', `${THESIS}/familiar`]]);
   assert.deepEqual(['Drain Familiar', 'Drain Bonded Item'].map((n) => autos(familiar).includes(n)), [true, false], 'instead of Drain Bonded Item');
   assert.ok(autos(r('spell_substitution')).includes('Spell Substitution'));
-  for (const k of ['improved_familiar_attunement', 'spell_blending', 'staff_nexus']) {
+  for (const k of ['improved_familiar_attunement', 'staff_nexus']) {
     // Each quoted line is print's, word for word.
     const quoted = lines(r(k)).filter((l) => l.startsWith(`${THESES[k].name}: "`)).map((l) => /"(.*)" Not on the sheet/.exec(l)[1]);
     assert.ok(quoted.length, k);

@@ -271,11 +271,14 @@ function curriculum(section) {
 // curriculum's in the book.
 const LEARNED = 'spellcasting.wizard.learned';
 const TAUGHT = 'spellcasting.wizard.curriculum';
+const ON_CURRICULUM = { list: TAUGHT, off: "not in your school's curriculum" };
+// The extra slots, a node for each rank, so a slot traded away (Spell Blending) can be one of them.
+const EXTRA = (r) => `spellcasting.wizard.curriculum_slots.${r}`;
 const CURRICULUM_CHOICES = [
-  { id: 'curriculum-cantrip', level: 1, adds: LEARNED, from: { type: 'spell', traits: ['cantrip'], on_list: TAUGHT } },
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `curriculum-${r}`, level: 2 * r - 1, ...(r === 1 ? { count: 2 } : {}), adds: LEARNED, from: { type: 'spell', level: { min: r, max: r }, not_traits: ['cantrip'], on_list: TAUGHT } })),
-  { id: 'prepare-curriculum-cantrip', level: 1, daily: true, prepares: { class: 'wizard', cantrips: true }, from: { list: LEARNED, traits: ['cantrip'], on_list: TAUGHT } },
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `prepare-curriculum-${r}`, level: 2 * r - 1, daily: true, prepares: { class: 'wizard', rank: r }, from: { list: LEARNED, level: { max: r }, not_traits: ['cantrip'], on_list: TAUGHT } })),
+  { id: 'curriculum-cantrip', level: 1, adds: LEARNED, from: { type: 'spell', traits: ['cantrip'], on_list: ON_CURRICULUM } },
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `curriculum-${r}`, level: 2 * r - 1, ...(r === 1 ? { count: 2 } : {}), adds: LEARNED, from: { type: 'spell', level: { min: r, max: r }, not_traits: ['cantrip'], on_list: ON_CURRICULUM } })),
+  { id: 'prepare-curriculum-cantrip', level: 1, daily: true, prepares: { class: 'wizard', cantrips: true }, from: { list: LEARNED, traits: ['cantrip'], on_list: ON_CURRICULUM } },
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `prepare-curriculum-${r}`, level: 2 * r - 1, daily: true, count: { node: EXTRA(r) }, prepares: { class: 'wizard', rank: r }, from: { list: LEARNED, level: { max: r }, not_traits: ['cantrip'], on_list: ON_CURRICULUM } })),
 ];
 
 function schoolRules(published) {
@@ -302,7 +305,9 @@ function schoolRules(published) {
   }
   if (!taught.size) return { nodes: {}, effects, choices: [], not_encoded };
   effects.push(...[...taught.values()].map((entry) => ({ target: TAUGHT, op: 'add', entry })));
-  return { nodes: { [TAUGHT]: { list: true } }, effects, choices: CURRICULUM_CHOICES, not_encoded };
+  const ranks = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  effects.push(...ranks.map((r) => ({ target: EXTRA(r), value: 1, level: 2 * r - 1 })));
+  return { nodes: { [TAUGHT]: { list: true }, ...Object.fromEntries(ranks.map((r) => [EXTRA(r), { base: 0 }])) }, effects, choices: CURRICULUM_CHOICES, not_encoded };
 }
 
 // The rules an ancestry's printed fields give (doc 14 §6, fc82.6), so its overlay never repeats a number: Hit Points

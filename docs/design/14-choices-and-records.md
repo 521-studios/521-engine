@@ -131,7 +131,7 @@ Built in step 4 PR 2: `load(obj, registry, { level })` gives each effect the hig
 - `any: [filter, …]` holds if one of its filters does: a fighter feat slot that also takes archetype feats, or an elf's two sets of ancestry feats from a versatile heritage (labs.md §5).
 - A value written as `{ node: 'ancestry.trait' }` reads the character at the end.
 - `{ list: 'skills' }` names a list the system defines. A value pick is either on it or `off_list`.
-- `not_traits: [...]` holds if the record has none of them; `on_list: '<list node>'` if that list has an entry with the record's id (a school's curriculum, fc82.42). A pick that isn't on it but passes everything else is an `ask`: "Your GM might allow you to swap or add other spells to your curriculum" (Archives of Nethys' Arcane Schools page).
+- `not_traits: [...]` holds if the record has none of them; `on_list: '<list node>'` if that list has an entry with the record's id (a school's curriculum, fc82.42). `{ list, off }` gives the mark its words for a person ("not in your school's curriculum", then ", ask your GM"). A pick that isn't on it but passes everything else is an `ask`: "Your GM might allow you to swap or add other spells to your curriculum" (Archives of Nethys' Arcane Schools page).
 - `access: ['uncommon', 'rare', 'unique']` in a filter: a pick with one of those traits that passes everything else is an `ask` ("needs access, ask your GM: uncommon"). One that fails something else has that reason, a `rule`.
 - `from: { list, ... }` may name a list node, and any other field in it reads the entry: a prepared spell is `{ list: 'spellcasting.wizard.learned', level: { max: 3 }, not_traits: ['cantrip'] }`. It's a value pick, the entry's id.
 - `count: null` is no limit (Learn a Spell).
@@ -529,16 +529,16 @@ Before the review a dropped cycle reloaded the whole graph: 1,000 took 1,486 ms 
 
 Together these took the stress build, as it was first generated, from 369 ms to 4 ms in Node, and from 5,101 ms to 92 ms in goja. `#checkPointer` didn't show in the profile, so it's unchanged.
 
-**With a spellbook** (fc82.42 PR 3; the bench's `spellbooks`). 64 or 150 spells in the book and 43 prepared, on the realistic build and on a 20th-level Wizard with no feats. goja on ares, GOMAXPROCS=2, median ms over three runs at a load of 8 to 11, so they are high: the realistic build with no spells measured 48-56 in the same runs. "First" is a build with nothing merged yet, over two runs.
+**With a spellbook** (fc82.42 PR 3; the bench's `spellbooks`). 64 or 150 spells in the book and 43 prepared, on the realistic build and on a 20th-level Wizard with no feats. goja on ares, GOMAXPROCS=2, median ms over three steady runs on 2026-12-31 (load 8 to 10; the realistic build with no spells took 32-35). A fourth, the first, is left out: another job disturbed it, and it had 96 for Realistic, 64. "First" is a build with nothing merged yet.
 
 | | Records kept | First | Kept, scaled ×2.8 to ×3.7 |
 |---|---|---|---|
-| Realistic, 64 | 53-65 | 64-65 | about 148-242 |
-| Realistic, 150 | 72-90 | 77-101 | about 202-333 |
-| Wizard, 64 | 40-42 | 88-93 | about 111-154 |
-| Wizard, 150 | 57-79 | 122-135 | about 159-292 |
+| Realistic, 64 | 47-51 | 50-52 | about 132-188 |
+| Realistic, 150 | 62-63 | 65-67 | about 174-233 |
+| Wizard, 64 | 28-32 | 76-77 | about 78-120 |
+| Wizard, 150 | 46-47 | 93-96 | about 128-174 |
 
-So 64 spells fit the 250 ms budget, and 150 can pass it on a slow container, which 521-Architect accepts. A first build of the Wizard may pass it too: about 246-344 with 64 spells and 340-498 with 150.
+So both fit the 250 ms budget, though a busy machine measured 150 spells at up to 90 ms, about 333 scaled. A first build of the Wizard may pass it: about 212-285 with 64 spells and 260-354 with 150. Measure again on staging once the character route is there; if a kept 150-spell build passes 400 ms, spells get lighter, and saved characters don't change (521-Architect).
 
 ## 10. What PSRD-Engine and PCGen taught (for this doc)
 
@@ -599,7 +599,7 @@ So 64 spells fit the 250 ms budget, and 150 can pass it on a slow container, whi
   - `spells.innate_rank` takes the highest of its own rank and each class's (`bonus_type: 'spell_rank'`).
   - The document lists each casting class in `character.spellcasting`. The attack and DC are there because a class can have them with no spells block (Champion).
 - **The Wizard, its theses and schools, and focus spells** (fc82.42 PR 2; Player Core pp. 192-200):
-  - Features, theses and schools follow the Rogue's shape. Expert, Master and Legendary Spellcaster raise `rank.spellcasting.wizard`. Spell Blending and Staff Nexus are `not_encoded` lines until they're built.
+  - Features, theses and schools follow the Rogue's shape. Expert, Master and Legendary Spellcaster raise `rank.spellcasting.wizard`. Staff Nexus is `not_encoded` lines until it's built.
   - A school is read from print (`schoolRules`), so every published remastered one works with no overlay: its `initial` spell, matched by name to its link, goes on the `spells.focus` list. Its curriculum is the next entry's; the rest of a Rooted Wisdom branch or a runelord's sin is a `not_encoded` line. A legacy school prints no sections, so its rules aren't read yet. The School of Unified Magical Theory has an overlay for what only its text gives.
   - `spells.focus` holds `{ id: '<class>:<spell>', name, aonid, class, block, cantrip? }`; the class is in the id because two classes may give one spell, each with its own numbers. The document writes one spells block for each class and `block`, in a creature's shape, with that class's spell attack and DC. An entry whose class isn't in `character.spellcasting` is skipped and reported. A block name of a person's own has `spell_type` 'Focus Spells', since the creature schema lists the types.
   - `focus_points` is worked out from the list: one for each different spell (by aonid) that isn't a cantrip, at most 3 (Player Core p. 298). Known limit: an entry skipped for its class (a homemade one, or a class crossed out whole whose school pick stays) still counts. Legacy counts one for each source, which isn't built. A compute module may read a list this way (`graph.resolve` gives it a copy of the entries); a `from` may not.
@@ -607,6 +607,8 @@ So 64 spells fit the 250 ms budget, and 150 can pass it on a slow container, whi
   - A published spell's record has its rank as `level` and its traditions among its `traits` ('arcane', and 'cantrip' or 'focus' for those), so the filters above read it. `mergeOverlay` gives a spell a short path, since nothing in its text is a rule the sheet reads. Its `entry` is `{ id: 'spell_<name>', name, level, traits, aonid }`: `spellId(name)`, with no edition in it, because every published pair of one name is one spell (521-Architect; the exception is Touch of Corruption). **The rank isn't in the id**: a class that learns a spell at a rank (the Bard) needs it added.
   - `spellcasting.wizard.learned` is the spellbook. Wizard Spellcasting's choices fill it: `book-cantrips` (10), `book-1` (5), `book-level-<n>` (2 each) and `learned` (Learn a Spell, optional, no limit, and no `access`: the activity itself gives access). A focus spell never goes in it. The school's fill it too: `curriculum-cantrip`, `curriculum-1` (2) and one for each new rank to 9th (p. 198, which our class record's text leaves the cantrip out of). That is 64 spells at 20th.
   - `prepare-cantrips` and `prepare-<rank>` are daily picks from the book, counted by the slot nodes; the school adds `prepare-curriculum-cantrip` and `prepare-curriculum-<rank>`, which take any curriculum spell in the book. Each has `prepares: { class, rank }` or `{ class, cantrips: true }`, which the document reads.
+  - The school's extra slots are nodes, `spellcasting.wizard.curriculum_slots.<rank>`, 1 for each rank you can cast.
+  - **Spell Blending** (p. 195) is optional daily choices on the thesis: `blend-<rank>`, one bonus slot for each rank from 2nd to 9th, and `blend-cantrips`. An option is the rank traded (`rank_1`), or `rank_1_curriculum` when one of its slots is the school's. Each moves the slot nodes, so the prepare choices follow. Trading slots you don't have takes a node below 0, and every option that draws on that node is marked `off_list`, in the words its `when.off` gives ("you don't have enough rank 1 slots to trade"). A school with no extra slots has 0 of them, so those trades are marked too. The `when` reads the node after the trade, so **a host offers an option only if its own effects would leave that node at 0 or more**. A bonus slot can be traded onward: print neither allows nor forbids it, so it isn't marked. 10th-rank slots are in no trade (Archwizard's Spellcraft).
   - A school's choices are its own record's, so one without a curriculum (Unified Magical Theory, a legacy school) has none; Unified has `book-1`, its extra 1st-rank spell. `spellcasting.wizard.curriculum` has every branch's or sin's spells as well, since the engine doesn't know which one a person chose; a `not_encoded` line says to take only your own's.
   - The document lists the book in `character.spellcasting[].learned` and writes the day's picks as the stat block's "Arcane Prepared Spells", in a creature's shape. A prepared spell that isn't in the book is marked `off_list` and is in `skipped`.
   - **A host must keep merged records between builds** (521-Architect; §9 has what it costs not to). It's safe: a build never changes one, which a test checks with frozen records.
