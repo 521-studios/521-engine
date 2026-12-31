@@ -438,9 +438,11 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     crossings.push({ step: s.id, app, ...(line !== undefined ? { line, effects } : {}) });
     mark('crossed_out', { step: s.id, app, ...(effects ? { effects } : {}) });
   }
-  // ends_with_parent (fc82.76): a record whose own effects stop too when what it was picked for is crossed out whole: a companion's type.
+  // ends_with_parent (fc82.76, fc82.80): a record that ends when what gave it is crossed out whole, or has itself ended: a companion with
+  // the feat it's all of, its type with the companion.
+  const ended = (app) => { const a = apps.get(app); return a?.record.ends_with_parent === true && (crossed.get(a.from.parent)?.whole === true || ended(a.from.parent)); };
   const crossedOut = (app, record) => {
-    const c = record.ends_with_parent === true && crossed.get(apps.get(app)?.from.parent)?.whole ? { whole: true, lines: new Set() } : crossed.get(app);
+    const c = ended(app) ? { whole: true, lines: new Set() } : crossed.get(app);
     if (!c) return undefined;
     return new Set((record.effects ?? []).flatMap((e, i) => (c.lines.has(i) || (c.whole && !(typeof e?.target === 'string' && e.target.includes('{app}'))) ? [i] : [])));
   };
@@ -1056,7 +1058,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     level,
     // user: a person's own record (doc 14 §7), whose json is theirs, not print's (fc82.31).
     applications: [...apps].map(([path, { record, level: at, from, user }]) => ({ path, record, level: at,
-      ...Object.fromEntries(Object.entries(from).filter(([, v]) => v !== undefined)), ...(user ? { user: true } : {}) })),
+      ...Object.fromEntries(Object.entries(from).filter(([, v]) => v !== undefined)), ...(user ? { user: true } : {}), ...(ended(path) ? { ended: true } : {}) })), // ended: count it as crossed out (ends_with_parent)
     // Each application's printed rules its record leaves out (doc 14 §6), for a host to show beside the character.
     not_encoded: [...apps].map(([path, { record }]) => ({ app: path, record: record.id, rules: [...(Array.isArray(record.not_encoded) ? record.not_encoded : []), ...(unlisted.get(path) ?? [])] })).filter((x) => x.rules.length),
     // One a grant answered (fc82.39) has the grant's path in place of a step.

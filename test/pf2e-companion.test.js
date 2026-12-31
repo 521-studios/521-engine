@@ -109,7 +109,9 @@ test("a part's place names the owner's application and the companion's node, so 
 test('crossed out: the mature stage goes back to young, and without its type or base there is no companion', () => {
   const steps = [horse, give(20, MATURE)];
   const after = (app) => companions(hero(4, ...steps, cross(50, app)))?.map((c) => c.stage);
-  assert.deepEqual([after(`${id(20)}/mature`), after(id(11)), after(AT)], [['young'], undefined, undefined]);
+  // The feat that gave it, too (fc82.80): the Mature feat's stage, the first feat's companion.
+  assert.deepEqual([after(`${id(20)}/mature`), after(id(20)), after(id(11)), after(AT), after(id(10))], [['young'], ['young'], undefined, undefined, undefined]);
+  assert.deepEqual([hero(4, ...steps, cross(50, id(10))).applications.filter((a) => a.ended).map((a) => a.path).sort(), hero(4, ...steps).applications.some((a) => a.ended)], [[AT, id(11)].sort(), false]);
 });
 
 test('an uncommon type asks the GM, except the sapling for a member of the leaf order', () => {
@@ -296,7 +298,7 @@ test('no companion, no support: crossing out the companion or its type takes the
     const r = (...more) => hero(14, choice(11, `${AT}/type`, refOf(type)), ...more);
     const switches = (x) => play(x).switches.situations.filter((s) => s.situation === SUPPORT.situation).length;
     assert.deepEqual([supported(r())[0].length, switches(r())], [on, 1]);
-    for (const app of [AT, id(11)]) {
+    for (const app of [AT, id(11), id(10)]) {
       const gone = r(cross(50, app));
       assert.deepEqual([companions(gone), supported(gone), switches(gone)], [undefined, supported(hero(14), []), 0], `${type.name} ${app}`);
     }
