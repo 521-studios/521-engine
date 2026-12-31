@@ -215,4 +215,14 @@ export default [
   // stone works as one worn does. The school has Advanced School Spell's spell (Player Core p. 203; schoolRules).
   { entry_id: 'cc3e3620-fd2a-4d5b-a3eb-1e32f49cd843', name: 'Embed Aeon Stone' },
   { entry_id: 'aea0a596-dd95-4501-b077-ec7f62bbf92f', name: 'Advanced School Spell' },
+  // The Warrior of Legend's later feats (War of Immortals p. 67, Titanbane p. 68; fc82.93), and the two it shares with the Mauler and the Barbarian,
+  // in both editions: all inside the action, an ally's AC, or an action's cost.
+  { entry_id: '841251e9-871b-46d3-8e25-22ee36244e3d', name: 'Clear the Way' },
+  { entry_id: '4e4bca3a-f0d8-4e45-914b-cc1f3408d3e3', name: 'Clear the Way' },
+  { entry_id: '78595f75-3966-4f05-9de5-da2fcb3f281b', name: 'Unbalancing Sweep' },
+  { entry_id: 'fed545b7-5f43-43a8-9b71-fb48c0d2d793', name: 'Unbalancing Sweep' },
+  { entry_id: '07bac042-737f-4712-9803-dd5c34d1a6f6', name: "Martyr's Parry" },
+  { entry_id: '77f07667-51a1-4922-89e1-82be0081b93f', name: 'Piercing Doom' },
+  { entry_id: '7d062808-b426-479a-a565-cd7c9e66d065', name: 'Know thy Doom' },
+  { entry_id: 'af9508ce-fe28-44b8-b2a5-f20b39aa3301', name: "Razor's Edge" },
 ];

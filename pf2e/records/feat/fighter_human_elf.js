@@ -10,6 +10,8 @@ const better = (id, from, to, more) => SAVES.map((s) => ({ target: `degrees.save
 // Every weapon's Strike of a kind, so no unarmed attack's. A thrown weapon "is a ranged weapon when thrown" (Player Core,
 // the thrown trait). A damage line reaches only the main damage: a bomb's may be persistent.
 const weapons = (part, kind, line) => ['simple', 'martial', 'advanced'].map((category) => ({ target: `strikes.*.*.${part}`, where: { kind, category, ...(part.startsWith('damage.') ? { main: true } : {}) }, ...line }));
+// A benefit with no number, in print's words, among the sheet's abilities.
+const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 // An effect that takes control of you: Ancestral Suspicion and Haughty Obstinacy share the words.
 const CONTROL = 'effects that would control you';
 
@@ -23,6 +25,13 @@ export default [
     circumstance('ac', 1, 'parrying with a spear or polearm, without heavy armor or a shield'), circumstance('ac', 2, 'parrying with a spear or polearm that has parry, without heavy armor or a shield'),
     ...['spear', 'polearm'].flatMap((group) => [1, 2, 3, 4].map((value) => ({ target: 'strikes.*.*.damage.0.flat', value, bonus_type: 'doomed', where: { group }, situation: `while doomed ${value}` }))),
   ], not_encoded: ['Warrior of Legend Dedication: "spears and polearms you wield gain the parry trait". It isn\'t among the weapon\'s traits; the bonus to AC is a switch'] },
+  // Its later feats (fc82.93), War of Immortals p. 67 and Titanbane (Pathfinder #218) pp. 67-68. Spear of Doom's weakness and Only My Doom's
+  // resistance to the other physical types are the archetype's, which knows the type.
+  { entry_id: '02706ba9-eef9-4282-b969-c222ad94f9c5', effects: [says('hero_gods_bond', "Hero-God's Bond", "While you and your bonded partner are on the same plane, you always have the same doomed value (defaulting to the highest value), and when either of you attempts a recovery check, reduce its DC by 2. When either of you is dying, the other knows this immediately, as well as the distance and direction to the dying partner's location. You can communicate telepathically with your bonded partner as long as you are within 60 feet of each other. You can change your bonded partner by spending 1 week of downtime bonding with another ally.")] },
+  { entry_id: '71654fe1-79ca-45b9-a9fc-e82de70507fc', effects: [] },
+  { entry_id: 'd1590e07-4219-49c9-84a1-2c2c96254f9a', effects: ['strikes.*.*.attack', 'spellcasting.*.attack', 'spells.innate_attack'].map((target) => ({ target, value: 2, bonus_type: 'status', situation: "with Grief's Fury, against a creature that attacked or dealt damage to your partner in the last minute" })),
+    not_encoded: ["Grief's Fury: \"If you reduce a creature to 0 HP that attacked or damaged your partner, you gain temporary Hit Points equal to twice their level\". Not on the sheet"] },
+  { entry_id: 'd61ad7ca-ed08-4f6b-b773-7d3516a6ac99', effects: [says('only_my_doom', 'Only My Doom May Claim Me', 'You gain resistance equal to half your level against weapon and unarmed attacks that deal a damage type other than the type chosen for your cursed weakness.')] },
   // Ageless Patience, p. 48.
   { entry_id: 'fdf9d128-b493-4f13-9a8d-34fd805ceb00',
     effects: ['perception', 'skills.*'].map((n) => circumstance(n, 2, 'when you spend twice as much time as normal')),
