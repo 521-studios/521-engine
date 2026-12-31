@@ -879,6 +879,16 @@ test('raose: every DC of one change is rewritten once in the text, whatever targ
   assert.equal(run({ text: 'DC 22, Escape DC 20.', saving_throw: [save(22)], checks: [escape(20)] }, twice).text, 'DC 23, Escape DC 20.');
 });
 
+test('raose: a DC moved again in one change, on one of two abilities with that DC, leaves the other at its first move (as pfsrd2-data-api)', () => {
+  const at = '$.defense.automatic_abilities';
+  const dc = (which, value) => ({ operation: 'raise_to', target: `${at}[${which}].saving_throw[*].dc`, value });
+  const more = { operation: 'adjustment', target: `${at}[?(@.name=='A')].saving_throw[*].dc`, value: 2 };
+  const ability = (name) => ({ name, subtype: 'ability', text: 'DC 30', saving_throw: [{ subtype: 'save_dc', dc: 30, text: 'DC 30' }] });
+  const out = applyTemplate({ name: 'X', stat_block: { creature_type: { level: 5 }, defense: { automatic_abilities: ['A', 'B'].map(ability) } } },
+    { name: 'T', monster_template: { changes: [{ change_category: 'combat_stats', text: 'x', effects: [dc('*', 32), dc("?(@.name=='A')", 34), more] }] } }).stat_block.defense.automatic_abilities;
+  assert.deepEqual(out.map((a) => [a.text, a.saving_throw[0].dc]), [['DC 36', 36], ['DC 32', 32]]);
+});
+
 test('raose: words a later effect of the change writes are left as written', () => {
   const at = '$.defense.automatic_abilities[*]';
   const template = { name: 'T', monster_template: { changes: [{ change_category: 'combat_stats', text: 'x', effects: [
