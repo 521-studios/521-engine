@@ -555,7 +555,7 @@ Together these took the stress build, as it was first generated, from 369 ms to 
 
 So both fit the 250 ms budget, though a busy machine measured 150 spells at up to 90 ms, about 333 scaled. A first build of the Wizard may pass it: about 212-285 with 64 spells and 260-354 with 150. Measure again on staging once the character route is there; if a kept 150-spell build passes 400 ms, spells get lighter, and saved characters don't change (521-Architect).
 
-**Prerequisites** (fc82.57; the bench's `prerequisites`): 20 feats, each with a rank, an attribute and a feat to check. goja on ares, GOMAXPROCS=2, three medians on 2026-12-31 (load 8): build() alone 19-20 ms, with `withPrerequisites` 24. Node: 1.4 and 1.8.
+**Prerequisites** (fc82.57; the bench's `prerequisites`): 20 feats, each with a rank, an attribute and a feat to check. goja on ares, GOMAXPROCS=2, three medians on 2026-12-31 (load 8): build() alone 19-21 ms, with `withPrerequisites` 26-27. Node: 1.4 and 1.8.
 
 ## 10. What PSRD-Engine and PCGen taught (for this doc)
 
