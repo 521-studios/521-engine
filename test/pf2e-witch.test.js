@@ -358,6 +358,11 @@ test('a Seneschal\'s spell is common and of 1st rank; manifest will is a cantrip
   assert.deepEqual([taught(second), codes(second).map(([c]) => c)], [[['witch:manifest_will'], []], ['over_count']]);
   const given = witch(undefined, { more: [[`${CLASS}/class-archetype`, SENESCHAL]], steps: [{ kind: 'give', id: id(50), v: 1, params: { record: refOf(SHADOW), level: 1 } }] });
   assert.deepEqual([taught(given), given.held['spellcasting.witch.tradition'].map((e) => e.id)], [[['witch:manifest_will'], []], ['occult']]);
+  // Another class's subclass given to them isn't their patron, so it keeps what it gives.
+  const order = read('subclasses/player_core/storm');
+  published.set(order['entry-id'], order);
+  const both = seneschal([], [{ kind: 'give', id: id(50), v: 1, params: { record: refOf(order), level: 1 } }]);
+  assert.deepEqual([both.replaced.map((x) => x.app), both.held['spells.focus'].length], [[id(3)], 2]);
   // Crossed out, the spell it taught goes with it.
   const off = seneschal([[`${ARCH}/familiar-spell`, SPELL.bane]], [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }]);
   assert.deepEqual(taught(off), [['witch:shroud_of_night'], ['spell_fear']]);
