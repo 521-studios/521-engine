@@ -442,8 +442,8 @@ function dropLinkedStrikes(out, entry) {
   offense.offensive_actions = offense.offensive_actions.filter(({ attack: a }) => !a || !linked.some((w) => wields(a.weapon, w)) || held(a.weapon));
 }
 
-// A gear line as print writes one (h1hn.64, 521-Architect): potency, striking, resilient, property runes, the material
-// (without its grade, once), then the item. Links: each striking, resilient and property rune, then the material, by the
+// A gear line as print writes one (h1hn.64, 521-Architect): potency, striking, resilient or reinforcing, property runes, the material
+// (without its grade, once), then the item. Links: each striking, resilient, reinforcing and property rune, then the material, by the
 // words in the line and only with their own aonid (the data API's apply route, bd he5ov); potency isn't linked; the item
 // last, by its base name, which dropLinkedStrikes and Monster Lab's rune box read.
 const linkTo = (x, name) => ({ alt: name, aonid: x.aonid, 'game-obj': x['game-obj'], name, type: 'link' });
@@ -476,11 +476,16 @@ export const gearEntry = (item) => {
   const sb = item.stat_block;
   const material = typeof sb.material?.name === 'string' && sb.material.name.trim() && !` ${base} `.includes(` ${lower(sb.material.name).trim()} `) ? lower(sb.material.name).trim() : '';
   const [striking, resilience] = [tier(dice - 1, 'striking').trim(), tier(resilient, 'resilient').trim()];
-  const name = [potency ? `+${potency}` : '', striking, resilience, ...propertyRunes(item), material, base].filter(Boolean).join(' ');
   const runes = bomb || !Array.isArray(sb.runes) ? [] : sb.runes.filter(isObject);
+  // 'Reinforcing Rune (Supreme)' on a shield is 'supreme reinforcing', as print has it.
+  const reinforcing = runes.find((r) => r.slot === 'reinforcing');
+  const grade = /\((\w+)\)$/.exec(lower(reinforcing?.name ?? '').trim())?.[1];
+  const reinforced = reinforcing ? [grade, 'reinforcing'].filter(Boolean).join(' ') : '';
+  const name = [potency ? `+${potency}` : '', striking, resilience, reinforced, ...propertyRunes(item), material, base].filter(Boolean).join(' ');
   const links = [
     ...runes.filter((r) => r.slot === 'striking').flatMap((r) => ownLink(r, striking)),
     ...runes.filter((r) => r.slot === 'resilient').flatMap((r) => ownLink(r, resilience)),
+    ...(reinforcing ? ownLink(reinforcing, reinforced) : []),
     ...runes.filter((r) => r.form === 'property' && typeof r.name === 'string').flatMap((r) => ownLink(r, runeWords(r))),
     ...(material ? ownLink(sb.material, material) : []),
     linkTo(item, base),
