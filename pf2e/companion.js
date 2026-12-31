@@ -7,6 +7,7 @@ import { build } from '../src/build.js';
 import { CLASS_HP, MODULES } from './modules.js';
 import { strikeRules } from './strikes.js';
 import { SKILL_ATTRIBUTES } from './rules.js';
+import { gearEntry } from './apply.js';
 import { OVERLAYS } from './records/index.js';
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -42,6 +43,7 @@ export function companionType(published) {
         // "Ancestry Hit Points from its type, plus 6 plus its Constitution modifier for each level you have."
         { target: 'hp_max', value: c.hit_points ?? 0 }, { target: 'hp_max', compute: CLASS_HP, args: { hp: 6 } },
         ...list(c.speed?.movement).filter((m) => Number.isFinite(m?.value)).map((m) => ({ target: m.movement_type === 'walk' ? 'speed' : `speed.${m.movement_type}`, value: m.value, bonus_type: 'speed' })),
+        ...(list(c.speed?.movement).some((m) => m?.movement_type === 'swim' && m.value > 0) ? [{ target: 'companion.swims', value: 1 }, { target: 'companion.no_swim', value: -1 }] : []),
         ...skills.filter((s) => Object.hasOwn(SKILL_ATTRIBUTES, s)).map((s) => ({ target: `rank.skills.${s}`, op: 'rank', value: 1 })),
         ...list(c.traits).map((t) => add('traits', t.name)),
         // The bat's: "the bat can use hearing as a precise sense within this range", on the range, with precise its link.
@@ -63,12 +65,13 @@ const start = () => {
     choices: character.choices.filter((c) => c.id === 'level'), grants: [] };
 };
 const built = new WeakMap();
-// The companions of a build, each { base, type (applications of the owner's), hunts (it shares Hunt Prey and the edge), result (its own build) }: result.graph explains
+// The companions of a build, each { base, type (applications of the owner's), hunts (it shares Hunt Prey and the edge), worn (its barding), result (its own build) }: result.graph explains
 // a companion's numbers. One with no type picked yet isn't listed. Kept with the owner's result, so a second call costs nothing.
 export function companionBuilds(result) {
   if (!built.has(result)) built.set(result, make(result));
   return built.get(result);
 }
+const pickOf = (result, slot) => result.picks.filter((p) => p.slot === slot).sort((a, b) => cmp(a.step ?? '', b.step ?? ''))[0];
 const isEdge = (a) => /^hunter.?s edge$/i.test(a.record.json?.subclass?.kind ?? '');
 function make(result) {
   const crossed = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
@@ -80,7 +83,7 @@ function make(result) {
   return typed.map(({ base, type }, i) => {
     // ponytail: a stage goes to the first companion. A second is marked today; Beastmaster needs a choice of which.
     // Two feats that give one stage give it once.
-    const parts = live.filter((a) => a.record.companion && (a === type || (a.record.type !== 'animal_companion' && (under(a, base) || (i === 0 && !bases.some((b) => under(a, b)))))))
+    const parts = live.filter((a) => a.record.companion && a.how !== 'equipped' && (a === type || (a.record.type !== 'animal_companion' && (under(a, base) || (i === 0 && !bases.some((b) => under(a, b)))))))
       .filter((a, n, all) => all.findIndex((b) => b.record.id === a.record.id) === n);
     // Animal Companion's Ranger line: Hunt Prey and the edge themselves, less what only Masterful Hunter or the Vindicator gives.
     const hunts = live.find((a) => a.path === base.parent)?.record.companion_hunts === true;
@@ -88,22 +91,31 @@ function make(result) {
       parts.push(...live.filter((a) => !a.user && (a.record.id === 'pf2e:class-feature:ranger:hunt-prey' || isEdge(a)))
         .map((a) => ({ ...a, record: { ...a.record, companion: { effects: list(a.record.effects).filter((e) => e.part === undefined) } } })));
     }
+    // The barding it wears (pf2e/barding.js). One that folds counts only unfolded, and "If the mount is already wearing barding,
+    // this has no effect."
+    const worn = live.filter((a) => a.for === base.path).sort((a, b) => cmp(a.path, b.path));
+    // Only one is its armor: the first, and a second is marked (over_max). What magic ones do besides still counts.
+    const solid = worn.filter((a) => !a.record.companion.folds && a.record.companion.armor.length);
+    const armor = solid[0] ?? worn.find((a) => a.record.companion.folds && pickOf(result, `${a.path}/form`)?.value === 'barding');
+    parts.push(...worn.map((a) => ({ ...a, record: { ...a.record, companion: { effects: [...(a === armor ? a.record.companion.armor : []), ...a.record.companion.effects] } } })));
     start();
     const steps = [{ kind: 'choice', id: 'level', v: 1, params: { slot: 'root/level', pick: { number: result.level } } },
       ...parts.map((a) => ({ kind: 'give', id: a.path, v: 1, params: { level: Math.max(1, a.level), record: { id: a.record.id, part: { ...a.record.companion, id: a.record.id, name: a.record.name ?? a.record.json?.name, type: 'companion' } } } }))];
-    return { base, type, hunts, result: build(root, steps, (ref) => ref.part ?? null, { registry }) };
+    return { base, type, hunts, worn, result: build(root, steps, (ref) => ref.part ?? null, { registry }) };
   });
 }
 
 // character.companions. write(its build, { name }, its index) gives { json, paths }: characterDocument, or play()'s.
 export function companionSection(result, write, place, skipped) {
+  const dressed = new Set(companionBuilds(result).flatMap((c) => c.worn.map((a) => a.path)));
+  for (const a of result.applications) if (a.for !== undefined && !dressed.has(a.path)) skipped.push({ list: 'companions', id: a.path, why: 'barding for a companion that has no type yet, or is crossed out' });
   for (const a of result.applications) if (a.user && a.record.type === 'animal_companion') skipped.push({ list: 'companions', id: a.path, why: 'a homemade companion type' });
   // ponytail: a homemade edge is the owner's only, until a homemade record can say what its companion gets.
   for (const a of result.applications) if (a.user && a.slot?.endsWith('/hunters-edge/edge') && companionBuilds(result).some((c) => c.hunts)) skipped.push({ list: 'companions', id: a.path, why: "a homemade hunter's edge, for the companion" });
-  const rows = companionBuilds(result).map(({ base, type, result: own }, i) => {
+  const rows = companionBuilds(result).map(({ base, type, worn, result: own }, i) => {
     const at = `/character/companions/${i}`;
     const c = type.record.json.animal_companion;
-    const pick = (slot) => result.picks.filter((p) => p.slot === slot).sort((a, b) => cmp(a.step ?? '', b.step ?? ''))[0];
+    const pick = (slot) => pickOf(result, slot);
     const said = pick(`${base.path}/name`)?.name;
     const name = typeof said === 'string' && said.trim() ? said : c.name;
     const { json: { stat_block }, paths } = write(own, { name }, i);
@@ -117,6 +129,10 @@ export function companionSection(result, write, place, skipped) {
     stat_block.creature_type.size = [...new Set(grown)].join(' or ');
     stat_block.creature_type.rarity = list(c.traits).map((t) => t.name).find((t) => ['Uncommon', 'Rare', 'Unique'].includes(t)) ?? 'Common';
     stat_block.sources = type.record.json.sources ?? [];
+    stat_block.gear = worn.map((a) => gearEntry(a.record.json));
+    worn.forEach((a, j) => place(`${at}/stat_block/gear/${j}`, { app: a.path }));
+    // Print gives no rule for barding of another size: its numbers stay, and a line says so.
+    const misfits = worn.filter((a) => a.record.companion.fits && !grown.some((s) => a.record.companion.fits.includes(s))).map((a) => `${a.record.name}: your companion is ${[...new Set(grown)].join(' or ')}`);
     // node is in the companion's graph, companionBuilds(result)[companion].result.graph.
     for (const [p, x] of Object.entries(paths)) if (p.startsWith('/stat_block')) place(`${at}${p}`, { ...x, companion: i });
     place(at, { app: [base.path] });
@@ -126,6 +142,7 @@ export function companionSection(result, write, place, skipped) {
       ...(c.mount ? { mount: true } : {}),
       ...(typeof c.support_benefit?.text === 'string' ? { support_benefit: c.support_benefit.text } : {}),
       ...(list(c.special).length ? { special: c.special.map((s) => s.text) } : {}),
+      ...(misfits.length ? { notes: misfits } : {}),
       stat_block,
     };
   });

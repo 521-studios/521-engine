@@ -59,6 +59,7 @@ export class DAG {
   #nodes = new Map();
   #modifiers = [];
   #rules = new Map();
+  #limits = new Map(); // bonus type -> { on, max?, reason }: where its bonuses count (fc82.75)
   #damage = new Map();
   #lists = new Set(); // list nodes (fc82.2): named entries, such as a character's languages, traits and senses
   #appends = [];
@@ -267,7 +268,7 @@ export class DAG {
   // place when list `in` has an entry with id `has` ('or darkvision if your ancestry already has low-light vision').
   // situation: a label like against, for a place or a moment rather than a foe ('in forests'), printed as written with no
   // "vs." (fc82.19). It works as against does, and an effect has one or the other.
-  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id, temporary }) {
+  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id, temporary, specific }) {
     this.#changed();
     if (situation !== undefined && vs !== undefined) throw new Error(`modifier ${source} on ${target}: against or situation, not both`);
     const against = situation ?? vs;
@@ -309,7 +310,7 @@ export class DAG {
     if (where !== undefined && !(isObject(where) && Object.values(where).every((v) => ['string', 'number', 'boolean'].includes(typeof v)))) {
       throw new Error(`modifier ${source} on ${target}: where must be an object of strings, numbers or booleans`);
     }
-    this.#push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, situation: situated, level, effect });
+    this.#push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, situation: situated, level, effect, ...(specific ? { specific: true } : {}) });
   }
 
   #addEntry({ source, target, op, value, from, compute, bonus_type, against, level, effect, entry, instead, where }) {
@@ -506,9 +507,12 @@ export class DAG {
     const saved = whole
       ? [new Map(this.#nodes), [...this.#modifiers], new Map(this.#rules), new Map(this.#damage), [...this.#appends], new Set(this.#lists)]
       : [this.#modifiers.length, new Map(this.#rules), new Set(Object.keys(obj.nodes ?? {}).filter((n) => this.#nodes.has(n) || this.#lists.has(n)))];
+    const limits = this.#limits;
+    if (obj.limits !== undefined) this.#limits = new Map(limits);
     try {
       this.#load(obj, registry, app === undefined ? obj.id : `${obj.id}@${app}`, level, fill);
     } catch (err) {
+      this.#limits = limits;
       if (whole) [this.#nodes, this.#modifiers, this.#rules, this.#damage, this.#appends, this.#lists] = saved;
       else {
         for (const name of Object.keys(obj.nodes ?? {})) if (!saved[2].has(name)) this.#nodes.delete(name) || this.#lists.delete(name);
@@ -530,6 +534,13 @@ export class DAG {
         throw new Error(`${obj.id}: stacking rule for ${type} conflicts with one already registered`);
       }
     }
+    for (const [type, limit] of Object.entries(obj.limits ?? {})) {
+      if (this.#limits.has(type)) throw new Error(`${obj.id}: a limit on ${type} is already registered`);
+      if (!isObject(limit) || !Array.isArray(limit.on) || !limit.on.every((t) => typeof t === 'string') || typeof limit.reason !== 'string' || (limit.max !== undefined && !(isObject(limit.max) && Object.values(limit.max).every(Number.isFinite)))) {
+        throw new Error(`${obj.id}: a limit on ${type} needs on (node names), a reason, and max (numbers by node) if any`);
+      }
+      this.#limits.set(type, limit);
+    }
     for (const [name, node] of Object.entries(obj.nodes ?? {})) {
       if (this.#nodes.has(name) || this.#lists.has(name)) throw new Error(`${obj.id}: node ${name} already exists`);
       this.addNode(name, node);
@@ -545,7 +556,7 @@ export class DAG {
       // An append has no level: it adds a damage component, which no fold reads.
       const at = e.op === 'append' || (level === undefined && e.level === undefined) ? undefined : Math.max(level ?? 0, e.level ?? 0);
       const args = e.args === undefined ? undefined : JSON.parse(JSON.stringify(e.args), (k, v) => fill(v));
-      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, temporary: e.temporary, level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
+      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, temporary: e.temporary, specific: e.specific, level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
       if (e.entry !== undefined || e.instead !== undefined) Object.assign(m, { entry: e.entry, instead: e.instead && { ...e.instead, in: fill(e.instead.in) }, level: undefined });
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
@@ -647,6 +658,7 @@ export class DAG {
     c.#nodes = new Map(this.#nodes);
     c.#modifiers = [...this.#modifiers];
     c.#rules = new Map(this.#rules);
+    c.#limits = new Map(this.#limits);
     c.#damage = new Map(this.#damage);
     c.#lists = new Set(this.#lists);
     c.#appends = [...this.#appends];
@@ -743,6 +755,7 @@ export class DAG {
         if (m.where !== undefined) entry.where = copy(m.where);
         if (m.against !== undefined) entry.against = m.against;
         if (m.situation) entry.situation = true;
+        if (m.specific) entry.specific = true;
         return entry;
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
@@ -758,7 +771,7 @@ export class DAG {
     // A rank op that reached a plain node (by wildcard, or added before the node) is listed, kept: false.
     const misplaced = all.filter((m) => RANK_OPS.includes(m.op)).map((m) => ({ ...m, kept: false, reason: `${m.op}: ${name} is not a rank node` }));
     const lines = all.filter((m) => !RANK_OPS.includes(m.op));
-    const { modifiers, resolved } = this.#total(node, lines.filter((m) => counts(m, memo)), added);
+    const { modifiers, resolved } = this.#total(name, node, lines.filter((m) => counts(m, memo)), added);
     modifiers.push(...misplaced, ...strays);
     const result = { node: name, base: node.base, modifiers, resolved };
     if (node.pointer !== undefined) result.pointer = node.pointer;
@@ -783,7 +796,7 @@ export class DAG {
     const keys = [...groups.keys()].sort();
     if (keys.length) result.situational = keys.map((k) => {
       const { against, situation } = lines[groups.get(k)[0]];
-      return { against, ...(situation ? { situation: true } : {}), ...this.#total(node, merged(groups.get(k)), added) };
+      return { against, ...(situation ? { situation: true } : {}), ...this.#total(name, node, merged(groups.get(k)), added) };
     });
     memo.set(name, result);
     return result;
@@ -894,14 +907,22 @@ export class DAG {
 
   // The node's value from these modifier lines: the last set, stacking, then data.min's floor. Marks each line kept or
   // not, on a copy.
-  #total(node, lines, added) {
+  #total(name, node, lines, added) {
     const modifiers = lines.map((m) => ({ ...m, ...(m.where ? { where: { ...m.where } } : {}), ...(m.reads ? { reads: [...m.reads] } : {}), kept: true }));
     const sets = lines.filter((m) => m.op === 'set');
     const lastSet = sets.length ? modifiers[lines.indexOf(sets.reduce((a, b) => (added.get(b) > added.get(a) ? b : a)))] : undefined;
     for (const m of modifiers) {
       if (m.op === 'set' && m !== lastSet) Object.assign(m, { kept: false, reason: `set: ${lastSet.source} was set later` });
     }
-    this.#stack(modifiers.filter((m) => m.op !== 'set'));
+    // A limited type's bonuses count only on its nodes, up to a max; an effect that's specific, print naming the case, is exempt.
+    if (this.#limits.size) for (const m of modifiers) {
+      const limit = m.op === 'set' || m.specific || !(m.value > 0) ? undefined : this.#limits.get(m.bonus_type);
+      if (!limit) continue;
+      const max = limit.max?.[name];
+      if (!limit.on.some((t) => matches(t, name))) Object.assign(m, { kept: false, reason: limit.reason });
+      else if (max !== undefined && m.value > max) Object.assign(m, { value: max, limited_from: m.value, reason: limit.reason });
+    }
+    this.#stack(modifiers.filter((m) => m.op !== 'set' && m.kept));
 
     const start = lastSet ? lastSet.value : node.base;
     const counted = (m) => m.kept && m.op !== 'set';

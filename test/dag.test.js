@@ -281,3 +281,13 @@ test('pointer() reads a node\'s pointer without resolving; situational() matches
   dag.situational('ac')[0].resolved = 99;
   assert.equal(dag.situational('ac')[0].resolved, 12);
 });
+
+test('limits: a bad one fails at load, and a failed load leaves none behind', () => {
+  const g = new DAG();
+  g.addNode('a', { base: 1 });
+  const item = { on: ['a'], max: { a: 3 }, reason: 'r' };
+  assert.throws(() => g.load({ id: 'r', limits: { item }, nodes: { a: { base: 1 } } }), /already exists/);
+  for (const bad of [{}, { on: 'a', reason: 'r' }, { on: ['a'] }, { on: ['a'], reason: 'r', max: { a: 'x' } }]) assert.throws(() => g.load({ id: 'r', limits: { item: bad } }), /a limit on item needs/);
+  g.load({ id: 'r', limits: { item }, effects: [{ target: 'a', value: 5, bonus_type: 'item' }] });
+  assert.equal(g.resolve('a'), 4);
+});

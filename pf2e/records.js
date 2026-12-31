@@ -10,6 +10,7 @@ import { bombMode, bombVariant, isBomb } from './bombs.js';
 import { armorRules } from './armor.js';
 import { FEAT_REFS } from './feat-refs.js';
 import { companionType } from './companion.js';
+import { bardingRecord } from './barding.js';
 
 // The overlay for a ref: by its entry_id (a published record's), else its id (a rule's, such as pf2e:rules:character).
 // null if there is none: such a record loads with no rules (§6). Indexed on first use, since goja's bundle defines
@@ -843,6 +844,12 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   const again = (overlay.effects ?? []).find((e) => e?.entry && keys.has(`${e.target}\u0000${e.entry.id}`));
   if (again) throw new Error(`${overlay.id}: the overlay adds ${again.entry.id} to ${again.target}, which the published record gives`);
   const rules = printedRules(published);
+  if (overlay.barding) {
+    const b = bardingRecord(overlay.barding, variant);
+    rules.companion = b.companion;
+    rules.effects.push(...b.effects);
+    rules.not_encoded.push(...b.not_encoded);
+  }
   // A DC that's "your class DC or spell DC, whichever is higher", or "the higher of", or "class DC or your spell DC"
   // (about 200 records in pfsrd2-data), has no node yet (fc82.32).
   if (/class DC or (?:your )?spell DC/i.test(JSON.stringify(published ?? null))) rules.not_encoded.push('A DC of your class DC or spell DC, whichever is higher: not on the sheet');
@@ -873,7 +880,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     if (both) throw new Error(`${overlay.id}: the overlay declares ${kind} ${both}, which the published record gives`);
   }
   // The Strikes built replace the listed ones: one whose mode prints no damage is never listed (review of #153).
-  const { strikes: _listed, encodes: _encodes, ...rest } = overlay;
+  const { strikes: _listed, encodes: _encodes, barding: _barding, ...rest } = overlay;
   return {
     ...rest, json: published,
     ...(grade.waits ? { waits: grade.waits } : {}), ...(grade.repeatable && rest.repeatable === undefined ? { repeatable: true } : {}),

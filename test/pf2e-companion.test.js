@@ -8,6 +8,7 @@ import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
 import { characterDocument, play } from '../pf2e/character.js';
 import { companionBuilds } from '../pf2e/companion.js';
 import { COMMON_LANGUAGES, RECALL_PREY, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
+import { BARDING } from '../pf2e/barding.js';
 import { HUNTED_PREY } from '../pf2e/strikes.js';
 import { validate } from './helpers/json-schema.js';
 
@@ -23,13 +24,15 @@ const MATURE = read('feats/player_core/mature_animal_companion_druid');
 const [LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER] = ['animal_companion', 'mature_animal_companion_druid', 'mature_animal_companion_ranger'].map((n) => read(`feats/core_rulebook/${n}`));
 const RANGER = read('classes/player_core/ranger');
 const EDGES = Object.fromEntries([...['flurry', 'precision', 'outwit'].flatMap((n) => [[n, `player_core/${n}`], [`${n}_legacy`, `core_rulebook/${n}`]]), ['vindication', 'war_of_immortals/vindication']].map(([n, p]) => [n, read(`subclasses/${p}`)]));
+const ITEMS = Object.fromEntries(['player_core/barding', 'core_rulebook/barding', 'gm_core/barding_of_the_zephyr', 'core_rulebook/barding_of_the_zephyr', 'grand_bazaar/waverider_barding', 'draconic_codex/anti-dragon_barding', 'battlecry/barding_saddle', 'knights_of_lastwall/barding_saddle'].map((n) => [n, read(`equipment/${n}`)]));
+const LONGSWORD = read('weapons/player_core/longsword');
 const HUMAN = read('ancestries/player_core/human');
-const published = new Map([read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER, RANGER, ...Object.values(EDGES), ...TYPES].map((p) => [p['entry-id'], p]));
+const published = new Map([read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER, RANGER, ...Object.values(EDGES), ...Object.values(ITEMS), LONGSWORD, ...TYPES].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
 const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'], version: '1.0', book: p.sources[0].name, page: p.sources[0].page });
-const recordFor = (ref) => (ref.id === ROOT.id ? ROOT : published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref)) : ownRecord(ref));
+const recordFor = (ref) => (ref.id === ROOT.id ? ROOT : published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref), { variant: ref.variant }) : ownRecord(ref));
 const id = (n) => `01JG4ZH00000000000000000${String(n).padStart(2, '0')}`;
 const choice = (n, slot, pick) => ({ kind: 'choice', id: id(n), v: 1, params: { slot, pick } });
 const give = (n, p) => ({ kind: 'give', id: id(n), v: 1, params: { record: refOf(p) } });
@@ -278,4 +281,147 @@ test("play: the prey switch is offered when only the companion reads it", () => 
   const { situations } = play(r).switches;
   assert.deepEqual(situations.filter((x) => x.against === HUNTED_PREY).map((x) => [x.on, x.sources.length > 0]), [[false, true]]);
   assert.deepEqual(play(r, { on: PREY }).switches.unused, []);
+});
+
+// Barding (fc82.75; Player Core p. 206, Table 6-18).
+const equip = (n, p, params = {}) => ({ kind: 'equip', id: id(n), v: 1, params: { item: refOf(p), ...params } });
+const PLAIN = ITEMS['player_core/barding'];
+const light = { variant: 'Barding (Light; Small or Medium)', for: AT };
+const heavy = { variant: 'Barding (Heavy; Large)', for: AT };
+const [ZEPHYR, WAVERIDER, SPIKES, SADDLE] = ['gm_core/barding_of_the_zephyr', 'grand_bazaar/waverider_barding', 'draconic_codex/anti-dragon_barding', 'battlecry/barding_saddle'].map((n) => ITEMS[n]);
+const stepOf = (r, n) => { const { status, reason } = r.steps.find((s) => s.id === id(n)); return [status, reason]; };
+const [medium, large] = ['medium', 'large'].map((value) => choice(13, `${id(11)}/size`, { value }));
+const own = (r) => companionBuilds(r)[0].result.graph;
+const linesOf = (r, n) => r.not_encoded.find((x) => x.app === id(n))?.rules ?? [];
+
+test('the barding numbers are the published table\'s, in both editions', () => {
+  for (const n of ['player_core/barding', 'core_rulebook/barding']) {
+    const rows = ITEMS[n].stat_block.sections[0].text.split('\n').filter((l) => /^\| (Light|Heavy) /.test(l)).map((l) => l.split('|').slice(1, -1).map((x) => x.trim()));
+    assert.equal(rows.length, 4);
+    for (const [weight, size, , ...rest] of rows) {
+      const [ac, cap, check, speed, , strength] = rest.map((x) => parseInt(x, 10));
+      assert.deepEqual({ ac, cap, check, speed, strength }, BARDING[weight.toLowerCase()], `${n} ${weight} ${size}`);
+      assert.ok(ITEMS[n].stat_block.variants.some((v) => v.name === `Barding (${weight}; ${size.replace(/ \(.*/, '')})`));
+    }
+  }
+});
+
+test('light and heavy barding on a horse: AC, Dex cap, check and Speed penalties by its Strength modifier; the owner has none', () => {
+  const at = (...more) => { const [c] = companions(hero(1, horse, ...more)); const n = numbers(c); return [n.ac, c.stat_block.offense.speed.movement[0].value, n.skills.Athletics, n.skills.Acrobatics, n.skills.Survival]; };
+  // Strength +3 meets light's; heavy asks for +5.
+  assert.deepEqual([at(), at(equip(40, PLAIN, light)), at(equip(40, PLAIN, heavy)), at(equip(40, ITEMS['core_rulebook/barding'], heavy))], [[15, 40, 6, 5, 4], [16, 40, 6, 5, 4], [18, 30, 3, 2, 4], [18, 30, 3, 2, 4]]);
+  // A drake's Strength is +2, so light slows it too.
+  const drake = companions(hero(1, choice(11, `${AT}/type`, refOf(DRAKE)), equip(40, PLAIN, { ...light, variant: 'Barding (Light; Large)' })))[0];
+  assert.deepEqual([drake.stat_block.offense.speed.movement[0].value, drake.stat_block.defense.ac.value], [40, 10 + 1 + 3 + 1]);
+  const r = hero(1, horse, equip(40, PLAIN, heavy));
+  const [mine, bare] = [r, hero(1, horse)].map((x) => doc(x).json.stat_block);
+  assert.deepEqual(mine, bare);
+  assert.deepEqual([companions(r)[0].stat_block.gear.map((g) => g.name), doc(r).paths['/character/companions/0/stat_block/gear/0']], [['barding (heavy; large)'], { app: id(40) }]);
+  assert.deepEqual(validate(SCHEMA.$defs.equip_params, equip(40, PLAIN, heavy).params, SCHEMA), []);
+});
+
+test("barding goes by its own rank, not unarmored defense's", () => {
+  const g = own(hero(1, horse, equip(40, PLAIN, light)));
+  assert.deepEqual([g.resolve('rank.armor.barding'), g.explain('ac').modifiers.some((m) => m.args?.rank === 'rank.armor.barding')], [1, true]);
+  assert.equal(hero(1, horse).graph.names().includes('rank.armor.barding'), false);
+});
+
+test('barding of another size keeps its numbers and says so; a size not picked yet that could fit does not', () => {
+  const at = (level, ...more) => { const [c] = companions(hero(level, horse, equip(40, PLAIN, light), ...more)); return [c.stat_block.defense.ac.value, c.notes]; };
+  const note = ['Barding (Light; Small or Medium): your companion is Large'];
+  assert.deepEqual([at(1, medium), at(1), at(1, large)], [[16, undefined], [16, undefined], [16, note]]);
+  assert.deepEqual(at(4, medium, give(20, MATURE))[1], note);
+});
+
+test('without for it is only carried; with no grade it has no numbers; a wrong for or grade waits', () => {
+  const carried = hero(1, horse, equip(40, PLAIN, { variant: light.variant }));
+  assert.deepEqual([stepOf(carried, 40), doc(carried).json.stat_block.gear.map((g) => g.name), companions(carried)[0].stat_block.gear, companions(carried)[0].stat_block.defense.ac.value, doc(carried).json.stat_block.defense.ac.value],
+    [['applied', undefined], ['barding (light; small or medium)'], [], 15, doc(hero(1)).json.stat_block.defense.ac.value]);
+  assert.ok(linesOf(carried, 40).some((l) => l.startsWith('Nobody wears this')));
+  assert.deepEqual(carried.marks.filter((m) => m.code === 'bad_reference' || m.code === 'bad_record'), []);
+  const bare = hero(1, horse, equip(40, PLAIN, { for: AT }));
+  assert.deepEqual([companions(bare)[0].stat_block.defense.ac.value, companions(bare)[0].stat_block.gear.length, linesOf(bare, 40)], [15, 1, ['Choose a grade: no numbers until one is named']]);
+  const waits = (p, params) => stepOf(hero(1, horse, equip(40, p, params)), 40);
+  assert.deepEqual([waits(PLAIN, { ...light, for: `${id(99)}/companion` }), waits(PLAIN, { ...light, for: id(11) }), waits(PLAIN, { ...light, for: '' }), waits(LONGSWORD, { for: AT }), waits(PLAIN, { ...light, variant: 'Barding (Pink)' })].map(([s, why]) => [s, why]),
+    [['waiting', 'no such companion'], ['waiting', 'no such companion'], ['waiting', 'malformed step'], ['waiting', 'for is not supported yet for this item'], ['waiting', 'Barding has no grade "Barding (Pink)"']]);
+});
+
+test('barding for a companion that is not built stays applied, and is reported', () => {
+  for (const r of [hero(1, equip(40, PLAIN, light)), hero(1, horse, equip(40, PLAIN, light), cross(50, id(11)))]) {
+    assert.deepEqual([stepOf(r, 40)[0], companions(r), doc(r).json.stat_block.gear, doc(r).skipped], ['applied', undefined, [], [{ list: 'companions', id: id(40), why: 'barding for a companion that has no type yet, or is crossed out' }]]);
+  }
+});
+
+test("the Animal order's own companion wears it by its longer path, and of two companions only the one named", () => {
+  const path = `${id(4)}/feat/companion`;
+  const r = hero(1, choice(3, 'root/class', refOf(DRUID)), choice(4, `${id(3)}/druidic-order/order`, refOf(ANIMAL)), choice(11, `${path}/type`, refOf(HORSE)), choice(12, `${AT}/type`, refOf(HORSE)), equip(40, PLAIN, { ...light, for: path }));
+  const found = companionBuilds(r).map((c) => [c.base.path, c.worn.length, c.result.graph.resolve('ac')]).sort();
+  assert.deepEqual(found, [[path, 1, 16], [AT, 0, 15]].sort());
+});
+
+test('item bonuses on a companion: only Speed and AC, at most +3 to AC, and explain says why', () => {
+  const graph = own(hero(1, horse)).copy();
+  graph.load({ id: 'x', effects: [{ target: 'ac', value: 5, bonus_type: 'item' }, { target: 'speed', value: 10, bonus_type: 'item' }, { target: 'speed.swim', value: 10, bonus_type: 'item' }, { target: 'saves.will', value: 2, bonus_type: 'item' }, { target: 'saves.will', value: 1, bonus_type: 'status' }, { target: 'perception', value: -1, bonus_type: 'item' }] });
+  const g = own(hero(1, horse));
+  assert.deepEqual(['ac', 'speed', 'speed.swim', 'saves.will', 'perception'].map((n) => graph.resolve(n) - g.resolve(n)), [3, 10, 10, 1, -1]);
+  const [ac, will] = ['ac', 'saves.will'].map((n) => graph.explain(n).modifiers.find((m) => m.source === 'x' && m.bonus_type === 'item'));
+  assert.deepEqual([ac.kept, ac.value, ac.limited_from, will.kept, will.reason], [true, 3, 5, false, 'a companion benefits from item bonuses only to Speed and AC, at most +3 to AC']);
+});
+
+test('magic barding: light numbers, a fly Speed, and a swim Speed or +10 feet to one', () => {
+  const on = (s) => play(s.r, { companions: [{ on: [{ situation: s.label }] }] }).drawn.character.companions[0].stat_block.offense.speed.movement.map((m) => m.name);
+  const fly = 'with Barding of the Zephyr activated';
+  const swim = 'with Waverider Barding activated';
+  for (const p of [ZEPHYR, ITEMS['core_rulebook/barding_of_the_zephyr']]) {
+    const r = hero(1, horse, equip(40, p, { for: AT }));
+    assert.deepEqual([companions(r)[0].stat_block.defense.ac.value, companions(r)[0].stat_block.offense.speed.movement.length, on({ r, label: fly })], [16, 1, ['40 feet', 'fly 30 feet']]);
+  }
+  const shark = hero(1, choice(11, `${AT}/type`, refOf(SHARK)), equip(40, WAVERIDER, { for: AT }));
+  assert.deepEqual([on({ r: hero(1, horse, equip(40, WAVERIDER, { for: AT })), label: swim }), on({ r: shark, label: swim })], [['40 feet', 'swim 30 feet'], ['swim 50 feet']]);
+});
+
+test("Anti-Dragon Barding: its own item bonus to two saves' DCs beats the limit, by grade", () => {
+  const label = 'to its DC against attempts to Grapple, Reposition, Shove, or Trip it';
+  const at = (variant) => {
+    const r = hero(1, horse, equip(40, SPIKES, { for: AT, ...(variant ? { variant } : {}) }));
+    const v = own(r).view([{ situation: label }]);
+    return [...['fortitude', 'reflex', 'will'].map((s) => v.resolve(`saves.${s}`) - own(r).resolve(`saves.${s}`)), own(r).resolve('ac'), /\d+d\d+/.exec(JSON.stringify(companions(r)[0].stat_block.defense.automatic_abilities ?? null))?.[0]];
+  };
+  assert.deepEqual([at(), at('Anti-Dragon Barding'), at('Greater Anti-Dragon Barding')], [[0, 0, 0, 15, undefined], [2, 2, 0, 16, '1d4'], [4, 4, 0, 16, '3d4']]);
+});
+
+test('Barding Saddle: heavy barding once unfolded, and nothing over other barding', () => {
+  const unfold = choice(41, `${id(40)}/form`, { value: 'barding' });
+  const ac = (...more) => own(hero(1, horse, ...more)).resolve('ac');
+  for (const p of [SADDLE, ITEMS['knights_of_lastwall/barding_saddle']]) {
+    const s = equip(40, p, { for: AT });
+    const r = hero(1, horse, s, unfold);
+    assert.deepEqual([ac(s), own(r).resolve('ac'), ac(s, unfold, equip(42, PLAIN, light)), hero(1, horse, s).open.some((x) => x.startsWith(id(40)))], [15, 18, 16, false]);
+    assert.deepEqual(hero(1, horse, s, unfold, equip(42, PLAIN, light)).marks.filter((m) => m.code === 'over_max'), []);
+  }
+  // Two saddles: one folded first doesn't stop the other, and two unfolded are one barding.
+  const [a, b] = [equip(40, SADDLE, { for: AT }), equip(42, SADDLE, { for: AT })];
+  const second = choice(43, `${id(42)}/form`, { value: 'barding' });
+  assert.deepEqual([ac(a, b, second), ac(a, b, unfold, second)], [18, 18]);
+});
+
+test("two bardings, or a third invested item, are marked on the owner's steps", () => {
+  const over = (r) => r.marks.filter((m) => m.code === 'over_max').map((m) => [m.kind, m.node, m.value, m.max, m.apps]);
+  const z = (n, p = ZEPHYR) => equip(n, p, { for: AT });
+  assert.deepEqual(over(hero(1, horse, equip(40, PLAIN, light), equip(41, PLAIN, light))), [['rule', `companions.${AT}.barding`, 2, 1, [id(40), id(41)]]]);
+  assert.deepEqual(over(hero(1, horse, z(40), z(41, SADDLE))), []);
+  assert.deepEqual(over(hero(1, horse, z(40), z(41, SADDLE), z(42, ITEMS['knights_of_lastwall/barding_saddle']))), [['rule', `companions.${AT}.invested`, 3, 2, [id(40), id(41), id(42)]]]);
+  assert.deepEqual(over(hero(1, horse, equip(40, PLAIN, light), equip(41, PLAIN, { variant: light.variant }))), [], 'a spare is only carried');
+});
+
+test('of two bardings the first is the armor, and the second adds only its own magic', () => {
+  const at = (...more) => { const g = own(hero(1, horse, ...more)); return [g.resolve('ac'), g.view([{ situation: 'with Barding of the Zephyr activated' }]).resolve('speed.fly')]; };
+  assert.deepEqual([at(equip(40, PLAIN, heavy), equip(41, PLAIN, light)), at(equip(40, PLAIN, light), equip(41, PLAIN, heavy)), at(equip(40, PLAIN, heavy), equip(41, ZEPHYR, { for: AT })), at(equip(40, PLAIN, { for: AT }), equip(41, PLAIN, light))],
+    [[18, 0], [16, 0], [18, 20], [16, 0]]);
+});
+
+test('barding on a mature horse: AC, and Speed until its Strength meets heavy barding\'s', () => {
+  const at = (level, params) => { const [c] = companions(hero(level, horse, give(20, MATURE), equip(40, PLAIN, params))); return [c.stat_block.defense.ac.value, c.stat_block.offense.speed.movement[0].value]; };
+  // 10 + Dex 3 + trained; Strength is +4.
+  assert.deepEqual([at(4, light), at(4, heavy), at(8, heavy)], [[20, 40], [22, 30], [26, 30]]);
 });

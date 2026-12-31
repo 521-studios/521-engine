@@ -7,12 +7,18 @@ const rank = (target, value) => ({ target: `rank.${target}`, op: 'rank', value }
 const source = { book: 'Player Core', page: 206 };
 export default [
   { id: 'pf2e:rules:companion', name: 'Animal companion rules', type: 'rule', source, stacking: { companion_stage: 'highest' },
+    // "The only item bonuses an animal companion can benefit from are to Speed and AC (their maximum item bonus to AC is +3)", every Speed.
+    limits: { item: { on: ['ac', 'speed', 'speed.*'], max: { ac: 3 }, reason: 'a companion benefits from item bonuses only to Speed and AC, at most +3 to AC' } },
     // stage: 1 young, and mature adds 1 (the highest counts, so a later stage's adds more). grows: how many times it "grows by
     // one size" if Medium or smaller.
-    nodes: { 'companion.stage': { base: 1 }, 'companion.grows': { base: 0 } },
+    nodes: { 'companion.stage': { base: 1 }, 'companion.grows': { base: 0 },
+      // Barding has a rank of its own: Ambusher and Daredevil raise only unarmored defense. swims: its type has a swim Speed.
+      'rank.armor.barding': { base: 0, data: { fold: 'rank' } }, 'companion.swims': { base: 0 }, 'companion.no_swim': { base: 1 } },
     // "It's trained in its unarmed attacks, unarmored defense, barding, all saving throws, Perception, Acrobatics, and Athletics."
-    effects: ['weapons.unarmed', 'armor.unarmored', 'saves.fortitude', 'saves.reflex', 'saves.will', 'perception', 'skills.acrobatics', 'skills.athletics'].map((n) => rank(n, 1)) },
-  { id: 'pf2e:companion', name: 'Animal Companion', type: 'companion', source, choices: [
+    effects: ['weapons.unarmed', 'armor.unarmored', 'armor.barding', 'saves.fortitude', 'saves.reflex', 'saves.will', 'perception', 'skills.acrobatics', 'skills.athletics'].map((n) => rank(n, 1)) },
+  { id: 'pf2e:companion', name: 'Animal Companion', type: 'companion', source, wears: true,
+    // What it wears (pf2e/barding.js): one suit, as armor, and "A companion can have up to two items invested."
+    nodes: { 'companions.{app}.barding': { base: 0, data: { max: 1 } }, 'companions.{app}.invested': { base: 0, data: { max: 2 } } }, choices: [
     { id: 'type', level: 1, from: { type: 'animal_companion',
       // "You are a member of the leaf order" (the arboreal sapling): companionType's entry names the order.
       any: [{ on_list: { list: 'druid.orders', only: true } }, { access: ['uncommon', 'rare', 'unique'] }] }, text: 'The species of animal you choose is called your companion\'s type.' },
