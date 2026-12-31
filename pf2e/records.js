@@ -246,8 +246,8 @@ function shieldAttacks(published) {
 }
 
 // A Wizard's arcane school from print (fc82.42): its initial school spell, a focus spell, matched by name to its link. The
-// advanced one is the Advanced School Spell feat's. The curriculum isn't read yet, and a school's other parts (a branch, a
-// sin) are named, so nothing goes missing silently. undefined for any other subclass, and a legacy school, which prints no sections.
+// advanced one is the Advanced School Spell feat's. A school's parts (a branch, a sin; fc82.66) are a choice, whose option has that part's
+// curriculum, its initial school spell and its anathema. undefined for any other subclass, and a legacy school, which prints no sections.
 // A published spell (fc82.42), without the rest of mergeOverlay: a book has up to 150, and none of its text is a rule the
 // sheet reads. Its rank is its level, and its traditions are among its traits, so the same filters read a spell and a feat.
 function spellRecord(published) {
@@ -288,6 +288,7 @@ const CURRICULUM_CHOICES = [
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `prepare-curriculum-${r}`, level: 2 * r - 1, daily: true, count: { node: EXTRA(r) }, prepares: { class: 'wizard', rank: r }, from: { list: LEARNED, level: { max: r }, not_traits: ['cantrip'], on_list: ON_CURRICULUM } })),
 ];
 
+const ADVANCED_SCHOOL_SPELL = 'aea0a596-dd95-4501-b077-ec7f62bbf92f';
 function schoolRules(published) {
   const s = published?.subclass;
   if (published?.type !== 'subclass' || s?.class !== 'Wizard' || s.kind !== 'Arcane School') return undefined;
@@ -296,25 +297,45 @@ function schoolRules(published) {
   if (!spells) return undefined;
   const effects = [];
   const not_encoded = [];
+  const choices = [];
   const taught = new Map();
-  const initial = /^\s*initial:\s*\*([^*]+)\*\s*$/im.exec(spells.text ?? '')?.[1].trim();
-  const link = initial && list(spells.links).find((l) => l?.name === initial && l['game-obj'] === 'Spells' && Number.isInteger(l.aonid));
-  if (link) effects.push({ target: 'spells.focus', op: 'add', entry: { id: `wizard:${entryId(initial)}`, name: initial, aonid: link.aonid, class: 'wizard', block: 'Wizard School Spells' } });
-  else not_encoded.push(`${published.name}: ${initial ? `its initial school spell, ${initial}, has no link` : 'it prints no initial school spell of its own'}. Not on the sheet`);
+  const focus = (x, name) => {
+    const link = name && list(x.links).find((l) => l?.name === name && l['game-obj'] === 'Spells' && Number.isInteger(l.aonid));
+    return link ? [{ target: 'spells.focus', op: 'add', entry: { id: `wizard:${entryId(name)}`, name, aonid: link.aonid, class: 'wizard', block: 'Wizard School Spells' } }] : [];
+  };
+  const printed = (kind) => new RegExp(`^\\s*${kind}:\\s*\\*([^*]+)\\*\\s*$`, 'im').exec(spells.text ?? '')?.[1].trim();
+  const [initial, advanced] = [printed('initial'), printed('advanced')];
+  const [first, later] = [focus(spells, initial), focus(spells, advanced)];
+  effects.push(...first, ...later.map((e) => ({ ...e, if_on: [ADVANCED_SCHOOL_SPELL] })));
+  if (advanced && !later.length) not_encoded.push(`${published.name}: its advanced school spell, ${advanced}, has no link. Not on the sheet`);
+  // A sin has its own initial spell.
+  const own = (y) => list(y.sections).find((z) => z?.name === 'Initial School Spell');
+  if (!first.length && !(initial === undefined && sections.some((x) => list(x.sections).some((y) => y && own(y))))) not_encoded.push(`${published.name}: ${initial ? `its initial school spell, ${initial}, has no link` : 'it prints no initial school spell of its own'}. Not on the sheet`);
   for (const x of sections) {
-    const parts = list(x.sections).map((y) => y?.name).filter((n) => typeof n === 'string');
-    // A branch's or a sin's spells are offered with the rest: the list can't tell which one is yours.
-    const { spells: some, missing } = curriculum(x);
+    const parts = list(x.sections).filter((y) => typeof y?.name === 'string');
+    const { spells: some, missing } = curriculum(parts.length ? { ...x, sections: [] } : x);
     for (const s of some) if (!taught.has(s.id)) taught.set(s.id, s);
+    const options = parts.map((y) => {
+      const more = curriculum(y);
+      missing.push(...more.missing);
+      const spell = own(y);
+      const name = /\*([^*]+)\*/.exec(spell?.text ?? '')?.[1].trim();
+      const it = spell ? focus(spell, name) : [];
+      if (spell && !it.length) not_encoded.push(`${published.name}: ${y.name}'s initial school spell, ${name ?? 'unnamed'}, has no link. Not on the sheet`);
+      const anathema = list(y.sections).find((z) => z?.name === 'Anathema')?.text;
+      return { id: entryId(y.name), name: y.name, effects: [...more.spells.map((entry) => ({ target: TAUGHT, op: 'add', entry })), ...it,
+        ...(typeof anathema === 'string' ? [{ target: 'abilities.automatic', op: 'add', entry: { id: `${entryId(y.name)}_anathema`, name: `Anathema (${y.name})`, text: anathema } }] : [])] };
+    });
     if (missing.length) not_encoded.push(`${published.name}: ${missing.join(', ')}: no link, so not in the curriculum`);
-    if (parts.length && some.length) not_encoded.push(`${published.name}: ${x.name} (${parts.join(', ')}): the curriculum has the spells of all of them, so take only your own's. Its other rules aren't on the sheet`);
-    else if (parts.length) not_encoded.push(`${published.name}: ${x.name} (${parts.join(', ')}): not on the sheet`);
+    // "Branch Curriculums", "Sin Curriculums"
+    if (options.some((o) => o.effects.length)) choices.push({ id: entryId(x.name.replace(/ Curriculums$/, '')), level: 1, options });
+    else if (parts.length) not_encoded.push(`${published.name}: ${x.name} (${parts.map((y) => y.name).join(', ')}): not on the sheet`);
   }
-  if (!taught.size) return { nodes: {}, effects, choices: [], not_encoded };
+  if (!taught.size && !choices.length) return { nodes: {}, effects, choices, not_encoded };
   effects.push(...[...taught.values()].map((entry) => ({ target: TAUGHT, op: 'add', entry })));
   const ranks = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   effects.push(...ranks.map((r) => ({ target: EXTRA(r), value: 1, level: 2 * r - 1 })));
-  return { nodes: { [TAUGHT]: { list: true }, ...Object.fromEntries(ranks.map((r) => [EXTRA(r), { base: 0 }])) }, effects, choices: CURRICULUM_CHOICES, not_encoded };
+  return { nodes: { [TAUGHT]: { list: true }, ...Object.fromEntries(ranks.map((r) => [EXTRA(r), { base: 0 }])) }, effects, choices: [...choices, ...CURRICULUM_CHOICES], not_encoded };
 }
 
 // A Witch's patron from print (fc82.58; Player Core pp. 182-184), all 26: its tradition (a list, spellcasting.witch.tradition,

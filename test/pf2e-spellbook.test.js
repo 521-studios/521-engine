@@ -145,12 +145,14 @@ test('a prepared spell comes from the book, at its rank or higher; the school\'s
   assert.ok(!marks(given).some((m) => m.startsWith('off_list')));
 });
 
-test('schools: Unified Magical Theory has no curriculum slots; a Rooted Wisdom branch\'s spells are its curriculum', () => {
+test('schools: Unified Magical Theory has no curriculum slots; a Rooted Wisdom branch\'s spells are its curriculum once it\'s chosen', () => {
   assert.deepEqual(wizard({ level: 20, school: UNIFIED }).open.filter((x) => x.startsWith(SCHOOL) && x.includes('curriculum')), []);
   assert.deepEqual(marks(wizard({ school: UNIFIED, more: [[`${SCHOOL}/book-1`, BARRAGE]] })), []);
   assert.deepEqual(marks(wizard({ school: UNIFIED, more: [[`${SCHOOL}/book-1`, SHIELD]] })), ['off_list rule has traits cantrip']);
   // Force Barrage and Mystic Armor are the Cascade Bearers' 1st-rank spells.
-  assert.deepEqual(marks(wizard({ school: ROOTED, more: [[`${SCHOOL}/curriculum-1`, BARRAGE], [`${SCHOOL}/curriculum-1`, ARMOR]] })), []);
+  const branch = (value) => marks(wizard({ school: ROOTED, more: [[`${SCHOOL}/curriculum-1`, BARRAGE], [`${SCHOOL}/curriculum-1`, ARMOR], ...(value ? [[`${SCHOOL}/branch`, { value }]] : [])] }));
+  assert.deepEqual(branch('cascade_bearers'), []);
+  for (const other of [undefined, 'uzunjati']) assert.deepEqual(branch(other), Array(2).fill("off_list ask not in your school's curriculum, ask your GM"));
 });
 
 test('the document: the book, and the day\'s spells as a creature\'s prepared block', () => {

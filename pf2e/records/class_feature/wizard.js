@@ -26,7 +26,11 @@ export default [
     ],
   }),
   feature('arcane-thesis', 'Arcane Thesis', subclass('thesis', 'arcane_thesis')),
-  feature('arcane-school', 'Arcane School', subclass('school', 'arcane_school')),
+  // The School of Thassilonian Rune Magic is a runelord's (archetype/runelord.js).
+  feature('arcane-school', 'Arcane School', {
+    nodes: { 'wizard.runelord': { list: true } },
+    choices: [{ id: 'school', level: 1, from: { type: 'subclass', class: 'wizard', kind: 'arcane_school', any: [{ not_traits: ['runelord'] }, { on_list: { list: 'wizard.runelord', off: 'for runelords' } }] } }],
+  }),
   feature('arcane-bond', 'Arcane Bond', {
     effects: [ability('drain_bonded_item', 'Drain Bonded Item', "Free action, once per day. Requirements: Your bonded item is on your person. You expend the magical power stored in your bonded item. During the current turn, you can cast one spell you prepared today and already cast, without spending a spell slot. You must still Cast the Spell and meet the spell's other requirements.")],
   }),

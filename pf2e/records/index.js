@@ -56,6 +56,7 @@ import avenger from './archetype/avenger.js';
 import warriorOfLegend from './archetype/warrior_of_legend.js';
 import seneschal from './archetype/seneschal.js';
 import battleHarbinger from './archetype/battle_harbinger.js';
+import runelord from './archetype/runelord.js';
 import warMage from './archetype/war_mage.js';
 import rangerFeats from './feat/ranger.js';
 import snareFeats from './feat/snares.js';
@@ -75,6 +76,6 @@ import noRules from './review/no_rules.js';
 
 export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir, ...playerCoreHeritages, ...playerCoreAncestries, ...heritageAttacks, ...witchsArmaments,
   climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, fistLegacy, ...shieldBash, ...animalAttacks, ...swimmingAnimalForms, ...companionAdvancements, ...animalCompanions,
-  ...barding, fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, wizard, ...wizardFeatures, ...wizardSubclasses, bard, ...bardFeatures, ...muses, cleric, ...clericFeatures, ...doctrines, ...clericFeats, witch, ...witchFeatures, ...witchFeats, druid, ...druidFeatures, ...druidFeats, ranger, ...rangerFeatures, ...edges, ...vindicator, avenger, warriorOfLegend, ...seneschal, ...battleHarbinger, ...warMage, ...rangerFeats, ...snareFeats, ...companion, ...familiar, ...familiarAbilities, ...specificFamiliars, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...rogueFeats, ...bardFeats, ...wizardFeats];
+  ...barding, fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, wizard, ...wizardFeatures, ...wizardSubclasses, bard, ...bardFeatures, ...muses, cleric, ...clericFeatures, ...doctrines, ...clericFeats, witch, ...witchFeatures, ...witchFeats, druid, ...druidFeatures, ...druidFeats, ranger, ...rangerFeatures, ...edges, ...vindicator, avenger, warriorOfLegend, ...seneschal, ...battleHarbinger, ...warMage, runelord, ...rangerFeats, ...snareFeats, ...companion, ...familiar, ...familiarAbilities, ...specificFamiliars, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...rogueFeats, ...bardFeats, ...wizardFeats];
 // Published feats, heritages and subclasses reviewed as needing nothing on the sheet (fc82.39).
 export const NO_RULES = noRules;

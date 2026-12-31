@@ -14,6 +14,8 @@ export default [
   { entry_id: '2c15ba47-cca3-4200-9a99-60a0adbdf9af',
     effects: [{ target: 'strikes.*.*.damage', op: 'append', value: { count: 1, die: 6, type: 'force' }, situation: 'with Bespell Strikes' }],
     not_encoded: ['Bespell Strikes: it "gains the associated trait (see below) if it didn’t have it already", and "If the spell dealt a different type of damage, the Strike deals this type of damage instead". The sheet shows force damage, and not the trait. It goes on "one weapon you’re wielding" or "one of your unarmed attacks", so turn the switch on only for that one'] },
+  // Aeon Resonance, Rival Academies p. 116 (fc82.66).
+  { entry_id: '2fbe0904-0257-4a93-9a85-4d7743fd4821', not_encoded: ['Aeon Resonance: "You gain the resonant power of one embedded aeon stone as if it were placed in a wayfinder. While you can embed multiple aeon stones in your flesh, you can gain the resonance power from only one embedded stone at a time, selected each day when you make your daily preparations." Not on the sheet'] },
   // Energy Ablation, p. 201.
   { entry_id: '4db0ddbf-1102-4a18-ae81-47cc4cf685b7', not_encoded: ['Energy Ablation: "you gain resistance to an energy damage type of your choice equal to the spell’s rank. The resistance lasts until the end of your next turn." Not on the sheet'] },
   // Familiar, p. 201, and Enhanced Familiar, p. 129, in both editions.

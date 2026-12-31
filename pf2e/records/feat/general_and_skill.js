@@ -20,6 +20,8 @@ export default [
   // Core Rulebook p. 258 (legacy) says the same.
   ...['63c799b2-0e41-44e5-b6e1-59fcb03c5e6f', '655cba39-ecaf-42c1-b7b0-28123b1d01d6'].map((entry_id) => ({ entry_id,
     choices: [{ id: 'lore', level: 1, new: 'skill', distinct: 'additional_lore', text: 'Choose a Lore skill subcategory.', effects: [rank('skills.{pick}', 1),
+      // Noted as the class's own picks are, for War Mage Dedication at 2nd level.
+      { target: 'skills.class_picks.{pick}', value: 1, tally: true, taken_by: 1 },
       ...[3, 7, 15].map((level) => ({ target: 'rank.skills.{pick}', op: 'increase', level }))] }] })),
   // Adopted Ancestry, p. 252.
   { entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d',
