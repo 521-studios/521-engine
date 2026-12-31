@@ -25,7 +25,7 @@ const TERRAINS = { Aquatic: speedToo('swim'), Arctic: weather('cold', 'across ic
   Plains: 'you gain a +10-foot status bonus to your land Speed', Sky: 'you gain a +10-foot status bonus to your fly Speed, if you have one',
   Swamp: 'you can move across bogs at full Speed, even if they are deep enough to be greater difficult terrain or to normally require you to Swim', Underground: speedToo('climb') };
 
-const freeHunt = (id, name, one, it) => says(id, name, `When you roll initiative and can see ${one}, you can Hunt Prey as a free action, designating that enemy, even if you haven't identified the ${it} yet with Recall Knowledge.`);
+const freeHunt = (id, name, one, it) => says(id, name, `When you roll initiative and can see ${one}, you can Hunt Prey as a free action, designating that enemy, even if you haven't identified the ${it} yet with Recall Knowledge. This doesn't apply against such an enemy disguised as another creature, and the GM determines whether it applies against a creature disguised as ${one}.`);
 
 export default [
   warden('b470e958-d333-420d-a59b-aafc448e13ef', 'initial', 1),
@@ -48,12 +48,12 @@ export default [
   // Favored Terrain, p. 158. Unimpeded Journey comes at 11th level.
   { entry_id: '0eb15731-7d01-4dca-9135-f2dd5eb4a4c1', nodes: { 'ranger.unimpeded_journey': { base: 0 } },
     choices: [{ id: 'terrain', level: 1, text: 'Choose your favored terrain.', options: Object.entries(TERRAINS).map(([name, more]) => ({ id: name.toLowerCase(), name, effects: [
-      says('favored_terrain', `Favored Terrain (${name})`, `When in that terrain, you can ignore the effects of non-magical difficult terrain. If you have Unimpeded Journey, ${more} there too.`),
+      says(`favored_terrain_${name.toLowerCase()}`, `Favored Terrain (${name})`, `When in your favored terrain (${name.toLowerCase()}), you can ignore the effects of non-magical difficult terrain. If you have Unimpeded Journey, while there ${more}.`),
       ...(name === 'Plains' ? [{ target: 'speed', compute: WHEN_RANKED, args: { rank: 'level', min: 1, node: 'ranger.unimpeded_journey', value: 10 }, bonus_type: 'status', situation: 'in your favored terrain' }] : [])] })) }] },
   // Hunter's Aim, p. 158: a ranged weapon Strike, so no unarmed attack.
   { entry_id: '0a602308-0645-4ba0-b75d-764fb25a80a1',
     effects: [...['simple', 'martial', 'advanced'].map((category) => circumstance('strikes.*.*.attack', 2, "with Hunter's Aim, against your hunted prey", { where: { kind: 'ranged', category } })),
-      says('hunters_aim', "Hunter's Aim", "On Hunter's Aim's Strike, you ignore your prey's concealed condition and any lesser cover.")] },
+      says('hunters_aim', "Hunter's Aim", "On Hunter's Aim's ranged weapon Strike against your hunted prey, you ignore its concealed condition and any lesser cover.")] },
   // United Assault, Knights of Lastwall p. 82.
   { entry_id: 'c6c87c70-1dcf-4b08-9173-a8d0c7f15339', effects: ['1 other creature', '2 other creatures', '3 other creatures', '4 or more other creatures']
     .map((who, i) => circumstance('strikes.*.*.damage.0.flat', i + 1, `with United Assault, ${who} damaged the target since the end of its last turn`)) },
@@ -64,7 +64,7 @@ export default [
   // Favored Prey, p. 159, and Giant Hunter, Kingmaker Companion Guide p. 23.
   { entry_id: '73cb121b-6df7-40c4-bcfe-f0235dcdbc9a',
     choices: [{ id: 'prey', level: 1, text: 'Choose your favored prey.', options: [['animals', 'Animals', 'an animal'], ['beasts', 'Beasts', 'a beast'], ['dragons', 'Dragons', 'a dragon'], ['fungi_and_plants', 'Fungi and plants', 'a fungus or plant']].map(([id, name, one]) => ({ id, name,
-      effects: [freeHunt('favored_prey', `Favored Prey (${name})`, one, 'creature')] })) }] },
+      effects: [freeHunt(`favored_prey_${id}`, `Favored Prey (${name})`, one, 'creature')] })) }] },
   { entry_id: 'f74d001f-cfd8-4d79-9a9a-e5fc2c891c9b', effects: [freeHunt('giant_hunter', 'Giant Hunter', 'a giant', 'giant')] },
   // Greenwatch Initiate, Impossible Lands p. 129.
   { entry_id: 'a55c3688-6e27-4e82-8b1a-da4fb54bcf88', effects: [{ target: 'rank.skills.survival', op: 'rank', value: 2 }],

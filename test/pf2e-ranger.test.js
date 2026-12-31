@@ -291,14 +291,18 @@ test('Favored Prey and Favored Terrain name what was picked; nothing until then'
   const [prey, left] = given('favored_prey', [choice(31, `${id(30)}/prey`, { value: 'fungi_and_plants' })]);
   assert.match(prey['Favored Prey (Fungi and plants)'], /^When you roll initiative and can see a fungus or plant, you can Hunt Prey as a free action/);
   assert.deepEqual(left, []);
+  assert.match(prey['Favored Prey (Fungi and plants)'], /GM determines whether it applies against a creature disguised as a fungus or plant\.$/);
+  // Two of one feat show both picks.
+  const both = given('favored_prey', [choice(31, `${id(30)}/prey`, { value: 'beasts' }), feat(32, 'favored_prey', 4), choice(33, `${id(32)}/prey`, { value: 'dragons' })])[0];
+  assert.deepEqual(Object.keys(both).filter((n) => n.startsWith('Favored')), ['Favored Prey (Beasts)', 'Favored Prey (Dragons)']);
   // Each terrain's second benefit is print's own.
   const printed = plain(FEATS.favored_terrain.feat.text).toLowerCase();
   for (const t of ['Aquatic', 'Arctic', 'Desert', 'Forest', 'Mountain', 'Plains', 'Sky', 'Swamp', 'Underground']) {
     const [a, unread] = given('favored_terrain', [choice(31, `${id(30)}/terrain`, { value: t.toLowerCase() })]);
     const text = a[`Favored Terrain (${t})`];
-    const more = / If you have Unimpeded Journey, (.*) there too\.$/.exec(text)[1].toLowerCase();
+    const more = / If you have Unimpeded Journey, while there (.*)\.$/.exec(text)[1].toLowerCase();
     assert.ok(more.split(', or a ').every((part) => printed.includes(part.replace(' if you already had one', ''))), t);
-    assert.ok(printed.includes(text.split(' If you have')[0].toLowerCase()), t);
+    assert.ok(printed.includes(text.split(' If you have')[0].toLowerCase().replace(`your favored terrain (${t.toLowerCase()})`, 'that terrain')), t);
     assert.deepEqual(unread, []);
   }
 });
