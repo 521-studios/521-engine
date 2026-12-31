@@ -49,12 +49,20 @@ const status = (target, value, name, more = {}) => ({ target, value, bonus_type:
 const SPELLS = {
   'heal companion': (rank) => ({ text: `1 action, touch: ${rank}d10 Hit Points. 2 actions, 30 feet: ${rank}d10+${8 * rank} Hit Points.` }),
   'magic hide': () => ({ text: '+1 status bonus to AC for 1 minute.', effects: [status('ac', 1, 'Magic Hide')] }),
-  'enlarge companion': (rank) => {
-    const [size, damage, reach] = rank >= 4 ? ['Huge', 4, '10 feet (15 feet if it started out Tiny)'] : ['Large', 2, '5 feet (10 feet if it started out Tiny)'];
+  // The Advanced Player's Guide's (aonid 768) always makes it Huge. No switch if every size it could be is too big already.
+  'enlarge companion': (rank, { aonid, sizes }) => {
+    const [size, damage, reach] = rank >= 4 || aonid === 768 ? ['Huge', 4, '10 feet (15 feet if it started out Tiny)'] : ['Large', 2, '5 feet (10 feet if it started out Tiny)'];
     return { text: `For 1 minute it's ${size}: clumsy 1, its reach increases by ${reach}, and +${damage} status bonus to melee damage. No effect if it's already ${size} or larger.`,
-      effects: [status('strikes.*.*.damage.0.flat', damage, 'Enlarge Companion', { where: { kind: 'melee', main: true } })] };
+      effects: sizes.every((s) => SIZES.indexOf(s) >= SIZES.indexOf(size)) ? [] : [status('strikes.*.*.damage.0.flat', damage, 'Enlarge Companion', { where: { kind: 'melee', main: true } })] };
   },
 };
+
+// The sizes a companion of this type could be: the one picked, or each printed. "If your companion is Medium or smaller, it grows by one size."
+const sizesOf = (c, chosen, grows) => list(c.sizes).filter((s, _, all) => chosen === undefined || !all.some((x) => x.toLowerCase() === chosen) || s.toLowerCase() === chosen).map((s) => {
+  let n = SIZES.indexOf(s);
+  for (let k = grows; k > 0 && n >= 0 && n <= 2; k--) n++;
+  return SIZES[n] ?? s;
+});
 
 // A published animal_companion's rules (PFSRD2-Parser-remx): its sizes a choice of the owner's, the rest for the companion.
 export function companionType(published) {
@@ -121,14 +129,16 @@ function make(result) {
       .map((a, n) => [a, n]).sort(([a, m], [b, n]) => ruled.has(a.path) - ruled.has(b.path) || m - n)
       .filter(([a], n, all) => all.findIndex(([b]) => b.record.id === a.record.id) === n).sort(([, m], [, n]) => m - n).map(([a]) => a);
     // says: the feat's own words are for the companion too, on its sheet.
-    const abilities = parts.filter((a) => a.record.companion.says && typeof a.record.json?.feat?.text === 'string')
+    const abilities = parts.filter((a) => a.record.companion.says && typeof a.record.json?.feat?.text === 'string' && a.record.json.feat.text)
       .map((a) => ({ app: a.path, name: a.record.json.feat.name ?? a.record.json.name, text: a.record.json.feat.text }));
+    const sizes = sizesOf(type.record.json.animal_companion, pickOf(result, `${type.path}/size`)?.value, parts.flatMap((a) => a.record.companion.effects).filter((e) => e.target === 'companion.grows').reduce((n, e) => n + e.value, 0));
+    // One with no aonid is a person's own, which only shares the name.
     for (const e of result.graph.lists().includes('spells.focus') ? result.graph.resolve('spells.focus') : []) {
-      const spell = Object.hasOwn(SPELLS, String(e.name).toLowerCase()) ? SPELLS[String(e.name).toLowerCase()](Math.ceil(result.level / 2)) : undefined;
+      const spell = Number.isInteger(e.aonid) && Object.hasOwn(SPELLS, String(e.name).toLowerCase()) ? SPELLS[String(e.name).toLowerCase()](Math.ceil(result.level / 2), { aonid: e.aonid, sizes }) : undefined;
       if (!spell) continue;
       const a = live.find((x) => e.sources.some((s) => s === `${x.record.id}@${x.path}`));
       abilities.push({ ...(a ? { app: a.path } : {}), name: e.name.replace(/(^| )[a-z]/g, (c) => c.toUpperCase()), text: spell.text });
-      if (a && spell.effects) parts.push({ ...a, path: `${a.path}/${id(e.name)}`, record: { id: a.record.id, name: e.name, companion: { effects: spell.effects } } });
+      if (a && spell.effects?.length) parts.push({ ...a, path: `${a.path}/${id(e.name)}`, record: { id: a.record.id, name: e.name, companion: { effects: spell.effects } } });
     }
     const advancements = parts.filter((a) => a.record.type === 'companion_advancement');
     // A pick's own part for the companion (the Racer's Speed). A Speed it doesn't have gains nothing, and a line says so.
@@ -175,13 +185,8 @@ export function companionSection(result, write, place, skipped) {
     const said = pick(`${base.path}/name`)?.name;
     const name = typeof said === 'string' && said.trim() ? said : c.name;
     const { json: { stat_block }, paths } = write(own, { name }, i);
-    // "If your companion is Medium or smaller, it grows by one size." Not picked yet: each size it could be.
     const chosen = pick(`${type.path}/size`)?.value;
-    const grown = list(c.sizes).filter((s, _, all) => chosen === undefined || !all.some((x) => x.toLowerCase() === chosen) || s.toLowerCase() === chosen).map((s) => {
-      let n = SIZES.indexOf(s);
-      for (let k = own.graph.resolve('companion.grows'); k > 0 && n >= 0 && n <= 2; k--) n++;
-      return SIZES[n] ?? s;
-    });
+    const grown = sizesOf(c, chosen, own.graph.resolve('companion.grows'));
     stat_block.creature_type.size = [...new Set(grown)].join(' or ');
     stat_block.creature_type.rarity = list(c.traits).map((t) => t.name).find((t) => ['Uncommon', 'Rare', 'Unique'].includes(t)) ?? 'Common';
     stat_block.sources = type.record.json.sources ?? [];

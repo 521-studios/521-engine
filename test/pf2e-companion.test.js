@@ -30,9 +30,10 @@ const FEATS = Object.fromEntries(['player_core', 'core_rulebook'].flatMap((b) =>
 const HELP = Object.fromEntries([...['mature_animal_companion_ranger', 'companions_cry', 'side_by_side_druid', 'side_by_side_ranger', 'instinctive_support', 'initiate_warden', 'advanced_warden'].map((n) => [n, `player_core/${n}`]),
   ...['companions_cry', 'side_by_side_druid', 'side_by_side_ranger'].map((n) => [`${n}_legacy`, `core_rulebook/${n}`]), ['magic_hide', 'advanced_players_guide/magic_hide']].map(([n, p]) => [n, read(`feats/${p}`)]));
 const SPELLS = Object.fromEntries(['heal_companion', 'magic_hide', 'enlarge_companion'].map((n) => [n, read(`spells/player_core/${n}`)]));
+const LEGACY_ENLARGE = read('spells/advanced_players_guide/enlarge_companion');
 const LONGSWORD = read('weapons/player_core/longsword');
 const HUMAN = read('ancestries/player_core/human');
-const published = new Map([...Object.values(HELP), ...Object.values(SPELLS), ...Object.values(GROWN), ...Object.values(FEATS), read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER, RANGER, ...Object.values(EDGES), ...Object.values(ITEMS), LONGSWORD, ...TYPES].map((p) => [p['entry-id'], p]));
+const published = new Map([LEGACY_ENLARGE, ...Object.values(HELP), ...Object.values(SPELLS), ...Object.values(GROWN), ...Object.values(FEATS), read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER, RANGER, ...Object.values(EDGES), ...Object.values(ITEMS), LONGSWORD, ...TYPES].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
@@ -348,6 +349,14 @@ test('Heal Companion, Magic Hide and Enlarge Companion, whatever feat gave the s
   assert.deepEqual([five, seven].map((r) => flat(on(r, 'with Enlarge Companion')[1]) - flat(on(r, 'x')[1])), [2, 4]);
   assert.deepEqual([five, seven].map((r) => /it's (\w+):/.exec(said(r)[0].text)[1]), ['Large', 'Huge']);
   assert.deepEqual(doc(five).paths['/character/companions/0/abilities/0'].app.length, 1);
+  // Already too big: a horse picked as Large, or a Medium one that matured, at 5th; at 7th it can still be Huge.
+  const big = (level, ...more) => hunter('flurry', { level, more: [give(20, HELP.advanced_warden), choice(21, `${id(20)}/spell`, refOf(SPELLS.enlarge_companion)), ...more] });
+  const size = (value) => choice(13, `${id(11)}/size`, { value });
+  assert.deepEqual([big(5, size('medium')), big(5, size('large')), big(5, size('medium'), give(30, MATURE)), big(7, size('large'))].map((r) => [on(r, 'with Enlarge Companion')[2], names(r).at(-1)]), [1, 0, 0, 1].map((n) => [n, 'Enlarge Companion']));
+  const legacy = hunter('flurry', { level: 5, more: [give(20, HELP.advanced_warden), choice(21, `${id(20)}/spell`, refOf(LEGACY_ENLARGE))] });
+  assert.match(said(legacy)[0].text, /it's Huge: .* \+4 status/);
+  const mine = build(ROOT, [choice(1, 'root/level', { number: 5 }), choice(4, 'root/class', refOf(RANGER)), give(10, COMPANION), horse, give(20, HELP.initiate_warden), choice(21, `${id(20)}/spell`, { lab: 'abc', name: 'Magic Hide' })], (ref) => (ref.lab ? { id: 'user:t', name: 'Magic Hide', type: 'spell' } : recordFor(ref)), { registry: REGISTRY });
+  assert.equal(said(mine), undefined, 'a homemade spell of the name');
 });
 
 // A Ranger with an edge and a companion from the feat, remastered or legacy.
