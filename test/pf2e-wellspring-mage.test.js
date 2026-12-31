@@ -78,3 +78,13 @@ test('a class with no repertoire asks the GM; crossed out, the class is as befor
 test('the class crossed out takes the archetype with it', () => {
   assert.deepEqual([[], [cross(CLASS)]].map((more) => 'Wellspring Magic' in make(5, more).lines), [true, false]);
 });
+
+test('the 10th-rank slot is gone, the sheet says print does it, and a GM can give it back', () => {
+  const NOTE = 'Wellspring Magic (10th Rank)';
+  const [before, at] = [make(18), make(19)];
+  assert.deepEqual([NOTE in before.lines, NOTE in at.lines, at.casts.slots[10]], [false, true, undefined]);
+  assert.ok(P.wellspring.archetype.adjustments[0].text.includes('Reduce your number of spell slots of each spell level by 1.'));
+  const back = make(19, [{ kind: 'give', id: id(40), v: 1, params: { record: { json: { name: 'The GM allows it', effects: [{ target: 'spellcasting.bard.slots.10', value: 1 }] } } } }]);
+  assert.deepEqual(back.casts.slots, { ...at.casts.slots, 10: 1 });
+  assert.deepEqual(back.r.marks.filter((m) => m.kind === 'fault'), []);
+});
