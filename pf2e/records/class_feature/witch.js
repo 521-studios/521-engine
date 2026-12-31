@@ -1,4 +1,6 @@
 // The Witch's class features (in its class record, Player Core p. 178), as the Wizard's (class_feature/wizard.js).
+import { FAMILIAR, FAMILIAR_ABILITIES } from '../../rules.js';
+
 const WITCH = { name: 'Witch', entry_id: '83e0336b-a7d3-4454-849c-053f085db34e', game_id: '88b7cecfd6d7e43e6b4f78e7fb08f364', version: '1.0', book: 'Player Core', page: 178 };
 const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:witch:${id}`, name, type: 'class_feature', class: WITCH, feature: name, ...rest });
 const rank = (n, value) => ({ target: `rank.${n}`, op: 'rank', value });
@@ -17,9 +19,9 @@ export default [
     nodes: { [TRADITION]: { list: true } },
     choices: [{ id: 'patron', level: 1, from: { type: 'subclass', class: 'witch', kind: 'patron', access: ASK } }],
   }),
-  // The spells it knows, as the Wizard's book; the patron's lesson adds its own (records.js). Its block isn't on the sheet yet.
+  // The spells it knows, as the Wizard's book; the patron's lesson adds its own (records.js).
   feature('familiar', 'Familiar', {
-    nodes: { [LEARNED]: { list: true } },
+    nodes: { [LEARNED]: { list: true }, ...FAMILIAR_ABILITIES },
     choices: [
       teach('familiar-cantrips', 1, 10, { traits: ['cantrip'], not_traits: ['focus'] }),
       teach('familiar-1', 1, 5, { not_traits: SPELL, level: { min: 1, max: 1 } }),
@@ -27,8 +29,10 @@ export default [
       // "It can learn any spell on your tradition's spell list": as many as you like, so an uncommon one doesn't ask.
       { id: 'learned', level: 1, count: null, optional: true, adds: LEARNED, from: { ...OURS, not_traits: ['focus'] } },
     ],
-    not_encoded: ['Familiar: "Your familiar gains two additional familiar abilities: one of these is a unique ability based on your patron and is always selected, and the other is an additional familiar ability that can be selected daily as normal. Your familiar gains another extra ability at 6th, 12th, and 18th levels." The familiar and the abilities you select aren\'t on the sheet',
-      'Familiar: "If your familiar dies, your patron replaces it during your next daily preparations." Not on the sheet'],
+    // One more to pick, beside the patron's; "another extra ability at 6th, 12th, and 18th levels".
+    effects: [1, 6, 12, 18].map((level) => ({ target: 'familiar.abilities', value: 1, level })),
+    grants: [{ id: 'familiar', level: 1, ref: FAMILIAR }],
+    not_encoded: ['Familiar: "If your familiar dies, your patron replaces it during your next daily preparations." Not on the sheet'],
   }),
   // The numbers and slots are print's (pf2e/records.js, spellRules).
   feature('witch-spellcasting', 'Witch Spellcasting', {

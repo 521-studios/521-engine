@@ -1,6 +1,7 @@
 // The Wizard's arcane theses (Player Core p. 195) and the one school whose rules are its own text. Every other school's are
 // read from print (schoolRules in pf2e/records.js).
 import { HALF_LEVEL_MIN_1 } from '../../modules.js';
+import { FAMILIAR_ABILITIES } from '../../rules.js';
 
 const ability = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const FAMILIAR = { name: 'Familiar', entry_id: '15a1fa59-5c91-4e36-965d-db8c05a2c37d', game_id: '372ea947cdb0a74b282230be2ee5b91d', version: '1.0', book: 'Player Core', page: 201 };
@@ -24,8 +25,8 @@ export default [
   // Improved Familiar Attunement
   { entry_id: '19f0a504-4eea-479b-b49e-50b3d267abf0',
     grants: [{ id: 'familiar', level: 1, ref: FAMILIAR, feat_kind: 'class' }],
-    effects: [{ target: 'abilities.automatic', op: 'remove', entry: { id: 'drain_bonded_item' } }, ability('drain_familiar', 'Drain Familiar', 'You store your magical energy in your familiar, rather than an item you own; you gain the Drain Familiar free action instead of Drain Bonded Item. Drain Familiar can be used any time an ability would allow you to use Drain Bonded Item and functions identically, except that you draw magic from your familiar instead of an item.')],
-    not_encoded: ['Improved Familiar Attunement: "Your familiar gains an extra ability, and it gains an additional extra ability when you reach 6th, 12th, and 18th levels." Not on the sheet'] },
+    effects: [...[1, 6, 12, 18].map((level) => ({ target: 'familiar.abilities', value: 1, level })), { target: 'abilities.automatic', op: 'remove', entry: { id: 'drain_bonded_item' } }, ability('drain_familiar', 'Drain Familiar', 'You store your magical energy in your familiar, rather than an item you own; you gain the Drain Familiar free action instead of Drain Bonded Item. Drain Familiar can be used any time an ability would allow you to use Drain Bonded Item and functions identically, except that you draw magic from your familiar instead of an item.')],
+    nodes: FAMILIAR_ABILITIES },
   // Spell Blending: for each rank you can cast, up to one bonus slot, for two slots of a rank one or two lower; and one slot
   // for two cantrips. An option names the rank traded, _curriculum when one of its slots is the school's extra one. A trade of
   // slots you don't have leaves a rank below 0, and the option's when marks it. None uses or makes a 10th-rank

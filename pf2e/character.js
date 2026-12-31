@@ -7,6 +7,7 @@ import { STRIKE_DATA, strikeMode } from './strikes.js';
 import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY, entryId } from './records.js';
 import { FOCUS_BLOCKS, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, TRADITIONS } from './rules.js';
+import { familiarSection } from './familiar.js';
 import { condition, conditionInfo } from './conditions.js';
 import { MODULES } from './modules.js';
 import { Registry } from '../src/registry.js';
@@ -296,6 +297,8 @@ function write(result, { name, license } = {}, graph, drawn) {
       return { step: c.step, app: c.app, ...(why !== undefined ? { why } : {}), ...(typeof label === 'string' ? { name: label } : {}), ...(c.line !== undefined ? { line: c.line } : {}) };
     }) } : {}),
   };
+  const familiar = familiarSection({ result, graph, value, live: applications.filter((a) => !crossedOut.has(a.path) && !hidden(a)), picked, spellcasting, section, title, place });
+  if (familiar) character.familiar = familiar;
   const featApps = feats.map((f) => f.path);
   const featureApps = features.map((f) => f.path);
 

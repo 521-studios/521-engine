@@ -135,3 +135,7 @@ export const TRADITIONS = ['arcane', 'divine', 'occult', 'primal'];
 // What print calls each class's focus spells: the ones pfsrd2's creature schema has as a spell_type.
 export const FOCUS_BLOCKS = ['Bard Composition Spells', 'Champion Devotion Spells', 'Cleric Domain Spells', 'Druid Order Spells', 'Magus Conflux Spells', 'Monk Ki Spells',
   'Oracle Revelation Spells', 'Ranger Warden Spells', 'Sorcerer Bloodline Spells', 'Summoner Conduit Spells', 'Witch Hexes', 'Wizard School Spells'];
+// The familiar's record (records/rules/familiar.js), and how many abilities it can have each day: two. Each record that
+// raises that has the node too, since its own can come first.
+export const FAMILIAR = { id: 'pf2e:familiar' };
+export const FAMILIAR_ABILITIES = { 'familiar.abilities': { base: 2 } };

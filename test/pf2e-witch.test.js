@@ -107,7 +107,8 @@ test('every published patron at 1st and 20th level: tradition, skill, hex cantri
     // Only a remastered patron has a familiar ability.
     const familiar = part(/^Familiar of /);
     assert.equal(familiar !== undefined, p.edition === 'remastered', at);
-    if (familiar) assert.equal(autos(r)[familiar.name], familiar.text, at);
+    const fixed = r.doc().json.character.familiar.abilities.filter((a) => a.kind === 'fixed' && !['Pet', 'Communication'].includes(a.name)).map((a) => [a.name, a.text]);
+    assert.deepEqual(fixed, familiar ? [[familiar.name, familiar.text]] : [], at);
     assert.deepEqual(lines(r).filter((l) => l.startsWith(`${p.name}: `)).length, k === 'legends/baba_yaga' ? 3 : 0, at);
     assert.ok(!lines(r).some((l) => l.includes("rules aren't read yet")), at);
     const { json, skipped } = r.doc();

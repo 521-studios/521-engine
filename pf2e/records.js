@@ -362,14 +362,14 @@ function patronRules(published) {
     else if (lesson) { found.add('hex cantrip').add('spell for your familiar'); before(text.slice(0, lesson.index)); hex(x, lesson[1]); learns(x, lesson[2].trim()); }
     else if (x.name === 'Hex Cantrip' && starred) { found.add('hex cantrip'); hex(x, starred); }
     else if (x.name === 'Granted Spell') { found.add('spell for your familiar'); learns(x, text); }
-    else if (/^Familiar of /.test(x.name) && text) effects.push({ target: 'abilities.automatic', op: 'add', entry: { id: entryId(x.name), name: x.name, text } });
+    else if (/^Familiar of /.test(x.name) && text) effects.push({ target: 'familiar.fixed', op: 'add', entry: { id: entryId(x.name), name: x.name, text } });
     else say(`${x.name}: "${text}" Not on the sheet`);
   }
   const none = ['spell list', 'skill', 'hex cantrip', 'spell for your familiar'].filter((k) => !found.has(k));
   if (none.length) say(`its ${none.join(', ')} can't be read. Not on the sheet`);
   // Legacy Baba Yaga's object familiar is in its description.
   for (const t of sentences(s.text)) if (/\bfamiliar\b/i.test(t)) say(`"${t}" Not on the sheet`);
-  return { nodes: {}, effects, choices, not_encoded };
+  return { nodes: { 'familiar.fixed': { list: true } }, effects, choices, not_encoded };
 }
 // A subclass whose rules are read from print.
 const subclassRules = (published) => schoolRules(published) ?? patronRules(published);
@@ -800,7 +800,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
 // Every record of our own a host can offer a player (doc 14 §6), for it to filter as it filters the data API's records:
 // its ref (format 0.1's shipped ref, which a pick saves) and the fields a filter reads. The rules root isn't one.
 export function shippedRecords() {
-  return OVERLAYS.filter((o) => o.id && !o.entry_id && o.type !== 'rule').map((o) => {
+  return OVERLAYS.filter((o) => o.id && !o.entry_id && !['rule', 'familiar'].includes(o.type)).map((o) => {
     const src = o.json?.sources?.[0];
     const { book, page } = src ? { book: src.name, page: src.page } : (o.source ?? o.class ?? {});
     const name = o.name ?? o.json?.name;

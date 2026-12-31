@@ -175,7 +175,8 @@ test('the other theses: Familiar is granted; a rule that changes no number is on
   assert.deepEqual(familiar.doc().json.character.feats.map((f) => [f.kind, f.feat.name, f.slot]), [['class', 'Familiar', `${THESIS}/familiar`]]);
   assert.deepEqual(['Drain Familiar', 'Drain Bonded Item'].map((n) => autos(familiar).includes(n)), [true, false], 'instead of Drain Bonded Item');
   assert.ok(autos(r('spell_substitution')).includes('Spell Substitution'));
-  for (const k of ['improved_familiar_attunement', 'staff_nexus']) {
+  assert.equal(familiar.doc().json.character.familiar.abilities_per_day, 3);
+  for (const k of ['staff_nexus']) {
     // Each quoted line is print's, word for word.
     const quoted = lines(r(k)).filter((l) => l.startsWith(`${THESES[k].name}: "`)).map((l) => /"(.*)" Not on the sheet/.exec(l)[1]);
     assert.ok(quoted.length, k);
@@ -239,7 +240,8 @@ test('what the feats change: two cantrips, a force die on every Strike, +1 to sa
   const damage = (g) => g.explain(fist).formula;
   assert.ok(!damage(bespell.graph).includes('force') && damage(bespell.graph.view([{ situation: 'with Bespell Strikes' }])).includes('1d6 force'));
   assert.ok(play(bespell, {}).switches.situations.some((s) => s.situation === 'with Bespell Strikes'));
-  assert.ok(lines(take(FEATS.enhanced_familiar)).some((l) => l.includes('If your arcane thesis is improved familiar attunement')));
+  assert.equal(take(FEATS.familiar).doc().json.character.familiar.abilities_per_day, 2);
+  assert.equal(wizard({ level: 5, thesis: THESES.improved_familiar_attunement, more: [choice(7, `${CLASS}/wizard-feat-2`, refOf(FEATS.enhanced_familiar))] }).doc().json.character.familiar.abilities_per_day, 5);
   const prodigy = take(FEATS.spellbook_prodigy);
   assert.deepEqual(prodigy.doc().json.character.feats.map((f) => [f.kind, f.feat.name]).sort(), [['class', 'Spellbook Prodigy'], ['skill', 'Magical Shorthand']]);
 });

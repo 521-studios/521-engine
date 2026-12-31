@@ -1,0 +1,152 @@
+// The familiar (Player Core pp. 212-214, 259; bd_521Studios-jylja): a Wizard with the Familiar feat's record, on the real root.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Registry, build } from '../src/index.js';
+import { MODULES } from '../pf2e/modules.js';
+import { mergeOverlay, overlayFor, ownRecord, shippedRecords } from '../pf2e/records.js';
+import { characterDocument, play } from '../pf2e/character.js';
+import { withPrerequisites } from '../pf2e/prerequisites.js';
+import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
+import { validate } from './helpers/json-schema.js';
+
+const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
+const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
+const [WIZARD, WITCH] = ['wizard', 'witch'].map((n) => read(`classes/player_core/${n}`));
+const published = new Map([WIZARD, WITCH, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
+const REGISTRY = new Registry();
+for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
+const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
+const ROOT = overlayFor({ id: 'pf2e:rules:character' });
+const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'], version: '1.0', book: p.sources[0].name, page: p.sources[0].page });
+const recordFor = (ref) => (ref.id === ROOT.id ? ROOT : published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref)) : ownRecord(ref));
+const id = (n) => `01JG4ZH000000000000000${String(n).padStart(4, '0')}`;
+const ALL = shippedRecords().filter((r) => r.type === 'familiar_ability');
+const REF = Object.fromEntries(ALL.map((r) => [r.id.split(':').at(-1), r.ref]));
+const CLASS = id(2);
+const AT = `${CLASS}/familiar/familiar`; // the Witch's
+const VALUE = { skilled: 'skill', resistance: 'types', damage_avoidance: 'save', speech: 'language', fast_movement: 'speed', elemental: 'element', spell_battery: 'rank' };
+
+// abilities: names, or [name, ...values of its own choice]. Intelligence is the boosts' (1 each).
+function witch({ level = 1, int = 1, abilities = [], more = [], steps = [] } = {}) {
+  const picks = [['root/level', { number: level }], ['root/class', WITCH], ...Array.from({ length: int - 1 }, (_, i) => [`root/boosts-${i ? i * 5 : 1}`, { value: 'int' }])];
+  abilities.forEach((a) => {
+    const [name, ...values] = [a].flat();
+    const step = id(picks.length + 1);
+    picks.push([`${AT}/abilities`, REF[name]], ...values.map((value) => [`${step}/${VALUE[name]}`, { value }]));
+  });
+  picks.push(...more);
+  const r = withPrerequisites(build(ROOT, [...picks.map(([slot, p], i) => ({ kind: 'choice', id: id(i + 1), v: 1, params: { slot, pick: p.sources ? refOf(p) : p } })), ...steps], recordFor, { registry: REGISTRY, lists: LISTS }));
+  const doc = () => characterDocument(r, { name: 'X' }).json;
+  return Object.assign(r, { n: (x) => r.graph.resolve(x), doc, familiar: () => doc().character.familiar });
+}
+const needs = (r) => r.marks.filter((m) => m.code === 'prerequisite').map((m) => m.text);
+const speeds = (f) => f.speed.movement.map((m) => [m.movement_type, m.value]);
+const hp = (f) => f.defense.hitpoints[0];
+const traits = (f) => f.traits.map((t) => t.name);
+const skills = (f) => Object.fromEntries(f.skills.map((s) => [s.name, s.value]));
+const saves = (f) => ['fort', 'ref', 'will'].map((s) => f.defense.saves[s].value);
+const give = (n, effects) => ({ kind: 'give', id: id(n), v: 1, params: { record: { json: { name: 'Gift', effects } } } });
+
+test('41 abilities, each with its AoN id, page and printed text', () => {
+  assert.equal(ALL.length, 41);
+  const records = ALL.map((r) => ownRecord(r.ref));
+  assert.deepEqual(records.map((r) => r.aonid).sort((a, b) => a - b), Array.from({ length: 41 }, (_, i) => 108 + i));
+  assert.deepEqual([records.filter((r) => r.kind === 'master').length, records.filter((r) => r.source.page === 259).length], [10, 10]);
+  assert.ok(records.every((r) => r.text.length > 20));
+});
+
+test('a familiar at 1st level: its numbers are its own or yours, and no familiar is no section', () => {
+  const r = witch();
+  const f = r.familiar();
+  assert.deepEqual([f.level, f.size, traits(f), f.senses.perception.value, skills(f), f.other_skills], [1, 'Tiny', ['Animal', 'Minion'], 4, { Acrobatics: 4, Stealth: 4 }, 1]);
+  assert.deepEqual([f.defense.ac.value, saves(f)], [r.n('ac'), ['fortitude', 'reflex', 'will'].map((s) => r.n(`saves.${s}`))]);
+  assert.deepEqual([hp(f).hp, speeds(f), f.senses.special_senses.map((s) => s.name), f.languages], [5, [['walk', 25]], ['Low-Light Vision'], undefined]);
+  assert.deepEqual(validate(schema.$defs.pf2e_familiar, f, schema), []);
+  const none = build(ROOT, [{ kind: 'choice', id: id(1), v: 1, params: { slot: 'root/class', pick: refOf(WIZARD) } }], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.ok(!('familiar' in characterDocument(none, { name: 'X' }).json.character));
+});
+
+test('your spellcasting attribute instead of 3 only when it is higher', () => {
+  assert.deepEqual([1, 5].map((int) => { const r = witch({ level: 20, int }); return r.familiar().senses.perception.value - Math.max(3, r.n('attributes.int')); }), [20, 20]);
+  const r = witch({ level: 20, int: 5 });
+  assert.ok(r.n('attributes.int') > 3);
+  const low = witch({ abilities: [['skilled', 'arcana']] });
+  assert.equal(skills(low.familiar()).Arcana, 1 + low.n('attributes.int'), 'Skilled has no floor of 3');
+});
+
+test("AC and saves leave out your circumstance and status bonuses and penalties, and keep an item bonus", () => {
+  const plain = witch();
+  const line = (bonus_type, value) => ['ac', 'saves.will'].map((target) => ({ target, value, bonus_type }));
+  const r = witch({ steps: [give(50, [...line('status', 2), ...line('circumstance', 1), ...line('item', 1), ...line('status', -3)])] });
+  assert.deepEqual([r.n('ac') - plain.n('ac'), r.familiar().defense.ac.value - plain.n('ac'), saves(r.familiar())[2] - saves(plain.familiar())[2]], [1, 1, 1]);
+  const { drawn } = play(plain, { conditions: [{ name: 'frightened', value: 2 }, { name: 'off-guard' }] });
+  assert.equal(drawn.character.familiar.defense.ac.value, plain.n('ac'));
+  assert.ok(drawn.stat_block.defense.ac.value < plain.n('ac'));
+});
+
+test('abilities a day: 2, and the Witch 1 more at 1st, 6th, 12th and 18th; one too many is marked', () => {
+  assert.deepEqual([1, 5, 6, 12, 18].map((level) => witch({ level }).familiar().abilities_per_day), [3, 3, 4, 5, 6]);
+  assert.ok(witch().daily.includes(`${AT}/abilities`));
+  const four = witch({ abilities: ['tough', 'flier', 'climber', 'scent'] });
+  assert.ok(four.marks.some((m) => m.code === 'over_limit' || m.slot === `${AT}/abilities`), JSON.stringify(four.marks));
+  assert.deepEqual(witch({ abilities: ['tough', 'flier', 'climber'] }).marks, []);
+});
+
+test('what each ability changes', () => {
+  const f = (level, ...abilities) => { const r = witch({ level, abilities }); assert.deepEqual(validate(schema.$defs.pf2e_familiar, r.familiar(), schema), []); return r.familiar(); };
+  assert.equal(hp(f(4, 'tough')).hp, 28);
+  assert.deepEqual(speeds(f(1, 'flier', 'climber', 'burrower')), [['walk', 25], ['climb', 25], ['fly', 25], ['burrow', 5]]);
+  assert.deepEqual(speeds(f(1, 'flier', ['fast_movement', 'fly'])), [['walk', 25], ['fly', 40]]);
+  assert.deepEqual(speeds(f(1, 'amphibious')), [['walk', 25], ['swim', 25]]);
+  assert.deepEqual(f(1, 'darkvision', 'echolocation', 'scent').senses.special_senses.map((s) => [s.name, s.modifiers?.[0].name, s.range?.range]), [['Darkvision', undefined, undefined], ['Echolocation', 'precise', 20], ['Scent', 'imprecise', 30]]);
+  const elemental = f(1, ['resistance', 'cold', 'fire'], ['elemental', 'fire']);
+  assert.deepEqual([traits(elemental), hp(elemental).immunities.map((x) => x.name), hp(elemental).resistances.map((x) => [x.name, x.value])], [['Elemental', 'Fire', 'Minion'], ['bleed', 'fire', 'paralyzed', 'poison', 'sleep'], [['cold', 1], ['fire', 1]]]);
+  assert.deepEqual(hp(f(9, ['resistance', 'cold', 'fire'])).resistances.map((x) => x.value), [4, 4]);
+  assert.deepEqual(hp(f(9, ['resistance', 'cold', 'fire'], 'major_resistance')).resistances.map((x) => x.value), [9, 9]);
+  assert.deepEqual(f(1, ['speech', COMMON_LANGUAGES[1]]).languages.languages.length, 1);
+  const [dodge] = f(1, ['damage_avoidance', 'reflex']).abilities.filter((a) => a.kind === 'familiar');
+  assert.deepEqual([dodge.name, dodge.aonid, dodge.picks.save.map((p) => p.id)], ['Damage Avoidance', 110, ['reflex']]);
+});
+
+test('Cantrip Connection, Spell Battery and Accompanist are on your own sheet', () => {
+  const [before, after] = [[], ['cantrip_connection', ['spell_battery', 'rank_1'], 'accompanist']].map((abilities) => witch({ level: 7, abilities }));
+  const casting = (r) => { const c = r.doc().character.spellcasting[0]; return [c.cantrips, c.slots[1], c.slots[2]]; };
+  const [a, b] = [casting(before), casting(after)];
+  assert.deepEqual(b, [a[0] + 1, a[1] + 1, a[2]]);
+  assert.deepEqual(after.marks, []);
+  const near = { situation: 'with your familiar nearby to accompany you' };
+  assert.equal(after.graph.view([near]).resolve('skills.performance') - after.n('skills.performance'), 1);
+  // At 7th the highest rank is 4th, so only a 1st-rank slot.
+  assert.ok(witch({ level: 7, abilities: [['spell_battery', 'rank_2']] }).marks.some((m) => m.code === 'off_list'));
+});
+
+test('what an ability needs is a rule mark when it is lacking, and nothing is refused', () => {
+  const at = (level, ...abilities) => needs(witch({ level, abilities }));
+  assert.deepEqual(at(1, 'construct'), ['tough']);
+  assert.deepEqual(at(1, 'construct', 'tough'), []);
+  assert.deepEqual(at(1, 'kinspeech'), ['6th level; speech']);
+  assert.deepEqual(at(6, 'kinspeech', ['speech', COMMON_LANGUAGES[1]]), []);
+  assert.deepEqual(at(6, 'kinspeech', ['speech', COMMON_LANGUAGES[1]], 'dragon'), ['an animal']);
+  assert.deepEqual(at(1, 'plant_form'), ['the plant trait']);
+  assert.deepEqual(at(1, 'plant_form', 'plant'), []);
+  assert.deepEqual(at(1, 'plant', 'fungus').length, 2, 'one creature trait at most');
+  assert.deepEqual(at(6, 'spell_battery', 'spellcasting'), ['4th-rank spell slots', '6th-rank spell slots']);
+  assert.deepEqual(at(11, 'spell_battery', 'spellcasting'), []);
+  assert.deepEqual(at(1, 'masters_form', 'toolbearer'), ['manual dexterity; speech', 'manual dexterity']);
+  assert.deepEqual(at(7, ['resistance', 'cold', 'fire'], 'major_resistance'), ['8th level']);
+});
+
+test('Skilled can be taken again with another skill, the others once; an aquatic one swims; a name and an animal are yours', () => {
+  const codes = (...abilities) => witch({ abilities }).marks.map((m) => m.code);
+  assert.deepEqual(codes(['skilled', 'arcana'], ['skilled', 'nature']), []);
+  assert.ok(codes(['skilled', 'arcana'], ['skilled', 'arcana']).length > 0);
+  assert.ok(codes('tough', 'tough').length > 0);
+  const f = witch({ more: [[`${AT}/form`, { value: 'aquatic' }], [`${AT}/name`, { value: 'mo', name: 'Mo' }], [`${AT}/animal`, { value: 'eel', name: 'Eel' }]] }).familiar();
+  assert.deepEqual([f.name, f.animal, traits(f), speeds(f)], ['Mo', 'Eel', ['Animal', 'Aquatic', 'Minion'], [['swim', 25]]]);
+});
+
+test('a crossed-out ability changes nothing', () => {
+  const r = witch({ abilities: ['tough'], steps: [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: id(3) } } }] });
+  assert.deepEqual([hp(r.familiar()).hp, r.familiar().abilities.filter((a) => a.kind !== 'fixed')], [5, []]);
+});

@@ -1,0 +1,110 @@
+// Player Core's familiar and master abilities (pp. 212-214) and the Pet feat's (p. 259), which a familiar can have too: 41
+// records of our own until pfsrd2-data has them (PFSRD2-Parser-4yyx; bd_521Studios-jylja). Each has its AoN Familiars id,
+// so a published one can take its place. needs: what print says you or the familiar must have, checked beside the feats'
+// prerequisites (pf2e/prerequisites.js). Other books' abilities are on bd_521Studios-fc82.60.
+import { BY_RANK } from '../../modules.js';
+import { SKILL_ATTRIBUTES } from '../../rules.js';
+
+const has = (ability) => ({ ability: `pf2e:familiar-ability:${ability}`, text: ability.replaceAll('_', ' ') });
+const level = (min) => ({ node: 'level', min, text: `${min}th level` });
+const slots = (rank) => ({ node: `spellcasting.*.slots.${rank}`, min: 1, text: `${rank}th-rank spell slots` });
+const add = (list, id, name) => ({ target: `familiar.${list}`, op: 'add', entry: { id, name } });
+const speed = (kind, value) => ({ effects: [{ target: `familiar.speed.${kind}`, value }] });
+const sense = (id, name, rest) => ({ effects: [{ target: 'familiar.senses', op: 'add', entry: { id, name, ...rest } }] });
+// "A familiar can have no more than one ability that changes its creature trait", p. 212.
+const swap = (id, name, { effects = [], needs = [], ...rest } = {}) => ({
+  effects: [{ target: 'familiar.traits', op: 'remove', entry: { id: 'animal' } }, add('traits', id, name), { target: 'familiar.trait_changes', value: 1 }, ...effects],
+  needs: [...needs, { node: 'familiar.trait_changes', max: 1, text: 'no other ability that changes its creature trait' }], ...rest,
+});
+const immune = (names) => names.map((n) => add('immunities', n.replaceAll(' ', '_'), n));
+const title = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const SKILLS = Object.keys(SKILL_ATTRIBUTES).filter((s) => !['acrobatics', 'stealth'].includes(s));
+
+const RULES = {
+  accompanist: { effects: [{ target: 'skills.performance', compute: BY_RANK, args: { rank: 'rank.skills.performance', by: [1, 1, 1, 2, 2] }, bonus_type: 'circumstance', situation: 'with your familiar nearby to accompany you' }] },
+  construct: swap('construct', 'Construct', { needs: [has('tough')],
+    effects: immune(['death effects', 'disease', 'doomed', 'drained', 'fatigued', 'healing', 'nonlethal attacks', 'paralyzed', 'poison', 'sickened', 'spirit', 'unconscious', 'vitality', 'void']) }),
+  damage_avoidance: { choices: [{ id: 'save', level: 1, options: ['fortitude', 'reflex', 'will'] }] },
+  dragon: swap('dragon', 'Dragon'),
+  elemental: swap('elemental', 'Elemental', { needs: [has('resistance')], effects: immune(['bleed', 'paralyzed', 'poison', 'sleep']),
+    choices: [{ id: 'element', level: 1, options: ['air', 'earth', 'fire', 'metal', 'water', 'wood'].map((e) => ({ id: e, name: title(e), effects: [add('traits', e, title(e)), ...immune([e])] })) }] }),
+  fungus: swap('fungus', 'Fungus'),
+  kinspeech: { needs: [level(6), has('speech'), { node: 'familiar.trait_changes', max: 0, text: 'an animal' }] },
+  major_resistance: { needs: [level(8), has('resistance')], effects: [{ target: 'familiar.major_resistance', value: 1 }] },
+  masters_form: { needs: [has('manual_dexterity'), has('speech')] },
+  plant: swap('plant', 'Plant'),
+  plant_form: { needs: [{ list: 'familiar.traits', id: 'plant', text: 'the plant trait' }] },
+  resistance: { choices: [{ id: 'types', level: 1, count: 2, distinct: true, options: ['acid', 'cold', 'electricity', 'fire', 'poison', 'sonic'].map((r) => ({ id: r, name: r, effects: [add('resistances', r, r)] })) }] },
+  // A Lore too, if you have it.
+  skilled: { repeatable: true, choices: [{ id: 'skill', level: 1, distinct: 'familiar-skilled', made: 'skill', options: SKILLS, effects: [{ target: 'familiar.skills', op: 'add', entry: { id: '{pick}' } }] }] },
+  speech: { choices: [{ id: 'language', level: 1, from: { list: 'languages' }, effects: [{ target: 'familiar.languages', op: 'add', entry: { id: '{pick}' } }] }] },
+  spellcasting: { needs: [slots(6)], not_encoded: ['Spellcasting: "Choose a spell in your repertoire or that you prepared today at least 5 ranks lower than your highest-rank spell slot." The spell isn\'t on the sheet'] },
+  toolbearer: { needs: [has('manual_dexterity')] },
+  // One more to prepare, or one more in the repertoire, whose own choice then has room for it: not a pick of each day.
+  // ponytail: with two casting classes it's on both, as Cantrip Expansion's (feat/wizard.js); Spell Battery's too.
+  cantrip_connection: { needs: [{ node: 'spellcasting.*.cantrips', min: 1, text: 'cantrips you prepare or have in a repertoire' }], effects: [{ target: 'spellcasting.*.cantrips', value: 1 }] },
+  familiar_focus: { needs: [{ node: 'focus_points', min: 1, text: 'a focus pool' }] },
+  // "At least 3 ranks lower than your highest-rank spell slot": a full caster has rank r + 3 from level 2r + 5.
+  // ponytail: by level, so right for the classes with all ten ranks; read the slots once one with fewer has rules.
+  spell_battery: { needs: [slots(4)], choices: [{ id: 'rank', level: 1, options: [1, 2, 3, 4, 5, 6, 7].map((r) => ({ id: `rank_${r}`, name: `Rank ${r}`, when: { node: 'level', min: 2 * r + 5 }, effects: [{ target: `spellcasting.*.slots.${r}`, value: 1 }] })) }] },
+  // Its other Speed is the same as its highest: pf2e/familiar.js.
+  amphibious: { effects: [add('traits', 'amphibious', 'Amphibious'), { target: 'familiar.amphibious', value: 1 }] },
+  burrower: speed('burrow', 5),
+  climber: speed('climb', 25),
+  darkvision: sense('darkvision', 'Darkvision'),
+  echolocation: sense('echolocation', 'Echolocation', { acuity: 'precise', range: 20 }),
+  // "From 25 feet to 40 feet", so only one that is 25.
+  fast_movement: { choices: [{ id: 'speed', level: 1, options: ['land', 'swim', 'climb', 'fly'].map((k) => ({ id: k, name: title(k), when: { node: `familiar.speed.${k}`, min: 25 }, effects: [{ target: `familiar.speed.${k}`, value: 15 }] })) }] },
+  flier: speed('fly', 25),
+  scent: sense('scent', 'Scent', { acuity: 'imprecise', range: 30 }),
+  tough: { effects: [{ target: 'familiar.hp_per_level', value: 2 }] },
+};
+
+// [id, name, AoN Familiars id, page, kind, printed text]
+const ABILITIES = [
+  ["accompanist", "Accompanist", 108, 212, "familiar", "Your familiar helps you perform. Whenever you attempt a Performance check, if your familiar is nearby and can act, it accompanies you with chirps, claps, or its own miniature instrument. This grants you a +1 circumstance bonus, or +2 if you're a master in Performance."],
+  ["construct", "Construct", 109, 212, "familiar", "Your familiar has the construct trait instead of the animal trait. The familiar is immune to death effects, disease, doomed, drained, fatigued, healing, nonlethal attacks, paralyzed, poison, sickened, spirit, unconscious, vitality, and void. Your familiar must have the tough pet ability to select this."],
+  ["damage_avoidance", "Damage Avoidance", 110, 212, "familiar", "Choose one type of save. Your familiar takes no damage when it rolls a success on that type of save; this doesn't prevent effects other than damage."],
+  ["dragon", "Dragon", 111, 212, "familiar", "Your familiar has the dragon trait instead of the animal trait."],
+  ["elemental", "Elemental", 112, 212, "familiar", "Your familiar has the elemental trait instead of the animal trait. Choose air, earth, fire, metal, water, or wood. Your familiar gains that trait. The familiar is immune to bleed, paralyzed, poison, sleep, and the element matching its trait. Your familiar must have the resistance familiar ability to select this."],
+  ["focused_rejuvenation", "Focused Rejuvenation", 113, 212, "familiar", "When you Refocus, you generate magical energy that heals your familiar. Your familiar regains 1 Hit Point per level whenever you Refocus."],
+  ["fungus", "Fungus", 114, 212, "familiar", "Your familiar has the fungus trait instead of the animal trait."],
+  ["independent", "Independent", 115, 212, "familiar", "In an encounter, if you don't Command your familiar, it still gains 1 action each round. Typically, you still decide how it spends that action, but, the GM might determine that your familiar chooses its own tactics rather than performing your preferred action. This doesn't work with valet or similar abilities that require a command, if you're capable of riding your familiar, or similar situations."],
+  ["kinspeech", "Kinspeech", 116, 212, "familiar", "Your familiar can understand and speak with animals of the same species. To select this, your familiar must be an animal, it must have the speech ability, and you must be at least 6th level."],
+  ["major_resistance", "Major Resistance", 117, 213, "familiar", "Your familiar increases the resistance it gains from its resistance familiar ability to a value equal to your level. To select this you must be at least 8th level."],
+  ["masters_form", "Master's Form", 118, 213, "familiar", "Your familiar can change shape as a single action, transforming into a humanoid of your ancestry with the same age, gender, and build of its true form, though it always maintains a clearly unnatural remnant of its nature, such as a cat's eyes or a serpent's tongue. This form is always the same each time it uses this ability. This otherwise uses the effects of humanoid form, except the change is purely cosmetic. It only appears humanoid and gains no new capabilities. Your familiar must have the manual dexterity and speech abilities to select this."],
+  ["partner_in_crime", "Partner in Crime", 119, 213, "familiar", "Your familiar is your criminal associate. Despite being a minion, your familiar gains 1 reaction at the start of its turns, which it can use only to Aid you on a Deception or Thievery skill check (it still has to prepare to help you as normal for the Aid reaction). It automatically succeeds at its check to Aid you with those skills or automatically critically succeeds if you're a master of the skill in question."],
+  ["plant", "Plant", 120, 213, "familiar", "Your familiar has the plant trait instead of the animal trait."],
+  ["plant_form", "Plant Form", 121, 213, "familiar", "Your plant familiar can change shape as a single action, transforming into a Tiny plant of a type roughly similar to the familiar's nature. This otherwise uses the effects of one with plants. You must have a familiar with the plant trait to select this ability."],
+  ["resistance", "Resistance", 122, 213, "familiar", "Choose two of the following: acid, cold, electricity, fire, poison, or sonic. Your familiar gains resistance equal to half your level (minimum resistance 1) against the chosen damage types."],
+  ["skilled", "Skilled", 123, 213, "familiar", "Choose a skill other than Acrobatics or Stealth. Your familiar's modifier for that skill is equal to your level plus your spellcasting attribute modifier, rather than just your level. You can select this ability repeatedly, choosing a different skill each time."],
+  ["speech", "Speech", 124, 213, "familiar", "Your familiar understands and speaks a language you know."],
+  ["spellcasting", "Spellcasting", 125, 213, "familiar", "Choose a spell in your repertoire or that you prepared today at least 5 ranks lower than your highest-rank spell slot. Your familiar can Cast that Spell once per day using your magical tradition, spell attack modifier, and spell DC. If the spell has a drawback that affects the caster, both you and your familiar are affected. You must be able to cast 6th-rank spells using spell slots to select this."],
+  ["toolbearer", "Toolbearer", 126, 213, "familiar", "Your familiar can carry a toolkit of up to light Bulk. So long as your familiar is adjacent to you, you can draw and replace the tools as part of the action that uses them as if you were wearing them. Your familiar must have the manual dexterity ability to select this."],
+  ["touch_telepathy", "Touch Telepathy", 127, 213, "familiar", "Your familiar can telepathically communicate with you via touch. If it also has the speech ability, it can telepathically communicate via touch with any creature if they share a language."],
+  ["valet", "Valet", 128, 213, "familiar", "You can command your familiar to deliver you items more efficiently. Your familiar doesn't use its 2 actions immediately upon your command. Instead, up to twice before the end of your turn, you can have your familiar Interact to retrieve an item of light or negligible Bulk you are wearing and place it into one of your free hands. The familiar can't use this ability to retrieve stowed items. If the familiar has a different number of actions, it can retrieve one item for each action it has when commanded this way."],
+  ["absorb_familiar", "Absorb Familiar", 129, 214, "master", "Your familiar can transform into a mark you carry on your flesh, typically seeming like a birthmark, tattoo, or gem that vaguely resembles its normal form. When transformed, the familiar can't act except to turn back into a familiar. It isn't affected by area effects and must be targeted separately to affect it, which requires knowledge that it's a creature. This means you and your allies can heal or assist the familiar while most enemies stay unaware of its true nature. Creatures must attempt a DC 20 Perception check to Seek to realize a it is actually a familiar. Your familiar can still communicate its feelings empathically. Transforming the familiar between forms is a 1-minute activity that has the concentrate trait."],
+  ["cantrip_connection", "Cantrip Connection", 130, 214, "master", "You can prepare an additional cantrip or, if you have a repertoire, designate a cantrip to add to your repertoire every time you select this ability; you can retrain it but can't otherwise change it. You must be able to prepare cantrips or add them to your repertoire to select this."],
+  ["familiar_focus", "Familiar Focus", 131, 214, "master", "Once per day, your familiar can use 2 actions with the concentrate trait to restore 1 Focus Point to your focus pool, up to your usual maximum. You must have a focus pool to select this."],
+  ["innate_surge", "Innate Surge", 132, 214, "master", "Once per day, you can draw upon your familiar's innate magic to replenish your own. You can cast one innate spell gained from an ancestry feat that you have already cast today. You must still Cast the Spell and meet the spell's other requirements."],
+  ["lifelink", "Lifelink", 133, 214, "master", "If your familiar would be reduced to 0 HP by damage, as a reaction with the concentrate trait, you can take all the damage, and your familiar takes none. However, special effects that would occur due to that damage (such as snake venom) still apply."],
+  ["recall_familiar", "Recall Familiar", 134, 214, "master", "Once per day, you can use a 3-action activity, which has the concentrate trait, to teleport your familiar to your space. Your familiar must be within 1 mile or the attempt to summon it fails. This is a teleportation effect."],
+  ["restorative_familiar", "Restorative Familiar", 135, 214, "master", "Once per day, your familiar can use 2 actions with the concentrate trait to give up some of its energy and heal you. It must be in your space to do so. You restore a number of Hit Points equal to 1d8 times half your level (minimum 1d8)."],
+  ["share_senses", "Share Senses", 136, 214, "master", "Once every 10 minutes, you can use a single action with the concentrate trait to project your senses into your familiar. When you do, you lose all sensory information from your own body, but can sense through your familiar's body for up to 1 minute. You can Dismiss this effect."],
+  ["spell_battery", "Spell Battery", 137, 214, "master", "You gain one additional spell slot at least 3 ranks lower than your highest-rank spell slot; you must be able to cast 4th-rank spells using spell slots to select this master ability."],
+  ["spell_delivery", "Spell Delivery", 138, 214, "master", "If your familiar is in your space, you can cast a spell with a range of touch, transfer its power to your familiar, and command the familiar to deliver the spell. If you do, the familiar uses its 2 actions for the round to move to a target of your choice and touch that target. If it doesn't reach the target to touch it this turn, the spell has no effect."],
+  ["amphibious", "Amphibious", 139, 259, "familiar", "Your familiar gains the amphibious trait, allowing it to breathe in both air and water, and has both a land Speed and a swim Speed, each equal to its highest land Speed or swim Speed."],
+  ["burrower", "Burrower", 140, 259, "familiar", "Your familiar gains a burrow Speed of 5 feet, allowing it to dig Tiny holes."],
+  ["climber", "Climber", 141, 259, "familiar", "Your familiar gains a climb Speed of 25 feet."],
+  ["darkvision", "Darkvision", 142, 259, "familiar", "Your familiar gains darkvision."],
+  ["echolocation", "Echolocation", 143, 259, "familiar", "Your familiar can use hearing as a precise sense within 20 feet."],
+  ["fast_movement", "Fast Movement", 144, 259, "familiar", "Increase one of your familiar's Speeds from 25 feet to 40 feet."],
+  ["flier", "Flier", 145, 259, "familiar", "Your familiar gains a fly Speed of 25 feet."],
+  ["manual_dexterity", "Manual Dexterity", 146, 259, "familiar", "Your familiar can use up to two of its limbs as if they were hands to perform manipulate actions."],
+  ["scent", "Scent", 147, 259, "familiar", "Your familiar can use scent as an imprecise sense within 30 feet"],
+  ["tough", "Tough", 148, 259, "familiar", "Your familiar's max HP increase by 2 per level."],
+];
+
+export default ABILITIES.map(([id, name, aonid, page, kind, text]) => ({
+  id: `pf2e:familiar-ability:${id}`, name, type: 'familiar_ability', kind, aonid, text, source: { book: 'Player Core', page }, ...RULES[id],
+}));
