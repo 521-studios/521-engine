@@ -206,4 +206,7 @@ export default [
   { entry_id: '542de492-2cb7-411f-a098-f63c79060577', name: 'Reactive Strike' },
   // Tandem Onslaught (Divine Mysteries p. 274): a hit Sustains a battle aura.
   { entry_id: '628c1c8b-d2ff-4e3c-9ce1-cb74951c3fc7', name: 'Tandem Onslaught' },
+  // Mage's Field Dressing and Shield Spell Reinforcement (Battlecry! p. 68), the War Mage's (fc82.66): inside the action.
+  { entry_id: 'cda473a4-66d9-43a0-9ecc-5757797bc47f', name: "Mage's Field Dressing" },
+  { entry_id: '4891ec9e-32fb-46d6-a040-a135fe687f74', name: 'Shield Spell Reinforcement' },
 ];

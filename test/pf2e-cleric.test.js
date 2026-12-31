@@ -389,6 +389,9 @@ test('Battle Harbinger Dedication: Acrobatics or Athletics, or another skill wit
   assert.deepEqual([marks(later).map((m) => m[0]).sort(), opens(later)], [['given', 'repeated'], ['skill']]);
   const crossed = two({ steps: [tough(1), cut(id(90))] });
   assert.deepEqual([opens(crossed), hp(crossed), marks(crossed).map((m) => m[0]).sort()], [['skill'], hp(two()), ['crossed_out', 'given']]);
+  // Crossed out with the archetype, what was picked on the dedication goes too, and it asks for nothing.
+  const gone = two({ more: [[`${DEDICATION}/skill`, { value: 'athletics' }], pick], steps: [tough(1), cut(ARCH)] });
+  assert.deepEqual([gone.n('rank.skills.athletics'), opens(gone), gone.applications.find((a) => a.slot === `${DEDICATION}/general-feat`).ended, marks(gone).map((m) => m[0]).sort()], [0, [], true, ['crossed_out', 'given']]);
   // Nor is one that ended with the archetype a copy of the Toughness picked after it.
   const after = harbinger('sarenrae', { level: 3, more: [[`${CLASS}/general-feat-3`, TOUGHNESS]], steps: [cut(ARCH)] });
   assert.deepEqual(marks(after).map((m) => m[0]), ['crossed_out']);
