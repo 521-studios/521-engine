@@ -1,9 +1,10 @@
-// Player Core's familiar and master abilities (pp. 212-214) and the Pet feat's (p. 259), which a familiar can have too: 41
-// records of our own until pfsrd2-data has them (PFSRD2-Parser-4yyx; bd_521Studios-jylja). Each has its AoN Familiars id,
-// so a published one can take its place. needs: what print says you or the familiar must have, checked beside the feats'
-// prerequisites (pf2e/prerequisites.js). Other books' abilities are on bd_521Studios-fc82.60.
+// Familiar and master abilities: Player Core's (pp. 212-214), the Pet feat's (p. 259), which a familiar can have too, and those only
+// other books have (fc82.60). Records of our own until pfsrd2-data has them (bd_521Studios-jylja). Each has its AoN Familiars
+// id, so a published one can take its place. An older version of one here has no record: the newest stands for it. needs: what print
+// says you or the familiar must have, checked beside the feats' prerequisites (pf2e/prerequisites.js); infused reagents and
+// Quick Alchemy wait for the Alchemist, and are only in the text. The Pet feat is at the end, since its options are these.
 import { BY_RANK, WHEN_NODE } from '../../modules.js';
-import { SKILL_ATTRIBUTES } from '../../rules.js';
+import { asPet, PET, SKILL_ATTRIBUTES } from '../../rules.js';
 
 const has = (ability) => ({ ability: `pf2e:familiar-ability:${ability}`, text: ability.replaceAll('_', ' ') });
 const level = (min) => ({ node: 'level', min, text: `${min}th level` });
@@ -19,6 +20,7 @@ const swap = (id, name, { effects = [], needs = [], ...rest } = {}) => ({
 const immune = (names) => names.map((n) => add('immunities', n.replaceAll(' ', '_'), n));
 const title = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const SKILLS = Object.keys(SKILL_ATTRIBUTES).filter((s) => !['acrobatics', 'stealth'].includes(s));
+const SHADOW = { any: [{ list: 'familiar.traits', id: 'shadow' }, { feat: 'Shadowcaster Dedication' }], text: 'a shadow familiar, or to be a shadowcaster' };
 
 const RULES = {
   accompanist: { effects: [{ target: 'skills.performance', compute: BY_RANK, args: { rank: 'rank.skills.performance', by: [1, 1, 1, 2, 2] }, bonus_type: 'circumstance', situation: 'with your familiar nearby to accompany you' }] },
@@ -60,6 +62,16 @@ const RULES = {
   flier: speed('fly', 25),
   scent: sense('scent', 'Scent', { acuity: 'imprecise', range: 30 }),
   tough: { effects: [{ target: 'familiar.hp_per_level', value: 2 }] },
+  // Other books'. "This ability is for a shadow familiar. A shadowcaster, however, can select this ability for any kind of familiar."
+  darkeater: { needs: [SHADOW] },
+  shadow_step: { needs: [level(7), SHADOW] },
+  greater_resistance: { needs: [has('resistance')], effects: [{ target: 'familiar.greater_resistance', value: 1 }] },
+  item_delivery: { needs: [has('manual_dexterity')] },
+  lab_assistant: { needs: [has('manual_dexterity')] },
+  poison_reservoir: { needs: [{ list: 'familiar.specific', id: 'homunculus', text: 'a homunculus familiar' }] },
+  tremorsense: sense('tremorsense', 'Tremorsense', { acuity: 'imprecise', range: 30 }),
+  versatile_form: { needs: [{ list: 'familiar.traits', id: 'construct', text: 'the construct trait' }, { node: 'rank.skills.crafting', min: 1, text: 'trained in Crafting' }] },
+  wavesense: sense('wavesense', 'Wavesense', { acuity: 'imprecise', range: 30 }),
   verdant_burst: { needs: [{ ...slots(2), text: '2nd-rank spell slots' }] },
 };
 
@@ -108,6 +120,33 @@ const ABILITIES = [
   ["tough", "Tough", 148, 259, "familiar", "Your familiar's max HP increase by 2 per level."],
 ];
 
+// Only in other books: the same, then the book.
+const OTHERS = [
+  ["alchemical_gut", "Alchemical Gut", 90, 51, "familiar", "Your familiar can act as a bomb coagulant alembic by swallowing the bomb to be affected, which takes two Interact actions from it and one from you. Your familiar regurgitates the concentrated item 1 minute later. If your familiar tries to distill a bomb that's level is higher than your own –1, it instead takes damage as though it were successfully struck with the bomb.", "Treasure Vault"],
+  ["ambassador", "Ambassador", 61, 34, "familiar", "Your familiar knows how to act cute or focused on cue, helping you make a good impression. Despite being a minion, your familiar gains 1 reaction at the start of its turns, which it can use only to Aid you on a Diplomacy check to Make an Impression (it still has to prepare to help you as normal for the Aid reaction, which requires it to participate throughout the activity). It automatically succeeds at its check to Aid you with those skills or automatically critically succeeds if you're a master of the skill in question.", "Grand Bazaar"],
+  ["darkeater", "Darkeater", 51, 229, "familiar", "Your familiar naturally recovers in the shadows. After spending 10 consecutive minutes in an area of dim light or darkness, your familiar recovers a number of Hit Points equal to half your level. This ability is for a shadow familiar. A shadowcaster, however, can select this ability for any kind of familiar.", "Secrets of Magic"],
+  ["extra_alchemy", "Extra Alchemy", 152, 170, "master", "Your familiar helps you brew items at the start of the day. You can create one additional item with advanced alchemy during your daily preparations.", "Player Core 2"],
+  ["extra_reagents", "Extra Reagents", 14, 218, "master", "Your familiar grows extra infused reagents on or in its body. You gain an additional batch of infused reagents. You must have the infused reagents ability to select this ability.", "Core Rulebook"],
+  ["extra_vial", "Extra Vial", 153, 170, "master", "Your familiar accretes alchemical liquids in its body. Once per day, you can Interact when your familiar is adjacent to you to gain a versatile vial.", "Player Core 2"],
+  ["gills", "Gills", 62, 34, "familiar", "Your familiar grows a set of gills, allowing it to breathe water in addition to air.", "Grand Bazaar"],
+  ["greater_resistance", "Greater Resistance", 63, 34, "familiar", "Your familiar increases the resistance it gains from its resistance familiar ability to 3 + half your level. Your familiar must have the resistance ability to select this.", "Grand Bazaar"],
+  ["item_delivery", "Item Delivery", 149, 170, "familiar", "If your familiar is adjacent to you, you can Command it to deliver an item. Instead of its normal 2 actions, your familiar Interacts to take an item you're holding of light Bulk or less, then takes one move action, then finally Interacts to pass off the item to another willing creature. It can instead administer the item to the creature if it can do so with 1 action and has an appropriate type of item (such as alchemical elixir). If your familiar doesn't reach the target this turn, it holds the item until commanded otherwise. Your familiar must have the manual dexterity ability to select this.", "Player Core 2"],
+  ["jet", "Jet", 94, 42, "familiar", "Your familiar can use bursts of elemental energy or magic to Leap up to 30 feet in any direction, even if that would exceed its normal maximum distance for leaping. The Leap must begin and end on a solid surface capable of supporting the familiar.", "Rage of Elements"],
+  ["kindling", "Kindling", 169, 124, "master", "You can immolate your familiar's body for a surge of power. Once per day as a free action, when you Cast a Spell that has the fire trait, deals damage, and doesn't have a duration, you can sacrifice your familiar to empower the spell. Your familiar is immediately slain, and you gain a status bonus to that spell's damage equal to twice the spell level.", "Tian Xia Character Guide"],
+  ["lab_assistant", "Lab Assistant", 9, 218, "familiar", "It can use your Quick Alchemy action. You must have Quick Alchemy, and your familiar must be in your space. This has the same cost and requirement as if you used it. It must have the manual dexterity ability to select this.", "Core Rulebook"],
+  ["levitator", "Levitator", 95, 42, "familiar", "Using magnetism, magic, or other forces, your familiar can float up to 3 feet above solid and liquid surfaces while moving at a Speed of 25 feet. This allows it to ignore difficult terrain and damaging effects related to coming into direct contact with the surface. It typically allows the familiar to also avoid triggering the reactions of hazards that require you to step on them or an attached pressure plate.", "Rage of Elements"],
+  ["play_dead", "Play Dead", 167, 124, "familiar", "Your familiar pretends to be inanimate, hiding its supernatural capabilities. It can Hide without any cover or concealment from creatures that don't realize it's alive, so long as it's in a location where it wouldn't seem out of place. If the familiar succeeds, onlookers still see it, but they mistake it for an inanimate object. After being fooled once, they realize your familiar is alive, and it can't Hide from them in that way again.", "Tian Xia Character Guide"],
+  ["poison_reservoir", "Poison Reservoir", 150, 170, "familiar", "Your familiar has a reservoir for poison, allowing it to apply an injury poison to an adjacent ally's exposed weapon with a single Interact action. You must supply the poison and instill it into this reservoir using two consecutive Interact actions. You must have a homunculus familiar to select this ability.", "Player Core 2"],
+  ["second_opinion", "Second Opinion", 151, 170, "familiar", "Your familiar is your academic confidant. Despite being a minion, your familiar gains 1 reaction at the start of its turns, which it can use only to Aid you on a Recall Knowledge skill check for a skill in which it has the skilled familiar ability (it still has to prepare to help you as normal for the Aid reaction). It automatically succeeds at its check to Aid you with those skills or automatically critically succeeds if you're a master of the skill in question.", "Player Core 2"],
+  ["shadow_step", "Shadow Step", 52, 229, "familiar", "This ability is for a shadow familiar. A shadowcaster, however, can select this ability for any kind of familiar. Your familiar gains the Shadow Step action. You must be at least 7th level to select this familiar ability for your familiar. Shadow Step [one-action] (conjuration, shadow, teleportation) Requirements The familiar is in dim light or darkness. Effect The familiar teleports itself up to 30 feet. The destination must be in dim light or darkness and must be within your familiar's line of sight and line of effect. This action has the trait matching your tradition of magic, or occult if you aren't a spellcaster.", "Secrets of Magic"],
+  ["snoop", "Snoop", 66, 34, "familiar", "Your familiar keeps its eyes and ears open, ready to relay every snippet of gossip it catches, helping you gather information. Despite being a minion, your familiar gains 1 reaction at the start of its turns, which it can use only to Aid you on a Diplomacy check to Gather Information (it still has to prepare to help you as normal for the Aid reaction, which requires it to participate throughout the activity). It automatically succeeds at its check to Aid you with those skills or automatically critically succeeds if you're a master of the skill in question.", "Grand Bazaar"],
+  ["tattoo_transformation", "Tattoo Transformation", 72, 34, "master", "Your familiar can transform into a tattoo you carry on your flesh. When transformed into a tattoo, the familiar looks like a colorful and stylized version of itself and can't act except to turn back into a familiar. It isn't affected by area effects and must be targeted separately to affect it, which requires knowledge that it's a creature. This means you and your allies can heal or assist the familiar while most enemies stay unaware of its true nature. Creatures must attempt a DC 20 Perception check to Seek to realize a tattoo is actually a familiar (which few foes will try). Your familiar can still communicate its feelings empathically. Transforming into a tattoo or back to familiar form is a 1-minute activity that has the concentrate trait.", "Grand Bazaar"],
+  ["threat_display", "Threat Display", 67, 34, "familiar", "Your familiar helps you convey wordless threats through body language. Whenever you attempt an Intimidation check to Demoralize a creature, if your familiar is within 30 feet of your target and can act, it accompanies you with snarls, hisses, or raising its hackles. If it can do so, you don't take the normal –4 penalty on the Intimidation check if your target doesn't understand the language you're speaking.", "Grand Bazaar"],
+  ["tremorsense", "Tremorsense", 68, 34, "familiar", "Your familiar is keenly aware of any vibrations traveling through a surface. It gains imprecise tremorsense with a range of 30 feet.", "Grand Bazaar"],
+  ["versatile_form", "Versatile Form", 168, 124, "familiar", "The crafted body of your familiar allows you to make adjustments to it when required. Once per day, you can spend 10 minutes to change one familiar or master ability your familiar possesses. To select this ability, your familiar must be a construct, and you must be at least trained in Crafting.", "Tian Xia Character Guide"],
+  ["wavesense", "Wavesense", 69, 34, "familiar", "Your familiar can sense vibrations in the water. It gains imprecise wavesense with a range of 30 feet.", "Grand Bazaar"],
+];
+
 // The leshy familiar abilities of the druid feat Leshy Familiar Secrets (p. 130), which only its own choice offers: the trait, ours,
 // keeps them out of the day's others. Their AoN ids aren't known.
 const LESHY = [
@@ -116,8 +155,19 @@ const LESHY = [
   ["verdant_burst", "Verdant Burst", "When your familiar dies, it releases its primal energy to cast the 3-action version of heal, heightened to a rank 1 lower than your highest-rank spell slot. The heal spell gains a status bonus equal to twice the spell’s rank to the Hit Points it restores to plants. You must be able to cast 2nd-rank spells using spell slots to select this familiar ability."],
 ];
 
-const record = (id, name, page, kind, text, rest) => ({ id: `pf2e:familiar-ability:${id}`, name, type: 'familiar_ability', kind, text, source: { book: 'Player Core', page }, ...rest, ...RULES[id] });
+const record = (id, name, page, kind, text, rest, book = 'Player Core') => ({ id: `pf2e:familiar-ability:${id}`, name, type: 'familiar_ability', kind, text, source: { book, page }, ...rest, ...RULES[id] });
+
+// Pet, p. 259: its own creature, beside a familiar (rules/familiar.js), with two of page 259's abilities for good.
+const pets = asPet({ options: ABILITIES.filter(([, , , page]) => page === 259).map(([id, name, , , , text]) => ({ id, name,
+  effects: [...(RULES[id]?.effects ?? (id === 'fast_movement' ? [{ target: 'familiar.fast_movement', value: 1 }] : [])), { target: 'familiar.fixed', op: 'add', entry: { id, name, text: text.replaceAll('Your familiar', 'Your pet').replaceAll("your familiar's", "your pet's") } }] })),
+fast: RULES.fast_movement.choices[0].options });
+const PET_FEAT = { entry_id: '8afff8a9-82f0-4379-87d7-2a23fdaf3f61', nodes: { 'pet.fast_movement': { base: 0 } }, grants: [{ id: 'pet', level: 1, ref: PET }],
+  choices: [{ id: 'pet-abilities', level: 1, count: 2, distinct: true, access: true, text: 'When you gain your pet, choose two of the following abilities. If your pet is an animal that naturally has one of these abilities, you must select that ability. The GM might add some familiar abilities.', options: pets.options },
+    { id: 'fast-movement', level: 1, count: { node: 'pet.fast_movement' }, text: "Increase one of the pet's Speeds from 25 feet to 40 feet.", options: pets.fast }] };
+
 export default [
   ...ABILITIES.map(([id, name, aonid, page, kind, text]) => record(id, name, page, kind, text, { aonid })),
+  ...OTHERS.map(([id, name, aonid, page, kind, text, book]) => record(id, name, page, kind, text, { aonid }, book)),
   ...LESHY.map(([id, name, text]) => record(id, name, 130, 'familiar', text, { traits: ['leshy_familiar'] })),
+  PET_FEAT,
 ];

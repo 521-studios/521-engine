@@ -125,8 +125,10 @@ export function withPrerequisites(result) {
 
   const marks = [];
   const prerequisites = [];
-  // A need: { ability: id }, { list, id } (or pick: its choice whose answer is the id), or { node, min, max } (a * in it is any one). One that names nothing here is lacking.
+  // A need: { any: [needs] }, { feat: its name }, { ability: id }, { list, id } (or pick: its choice whose answer is the id), or { node, min, max } (a * in it is any one). One that names nothing here is lacking.
   const has = (need, path) => {
+    if (need.any) return need.any.some((x) => has(x, path));
+    if (need.feat) return live.some((x) => x.record.type === 'feat' && x.record.name === need.feat);
     if (need.ability) return live.some((x) => x.record.id === need.ability);
     if (need.list) {
       const ids = need.pick ? list(result.picks).filter((p) => p.slot === `${path}/${need.pick}`).map((p) => p.value) : [need.id];

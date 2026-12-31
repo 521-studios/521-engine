@@ -801,7 +801,6 @@
         "other_skills",
         "defense",
         "speed",
-        "abilities_per_day",
         "abilities"
       ],
       "properties": {
@@ -1781,6 +1780,9 @@
           }
         },
         "familiar": {
+          "$ref": "#/$defs/pf2e_familiar"
+        },
+        "pet": {
           "$ref": "#/$defs/pf2e_familiar"
         },
         "snares": {

@@ -301,8 +301,8 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
       return { step: c.step, app: c.app, ...(why !== undefined ? { why } : {}), ...(typeof label === 'string' ? { name: label } : {}), ...(c.line !== undefined ? { line: c.line } : {}) };
     }) } : {}),
   };
-  const familiar = familiarSection({ result, graph, value, live: applications.filter((a) => !crossedOut.has(a.path) && !a.ended && !hidden(a)), picked, spellcasting, section, title, place });
-  if (familiar) character.familiar = familiar;
+  const creature = { result, graph, value, live: applications.filter((a) => !crossedOut.has(a.path) && !a.ended && !hidden(a)), picked, spellcasting, section, title, place };
+  for (const kind of ['familiar', 'pet']) { const x = familiarSection(creature, kind); if (x) character[kind] = x; }
   const snares = snaresSection({ result, value, crossed: crossedOut, learnedRef, adderOf, skipped, place, cmp });
   if (snares) character.snares = snares;
   const companions = companionSection(result, writeCompanion, place, skipped);

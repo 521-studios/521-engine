@@ -106,11 +106,7 @@ export default [
   // Oddity Identification, p. 259.
   { entry_id: '64c5a043-0839-4b53-9d32-9af5af07ccc2',
     effects: [circumstance('skills.occultism', 2, 'to Identify Magic or Recall Knowledge about magic that twists minds, fights against fortune, or reveals secrets')] },
-  // Pet, p. 259.
-  { entry_id: '8afff8a9-82f0-4379-87d7-2a23fdaf3f61',
-    choices: [{ id: 'pet-abilities', level: 1, count: 2, distinct: true, access: true, text: 'When you gain your pet, choose two of the following abilities. If your pet is an animal that naturally has one of these abilities, you must select that ability. The GM might add some familiar abilities.',
-      options: ['amphibious', 'burrower', 'climber', 'darkvision', 'echolocation', 'fast_movement', 'flier', 'manual_dexterity', 'scent', 'tough'] }],
-    not_encoded: ["Pet: the pet's own numbers aren't on the sheet"] },
+  // Pet, p. 259, is in familiar_ability/abilities.js.
   // Recognize Spell, p. 261. "**Critical Success** You ... gain a +1 circumstance bonus to your saving throw or your AC against it."
   { entry_id: '30fe5986-49a4-4e88-b764-5556a8449095',
     effects: ['ac', ...SAVES.map((s) => `saves.${s}`)].map((n) => circumstance(n, 1, 'against a spell you critically succeeded at recognizing')) },

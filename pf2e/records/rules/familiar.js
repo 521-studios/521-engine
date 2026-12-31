@@ -1,9 +1,10 @@
 // A familiar (Player Core p. 212): "You gain the Pet general feat, except that your pet has special abilities." What gives one
-// grants this record; pf2e/familiar.js writes character.familiar from it. Its base is Pet's (p. 259), for Pet to use later.
-import { FAMILIAR, FAMILIAR_ABILITIES } from '../../rules.js';
+// grants this record; pf2e/familiar.js writes character.familiar from it. The Pet feat's own (p. 259) is made from it below, with nodes
+// of its own under pet., since you can have both.
+import { asPet, FAMILIAR, FAMILIAR_ABILITIES, PET } from '../../rules.js';
 
 const add = (list, id, name) => ({ target: `familiar.${list}`, op: 'add', entry: { id, name } });
-export default {
+const familiar = {
   id: FAMILIAR.id, name: 'Familiar', type: 'familiar', ends_with_parent: true, source: { book: 'Player Core', page: 212 },
   nodes: {
     ...FAMILIAR_ABILITIES,
@@ -12,7 +13,7 @@ export default {
     // Abilities it always has, beside the picks (a patron's).
     'familiar.fixed': { list: true },
     ...Object.fromEntries(['traits', 'senses', 'languages', 'skills', 'resistances', 'immunities'].map((l) => [`familiar.${l}`, { list: true }])),
-    'familiar.hp_per_level': { base: 5 }, 'familiar.major_resistance': { base: 0 }, 'familiar.trait_changes': { base: 0 }, 'familiar.amphibious': { base: 0 }, 'familiar.aquatic': { base: 0 },
+    'familiar.hp_per_level': { base: 5 }, 'familiar.greater_resistance': { base: 0 }, 'familiar.major_resistance': { base: 0 }, 'familiar.trait_changes': { base: 0 }, 'familiar.amphibious': { base: 0 }, 'familiar.aquatic': { base: 0 },
     'familiar.speed.land': { base: 25 }, ...Object.fromEntries(['swim', 'climb', 'fly', 'burrow'].map((s) => [`familiar.speed.${s}`, { base: 0 }])),
   },
   effects: [{ target: 'familiar.abilities_per_day', from: 'familiar.abilities', bonus_type: 'familiar_abilities' }, add('traits', 'minion', 'Minion'), add('traits', 'animal', 'Animal'), add('senses', 'low_light_vision', 'Low-Light Vision'),
@@ -28,3 +29,7 @@ export default {
       text: "If your pet is an animal that naturally has one of these abilities (for instance, an owl has a fly Speed), you must select that ability. Your pet can't be an animal that naturally has more pet abilities than the maximum. You can't swap out abilities that are innate to your familiar. For example, you couldn't choose not to give a raven familiar flying." },
   ],
 };
+
+const pet = asPet(familiar);
+const familiarOnly = (e) => e.target === 'pet.abilities_per_day' || e.entry?.id === 'communication';
+export default [familiar, { ...pet, id: PET.id, name: 'Pet', source: { book: 'Player Core', page: 259 }, effects: pet.effects.filter((e) => !familiarOnly(e)), choices: pet.choices.filter((c) => c.id !== 'abilities') }];
