@@ -2,7 +2,7 @@
 // Targets are JSON Pointers in which a list item is written @<lab_id>, never by index.
 // applyStep never changes its input and never throws for a step it can't apply.
 import { DAG, Registry } from '../src/index.js';
-import { LEGACY_PROPERTY_RUNE_DAMAGE, PF2E_STACKING, PROPERTY_RUNE_DAMAGE, RANKS, ROAD_MAPS, SKILL_ATTRIBUTES } from './rules.js';
+import { ARMOR_RESISTANCE_RUNES, LEGACY_PROPERTY_RUNE_DAMAGE, PF2E_STACKING, PROPERTY_RUNE_DAMAGE, RANKS, RESISTANCES, ROAD_MAPS, SKILL_ATTRIBUTES } from './rules.js';
 import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
@@ -229,6 +229,88 @@ const runeDamage = (item, mode, edition) => {
 };
 const tier = (n, word) => (n > 0 ? `${['', '', 'greater ', 'major '][n] ?? ''}${word} ` : '');
 
+// The resistances an armor's runes give (xg2kh), each { type, value }: energy-resistant and energy-absorbing give 5, or 10 when
+// greater, to the type chosen when the rune was made. One with none chosen gives nothing.
+const runeResist = (kind, greater, type) => {
+  const t = lower(type).trim();
+  return Object.hasOwn(ARMOR_RESISTANCE_RUNES, kind) && RESISTANCES.includes(t) ? [{ type: t, value: ARMOR_RESISTANCE_RUNES[kind][greater ? 'greater' : 'value'] }] : [];
+};
+const itemResists = (item) => propertyRuneEntries(item).flatMap(({ name, choices }) => runeResist(baseRune(name), baseRune(name) !== name, choices?.damage_type));
+// A printed line's name has the type ('+1 cold-resistant leather armor', '+2 greater fire resistant hide', 'lightning-resistant').
+const printedResists = (line) => [...lower(line.name).matchAll(/(?:^|\s)(greater\s+)?(acid|cold|electricity|lightning|fire)[- ]resistant(?=\s)/g)]
+  .flatMap(([, greater, type]) => runeResist('energy-resistant', greater, type === 'lightning' ? 'electricity' : type));
+// An equipped line's has the rune, and its data what was chosen for each.
+// ponytail: one with no type chosen beside one with it can't be told apart, so neither counts when such a suit becomes the counted one.
+const lineResists = (line) => {
+  const names = [...lower(line.name).matchAll(/(?:^|\s)(greater\s+)?(energy-(?:resistant|absorbing))(?=\s)/g)];
+  const types = listOr(line.runes).map((r) => r?.choices?.damage_type).filter((t) => t !== undefined);
+  return [...printedResists(line), ...(names.length === types.length ? names.flatMap(([, greater, kind], i) => runeResist(kind, greater, types[i])) : [])];
+};
+// Only the highest of two resistances applies (Player Core p. 408), never the sum. The row a rune's resistance is on says so in
+// armor, { value, was? } (521-Architect): was is the creature's own number, none on a row the armor added, and the row's value
+// is the higher. A row with words of its own ('except silver') is another resistance.
+const plainResist = (r, type) => isObject(r) && lower(r.name) === type && Number.isFinite(r.value) && !listOr(r.modifiers).length;
+const withArmor = ({ value, was }) => Math.max(value, was ?? 0);
+function addResists(sb, resists) {
+  const pool = sb.defense?.hitpoints?.[0];
+  if (!isObject(pool)) return;
+  for (const type of new Set(resists.map((r) => r.type))) {
+    const value = Math.max(...resists.filter((r) => r.type === type).map((r) => r.value));
+    const rows = (pool.resistances ??= []);
+    const row = rows.find((r) => plainResist(r, type));
+    if (row) {
+      row.armor = { value, was: row.value };
+      row.value = withArmor(row.armor);
+      continue;
+    }
+    const next = rows.findIndex((r) => lower(r?.name) > type);
+    rows.splice(next < 0 ? rows.length : next, 0, { armor: { value }, name: type, subtype: 'resistance', type: 'stat_block_section', value });
+  }
+}
+// Takes the armor's part off each row that has one, and returns what puts it back: each { at, type, value, row? }, row when it's
+// off the list. A number the mark doesn't give was changed since: it's the GM's, and stays. The rows still (each { type, value },
+// a printed suit's) come off the list whole.
+function liftResists(sb, still = []) {
+  const rows = sb?.defense?.hitpoints?.[0]?.resistances;
+  if (!Array.isArray(rows)) return [];
+  const lifted = [];
+  const kept = rows.filter((row, at) => {
+    const type = lower(row?.name);
+    if (!isObject(row?.armor)) {
+      if (!still.some((r) => r.type === type && plainResist(row, type) && r.value === row.value)) return true;
+      lifted.push({ at, type, row });
+      return false;
+    }
+    const { value, was } = row.armor;
+    if (row.value !== withArmor(row.armor)) { delete row.armor; return true; }
+    if (was === undefined) { lifted.push({ at, type, row }); return false; }
+    lifted.push({ at, type, value });
+    row.value = was;
+    delete row.armor;
+    return true;
+  });
+  rows.splice(0, rows.length, ...kept);
+  return lifted;
+}
+function putBackResists(sb, lifted) {
+  const rows = sb.defense?.hitpoints?.[0]?.resistances;
+  for (const { at, value, row } of lifted) {
+    if (row) { rows.splice(at, 0, row); continue; }
+    rows[at].armor = { value, was: rows[at].value };
+    rows[at].value = withArmor(rows[at].armor);
+  }
+}
+// Armor off. A printed suit's resistance has no mark, and is taken as the armor's when it's the number the rune gives, as on six
+// of the seven such creatures that print one; the step's notes say so.
+function dropResists(sb, printed) {
+  const pool = sb.defense?.hitpoints?.[0];
+  if (!Array.isArray(pool?.resistances) || !pool.resistances.length) return [];
+  const marked = new Set(liftResists(sb).map((l) => l.type));
+  const gone = liftResists(sb, printed.filter((r) => !marked.has(r.type)));
+  if (!pool.resistances.length) delete pool.resistances;
+  return gone.map(({ row }) => `${row.name} resistance ${row.value} came off with the armor`);
+}
+
 // Armor's check penalty (on Str and Dex skills) and Speed penalty. Meeting its Strength value drops the check penalty
 // and takes 5 feet off the Speed penalty.
 function armorPenalties(item, str) {
@@ -251,6 +333,8 @@ function countedSuit(suits, dex) {
   const adds = (s) => armorAc(s.item, dex) + s.runes.potency;
   return pool.reduce((best, s) => (!best || adds(s) > adds(best) || (adds(s) === adds(best) && s.at < best.at) ? s : best), undefined);
 }
+const suitRunes = (line) => ({ ...gearRunes(line.name), resists: lineResists(line), printed: printedResists(line) });
+const newRunes = (item) => ({ ...itemRunes(item), resists: itemResists(item) });
 // The armor still in the gear, each with its catalog entry from worn (by lab id), which the caller resolves. The step
 // took the entry at slot out of the gear.
 function otherSuits(out, worn, kind, slot) {
@@ -261,7 +345,7 @@ function otherSuits(out, worn, kind, slot) {
     if (!isObject(item) || !isObject(item.stat_block?.defense?.ac_bonus)) {
       return { status: 'failed', reason: `the creature also wears ${entry.name}, and its AC counts one suit: ${kind} needs its catalog entry, in worn under ${entry.lab_id}` };
     }
-    suits.push({ item, runes: gearRunes(entry.name), at: i >= slot ? i + 1 : i });
+    suits.push({ item, runes: suitRunes(entry), at: i >= slot ? i + 1 : i });
   }
   return suits;
 }
@@ -269,7 +353,7 @@ function otherSuits(out, worn, kind, slot) {
 function changeSuit(out, was, now, source) {
   if (was === now) return { doc: out, status: 'applied' };
   const off = was ? wear(out, was.item, was.runes, -1, source) : { doc: out, status: 'applied' };
-  return off.status === 'applied' && now ? wear(off.doc, now.item, now.runes, 1, source) : off;
+  return off.status === 'applied' && now ? { ...(off.notes ? { notes: off.notes } : {}), ...wear(off.doc, now.item, now.runes, 1, source) } : off;
 }
 
 // sign 1 puts armor on, -1 takes it off.
@@ -294,7 +378,9 @@ function wear(out, item, runes, sign, source) {
   // A penalty can't take a Speed below 5 feet. Unequip gives the whole penalty back: printed Speeds already have the floor.
   (doc.stat_block.offense?.speed?.movement ?? []).forEach((m, i) =>
     move(`/stat_block/offense/speed/movement/${i}/value`, sign > 0 ? Math.max(speed, Math.min(0, 5 - m?.value)) : -speed));
-  return { doc, status: 'applied' };
+  if (sign > 0) addResists(doc.stat_block, runes.resists);
+  const notes = sign > 0 ? [] : dropResists(doc.stat_block, runes.printed);
+  return { doc, status: 'applied', ...(notes.length ? { notes } : {}) };
 }
 
 // A template's damage on a Strike: a bare signed number with no damage type ('+2' notes 'Elite'). No printed Strike
@@ -534,6 +620,7 @@ function gearStep(doc, step, source) {
     if (already) return { status: 'waiting', reason: `the creature already has ${already.name}; take it off first, or swap it with replaces` };
     let start = out;
     let slot;
+    let notes;
     if (replaces !== undefined && kind !== 'weapon') {
       const at = locate(out, `/stat_block/gear/@${replaces}`);
       if (at.status) return at;
@@ -544,15 +631,16 @@ function gearStep(doc, step, source) {
         const others = otherSuits(out, wornItems, 'equip', slot);
         if (!Array.isArray(others)) return others;
         const dex = Number.isInteger(out.stat_block.statistics?.dex) ? out.stat_block.statistics.dex : 0;
-        const was = countedSuit([{ item: replaced, runes: gearRunes(old.name), at: slot }, ...others], dex);
-        const now = countedSuit([{ item, runes: itemRunes(item), at: slot }, ...others], dex);
+        const was = countedSuit([{ item: replaced, runes: suitRunes(old), at: slot }, ...others], dex);
+        const now = countedSuit([{ item, runes: newRunes(item), at: slot }, ...others], dex);
         const swapped = changeSuit(out, was, now, source);
         if (swapped.status !== 'applied') return swapped;
         start = swapped.doc;
+        notes = swapped.notes;
       }
     }
     const done = kind === 'weapon' ? equipWeapon(start, item, replaces) : kind === 'shield' ? equipShield(start, item)
-      : slot !== undefined ? { doc: start, status: 'applied' } : wear(start, item, itemRunes(item), 1, source);
+      : slot !== undefined ? { doc: start, status: 'applied', ...(notes ? { notes } : {}) } : wear(start, item, newRunes(item), 1, source);
     if (done.status !== 'applied') return done;
     const entry = gearEntry(item);
     if (kind === 'shield' && shieldStats(item).length) entry.modifiers = shieldStats(item);
@@ -571,7 +659,7 @@ function gearStep(doc, step, source) {
     const others = otherSuits(out, wornItems, 'unequip', at.key);
     if (!Array.isArray(others)) return others;
     const dex = Number.isInteger(out.stat_block.statistics?.dex) ? out.stat_block.statistics.dex : 0;
-    const off = { item, runes, at: at.key };
+    const off = { item, runes: suitRunes(entry), at: at.key };
     const was = countedSuit([off, ...others], dex);
     return changeSuit(out, was, was === off ? countedSuit(others, dex) : was, source);
   }
@@ -804,12 +892,18 @@ function levelStep(doc, { by, mode }) {
   if (!Number.isSafeInteger(type?.level)) return fail('the creature has no level to change');
   const [from, to] = [type.level, type.level + by];
   type.level = to;
+  // A rune's resistance is the armor's, not the creature's level's: only the creature's own number moves.
+  const lifted = liftResists(out.stat_block, listOr(out.stat_block.gear).filter((g) => isObject(g) && typeof g.name === 'string').flatMap(printedResists));
+  const done = () => {
+    putBackResists(out.stat_block, lifted);
+    return { doc: out, status: 'applied' };
+  };
   moveLevelValues(out.stat_block, from, to);
-  if (mode === 'keep') return { doc: out, status: 'applied' };
+  if (mode === 'keep') return done();
   for (const l of [from, to]) if (l < -1 || l > 24) return fail(`the GM Core tables run from level -1 to 24, so level ${l} can't move its numbers; keep them instead`);
   moveNumbers(out, from, to);
   moveKnowledgeDcs(out.stat_block, from, to);
-  return { doc: out, status: 'applied' };
+  return done();
 }
 
 // A Strike's damage moved between levels where the Strike damage table prints different dice counts (or where
@@ -914,6 +1008,7 @@ const NOT_WORDS = new Set(['game-id', 'entry-id', 'game_id', 'entry_id', 'aonid'
 export function moveItem(section, item, fromLevel, toLevel) {
   if (!isObject(item)) return { item, moved: [], left: [] };
   const out = { item: untagItems(item), moved: [], left: [] };
+  if (out.item.subtype === 'resistance') delete out.item.armor; // it leaves its creature's armor behind
   if (fromLevel === toLevel) return out;
   const keys = String(section).split('/').slice(1);
   if (keys[0] !== 'stat_block' || keys.some((k) => k.startsWith('@'))) return out;
