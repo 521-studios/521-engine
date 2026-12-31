@@ -1382,9 +1382,9 @@ function applySelections(working, rules, chosen, pool, sections, resolvers, patc
           if (e?.code !== 'bad_selection') throw e;
           throw Object.assign(new Error(`selection "${choice.id}": ${e.message}`), { code: 'bad_selection' });
         }
-        const { effects: own, questions, dropped } = pick;
+        const { effects: own, questions, dropped, missing: none } = pick;
         fromOption(idx, own);
-        if (listing) Object.assign(listing, questions.length ? { questions } : {}, dropped.length ? { dropped_answers: dropped } : {});
+        if (listing) Object.assign(listing, questions.length ? { questions } : {}, dropped.length ? { dropped_answers: dropped } : {}, none.length ? { missing: none } : {});
       }
     }
     if (effects.length === 0) continue;

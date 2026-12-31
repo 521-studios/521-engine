@@ -143,10 +143,12 @@ export function deityPick(spec, choice, level, resolveRecord) {
   const given = (key) => (Array.isArray(answers[key]) ? answers[key] : [answers[key]]).filter((a) => a !== undefined && a !== null && a !== '');
   const questions = [];
   const kept = new Map();
+  const has = new Set(); // the parts the deity has something for
   // A ref is the option with its entry id, or its game id where it has none; a word is the option's id.
   const matches = (o, a) => (isObject(a) ? (a.entry_id ? o.entry_id === a.entry_id : Boolean(a.game_id) && o.game_id === a.game_id) : o.id !== undefined && o.id === a);
   const ask = (key, description, count, options, { optional = false } = {}) => {
     const settled = !optional && options.length <= count;
+    if (options.length) has.add(key);
     const known = [];
     const good = [];
     for (const a of given(key)) {
@@ -166,9 +168,15 @@ export function deityPick(spec, choice, level, resolveRecord) {
     return { doc: d.domain, ref: { entry_id: d['entry-id'], game_id: d['game-id'], version: version(d.schema_version), name: d.name } };
   };
   const ctx = { deity: doc.deity, benefits: doc.deity.devotee_benefits ?? {}, level, ask, domain };
-  const effects = Object.entries(PARTS).flatMap(([key, read]) => (isObject(spec.parts[key]) ? read(spec.parts[key], ctx) : []));
+  const missing = [];
+  const effects = Object.entries(PARTS).flatMap(([key, read]) => {
+    if (!isObject(spec.parts[key])) return [];
+    const own = read(spec.parts[key], ctx);
+    if (!own.length && !has.has(key)) missing.push(key); // w6dve.7: the host says what the deity gives none of
+    return own;
+  });
   const dropped = Object.keys(answers).flatMap((key) => given(key).filter((a) => !(kept.get(key) ?? []).includes(a)).map((answer) => ({ id: key, answer })));
-  return { effects, questions, dropped };
+  return { effects, questions, dropped, missing };
 }
 // The files hold 1.0 as a number, which JSON.parse makes 1.
 const version = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
