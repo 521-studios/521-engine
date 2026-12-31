@@ -932,6 +932,18 @@ test('a shield-subtype item with no AC bonus fails the equip cleanly', () => {
 const COMPOSED = JSON.parse(readFileSync(new URL('./fixtures/character/published/composed/longsword_potency_striking_flaming.json', import.meta.url), 'utf8'));
 // As the staging data API's apply route returns them since bd he5ov (pfsrd2-data-api e7a8c1ee): each rune's ids and
 // stat_block.material. COMPOSED was composed before it, so it has neither.
+const MARKED = JSON.parse(readFileSync(new URL('./fixtures/character/published/composed/longsword_potency_striking_flaming_marked.json', import.meta.url), 'utf8'));
+test("a damage entry the item apply marked with its rune (fc82.81) isn't counted beside the creature table's; one the table lacks is", () => {
+  const made = (f = () => {}) => { const x = JSON.parse(JSON.stringify(MARKED)); f(x.stat_block.runes, x.stat_block.offense.weapon_modes[0]); return apply(warrior(), step('equip', { item: x })).stat_block.offense.offensive_actions.find((a) => a.attack?.weapon === 'longsword').attack; };
+  const was = apply(warrior(), step('equip', { item: COMPOSED })).stat_block.offense.offensive_actions.find((a) => a.attack?.weapon === 'longsword').attack;
+  const bare = ({ damage, bonus }) => [bonus.bonuses, damage.map(({ lab_id: _, ...d }) => d)];
+  assert.deepEqual(bare(made()), bare(was));
+  assert.deepEqual(was.damage.map((d) => d.damage_type), ['slashing', 'fire']);
+  assert.deepEqual(bare(made((_, m) => m.damage.reverse())), bare(was), "the weapon's own dice are the main damage");
+  const decaying = made((runes, m) => { runes[2].name = 'Decaying'; m.damage[1] = { ...m.damage[1], damage_type: 'void', formula: '1d4', die_size: 4, rune: 'decaying' }; });
+  assert.deepEqual(bare(decaying)[1][1], { damage_type: 'void', formula: '1d4', subtype: 'attack_damage', type: 'stat_block_section' });
+  assert.equal(decaying.damage.length, 2);
+});
 const SILVER = JSON.parse(readFileSync(new URL('./fixtures/character/published/composed/longsword_potency_striking_flaming_silver.json', import.meta.url), 'utf8'));
 const IRON = JSON.parse(readFileSync(new URL('./fixtures/character/published/composed/longsword_cold_iron.json', import.meta.url), 'utf8'));
 const traitsOf = (doc, weapon) => doc.stat_block.offense.offensive_actions.find((a) => a.attack?.weapon === weapon).attack.traits.map((t) => [t.name, t.value].filter(Boolean).join(' '));

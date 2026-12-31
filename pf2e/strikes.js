@@ -3,7 +3,7 @@
 // Strength and Dexterity in melee), Strength to damage in melee, for thrown, and half for propulsive (p. 283), volley's
 // -2 as a switch, and proficiency in its category or its group, whichever is better. Each application is its own Strike: {app} in every node (doc 14 §1). The character document places it.
 import { FINESSE, FINESSE_DAMAGE, PROPULSIVE, SMALL_DIE, SNEAK_ATTACK, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION, WHEN_RANKED } from './modules.js';
-import { RARITIES, baseRune, itemRunes, propertyRunes, strikeKind } from './apply.js';
+import { RARITIES, baseRune, itemRunes, ownDamage, propertyRuneEntries, runeEntries, strikeKind } from './apply.js';
 import { CHARACTER_RUNE_DAMAGE } from './rules.js';
 
 const lower = (x) => String(x ?? '').toLowerCase();
@@ -27,6 +27,9 @@ export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'kind', 'at
 const dice = (d) => (typeof d?.damage_type !== 'string' || typeof d?.formula !== 'string' ? undefined
   : Number.isInteger(d.dice_count) && Number.isInteger(d.die_size) ? { count: d.dice_count, die: d.die_size, flat: 0 }
     : /^\d+$/.test(d.formula.trim()) ? { count: 0, die: 0, flat: Number(d.formula) } : undefined);
+
+// A rune's grades, lowest first; '' prints none.
+const GRADE_ORDER = ['lesser', 'moderate', '', 'greater', 'major', 'true'];
 
 // A published weapon's Strikes when its overlay lists none (fc82.33, 521-Architect): one per printed mode, by its
 // subtype, and a thrown one from a melee mode with Thrown (on the mode or the weapon); a ranged mode with Thrown (a
@@ -54,7 +57,7 @@ export function strikeRules(json, strikes) {
   for (const [name, s] of Object.entries(strikes ?? {})) {
     const mode = strikeMode(json, s);
     if (!mode) throw new Error(`${json?.name}: Strike ${name} needs a printed ${s?.mode} mode`);
-    const printedDamage = (mode.damage ?? []).map(dice).filter(Boolean);
+    const printedDamage = ownDamage(mode).map(dice).filter(Boolean);
     // A bomb's mode (pf2e/bombs.js) is attack_only: thrown with an attack roll whatever its damage (Glue Bomb has none).
     if (!printedDamage.length && !mode.attack_only) { out.not_encoded.push(`${json?.name} (${mode.subtype}): no printed damage, so no Strike`); continue; }
     out.strikes[name] = s;
@@ -84,7 +87,7 @@ export function strikeRules(json, strikes) {
     const ranged = data.kind === 'ranged';
     const finesse = !ranged && traits.includes('finesse');
     const attackAttr = ranged ? 'dex' : 'str';
-    const typed = (mode.damage ?? []).filter(dice);
+    const typed = ownDamage(mode).filter(dice);
     // The main damage is the first component unless that's persistent or splash (an Acid Flask's); Strength and weapon
     // specialization go on it. Splash takes Strength off (the Splash trait, GM Core p. 244), trait or printed splash damage.
     const main = typed.length > 0 && !typed[0].persistent && !typed[0].splash;
@@ -94,8 +97,9 @@ export function strikeRules(json, strikes) {
     Object.assign(out.nodes, { [`${n}.attack`]: { base: 0, data: finesse ? data : { ...data, attribute: attackAttr } }, [`${n}.map2`]: { base: agile ? -4 : -5, data }, [`${n}.map3`]: { base: agile ? -8 : -10, data } });
     // A component keeps persistent and splash (its words), a limited target as its switch ("to nindorus"), and nonlethal
     // as a note (pfsrd2's attack_damage has no field for it).
-    const components = typed.map((d, i) => ({ ...dice(d), type: d.damage_type, ...(d.persistent ? { persistent: true } : {}), ...(d.splash ? { splash: true } : {}),
-      ...(d.against ? { against: d.against } : {}), ...(d.nonlethal ? { notes: 'nonlethal' } : {}), ...data, ...(i === 0 && main ? { main: true } : {}), ...(i === 0 && strDamage ? { attribute: finesse ? 'finesse' : 'str' } : {}) }));
+    const component = (d) => ({ ...dice(d), type: d.damage_type, ...(d.persistent ? { persistent: true } : {}), ...(d.splash ? { splash: true } : {}),
+      ...(d.against ? { against: d.against } : {}), ...(d.nonlethal ? { notes: 'nonlethal' } : {}), ...data });
+    const components = typed.map((d, i) => ({ ...component(d), ...(i === 0 && main ? { main: true } : {}), ...(i === 0 && strDamage ? { attribute: finesse ? 'finesse' : 'str' } : {}) }));
     // The Ruffian's limit on a weapon's die (Player Core p. 166); an unarmed attack isn't a weapon.
     const max = category === 'unarmed' ? undefined : category === 'simple' ? 8 : 6;
     // Volley (Player Core p. 284): -2 to attacks against a target within its distance, a switch read from the trait's value.
@@ -108,13 +112,23 @@ export function strikeRules(json, strikes) {
     // A bomb's item bonus is its grade's (pf2e/bombs.js item_bonus): it takes no runes.
     const potency = itemRunes({ stat_block: { offense: { weapon_modes: [mode] } } }).potency || (Number.isInteger(mode.item_bonus) ? mode.item_bonus : 0);
     const runeLines = [];
-    for (const name of mode.own_traits ? [] : propertyRunes(json)) {
+    // A rune recorded twice counts once, at its highest grade.
+    const etched = new Map();
+    for (const { name, edition } of mode.own_traits ? [] : propertyRuneEntries(json)) {
       const base = baseRune(name);
       const grade = name.slice(0, name.length - base.length).trim();
-      const editions = json.edition === 'legacy' ? ['legacy', 'remastered'] : ['remastered', 'legacy'];
-      // ponytail: a rune's edition isn't on the composed item, so the weapon's is tried first, then the other; holy and
-      // unholy, in both, take the weapon's. Read the rune's own edition once the item apply records it.
+      if (!etched.has(base) || GRADE_ORDER.indexOf(grade) > GRADE_ORDER.indexOf(etched.get(base).grade)) etched.set(base, { name, grade, edition });
+    }
+    // What its published effect added to the mode (fc82.81) counts only for a rune the table doesn't have: the table also has
+    // its switch and its grades.
+    const added = new Map();
+    for (const d of mode.own_traits ? [] : runeEntries(mode).filter(dice)) added.set(d.rune, [...(added.get(d.rune) ?? []), { ...component(d), rune: d.rune }]);
+    for (const [base, { name, grade, edition }] of etched) {
+      // The rune's own edition, or the weapon's on an item composed before the item apply recorded it, then the other.
+      const editions = (edition ?? json.edition) === 'legacy' ? ['legacy', 'remastered'] : ['remastered', 'legacy'];
       const r = editions.map((e) => CHARACTER_RUNE_DAMAGE[e]).find((t) => Object.hasOwn(t, base))?.[base];
+      if (r) added.delete(base);
+      else if (added.has(base)) { out.not_encoded.push(`Property rune ${name}: only its extra damage is on the sheet`); continue; }
       if (!r) { out.not_encoded.push(`Property rune ${name}: not encoded, so it adds nothing to the sheet`); continue; }
       const { count, die, type, more, grades, whole, ...rest } = { ...r, ...(r.grades?.[grade] ?? {}) };
       const i = components.length;
@@ -122,6 +136,7 @@ export function strikeRules(json, strikes) {
       if (more) runeLines.push({ target: `${n}.damage.${i}.count`, value: more.count, against: more.against });
       if (!whole) out.not_encoded.push(`Property rune ${name}: only its extra damage is on the sheet`);
     }
+    components.push(...[...added.values()].flat());
     // Sneak attack (fc82.41): the Strike's own node has its dice, 0 unless a class gives them and the Strike qualifies, and
     // one more component, the last declared, is there while it's above 0. "an agile or finesse melee weapon, an agile or finesse unarmed attack, a ranged
     // weapon attack ... For a ranged attack with a thrown melee weapon, that weapon must also be agile or finesse."
