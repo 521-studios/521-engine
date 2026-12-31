@@ -365,3 +365,19 @@ test('nothing_new: a rank already there before its level, increases included, or
   assert.deepEqual(climb(7, 'late', 'train'), [['S0', 'nothing_new', ['skills@S1']]], 'the lower level gives it, whatever the step ids');
   assert.deepEqual(climb(1, 'train', 'train', 'train'), [['S2', 'nothing_new', ['skills@S0']], ['S1', 'nothing_new', ['skills@S0']]], 'one is left');
 });
+
+test('drops and fixes (fc82.66): a record picked on another replaces parts of it and answers its choice; naming nothing does nothing', () => {
+  const base = { grants: [{ id: 'g', level: 1, ref: { id: 'feature' } }], effects: [{ target: 'x', value: 1 }, { target: 'y', value: 2 }], choices: [{ id: 'arch', level: 1, optional: true }, { id: 'slot', level: 1 }] };
+  const records = (arch) => ({ cls: rec('cls', { ...base, nodes: { x: { base: 0 }, y: { base: 0 }, z: { base: 0 } } }), feature: rec('feature', { effects: [{ target: 'z', value: 4 }], choices: [{ id: 'more', level: 1 }] }),
+    arch: rec('arch', { name: 'Arch', ...arch }), it: rec('it', { effects: [{ target: 'x', value: 10 }] }), other: rec('other') });
+  const go = (arch, ...more) => {
+    const r = run(records(arch), [choice('A', 'root/pick', { id: 'cls' }), choice('B', 'A/arch', { id: 'arch' }), ...more]);
+    return [['x', 'y', 'z'].map((n) => r.graph.resolve(n)), r.marks.map((m) => [m.code, m.kind, m.reason ?? m.node ?? m.slot]), r.open.filter((x) => x.startsWith('A/')), r.replaced?.map((x) => x.name)];
+  };
+  const fixes = [{ id: 'f', slot: 'slot', ref: { id: 'it', name: 'It' } }];
+  assert.deepEqual(go({}), [[1, 2, 4], [], ['A/slot', 'A/g/more'], undefined]);
+  assert.deepEqual(go({ drops: [{ name: 'X', effects: ['x'] }, { name: 'G', grant: 'g' }], fixes }), [[10, 2, 0], [], [], ['X', 'G']]);
+  assert.deepEqual(go({ fixes }, choice('C', 'A/slot', { id: 'it' }))[1], []);
+  assert.deepEqual(go({ fixes }, choice('C', 'A/slot', { id: 'other' })), [[1, 2, 4], [['off_list', 'rule', 'Arch gives It']], ['A/g/more'], undefined]);
+  assert.deepEqual(go({ drops: [{ name: 'Q', effects: ['q'] }, { name: 'H', grant: 'h' }], fixes: [{ id: 'f', slot: 'none', ref: { id: 'it' } }] }), [[1, 2, 4], [], ['A/slot', 'A/g/more'], undefined]);
+});

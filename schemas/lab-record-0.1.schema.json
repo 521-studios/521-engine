@@ -1712,6 +1712,29 @@
             "additionalProperties": false
           }
         },
+        "class_archetype": {
+          "description": "The class archetype (fc82.66: a Ranger's Vindicator), its own record. replaced names the parts of the class it takes the place of (\"Nature\"), which are nowhere else on the sheet; a host shows them as replaced by it. One given without a slot has none. Absent when there is none.",
+          "type": "object",
+          "required": [
+            "archetype"
+          ],
+          "properties": {
+            "archetype": {
+              "$ref": "#/$defs/record_ref"
+            },
+            "slot": {
+              "$ref": "#/$defs/slot"
+            },
+            "replaced": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
         "deities": {
           "description": "The deity a class's Deity feature holds (fc82.54: the Cleric's), its own record. Absent when there is none.",
           "type": "array",

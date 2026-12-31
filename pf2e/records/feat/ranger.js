@@ -88,8 +88,7 @@ export default [
     choices: [{ id: 'skill', level: 1, count: { node: 'feat.{app}.replaced' }, distinct: true, from: { list: 'skills' }, new: 'skill',
       text: 'If you were already trained in Survival, you instead become trained in another skill of your choice.', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }],
     not_encoded: ['Ranger Dedication: "You become trained in ranger class DC." The sheet has only your own class\'s DC', ...more] })),
-  // Vindicator Dedication, War of Immortals p. 64: with it, the Vindication edge needs no GM's say.
-  { entry_id: '6ad801c4-a1d4-4e48-883b-6725b4708f3f', nodes: { 'ranger.vindicator': { list: true } },
-    effects: [{ target: 'ranger.vindicator', op: 'add', entry: { id: 'vindication', name: 'Vindication' } }],
+  // Vindicator Dedication, War of Immortals p. 64.
+  { entry_id: '6ad801c4-a1d4-4e48-883b-6725b4708f3f',
     not_encoded: ['Vindicator Dedication: "You can use Religion to Coerce, Gather Information, Make an Impression, or make a Request as long as you are in a town or city with a church dedicated to your deity." Not on the sheet, nor its +2 circumstance bonus'] },
 ];

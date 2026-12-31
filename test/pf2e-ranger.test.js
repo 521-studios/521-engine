@@ -140,17 +140,18 @@ test('Ranger Weapon Expertise: critical specialization against the prey from 5th
   assert.deepEqual([crit(4, 'longsword'), crit(5, 'longsword'), crit(5, 'dagger'), crit(5), crit(5, 'sawtooth_saber')], [[0, 0], [0, 1], [0, 1], [0, 1], [0, 0]]);
 });
 
-test('Vindication: an ask until Vindicator Dedication, never a rule break; divine warden spells, and its spell attack bonus', () => {
+test('Vindication: an ask without the Vindicator archetype, never a rule break; its warden spell and spell attack bonus', () => {
   const kinds = (r) => r.marks.filter((m) => m.slot === EDGE || m.app === id(5)).map((m) => [m.code, m.kind, m.reason]);
   const r = ranger('vindication');
   assert.deepEqual(kinds(r), [['off_list', 'ask', 'for Vindicators, ask your GM']]);
-  assert.deepEqual(kinds(ranger('vindication', { level: 2, more: [{ kind: 'give', id: id(30), v: 1, params: { record: refOf(DEDICATION), level: 2 } }] })), []);
+  // Only the archetype makes one a Vindicator, not its feat (pf2e-class-archetypes.test.js).
+  assert.equal(kinds(ranger('vindication', { level: 2, more: [{ kind: 'give', id: id(30), v: 1, params: { record: refOf(DEDICATION), level: 2 } }] })).length, 1);
   const { json } = r.doc();
   const { learned: _, ...caster } = json.character.spellcasting[0];
   // Wis +1, trained at 1st.
-  assert.deepEqual(caster, { class: 'Ranger', tradition: 'divine', rank: 1, attribute: 'wis', attack: 4, dc: 14 });
+  assert.deepEqual(caster, { class: 'Ranger', tradition: 'primal', rank: 1, attribute: 'wis', attack: 4, dc: 14 });
   const { spells } = json.stat_block.offense.offensive_actions.find((a) => a.name === 'Ranger Warden Spells');
-  assert.deepEqual([spells.spell_tradition, spells.focus_points, spells.spell_list[0].spells.map((s) => [s.name, s.links[0].aonid])], ['Divine', 1, [["vindicator's mark", 2148]]]);
+  assert.deepEqual([spells.spell_tradition, spells.focus_points, spells.spell_list[0].spells.map((s) => [s.name, s.links[0].aonid])], ['Primal', 1, [["vindicator's mark", 2148]]]);
   const at = (level) => { const x = ranger('vindication', { level }); const n = 'spellcasting.ranger.attack'; return [x.n('rank.spellcasting.ranger'), x.n(n, PREY) - x.n(n), x.n('spells.innate_attack', PREY) - x.n('spells.innate_attack')]; };
   assert.deepEqual([1, 8, 9, 16, 17].map(at), [[1, 1, 1], [1, 1, 1], [2, 1, 1], [2, 1, 1], [3, 2, 1]]);
   assert.ok(autos(r).Vindication.includes('–1 status penalty'));

@@ -2,7 +2,7 @@
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
 import { NO_RULES, OVERLAYS } from './records/index.js';
-import { COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS } from './rules.js';
+import { COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, wardenSpell } from './rules.js';
 import { CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
 import { defaultStrikes, strikeRules } from './strikes.js';
 import { itemRunes } from './apply.js';
@@ -452,13 +452,15 @@ const subclassRules = (published) => schoolRules(published) ?? patronRules(publi
 const FAVORED_AS = { light_crossbow: 'crossbow', heavy_mace: 'mace' };
 // The font's spell, remastered: every deity links to the legacy one.
 const FONTS = Object.fromEntries([['heal', 1554], ['harm', 1552]].map(([id, aonid]) => [id, { target: 'deity.font', op: 'add', entry: { id, name: id, aonid } }]));
+// Favored weapons with a damage die under d6, martial ones too (pfsrd2-data, 2026-12-31).
+const SMALL_DIE = new Set(['bladed_gauntlet', 'dagger', 'dart', 'fighting_fan', 'frying_pan', 'gauntlet', 'katar', 'kris', 'light_mace', 'light_pick', 'main_gauche', 'shears', 'shuriken', 'sickle', 'spiked_gauntlet', 'staff', 'starknife', 'tekko_kagi', 'war_razor', 'whip', 'wish_knife']);
 const FISTS = [1, 356]; // the Fist's AoN ids, Core Rulebook and Player Core
 const ATONE = 'If you gain the opposing trait in some way, you lose the previous trait until you complete an atone ritual.';
 const BENEFITS = { cleric_spells: 'granted spells', divine_font: 'divine font', divine_skill: 'divine skill', domains: 'domains', favored_weapon: 'favored weapon', divine_sanctification: 'divine sanctification' };
 function deityRules(published) {
   const d = published.deity;
   const b = d.devotee_benefits ?? {};
-  const [effects, choices, not_encoded, breaks] = [[], [], [], []];
+  const [effects, choices, not_encoded, breaks, grants] = [[], [], [], [], []];
   const absent = Object.keys(BENEFITS).filter((k) => (k === 'divine_sanctification' ? !b[k] : !list(b[k]).length));
   // No spells, font, domains or weapon: a philosophy or Atheism, which gives a cleric nothing to be one with.
   const none = ['cleric_spells', 'divine_font', 'domains', 'favored_weapon'].every((k) => absent.includes(k));
@@ -505,10 +507,14 @@ function deityRules(published) {
     // Whether one is simple or unarmed: the deity prints no category, so the host's weapons list gives it.
     effects.push({ target: 'favored.simple', value: 1, ...(unarmed ? {} : { if_listed: { list: 'weapons', id: ids[0], category: ['simple', 'unarmed'] } }) });
   }
+  // The Vindicator's, War of Immortals p. 64: "If your deity's favored weapon is a simple weapon or unarmed attack with a damage die smaller
+  // than d6, you gain the Deadly Simplicity feat." Shown only if the host's list has it as simple.
+  if (weapons.some((w) => FISTS.includes(w.aonid) || SMALL_DIE.has(entryId(w.name)))) grants.push({ id: 'deadly-simplicity', level: 1, under: VINDICATOR_ID, feat_kind: 'class', shown_while: 'favored.simple',
+    ref: { name: 'Deadly Simplicity', entry_id: '12ca419e-c57c-407a-865a-5de375d1bdb3', game_id: 'd1c4c7a82771fff9f2e1f7097bcf6998', version: '1.0', book: 'Player Core', page: 113 } });
   if (weapons.length > 1) not_encoded.push(`${published.name}: print names two favored weapons (${weapons.map((w) => w.name).join(', ')}); both count here. Ask your GM if both do`);
   if (typeof b.favored_weapon_note === 'string') not_encoded.push(`${published.name}: "${b.favored_weapon_note}". Not checked`);
   if (typeof d.anathema === 'string' && d.anathema.trim() && d.anathema.trim().toLowerCase() !== 'none') effects.push({ target: 'abilities.automatic', op: 'add', entry: { id: 'anathema', name: 'Anathema', text: d.anathema.trim() } });
-  return { nodes: {}, effects, choices, not_encoded, breaks };
+  return { nodes: {}, effects, choices, not_encoded, breaks, grants };
 }
 
 // A domain (fc82.54), picked by Domain Initiate: its initial spell is a focus spell. The advanced one is a feat's.
@@ -516,7 +522,9 @@ function deityRules(published) {
 function domainRules(published) {
   const x = published.domain.domain_spell;
   const ok = typeof x?.name === 'string' && Number.isInteger(x.aonid);
-  return { nodes: {}, choices: [], effects: ok ? [{ target: 'spells.focus', op: 'add', entry: { id: `cleric:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'cleric', block: 'Cleric Domain Spells' } }] : [],
+  // A Vindicator's are warden spells (War of Immortals p. 64).
+  const vindicator = ok ? [{ target: 'spells.focus', op: 'remove', entry: { id: `cleric:${entryId(x.name)}` } }, wardenSpell(x.name.toLowerCase(), x.aonid), ...WARDEN].map((e) => ({ ...e, if_on: [VINDICATOR_ID, RANGER_ID] })) : [];
+  return { nodes: {}, choices: [], effects: ok ? [{ target: 'spells.focus', op: 'add', entry: { id: `cleric:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'cleric', block: 'Cleric Domain Spells' } }, ...vindicator] : [],
     not_encoded: ok ? [] : [`${published.name}: it prints no domain spell with a link. Not on the sheet`] };
 }
 
@@ -669,6 +677,11 @@ function spellRules(c, cls) {
 // The rules a class's printed fields give (doc 14 §6, fc82.7): its Hit Points, key attribute, initial proficiencies,
 // class skills, and its feat and skill-increase slots at every level. Its other named features are the overlay's to
 // grant: `features` lists them (with their levels) for a test to check. What it can't read goes to not_encoded.
+const UNREAD_PREREQUISITE = 'its prerequisite';
+// "You must be a ranger."
+const classOf = (a) => /^You must be an? (\w+)/.exec(a?.prerequisite ?? '')?.[1];
+const VINDICATOR_ID = '0c8a8f0e-36c6-449a-b26b-7cc0e80f6897';
+const RANGER_ID = '6adeef88-33ae-44f3-aa02-f7228fccd372';
 function classRules(published) {
   const c = published.class;
   if (typeof published.name !== 'string' || !published.name) return { nodes: {}, effects: [], choices: [], not_encoded: ['A class with no name'], features: [] };
@@ -727,6 +740,9 @@ function classRules(published) {
       text: "If your class would make you trained in a skill you're already trained in (typically due to your background), you can select another skill to become trained in. (Player Core p. 92)",
       effects: [rankUp('skills.{pick}', 1), { target: 'skills.class_picks.{pick}', value: 1, tally: true }] });
   }
+
+  // A class archetype (fc82.66): one, at 1st level, whose prerequisite is this class. One whose prerequisite isn't a class by name is the GM's call.
+  choices.push({ id: 'class-archetype', level: 1, optional: true, from: { type: 'archetype', any: [{ class: cls }, { traits: [UNREAD_PREREQUISITE], access: [UNREAD_PREREQUISITE] }] } });
 
   const spells = spellRules(c, cls);
   Object.assign(nodes, spells.nodes);
@@ -816,7 +832,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   if (overlay == null && published?.type === 'spell' && published.spell) return spellRecord(published);
   // A published feat or heritage with no overlay and not reviewed as needing nothing says so (fc82.39), so a sheet
   // never looks complete when it isn't.
-  const unread = overlay == null && !subclassRules(published) && ['feat', 'heritage', 'subclass'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
+  const unread = overlay == null && !subclassRules(published) && ['feat', 'heritage', 'subclass', 'archetype'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
   overlay ??= {};
   const grade = graded(published, variant);
   const armed = shieldAttacks(grade.json);
@@ -840,6 +856,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(published?.type === 'domain' && typeof published.name === 'string' ? { entry: { id: entryId(published.name), name: published.name } } : {}),
     // A subclass's class and kind, for a choice's filter (fc82.41): rogue, racket.
     ...(published?.type === 'subclass' ? Object.fromEntries(['class', 'kind'].filter((k) => typeof body?.[k] === 'string').map((k) => [k, entryId(body[k])])) : {}),
+    ...(published?.type === 'archetype' ? (classOf(published.archetype) ? { class: classOf(published.archetype) } : { traits: [UNREAD_PREREQUISITE] }) : {}),
     // nimble and savage are advanced, Ambusher and the rest specialization (fc82.74).
     ...(published?.type === 'companion_advancement' && typeof published.companion_advancement?.kind === 'string' ? { kind: published.companion_advancement.kind } : {}),
     // A feat's older and newer version are one feat (fc82.63): each has the other's AoN id, so both get one key. Eldritch Nails links

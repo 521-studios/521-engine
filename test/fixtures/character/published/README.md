@@ -46,3 +46,5 @@ Also (fc82.63), from pfsrd2-data at 54303c06e4: the older versions of the Druid'
 Also (fc82.59), from pfsrd2-data at f73a09a66a: the Advanced Player's Guide versions of the feats a Witch can take up to 4th level, and Syu Tak-Nwa's Skillful Tresses, in feats/.
 
 Also (fc82.83), from pfsrd2-data at 54303c06e4: fifteen animal companions outside Player Core (Ghost, Zombie, Wyvern, Fiery Leopard, the Core Rulebook's Cat, Fire and Water Elemental, Riding Tarantula, Roc, Cave Pterosaur, Severed Head, Cragstone Bear, Griffon, Capybara, Ulgrem-Lurann) in animal_companions/, every companion advancement outside Player Core in companion_advancements/, and Legacy of the Lost God's Specialized Companion in feats/.
+
+Also (fc82.66), from pfsrd2-data at b68f585c0d: three class archetypes (Vindicator, Avenger, the remastered Elementalist) in archetypes/, and Interrogate in feats/war_of_immortals/.
