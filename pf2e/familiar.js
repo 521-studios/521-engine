@@ -3,7 +3,7 @@
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function familiarSection({ result, graph, value, live, picked, spellcasting, section, title, place }) {
-  // ponytail: two sources are one familiar, but each has its own abilities choice; count them together once print allows two.
+  // Two sources are one familiar.
   const bases = live.filter((a) => a.record.id === 'pf2e:familiar').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
   const base = bases[0];
   if (!base) return undefined;

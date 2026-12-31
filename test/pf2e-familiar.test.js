@@ -12,8 +12,8 @@ import { validate } from './helpers/json-schema.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
-const [WIZARD, WITCH] = ['wizard', 'witch'].map((n) => read(`classes/player_core/${n}`));
-const published = new Map([WIZARD, WITCH, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
+const [WIZARD, WITCH, CLERIC] = ['wizard', 'witch', 'cleric'].map((n) => read(`classes/player_core/${n}`));
+const published = new Map([WIZARD, WITCH, CLERIC, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -89,7 +89,7 @@ test('abilities a day: 2, and the Witch 1 more at 1st, 6th, 12th and 18th; one t
   assert.deepEqual([1, 5, 6, 12, 18].map((level) => witch({ level }).familiar().abilities_per_day), [3, 3, 4, 5, 6]);
   assert.ok(witch().daily.includes(`${AT}/abilities`));
   const four = witch({ abilities: ['tough', 'flier', 'climber', 'scent'] });
-  assert.ok(four.marks.some((m) => m.code === 'over_limit' || m.slot === `${AT}/abilities`), JSON.stringify(four.marks));
+  assert.ok(four.marks.some((m) => m.code === 'over_pool' && m.slot === `${AT}/abilities`), JSON.stringify(four.marks));
   assert.deepEqual(witch({ abilities: ['tough', 'flier', 'climber'] }).marks, []);
 });
 
@@ -161,6 +161,28 @@ test('from a class that casts no spells: level + 3, and Skilled is the level alo
   steps.push({ kind: 'choice', id: id(52), v: 1, params: { slot: `${id(50)}/familiar/abilities`, pick: REF.skilled } }, { kind: 'choice', id: id(53), v: 1, params: { slot: `${id(52)}/skill`, pick: { value: 'arcana' } } });
   const f = characterDocument(build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS }), { name: 'X' }).json.character.familiar;
   assert.deepEqual(skills(f), { Acrobatics: 8, Arcana: 5, Stealth: 8 });
+});
+
+// A second source: a gift that gives a familiar too.
+const source = (n) => { const g = give(n, []); g.params.record.json.grants = [{ id: 'familiar', level: 1, ref: { id: 'pf2e:familiar' } }]; return g; };
+const pickAt = (n, slot, pick) => ({ kind: 'choice', id: id(n), v: 1, params: { slot, pick } });
+
+test('two sources are one familiar: their picks count together', () => {
+  const second = ['scent', 'darkvision', 'burrower'].map((k, i) => pickAt(51 + i, `${id(50)}/familiar/abilities`, REF[k]));
+  const over = (abilities, picks) => witch({ abilities, steps: [source(50), ...picks] }).marks.filter((m) => m.code === 'over_pool').map((m) => m.step);
+  assert.equal(over(['tough', 'flier', 'climber'], second).length, 3);
+  assert.deepEqual(over(['tough'], second.slice(0, 2)), []);
+});
+
+test("the attribute is the giving class's", () => {
+  const boost = (n, t) => give(n, [{ target: `boosts.${t}`, value: 4 }]);
+  const cleric = { kind: 'give', id: id(40), v: 1, params: { record: refOf(CLERIC) } };
+  const keen = (steps) => witch({ steps }).familiar().senses.perception.value;
+  assert.deepEqual([keen([cleric, boost(41, 'wis')]), keen([cleric, boost(41, 'int')])], [4, 1 + witch({ steps: [boost(41, 'int')] }).n('attributes.int')], "a Witch's is Intelligence, with a Cleric's too");
+  assert.ok(witch({ steps: [cleric] }).doc().character.spellcasting.length === 2);
+  const r = build(ROOT, [pickAt(1, 'root/level', { number: 1 }), pickAt(2, 'root/class', refOf(CLERIC)), source(50), boost(41, 'wis')], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.ok(r.graph.resolve('attributes.wis') > 3);
+  assert.equal(characterDocument(r, { name: 'X' }).json.character.familiar.senses.perception.value, 1 + r.graph.resolve('attributes.wis'));
 });
 
 test('a crossed-out ability changes nothing', () => {
