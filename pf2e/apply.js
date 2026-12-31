@@ -1217,15 +1217,16 @@ const GEAR_NAME = /^\/stat_block\/gear\/\d+\/name$/;
 const GEAR_IDS = ['game_id', 'entry_id', 'entry_type'];
 const isGameId = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const isEntryId = (v) => typeof v === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
-const badPart = (x, grade) => !isObject(x) || !isGameId(x.game_id) || (x.entry_id !== undefined && !isEntryId(x.entry_id)) || (x.grade !== undefined && !grade(x.grade)) || JSON.stringify(x).length > 1000;
+const GEAR_TYPES = ['armor', 'equipment', 'shields', 'weapons'];
+const badPart = (x, grade) => !isObject(x) || !isGameId(x.game_id) || !GEAR_TYPES.includes(x.entry_type) || (x.entry_id !== undefined && !isEntryId(x.entry_id)) || (x.grade !== undefined && !grade(x.grade)) || JSON.stringify(x).length > 1000;
 function badGear(gear) {
   if (!isObject(gear)) return 'gear must be an object';
   const { runes, material, variant, game_id, entry_id, entry_type, ...rest } = gear;
   if (Object.keys(rest).length) return `gear has unknown keys: ${Object.keys(rest).join(', ').slice(0, 100)}`;
-  if (runes !== undefined && (!Array.isArray(runes) || runes.length > 20 || runes.some((r) => badPart(r, Number.isSafeInteger)))) return 'gear.runes must be a list of at most 20 runes, each with a game_id and, if any, a whole-number grade';
-  if (material !== undefined && material !== null && badPart(material, (g) => ['low', 'standard', 'high'].includes(g))) return 'gear.material must be null or have a game_id and, if any, a grade of low, standard or high';
+  if (runes !== undefined && (!Array.isArray(runes) || runes.length > 20 || runes.some((r) => badPart(r, Number.isSafeInteger)))) return 'gear.runes must be a list of at most 20 runes, each with a game_id, an entry_type and, if any, a whole-number grade';
+  if (material !== undefined && material !== null && badPart(material, (g) => ['low', 'standard', 'high'].includes(g))) return 'gear.material must be null or have a game_id, an entry_type and, if any, a grade of low, standard or high';
   if (variant !== undefined && variant !== null && (typeof variant !== 'string' || variant === '' || variant.length > 200)) return 'gear.variant must be null or a name';
-  if (GEAR_IDS.some((k) => gear[k] !== undefined) && !(isGameId(game_id) && isEntryId(entry_id) && ['armor', 'equipment', 'shields', 'weapons'].includes(entry_type))) return 'gear.game_id, entry_id and entry_type go together, each a valid id or type';
+  if (GEAR_IDS.some((k) => gear[k] !== undefined) && !(isGameId(game_id) && isEntryId(entry_id) && GEAR_TYPES.includes(entry_type))) return 'gear.game_id, entry_id and entry_type go together, each a valid id or type';
   return undefined;
 }
 // A renamed line with a game_id: gear is its data now, null taking a key off. Without gear (each rune step saved before it) the
