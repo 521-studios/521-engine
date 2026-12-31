@@ -1116,6 +1116,12 @@ test('a printed suit takes its resistance with it only when that is what the run
   const doc = resisting([['cold', 5]], '+1 cold-resistant leather armor');
   assert.deepEqual(applyStep(doc, step('unequip', { target: gearId(doc, gearOf(doc)[0]), item: LEATHER })).notes, ['cold resistance 5 came off with the armor']);
   assert.deepEqual(applyStep(doc, step('equip', { item: CHAIN, replaces: doc.stat_block.gear[0].lab_id, replaced: LEATHER })).notes, ['cold resistance 5 came off with the armor']);
+  // A suit that gives as much back says nothing (vw1ud); one that gives less does.
+  const swapped = (rune) => { const r = applyStep(doc, step('equip', { item: etched([rune, 'cold']), replaces: doc.stat_block.gear[0].lab_id, replaced: LEATHER })); return [rowsOf(r.doc), r.notes]; };
+  assert.deepEqual(['Energy-Resistant', 'Energy-Resistant (Greater)'].map(swapped), [[[['cold', 5]], undefined], [[['cold', 10]], undefined]]);
+  const ten = resisting([['cold', 10]], '+2 greater cold-resistant full plate');
+  assert.deepEqual(Object.keys(applyStep(resisting([]), step('equip', { item: CHAIN }))), ['doc', 'status']);
+  assert.deepEqual(applyStep(ten, step('equip', { item: etched(['Energy-Resistant', 'cold']), replaces: ten.stat_block.gear[0].lab_id, replaced: LEATHER })).notes, ['cold resistance 10 came off with the armor']);
   const up = (line, ...rows) => rowsOf(apply(resisting(rows, line), step('level', { by: 5, mode: 'move' })));
   assert.deepEqual([up('+1 cold-resistant leather armor', ['cold', 5]), up('+1 leather armor', ['cold', 5])].map((r) => r[0][1] > 5), [false, true], 'the armor\'s number keeps still when the level moves');
   assert.deepEqual(off("+2 greater resilient greater fire resistant raiment explorer's clothing"), []);
