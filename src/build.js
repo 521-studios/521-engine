@@ -477,26 +477,32 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const by = a?.from.fixed ?? (a?.record.ends_with_parent === true ? a.from.parent : undefined);
     return by !== undefined && (crossed.get(by)?.whole === true || ended(by) || dropped(by));
   };
-  // drops (fc82.66): the parts of what a record is picked on that it replaces: { grant } by the grant's id, or { effects } by their targets,
+  // drops (fc82.66): the parts of what a record is picked on that it replaces: { grant } by the grant's id, or { effects } by their targets (a grant's, with both),
   // with the part's name. A dropped grant, and what it grants, has no effects and no slots. It's a rule, not a cross-out, so nothing is
   // marked. One that names nothing there does nothing (a Vindicator on another class, which is marked for that): a test checks each against its own class.
   const droppedOf = new Map(); // app -> true, or the Set of its dropped effects
   const replaced = []; // { by, app, name, effects? }
+  // { choice: '<id>' }, on the record or with grant on that grant: the slot isn't open. An answer someone gives it stays and is marked, but
+  // with gives: true it has no effects, since the archetype gives every option (Acrobatics and Athletics).
+  const closed = new Map(); // slot -> { by, name, gives }
   const dropped = (app) => droppedOf.get(app) === true || (apps.get(app)?.from.how === 'granted' && apps.get(app).from.fixed === undefined && dropped(apps.get(app).from.parent));
   for (const [by, { record }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
     const home = record.drops ? homeOf(by) : undefined;
     if (home === undefined || crossed.get(by)?.whole || crossed.get(home)?.whole || ended(by)) continue;
-    const { record: whole } = apps.get(home);
     for (const d of record.drops) {
-      if (d.grant !== undefined) {
-        const app = `${home}/${d.grant}`;
-        if (apps.has(app)) { droppedOf.set(app, true); replaced.push({ by, app, name: d.name }); }
+      const app = d.grant !== undefined ? `${home}/${d.grant}` : home;
+      if (!apps.has(app)) continue;
+      if (d.choice !== undefined) {
+        if (!apps.get(app).record.choices?.some((c) => c.id === d.choice)) continue;
+        closed.set(`${app}/${d.choice}`, { by, name: d.name, gives: d.gives === true });
+        replaced.push({ by, app, name: d.name });
         continue;
       }
-      const effects = (whole.effects ?? []).flatMap((e, i) => (d.effects.includes(e.target) ? [i] : []));
+      if (d.effects === undefined) { droppedOf.set(app, true); replaced.push({ by, app, name: d.name }); continue; }
+      const effects = (apps.get(app).record.effects ?? []).flatMap((e, i) => (d.effects.includes(e.target) ? [i] : []));
       if (!effects.length) continue;
-      droppedOf.set(home, new Set([...(droppedOf.get(home) ?? []), ...effects]));
-      replaced.push({ by, app: home, name: d.name, effects });
+      if (droppedOf.get(app) !== true) droppedOf.set(app, new Set([...(droppedOf.get(app) ?? []), ...effects]));
+      replaced.push({ by, app, name: d.name, effects });
     }
   }
   const crossedOut = (app, record) => {
@@ -564,7 +570,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user,
       // Nobody can change a grant's answer, so it goes when what it answers is crossed out whole; a person's pick stays (fc82.39),
       // unless what it answers ends with its parent: that's all of one thing (fc82.60, a familiar's aquatic form).
-      ...((p.step.grant !== undefined && crossed.get(p.app)?.whole) || dropped(p.app) || (apps.get(p.app).record.ends_with_parent === true && (crossed.get(p.app)?.whole || ended(p.app))) ? { crossed: new Set(p.effects.map((_, i) => i)) } : {}) })),
+      ...((p.step.grant !== undefined && crossed.get(p.app)?.whole) || dropped(p.app) || closed.get(p.slot)?.gives || (apps.get(p.app).record.ends_with_parent === true && (crossed.get(p.app)?.whole || ended(p.app))) ? { crossed: new Set(p.effects.map((_, i) => i)) } : {}) })),
   ];
   // User effects across the build (doc 14 §7), under four caps: effects; effects that read (a from), whose chains and
   // cycles cost the most; effect-node pairs once wildcards are matched, counted without building them (521-Architect);
@@ -805,7 +811,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       const by = settled.get(slot);
       const must = by && !crossed.get(by.by)?.whole && !dropped(by.by);
       const same = must && !('value' in s.params.pick) && entryOf(s.params.pick) === entryOf(by.ref);
-      const why = same ? undefined : offList(c, s.params.pick, slot) ?? (must ? { reason: `${apps.get(by.by).record.name} gives ${by.ref.name}` } : undefined);
+      const why = same ? undefined : offList(c, s.params.pick, slot) ?? (must ? { reason: `${apps.get(by.by).record.name} gives ${by.ref.name}` } : undefined)
+        ?? (closed.has(slot) ? { reason: `${apps.get(closed.get(slot).by).record.name} replaces ${closed.get(slot).name}` } : undefined);
       if (why) mark('off_list', { step: s.id, slot, ...why });
     }
   }
@@ -1116,7 +1123,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const open = [
     ...(top ? [] : ['root/level']),
     // An optional choice (fc82.6: alternate boosts, voluntary flaws) is never waiting on an answer.
-    ...slots.filter(([slot, c]) => slot !== 'root/level' && !c.optional && (answers.get(slot)?.length ?? 0) + (pending.get(slot) ?? 0) + answeredBy(slot) < (counts.get(slot) ?? 0)
+    ...slots.filter(([slot, c]) => slot !== 'root/level' && !c.optional && !closed.has(slot) && (answers.get(slot)?.length ?? 0) + (pending.get(slot) ?? 0) + answeredBy(slot) < (counts.get(slot) ?? 0)
       && (c.pool === undefined || (left.get(c.pool) ?? 0) > 0)).map(([slot]) => slot),
   ];
 
