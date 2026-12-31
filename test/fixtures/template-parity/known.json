@@ -75,6 +75,11 @@
       "creature": "monsters/monster_core/iron_hag.json",
       "path": "/stat_block/creature_type/traits",
       "reason": "as above"
+    },
+    {
+      "creature": "monsters/claws_of_the_tyrant/garrholdion.json",
+      "path": "/stat_block/defense/ac/modifiers/0/name",
+      "reason": "gsyso: '48 with shield raised' moves with AC here; Go leaves it"
     }
   ]
 }

@@ -81,7 +81,9 @@ test('applyOps: add, remove and replace in objects and arrays', () => {
 test('check runs every recorded pair, and each matches Go', async () => {
   const verdicts = await check();
   assert.equal(verdicts.length, index.pairs.length);
-  for (const v of verdicts) assert.equal(v.status, 'match', `${v.id}: ${JSON.stringify(v.ops ?? v.engine)}`);
+  // Where the engine is right and Go isn't, known.json says why: an AC note moves with AC (gsyso).
+  const ahead = new Set(['monster_families/bestiary_2/worm_that_walks@monsters/claws_of_the_tyrant/garrholdion']);
+  for (const v of verdicts) assert.equal(v.status, ahead.has(v.id) ? 'known-only' : 'match', `${v.id}: ${JSON.stringify(v.ops ?? v.engine)}`);
   const [one] = await check({ pair: index.pairs[0].id });
   assert.equal(one.id, index.pairs[0].id);
   await assert.rejects(check({ pair: 'no/such@pair' }), /no recorded pair/);
