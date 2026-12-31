@@ -7,7 +7,7 @@ import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
 import { WEAPONS } from './weapons.js';
-import { averageDamage, defaultRank, isMarked, moveKnowledgeDcs, moveLevelValues, proficiency, rate } from './level.js';
+import { averageDamage, defaultRank, isMarked, moveAcNotes, moveKnowledgeDcs, moveLevelValues, proficiency, rate } from './level.js';
 import { isBomb } from './bombs.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -821,9 +821,7 @@ function follow(doc, pointer, was, { dcs = true } = {}) {
   if (!isObject(entry) || now === was || typeof now !== typeof was) return;
   const own = (f, from) => wholeAt(entry[f], from).map((start) => ({ field: f, start, end: start + from.length }));
   if (field === 'value' && entry.subtype === 'speed') reword(entry, own('name', `${was} feet`), `${now} feet`);
-  if (pointer === '/stat_block/defense/ac/value' && Array.isArray(entry.modifiers)) {
-    entry.modifiers = entry.modifiers.map((m) => { const r = typeof m?.name === 'string' && m.name.match(RAISED); return r ? { ...m, name: `${Number(r[1]) + now - was} with shield raised` } : m; });
-  }
+  if (pointer === '/stat_block/defense/ac/value') moveAcNotes(entry, now - was);
   if (field === 'dc' && (DC_LISTS.includes(list) || keys.at(-2) === 'saving_throw')) {
     const before = { dc: was, text: entry.text };
     reword(entry, own('text', `DC ${was}`), `DC ${now}`);
