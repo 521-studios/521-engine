@@ -3,7 +3,7 @@ import { ARMOR_CHECK, ARMOR_SPEED, DEX_CAP, PROFICIENCY, WHEN_NODE } from './mod
 import { ARMOR_RESISTANCE_RUNES, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
 import { baseRune, itemRunes, propertyRuneEntries } from './apply.js';
 
-const CATEGORIES = ['unarmored', 'light', 'medium', 'heavy'];
+const CATEGORIES = ['unarmored', 'light', 'medium', 'heavy', 'barding']; // barding: a companion's (pf2e/barding.js)
 const SPEED_NODES = () => ['speed', ...SPEEDS.map((t) => `speed.${t}`)];
 const RARITIES = ['common', 'uncommon', 'rare', 'unique'];
 // Armor traits whose rules aren't built yet (Player Core and Treasure Vault), in a line each. Flexible and noisy are

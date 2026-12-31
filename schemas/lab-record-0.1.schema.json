@@ -463,6 +463,11 @@
           "type": "string",
           "minLength": 1
         },
+        "for": {
+          "description": "Optional: the companion that wears it (barding, fc82.75), as the path of its pf2e:companion application (\"<step>/companion\"). Barding without it is only carried.",
+          "type": "string",
+          "minLength": 1
+        },
         "slot": {
           "description": "Optional: armor or shield. A weapon has none.",
           "enum": [
@@ -1887,6 +1892,14 @@
               },
               "special": {
                 "description": "Its Special entry, as printed.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "notes": {
+                "description": "What to check about it, such as barding made for another size.",
                 "type": "array",
                 "minItems": 1,
                 "items": {

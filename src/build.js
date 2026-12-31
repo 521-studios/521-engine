@@ -252,7 +252,14 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       const record = fetch(ref);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
       if (!userOk(s, record, ref)) return false;
-      return addApp(s.id, record, 1, undefined, { how: 'equipped', ref, why: whyOf(s) }) || capped();
+      // for (fc82.75): the application that wears it, one whose record says wears. Only a record with a companion block can be worn
+      // so. Without for, one is only carried: its {for} effects don't count, and its unworn line says so.
+      const wearer = s.params.for;
+      if (wearer === undefined) return addApp(s.id, record.companion ? { ...record, effects: (record.effects ?? []).filter((e) => !String(e.target).includes('{for}')), ...(record.unworn ? { not_encoded: [...(record.not_encoded ?? []), record.unworn] } : {}) } : record, 1, undefined, { how: 'equipped', ref, why: whyOf(s) }) || capped();
+      if (typeof wearer !== 'string' || wearer === '') return wait(s, 'malformed step'), false;
+      if (!record.companion) return wait(s, 'for is not supported yet for this item'), false;
+      if (apps.get(wearer)?.record.wears !== true) return wait(s, 'no such companion'), false;
+      return addApp(s.id, { ...record, effects: filled(record.effects ?? [], '{for}', wearer) }, 1, undefined, { how: 'equipped', ref, for: wearer, why: whyOf(s) }) || capped();
     }
     if (s.kind === 'give') {
       // { level?, why?, record }: a record put on the character without a slot. Its application is the step id.

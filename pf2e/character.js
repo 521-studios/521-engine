@@ -344,7 +344,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // (strikes: { <id>: { mode, kind } }). The printed parts come from the published record, the numbers from its
   // nodes (doc 14 §1).
   const byPath = (a, b) => cmp(a.path, b.path);
-  const equipped = applications.filter((a) => a.how === 'equipped' && a.record.json?.stat_block).sort(byPath);
+  const equipped = applications.filter((a) => a.how === 'equipped' && a.record.json?.stat_block && a.for === undefined).sort(byPath); // one worn by a companion is in its gear
   for (const a of equipped) {
     const entry = gearEntry(a.record.json);
     if (gearKind(a.record.json) === 'shield' && shieldStats(a.record.json).length) entry.modifiers = shieldStats(a.record.json);
