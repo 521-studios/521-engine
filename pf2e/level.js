@@ -114,6 +114,14 @@ export function markedItems(v, path = []) {
   return [...(isMarked(v) ? [[v, path]] : []), ...Object.entries(v).flatMap(([k, x]) => markedItems(x, [...path, k]))];
 }
 
+// What stands before a DC: "DC ", "DC 27/", "the DC to Escape is " (templates.js's DC text rule reads it too).
+export const DC_LEAD = /\bDC\b[^\d.,;|\n]*(?:\d+\/)?$/;
+// Whether an equal number there is another thing's: a distance, a duration, dice, an ordinal, a level, a DC or an AC, or
+// part of a longer number ("6.5", "6,000"). The marked one is none of these.
+const OTHER_BEFORE = /(?:\d[.,]|\dd|\bd|\b(?:levels?|AC) )$/i;
+const OTHER_AFTER = /^(?:[.,]\d|d\d|%|(?:st|nd|rd|th)\b|(?:(?: (?:to|or) |[-–/])\d+)*[ -](?:f(?:oo|ee)?t|miles?|squares?|rounds?|turns?|seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b)/i;
+const isOtherAt = (before, after) => OTHER_BEFORE.test(before) || OTHER_AFTER.test(after) || DC_LEAD.test(before);
+
 // Moves every marked item's value, and that number in its own display text, from one level to another. Returns what
 // moved as { path, from, to }; a bad mark, or one with no number, goes to warn and stays.
 export function moveLevelValues(statBlock, from, to, warn = () => {}) {
@@ -127,7 +135,7 @@ export function moveLevelValues(statBlock, from, to, warn = () => {}) {
     if (now === was) continue;
     item.value = now;
     const whole = new RegExp(`(^|[^\\d])${String(was).replace('.', '\\.')}(?!\\d)`, 'g');
-    for (const k of ['name', 'text', 'formula']) if (typeof item[k] === 'string') item[k] = item[k].replace(whole, (_, a) => `${a}${now}`);
+    for (const k of ['name', 'text', 'formula']) if (typeof item[k] === 'string') item[k] = item[k].replace(whole, (m, a, at, all) => (isOtherAt(all.slice(0, at) + a, all.slice(at + m.length)) ? m : `${a}${now}`));
     moved.push({ path: [...path, 'value'], from: was, to: now });
   }
   return moved;

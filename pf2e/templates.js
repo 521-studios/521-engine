@@ -15,7 +15,7 @@
 
 import { DAG, Registry, diff } from '../src/index.js';
 import { convertCreature } from './convert.js';
-import { badMark, isMarked, levelValueAt, markedItems, moveKnowledgeDcs, moveLevelValues } from './level.js';
+import { DC_LEAD, badMark, isMarked, levelValueAt, markedItems, moveKnowledgeDcs, moveLevelValues } from './level.js';
 import { MODULES } from './modules.js';
 import { LEVEL_DCS, PF2E_STACKING } from './rules.js';
 import { TABLES } from './tables.js';
@@ -289,7 +289,6 @@ const DC_TEXT_KEYS = ['effect', 'success', 'failure', 'critical_success', 'criti
 // Whether the number between before and after is a DC (ggdro, the same rule as pfsrd2-data-api's Go engine): "DC" stands
 // before it with no digit or stop between ("DC 30", "DC 27/29", "the DC to Escape is 29", "the DC drops to 25"), and it isn't a flat
 // check's, which is fixed (1exr). Any other number is a distance, a duration, a Rupture value or another thing's AC.
-const DC_LEAD = /\bDC\b[^\d.,;|\n]*(?:\d+\/)?$/;
 const FLAT_BEFORE = /\bflat (?:DC |check[^.;|\n]*)$/i;
 const FLAT_AFTER = /^ (?:[\w-]+ )?flat check/i;
 // "A DC 15 flat check, or a DC 20 Will save": a flat check that has its DC already doesn't take the next one.

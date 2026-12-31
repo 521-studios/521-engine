@@ -1221,6 +1221,17 @@ test('level_value: worked out when added, follows each later level change once, 
   assert.deepEqual(lvRun(lvDoc(7, {}, { family }), [lvUp(1)]).creature_type.family, family, "an embedded family's options stay");
 });
 
+test('level_value: only the marked number moves in its text, not an equal distance, duration, die, DC, level or part of another number', () => {
+  const text = (from, by, was) => lvRun(lvDoc(from, { resistances: [{ ...lvRes({ value: from, ...lvMark(1) }), text: was }] }), [lvUp(by)]).defense.hitpoints[0].resistances[0].text;
+  const stays = ['within 6 feet', 'a 6-foot aura', 'a 6-foot-wide line', '6 ft.', '6 miles', 'for 6 rounds', '6 minutes', '6 hours', '6-hour rest', '6 days', '6 squares', '6 or 12 feet', '6 to 9 rounds', '6d6 fire', '1d6 fire', '2d6+6d8', 'the 6th round', 'level 6',
+    'levels 6 and up', '6th-level', 'DC 6', 'DC 15/6', 'the DC to Escape is 6', 'a DC 6 flat check', 'AC 6', '6.5', '1.6', '6,000', '1,6000', '16', '60', '6%'];
+  for (const s of stays) assert.equal(text(6, 1, s), s);
+  const moves = { 'fire 6': 'fire 7', 'fast healing 6 (within 6 feet of ash)': 'fast healing 7 (within 6 feet of ash)', 'regains 6 HP for 6 rounds, 6 HP at most': 'regains 7 HP for 6 rounds, 7 HP at most', '6': '7', '6, not 16': '7, not 16', '6.': '7.', '+6': '+7', '6/12': '7/12',
+    '6 (DC 6)': '7 (DC 6)', '6 damage each round': '7 damage each round', '6 damage, DC 16, then 6': '7 damage, DC 16, then 7', '1d6+6': '1d6+7' };
+  for (const [was, want] of Object.entries(moves)) assert.equal(text(6, 1, was), want);
+  assert.equal(text(7, -1, 'fire 7, 7 feet'), 'fire 6, 7 feet');
+});
+
 test('level_value: a bad mark in what a change adds fails the apply, even where the effect would do nothing', () => {
   const add_items = (item) => ({ operation: 'add_items', target: '$.defense.hitpoints[*].automatic_abilities', item });
   for (const [effect, why] of [
