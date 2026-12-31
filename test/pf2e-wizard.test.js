@@ -222,7 +222,7 @@ test('the 14 Wizard feats up to 5th level: each is read, in its slot with no mar
     const r = wizard({ level: 5, more: [choice(7, slot, refOf(f))] });
     assert.deepEqual([r.marks, lines(r).filter((l) => l.includes("rules aren't read yet"))], [[], []], k);
     assert.ok(r.steps.every((x) => x.status === 'applied'), k);
-    for (const q of lines(r).filter((l) => l.startsWith(`${f.name}: `)).flatMap((l) => [...l.matchAll(/"([^"]+)"/g)].map((m) => m[1]))) assert.ok(f.feat.text.replaceAll("'", '’').includes(q.replaceAll("'", '’')), `${k}: ${q}`);
+    for (const q of lines(r).filter((l) => l.startsWith(`${f.name}: `)).flatMap((l) => [...l.matchAll(/"([^"]+)"/g)].map((m) => m[1]))) assert.ok(`${f.feat.text} ${f.feat.special}`.replaceAll("'", '’').includes(q.replaceAll("'", '’')), `${k}: ${q}`);
     r.doc();
   }
 });
@@ -239,6 +239,7 @@ test('what the feats change: two cantrips, a force die on every Strike, +1 to sa
   const damage = (g) => g.explain(fist).formula;
   assert.ok(!damage(bespell.graph).includes('force') && damage(bespell.graph.view([{ situation: 'with Bespell Strikes' }])).includes('1d6 force'));
   assert.ok(play(bespell, {}).switches.situations.some((s) => s.situation === 'with Bespell Strikes'));
+  assert.ok(lines(take(FEATS.enhanced_familiar)).some((l) => l.includes('If your arcane thesis is improved familiar attunement')));
   const prodigy = take(FEATS.spellbook_prodigy);
   assert.deepEqual(prodigy.doc().json.character.feats.map((f) => [f.kind, f.feat.name]).sort(), [['class', 'Spellbook Prodigy'], ['skill', 'Magical Shorthand']]);
 });

@@ -10,12 +10,13 @@ export default [
   // Bespell Strikes, p. 202.
   { entry_id: '2c15ba47-cca3-4200-9a99-60a0adbdf9af',
     effects: [{ target: 'strikes.*.*.damage', op: 'append', value: { count: 1, die: 6, type: 'force' }, situation: 'with Bespell Strikes' }],
-    not_encoded: ['Bespell Strikes: it "gains the associated trait (see below) if it didn’t have it already", and "If the spell dealt a different type of damage, the Strike deals this type of damage instead". The sheet shows force damage, and not the trait'] },
+    not_encoded: ['Bespell Strikes: it "gains the associated trait (see below) if it didn’t have it already", and "If the spell dealt a different type of damage, the Strike deals this type of damage instead". The sheet shows force damage, and not the trait. It goes on "one weapon you’re wielding" or "one of your unarmed attacks", so turn the switch on only for that one'] },
   // Energy Ablation, p. 201.
   { entry_id: '4db0ddbf-1102-4a18-ae81-47cc4cf685b7', not_encoded: ['Energy Ablation: "you gain resistance to an energy damage type of your choice equal to the spell’s rank. The resistance lasts until the end of your next turn." Not on the sheet'] },
   // Familiar, p. 201, and Enhanced Familiar, p. 129.
   { entry_id: '15a1fa59-5c91-4e36-965d-db8c05a2c37d', not_encoded: ['Familiar: "You gain a familiar." It isn\'t on the sheet'] },
-  { entry_id: 'f5b0961b-ed52-4759-b0ec-b9c4ce587557', not_encoded: ['Enhanced Familiar: "You can select four familiar or master abilities each day, instead of two." Not on the sheet'] },
+  { entry_id: 'f5b0961b-ed52-4759-b0ec-b9c4ce587557', not_encoded: ['Enhanced Familiar: "You can select four familiar or master abilities each day, instead of two." Not on the sheet',
+    'Enhanced Familiar: "[Witch] Add the bonus familiar abilities you gain for being a witch to this amount. [Wizard] If your arcane thesis is improved familiar attunement, your familiar\'s base number of familiar abilities, before adding any extra abilities from the arcane thesis, is four." Not on the sheet'] },
   // Spell Protection Array, p. 202.
   { entry_id: 'a195bf9c-57eb-4641-92c7-cdf7a18e2e6e', effects: ['fortitude', 'reflex', 'will'].map((s) => ({ target: `saves.${s}`, value: 1, bonus_type: 'status', situation: 'against magic, in a Spell Protection Array' })) },
   // Spellbook Prodigy, p. 201.
