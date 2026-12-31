@@ -1879,19 +1879,54 @@
               "stage": {
                 "enum": [
                   "young",
-                  "mature"
+                  "mature",
+                  "nimble",
+                  "savage",
+                  "specialized"
                 ]
+              },
+              "advancements": {
+                "description": "What it became past mature, nimble or savage (kind advanced) and its specializations, with their printed words, since part of what they give is no number (fc82.74).",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "ref",
+                    "name",
+                    "kind",
+                    "text"
+                  ],
+                  "properties": {
+                    "ref": {
+                      "$ref": "#/$defs/record_ref"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "advanced",
+                        "specialization"
+                      ]
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
               },
               "mount": {
                 "description": "It has the mount special ability.",
                 "const": true
               },
               "support_benefit": {
-                "description": "What it does for you when it Supports you, as printed.",
+                "description": "What it does for you when it Supports you. Where print gives two numbers by stage, the one that applies.",
                 "type": "string"
               },
               "special": {
-                "description": "Its Special entry, as printed.",
+                "description": "Its Special entry. Where print gives two numbers by stage, the one that applies.",
                 "type": "array",
                 "minItems": 1,
                 "items": {
@@ -1899,7 +1934,7 @@
                 }
               },
               "notes": {
-                "description": "What to check about it, such as barding made for another size.",
+                "description": "What to check about it, such as barding made for another size, or a Racer's bonus to a Speed it doesn't have.",
                 "type": "array",
                 "minItems": 1,
                 "items": {

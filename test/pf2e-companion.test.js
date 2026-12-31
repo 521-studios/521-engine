@@ -6,7 +6,7 @@ import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
 import { characterDocument, play } from '../pf2e/character.js';
-import { companionBuilds } from '../pf2e/companion.js';
+import { atStage, companionBuilds } from '../pf2e/companion.js';
 import { COMMON_LANGUAGES, RECALL_PREY, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { BARDING } from '../pf2e/barding.js';
 import { HUNTED_PREY } from '../pf2e/strikes.js';
@@ -16,8 +16,8 @@ const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8')
 const read = (p) => json(`./fixtures/character/published/${p}.json`);
 // Published records from the parser (PFSRD2-Parser #458), which have no entry-id until pfsrd2-data gives them one: a made-up one here.
 const type = (name) => { const p = read(`animal_companions/player_core/${name}`); return { ...p, 'entry-id': p['entry-id'] ?? `00000000-0000-4000-8000-${String(p.aonid).padStart(12, '0')}` }; };
-const TYPES = 'horse scorpion bat shark arboreal_sapling riding_drake'.split(' ').map(type);
-const [HORSE, SCORPION, BAT, SHARK, SAPLING, DRAKE] = TYPES;
+const TYPES = 'horse scorpion bat shark arboreal_sapling riding_drake snake bear'.split(' ').map(type);
+const [HORSE, SCORPION, BAT, SHARK, SAPLING, DRAKE, SNAKE, BEAR] = TYPES;
 const [DRUID, LEAF, ANIMAL] = ['classes/player_core/druid', 'subclasses/player_core/leaf', 'subclasses/player_core/animal'].map(read);
 const COMPANION = read('feats/player_core/animal_companion');
 const MATURE = read('feats/player_core/mature_animal_companion_druid');
@@ -25,9 +25,11 @@ const [LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER] = ['animal_c
 const RANGER = read('classes/player_core/ranger');
 const EDGES = Object.fromEntries([...['flurry', 'precision', 'outwit'].flatMap((n) => [[n, `player_core/${n}`], [`${n}_legacy`, `core_rulebook/${n}`]]), ['vindication', 'war_of_immortals/vindication']].map(([n, p]) => [n, read(`subclasses/${p}`)]));
 const ITEMS = Object.fromEntries(['player_core/barding', 'core_rulebook/barding', 'gm_core/barding_of_the_zephyr', 'core_rulebook/barding_of_the_zephyr', 'grand_bazaar/waverider_barding', 'draconic_codex/anti-dragon_barding', 'battlecry/barding_saddle', 'knights_of_lastwall/barding_saddle'].map((n) => [n, read(`equipment/${n}`)]));
+const GROWN = Object.fromEntries('nimble savage ambusher bully daredevil racer tracker wrecker'.split(' ').map((n) => [n, read(`companion_advancements/player_core/${n}`)]));
+const FEATS = Object.fromEntries(['player_core', 'core_rulebook'].flatMap((b) => ['incredible', 'specialized'].flatMap((n) => ['druid', 'ranger'].map((c) => [`${b} ${n} ${c}`, read(`feats/${b}/${n}_companion_${c}`)]))));
 const LONGSWORD = read('weapons/player_core/longsword');
 const HUMAN = read('ancestries/player_core/human');
-const published = new Map([read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER, RANGER, ...Object.values(EDGES), ...Object.values(ITEMS), LONGSWORD, ...TYPES].map((p) => [p['entry-id'], p]));
+const published = new Map([...Object.values(GROWN), ...Object.values(FEATS), read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER, RANGER, ...Object.values(EDGES), ...Object.values(ITEMS), LONGSWORD, ...TYPES].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
@@ -50,7 +52,7 @@ const companions = (r) => {
 const TRAINED = ['Acrobatics', 'Arcana', 'Athletics', 'Intimidation', 'Stealth', 'Survival'];
 const numbers = ({ stat_block: b }) => ({ ac: b.defense.ac.value, hp: b.defense.hitpoints[0].hp, saves: ['fort', 'ref', 'will'].map((s) => b.defense.saves[s].value), perception: b.senses.perception.value,
   skills: Object.fromEntries(b.statistics.skills.filter((s) => TRAINED.includes(s.name)).map((s) => [s.name, s.value])), attributes: ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => b.statistics[a]),
-  strikes: b.offense.offensive_actions.map(({ attack: a }) => [a.weapon, a.bonus.bonuses, a.damage.map((d) => `${d.formula} ${d.damage_type}`)]) });
+  strikes: b.offense.offensive_actions.filter((x) => x.attack).map(({ attack: a }) => [a.weapon, a.bonus.bonuses, a.damage.map((d) => `${d.formula} ${d.damage_type}`)]) });
 
 test('the feat asks for a type; with none there is no companion, and a character without the feat has no section', () => {
   const r = hero(1);
@@ -80,7 +82,7 @@ test('mature at 4th: two dice, a size up, expert saves and Perception, and a ski
 
 test("two attacks keep print's order, and a rider that prints no dice stays in the special line", () => {
   const [c] = companions(hero(1, choice(11, `${AT}/type`, refOf(SCORPION))));
-  assert.deepEqual([numbers(c).strikes, c.special, c.name], [[['stinger', [6, 1, -4], ['1d6+3 piercing']], ['pincer', [6, 2, -2], ['1d6+3 slashing']]], [SCORPION.animal_companion.special[0].text], 'Scorpion']);
+  assert.deepEqual([numbers(c).strikes, c.special, c.name], [[['stinger', [6, 1, -4], ['1d6+3 piercing']], ['pincer', [6, 2, -2], ['1d6+3 slashing']]], ["The scorpion's stinger attack deals an additional 1d4 poison damage."], 'Scorpion']);
 });
 
 test("a part's place names the owner's application and the companion's node, so the owner's marks color it", () => {
@@ -139,6 +141,13 @@ test('a homemade type is skipped and reported, never thrown', () => {
   }
 });
 
+test('a homemade advancement is skipped and reported; a Special entry with no words does not throw', () => {
+  const steps = [choice(1, 'root/level', { number: 8 }), give(10, COMPANION), choice(11, `${AT}/type`, refOf(HORSE)), give(20, MATURE), give(21, INCREDIBLE), choice(22, `${id(21)}/advancement`, { lab: 'abc', name: 'Swift' })];
+  const r = build(ROOT, steps, (ref) => (ref.lab ? { id: 'user:t', name: 'Swift', type: 'companion_advancement' } : recordFor(ref)), { registry: REGISTRY });
+  assert.deepEqual([companions(r)[0].stage, companions(r)[0].advancements, doc(r).skipped], ['mature', undefined, [{ list: 'companions', id: id(22), why: 'a homemade companion advancement' }]]);
+  assert.equal(atStage(undefined, {}), undefined);
+});
+
 test('a grant of a grade print does not have is marked, and not applied', () => {
   const r = build(ROOT, [{ kind: 'give', id: id(10), v: 1, params: { record: { json: { name: 'Mine', grants: [{ id: 'g', ref: { id: 'x' } }] } } } }], (ref) => (ref.id === 'x' ? { id: 'x', waits: 'no such grade' } : recordFor(ref)), { registry: REGISTRY });
   assert.deepEqual([r.marks.filter((m) => m.code === 'bad_record').map((m) => m.message), r.applications.some((a) => a.record.id === 'x')], [['no such grade'], false]);
@@ -153,6 +162,101 @@ test("the legacy Mature Animal Companion feats, the Druid's and the Ranger's, gi
   const mature = companions(hero(6, horse, give(20, MATURE)));
   for (const p of [LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER]) assert.deepEqual(companions(hero(6, horse, give(20, p))), mature, p['entry-id']);
   assert.equal(mature[0].stage, 'mature');
+});
+
+// Past mature (fc82.74; Player Core p. 211).
+const INCREDIBLE = FEATS['player_core incredible druid'];
+const SPECIALIZED = FEATS['player_core specialized druid'];
+const became = (n, name, feat = INCREDIBLE) => [give(n, feat), choice(n + 1, `${id(n)}/${['nimble', 'savage'].includes(name) ? 'advancement' : 'specialization'}`, refOf(GROWN[name]))];
+const grown = (level, ...more) => hero(level, horse, choice(13, `${id(11)}/size`, { value: 'medium' }), give(20, MATURE), ...more);
+const special = (n, name) => became(n, name, SPECIALIZED);
+const codes = (r) => r.marks.filter((m) => ['not_distinct', 'over_max', 'off_list', 'repeated'].includes(m.code)).map((m) => m.code);
+
+test('nimble and savage at 8th: their attributes, one expert skill, 2 or 3 more damage, and the advanced maneuver', () => {
+  const [n] = companions(grown(8, ...became(21, 'nimble')));
+  // Trained 10, expert 12. HP 8 + (6 + 4) x 8.
+  assert.deepEqual(numbers(n), { ac: 25, hp: 88, saves: [16, 17, 15], perception: 15,
+    skills: { Acrobatics: 17, Arcana: -4, Athletics: 15, Intimidation: 10, Stealth: 15, Survival: 15 }, attributes: [5, 5, 4, -4, 3, 0], strikes: [['hoof', [15, 11, 7], ['2d6+7 bludgeoning']]] });
+  const { name, ability } = n.stat_block.offense.offensive_actions[1];
+  assert.deepEqual([n.stage, n.advancements.map((a) => [a.name, a.kind]), n.stat_block.offense.offensive_actions.length, name, ability.action_type.name], ['nimble', [['Nimble', 'advanced']], 2, 'Gallop', 'Two Actions']);
+  assert.match(n.advancements[0].text, /become magical/);
+  const [s] = companions(grown(8, ...became(21, 'savage')));
+  assert.deepEqual(numbers(s), { ac: 24, hp: 88, saves: [16, 16, 15], perception: 15,
+    skills: { Acrobatics: 14, Arcana: -4, Athletics: 18, Intimidation: 10, Stealth: 14, Survival: 15 }, attributes: [6, 4, 4, -4, 3, 0], strikes: [['hoof', [16, 12, 8], ['2d6+9 bludgeoning']]] });
+  assert.deepEqual([s.stage, s.stat_block.creature_type.size], ['savage', 'Large']);
+  assert.equal(companions(hero(8, choice(11, `${AT}/type`, refOf(BAT)), give(20, MATURE), ...became(21, 'savage')))[0].stat_block.creature_type.size, 'Large', 'a Small bat grows twice, to Large');
+  const none = grown(8, give(21, INCREDIBLE));
+  assert.deepEqual([companions(none)[0].stage, companions(none)[0].advancements, none.open.includes(`${id(21)}/advancement`)], ['mature', undefined, true]);
+});
+
+test('specialized at 14th: three dice, the added damage doubles, master saves; a second specialization adds only its own', () => {
+  const [b] = companions(grown(14, ...became(21, 'savage'), ...special(23, 'bully')));
+  // Trained 16, expert 18, master 20. HP 8 + (6 + 4) x 14.
+  assert.deepEqual(numbers(b), { ac: 31, hp: 148, saves: [24, 25, 23], perception: 23,
+    skills: { Acrobatics: 21, Arcana: -2, Athletics: 25, Intimidation: 21, Stealth: 21, Survival: 21 }, attributes: [7, 5, 4, -2, 3, 3], strikes: [['hoof', [25, 21, 17], ['3d6+13 bludgeoning']]] });
+  assert.deepEqual([b.stage, b.advancements.map((a) => a.name)], ['specialized', ['Savage', 'Bully']]);
+  const two = grown(14, ...became(21, 'savage'), ...special(23, 'bully'), ...special(25, 'tracker'));
+  const [t] = companions(two);
+  assert.deepEqual([t.stat_block.offense.offensive_actions[0].attack.damage[0].formula, ['str', 'dex', 'int', 'wis'].map((a) => t.stat_block.statistics[a]), numbers(t).skills.Survival, codes(two)], ['3d6+13', [7, 5, -2, 4], 24, []], 'Survival: expert from its type, so master');
+  const same = grown(14, ...became(21, 'savage'), ...special(23, 'bully'), ...special(25, 'bully'));
+  assert.deepEqual([companions(same), codes(same)], [[b], ['repeated', 'not_distinct']], 'the same one twice is marked, and counts once');
+  // Ranks: the graph of each specialization beside nimble. [Acrobatics, Athletics, Stealth, Survival, Intimidation, unarmored, barding, Fortitude].
+  const ranks = (name) => { const g = own(grown(14, ...became(21, 'nimble'), ...special(23, name))); return ['skills.acrobatics', 'skills.athletics', 'skills.stealth', 'skills.survival', 'skills.intimidation', 'armor.unarmored', 'armor.barding', 'saves.fortitude'].map((n) => g.resolve(`rank.${n}`)); };
+  assert.deepEqual(Object.fromEntries(['ambusher', 'bully', 'daredevil', 'racer', 'tracker', 'wrecker'].map((n) => [n, ranks(n).join('')])),
+    { ambusher: '21221213', bully: '22122113', daredevil: '31121213', racer: '21121114', tracker: '21131113', wrecker: '23121113' });
+});
+
+test("the Racer's Speed: +10 feet to the one picked, and a line for a Speed it doesn't have", () => {
+  const racer = (type, value) => companions(hero(14, choice(11, `${AT}/type`, refOf(type)), give(20, MATURE), ...became(21, 'nimble'), ...special(23, 'racer'), ...(value ? [choice(25, `${id(24)}/speed`, { value })] : [])))[0];
+  const speeds = (c) => c.stat_block.offense.speed.movement.map((m) => m.name);
+  assert.deepEqual([speeds(racer(HORSE)), speeds(racer(HORSE, 'speed')), racer(HORSE, 'speed').notes], [['40 feet'], ['50 feet'], undefined]);
+  assert.deepEqual([speeds(racer(HORSE, 'fly')), racer(HORSE, 'fly').notes], [['40 feet'], ['Racer: your companion has no fly Speed']]);
+  assert.deepEqual(racer(SHARK, 'speed').notes, ['Racer: your companion has no land Speed']);
+  assert.deepEqual(speeds(racer(BAT, 'fly')).at(-1), `fly ${BAT.animal_companion.speed.movement.find((m) => m.movement_type === 'fly').value + 10} feet`);
+});
+
+test('both nimble and savage are marked and both count; one from two feats counts once; every edition of the feats gives them', () => {
+  const both = grown(10, ...became(21, 'nimble'), ...became(23, 'savage', FEATS['player_core incredible ranger']));
+  assert.deepEqual([companions(both)[0].advancements.map((a) => a.name), codes(both)], [['Nimble', 'Savage'], ['over_max']]);
+  // Str 3 + 1 + 1 + 2; 2 + 3 more damage, each once, and specialized doubles it.
+  const dice = (r) => companions(r)[0].stat_block.offense.offensive_actions[0].attack.damage[0].formula;
+  assert.deepEqual([dice(both), dice(grown(14, ...became(21, 'nimble'), ...became(23, 'savage', FEATS['player_core incredible ranger']), ...special(25, 'tracker')))], ['2d6+12', '3d6+17']);
+  const nimble = companions(grown(10, ...became(21, 'nimble')));
+  const twice = grown(10, ...became(21, 'nimble'), ...became(23, 'nimble', FEATS['player_core incredible ranger']));
+  assert.deepEqual([companions(twice)[0].stat_block, codes(twice).includes('over_max')], [nimble[0].stat_block, false]);
+  for (const [k, p] of Object.entries(FEATS)) {
+    const r = k.includes('incredible') ? grown(16, ...became(21, 'nimble', p)) : grown(16, ...became(21, 'nimble'), ...became(23, 'racer', p));
+    assert.deepEqual([companions(r)[0].stage, codes(r), r.not_encoded.filter((x) => [id(21), id(23)].includes(x.app))], [k.includes('incredible') ? 'nimble' : 'specialized', [], []], k);
+  }
+  const wrong = grown(8, give(21, INCREDIBLE), choice(22, `${id(21)}/advancement`, refOf(GROWN.bully)));
+  assert.deepEqual(codes(wrong), ['off_list']);
+});
+
+test('of two feats that give one stage, the one with no red mark is the one that counts', () => {
+  const r = grown(8, ...became(21, 'nimble'), ...became(23, 'nimble', FEATS['player_core incredible ranger']));
+  r.marks = [{ code: 'homemade', kind: 'rule', app: id(21) }];
+  const { paths } = doc(r);
+  assert.deepEqual(paths['/character/companions/0/advancements/0'].app, [id(24)]);
+});
+
+test("crossing the pick out takes the stage off, and a maneuver's place names what taught it", () => {
+  const r = grown(8, ...became(21, 'nimble'));
+  assert.deepEqual(doc(r).paths['/character/companions/0/stat_block/offense/offensive_actions/1'].app, [id(22)]);
+  assert.deepEqual(companions(grown(8, ...became(21, 'nimble'), cross(30, id(22)))), companions(grown(8)));
+});
+
+test("a type's words show the number for its stage", () => {
+  const at = (type, level, ...more) => companions(hero(level, choice(11, `${AT}/type`, refOf(type)), give(20, MATURE), ...more))[0];
+  const [nimble, special14] = [became(21, 'nimble'), [...became(21, 'nimble'), ...special(23, 'tracker')]];
+  const maneuver = (c) => c.stat_block.offense.offensive_actions.at(-1).ability.text;
+  assert.match(at(BEAR, 4).support_benefit, /takes 1d8 slashing damage from the bear\.$/);
+  assert.match(at(BEAR, 8, ...nimble).support_benefit, /takes 2d8 slashing damage from the bear\.$/);
+  assert.match(at(SCORPION, 14, ...special14).support_benefit, /deal 2d6 persistent poison damage\.$/);
+  assert.deepEqual([at(SCORPION, 8, ...nimble).special, at(SCORPION, 14, ...special14).special], [["The scorpion's stinger attack deals an additional 1d4 poison damage."], ["The scorpion's stinger attack deals an additional 2d4 poison damage."]]);
+  assert.deepEqual([maneuver(at(SAPLING, 8, ...nimble)), maneuver(at(SAPLING, 14, ...special14))].map((t) => /deals ([^.]*) damage with/.exec(t)[1]), ['2d6 bludgeoning', '3d6 bludgeoning']);
+  assert.deepEqual([maneuver(at(SHARK, 8, ...nimble)), maneuver(at(SHARK, 14, ...special14))].map((t) => t.split('. ').at(-1)), ['The target of the shark’s Strike takes 2d8 slashing damage.', 'The target of the shark’s Strike takes 3d8 slashing damage.']);
+  assert.deepEqual([maneuver(at(SNAKE, 8, ...nimble)), maneuver(at(SNAKE, 14, ...special14))], [12, 20].map((n) => `The snake deals ${n} bludgeoning damage to the grabbed creature; the creature must attempt a basic Fortitude save against your class DC.`));
+  assert.equal(atStage('No numbers here.', { advanced: true, specialized: true }), 'No numbers here.');
 });
 
 // A Ranger with an edge and a companion from the feat, remastered or legacy.
