@@ -114,7 +114,7 @@ const FEATS = {
 // Gear. Scale mail: +3 item to AC, Dex cap +2, medium armor; Strength +2 meets its requirement, so its check and
 // Speed penalties don't apply (Player Core p. 274). Longsword: martial, sword group, 1d8 slashing.
 // The published item, cut to what the document reads (pfsrd2-data weapons, armor and shields, Player Core).
-const item = (key, aonid, obj, stat_block) => ({ name: REFS[key].name, aonid, 'game-obj': obj, stat_block });
+const item = (key, aonid, obj, stat_block) => ({ name: REFS[key].name, 'entry-id': REFS[key].entry_id, 'game-id': REFS[key].game_id, aonid, 'game-obj': obj, stat_block });
 // The published Scale Mail; its rules come from print (pf2e/armor.js).
 const SCALE_MAIL_JSON = JSON.parse(readFileSync(new URL('./published/armor/player_core/scale_mail.json', import.meta.url), 'utf8'));
 const SCALE_MAIL = { ...mergeOverlay(SCALE_MAIL_JSON, null), source: REFS.scale_mail };

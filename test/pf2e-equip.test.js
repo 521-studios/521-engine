@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applyStep, gearEntry, strikeTraits, tagItems } from '../pf2e/apply.js';
+import { applyStep, gearEntry, strikeTraits, tagItems, untagItems } from '../pf2e/apply.js';
 
 // Trimmed from pfsrd2-data (schema 1.4): Boggard Warrior and Scout, and catalog items. Inline so goja runs it.
 const link = (name, aonid, obj) => ({ links: [{ alt: name, aonid, 'game-obj': obj, name, type: 'link' }], name, subtype: 'item', type: 'stat_block_section' });
@@ -993,6 +993,28 @@ test('material: cold iron is named before the weapon, once, linked by its own id
   assert.deepEqual(gearOf(swapped).filter((n) => /longsword|dagger/.test(n)), ['dagger']);
   const off = apply(out, step('unequip', { target: gearId(out, 'cold iron longsword'), item: IRON }));
   assert.ok(!strikes(off).some(([w]) => w === 'longsword'));
+});
+
+// pxjpz: the line's data, so Encounter Builder can seed a loadout from it.
+test('an equipped item\'s gear line carries its ids, runes and material, or pending when one has no ids', () => {
+  const data = (item) => { const { links, name, subtype, type, ...rest } = apply(warrior(), step('equip', { item })).stat_block.gear.at(-1); return rest; };
+  const sword = { game_id: SILVER['game-id'], entry_id: SILVER['entry-id'], entry_type: 'weapons', qty: 1 };
+  const [potency, striking, flaming] = SILVER.stat_block.runes.map((r) => ({ game_id: r['game-id'], entry_id: r['entry-id'], entry_type: 'equipment', grade: r.level }));
+  const silver = { game_id: SILVER.stat_block.material['game-id'], entry_id: SILVER.stat_block.material['entry-id'], entry_type: 'equipment', grade: 'low' };
+  assert.deepEqual([potency.grade, striking.grade, flaming.grade], [2, 4, 8]);
+  assert.deepEqual(data(SILVER), { ...sword, runes: [potency, striking, flaming], material: silver });
+  assert.deepEqual([Object.keys(data(IRON).material), data(IRON).runes], [['game_id', 'entry_id', 'entry_type'], undefined], 'no grade stated, no runes');
+  const without = (change) => { const item = JSON.parse(JSON.stringify(SILVER)); change(item); return data(item); };
+  const { entry_id, ...noEntry } = sword;
+  assert.deepEqual(without((i) => { delete i.stat_block.runes[2]['game-id']; }), { ...sword, pending: 'rune' }, 'a rune with no id');
+  assert.deepEqual(without((i) => { delete i.stat_block.material['game-id']; }), { ...sword, pending: 'rune' }, 'a material with no id');
+  assert.deepEqual(without((i) => { delete i['entry-id']; delete i.stat_block.runes; delete i.stat_block.material; }), noEntry);
+  assert.deepEqual(without((i) => { delete i['game-id']; }), {}, "a person's own item");
+  // A later rename by a rune step replaces the same data.
+  const out = tagItems(apply(warrior(), step('equip', { item: SILVER })), '01EQ');
+  const target = `${gearId(out, '+1 striking flaming silver longsword')}/name`;
+  const line = untagItems(apply(out, step('set', { target, value: '+1 striking silver longsword', gear: { runes: [potency, striking], material: silver } }))).stat_block.gear.at(-1);
+  assert.deepEqual([line.name, line.runes, line.material, line.pending], ['+1 striking silver longsword', [potency, striking], silver, undefined]);
 });
 
 // Runes and a material together (the PM, after #161): swapped away and unequipped by the line's name.
