@@ -18,8 +18,10 @@ const SCHOOLS = all({
   prey_for_death: 'red_mantis_magic_school', pathfinder_215_to_blot_out_the_sun: 'school_of_magical_technologies',
   rival_academies: 'school_of_rooted_wisdom school_of_thassilonian_rune_magic school_of_the_reclamation', shining_kingdoms: 'school_of_gates school_of_kalistrade',
 });
+const FEATS = Object.fromEntries('bespell_strikes call_wizardly_tools cantrip_expansion conceal_spell counterspell energy_ablation enhanced_familiar familiar linked_focus nonlethal_spell reach_spell spell_protection_array spellbook_prodigy widen_spell magical_shorthand'
+  .split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
 const EVOCATION = read('subclasses/core_rulebook/evocation');
-const published = new Map([WIZARD, read('weapons/player_core/fist'), EVOCATION, ...Object.values(THESES), ...Object.values(SCHOOLS)].map((p) => [p['entry-id'], p]));
+const published = new Map([WIZARD, read('weapons/player_core/fist'), EVOCATION, ...Object.values(THESES), ...Object.values(SCHOOLS), ...Object.values(FEATS)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -210,4 +212,34 @@ test('crossing out the class whole leaves no spell attack, DC or slots, and no s
   const r = wizard({ school: SCHOOLS.school_of_battle_magic, more: [{ kind: 'cross', id: id(40), v: 1, params: { on: { app: CLASS } } }] });
   const { json } = r.doc();
   assert.deepEqual([json.character.spellcasting, blocks(json)], [undefined, []]);
+});
+
+test('the 14 Wizard feats up to 5th level: each is read, in its slot with no mark, and what is quoted is print\'s', () => {
+  const { magical_shorthand: _, ...feats } = FEATS;
+  assert.equal(Object.keys(feats).length, 14);
+  for (const [k, f] of Object.entries(feats)) {
+    const slot = `${CLASS}/wizard-feat-${f.feat.level > 2 ? 4 : 2}`;
+    const r = wizard({ level: 5, more: [choice(7, slot, refOf(f))] });
+    assert.deepEqual([r.marks, lines(r).filter((l) => l.includes("rules aren't read yet"))], [[], []], k);
+    assert.ok(r.steps.every((x) => x.status === 'applied'), k);
+    for (const q of lines(r).filter((l) => l.startsWith(`${f.name}: `)).flatMap((l) => [...l.matchAll(/"([^"]+)"/g)].map((m) => m[1]))) assert.ok(`${f.feat.text} ${f.feat.special}`.replaceAll("'", '’').includes(q.replaceAll("'", '’')), `${k}: ${q}`);
+    r.doc();
+  }
+});
+
+test('what the feats change: two cantrips, a force die on every Strike, +1 to saves in the array, and Magical Shorthand', () => {
+  const take = (f, level = 5) => wizard({ level, more: [choice(7, `${CLASS}/wizard-feat-${f.feat.level > 2 ? 4 : 2}`, refOf(f))] });
+  const r = take(FEATS.cantrip_expansion);
+  assert.deepEqual([r.n('spellcasting.wizard.cantrips'), r.doc().json.character.spellcasting[0].cantrips], [7, 7]);
+  const array = take(FEATS.spell_protection_array);
+  const on = { situation: 'against magic, in a Spell Protection Array' };
+  assert.deepEqual(['fortitude', 'reflex', 'will'].map((s) => array.graph.view([on]).resolve(`saves.${s}`) - array.n(`saves.${s}`)), [1, 1, 1]);
+  const bespell = take(FEATS.bespell_strikes);
+  const fist = bespell.graph.damages().find((d) => d.startsWith('strikes.'));
+  const damage = (g) => g.explain(fist).formula;
+  assert.ok(!damage(bespell.graph).includes('force') && damage(bespell.graph.view([{ situation: 'with Bespell Strikes' }])).includes('1d6 force'));
+  assert.ok(play(bespell, {}).switches.situations.some((s) => s.situation === 'with Bespell Strikes'));
+  assert.ok(lines(take(FEATS.enhanced_familiar)).some((l) => l.includes('If your arcane thesis is improved familiar attunement')));
+  const prodigy = take(FEATS.spellbook_prodigy);
+  assert.deepEqual(prodigy.doc().json.character.feats.map((f) => [f.kind, f.feat.name]).sort(), [['class', 'Spellbook Prodigy'], ['skill', 'Magical Shorthand']]);
 });

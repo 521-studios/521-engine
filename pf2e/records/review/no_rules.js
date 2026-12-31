@@ -108,4 +108,14 @@ export default [
   { entry_id: '3b055080-8ab2-4927-975a-2ca97aaa51a4', name: 'Distracting Feint' },
   { entry_id: '00f678f9-fd6e-4ae1-a7f2-be409555b72b', name: 'Overextending Feint' },
   { entry_id: '1b59c206-8e14-49e3-85b9-addb43cade96', name: "Scout's Warning" },
+  // Wizard feats, levels 1 to 5 (Player Core pp. 101-202, fc82.42).
+  // What it changes is the spell you cast next, or happens inside the action or reaction.
+  { entry_id: '6dbf1e2d-fa53-4163-bdd1-b457095e7af4', name: 'Call Wizardly Tools' },
+  { entry_id: '47e63117-f06a-4882-9e95-5c90d4c632fd', name: 'Conceal Spell' },
+  { entry_id: '7a5983f4-9339-41db-bc22-883d3458d8be', name: 'Counterspell' },
+  { entry_id: 'ee96804a-5787-4007-be88-b43a01425631', name: 'Nonlethal Spell' },
+  { entry_id: '55ddb0af-5c0b-4076-b235-36460a2d13ca', name: 'Reach Spell' },
+  { entry_id: '282f896e-6da9-481f-9aa3-575c11643aa3', name: 'Widen Spell' },
+  // "you also regain 1 Focus Point": spent and regained points aren't on the sheet, only how many you have.
+  { entry_id: '435f85d8-6d74-4969-bf8d-e3bc8c7228ac', name: 'Linked Focus' },
 ];

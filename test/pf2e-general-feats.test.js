@@ -10,6 +10,7 @@ import { NO_RULES, OVERLAYS } from '../pf2e/records/index.js';
 import generalAndSkill from '../pf2e/records/feat/general_and_skill.js';
 import fighterHumanElf from '../pf2e/records/feat/fighter_human_elf.js';
 import rogueFeats from '../pf2e/records/feat/rogue.js';
+import wizardFeats from '../pf2e/records/feat/wizard.js';
 import { degreeOf } from '../pf2e/degrees.js';
 import { FEAT_REFS } from '../pf2e/feat-refs.js';
 import { mergeOverlay, overlayFor } from '../pf2e/records.js';
@@ -36,7 +37,7 @@ const on = (start, level, picks = {}, more = []) => {
 };
 
 test('every one builds with no fault, at 1st and 20th level, and writes a document', () => {
-  for (const o of [...generalAndSkill, ...fighterHumanElf, ...rogueFeats]) for (const level of [1, 20]) {
+  for (const o of [...generalAndSkill, ...fighterHumanElf, ...rogueFeats, ...wizardFeats]) for (const level of [1, 20]) {
     const r = on(o.entry_id, level);
     assert.deepEqual(r.marks.filter((m) => m.kind === 'fault'), [], o.entry_id);
     characterDocument(r, { name: 'X' });
