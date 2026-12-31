@@ -14,7 +14,10 @@ const [BARD, CLERIC, FIGHTER, WIZARD] = ['bard', 'cleric', 'fighter', 'wizard'].
 const [ENIGMA, POLYMATH, CLOISTERED, WARPRIEST] = ['enigma', 'polymath', 'cloistered_cleric', 'warpriest'].map((n) => read(`subclasses/player_core/${n}`));
 const OLD_ENIGMA = read('subclasses/core_rulebook/enigma');
 const F = Object.fromEntries('warpriests_armor versatile_performance multifarious_muse bardic_lore martial_performance song_of_strength loremasters_etude ritual_researcher call_wizardly_tools domain_initiate'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
-const published = new Map([BARD, CLERIC, FIGHTER, WIZARD, ENIGMA, POLYMATH, CLOISTERED, WARPRIEST, OLD_ENIGMA, read('weapons/player_core/fist'), ...Object.values(F)].map((p) => [p['entry-id'], p]));
+// No rules yet, so what they give isn't on the sheet.
+const [BARBARIAN, CHAMPION, MONK] = ['barbarian', 'champion', 'monk'].map((n) => read(`classes/player_core_2/${n}`));
+const [CATFOLK_LORE, ADRENALINE_RUSH] = [read('feats/player_core_2/catfolk_lore'), read('feats/player_core_2/adrenaline_rush')];
+const published = new Map([BARBARIAN, CHAMPION, MONK, CATFOLK_LORE, ADRENALINE_RUSH, BARD, CLERIC, FIGHTER, WIZARD, ENIGMA, POLYMATH, CLOISTERED, WARPRIEST, OLD_ENIGMA, read('weapons/player_core/fist'), ...Object.values(F)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -132,6 +135,27 @@ test('the feat\'s own words don\'t make it unread, nor a later one\'s; a not_enc
   assert.deepEqual([own(null, 'You recall Arcana lore.'), own({ not_encoded: ['X: you must be trained in Arcana'] })], [[['trained in Arcana'], []], [['trained in Arcana'], []]]);
   const beside = (line, slot = skill(2), level = 7) => checks(character(CLERIC, { level, picks: [[slot, feat('Y', undefined, { overlay: { not_encoded: [line] } })], [general(3), feat('X', 'trained in *Arcana*')]] }));
   assert.deepEqual([beside('Y: "you become trained in Arcana"'), beside('Y: "you become trained in Arcana"', general(7)), beside('Y: a +1 to Arcana')], [[[], ['trained in Arcana']], [['trained in Arcana'], []], [['trained in Arcana'], []]]);
+});
+
+test('a rank that a feat or class with no rules yet may give is unread; one it only mentions is marked', () => {
+  const after = (first, needs, slot = general(3)) => checks(character(CLERIC, { level: 19, picks: [[slot, first], [general(19), feat('X', needs)]] }));
+  const some = (text) => feat('Some', undefined, { overlay: null, text });
+  const [marked, open] = [(t) => [[t], []], (t) => [[], [t]]];
+  assert.deepEqual(after(CATFOLK_LORE, 'trained in *Crafting*'), open('trained in Crafting'), 'a skill of your choice');
+  assert.deepEqual(after(ADRENALINE_RUSH, 'master in *Athletics*'), marked('master in Athletics'), 'Athletics, and no rank');
+  assert.deepEqual(after(some('Choose Crafting or Arcana. You become an expert in it.'), 'expert in *Crafting*'), open('expert in Crafting'), 'the sentence before');
+  assert.deepEqual(after(some('You will be a legendary hero. Your saves are good.'), 'legendary in Will saves'), marked('legendary in Will saves'), 'the verb isn\'t the save');
+  assert.deepEqual(after(some('Your proficiency rank in heavy armor increases to master.'), 'master in medium armor'), marked('master in medium armor'), 'another armor');
+  assert.deepEqual(after(some('Your proficiency rank in one weapon increases to master.'), 'master in martial weapons'), open('master in martial weapons'), 'it doesn\'t say which');
+  assert.deepEqual(after(some('You gain a skill feat while an expert guides you.'), 'trained in *Crafting*'), marked('trained in Crafting'), 'a skill feat is no skill');
+});
+
+test('a class with no rules yet: a rank its features give, by the level it gives it, is never marked', () => {
+  const at = (cls, level, needs) => checks(character(cls, { level: 19, picks: [[general(level), feat('X', needs)]] })).map((x) => x.length).join('');
+  assert.deepEqual([at(BARBARIAN, 19, 'master in Fortitude saves'), at(BARBARIAN, 7, 'master in Fortitude saves'), at(BARBARIAN, 3, 'master in Fortitude saves')], ['01', '01', '10'], 'Juggernaut is 7th');
+  assert.deepEqual([at(BARBARIAN, 19, 'expert in martial weapons'), at(CHAMPION, 19, 'master in medium armor'), at(CHAMPION, 19, 'trained in *Crafting*')], ['01', '01', '01']);
+  for (const save of ['Fortitude', 'Reflex', 'Will']) assert.equal(at(MONK, 19, `legendary in ${save} saves`), '01', `${save}: "the chosen saving throw"`);
+  assert.equal(at(MONK, 19, 'expert in heavy armor'), '10');
 });
 
 test('a link with no id matches by name only; a name matches in any case', () => {

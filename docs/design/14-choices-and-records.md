@@ -180,6 +180,7 @@ The host uses the same filter to build the picker's list from the index. Only th
 - `prerequisites: [{ app, unread: ['…'] }]` has the printed parts that aren't read, or that something on the character without rules yet might give. **A host shows them with the feat** ("not checked: …"); they aren't in `not_encoded`.
 - Semicolons join parts that must all hold. A part is a list joined by "or" (any one held is enough; none held and one unread is unread) or by "and" and commas (one unread piece leaves it all unread). One that mixes the two isn't read, nor one that says more than its list ("expert in the other", "depending on bloodline"). Read: a rank, an attribute ("Intelligence 12" is +1), and a feat, class feature, heritage or subclass. Print links each name, so a record matches by the link's kind and AoN id, its own or its other edition's; a class feature, which has no id, by name. Of the 5,571 published parts, 4,776 are read.
 - The check is at the level the feat was taken, with all gained at that level. The rank's steps, the boosts' levels and each application's level give that, so nothing is rebuilt. A temporary rank doesn't count, nor a feat for the day; a daily pick is checked as of now, and counts both (Improved Flexibility: "the first daily feat can meet its prerequisites"). A crossed-out feat or feature meets nothing.
+- Something with no rules yet may give what looks missing, so then it's unread. A feat, feature or subclass: its text or line names it. A rank: a sentence of it about proficiency names the thing, or gives one without saying which ("a skill of your choice", "the chosen saving throw"). A class with no rules yet is read by its features' printed text, up to the level checked.
 - Versatile Performance: Performance's rank counts for a skill feat's Deception, Diplomacy or Intimidation. Multifarious Muse: the muse its picked feat requires counts as yours.
 
 ## 5. Replay
@@ -555,7 +556,7 @@ Together these took the stress build, as it was first generated, from 369 ms to 
 
 So both fit the 250 ms budget, though a busy machine measured 150 spells at up to 90 ms, about 333 scaled. A first build of the Wizard may pass it: about 212-285 with 64 spells and 260-354 with 150. Measure again on staging once the character route is there; if a kept 150-spell build passes 400 ms, spells get lighter, and saved characters don't change (521-Architect).
 
-**Prerequisites** (fc82.57; the bench's `prerequisites`): 20 feats, each with a rank, an attribute and a feat to check. goja on ares, GOMAXPROCS=2, three medians on 2026-12-31 (load 8): build() alone 19-21 ms, with `withPrerequisites` 26-27. Node: 1.4 and 1.8.
+**Prerequisites** (fc82.57; the bench's `prerequisites`): 20 feats, each with a rank, an attribute and a feat to check. goja on ares, GOMAXPROCS=2, three medians on 2026-12-31 (load 8): build() alone 15-17 ms, with `withPrerequisites` 20-21. Node: 1.4 and 1.8.
 
 ## 10. What PSRD-Engine and PCGen taught (for this doc)
 

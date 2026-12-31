@@ -32,6 +32,19 @@ const lower = (s) => String(s ?? '').toLowerCase().replaceAll('’', "'");
 const list = (x) => (Array.isArray(x) ? x : []);
 const plain = (s) => s.replaceAll('*', '').trim();
 const boosted = (n) => (n > 4 ? 4 + Math.floor((n - 4) / 2) : n); // Player Core p. 19, as modules.js's BOOSTED
+// What a sentence says of a rank. One about "it" or "them" is read with the sentence before.
+const RANKED = /\b(?:trained|expert|master|legendary|proficien\w*|skill increases?)\b/i;
+const ranked = (text, level) => String(text ?? '').split(/(?<=[.!?])\s+|\n+/)
+  .flatMap((t, i, all) => (RANKED.test(t) ? [{ level, sentence: /\b(?:it|them|both|each)\b/i.test(t) && i ? `${all[i - 1]} ${t}` : t }] : []));
+// It gives a rank and doesn't say in what: "a skill of your choice", "the chosen saving throw".
+const GIVES = /\b(?:becomes?|gains?|increases?|instead|choice|choose|chosen|determined|awaken)\b/i;
+const FAMILIES = {
+  skills: [/\bskills?\b(?! (?:feat|check|action))/i], saves: [/\b(?:saves?|saving throws?)\b/i, /\b(?:Fortitude|Reflex|Will)\b/],
+  weapons: [/\b(?:weapons?|attacks?)\b/i, /\b(?:simple|martial|advanced|unarmed|spell attacks?)\b/i], armor: [/\b(?:armors?|defenses?)\b/i, /\b(?:light|medium|heavy|unarmored)\b/i],
+};
+const unnamed = (family, t) => Object.hasOwn(FAMILIES, family) && GIVES.test(t) && FAMILIES[family][0].test(t) && !FAMILIES[family][1]?.test(t);
+// Every string of a record's body but its traits' descriptions, its links and its own prerequisite.
+const strings = (x) => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => (['traits', 'links', 'prerequisite'].includes(k) ? [] : strings(v))) : []);
 let named; // the class features we have records of, so one a character lacks is known to be lacking
 const features = () => (named ??= new Set(OVERLAYS.filter((o) => o.type === 'class_feature').map((o) => lower(o.name))));
 
@@ -79,19 +92,28 @@ export function withPrerequisites(result) {
   const nameOf = (a) => lower(a.record.name ?? a.record.json?.name);
   const lines = new Map(list(result.not_encoded).map((x) => [x.app, x.rules]));
 
-  // Something on the character that isn't read may give what looks missing: a record with no rules yet whose text names it,
-  // or a line that says so. Then it isn't known to be missing.
-  const vague = new Map(); // application -> { rules, text }
+  // Something on the character that isn't read may give what looks missing: a record with no rules yet, or a not_encoded
+  // line. Then it isn't known to be missing. said: what each says of a rank, a sentence at a time (521-Architect).
+  const vague = new Map(); // application -> { text, said: [{ level, sentence }] }
   for (const a of live) {
-    const rules = list(lines.get(a.path)).map(lower);
+    const rules = list(lines.get(a.path));
     if (!rules.length) continue;
-    const unread = rules.some((l) => l.endsWith("its rules aren't read yet"));
-    vague.set(a, { rules, text: unread ? lower(JSON.stringify({ ...a.record.json?.[a.record.json?.type], prerequisite: undefined, links: undefined })) : '' });
+    const { json } = a.record;
+    const texts = [...rules, ...(rules.some((l) => /its rules aren't read yet$/.test(l)) ? strings(json?.[json?.type]) : [])];
+    const said = texts.flatMap((t) => ranked(t, 0));
+    // A class with no rules yet has only its features' names: "juggernaut (level 7)".
+    for (const l of rules) {
+      const [, name, level] = /^(.+) \(level (\d+)\)$/.exec(l) ?? [];
+      for (const f of name ? list(json?.class?.features) : []) if (lower(f?.name) === lower(name) && f.level === Number(level)) said.push(...ranked(f.text, f.level));
+    }
+    vague.set(a, { text: lower(texts.join('\n')), said });
   }
-  const maybe = (has, word, ranks) => has.some((a) => {
-    const v = vague.get(a);
-    return v !== undefined && (v.text.includes(word) || v.rules.some((l) => l.includes(word) && (!ranks || /\b(?:trained|expert|master|legendary|proficien)/.test(l))));
-  });
+  const maybe = (has, word) => has.some((a) => vague.get(a)?.text.includes(word));
+  const maybeRank = (has, at, { node, skill }) => {
+    const [family, own] = node.split('.');
+    const word = new RegExp(`\\b${(skill ?? own ?? family).replaceAll('_', ' ')}\\b`, 'i');
+    return has.some((a) => vague.get(a)?.said.some(({ level, sentence: t }) => level <= at && ((own === 'will' ? /\bWill\b/ : word).test(t) || unnamed(family, t))));
+  };
 
   const marks = [];
   const prerequisites = [];
@@ -129,7 +151,7 @@ export function withPrerequisites(result) {
       if (x.attribute) return attributeAt(x.attribute) >= x.min;
       if (x.node) {
         const r = Math.max(rankAt(x.node), performs && SOCIAL.includes(x.skill) ? rankAt('skills.performance') : 0);
-        return r >= x.rank || (maybe(has, (x.skill ?? x.node.split('.').at(-1)).replaceAll('_', ' '), true) ? undefined : false);
+        return r >= x.rank || (maybeRank(has, at, x) ? undefined : false);
       }
       const { link, name } = x;
       const muse = link['game-obj'] === 'Muses';
