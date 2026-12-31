@@ -16,7 +16,7 @@ export default [
       'rank.armor.barding': { base: 0, data: { fold: 'rank' } }, 'companion.swims': { base: 0 }, 'companion.no_swim': { base: 1 } },
     // "It's trained in its unarmed attacks, unarmored defense, barding, all saving throws, Perception, Acrobatics, and Athletics."
     effects: ['weapons.unarmed', 'armor.unarmored', 'armor.barding', 'saves.fortitude', 'saves.reflex', 'saves.will', 'perception', 'skills.acrobatics', 'skills.athletics'].map((n) => rank(n, 1)) },
-  { id: 'pf2e:companion', name: 'Animal Companion', type: 'companion', source, wears: true,
+  { id: 'pf2e:companion', name: 'Animal Companion', type: 'companion', source, wears: true, ends_with_parent: true,
     // What it wears (pf2e/barding.js): one suit, as armor, and "A companion can have up to two items invested."
     nodes: { 'companions.{app}.barding': { base: 0, data: { max: 1 } }, 'companions.{app}.invested': { base: 0, data: { max: 2 } } }, choices: [
     { id: 'type', level: 1, from: { type: 'animal_companion',
@@ -27,7 +27,7 @@ export default [
   ] },
   // "Increase its proficiency ranks in Intimidation, Stealth, and Survival to trained, and if it was already trained in one of
   // those skills from its type, increase its proficiency rank in that skill to expert": one step up either way.
-  { id: 'pf2e:companion:mature', name: 'Mature Animal Companion', type: 'companion', source: { ...source, page: 211 }, companion: { effects: [
+  { id: 'pf2e:companion:mature', name: 'Mature Animal Companion', type: 'companion', ends_with_parent: true, source: { ...source, page: 211 }, companion: { effects: [
     { target: 'companion.stage', value: 1, bonus_type: 'companion_stage' }, { target: 'companion.grows', value: 1 },
     ...['str', 'dex', 'con', 'wis'].map((a) => ({ target: `attributes.${a}`, value: 1 })),
     { target: 'strikes.*.*.damage.0.count', where: { main: true }, value: 1 },
@@ -35,7 +35,7 @@ export default [
     ...['intimidation', 'stealth', 'survival'].map((s) => ({ target: `rank.skills.${s}`, op: 'increase' })),
   ] } },
   // "The first time an animal gains a specialization, it also gains the following": every Specialized Companion feat grants this, and it counts once.
-  { id: 'pf2e:companion:specialized', name: 'Specialized Animal Companion', type: 'companion', source: { ...source, page: 211 }, repeatable: true, companion: { effects: [
+  { id: 'pf2e:companion:specialized', name: 'Specialized Animal Companion', type: 'companion', ends_with_parent: true, source: { ...source, page: 211 }, repeatable: true, companion: { effects: [
     { target: 'companion.stage', value: 4, bonus_type: 'companion_stage' }, { target: 'companion.specialized', value: 1 },
     { target: 'attributes.dex', value: 1 }, { target: 'attributes.int', value: 2 }, rank('weapons.unarmed', 2),
     ...['perception', 'saves.fortitude', 'saves.reflex', 'saves.will'].map((n) => rank(n, 3)),

@@ -301,7 +301,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
       return { step: c.step, app: c.app, ...(why !== undefined ? { why } : {}), ...(typeof label === 'string' ? { name: label } : {}), ...(c.line !== undefined ? { line: c.line } : {}) };
     }) } : {}),
   };
-  const familiar = familiarSection({ result, graph, value, live: applications.filter((a) => !crossedOut.has(a.path) && !hidden(a)), picked, spellcasting, section, title, place });
+  const familiar = familiarSection({ result, graph, value, live: applications.filter((a) => !crossedOut.has(a.path) && !a.ended && !hidden(a)), picked, spellcasting, section, title, place });
   if (familiar) character.familiar = familiar;
   const snares = snaresSection({ result, value, crossed: crossedOut, learnedRef, adderOf, skipped, place, cmp });
   if (snares) character.snares = snares;

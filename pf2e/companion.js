@@ -113,7 +113,7 @@ const pickOf = (result, slot) => result.picks.filter((p) => p.slot === slot).sor
 const isEdge = (a) => /^hunter.?s edge$/i.test(a.record.json?.subclass?.kind ?? '');
 function make(result) {
   const crossed = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
-  const live = result.applications.filter((a) => !crossed.has(a.path));
+  const live = result.applications.filter((a) => !crossed.has(a.path) && !a.ended);
   const bases = live.filter((a) => a.record.id === 'pf2e:companion').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
   const under = (a, base) => a.path.startsWith(`${base.path}/`) || a.slot?.startsWith(`${base.path}/`);
   // A homemade type has no companion block (checkUserRecord refuses one), so nothing to build.

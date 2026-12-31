@@ -185,6 +185,10 @@ test("the attribute is the giving class's", () => {
   assert.equal(characterDocument(r, { name: 'X' }).json.character.familiar.senses.perception.value, 1 + r.graph.resolve('attributes.wis'));
 });
 
+test('crossing out what gives the familiar takes it off (fc82.80)', () => {
+  for (const app of [`${CLASS}/familiar`, AT]) assert.equal(witch({ abilities: ['tough'], steps: [{ kind: 'cross', id: id(60), v: 1, params: { on: { app } } }] }).familiar(), undefined, app);
+});
+
 test('a crossed-out ability changes nothing', () => {
   const r = witch({ abilities: ['tough'], steps: [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: id(3) } } }] });
   assert.deepEqual([hp(r.familiar()).hp, r.familiar().abilities.filter((a) => a.kind !== 'fixed')], [5, []]);

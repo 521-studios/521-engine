@@ -4,7 +4,7 @@ import { FAMILIAR, FAMILIAR_ABILITIES } from '../../rules.js';
 
 const add = (list, id, name) => ({ target: `familiar.${list}`, op: 'add', entry: { id, name } });
 export default {
-  id: FAMILIAR.id, name: 'Familiar', type: 'familiar', source: { book: 'Player Core', page: 212 },
+  id: FAMILIAR.id, name: 'Familiar', type: 'familiar', ends_with_parent: true, source: { book: 'Player Core', page: 212 },
   nodes: {
     ...FAMILIAR_ABILITIES,
     // Those (once, however many sources: root stacking) and any a feat adds beside the pool (Leshy Familiar Secrets).
