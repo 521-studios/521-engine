@@ -125,6 +125,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "69e6b8bf-c4dc-413a-8ae1-ab0fd372d25a",
         "game-id": "f31704572455b8d77a8bd97c0045fde6",
         "game-obj": "Traits",
         "links": [
@@ -169,6 +170,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "9b32d2ef-25fc-4819-81c2-7f6b9cae774f",
         "game-id": "e991d9a7fe72dc8f8dde689809a2b24e",
         "game-obj": "Traits",
         "links": [
@@ -255,6 +257,7 @@
           "type": "alternate_link"
         },
         "edition": "remastered",
+        "entry-id": "a5a48c3b-737b-478b-b2c9-02856bac806d",
         "game-id": "651e06f09e5aea780d7c70a36ce5b1f2",
         "game-obj": "Traits",
         "name": "Plant",
@@ -288,6 +291,7 @@
   },
   "aonid": 67,
   "edition": "remastered",
+  "entry-id": "29431afd-459f-4ab8-9f6f-766d4f121532",
   "game-id": "c97f20fc36423d6f8bef53547bf66ee8",
   "game-obj": "AnimalCompanions",
   "license": {

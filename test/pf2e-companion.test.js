@@ -14,8 +14,8 @@ import { validate } from './helpers/json-schema.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const read = (p) => json(`./fixtures/character/published/${p}.json`);
-// Published records from the parser (PFSRD2-Parser #458), which have no entry-id until pfsrd2-data gives them one: a made-up one here.
-const type = (name) => { const p = read(`animal_companions/player_core/${name}`); return { ...p, 'entry-id': p['entry-id'] ?? `00000000-0000-4000-8000-${String(p.aonid).padStart(12, '0')}` }; };
+// Published animal companions.
+const type = (name) => read(`animal_companions/player_core/${name}`);
 const TYPES = 'horse scorpion bat shark arboreal_sapling riding_drake snake bear'.split(' ').map(type);
 const [HORSE, SCORPION, BAT, SHARK, SAPLING, DRAKE, SNAKE, BEAR] = TYPES;
 const [DRUID, LEAF, ANIMAL] = ['classes/player_core/druid', 'subclasses/player_core/leaf', 'subclasses/player_core/animal'].map(read);
@@ -67,9 +67,12 @@ test("a young horse at 1st: its own numbers, trained as p. 206 lists, and the ow
   assert.deepEqual([c.name, c.stage, c.mount, c.type, c.stat_block.creature_type.size, c.stat_block.creature_type.level, c.stat_block.creature_type.creature_types, c.stat_block.offense.speed.movement.map((m) => m.name)],
     ['Clover', 'young', true, refOf(HORSE), 'Large', 1, ['Animal', 'Minion'], ['40 feet']]);
   assert.deepEqual(c.stat_block.senses.special_senses.map((s) => [s.name, s.modifiers?.[0].name, s.range?.range]), [['low-light vision', undefined, undefined], ['scent', 'imprecise', 30]]);
-  const { companions: _, feats: _f, given: _g, ...mine } = doc(r).json.character;
+  // A bat's support changes no number, so its owner's sheet is as it was; a horse's is a note on each melee Strike.
+  const b = hero(1, choice(11, `${AT}/type`, refOf(BAT)));
+  const { companions: _, feats: _f, given: _g, ...mine } = doc(b).json.character;
   const { feats: _f2, given: _g2, ...bare } = doc(hero(1)).json.character;
-  assert.deepEqual([mine, doc(r).json.stat_block], [bare, doc(hero(1)).json.stat_block]);
+  assert.deepEqual([mine, doc(b).json.stat_block], [bare, doc(hero(1)).json.stat_block]);
+  assert.equal(doc(r).json.stat_block.offense.offensive_actions[0].attack.damage[0].notes, '+2 circumstance while your companion supports you');
 });
 
 test('mature at 4th: two dice, a size up, expert saves and Perception, and a skill its type trained is expert', () => {
@@ -80,9 +83,9 @@ test('mature at 4th: two dice, a size up, expert saves and Perception, and a ski
   assert.deepEqual([c.stage, c.stat_block.creature_type.size, size('medium', give(20, MATURE)), size('large', give(20, MATURE)), companions(hero(4, horse))[0].stat_block.creature_type.size], ['mature', 'Large', 'Large', 'Large', 'Medium or Large']);
 });
 
-test("two attacks keep print's order, and a rider that prints no dice stays in the special line", () => {
+test("two attacks keep print's order, and the dice a Special line gives one are on it", () => {
   const [c] = companions(hero(1, choice(11, `${AT}/type`, refOf(SCORPION))));
-  assert.deepEqual([numbers(c).strikes, c.special, c.name], [[['stinger', [6, 1, -4], ['1d6+3 piercing']], ['pincer', [6, 2, -2], ['1d6+3 slashing']]], ["The scorpion's stinger attack deals an additional 1d4 poison damage."], 'Scorpion']);
+  assert.deepEqual([numbers(c).strikes, c.special, c.name], [[['stinger', [6, 1, -4], ['1d6+3 piercing', '1d4 poison']], ['pincer', [6, 2, -2], ['1d6+3 slashing']]], ["The scorpion's stinger attack deals an additional 1d4 poison damage."], 'Scorpion']);
 });
 
 test("a part's place names the owner's application and the companion's node, so the owner's marks color it", () => {
@@ -257,6 +260,42 @@ test("a type's words show the number for its stage", () => {
   assert.deepEqual([maneuver(at(SHARK, 8, ...nimble)), maneuver(at(SHARK, 14, ...special14))].map((t) => t.split('. ').at(-1)), ['The target of the shark’s Strike takes 2d8 slashing damage.', 'The target of the shark’s Strike takes 3d8 slashing damage.']);
   assert.deepEqual([maneuver(at(SNAKE, 8, ...nimble)), maneuver(at(SNAKE, 14, ...special14))], [12, 20].map((n) => `The snake deals ${n} bludgeoning damage to the grabbed creature; the creature must attempt a basic Fortitude save against your class DC.`));
   assert.equal(atStage('No numbers here.', { advanced: true, specialized: true }), 'No numbers here.');
+});
+
+test("the scorpion's stinger: 1d4 poison, two dice only once it's specialized", () => {
+  const sting = (...more) => companions(hero(14, choice(11, `${AT}/type`, refOf(SCORPION)), ...more))[0].stat_block.offense.offensive_actions.slice(0, 2).map((x) => x.attack.damage.map((d) => d.formula.replace(/[+-]\d+$/, '') + ' ' + d.damage_type));
+  assert.deepEqual(sting(give(20, MATURE), ...became(21, 'nimble')), [['2d6 piercing', '1d4 poison'], ['2d6 slashing']]);
+  assert.deepEqual(sting(give(20, MATURE), ...became(21, 'nimble'), ...special(23, 'tracker'), ...special(25, 'bully')), [['3d6 piercing', '2d4 poison'], ['3d6 slashing']]);
+});
+
+// The support benefit on the owner's Strikes (fc82.76).
+const SUPPORT = { situation: 'while your companion supports you' };
+const supported = (r, on = [SUPPORT]) => play(r, { on }).drawn.stat_block.offense.offensive_actions.map((x) => x.attack.damage.map((d) => [d.formula, d.damage_type, ...(d.persistent ? ['persistent'] : []), ...(d.notes ? [d.notes] : [])]));
+
+test("a companion's support adds its dice to every Strike of its owner's while the switch is on, one more if nimble or savage", () => {
+  const with_ = (type, ...more) => hero(14, choice(11, `${AT}/type`, refOf(type)), ...more);
+  const extra = (r) => supported(r).map((d) => d.slice(1));
+  assert.deepEqual(extra(with_(BEAR)), [[['1d8', 'slashing', 'from your bear']]]);
+  assert.deepEqual(extra(with_(BEAR, give(20, MATURE), ...became(21, 'savage'), ...special(23, 'bully'))), [[['2d8', 'slashing', 'from your bear']]]);
+  assert.deepEqual(extra(with_(BEAR, give(20, MATURE), ...became(21, 'savage'), ...became(23, 'nimble', FEATS['player_core incredible ranger']))), [[['2d8', 'slashing', 'from your bear']]], 'both: still one die more');
+  assert.deepEqual(extra(with_(SCORPION)), [[['1d6', 'poison', 'persistent']]]);
+  assert.deepEqual(extra(with_(DRAKE, give(20, MATURE), ...became(21, 'nimble'))), [[['2d4', 'fire', 'from your drake']]]);
+  assert.deepEqual(doc(with_(BEAR)).json.stat_block.offense.offensive_actions.map((x) => x.attack.damage.map((d) => [d.formula, d.notes])), [[['1d4', '+1d8 slashing while your companion supports you (from your bear)']]], 'off: a note on the Strike');
+  assert.deepEqual(play(with_(BEAR)).switches.situations.filter((s) => s.situation === SUPPORT.situation).map((s) => s.on), [false]);
+  assert.deepEqual(play(with_(BAT)).switches.situations.filter((s) => s.situation === SUPPORT.situation), [], 'a benefit that changes no number has no switch');
+  assert.equal(companions(with_(BEAR))[0].stat_block.offense.offensive_actions[0].attack.damage.length, 1, "never on the companion's own");
+});
+
+test("the horse's support: twice the weapon's dice on a melee Strike, three times with jousting", () => {
+  const flat = (r, on) => supported(r, on).map(([d]) => d[0]);
+  const sword = hero(14, horse, equip(40, LONGSWORD));
+  const [off, on] = [flat(sword, []), flat(sword)].map((x) => x.map((f) => Number(/\+(\d+)$/.exec(f)?.[1] ?? 0)));
+  assert.deepEqual(on.map((x, i) => x - off[i]), off.map(() => 2), 'one die each: the longsword and the fist');
+  const striking = JSON.parse(JSON.stringify(LONGSWORD));
+  for (const m of striking.stat_block.offense.weapon_modes) { m.damage[0].dice_count = 2; m.damage[0].formula = m.damage[0].formula.replace(/^1/, '2'); m.traits = [...(m.traits ?? []), { name: 'Jousting d6' }]; }
+  const r = build(ROOT, [choice(1, 'root/level', { number: 14 }), choice(2, 'root/ancestry', refOf(HUMAN)), give(10, COMPANION), horse, equip(40, LONGSWORD)], (ref) => (ref.entry_id === LONGSWORD['entry-id'] ? mergeOverlay(striking, overlayFor(ref)) : recordFor(ref)), { registry: REGISTRY });
+  const at = (x) => play(r, { on: x }).drawn.stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'longsword').attack.damage[0].formula;
+  assert.deepEqual([at([]), at([SUPPORT])], ['2d8', '2d8+6']);
 });
 
 // A Ranger with an edge and a companion from the feat, remastered or legacy.
