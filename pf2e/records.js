@@ -386,6 +386,8 @@ const PROFICIENCY_TARGETS = {
   'heavy armor': ['armor.heavy'], 'unarmored defense': ['armor.unarmored'],
   'simple weapons': ['weapons.simple'], 'martial weapons': ['weapons.martial'], 'advanced weapons': ['weapons.advanced'], 'unarmed attacks': ['weapons.unarmed'],
 };
+// Every class prints it under Skill Increases: a master in a skill from 7th level, legendary from 15th (fc82.48).
+const INCREASE_LEVELS = { 3: 7, 4: 15 };
 // Features every class lists that the root or the class's slots already give.
 const GIVEN = new Set(['ancestry and background', 'attribute boosts', 'initial proficiencies', 'ancestry feat', 'skill feat', 'general feat', 'skill increase']);
 const feat = (id, level, traits, kind) => ({ id, level, feat_kind: kind, from: { type: 'feat', traits, level: { max: level } } });
@@ -526,7 +528,7 @@ function classRules(published) {
       if (f === `${published.name.toLowerCase()} feat`) choices.push(feat(`${cls}-feat-${level}`, level, [cls], 'class'));
       else if (f === 'skill feat') choices.push(feat(`skill-feat-${level}`, level, ['skill'], 'skill'));
       else if (f === 'general feat') choices.push(feat(`general-feat-${level}`, level, ['general'], 'general'));
-      else if (f === 'skill increase') choices.push({ id: `skill-increase-${level}`, level, from: { list: 'skills' }, new: 'skill', effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
+      else if (f === 'skill increase') choices.push({ id: `skill-increase-${level}`, level, from: { list: 'skills' }, new: 'skill', rank_levels: INCREASE_LEVELS, effects: [{ target: 'rank.skills.{pick}', op: 'increase' }] });
       // "2nd-rank spells" is the slot table's.
       else if (/^\d+(?:st|nd|rd|th)-(?:rank|level) spells$/.test(f) && list(c.spell_slots?.rows).length) continue;
       else if (!GIVEN.has(f)) features.push({ level, name: String(raw) });

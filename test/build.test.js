@@ -317,6 +317,35 @@ test('a distinct group spans slots: the later step is marked, with the one that 
   }
 });
 
+test('over_rank: an increase past what its level allows is marked, the newest first, and stays applied', () => {
+  const record = { ...SKILLS, choices: [...SKILLS.choices, ...[3, 5, 7, 15].map((l) => ({ id: `up-${l}`, level: l, count: 3, from: { list: 's' }, new: 's', rank_levels: { 3: 7, 4: 15 }, effects: [{ target: 'rank.s.{pick}', op: 'increase' }] }))] };
+  const up = (level, slots, order = (x) => x) => {
+    const r = build(record, order([choice('L', 'root/level', { number: level }), ...slots.map((s, i) => choice(`S${i}`, `root/${s}`, { value: 'climb' }))]), () => null, { lists: { s: ['climb', 'swim'] } });
+    return [r.graph.resolve('rank.s.climb'), ...r.marks.filter((m) => m.code === 'over_rank').map((m) => [m.step, m.kind, m.node, m.rank, m.needs])];
+  };
+  for (const order of [(x) => x, (x) => [...x].reverse()]) {
+    assert.deepEqual(up(5, ['train', 'up-3', 'up-5'], order), [3, ['S2', 'rule', 'rank.s.climb', 3, 7]], 'master at 5th');
+    assert.deepEqual(up(20, ['up-5', 'up-3', 'train'], order), [3, ['S0', 'rule', 'rank.s.climb', 3, 7]], 'by the slot\'s level, not the character\'s or the step\'s');
+    assert.deepEqual(up(5, ['train', 'up-5', 'up-5'], order), [3, ['S2', 'rule', 'rank.s.climb', 3, 7]], 'two at one level: the newer');
+    assert.deepEqual(up(20, ['train', 'up-3', 'up-7', 'up-15'], order), [4], 'as print allows');
+    assert.deepEqual(up(20, ['train', 'up-3', 'up-7', 'up-7'], order), [4, ['S3', 'rule', 'rank.s.climb', 4, 15]], 'legendary at 7th');
+  }
+  assert.deepEqual(up(20, ['train', 'up-3', 'up-7', 'up-15', 'up-15']), [4], 'an increase on a legendary rank is nothing_new, not over_rank');
+  assert.deepEqual(up(3, ['up-3', 'train']), [2], 'trained and expert need no level');
+  assert.deepEqual(up(3, ['up-5']), [0], 'a slot not reached yet');
+  assert.deepEqual(up(3, ['train', 'raise', 'raise']), [3], 'a choice without rank_levels');
+});
+
+test('nothing_new: an increase on a rank already legendary, by its level; a temporary rank is not a rank to build on', () => {
+  const many = (level, ...slots) => skills(level, slots.map((x) => [x, 'climb'])).got;
+  const legend = { ...SKILLS, choices: [...SKILLS.choices, { id: 'legend', level: 7, options: ['climb'], effects: [{ target: 'rank.s.{pick}', op: 'rank', value: 4 }] }, { id: 'brief', level: 1, options: ['climb'], effects: [{ target: 'rank.s.{pick}', op: 'rank', value: 4, temporary: true }] }, { id: 'up', level: 9, from: { list: 's' }, effects: [{ target: 'rank.s.{pick}', op: 'increase' }] }] };
+  const got = (...slots) => build(legend, [choice('L', 'root/level', { number: 9 }), ...slots.map((x, i) => choice(`S${i}`, `root/${x}`, { value: 'climb' }))], () => null, { lists: { s: ['climb', 'swim'] } }).marks.map((m) => [m.step, m.code, m.by]);
+  assert.deepEqual(many(3, 'train', 'raise', 'raise', 'raise'), [], 'the third makes it legendary');
+  assert.deepEqual(got('legend', 'up'), [['S1', 'nothing_new', ['skills@S0']]]);
+  assert.deepEqual(got('legend', 'raise'), [], 'raised at 3rd, before it was legendary');
+  assert.deepEqual(got('brief', 'up'), []);
+});
+
 test('nothing_new: a rank already there before its level, increases included, or given at its level', () => {
   const climb = (level, ...slots) => skills(level, slots.map((s) => [s, 'climb'])).got;
   assert.deepEqual(climb(7, 'late', 'raise'), [['S0', 'nothing_new', ['skills@S1']]], 'trained by the increase at 3rd');

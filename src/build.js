@@ -61,9 +61,10 @@ const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s
 // Each mark's kind (fc82.19, 521-Architect): rule, a departure from the book a GM may approve (red until then); ask, a
 // pick that needs the GM's say on access; fault, something wrong with the records or the build; info, nothing broken.
 const KIND = {
-  off_list: 'rule', off_book: 'rule', over_count: 'rule', over_pool: 'rule', over_max: 'rule', not_distinct: 'rule', repeated: 'rule', given: 'rule', homemade: 'rule', crossed_out: 'rule',
+  off_list: 'rule', off_book: 'rule', over_count: 'rule', over_pool: 'rule', over_max: 'rule', over_rank: 'rule', not_distinct: 'rule', repeated: 'rule', given: 'rule', homemade: 'rule', crossed_out: 'rule',
   superseded: 'info', already_has: 'info', nothing_new: 'info',
 };
+const RANK_MAX = 4; // legendary
 const ASK = 'needs access, ask your GM';
 // A note's subject: exactly one of { app }, { node } or { list, entry }, each a non-empty string, and its text.
 const noteOn = (p) => {
@@ -766,6 +767,29 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     if (![...new Set(live.map((e) => e.target))].every(given)) continue;
     spare.add(me);
     mark('nothing_new', { step: p.step.id, slot: p.slot, by: [...by].sort() });
+  }
+  // Increases (fc82.48), each at its pick's own level. At one level they count in step id order, after a record's own, so
+  // the newest is marked. A temporary rank doesn't count. A pick whose every increase is on a rank already legendary is
+  // nothing_new. over_rank: a choice's rank_levels is the lowest level its increases may reach a rank at ({ 3: 7, 4: 15 }).
+  const stepOf = new Map(picks.map((p) => [sourceOf(p), p.step.id]));
+  for (const p of picks.filter((x) => x.step.grant === undefined).sort((a, b) => cmp(a.step.id, b.step.id))) {
+    const live = p.effects.filter((e) => inForce(e, p.level));
+    if (!live.some((e) => e.op === 'increase')) continue;
+    const me = sourceOf(p);
+    const by = new Set();
+    let raises = live.some((e) => e.op !== 'increase');
+    for (const node of new Set(live.filter((e) => e.op === 'increase').map((e) => e.target))) {
+      const { base, lines } = Object.hasOwn(values, node) ? linesOf(node) : { lines: [] };
+      if (!lines.some((m) => m.source === me)) { raises = true; continue; }
+      const before = lines.filter((m) => m.source !== me && !m.temporary && (m.level ?? 0) <= p.level && (m.op === 'rank' || (m.level ?? 0) < p.level || !(stepOf.get(m.source) > p.step.id)));
+      const had = rankBefore(before, base, p.level + 1);
+      if (had >= RANK_MAX) { before.forEach((m) => by.add(m.source)); continue; }
+      raises = true;
+      const rank = had + lines.filter((m) => m.source === me && m.op === 'increase').length;
+      const needs = p.choice.rank_levels?.[rank];
+      if (p.level < needs) mark('over_rank', { step: p.step.id, slot: p.slot, node, rank, needs });
+    }
+    if (!raises) mark('nothing_new', { step: p.step.id, slot: p.slot, by: [...by].sort() });
   }
   // Lists (fc82.2): what the character holds, for the Lab to hide; a pick that adds what a grant or an earlier pick
   // (smaller step id) already gave is marked already_has, and stays applied. A second pick of one value in one distinct
