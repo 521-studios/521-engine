@@ -211,7 +211,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if (!ok) { mark('bad_record', { app: gpath, message: `not a valid user record: ${errors.join('; ')}` }); continue; }
       }
       if (apps.get(path).chain.has(granted.id)) mark('grant_loop', { app: gpath, record: granted.id });
-      else if (addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { how: 'granted', ref: g.ref, slot: gpath, via: g, parent: path })) promise(path, record, g, gpath, granted);
+      else if (addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { how: 'granted', ref: g.ref, slot: gpath, via: typeof g.shown_while === 'string' ? { ...g, shown_while: fill(g.shown_while, '{app}', path) } : g, parent: path })) promise(path, record, g, gpath, granted);
     }
     return true;
   };

@@ -145,4 +145,8 @@ export default [
   { entry_id: '73bb1a2e-6db7-4bee-b035-4eaecbfeecb9', name: 'Channel Smite' },
   { entry_id: 'c06c3be6-ec4c-4fb0-bbe0-580936f1f4c8', name: 'Directed Channel' },
   { entry_id: '67ae5185-f195-4ddb-8d9a-ca3f8b5ed735', name: 'Sacred Ground' },
+  // Witch feats, levels 1 to 4 (Player Core p. 187, Howl of the Wild p. 63, fc82.58): what each does is to its target.
+  { entry_id: 'eae7ed54-f5df-4ddb-8c97-0787615913bc', name: 'Sympathetic Strike' },
+  { entry_id: '593dc829-f253-4b1e-a040-f49e41e9a831', name: 'Portents of the Haruspex' },
+  { entry_id: 'c2a9adf5-7331-4a91-bbe9-b8f69a381008', name: 'Scatter Swarm' },
 ];
