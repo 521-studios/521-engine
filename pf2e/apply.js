@@ -7,7 +7,7 @@ import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
 import { WEAPONS } from './weapons.js';
-import { averageDamage, defaultRank, isMarked, moveKnowledgeDcs, moveLevelValues, proficiency, rate } from './level.js';
+import { averageDamage, defaultRank, isMarked, moveAcNotes, moveKnowledgeDcs, moveLevelValues, proficiency, rate } from './level.js';
 import { isBomb } from './bombs.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -309,7 +309,7 @@ function dropResists(sb, printed) {
   const marked = new Set(liftResists(sb).map((l) => l.type));
   const gone = liftResists(sb, printed.filter((r) => !marked.has(r.type)));
   if (!pool.resistances.length) delete pool.resistances;
-  return gone.map(({ row }) => `${row.name} resistance ${row.value} came off with the armor`);
+  return gone.map(({ row }) => row);
 }
 
 // Armor's check penalty (on Str and Dex skills) and Speed penalty. Meeting its Strength value drops the check penalty
@@ -354,7 +354,13 @@ function otherSuits(out, worn, kind, slot) {
 function changeSuit(out, was, now, source) {
   if (was === now) return { doc: out, status: 'applied' };
   const off = was ? wear(out, was.item, was.runes, -1, source) : { doc: out, status: 'applied' };
-  return off.status === 'applied' && now ? { ...(off.notes ? { notes: off.notes } : {}), ...wear(off.doc, now.item, now.runes, 1, source) } : off;
+  if (off.status !== 'applied') return off;
+  const on = now ? wear(off.doc, now.item, now.runes, 1, source) : off;
+  if (on.status !== 'applied') return on;
+  // Not one the new suit gives back, or that the creature has as high anyway (vw1ud).
+  const left = listOr(on.doc.stat_block.defense?.hitpoints?.[0]?.resistances);
+  const notes = (off.gone ?? []).filter((x) => !left.some((r) => plainResist(r, lower(x.name)) && r.value >= x.value)).map((x) => `${x.name} resistance ${x.value} came off with the armor`);
+  return { doc: on.doc, status: 'applied', ...(notes.length ? { notes } : {}) };
 }
 
 // sign 1 puts armor on, -1 takes it off.
@@ -380,8 +386,8 @@ function wear(out, item, runes, sign, source) {
   (doc.stat_block.offense?.speed?.movement ?? []).forEach((m, i) =>
     move(`/stat_block/offense/speed/movement/${i}/value`, sign > 0 ? Math.max(speed, Math.min(0, 5 - m?.value)) : -speed));
   if (sign > 0) addResists(doc.stat_block, runes.resists);
-  const notes = sign > 0 ? [] : dropResists(doc.stat_block, runes.printed);
-  return { doc, status: 'applied', ...(notes.length ? { notes } : {}) };
+  const gone = sign > 0 ? [] : dropResists(doc.stat_block, runes.printed);
+  return { doc, status: 'applied', ...(gone.length ? { gone } : {}) };
 }
 
 // A template's damage on a Strike: a bare signed number with no damage type ('+2' notes 'Elite'). No printed Strike
@@ -815,9 +821,7 @@ function follow(doc, pointer, was, { dcs = true } = {}) {
   if (!isObject(entry) || now === was || typeof now !== typeof was) return;
   const own = (f, from) => wholeAt(entry[f], from).map((start) => ({ field: f, start, end: start + from.length }));
   if (field === 'value' && entry.subtype === 'speed') reword(entry, own('name', `${was} feet`), `${now} feet`);
-  if (pointer === '/stat_block/defense/ac/value' && Array.isArray(entry.modifiers)) {
-    entry.modifiers = entry.modifiers.map((m) => { const r = typeof m?.name === 'string' && m.name.match(RAISED); return r ? { ...m, name: `${Number(r[1]) + now - was} with shield raised` } : m; });
-  }
+  if (pointer === '/stat_block/defense/ac/value') moveAcNotes(entry, now - was);
   if (field === 'dc' && (DC_LISTS.includes(list) || keys.at(-2) === 'saving_throw')) {
     const before = { dc: was, text: entry.text };
     reword(entry, own('text', `DC ${was}`), `DC ${now}`);

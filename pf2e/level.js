@@ -3,6 +3,13 @@
 import { TABLES, LEVEL_WEIGHTS } from './tables.js';
 import { DEFAULT_RANKS, LEVEL_DCS, RANKS } from './rules.js';
 
+// An AC note gives the whole AC in some case ('26 with shield raised', '23 when broken', '30 with shield raised, 32 behind cover', 'or 36
+// vs. non-magical'), so it moves with AC (gsyso). A bonus ('+1 status vs. evil creatures') and a page number don't.
+export function moveAcNotes(ac, by) {
+  if (!by || !Array.isArray(ac?.modifiers)) return;
+  ac.modifiers = ac.modifiers.map((m) => (typeof m?.name === 'string' ? { ...m, name: m.name.replace(/(^(?:or )?|, (?:or )?)(\d+)(?= )(?! feet\b)/g, (_, lead, n) => `${lead}${Number(n) + by}`) } : m));
+}
+
 // Average of a damage formula such as "2d8+9" or "1d6+1d4-1".
 export function averageDamage(formula) {
   let total = 0;

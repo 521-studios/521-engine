@@ -16,7 +16,7 @@
 import { DAG, Registry, diff } from '../src/index.js';
 import { convertCreature } from './convert.js';
 import { badSelection, deityPick, replacedSelects } from './deity.js';
-import { DC_LEAD, badMark, isMarked, levelValueAt, markedItems, moveKnowledgeDcs, moveLevelValues } from './level.js';
+import { DC_LEAD, badMark, isMarked, levelValueAt, markedItems, moveAcNotes, moveKnowledgeDcs, moveLevelValues } from './level.js';
 import { MODULES } from './modules.js';
 import { LEVEL_DCS, PF2E_STACKING } from './rules.js';
 import { TABLES } from './tables.js';
@@ -305,6 +305,7 @@ let pendingDcs = null;
 const newBatch = () => ({ rewrites: new Map(), first: new Map() });
 function updateSiblingText(statBlock, target, rv, oldVal, newVal) {
   if (oldVal === newVal) return;
+  if (rv.key === 'value' && rv.parent === statBlock.defense?.ac) moveAcNotes(rv.parent, newVal - oldVal);
   const dc = segmentsOf(target).at(-1) === 'dc';
   const batch = dc ? pendingDcs : pendingText;
   // A number the batch has already changed: its text still says the one it had first. Otherwise the first new value for an old one wins.
