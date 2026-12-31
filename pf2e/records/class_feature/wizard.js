@@ -26,7 +26,7 @@ export default [
     ],
   }),
   feature('arcane-thesis', 'Arcane Thesis', subclass('thesis', 'arcane_thesis')),
-  // The School of Thassilonian Rune Magic is a runelord's (archetype/runelord.js).
+  // The School of Thassilonian Rune Magic is a runelord's (archetype/runelord.js), whose fix fills it in, so nothing here puts it on the list.
   feature('arcane-school', 'Arcane School', {
     nodes: { 'wizard.runelord': { list: true } },
     choices: [{ id: 'school', level: 1, from: { type: 'subclass', class: 'wizard', kind: 'arcane_school', any: [{ not_traits: ['runelord'] }, { on_list: { list: 'wizard.runelord', off: 'for runelords' } }] } }],

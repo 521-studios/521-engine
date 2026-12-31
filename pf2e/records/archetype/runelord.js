@@ -12,9 +12,7 @@ export default {
     { id: 'dedication', slot: 'wizard-feat-2', ref: ref('Runelord Dedication', '82d069b2-7ca4-466d-8d3c-1e209931f7ab', '70861a2a6801585b6a7e8bff078f173c', 116, 'Rival Academies') },
   ],
   grants: [{ id: 'advanced-school-spell', level: 8, feat_kind: 'class', ref: ref('Advanced School Spell', 'aea0a596-dd95-4501-b077-ec7f62bbf92f', 'c9017683e8f242c94ff7c654229754d7', 203, 'Player Core') }],
-  nodes: { 'wizard.runelord': { list: true } },
   effects: [
-    { target: 'wizard.runelord', op: 'add', entry: { id: 'school_of_thassilonian_rune_magic', name: 'School of Thassilonian Rune Magic' } },
     // "When your proficiency for simple weapons increases, your proficiencies in these weapons increases as well."
     ...['polearm', 'spear'].map((group) => ({ target: 'strikes.*.*.familiar', value: 1, where: { category: 'martial', group } })),
     { target: 'languages', op: 'add', entry: { id: 'thassilonian', name: 'Thassilonian' } },

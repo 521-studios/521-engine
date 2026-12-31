@@ -325,7 +325,7 @@ test('a War Mage\'s own answers are marked, its feats are read, and crossed out,
 
 // The remastered runelord (Rival Academies p. 114, fc82.66), a Wizard's class archetype.
 const RUNE = Object.fromEntries(Object.entries({ archetype: 'archetypes/rival_academies/runelord', dedication: 'feats/rival_academies/runelord_dedication', embed: 'feats/rival_academies/embed_aeon_stone', resonance: 'feats/rival_academies/aeon_resonance',
-  glaive: 'weapons/player_core/glaive', longspear: 'weapons/player_core/longspear' }).map(([k, p]) => [k, read(p)]));
+  glaive: 'weapons/player_core/glaive', trident: 'weapons/player_core/trident' }).map(([k, p]) => [k, read(p)]));
 for (const p of Object.values(RUNE)) published.set(p['entry-id'], p);
 const runelord = ({ more = [], sin = 'envy', ...o } = {}) => wizard({ ...o, more: [choice(4, `${CLASS}/class-archetype`, refOf(RUNE.archetype)), ...(sin ? [choice(7, `${ARCH}/school/sin`, { value: sin })] : []), ...more] });
 
@@ -337,7 +337,7 @@ test('a runelord: a sin for the thesis, with its own school spell, and the advan
   assert.deepEqual(character.feats.map((f) => f.feat.name).sort(), ['Advanced School Spell', 'Runelord Dedication']);
   assert.ok(autos(r).includes('Drain Bonded Item') && autos(r).includes('Anathema (Envy)') && autos(r).includes('Personal Rune'));
   assert.ok(!r.open.some((s) => /thesis|\/school$|\/sin$/.test(s)) && !lines(r).some((l) => /aren't read|Runelord|Thassilonian/.test(l)));
-  assert.ok(JSON.stringify(r.doc().json).includes('Thassilonian"'));
+  assert.ok(r.graph.resolve('languages').some((e) => e.id === 'thassilonian' && e.name === 'Thassilonian'));
   const focus = (sin, level) => runelord({ level, sin }).graph.resolve('spells.focus').map((e) => e.name);
   assert.deepEqual([focus('envy', 7), focus('envy', 8), focus('wrath', 1), focus(undefined, 7).length], [['cutting eye'], ['cutting eye', 'personal runewell'], ['vengeful glare'], 1]);
   assert.deepEqual([focus(null, 7), focus(null, 8)], [[], ['personal runewell']]);
@@ -351,7 +351,7 @@ test('a runelord\'s martial polearms and spears count as simple weapons; its fea
   const equip = (w) => ({ kind: 'equip', id: id(40), v: 1, params: { item: refOf(w) } });
   const rank = (make, w, level) => make({ level, more: [equip(w)] }).n(`strikes.${id(40)}.melee.rank`);
   assert.deepEqual([1, 10, 11].map((l) => rank(runelord, RUNE.glaive, l)), [1, 1, 2]);
-  assert.deepEqual([rank(wizard, RUNE.glaive, 11), rank(runelord, MAGE.longsword, 11), rank(runelord, RUNE.longspear, 11)], [0, 0, 2]);
+  assert.deepEqual([rank(wizard, RUNE.glaive, 11), rank(runelord, MAGE.longsword, 11), rank(wizard, RUNE.trident, 11), rank(runelord, RUNE.trident, 11)], [0, 0, 0, 2]);
   const four = runelord({ level: 4, more: [RUNE.embed, RUNE.resonance].map((f, i) => ({ kind: 'give', id: id(20 + i), v: 1, params: { record: refOf(f) } })) });
   assert.deepEqual([lines(four).filter((l) => /aren't read/.test(l)), lines(four).filter((l) => /^Aeon Resonance/.test(l)).length], [[], 1]);
   assert.deepEqual(codes(runelord({ sin: null, school: SCHOOLS.school_of_mentalism })), [['off_list', 'Runelord gives School of Thassilonian Rune Magic']]);
