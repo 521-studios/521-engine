@@ -812,6 +812,18 @@
           "type": "string",
           "description": "What it is, in the player's words."
         },
+        "specific": {
+          "description": "The specific familiar it is (Player Core 2 p. 170), its id on AoN's list of those. Its granted and unique abilities are among abilities, fixed.",
+          "type": "object",
+          "required": ["name", "aonid", "text", "source"],
+          "properties": {
+            "name": { "type": "string" },
+            "aonid": { "type": "integer" },
+            "text": { "type": "string" },
+            "source": { "type": "object", "required": ["book", "page"], "properties": { "book": { "type": "string" }, "page": { "type": "integer" } }, "additionalProperties": false }
+          },
+          "additionalProperties": false
+        },
         "level": {
           "$ref": "#/$defs/level"
         },
@@ -1202,6 +1214,34 @@
                         },
                         "subtype": {
                           "const": "resistance"
+                        },
+                        "type": {
+                          "const": "stat_block_section"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "minItems": 1
+                  },
+                  "weaknesses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "value",
+                        "subtype",
+                        "type"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "integer"
+                        },
+                        "subtype": {
+                          "const": "weakness"
                         },
                         "type": {
                           "const": "stat_block_section"

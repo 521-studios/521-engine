@@ -12,8 +12,8 @@ const familiar = {
     'familiar.abilities_per_day': { base: 0 },
     // Abilities it always has, beside the picks (a patron's).
     'familiar.fixed': { list: true },
-    ...Object.fromEntries(['traits', 'senses', 'languages', 'skills', 'resistances', 'immunities'].map((l) => [`familiar.${l}`, { list: true }])),
-    'familiar.hp_per_level': { base: 5 }, 'familiar.greater_resistance': { base: 0 }, 'familiar.major_resistance': { base: 0 }, 'familiar.trait_changes': { base: 0 }, 'familiar.amphibious': { base: 0 }, 'familiar.aquatic': { base: 0 },
+    ...Object.fromEntries(['traits', 'senses', 'languages', 'skills', 'resistances', 'immunities', 'weaknesses', 'specific'].map((l) => [`familiar.${l}`, { list: true }])),
+    'familiar.hp_per_level': { base: 5 }, 'familiar.extra_hp': { base: 0 }, 'familiar.low_ac': { base: 0 }, 'familiar.all_languages': { base: 0 }, 'familiar.resistance_types': { base: 2 }, 'familiar.greater_resistance': { base: 0 }, 'familiar.major_resistance': { base: 0 }, 'familiar.trait_changes': { base: 0 }, 'familiar.amphibious': { base: 0 }, 'familiar.aquatic': { base: 0 },
     'familiar.speed.land': { base: 25 }, ...Object.fromEntries(['swim', 'climb', 'fly', 'burrow'].map((s) => [`familiar.speed.${s}`, { base: 0 }])),
   },
   effects: [{ target: 'familiar.abilities_per_day', from: 'familiar.abilities', bonus_type: 'familiar_abilities' }, add('traits', 'minion', 'Minion'), add('traits', 'animal', 'Animal'), add('senses', 'low_light_vision', 'Low-Light Vision'),
@@ -25,6 +25,8 @@ const familiar = {
     { id: 'animal', level: 1, optional: true, effects: [] },
     { id: 'form', level: 1, optional: true, text: 'You can choose to instead have an aquatic pet, which breathes in water instead of air and has the aquatic trait, no land Speed, and a swim Speed of 25 feet.',
       options: [{ id: 'land', name: 'Land' }, { id: 'aquatic', name: 'Aquatic', effects: [add('traits', 'aquatic', 'Aquatic'), { target: 'familiar.speed.land', value: -25 }, { target: 'familiar.speed.swim', value: 25, bonus_type: 'speed' }, { target: 'familiar.aquatic', value: 1 }] }] },
+    { id: 'specific', level: 1, optional: true, from: { type: 'specific_familiar', access: ['uncommon', 'rare'] },
+      text: "Any character can gain a specific familiar so long as they already have a familiar with at least the required number of abilities. Once you've selected a specific familiar, you can't change it without losing your familiar. You can never swap out any of its granted or unique abilities. If your familiar gains more abilities than are necessary for that specific familiar, you can use the remaining abilities to select familiar and master abilities as normal." },
     { id: 'abilities', level: 1, daily: true, pool: 'familiar.abilities', from: { type: 'familiar_ability', not_traits: ['leshy_familiar'] },
       text: "If your pet is an animal that naturally has one of these abilities (for instance, an owl has a fly Speed), you must select that ability. Your pet can't be an animal that naturally has more pet abilities than the maximum. You can't swap out abilities that are innate to your familiar. For example, you couldn't choose not to give a raven familiar flying." },
   ],
@@ -32,4 +34,4 @@ const familiar = {
 
 const pet = asPet(familiar);
 const familiarOnly = (e) => e.target === 'pet.abilities_per_day' || e.entry?.id === 'communication';
-export default [familiar, { ...pet, id: PET.id, name: 'Pet', source: { book: 'Player Core', page: 259 }, effects: pet.effects.filter((e) => !familiarOnly(e)), choices: pet.choices.filter((c) => c.id !== 'abilities') }];
+export default [familiar, { ...pet, id: PET.id, name: 'Pet', source: { book: 'Player Core', page: 259 }, effects: pet.effects.filter((e) => !familiarOnly(e)), choices: pet.choices.filter((c) => !['abilities', 'specific'].includes(c.id)) }];

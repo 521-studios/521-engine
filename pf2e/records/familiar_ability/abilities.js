@@ -10,7 +10,7 @@ const has = (ability) => ({ ability: `pf2e:familiar-ability:${ability}`, text: a
 const level = (min) => ({ node: 'level', min, text: `${min}th level` });
 const slots = (rank) => ({ node: `spellcasting.*.slots.${rank}`, min: 1, text: `${rank}th-rank spell slots` });
 const add = (list, id, name) => ({ target: `familiar.${list}`, op: 'add', entry: { id, name } });
-const speed = (kind, value) => ({ effects: [{ target: `familiar.speed.${kind}`, value }] });
+const speed = (kind, value) => ({ effects: [{ target: `familiar.speed.${kind}`, value, bonus_type: 'speed' }] });
 const sense = (id, name, rest) => ({ effects: [{ target: 'familiar.senses', op: 'add', entry: { id, name, ...rest } }] });
 // "A familiar can have no more than one ability that changes its creature trait", p. 212.
 const swap = (id, name, { effects = [], needs = [], ...rest } = {}) => ({
@@ -37,7 +37,7 @@ const RULES = {
   // The Spore order: "Your familiar must be a fungus leshy."
   plant: swap('plant', 'Plant', { needs: [{ node: 'druid.own_order.spore', max: 0, text: 'a fungus leshy, for the Spore order' }] }),
   plant_form: { needs: [{ list: 'familiar.traits', id: 'plant', text: 'the plant trait' }] },
-  resistance: { choices: [{ id: 'types', level: 1, count: 2, distinct: true, options: ['acid', 'cold', 'electricity', 'fire', 'poison', 'sonic'].map((r) => ({ id: r, name: r, effects: [add('resistances', r, r)] })) }] },
+  resistance: { choices: [{ id: 'types', level: 1, count: { node: 'familiar.resistance_types' }, distinct: true, options: ['acid', 'cold', 'electricity', 'fire', 'poison', 'sonic'].map((r) => ({ id: r, name: r, effects: [add('resistances', r, r)] })) }] },
   // A Lore too, if you have it.
   skilled: { repeatable: true, choices: [{ id: 'skill', level: 1, distinct: 'familiar-skilled', made: 'skill', options: SKILLS, effects: [{ target: 'familiar.skills', op: 'add', entry: { id: '{pick}' } }] }] },
   speech: { needs: [{ list: 'languages', pick: 'language', text: 'a language you know' }], choices: [{ id: 'language', level: 1, from: { list: 'languages' }, effects: [{ target: 'familiar.languages', op: 'add', entry: { id: '{pick}' } }] }] },
@@ -155,7 +155,7 @@ const LESHY = [
   ["verdant_burst", "Verdant Burst", "When your familiar dies, it releases its primal energy to cast the 3-action version of heal, heightened to a rank 1 lower than your highest-rank spell slot. The heal spell gains a status bonus equal to twice the spell’s rank to the Hit Points it restores to plants. You must be able to cast 2nd-rank spells using spell slots to select this familiar ability."],
 ];
 
-const record = (id, name, page, kind, text, rest, book = 'Player Core') => ({ id: `pf2e:familiar-ability:${id}`, name, type: 'familiar_ability', kind, text, source: { book, page }, ...rest, ...RULES[id] });
+const record = (id, name, page, kind, text, rest, book = 'Player Core') => ({ id: `pf2e:familiar-ability:${id}`, name, type: 'familiar_ability', ends_with_parent: true, kind, text, source: { book, page }, ...rest, ...RULES[id] });
 
 // Pet, p. 259: its own creature, beside a familiar (rules/familiar.js), with two of page 259's abilities for good.
 const pets = asPet({ options: ABILITIES.filter(([, , , page]) => page === 259).map(([id, name, , , , text]) => ({ id, name,

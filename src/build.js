@@ -501,8 +501,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: added.get(path) ?? record, user, crossed: outOf(path, record) })),
     ...expansions.values(),
     ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user,
-      // Nobody can change a grant's answer, so it goes when what it answers is crossed out whole; a person's pick stays (fc82.39).
-      ...(p.step.grant !== undefined && crossed.get(p.app)?.whole ? { crossed: new Set(p.effects.map((_, i) => i)) } : {}) })),
+      // Nobody can change a grant's answer, so it goes when what it answers is crossed out whole; a person's pick stays (fc82.39),
+      // unless what it answers ends with its parent: that's all of one thing (fc82.60, a familiar's aquatic form).
+      ...((p.step.grant !== undefined && crossed.get(p.app)?.whole) || (apps.get(p.app).record.ends_with_parent === true && (crossed.get(p.app)?.whole || ended(p.app))) ? { crossed: new Set(p.effects.map((_, i) => i)) } : {}) })),
   ];
   // User effects across the build (doc 14 §7), under four caps: effects; effects that read (a from), whose chains and
   // cycles cost the most; effect-node pairs once wildcards are matched, counted without building them (521-Architect);
