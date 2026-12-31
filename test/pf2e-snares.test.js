@@ -6,18 +6,21 @@ import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
 import { characterDocument, play } from '../pf2e/character.js';
+import { withPrerequisites } from '../pf2e/prerequisites.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { validate } from './helpers/json-schema.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const FEATS = { crafting: read('feats/player_core_2/snare_crafting'), crafting_legacy: read('feats/core_rulebook/snare_crafting'), crafter: read('feats/player_core_2/snarecrafter_dedication'), plentiful: read('feats/player_core_2/plentiful_snares'),
-  genius: read('feats/player_core_2/snare_genius'), setter: read('feats/player_core_2/snare_setter'), specialist: read('feats/core_rulebook/snare_specialist'), ubiquitous: read('feats/core_rulebook/ubiquitous_snares'), vicious: read('feats/player_core_2/vicious_snares'), vicious_legacy: read('feats/ancestry_guide/vicious_snares'), powerful: read('feats/core_rulebook/powerful_snares') };
+  genius: read('feats/player_core_2/snare_genius'), setter: read('feats/player_core_2/snare_setter'), specialist: read('feats/core_rulebook/snare_specialist'), ubiquitous: read('feats/core_rulebook/ubiquitous_snares'), expert: read('feats/battlecry/snare_expert'), trapsmith: read('feats/guns__gears/trapsmith_dedication'), gnash: read('feats/guns__gears/gear_gnash'), trapper: read('feats/pathfinder_175_broken_tusk_moon/big_game_trapper'),
+  lightning: read('feats/player_core_2/lightning_snares'), lightning_legacy: read('feats/core_rulebook/lightning_snares'), vicious: read('feats/player_core_2/vicious_snares'), vicious_legacy: read('feats/ancestry_guide/vicious_snares'), powerful: read('feats/core_rulebook/powerful_snares') };
 const SNARES = { spike: read('equipment/player_core_2/spike_snare'), spike_legacy: read('equipment/core_rulebook/spike_snare'), alarm: read('equipment/player_core_2/alarm_snare'), trip: read('equipment/player_core_2/trip_snare'),
   smoke: read('equipment/pathfinder_176_lost_mammoth_valley/smoke_screen_snare'), deadweight: read('equipment/player_core_2/deadweight_snare'),
   striking: read('equipment/player_core_2/striking_snare'), spines: read('equipment/player_core_2/bleeding_spines_snare'), wheel: read('equipment/player_core_2/flying_blade_wheel_snare') };
 const RANGER = read('classes/player_core/ranger');
+const FIGHTER = read('classes/player_core/fighter');
 const HUMAN = read('ancestries/player_core/human');
-const published = new Map([read('weapons/player_core/fist'), RANGER, HUMAN, ...Object.values(FEATS), ...Object.values(SNARES)].map((p) => [p['entry-id'], p]));
+const published = new Map([read('weapons/player_core/fist'), RANGER, FIGHTER, HUMAN, ...Object.values(FEATS), ...Object.values(SNARES)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
@@ -27,7 +30,7 @@ const id = (n) => `01JG4ZH00000000000000000${String(n).padStart(2, '0')}`;
 const choice = (n, slot, pick) => ({ kind: 'choice', id: id(n), v: 1, params: { slot, pick } });
 const feat = (n, name) => ({ kind: 'give', id: id(n), v: 1, params: { record: refOf(FEATS[name]) } });
 const ranks = (o) => ({ kind: 'give', id: id(90), v: 1, params: { record: { json: { name: 'Mine', effects: Object.entries(o).map(([s, value]) => ({ target: `rank.skills.${s}`, op: 'rank', value })) } } } });
-const hero = (level, more, { cls } = {}) => build(ROOT, [choice(1, 'root/level', { number: level }), choice(2, 'root/ancestry', refOf(HUMAN)), ...(cls ? [choice(3, 'root/class', refOf(RANGER))] : []), ...more], recordFor, { registry: REGISTRY, lists: { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES } });
+const hero = (level, more, { cls } = {}) => build(ROOT, [choice(1, 'root/level', { number: level }), choice(2, 'root/ancestry', refOf(HUMAN)), ...(cls ? [choice(3, 'root/class', refOf(cls === true ? RANGER : cls))] : []), ...more], recordFor, { registry: REGISTRY, lists: { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES } });
 const doc = (r) => characterDocument(r, { name: 'X' });
 const SCHEMA = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
 // Every section a test reads fits the schema.
@@ -157,4 +160,22 @@ test("a snare whose own DC is crossed out shows no save", () => {
   const app = hero(1, steps).applications.find((x) => x.record.name === 'Spike Snare').path;
   const r = hero(1, [...steps, { kind: 'cross', id: id(50), v: 1, params: { on: { app, line: { target: 'snares.{app}.dc', value: 17, bonus_type: 'snares' } } } }]);
   assert.deepEqual(snares(r).formulas, [{ name: 'Spike Snare', level: 1, ref: refOf(SNARES.spike), ...rest }]);
+});
+
+// fc82.72.
+test("what a snare feat does with no number is in print's words among the abilities", () => {
+  for (const [key, name] of [['genius', 'Snare Genius'], ['expert', 'Snare Expert'], ['trapsmith', 'Trapsmith Dedication'], ['gnash', 'Gear Gnash'], ['trapper', 'Big Game Trapper']]) {
+    const r = hero(5, [feat(10, key)]);
+    const { text } = doc(r).json.stat_block.defense.automatic_abilities.find((a) => a.name === name);
+    assert.ok(FEATS[key].feat.text.replaceAll('’', "'").replace(/\s+/g, ' ').includes(text), name);
+    assert.deepEqual(r.not_encoded.filter((x) => x.app === id(10)), [], name);
+  }
+});
+
+test("a Ranger's Survival meets the Crafting prerequisites of Snarecrafter's feats, and only those", () => {
+  const lacks = (which, o, cls, given = 'crafter') => withPrerequisites(hero(12, [...(given ? [feat(20, given)] : []), ranks(o), choice(30, `${id(3)}/${cls === true ? 'ranger' : 'fighter'}-feat-12`, refOf(FEATS[which]))], { cls })).marks.filter((m) => m.code === 'prerequisite' && m.app === id(30)).map((m) => m.text);
+  assert.deepEqual([lacks('lightning', { crafting: 3 }, true), lacks('lightning', { crafting: 1, survival: 3 }, true), lacks('lightning', { crafting: 1, survival: 2 }, true), lacks('lightning', { crafting: 1, survival: 3 }, FIGHTER)],
+    [[], [], ['master in Crafting'], ['master in Crafting']]);
+  assert.deepEqual([lacks('crafter', { survival: 1 }, true, null), lacks('crafter', { survival: 1 }, FIGHTER, null)], [[], ['trained in Crafting']], 'the Dedication itself');
+  assert.ok(lacks('lightning_legacy', { crafting: 1, survival: 3 }, true).some((t) => t.includes('master in Crafting')), "the older archetype doesn't say it");
 });

@@ -5,7 +5,8 @@ import { WHEN_RANKED } from '../../modules.js';
 import { PICKED_WARDEN, WARDEN, wardenSpell } from '../../rules.js';
 
 const SAVES = ['fortitude', 'reflex', 'will'];
-const line = (entry_id, ...not_encoded) => ({ entry_id, not_encoded });
+// A benefit with no number, in print's words, among the sheet's abilities (fc82.72).
+const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const circumstance = (target, value, situation, more = {}) => ({ target, value, bonus_type: 'circumstance', situation, ...more });
 const gives = (entry_id, name, aonid, ...not_encoded) => ({ entry_id, effects: [...WARDEN, wardenSpell(name, aonid)], ...(not_encoded.length ? { not_encoded } : {}) });
 
@@ -16,7 +17,15 @@ const warden = (entry_id, tier, rank) => ({ entry_id, nodes: { [`ranger.${tier}_
   choices: [{ id: 'spell', level: 1, distinct: `${tier}-warden`, adds: PICKED_WARDEN, text: `You gain your choice of one warden spell from the ${tier} warden spells (or another you have access to).`,
     from: { type: 'spell', traits: ['ranger', 'focus'], any: [{ not_traits: SCHOOLS, level: { min: rank, max: rank } }, { on_list: { list: `ranger.${tier}_warden`, off: `not one of the ${tier} warden spells` } }] } }] });
 
-const TERRAINS = ['Aquatic', 'Arctic', 'Desert', 'Forest', 'Mountain', 'Plains', 'Sky', 'Swamp', 'Underground'];
+// Favored Terrain's second benefit, with Unimpeded Journey. Only Plains' number is on the sheet: for a Speed you may already have, print
+// gives one thing or the other, which a line can't tell apart.
+const speedToo = (s) => `you gain a ${s} Speed equal to your Speed, or a +10-foot status bonus to your ${s} Speed if you already had one`;
+const weather = (what, over) => `you need to eat and drink only one-tenth as much as usual, you aren't affected by severe or extreme ${what}, and you can walk ${over} at full Speed without needing to Balance`;
+const TERRAINS = { Aquatic: speedToo('swim'), Arctic: weather('cold', 'across ice and snow'), Desert: weather('heat', 'along sand'), Forest: speedToo('climb'), Mountain: speedToo('climb'),
+  Plains: 'you gain a +10-foot status bonus to your land Speed', Sky: 'you gain a +10-foot status bonus to your fly Speed, if you have one',
+  Swamp: 'you can move across bogs at full Speed, even if they are deep enough to be greater difficult terrain or to normally require you to Swim', Underground: speedToo('climb') };
+
+const freeHunt = (id, name, one, it) => says(id, name, `When you roll initiative and can see ${one}, you can Hunt Prey as a free action, designating that enemy, even if you haven't identified the ${it} yet with Recall Knowledge.`);
 
 export default [
   warden('b470e958-d333-420d-a59b-aafc448e13ef', 'initial', 1),
@@ -35,35 +44,35 @@ export default [
   { entry_id: '2face83e-d788-4614-9764-6ec184551a69',
     effects: ['ac', ...SAVES.map((s) => `saves.${s}`)].map((n) => circumstance(n, 2, "against your hunted prey's next attack or effect, after Monster Hunter")) },
   // Animal Empathy, p. 158.
-  line('1bbd728b-a2ba-432f-bf81-d3b58cc016cb', 'Animal Empathy: "You can use Diplomacy to Make an Impression on animals and to make very simple Requests of them." Not on the sheet'),
+  { entry_id: '1bbd728b-a2ba-432f-bf81-d3b58cc016cb', effects: [says('animal_empathy', 'Animal Empathy', 'You can use Diplomacy to Make an Impression on animals and to make very simple Requests of them. In most cases, wild animals will give you time to make your case.')] },
   // Favored Terrain, p. 158. Unimpeded Journey comes at 11th level.
   { entry_id: '0eb15731-7d01-4dca-9135-f2dd5eb4a4c1', nodes: { 'ranger.unimpeded_journey': { base: 0 } },
-    choices: [{ id: 'terrain', level: 1, text: 'Choose your favored terrain.', options: TERRAINS.map((name) => ({ id: name.toLowerCase(), name, ...(name !== 'Plains' ? {} : {
-      effects: [{ target: 'speed', compute: WHEN_RANKED, args: { rank: 'level', min: 1, node: 'ranger.unimpeded_journey', value: 10 }, bonus_type: 'status', situation: 'in your favored terrain' }] }) })) }],
-    not_encoded: ['Favored Terrain: "When in that terrain, you can ignore the effects of non-magical difficult terrain." Not on the sheet',
-      'Favored Terrain: of the second benefits Unimpeded Journey gives at 11th level, only the +10 feet in plains is on the sheet'] },
+    choices: [{ id: 'terrain', level: 1, text: 'Choose your favored terrain.', options: Object.entries(TERRAINS).map(([name, more]) => ({ id: name.toLowerCase(), name, effects: [
+      says('favored_terrain', `Favored Terrain (${name})`, `When in that terrain, you can ignore the effects of non-magical difficult terrain. If you have Unimpeded Journey, ${more} there too.`),
+      ...(name === 'Plains' ? [{ target: 'speed', compute: WHEN_RANKED, args: { rank: 'level', min: 1, node: 'ranger.unimpeded_journey', value: 10 }, bonus_type: 'status', situation: 'in your favored terrain' }] : [])] })) }] },
   // Hunter's Aim, p. 158: a ranged weapon Strike, so no unarmed attack.
   { entry_id: '0a602308-0645-4ba0-b75d-764fb25a80a1',
-    effects: ['simple', 'martial', 'advanced'].map((category) => circumstance('strikes.*.*.attack', 2, "with Hunter's Aim, against your hunted prey", { where: { kind: 'ranged', category } })),
-    not_encoded: ['Hunter\'s Aim: "ignore your prey\'s concealed condition and any lesser cover". Not on the sheet'] },
+    effects: [...['simple', 'martial', 'advanced'].map((category) => circumstance('strikes.*.*.attack', 2, "with Hunter's Aim, against your hunted prey", { where: { kind: 'ranged', category } })),
+      says('hunters_aim', "Hunter's Aim", "On Hunter's Aim's Strike, you ignore your prey's concealed condition and any lesser cover.")] },
   // United Assault, Knights of Lastwall p. 82.
-  line('c6c87c70-1dcf-4b08-9173-a8d0c7f15339', 'United Assault: "a circumstance bonus to damage rolls equal to the number of other different creatures that damaged the target since the end of the target\'s last turn, to a maximum of a +4 circumstance bonus". Not on the sheet'),
+  { entry_id: 'c6c87c70-1dcf-4b08-9173-a8d0c7f15339', effects: ['1 other creature', '2 other creatures', '3 other creatures', '4 or more other creatures']
+    .map((who, i) => circumstance('strikes.*.*.damage.0.flat', i + 1, `with United Assault, ${who} damaged the target since the end of its last turn`)) },
   // Far Shot, p. 159.
   { entry_id: '76b0ee40-22bc-4c3a-b2c9-f748c5340386', effects: [{ target: 'weapons.far_shot', value: 1 }] },
   // Farabellus Flip, Pathfinder Society Guide p. 119.
   { entry_id: '32d42713-d6e3-4551-a399-11228df94bb2', effects: [circumstance('ac', 2, 'against the attack that triggers Farabellus Flip')] },
   // Favored Prey, p. 159, and Giant Hunter, Kingmaker Companion Guide p. 23.
   { entry_id: '73cb121b-6df7-40c4-bcfe-f0235dcdbc9a',
-    choices: [{ id: 'prey', level: 1, text: 'Choose your favored prey.', options: [['animals', 'Animals'], ['beasts', 'Beasts'], ['dragons', 'Dragons'], ['fungi_and_plants', 'Fungi and plants']].map(([id, name]) => ({ id, name })) }],
-    not_encoded: ['Favored Prey: "When you roll initiative and can see an enemy that belongs to the chosen category, you can Hunt Prey as a free action, designating that enemy." Not on the sheet'] },
-  line('f74d001f-cfd8-4d79-9a9a-e5fc2c891c9b', 'Giant Hunter: "When you roll initiative and can see a giant, you can Hunt Prey as a free action, designating that enemy as your prey." Not on the sheet'),
+    choices: [{ id: 'prey', level: 1, text: 'Choose your favored prey.', options: [['animals', 'Animals', 'an animal'], ['beasts', 'Beasts', 'a beast'], ['dragons', 'Dragons', 'a dragon'], ['fungi_and_plants', 'Fungi and plants', 'a fungus or plant']].map(([id, name, one]) => ({ id, name,
+      effects: [freeHunt('favored_prey', `Favored Prey (${name})`, one, 'creature')] })) }] },
+  { entry_id: 'f74d001f-cfd8-4d79-9a9a-e5fc2c891c9b', effects: [freeHunt('giant_hunter', 'Giant Hunter', 'a giant', 'giant')] },
   // Greenwatch Initiate, Impossible Lands p. 129.
   { entry_id: 'a55c3688-6e27-4e82-8b1a-da4fb54bcf88', effects: [{ target: 'rank.skills.survival', op: 'rank', value: 2 }],
     grants: [{ id: 'experienced-tracker', level: 1, feat_kind: 'bonus', ref: { name: 'Experienced Tracker', entry_id: 'c6e34d83-018e-45ad-a1b0-b5cc90065898', game_id: '921b11e399689e90abfbeda962aa4633', version: '1.0', book: 'Player Core', page: 255 } },
       { id: 'survey-wildlife', level: 1, feat_kind: 'bonus', ref: { name: 'Survey Wildlife', entry_id: '9a5ed3f7-9c46-44d3-a7d3-4ccc2339a91c', game_id: '9d4aae483437e791c08f40e189a2abd3', version: '1.0', book: 'Player Core', page: 263 } }] },
   // Haft Striker Stance, War of Immortals p. 59: the haft is a mode of the weapon's own (withHaft, pf2e/records.js).
-  { entry_id: 'f49bf896-b326-4a9b-9a94-dbcadec1cdec', effects: [{ target: 'stance.haft_striker', value: 1 }],
-    not_encoded: ['Haft Striker Stance: "you can use feats and abilities that normally require you to be wielding two melee weapons each in a different hand, treating the haft as the second weapon, but you can\'t use abilities that require you to be wielding a two-handed weapon." The sheet doesn\'t check it'] },
+  { entry_id: 'f49bf896-b326-4a9b-9a94-dbcadec1cdec', effects: [{ target: 'stance.haft_striker', value: 1 },
+    says('haft_striker_stance', 'Haft Striker Stance', "While in this stance, you can use feats and abilities that normally require you to be wielding two melee weapons each in a different hand, treating the haft as the second weapon, but you can't use abilities that require you to be wielding a two-handed weapon.")] },
   // Vindicator Dedication, War of Immortals p. 64: with it, the Vindication edge needs no GM's say.
   { entry_id: '6ad801c4-a1d4-4e48-883b-6725b4708f3f', nodes: { 'ranger.vindicator': { list: true } },
     effects: [{ target: 'ranger.vindicator', op: 'add', entry: { id: 'vindication', name: 'Vindication' } }],

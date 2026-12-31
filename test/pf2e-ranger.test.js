@@ -19,7 +19,8 @@ const GEAR = Object.fromEntries(['longsword', 'dagger', 'shortbow', 'sawtooth_sa
 const ARMOR = Object.fromEntries(['scale_mail', 'full_plate'].map((n) => [n, read(`armor/player_core/${n}`)]));
 const FEATS = Object.fromEntries(['player_core/initiate_warden', 'player_core/advanced_warden', 'player_core/monster_hunter', 'player_core/monster_warden', 'player_core/hunters_aim', 'player_core/far_shot', 'player_core/favored_terrain', 'player_core/favored_prey',
   'player_core/experienced_tracker', 'player_core/survey_wildlife', 'advanced_players_guide/gravity_weapon', 'advanced_players_guide/snare_hopping', 'advanced_players_guide/magic_hide', 'advanced_players_guide/hunters_luck',
-  'howl_of_the_wild/natural_conduit', 'impossible_lands/greenwatch_initiate', 'war_of_immortals/haft_striker_stance'].map((n) => [n.split('/')[1], read(`feats/${n}`)]));
+  'howl_of_the_wild/natural_conduit', 'impossible_lands/greenwatch_initiate', 'war_of_immortals/haft_striker_stance',
+  'knights_of_lastwall/united_assault', 'kingmaker_companion_guide/giant_hunter', 'player_core/animal_empathy_ranger', 'player_core/animal_empathy_druid'].map((n) => [n.split('/')[1], read(`feats/${n}`)]));
 const SPELLS = Object.fromEntries(['player_core/gravity_weapon', 'player_core/animal_feature', 'player_core/heal_companion', 'advanced_players_guide/gravity_weapon', 'howl_of_the_wild/imitate_fauna', 'howl_of_the_wild/keen_smell'].map((n) => [n, read(`spells/${n}`)]));
 const HUMAN = read('ancestries/player_core/human');
 const published = new Map([read('weapons/player_core/fist'), CLASS, DEDICATION, HUMAN, ...[EDGES, GEAR, ARMOR, FEATS, SPELLS].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
@@ -264,4 +265,48 @@ test("Haft Striker Stance: a two-handed spear's haft, with its potency and strik
   assert.deepEqual([parts('haft'), flaming.nodes['strikes.{app}.haft.attack'].data.weapon, flaming.nodes['strikes.{app}.melee.attack'].data.weapon], [0, 'haft', 'longspear']);
   // It isn't offered to play when it isn't listed.
   assert.ok(!Object.values(play(ranger('flurry', { level: 4, gear: 'longspear' }), {}).paths).some((p) => p.node?.includes('.haft.')));
+});
+
+// Benefits with no number, in print's words (fc82.72).
+const plain = (t) => t.replaceAll('’', "'").replace(/\s+/g, ' ');
+const given = (name, more = [], level = 4) => { const r = ranger('flurry', { level, gear: 'longsword', more: [feat(30, name, level), ...more] }); return [autos(r), r.not_encoded.filter((x) => x.app === id(30)), r]; };
+
+test("feats with no number say what they do among the abilities, and leave nothing unread", () => {
+  for (const [name, title] of [['animal_empathy_ranger', 'Animal Empathy'], ['animal_empathy_druid', 'Animal Empathy']]) {
+    const [a, left] = given(name);
+    assert.ok(a[title] && plain(FEATS[name].feat.text).includes(a[title]), name);
+    assert.deepEqual(left, [], name);
+  }
+  for (const [name, title, says] of [['hunters_aim', "Hunter's Aim", /concealed condition and any lesser cover/], ['haft_striker_stance', 'Haft Striker Stance', /treating the haft as the second weapon/], ['giant_hunter', 'Giant Hunter', /can see a giant, you can Hunt Prey as a free action/]]) {
+    const [a, left] = given(name);
+    assert.match(a[title], says);
+    assert.deepEqual(left, [], name);
+    assert.equal(autos(ranger('flurry', { level: 4, more: [feat(30, name, 4), { kind: 'cross', id: id(40), v: 1, params: { on: { app: id(30) } } }] }))[title], undefined, `${name} crossed out`);
+  }
+});
+
+test('Favored Prey and Favored Terrain name what was picked; nothing until then', () => {
+  const [none] = given('favored_prey');
+  assert.ok(!Object.keys(none).some((n) => n.startsWith('Favored')));
+  const [prey, left] = given('favored_prey', [choice(31, `${id(30)}/prey`, { value: 'fungi_and_plants' })]);
+  assert.match(prey['Favored Prey (Fungi and plants)'], /^When you roll initiative and can see a fungus or plant, you can Hunt Prey as a free action/);
+  assert.deepEqual(left, []);
+  // Each terrain's second benefit is print's own.
+  const printed = plain(FEATS.favored_terrain.feat.text).toLowerCase();
+  for (const t of ['Aquatic', 'Arctic', 'Desert', 'Forest', 'Mountain', 'Plains', 'Sky', 'Swamp', 'Underground']) {
+    const [a, unread] = given('favored_terrain', [choice(31, `${id(30)}/terrain`, { value: t.toLowerCase() })]);
+    const text = a[`Favored Terrain (${t})`];
+    const more = / If you have Unimpeded Journey, (.*) there too\.$/.exec(text)[1].toLowerCase();
+    assert.ok(more.split(', or a ').every((part) => printed.includes(part.replace(' if you already had one', ''))), t);
+    assert.ok(printed.includes(text.split(' If you have')[0].toLowerCase()), t);
+    assert.deepEqual(unread, []);
+  }
+});
+
+test('United Assault: 1 to 4 circumstance damage, by how many others damaged the target; only the highest counts', () => {
+  const [, left, r] = given('united_assault');
+  const on = (...ns) => ns.map((n) => ({ situation: `with United Assault, ${n} damaged the target since the end of its last turn` }));
+  const flat = (o) => Number(/\+(\d+)$/.exec(play(r, { on: o }).drawn.stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'longsword').attack.damage[0].formula)?.[1] ?? 0);
+  assert.deepEqual([['1 other creature'], ['2 other creatures'], ['3 other creatures'], ['4 or more other creatures'], ['1 other creature', '3 other creatures']].map((x) => flat(on(...x)) - flat([])), [1, 2, 3, 4, 3]);
+  assert.deepEqual(left, []);
 });

@@ -45,7 +45,7 @@ export default [
   ...['1bc92c6a-079d-4716-9e9e-3760a19a7a5f', '0f82039f-b123-4da0-9f4d-035bf99e8361', '9ee78acc-0b32-4898-b80f-737eba4ede58', 'a7183e6e-e12d-4d22-884f-73699d700452',
     '13a9ef9a-edc7-409d-b100-36ac28cec355', '15dfbca8-39eb-4427-9473-c955682d4622', '1d575ed7-3690-4edc-aa08-6d4380dee81b'].map((entry_id) => ({ entry_id, companion: SAYS })),
   // Animal Empathy and Plant Empathy, p. 127.
-  line('8fcbc7fc-971c-440d-a919-77e804f6730c', 'Animal Empathy: "You can ask questions of, receive answers from, and use the Diplomacy skill with animals." Not on the sheet'),
+  { entry_id: '8fcbc7fc-971c-440d-a919-77e804f6730c', effects: [{ target: 'abilities.automatic', op: 'add', entry: { id: 'animal_empathy', name: 'Animal Empathy', text: 'You can ask questions of, receive answers from, and use the Diplomacy skill with animals. In most cases, wild animals will give you time to make your case.' } }] },
   line('9dc18eaf-7da1-4417-8676-f210c3ad8dab', 'Plant Empathy: "You can ask questions of, receive answers from, and use the Diplomacy skill with plants and fungus." Not on the sheet'),
   // Verdant Weapon, p. 128.
   line('417945f3-4103-4f6c-a0ec-cb7af25ef24d', 'Verdant Weapon: "imprinting it with the potential of a single level 0 weapon you are trained with and that has no mechanical parts or metal components". Add that weapon as gear; the sheet doesn\'t check it'),
