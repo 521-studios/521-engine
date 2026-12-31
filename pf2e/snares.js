@@ -5,7 +5,7 @@ const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
 // learnedRef: a list entry's own ref, from the pick that added it. crossed: application paths crossed out whole.
 export function snaresSection({ result, value, crossed, learnedRef, skipped, place, cmp }) {
   const held = (result.held?.formulas ?? []).filter((e) => Array.isArray(e.traits) && e.traits.includes('snare'));
-  const readable = (e) => typeof e.name === 'string' && e.name.trim() !== '' && Number.isInteger(e.level);
+  const readable = (e) => typeof e.name === 'string' && e.name.trim() !== '' && Number.isInteger(e.level) && e.level >= 0;
   for (const e of held) if (!readable(e)) skipped.push({ list: 'formulas', id: e.id, why: 'no name or level' });
   const known = held.filter(readable).sort((a, b) => a.level - b.level || cmp(a.name, b.name));
   if (!known.length && !(value('snares.crafting') > 0)) return undefined;

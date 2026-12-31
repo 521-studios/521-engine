@@ -103,3 +103,19 @@ test('Powerful Snares gives the least save DC; crossed out, it gives none, and a
   const [on, off] = [hero(8, steps, { cls: true }), hero(8, [...steps, cross(50, 20), cross(51, 30)], { cls: true })].map(snares);
   assert.deepEqual([on.save_dc_min, on.prepared.length, off.save_dc_min, off.prepared], [20, 1, undefined, undefined]);
 });
+
+test("a grade print doesn't have waits, and a formula with no usable level is skipped and reported", () => {
+  const r = hero(5, [feat(10, 'crafting_legacy'), choice(11, F(10), refOf(SNARES.smoke, 'Nope')), { kind: 'give', id: id(12), v: 1, params: { record: refOf(SNARES.smoke, 'Nope') } }]);
+  assert.deepEqual([snares(r).formulas, r.steps.filter((s) => s.status === 'waiting').map((s) => s.reason)], [[], Array(2).fill('Smoke Screen Snare has no grade "Nope"')]);
+  const bad = hero(5, [{ kind: 'give', id: id(10), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'formulas', op: 'add', entry: { id: 'a', name: 'A', level: -1, traits: ['snare'] } }] } } } }]);
+  assert.deepEqual([snares(bad), doc(bad).skipped], [undefined, [{ list: 'formulas', id: 'a', why: 'no name or level' }]]);
+});
+
+test('Snare Setter when already trained in Crafting asks for another skill; a crossed-out Ubiquitous Snares doubles nothing', () => {
+  const before = { kind: 'give', id: id(60), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'skills.before_class.crafting', op: 'rank', value: 1 }] } } } };
+  const r = hero(1, [before, feat(10, 'setter'), choice(11, `${id(10)}/skill`, { value: 'stealth' })]);
+  assert.deepEqual([why(r, `${id(10)}/skill`), r.graph.resolve('rank.skills.stealth')], [[], 1]);
+  const twice = [feat(20, 'specialist'), feat(40, 'ubiquitous'), ranks({ crafting: 4 })];
+  const n = (more) => hero(20, [...twice, ...more]).graph.resolve(`feat.${id(20)}.prepared`);
+  assert.deepEqual([n([]), n([{ kind: 'cross', id: id(50), v: 1, params: { on: { app: id(40) } } }])], [16, 8]);
+});
