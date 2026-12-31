@@ -133,7 +133,7 @@ export function strikeRules(json, strikes) {
     out.effects.push(
       finesse ? { target: `${n}.attack`, compute: FINESSE, bonus_type: 'ability' } : { target: `${n}.attack`, from: `attributes.${attackAttr}`, bonus_type: 'ability' },
       { target: `${n}.attack`, compute: STRIKE_PROFICIENCY, args: { rank, ...(category === 'unarmed' ? {} : { untrained: 'weapons.untrained_level' }) } },
-      { target: rank, compute: STRIKE_RANK, args: { ranks: ranksAs(category), ...(simpler ? { familiar: { node: `${n}.familiar`, ranks: ranksAs(simpler) } } : {}) } },
+      { target: rank, compute: STRIKE_RANK, bonus_type: 'strike_rank', args: { ranks: ranksAs(category), ...(simpler ? { familiar: { node: `${n}.familiar`, ranks: ranksAs(simpler) } } : {}) } },
       { target: `${n}.map2`, from: `${n}.attack` },
       { target: `${n}.map3`, from: `${n}.attack` },
       ...(strDamage === 'full' ? [{ target: `${n}.damage.0.flat`, ...(finesse ? { compute: FINESSE_DAMAGE } : { from: 'attributes.str' }), bonus_type: 'ability' }] : []),

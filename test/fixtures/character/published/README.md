@@ -19,3 +19,4 @@ Also (fc82.42 PR 3), from pfsrd2-data at c1ae6bd8cc: ten spells, in spells/: Pla
 Also (fc82.42 PR 4), from pfsrd2-data at c1ae6bd8cc: Player Core's 14 Wizard feats up to 5th level, and Magical Shorthand, in feats/player_core/.
 Also (fc82.42 PR 5), from pfsrd2-data at c1ae6bd8cc: Player Core's Bard, its four muses, Fear, Soothe, Counter Performance and Courageous Anthem, Howl of the Wild's Zoophonia, and the Core Rulebook's Enigma.
 Also (fc82.42 PR 6), from pfsrd2-data at fa83882422: Player Core's other 21 Bard feats up to 5th level, and Howl of the Wild's three, in feats/.
+Also (fc82.54), from pfsrd2-data at fa83882422: Player Core's Cleric, and ten deities, in deities/: Player Core's Abadar, Atheism, Gozreh, Sarenrae, Shelyn and Urgathoa, Divine Mysteries' Jezelda, Malthus and Razmir, and the Core Rulebook's Sarenrae.

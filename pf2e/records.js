@@ -310,6 +310,54 @@ function schoolRules(published) {
   return { nodes: { [TAUGHT]: { list: true }, ...Object.fromEntries(ranks.map((r) => [EXTRA(r), { base: 0 }])) }, effects, choices: CURRICULUM_CHOICES, not_encoded };
 }
 
+// A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
+// anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored). Its granted spells, font and
+// domains are read with the spells. An animal's natural attack ("jaws") links to the Fist, so a weapon goes by its
+// printed name, and an unarmed one's Strike may be named either way (jaw, jaws). Printed names a weapon no longer has:
+const FAVORED_AS = { light_crossbow: 'crossbow', heavy_mace: 'mace' };
+const FISTS = [1, 356]; // the Fist's AoN ids, Core Rulebook and Player Core
+const ATONE = 'If you gain the opposing trait in some way, you lose the previous trait until you complete an atone ritual.';
+const BENEFITS = { cleric_spells: 'granted spells', divine_font: 'divine font', divine_skill: 'divine skill', domains: 'domains', favored_weapon: 'favored weapon', divine_sanctification: 'divine sanctification' };
+function deityRules(published) {
+  const d = published.deity;
+  const b = d.devotee_benefits ?? {};
+  const [effects, choices, not_encoded, breaks] = [[], [], [], []];
+  const absent = Object.keys(BENEFITS).filter((k) => (k === 'divine_sanctification' ? !b[k] : !list(b[k]).length));
+  // No spells, font, domains or weapon: a philosophy or Atheism, which gives a cleric nothing to be one with.
+  const none = ['cleric_spells', 'divine_font', 'domains', 'favored_weapon'].every((k) => absent.includes(k));
+  if (none) breaks.push({ id: 'no-benefits', node: 'rank.weapons.favored', text: `${published.name} prints no benefits for a cleric` });
+  else if (absent.length) not_encoded.push(`${published.name}: it prints no ${absent.map((k) => BENEFITS[k]).join(', ')}`);
+  if (typeof b.special === 'string') not_encoded.push(`${published.name}: "${b.special}" Not checked`);
+
+  const holy = b.divine_sanctification;
+  const allowed = list(holy?.options).filter((o) => o === 'holy' || o === 'unholy');
+  const sanctify = (o) => [add('traits', o === 'holy' ? 'Holy' : 'Unholy'), { target: 'abilities.automatic', op: 'add', entry: { id: 'sanctification', name: 'Sanctification', text: ATONE } }];
+  if (holy?.choice === 'must' && allowed.length === 1) effects.push(...sanctify(allowed[0]));
+  else if (allowed.length) choices.push({ id: 'sanctification', level: 1, ...(holy.choice === 'must' ? {} : { optional: true }), options: allowed.map((o) => ({ id: o, effects: sanctify(o) })) });
+  if (typeof holy?.note === 'string') not_encoded.push(`${published.name}: its divine sanctification: "${holy.note}"`); // a legacy deity prints none
+
+  // One skill; a deity that lists two (Shelyn) gives a pick of one.
+  const skills = list(b.divine_skill).map((x) => entryId(x?.name ?? ''));
+  const unknown = list(b.divine_skill).filter((x) => !(entryId(x?.name ?? '') in SKILL_ATTRIBUTES));
+  if (unknown.length) not_encoded.push(`${published.name}: divine skill ${unknown.map((x) => x?.name).join(', ')}: ask your GM which. Not on the sheet`);
+  const known = skills.filter((x) => x in SKILL_ATTRIBUTES);
+  const trains = (x) => [rankUp(`skills.${x}`, 1), { target: `deity.trains.${x}`, value: 1 }];
+  if (known.length === 1) effects.push(...trains(known[0]));
+  else if (known.length) choices.push({ id: 'divine-skill', level: 1, options: known, effects: trains('{pick}') });
+
+  const weapons = list(b.favored_weapon).filter((x) => typeof x?.name === 'string');
+  if (weapons.length) effects.push(rankUp('weapons.favored', 1));
+  for (const w of weapons) {
+    const id = entryId(w.name);
+    const ids = FISTS.includes(w.aonid) ? [id, id.endsWith('s') ? id.slice(0, -1) : `${id}s`] : [FAVORED_AS[id] ?? id];
+    effects.push(...ids.map((weapon) => ({ target: 'strikes.*.*.rank', from: 'rank.weapons.favored', bonus_type: 'strike_rank', where: { weapon } })));
+  }
+  if (weapons.length > 1) not_encoded.push(`${published.name}: print names two favored weapons (${weapons.map((w) => w.name).join(', ')}); both count here. Ask your GM if both do`);
+  if (typeof b.favored_weapon_note === 'string') not_encoded.push(`${published.name}: "${b.favored_weapon_note}". Not checked`);
+  if (typeof d.anathema === 'string' && d.anathema.trim() && d.anathema.trim().toLowerCase() !== 'none') effects.push({ target: 'abilities.automatic', op: 'add', entry: { id: 'anathema', name: 'Anathema', text: d.anathema.trim() } });
+  return { nodes: {}, effects, choices, not_encoded, breaks };
+}
+
 // The rules an ancestry's printed fields give (doc 14 §6, fc82.6), so its overlay never repeats a number: Hit Points
 // (or Hit Points by size, through the size choice), Speeds, its boosts and flaws with Player Core's alternate boosts
 // and voluntary flaws (p. 24), its additional languages, its size choice, and its name as ancestry.trait.
@@ -318,6 +366,7 @@ export function printedRules(published) {
   if (published?.stat_block?.subtype === 'shield') return shieldRules(published);
   if (published?.background !== null && typeof published?.background === 'object' && !Array.isArray(published.background)) return backgroundRules(published);
   if (published?.class !== null && typeof published?.class === 'object' && !Array.isArray(published.class)) return classRules(published);
+  if (published?.deity !== null && typeof published?.deity === 'object' && !Array.isArray(published.deity)) return deityRules(published);
   const school = schoolRules(published);
   if (school) return school;
   const a = published?.ancestry;
