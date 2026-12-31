@@ -24,3 +24,4 @@ Also (fc82.54 PR 2), from pfsrd2-data at fa83882422: Player Core's two doctrines
 Also (fc82.54 PR 3), from pfsrd2-data at fa83882422: Player Core's other 17 Cleric feats up to 4th level, in feats/player_core/.
 Also (fc82.58), from pfsrd2-data at fa83882422: Player Core's Witch, in classes/player_core/, and all 26 published patrons, legacy ones too, in subclasses/.
 Also (fc82.57), from pfsrd2-data at fa83882422: Player Core 2's Barbarian, Champion and Monk, in classes/player_core_2/, and Catfolk Lore and Adrenaline Rush, in feats/player_core_2/.
+Also (fc82.58 PR 2), from pfsrd2-data at fa83882422: Player Core's seven Witch feats up to 4th level, in feats/player_core/, and Howl of the Wild's two, in feats/howl_of_the_wild/.
