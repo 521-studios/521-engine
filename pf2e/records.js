@@ -627,7 +627,7 @@ const PROFICIENCY_TARGETS = {
 const INCREASE_LEVELS = { 3: 7, 4: 15 };
 // Features every class lists that the root or the class's slots already give.
 const GIVEN = new Set(['ancestry and background', 'attribute boosts', 'initial proficiencies', 'ancestry feat', 'skill feat', 'general feat', 'skill increase']);
-const feat = (id, level, traits, kind) => ({ id, level, feat_kind: kind, from: { type: 'feat', traits, level: { max: level } } });
+const feat = (id, level, traits, kind) => ({ id, level, feat_kind: kind, from: { type: 'feat', traits, level: { max: level }, ...(kind === 'class' ? { not_on_list: { list: 'feats.disallowed', off: 'not available with your class archetype' } } : {}) } });
 const rankUp = (n, value) => ({ target: `rank.${n}`, op: 'rank', value });
 
 // A class's spellcasting from print (fc82.42): the rank of its spell attack and DC (one node, as every class raises both

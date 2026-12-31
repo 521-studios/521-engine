@@ -1650,6 +1650,10 @@
                 "description": "The slot of the step or grant that brought it; none for a feat given without a slot (a give step).",
                 "$ref": "#/$defs/slot"
               },
+              "legacy": {
+                "description": "A legacy option with no remastered version, used on a remastered character (fc82.66). A host shows it as legacy and can filter on it.",
+                "const": true
+              },
               "feat": {
                 "$ref": "#/$defs/record_ref"
               },
@@ -1721,6 +1725,10 @@
           "properties": {
             "archetype": {
               "$ref": "#/$defs/record_ref"
+            },
+            "legacy": {
+              "description": "A legacy option with no remastered version, used on a remastered character (fc82.66). A host shows it as legacy and can filter on it.",
+              "const": true
             },
             "slot": {
               "$ref": "#/$defs/slot"
@@ -2180,6 +2188,11 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              "collection": {
+                "description": "Optional: a flexible spellcaster's (fc82.66). How many spells the day's collection holds: each can be cast from any slot below 10th rank of its own rank or higher.",
+                "type": "integer",
+                "minimum": 1
               },
               "font": {
                 "description": "Optional: a divine font (fc82.54). slots at rank, the highest the class casts below 10th, holding only these spells.",

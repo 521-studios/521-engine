@@ -147,6 +147,22 @@ export const curriculumChoices = ({ traits = [], ...ours }, learn = {}) => {
   ];
 };
 
+// A flexible spellcaster's day (Secrets of Magic p. 209, fc82.66): in place of a spell for each slot, a collection as big as the number of slots below
+// 10th rank, of any ranks the class casts, at least one of them 1st. from: what the class's own choices prepare from, less the rank.
+export const FLEXIBLE = '97327284-c303-42d0-ba90-108ae775b836';
+export const spellCollection = (cls, from) => {
+  const n = `spellcasting.${cls}.collection`;
+  const choice = (id, count, max) => ({ id, level: 1, daily: true, count: { node: count }, prepares: { class: cls, collection: true }, from: { ...from, level: { max } } });
+  const mine = (target, rest) => ({ target, ...rest, if_on: [FLEXIBLE] });
+  return {
+    nodes: Object.fromEntries([n, `${n}_first`, `${n}_others`, `${n}_rank`].map((x) => [x, { base: 0 }])),
+    effects: [...SCHOOL_RANKS.flatMap((r) => [mine(n, { from: `spellcasting.${cls}.slots.${r}` }), mine(`${n}_rank`, { value: 1, level: 2 * r - 1 })]),
+      mine(`${n}_first`, { value: 1 }), mine(`${n}_others`, { from: n }), mine(`${n}_others`, { value: -1 })],
+    choices: [{ ...choice('collection-1', `${n}_first`, 1), text: 'You must select at least one 1st-level spell for your collection each time you prepare.' },
+      { ...choice('collection', `${n}_others`, { node: `${n}_rank` }), text: 'The number of spells in your spell collection each day equals the total number of spell slots you get each day from your class spells.' }],
+  };
+};
+
 // Every weapon group a published weapon names.
 export const WEAPON_GROUPS = ['axe', 'bomb', 'bow', 'brawling', 'club', 'crossbow', 'dart', 'firearm', 'flail', 'hammer', 'knife', 'pick', 'polearm',
   'shield', 'sling', 'spear', 'sword'];
