@@ -311,4 +311,7 @@ test('Improved Familiar: a specific familiar needs two abilities fewer; Wortwitc
   const wort = feat(2, OLDER.wortwitch, {}, [[`${id(4)}/body`, plant]]);
   const f = wort.doc().json.character.familiar;
   assert.deepEqual([codes(wort), f.abilities_per_day, f.abilities.some((a) => a.name === 'Plant' && a.kind === 'fixed'), f.traits.map((t) => t.name)], [[], 3, true, ['Minion', 'Plant']]);
+  // "This leshy replaces your previous familiar": one or the other.
+  const both = feat(2, OLDER.wortwitch, {}, [[`${id(4)}/body`, plant], [`${AT}/specific`, refTo('poppet')]]);
+  assert.deepEqual(both.marks.filter((m) => m.code === 'over_max').map((m) => [m.node, m.kind, m.apps.length]), [['familiar.forms', 'rule', 2]]);
 });

@@ -1,6 +1,6 @@
 // Witch feats, levels 1 to 4 (Player Core pp. 186-187, Howl of the Wild p. 63, fc82.58). Each was read in full; those that need
 // nothing on the sheet are in review/no_rules.js, and Cantrip Expansion and Enhanced Familiar are in feat/wizard.js.
-import { SPECIFIC_FEWER } from '../../rules.js';
+import { FAMILIAR_FORMS, SPECIFIC_FEWER } from '../../rules.js';
 
 // spellId's (pf2e/records.js), which can't be imported here: it imports this file.
 const spellId = (name) => `spell_${name.toLowerCase().replaceAll(' ', '_')}`;
@@ -68,7 +68,7 @@ export default [
     'Cauldron: "You can use the Craft activity to create oils and potions. You immediately gain the formulas for four common 1st-level oils or potions. At 4th level and every 2 levels beyond that, you gain the formula for a common oil or potion of that level or lower". Formulas aren\'t on the sheet',
     'Cauldron: "When you Craft a batch of oils or potions, you can make up to six in a batch instead of the usual four per batch." Not on the sheet'] },
   // Wortwitch, p. 101: the familiar every Witch has becomes a leshy (feat/druid.js, leshy), so it grants no second one.
-  { entry_id: '8cc84ee6-5d2a-437f-8c99-02dead2fe274',
+  { entry_id: '8cc84ee6-5d2a-437f-8c99-02dead2fe274', nodes: FAMILIAR_FORMS, effects: [{ target: 'familiar.forms', value: 1 }],
     choices: [{ id: 'body', level: 1, from: { type: 'familiar_ability', names: ['Plant', 'Fungus'] }, text: 'Your patron grants you a leshy familiar: a Tiny plant (or fungus for a fungus leshy). It replaces the familiar you had.' }],
     not_encoded: ['Wortwitch: "you gain the ability to see through leaves, vines, and other foliage. You don\'t take circumstance penalties to ranged spell attacks or Perception checks caused by foliage, and your targeted attacks don\'t require a flat check to succeed against a target concealed only by such vegetation." Not on the sheet'] },
   // Living Hair and Eldritch Nails, p. 102: the attacks Witch's Armaments has since gathered.

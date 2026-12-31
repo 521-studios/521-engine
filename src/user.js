@@ -123,6 +123,7 @@ export function checkUserRecord(given, { typed = [] } = {}) {
     shaped(c, CHOICE_SHAPES, `choices/${i}: `, bad);
     if (c.effects !== undefined && !Array.isArray(c.effects)) return bad(`choices/${i}: effects must be a list`);
     if (Array.isArray(c.options) && c.options.some((o) => isObject(o) && 'effects' in o)) return bad(`choices/${i}: an option can't carry effects; use the choice's`);
+    if (Array.isArray(c.options) && c.options.some((o) => isObject(o) && o.access !== undefined && !(Array.isArray(o.access) && o.access.length && o.access.every(str)))) return bad(`choices/${i}: an option's access must be a list of words`);
     (c.effects ?? []).forEach((e, j) => effect(e, `choices/${i}/effects/${j}`));
     choiceEffects += c.effects?.length ?? 0;
   });

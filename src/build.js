@@ -894,13 +894,13 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
           const nothing = !c.effects?.length && c.options.some((o) => o?.effects);
           return { reason: `${c.access ? ASK : 'not in options'}${nothing ? '; it changes nothing' : ''}` };
         }
-        // An option's own access (fc82.59): an uncommon one is on the list and the GM's to allow, as a filter's access is.
-        if (opt.access) return { reason: `${ASK}: ${[opt.access].flat().join(', ')}`, ask: true };
         // An option { id, when: { node, min?, max? } } is on the list while the node is within the inclusive range
-        // (fc82.6.1); access doesn't reach it. A missing node is bad_reference, and the when isn't checked.
+        // (fc82.6.1); the choice's access doesn't reach it. A missing node is bad_reference, and the when isn't checked.
         const w = typeof opt === 'object' ? opt.when : undefined;
         const at = w ? lasting(c, w.node, slot) : undefined;
         if (at !== undefined && ((w.min !== undefined && at < w.min) || (w.max !== undefined && at > w.max))) return { reason: typeof w.off === 'string' ? w.off : 'not in options' }; // off: the mark's words for a person
+        // An option's own access (fc82.59): an uncommon one is on the list and the GM's to allow, as a filter's access is.
+        if (opt.access) return { reason: `${ASK}: ${[opt.access].flat().join(', ')}`, ask: true };
       }
       // The choice's own when (fc82.45), its node filled with the pick: "a skill you're trained in".
       if (c.when) {
