@@ -226,8 +226,9 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), kind: a.record.kind, subclass: refOf(a), ...picked(a), path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   // A class archetype (fc82.66), and the parts of the class it replaces, by name.
-  const archetype = applications.find((a) => a.record.type === 'archetype' && a.parent !== undefined);
-  const replaced = (result.replaced ?? []).filter((x) => x.by === archetype?.path).map((x) => x.name);
+  // Of two, the smallest step id's, which is the one that isn't over the count.
+  const archetype = applications.filter((a) => a.record.type === 'archetype').sort((a, b) => cmp(a.slot ?? '~', b.slot ?? '~') || cmp(a.path, b.path))[0];
+  const replaced = [...new Set((result.replaced ?? []).filter((x) => x.by === archetype?.path).map((x) => x.name))];
   // The deity a class's Deity feature holds (fc82.54), written as a subclass is.
   const deities = applications.filter((a) => a.record.type === 'deity')
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), deity: refOf(a), ...picked(a), path: a.path }))
@@ -284,7 +285,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
     feats: feats.map(({ path, ...f }) => f),
     class_features: features.map(({ path, ...f }) => f),
     ...(subclasses.length ? { subclasses: subclasses.map(({ path, ...s }) => s) } : {}),
-    ...(archetype ? { class_archetype: { archetype: refOf(archetype), slot: archetype.slot, ...(replaced.length ? { replaced } : {}) } } : {}),
+    ...(archetype ? { class_archetype: { archetype: refOf(archetype), ...(archetype.slot !== undefined ? { slot: archetype.slot } : {}), ...(replaced.length ? { replaced } : {}) } } : {}),
     ...(deities.length ? { deities: deities.map(({ path, ...x }) => x) } : {}),
     ...(spellcasting.length ? { spellcasting: spellcasting.map(({ node, ...s }) => s) } : {}),
     // Everything put on the character without a slot (fc82.19 c): by level, then step id. A given feat or class feature

@@ -23,9 +23,10 @@ Object.assign(DEITY, { sickle: armed('00000000-0000-4000-8000-000000000011', 'si
 const FIGHTER = read('classes/player_core/fighter');
 const SHIELD_BLOCK = read('feats/player_core/shield_block');
 const [DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN] = ['war_of_immortals/vindicator_dedication', 'player_core/deadly_simplicity', 'player_core/domain_initiate', 'player_core/initiate_warden'].map((p) => read(`feats/${p}`));
+const INTERROGATE = read('feats/war_of_immortals/interrogate');
 const SUN = read('domains/player_core/sun');
 const SABER = read('weapons/player_core/sawtooth_saber');
-const published = new Map([read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
+const published = new Map([read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES, weapons: [['scimitar', 'Martial'], ['scythe', 'Martial'], ['glaive', 'Martial'], ['crossbow', 'Simple'], ['sickle', 'Simple'], ['sawtooth_saber', 'Advanced']].map(([w, category]) => ({ id: w, name: w, category })) };
@@ -123,6 +124,9 @@ test('crossed out, it replaces nothing and fixes nothing', () => {
   const r = ranger({ level: 5, more: [cross] });
   assert.deepEqual([skills(r).slice(0, 2), r.open.includes(`${CLASS}/hunters-edge/edge`), r.open.includes(`${CLASS}/ranger-feat-2`), r.c.subclasses, r.c.class_archetype.replaced], [[1, 0], true, true, undefined, undefined]);
   assert.ok(r.doc.stat_block.defense.automatic_abilities.some((a) => a.name === 'Trackless Journey'));
+  // The feat it gave has gone, so one that needs it is marked.
+  const at4 = (more) => ranger({ level: 4, more: [choice(22, `${CLASS}/ranger-feat-4`, INTERROGATE), ...more] }).said.filter(([c]) => c === 'prerequisite').length;
+  assert.deepEqual([at4([]), at4([cross])], [0, 1]);
 });
 
 test('the order of the steps changes nothing, and refsOf names what it fixes', () => {
@@ -162,4 +166,39 @@ test('on another class it\'s marked, and nothing is a fault', () => {
     assert.deepEqual(r.marks.map((m) => [m.code, m.kind, m.reason]), [['off_list', 'rule', 'class is not fighter']]);
     assert.equal(r.graph.resolve('rank.skills.religion'), 1);
   }
+});
+
+test('the dedication\'s prerequisite is the archetype, not the edge of the same name', () => {
+  const dedication = choice(20, `${CLASS}/ranger-feat-2`, DEDICATION);
+  const lacks = (o) => ranger({ level: 2, ...o }).said.filter(([c]) => c === 'prerequisite').length;
+  assert.equal(lacks({ archetype: null, deity: null, more: [dedication, choice(21, `${CLASS}/hunters-edge/edge`, EDGE.vindication)] }), 1);
+  assert.equal(lacks({ more: [dedication, choice(21, `${CLASS}/hunters-edge/edge`, EDGE.flurry)] }), 0);
+});
+
+test('given without a slot, it does all it does when picked', () => {
+  const give = { kind: 'give', id: ARCH, v: 1, params: { record: refOf(VINDICATOR), level: 1 } };
+  const r = ranger({ archetype: null, level: 2, more: [give] });
+  assert.deepEqual([r.said, skills(r), r.c.class_archetype.replaced, r.c.class_archetype.slot], [[['given', 'rule', undefined]], [0, 1, 1, 0], ['Nature'], undefined]);
+  assert.deepEqual([r.c.subclasses.map((s) => s.subclass.name), r.c.feats.filter((f) => f.level === 2).map((f) => f.feat.name)], [['Vindication'], ['Vindicator Dedication']]);
+});
+
+test('of two archetypes the first step\'s is the sheet\'s, whatever the order; a second copy names nothing twice', () => {
+  const two = (reverse, second) => ranger({ more: [choice(7, `${CLASS}/class-archetype`, second)], reverse }).c.class_archetype;
+  assert.deepEqual([two(false, AVENGER), two(true, AVENGER)].map((x) => [x.archetype.name, x.replaced]), [['Vindicator', ['Nature']], ['Vindicator', ['Nature']]]);
+  assert.deepEqual(two(false, VINDICATOR).replaced, ['Nature']);
+});
+
+test('on a class that isn\'t a Ranger, a domain spell stays the cleric\'s', () => {
+  const r = build(ROOT, [choice(1, 'root/level', { number: 1 }), choice(4, 'root/class', FIGHTER), choice(5, `${CLASS}/class-archetype`, VINDICATOR), { kind: 'give', id: id(20), v: 1, params: { record: refOf(INITIATE), level: 1 } }, choice(21, `${id(20)}/domain`, SUN)], recordFor, { registry: REGISTRY, lists: LISTS });
+  assert.deepEqual(r.held['spells.focus'].filter((e) => /dazzling/.test(e.name)).map((e) => e.class), ['cleric']);
+});
+
+test('a deity whose divine skill print doesn\'t name says nothing of it to a Vindicator', () => {
+  const odd = JSON.parse(JSON.stringify(DEITY.sarenrae));
+  odd['entry-id'] = '00000000-0000-4000-8000-000000000013';
+  odd.deity.devotee_benefits.divine_skill = [{ name: 'Lore' }];
+  published.set(odd['entry-id'], odd);
+  DEITY.odd = odd;
+  assert.ok(recordFor(refOf(odd)).not_encoded.some((l) => l.includes('divine skill')));
+  assert.ok(!ranger({ deity: 'odd' }).not_encoded.some((x) => x.rules.some((l) => l.includes('divine skill'))));
 });

@@ -57,10 +57,10 @@ const entryFor = (r) => r.entry ?? (r.sources ? r : { id: `own_${String(r.id).re
 const SKIP = Symbol('skip'); // a filter value that can't be read: not checked
 // A give's record (fc82.19 c): a ref the host fetches, or { json } written in the step itself, which isn't fetched.
 const inline = (r) => r !== null && typeof r === 'object' && 'json' in r && r.lab === undefined && !composed(r);
-// A record picked on a choice with `without` (fc82.66): less those effects, by target, and those choices. A Vindicator's deity doesn't train
+// A record picked on a choice with `without` (fc82.66): less those effects, by target, those choices, and the lines that say so. A Vindicator's deity doesn't train
 // its divine skill.
 const without = (record, w) => (w === undefined ? record : { ...record, effects: (record.effects ?? []).filter((e) => !w.effects.some((t) => (t.endsWith('.*') ? e.target.startsWith(t.slice(0, -1)) : t === e.target))),
-  choices: (record.choices ?? []).filter((c) => !w.choices.includes(c.id)) });
+  choices: (record.choices ?? []).filter((c) => !w.choices.includes(c.id)), ...(record.not_encoded ? { not_encoded: record.not_encoded.filter((l) => !l.includes(w.lines)) } : {}) });
 const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s.params.record : undefined);
 // Each mark's kind (fc82.19, 521-Architect): rule, a departure from the book a GM may approve (red until then); ask, a
 // pick that needs the GM's say on access; fault, something wrong with the records or the build; info, nothing broken.
@@ -357,8 +357,13 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   };
   // fixes (fc82.66, class archetypes): { id, slot, ref } on a record picked on another: that one's choice at slot (its path from there,
   // 'hunters-edge/edge') takes ref, unless a person answers it. Their own answer stays, and is marked if it's another record.
+  // One given without a slot is on the application with the choice it would answer (the class).
+  const homeOf = (path) => {
+    const { record, from } = apps.get(path);
+    return from.parent ?? (record.drops || record.fixes ? [...apps].filter(([, a]) => a.record.choices?.some((c) => c.from?.type === record.type)).map(([p]) => p).sort()[0] : undefined);
+  };
   const settled = new Map(); // slot -> { app, by, ref }
-  const fix = () => [...apps].flatMap(([by, { record, from }]) => (from.parent === undefined ? [] : (record.fixes ?? []).map((f) => ({ by, f, slot: `${from.parent}/${f.slot}` })))).filter(({ by, f, slot }) => {
+  const fix = () => [...apps].flatMap(([by, { record }]) => (record.fixes && homeOf(by) !== undefined ? record.fixes.map((f) => ({ by, f, slot: `${homeOf(by)}/${f.slot}` })) : [])).filter(({ by, f, slot }) => {
     if (settled.has(slot)) return false;
     const [path, id] = slotOf(slot);
     const c = apps.get(path)?.record.choices?.find((x) => x.id === id);
@@ -477,19 +482,20 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const droppedOf = new Map(); // app -> true, or the Set of its dropped effects
   const replaced = []; // { by, app, name, effects? }
   const dropped = (app) => droppedOf.get(app) === true || (apps.get(app)?.from.how === 'granted' && apps.get(app).from.fixed === undefined && dropped(apps.get(app).from.parent));
-  for (const [by, { record, from }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
-    if (!record.drops || from.parent === undefined || crossed.get(by)?.whole || ended(by)) continue;
-    const { record: whole } = apps.get(from.parent);
+  for (const [by, { record }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
+    const home = record.drops ? homeOf(by) : undefined;
+    if (home === undefined || crossed.get(by)?.whole || crossed.get(home)?.whole || ended(by)) continue;
+    const { record: whole } = apps.get(home);
     for (const d of record.drops) {
       if (d.grant !== undefined) {
-        const app = `${from.parent}/${d.grant}`;
+        const app = `${home}/${d.grant}`;
         if (apps.has(app)) { droppedOf.set(app, true); replaced.push({ by, app, name: d.name }); }
         continue;
       }
       const effects = (whole.effects ?? []).flatMap((e, i) => (d.effects.includes(e.target) ? [i] : []));
       if (!effects.length) continue;
-      droppedOf.set(from.parent, new Set([...(droppedOf.get(from.parent) ?? []), ...effects]));
-      replaced.push({ by, app: from.parent, name: d.name, effects });
+      droppedOf.set(home, new Set([...(droppedOf.get(home) ?? []), ...effects]));
+      replaced.push({ by, app: home, name: d.name, effects });
     }
   }
   const crossedOut = (app, record) => {
@@ -516,10 +522,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     unlisted.set(app, [...new Set([...(unlisted.get(app) ?? []), `The host's ${c.list} list has no category for ${c.id}, so what depends on it isn't on the sheet`])]);
     return false;
   };
-  // if_on: '<record id>' (fc82.66): the effect counts only with that record on the character, not crossed out.
+  // if_on: ['<record id>', …] (fc82.66): the effect counts only with all of those records on the character, not crossed out.
   const onSheet = new Set([...apps].filter(([p]) => !crossed.get(p)?.whole && !ended(p) && !dropped(p)).map(([, a]) => a.record.id));
   const outOf = (app, record) => {
-    const gone = (record.effects ?? []).flatMap((e, i) => ((e?.unless !== undefined && swapped.has(`${app}/${e.unless}`)) || (e?.if_listed !== undefined && !listedAs(app, e.if_listed)) || (e?.if_on !== undefined && !onSheet.has(e.if_on)) ? [i] : []));
+    const gone = (record.effects ?? []).flatMap((e, i) => ((e?.unless !== undefined && swapped.has(`${app}/${e.unless}`)) || (e?.if_listed !== undefined && !listedAs(app, e.if_listed)) || (e?.if_on !== undefined && !e.if_on.every((x) => onSheet.has(x))) ? [i] : []));
     return gone.length ? new Set([...gone, ...(crossedOut(app, record) ?? [])]) : crossedOut(app, record);
   };
   // adds (fc82.42): a choice or grant that puts its record on a list, a spell in a spellbook; { list, rank } for one learned at a

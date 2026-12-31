@@ -523,7 +523,7 @@ function domainRules(published) {
   const x = published.domain.domain_spell;
   const ok = typeof x?.name === 'string' && Number.isInteger(x.aonid);
   // A Vindicator's are warden spells (War of Immortals p. 64).
-  const vindicator = ok ? [{ target: 'spells.focus', op: 'remove', entry: { id: `cleric:${entryId(x.name)}` } }, wardenSpell(x.name.toLowerCase(), x.aonid), ...WARDEN].map((e) => ({ ...e, if_on: VINDICATOR_ID })) : [];
+  const vindicator = ok ? [{ target: 'spells.focus', op: 'remove', entry: { id: `cleric:${entryId(x.name)}` } }, wardenSpell(x.name.toLowerCase(), x.aonid), ...WARDEN].map((e) => ({ ...e, if_on: [VINDICATOR_ID, RANGER_ID] })) : [];
   return { nodes: {}, choices: [], effects: ok ? [{ target: 'spells.focus', op: 'add', entry: { id: `cleric:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'cleric', block: 'Cleric Domain Spells' } }, ...vindicator] : [],
     not_encoded: ok ? [] : [`${published.name}: it prints no domain spell with a link. Not on the sheet`] };
 }
@@ -681,6 +681,7 @@ const UNREAD_PREREQUISITE = 'its prerequisite';
 // "You must be a ranger."
 const classOf = (a) => /^You must be an? (\w+)/.exec(a?.prerequisite ?? '')?.[1];
 const VINDICATOR_ID = '0c8a8f0e-36c6-449a-b26b-7cc0e80f6897';
+const RANGER_ID = '6adeef88-33ae-44f3-aa02-f7228fccd372';
 function classRules(published) {
   const c = published.class;
   if (typeof published.name !== 'string' || !published.name) return { nodes: {}, effects: [], choices: [], not_encoded: ['A class with no name'], features: [] };

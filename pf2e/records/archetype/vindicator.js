@@ -15,7 +15,7 @@ export default [
       { id: 'dedication', slot: 'ranger-feat-2', ref: ref('Vindicator Dedication', '6ad801c4-a1d4-4e48-883b-6725b4708f3f', '179af9d25e45a2289b4e676a3120fa00') },
     ],
     // Its deity gives its sanctification and favored weapon, not its divine skill, which only a cleric is trained in.
-    choices: [{ id: 'deity', level: 1, from: { type: 'deity' }, without: { effects: ['rank.skills.*', 'deity.trains.*'], choices: ['divine-skill'] }, text: 'You must choose a deity to be a follower of.' }],
+    choices: [{ id: 'deity', level: 1, from: { type: 'deity' }, without: { effects: ['rank.skills.*', 'deity.trains.*'], choices: ['divine-skill'], lines: ': divine skill ' }, text: 'You must choose a deity to be a follower of.' }],
     // The class's own, declared again for a Vindicator someone puts on another class.
     nodes: { 'ranger.vindicator': { list: true }, 'spellcasting.ranger.tradition': { list: true }, 'class.ranger.trains.religion': { base: 0 } },
     effects: [
