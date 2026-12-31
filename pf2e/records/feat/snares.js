@@ -5,7 +5,8 @@ import { ALREADY_TRAINED, BY_RANK } from '../../modules.js';
 
 const SNARE = { type: 'equipment', traits: ['snare'] };
 const RARE = ['rare', 'unique'];
-const line = (entry_id, ...not_encoded) => ({ entry_id, not_encoded });
+// In words among the sheet's abilities (fc82.72).
+const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const crafting = (target, by, args = {}) => ({ target, compute: BY_RANK, args: { rank: 'rank.skills.crafting', by, ...args } });
 // "common" snares, and the ones a feat gives access to by a trait (Snare Setter's uncommon kobold snares).
 const COMMON = [{ not_traits: ['uncommon', ...RARE] }, { not_traits: RARE, any_trait: { list: 'snares.access' } }];
@@ -54,12 +55,10 @@ export default [
     effects: [{ target: 'feat.{app}.rank', from: 'rank.skills.crafting', bonus_type: 'snares' },
       { target: 'feat.{app}.rank', compute: BY_RANK, args: { node: 'class.ranger', min: 1, rank: 'rank.skills.survival', by: [0, 1, 2, 3, 4] }, bonus_type: 'snares' },
       { target: 'snares.survival', from: 'class.ranger', bonus_type: 'snares' }, ...crafter.effects, crafterFormulas.effect, CLASS_DC],
-    choices: [crafterFormulas.choice, crafter.choice],
-    not_encoded: ['Snarecrafter Dedication: a ranger can use Survival for this archetype\'s prerequisites. The sheet checks Crafting'] },
+    choices: [crafterFormulas.choice, crafter.choice] },
   { entry_id: 'c82978ff-3b90-40f8-983a-54105b704d3d', effects: [{ target: 'snares.plentiful', value: 1 }] },
   // Snare Genius, Player Core 2 p. 22.
-  { entry_id: '165c8d76-eb7e-46b6-8359-ea9256e49ae4', nodes: genius.nodes, effects: genius.effects, choices: [genius.choice],
-    not_encoded: ['Snare Genius: a creature that critically fails its save against your snare and takes damage "is off-guard until the end of its next turn". Not on the sheet'] },
+  { entry_id: '165c8d76-eb7e-46b6-8359-ea9256e49ae4', nodes: genius.nodes, effects: [...genius.effects, says('snare_genius', 'Snare Genius', 'When a creature critically fails its saving throw against and takes damage from the initial effect of a snare you Crafted and deployed, that creature is off-guard until the end of its next turn.')], choices: [genius.choice] },
   // Snare Setter, Player Core 2 p. 22.
   { entry_id: '376c1f66-5756-4e27-a3e9-f361f1e8c329', nodes: { 'feat.{app}.replaced': { base: 0 } }, grants: [SNARE_CRAFTING],
     effects: [{ target: 'rank.skills.crafting', op: 'rank', value: 1 }, { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['crafting'] } },
@@ -67,8 +66,7 @@ export default [
     choices: [{ id: 'skill', level: 1, count: { node: 'feat.{app}.replaced' }, distinct: true, from: { list: 'skills' }, new: 'skill',
       text: 'If you were already trained in Crafting, you instead become trained in a skill of your choice.', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }] },
   // Snare Expert, Battlecry! p. 60.
-  { entry_id: 'cbaf3ae1-d340-45be-b253-4b40ba2f1a8b', grants: [SNARE_CRAFTING], effects: [CLASS_DC],
-    not_encoded: ['Snare Expert: "Snares you set within your favored location increase their Stealth DC by 2." Not on the sheet'] },
+  { entry_id: 'cbaf3ae1-d340-45be-b253-4b40ba2f1a8b', grants: [SNARE_CRAFTING], effects: [CLASS_DC, says('snare_expert', 'Snare Expert', 'Snares you set within your favored location increase their Stealth DC by 2.')] },
   // Powerful Snares, Core Rulebook p. 174.
   { entry_id: '775dd8df-338a-457d-9ebf-4ad2e4a5f573', effects: [CLASS_DC] },
   // Vicious Snares, Player Core 2 p. 23, Ancestry Guide p. 39: "an additional 1d6 precision damage", 2d6 if legendary in Crafting.
@@ -76,7 +74,7 @@ export default [
    
     not_encoded: ["Vicious Snares: its precision damage is shown on snares that print damage of their own. Add it yourself to one that takes its damage from something else (Bomb Snare)"] })),
   // Trapsmith Dedication and Gear Gnash, Guns & Gears p. 54, and Big Game Trapper, Pathfinder #175 p. 81.
-  line('b3e982cb-3215-4f14-8b41-d48daeb0f220', 'Trapsmith Dedication: what a snare built using gears does more isn\'t on the sheet'),
-  line('5b4e7845-09c0-4eab-b336-4a5f07c080f2', 'Gear Gnash: the second Thievery check against a snare that uses gears, and its damage, aren\'t on the sheet'),
-  line('d7c50fef-b6e9-4e4d-8233-b621700d1af5', 'Big Game Trapper: the size of creature that triggers a snare isn\'t on the sheet'),
+  { entry_id: 'b3e982cb-3215-4f14-8b41-d48daeb0f220', effects: [says('trapsmith_dedication', 'Trapsmith Dedication', 'If you choose to construct a snare using gears and a creature fails their saving throw against the snare, all creatures are concealed to that creature for 1 round, as a burst of steam obscures its vision.')] },
+  { entry_id: '5b4e7845-09c0-4eab-b336-4a5f07c080f2', effects: [says('gear_gnash', 'Gear Gnash', "Creatures attempting to Disable your snares that use gears must succeed at an additional Thievery check in order to disable the snare. On a failed check, while the snare doesn't fully trigger, the grinding mechanisms deal bludgeoning damage to the creature equal to half your level. The snare still triggers on a critical failure, as normal.")] },
+  { entry_id: 'd7c50fef-b6e9-4e4d-8233-b621700d1af5', effects: [says('big_game_trapper', 'Big Game Trapper', 'Each time you set a snare, you can choose Small, Medium, Large, or Huge. That snare can be triggered only by creatures of that size or larger.')] },
 ];

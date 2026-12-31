@@ -169,12 +169,14 @@ export function withPrerequisites(result) {
     // that feat's own included.
     const muses = by.filter((x) => !gone.has(x.parent) && nameOf(parents.get(x.parent) ?? { record: {} }) === MULTIFARIOUS_MUSE).flatMap((x) => readPrerequisite(x.record.json?.feat)).flatMap((p) => p.atoms ?? []).filter((x) => x?.link?.['game-obj'] === 'Muses');
     const performs = list(a.record.traits).includes('skill') && has.some((x) => nameOf(x) === VERSATILE_PERFORMANCE);
+    // The Snarecrafter archetype, Player Core 2 p. 216: "If you are a ranger, you can use Survival instead of Crafting for all prerequisites".
+    const survival = isClass('ranger') && list(a.record.json.feat.archetype).some((x) => x?.link?.['game-obj'] === 'Archetypes' && x.link.aonid === 265);
     // true, false, or undefined: not known.
     const holds = (x) => {
       if (!x) return undefined;
       if (x.attribute) return attributeAt(x.attribute) >= x.min;
       if (x.node) {
-        const r = Math.max(rankAt(x.node), performs && SOCIAL.includes(x.skill) ? rankAt('skills.performance') : 0);
+        const r = Math.max(rankAt(x.node), performs && SOCIAL.includes(x.skill) ? rankAt('skills.performance') : 0, survival && x.skill === 'crafting' ? rankAt('skills.survival') : 0);
         return r >= x.rank || (maybeRank(has, at, x) ? undefined : false);
       }
       // Warden spells: a focus spell the character has as a Ranger, whatever its traits (vindicator's mark has none). One picked on
