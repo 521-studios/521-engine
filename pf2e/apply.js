@@ -445,6 +445,25 @@ function dropLinkedStrikes(out, entry) {
 // last, by its base name, which dropLinkedStrikes and Monster Lab's rune box read.
 const linkTo = (x, name) => ({ alt: name, aonid: x.aonid, 'game-obj': x['game-obj'], name, type: 'link' });
 const ownLink = (x, name) => (isObject(x) && x.aonid !== undefined && x.aonid !== null && typeof x['game-obj'] === 'string' && name ? [linkTo(x, name)] : []);
+// The line's data beside its name (pxjpz, PFSRD2-Parser-ow0r's shape), from the ids on the catalog entry and on what the
+// data API applied to it. A person's own item has no game-id, so no data. A rune or material with no ids makes both unknown,
+// which pending says. A rune's grade is its level, given also for a rune with only one: the item doesn't say which those are.
+// Every rune and material is equipment: the data API leaves out game-obj on one with no aonid.
+const idsOf = (x, type) => {
+  const entry_type = type ?? lower(x?.['game-obj'] ?? '');
+  return isGameId(x?.['game-id']) && GEAR_TYPES.includes(entry_type) ? { game_id: x['game-id'], ...(isEntryId(x['entry-id']) ? { entry_id: x['entry-id'] } : {}), entry_type } : undefined;
+};
+const gearData = (item) => {
+  if (!idsOf(item)) return {};
+  // A grade's own name (graded, records.js), as published gear names it.
+  const variants = item.stat_block.variants;
+  const ids = { ...idsOf(item), qty: 1, ...(Array.isArray(variants) && variants.some((v) => v?.name === item.name) ? { variant: item.name } : {}) };
+  const { material, runes: etched } = item.stat_block;
+  const runes = (isBomb(item) || !Array.isArray(etched) ? [] : etched).map((r) => idsOf(r, 'equipment') && { ...idsOf(r, 'equipment'), ...(Number.isSafeInteger(r.level) ? { grade: r.level } : {}) });
+  const made = isObject(material) ? idsOf(material, 'equipment') && { ...idsOf(material, 'equipment'), ...(['low', 'standard', 'high'].includes(material.grade) ? { grade: material.grade } : {}) } : null;
+  if (runes.includes(undefined) || made === undefined) return { ...ids, pending: 'rune' };
+  return { ...ids, ...(runes.length ? { runes } : {}), ...(made ? { material: made } : {}) };
+};
 export const gearEntry = (item) => {
   // A bomb takes no runes (GM Core p. 244): its grade's dice aren't striking.
   const bomb = isBomb(item);
@@ -462,7 +481,7 @@ export const gearEntry = (item) => {
     ...(material ? ownLink(sb.material, material) : []),
     linkTo(item, base),
   ];
-  return { links, name, subtype: 'item', type: 'stat_block_section' };
+  return { links, name, subtype: 'item', type: 'stat_block_section', ...gearData(item) };
 };
 
 export const gearKind = (item) => {

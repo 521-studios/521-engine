@@ -1193,7 +1193,11 @@
           ],
           "name": "scale mail",
           "subtype": "item",
-          "type": "stat_block_section"
+          "type": "stat_block_section",
+          "game_id": "355874a3ee82aede102a257dc93eec28",
+          "entry_id": "b6cbea8d-254c-4550-af36-9267e3915101",
+          "entry_type": "armor",
+          "qty": 1
         },
         {
           "links": [
@@ -1207,7 +1211,11 @@
           ],
           "name": "longsword",
           "subtype": "item",
-          "type": "stat_block_section"
+          "type": "stat_block_section",
+          "game_id": "f6e1f719db33c2eabd15f4c9bbb0c9a1",
+          "entry_id": "f1f26751-97ee-43e1-b46c-e37d23b14bbc",
+          "entry_type": "weapons",
+          "qty": 1
         },
         {
           "links": [
@@ -1222,6 +1230,10 @@
           "name": "steel shield",
           "subtype": "item",
           "type": "stat_block_section",
+          "game_id": "b1bb53879e212d0294505979985c8041",
+          "entry_id": "7b81a7bb-bdf8-4c45-bb3a-ad5b7cde04e8",
+          "entry_type": "shields",
+          "qty": 1,
           "modifiers": [
             {
               "name": "Hardness 5",
