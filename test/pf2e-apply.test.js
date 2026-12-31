@@ -311,7 +311,7 @@ test('two saves sharing a DC: the sentence is left alone whichever is changed fi
   const near = breather('DC 41 Reflex, DC 43 Will.', [41, 43]);
   const rw = ability(apply(apply(near, set(A, 43)), set(B, 50)));
   const wr = ability(apply(apply(near, set(B, 50)), set(A, 43)));
-  assert.equal(rw.text, 'DC 41 Reflex, DC 43 Will.', 'Reflex onto Will\'s DC is left alone, and then so is Will: stale, never wrong');
+  assert.equal(rw.text, 'DC 43 Reflex, DC 43 Will.', 'Reflex follows onto Will\'s DC; whose the second is can\'t be told then, so Will is left: stale, never wrong');
   assert.equal(wr.text, 'DC 43 Reflex, DC 50 Will.');
   const bare = breather('DC 41 Reflex.', [41]);
   ability(bare).saving_throw.push({ lab_id: 'base.item.9', save_type: 'Will', text: 'see below' });
@@ -746,6 +746,69 @@ test('h1hn.65: setting an ability damage type or persistence rewords its text, a
   attack.stat_block.offense.offensive_actions[0].attack.text = 'Bites for 1d6+2 piercing.';
   const out = apply(attack, set(`${JAWS}/attack/damage/@base.piercing.0/damage_type`, 'slashing'));
   assert.equal(out.stat_block.offense.offensive_actions[0].attack.text, 'Bites for 1d6+2 piercing.', "a Strike's text isn't an ability's prose");
+});
+
+// 1n2za: an ability's checks (PFSRD2-Parser-2cby), in its own list and in its degrees of success.
+const check = (dc, text, subtype = 'action_check') => ({ subtype, text, dc, ...(subtype === 'action_check' ? { action: { name: 'Escape' } } : { skills: [{ name: 'Athletics' }] }) });
+const save = (dc, text = `DC ${dc}`, more = {}) => ({ subtype: 'save_dc', dc, text, ...more });
+const engulfer = (fields) => { const doc = wolf(); doc.stat_block.offense.offensive_actions.push({ name: 'Engulf', ability: { name: 'Engulf', subtype: 'ability', ...fields } }); return tagItems(doc, 'base'); };
+const ENGULF = '/stat_block/offense/offensive_actions/@base.engulf.0/ability';
+const edit = (doc, at, value) => ability(apply(doc, step('set', { target: `${ENGULF}/${at}/dc`, value })));
+
+test('a check and a save of one DC: an edit changes its own words only, and each entry keeps its number', () => {
+  const doc = engulfer({ text: 'DC 33, 2d10 bludgeoning, *Escape* DC 33, Rupture 25', saving_throw: [save(33)], checks: [check(33, 'Escape DC 33')] });
+  const [SAVE, CHECK] = ['saving_throw/@base.item.0', 'checks/@base.item.0'];
+  const escaped = edit(doc, CHECK, 30);
+  assert.deepEqual([escaped.text, escaped.checks[0].text, escaped.saving_throw[0].dc], ['DC 33, 2d10 bludgeoning, *Escape* DC 30, Rupture 25', 'Escape DC 30', 33]);
+  const saved = edit(doc, SAVE, 35);
+  assert.deepEqual([saved.text, saved.saving_throw[0].text, saved.checks[0].dc], ['DC 35, 2d10 bludgeoning, *Escape* DC 33, Rupture 25', 'DC 35', 33]);
+  assert.equal(ability(apply(apply(doc, step('set', { target: `${ENGULF}/${SAVE}/dc`, value: 30 })), step('set', { target: `${ENGULF}/${CHECK}/dc`, value: 28 }))).text, 'DC 30, 2d10 bludgeoning, *Escape* DC 28, Rupture 25');
+  const a = ability(doc);
+  assert.deepEqual([a.saving_throw[0], a.checks[0]].map((e) => proseSpan(a, e)?.start), [0, 34]);
+  // Two saves and skill checks of one DC (Soul Mask).
+  const mask = engulfer({ text: 'Break it with a DC 40 Athletics check or steal it with a DC 40 Thievery check, or attempt a DC 40 Fortitude save.', saving_throw: [save(40, 'DC 40 Fortitude save')], checks: [check(40, 'DC 40 Athletics check', 'skill_check'), check(40, 'DC 40 Thievery check', 'skill_check')] });
+  assert.equal(edit(mask, 'checks/@base.item.1', 20).text, 'Break it with a DC 40 Athletics check or steal it with a DC 20 Thievery check, or attempt a DC 40 Fortitude save.');
+  // Words that aren't there: whose number it is can't be told.
+  const lost = engulfer({ text: 'DC 33, Escape at DC 33', saving_throw: [save(33)], checks: [check(33, 'Escape DC 33')] });
+  assert.deepEqual([edit(lost, SAVE, 35).text, proseSpan(ability(lost), ability(lost).saving_throw[0])], ['DC 33, Escape at DC 33', null]);
+});
+
+test("a degree of success's own DCs follow in that degree's words", () => {
+  const doc = engulfer({ text: 'DC 33 Reflex.', failure: 'Grabbed (Escape DC 33).', critical_failure: 'Restrained (Escape DC 33), then a DC 25 Will save.', saving_throw: [save(33, 'DC 33 Reflex')],
+    degree_effects: [{ degree: 'failure', checks: [check(33, 'Escape DC 33')] }, { degree: 'critical_failure', checks: [check(33, 'Escape DC 33')], saving_throw: [save(25, 'DC 25 Will save')] }] });
+  const D = (i, list) => `degree_effects/@base.item.${i}/${list}/@base.item.0`;
+  const words = (a) => [a.text, a.failure, a.critical_failure];
+  assert.deepEqual(words(edit(doc, D(1, 'checks'), 30)), ['DC 33 Reflex.', 'Grabbed (Escape DC 33).', 'Restrained (Escape DC 30), then a DC 25 Will save.']);
+  assert.deepEqual(words(edit(doc, D(1, 'saving_throw'), 27)), ['DC 33 Reflex.', 'Grabbed (Escape DC 33).', 'Restrained (Escape DC 33), then a DC 27 Will save.']);
+  assert.deepEqual(words(edit(doc, 'saving_throw/@base.item.0', 31)), ['DC 31 Reflex.', 'Grabbed (Escape DC 33).', 'Restrained (Escape DC 33), then a DC 25 Will save.']);
+});
+
+test("a degree's check never takes another field's DC of the same number, one no entry stores", () => {
+  const doc = engulfer({ text: 'DC 33 Reflex.', failure: 'Grabbed (Escape DC 33).', degree_effects: [{ degree: 'failure', checks: [check(33, 'Escape DC 33')] }] });
+  const words = (a) => [a.text, a.failure];
+  assert.deepEqual(words(edit(doc, 'degree_effects/@base.item.0/checks/@base.item.0', 30)), ['DC 33 Reflex.', 'Grabbed (Escape DC 30).']);
+  assert.equal(proseSpan(ability(doc), ability(doc).degree_effects[0].checks[0]), null);
+  const leveled = ability(apply(doc, step('level', { by: 2, mode: 'move' })));
+  assert.deepEqual(words(leveled), ['DC 33 Reflex.', `Grabbed (Escape DC ${leveled.degree_effects[0].checks[0].dc}).`]);
+});
+
+test('a level move moves every check and degree DC on the spell DC table, and their words all at once', () => {
+  const moved = (from, to, fields) => { const doc = engulfer(fields); doc.stat_block.creature_type.level = from; return ability(apply(doc, step('level', { by: to - from, mode: 'move' }))); };
+  const dcs = (a) => [a, ...(a.degree_effects ?? [])].flatMap((x) => [...(x.saving_throw ?? []), ...(x.checks ?? [])]).map((e) => e.dc);
+  const a = moved(5, 6, { text: 'DC 22 Reflex, Escape DC 22.', failure: 'Grabbed (Escape DC 20) until it passes a DC 15 flat check.', saving_throw: [save(22, 'DC 22 Reflex'), save(15, 'DC 15 flat check', { save_type: 'Flat Check' })], checks: [check(22, 'Escape DC 22')],
+    degree_effects: [{ degree: 'failure', checks: [check(20, 'Escape DC 20')], saving_throw: [save(15, 'DC 15 flat check', { save_type: 'Flat Check' })] }] });
+  const [s, flat, c, dflat, d] = dcs(a);
+  assert.deepEqual([flat, dflat, s === c, s > 22, d > 20], [15, 15, true, true, true]);
+  assert.deepEqual([a.text, a.failure], [`DC ${s} Reflex, Escape DC ${s}.`, `Grabbed (Escape DC ${d}) until it passes a DC 15 flat check.`]);
+  // One DC lands on another's old one: neither is changed twice.
+  for (const [from, to] of [[5, 8], [8, 5]]) {
+    const b = moved(from, to, { text: 'DC 26 Reflex, DC 24 Will, Escape DC 22.', saving_throw: [save(26, 'DC 26 Reflex'), save(24, 'DC 24 Will')], checks: [check(22, 'Escape DC 22')] });
+    const [x, y, z] = dcs(b);
+    assert.equal(b.text, `DC ${x} Reflex, DC ${y} Will, Escape DC ${z}.`);
+    assert.ok(x !== 26 && y !== 24 && z !== 22);
+  }
+  const both = moved(5, 8, { text: 'DC 24 Reflex and DC 24 Will.', saving_throw: [save(24), save(24)] });
+  assert.equal(both.text, `DC ${both.saving_throw[0].dc} Reflex and DC ${both.saving_throw[0].dc} Will.`, 'two that move alike need no telling apart');
 });
 
 // mchxw (521-Architect): a gear line's data after its name changes, in PFSRD2-Parser-ow0r's shape.

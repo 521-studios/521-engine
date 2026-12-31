@@ -295,42 +295,61 @@ const FLAT_AFTER = /^ (?:[\w-]+ )?flat check/i;
 // "A DC 15 flat check, or a DC 20 Will save": a flat check that has its DC already doesn't take the next one.
 const FLAT_DONE = /\bDC \d+ (?:[\w-]+ )?flat check/gi;
 const isDcAt = (before, after) => DC_LEAD.test(before) && !FLAT_BEFORE.test(before.replace(FLAT_DONE, '')) && !FLAT_AFTER.test(after);
-// The rewrites waiting for the end of the effect group being applied: map -> key -> { dc, other } -> old -> new. A dc's
-// are written only where the text has a DC, any other number's only where it hasn't. Done together, so a number one
-// rewrite writes is never rewritten again by the next (two saves 2 apart under +2).
+// The rewrites waiting to be written: map -> key -> old -> new. A dc's go only where the text has a DC, any other number's
+// only where it hasn't. Done together, so a number one rewrite writes is never rewritten again by the next (two saves 2 apart
+// under +2). A DC's wait for the end of the whole change (raose): an ability's saves and checks are different targets, so a
+// save of 22 and an Escape of 20 under -2 must not both read 18. Any other number's wait for the end of its effect group, since
+// a later effect of the change may read a name or a formula.
 let pendingText = null;
+let pendingDcs = null;
+const newBatch = () => ({ rewrites: new Map(), first: new Map() });
 function updateSiblingText(statBlock, target, rv, oldVal, newVal) {
   if (oldVal === newVal) return;
-  const kind = segmentsOf(target).at(-1) === 'dc' ? 'dc' : 'other';
-  const keys = kind === 'dc' ? [...DISPLAY_TEXT_KEYS, ...DC_TEXT_KEYS] : DISPLAY_TEXT_KEYS;
+  const dc = segmentsOf(target).at(-1) === 'dc';
+  const batch = dc ? pendingDcs : pendingText;
+  // A number the batch has already changed: its text still says the one it had first. Otherwise the first new value for an old one wins.
+  const again = dc && batch.first.has(rv.parent);
+  const old = again ? batch.first.get(rv.parent) : oldVal;
+  if (dc) batch.first.set(rv.parent, old);
   for (const m of ancestorsOf(statBlock, target, rv.parent)) {
-    if (!pendingText.has(m)) pendingText.set(m, new Map());
-    const byKey = pendingText.get(m);
-    for (const key of keys) {
+    if (!batch.rewrites.has(m)) batch.rewrites.set(m, new Map());
+    const byKey = batch.rewrites.get(m);
+    for (const key of dc ? [...DISPLAY_TEXT_KEYS, ...DC_TEXT_KEYS] : DISPLAY_TEXT_KEYS) {
       if (typeof m[key] !== 'string') continue;
-      if (!byKey.has(key)) byKey.set(key, { dc: new Map(), other: new Map() });
-      const olds = byKey.get(key)[kind];
-      if (!olds.has(formatNum(oldVal))) olds.set(formatNum(oldVal), formatNum(newVal));
+      if (!byKey.has(key)) byKey.set(key, new Map());
+      const olds = byKey.get(key);
+      if (again || !olds.has(formatNum(old))) olds.set(formatNum(old), formatNum(newVal));
     }
   }
 }
-function withTextBatch(fn) {
-  pendingText = new Map();
+function withDcBatch(fn) {
+  if (pendingDcs) return fn();
+  pendingDcs = newBatch();
+  try {
+    return fn();
+  } finally {
+    const batch = pendingDcs;
+    pendingDcs = null;
+    writeText(batch, true);
+  }
+}
+const withTextBatch = (fn) => withDcBatch(() => {
+  pendingText = newBatch();
   try {
     fn();
   } finally {
-    flushText();
+    const batch = pendingText;
+    pendingText = null;
+    writeText(batch, false);
   }
-}
-function flushText() {
-  const batch = pendingText;
-  pendingText = null;
-  for (const [m, byKey] of batch) {
+});
+function writeText({ rewrites }, dc) {
+  for (const [m, byKey] of rewrites) {
     for (const [key, olds] of byKey) {
       if (typeof m[key] !== 'string') continue;
       // (?!\d), not a consumed boundary, so "27/29" still finds the 29.
-      const pattern = new RegExp(`(^|[^\\d])(${[...olds.dc.keys(), ...olds.other.keys()].map(escapeRegExp).join('|')})(?!\\d)`, 'g');
-      m[key] = m[key].replace(pattern, (was, a, n, at, all) => `${a}${olds[isDcAt(all.slice(0, at) + a, all.slice(at + was.length)) ? 'dc' : 'other'].get(n) ?? n}`);
+      const pattern = new RegExp(`(^|[^\\d])(${[...olds.keys()].map(escapeRegExp).join('|')})(?!\\d)`, 'g');
+      m[key] = m[key].replace(pattern, (was, a, n, at, all) => (isDcAt(all.slice(0, at) + a, all.slice(at + was.length)) === dc ? `${a}${olds.get(n)}` : was));
     }
   }
 }
@@ -606,6 +625,7 @@ function applyReplace(statBlock, rv, eff) {
   const value = clone(eff.value); // the template's own object stays its own
   if (Array.isArray(eff.keep) && isObject(old) && isObject(value)) for (const k of eff.keep) if (Object.hasOwn(old, k)) value[k] = old[k];
   set(rv, value);
+  if (typeof value === 'string') pendingDcs?.rewrites.get(rv.parent)?.delete(rv.key); // new words: an earlier DC change isn't about them
   if (isNumber(old) && isNumber(eff.value)) updateSiblingText(statBlock, eff.target, rv, old, eff.value);
 }
 
@@ -1029,6 +1049,10 @@ function applyChange(statBlock, change, pool, sections) {
   // A malformed remove_item fails before anything applies, even where its target resolves to nothing (c6b6).
   for (const eff of change.effects ?? []) if (isObject(eff) && eff.operation === 'remove_item') removedNames(eff);
   checkMarks(change.effects ?? [], pool, sections);
+  withDcBatch(() => applyGroups(statBlock, change, pool, sections));
+  moveKnowledgeDcs(statBlock, level, statBlock.creature_type?.level);
+}
+function applyGroups(statBlock, change, pool, sections) {
   for (const effects of groupEffects(change.effects ?? [])) {
     if (effects[0].operation === 'add_items') {
       for (const eff of effects) {
@@ -1046,7 +1070,6 @@ function applyChange(statBlock, change, pool, sections) {
     // At once, so an item this change adds later, already at the new level, isn't moved again (6vuhg).
     moveLevelValues(statBlock, was, statBlock.creature_type?.level, warn);
   }
-  moveKnowledgeDcs(statBlock, level, statBlock.creature_type?.level);
 }
 
 // ---- add_items: a template's abilities, from its pool or its sections ----
