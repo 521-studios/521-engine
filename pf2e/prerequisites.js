@@ -8,7 +8,7 @@
 // *Stealth*"), an attribute ("Strength +2", legacy "Strength 14"), and a feat, class feature, heritage or subclass by the link print gives its name.
 // A familiar's ability says what it needs in its record's needs (records/familiar_ability), read as of now.
 // Everything is as it was at the level the feat was taken, with all that was gained at that level. A daily pick is as of now.
-import { entryId } from './records.js';
+import { entryId, orderId } from './records.js';
 import { OVERLAYS } from './records/index.js';
 import { SKILL_ATTRIBUTES } from './rules.js';
 
@@ -55,7 +55,9 @@ export function readPrerequisite(feat) {
   const links = list(feat?.links);
   return String(typeof feat?.prerequisite === 'string' ? feat.prerequisite : '').split(';').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean).map((text) => {
     const names = [];
-    const bare = text.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, (_, n) => `\u0001${names.push(n.trim()) - 1}\u0001`).replace(/\b(in )?either (?=\u0001)/i, '$1');
+    // "[Druid] *animal order*", on a feat two classes have: only that class's, and not checked for another.
+    const [, only] = /^\[(\w+)\] /.exec(text) ?? [];
+    const bare = (only ? text.slice(only.length + 3) : text).replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, (_, n) => `\u0001${names.push(n.trim()) - 1}\u0001`).replace(/\b(in )?either (?=\u0001)/i, '$1');
     const [or, and] = [/\bor\b/i.test(bare), /\band\b/i.test(bare)];
     // "master in either *Arcana* or *Nature*, expert in the other", "..., depending on bloodline": any one of them isn't enough.
     if ((or && and) || /\b(?:as well as|the other|depending)\b/i.test(bare)) return { text };
@@ -78,7 +80,7 @@ export function readPrerequisite(feat) {
       return { link, name };
     });
     // "trained in *Intimidation* and at least one of *Arcana*, *Nature*...": a list with a piece that isn't read may not be all of them.
-    return or || atoms.every(Boolean) ? { text, any: or, atoms } : { text };
+    return { text, ...(only ? { only } : {}), ...(or || atoms.every(Boolean) ? { any: or, atoms } : {}) };
   });
 }
 
@@ -107,7 +109,7 @@ export function withPrerequisites(result) {
       const [, name, level] = /^(.+) \(level (\d+)\)$/.exec(l) ?? [];
       for (const f of name ? list(json?.class?.features) : []) if (lower(f?.name) === lower(name) && f.level === Number(level)) said.push(...ranked(f.text, f.level));
     }
-    vague.set(a, { text: lower(texts.join('\n')), said });
+    vague.set(a, { text: lower(texts.join('\n')), said, unread: rules.some((l) => /its rules aren't read yet$/.test(l)) });
   }
   const maybe = (has, word) => has.some((a) => vague.get(a)?.text.includes(word));
   const maybeRank = (has, at, { node, skill }) => {
@@ -172,6 +174,12 @@ export function withPrerequisites(result) {
       }
       const { link, name } = x;
       const muse = link['game-obj'] === 'Muses';
+      // An order you belong to: your own, one it's a variant of, or Order Explorer's. One that isn't read may give more.
+      if (link['game-obj'] === 'DruidicOrders') {
+        const paths = new Set(has.map((y) => y.path));
+        const entry = list(result.held?.['druid.orders']).find((e) => e.id === orderId(name));
+        return list(entry?.sources).some((s) => paths.has(s.slice(s.lastIndexOf('@') + 1))) || (has.some((y) => vague.get(y)?.unread && /\border\b/.test(vague.get(y).text)) ? undefined : false);
+      }
       if (has.some((y) => same(link, name, y)) || (muse && muses.some((m) => id(link, m.link) || lower(m.name) === lower(name)))) return true;
       if (FEATURES.has(link['game-obj']) && !features().has(lower(name))) return undefined;
       // A subclass can come from a feat that says only "choose a muse".
@@ -179,7 +187,8 @@ export function withPrerequisites(result) {
     };
     const lacks = [];
     const unread = [];
-    for (const { text, any, atoms } of readPrerequisite(feat)) {
+    for (const { text, any, atoms, only } of readPrerequisite(feat)) {
+      if (only && !live.some((x) => x.record.type === 'class' && nameOf(x) === lower(only))) { unread.push(plain(text)); continue; }
       const got = atoms?.map(holds) ?? [undefined];
       const met = any ? got.includes(true) || (got.includes(undefined) ? undefined : false) : !got.includes(false) && (got.includes(undefined) ? undefined : true);
       if (met === false) lacks.push(plain(text));

@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
-import { mergeOverlay, overlayFor, ownRecord, printedRules } from '../pf2e/records.js';
+import { ORDER_FEATS, mergeOverlay, orderId, overlayFor, ownRecord, printedRules } from '../pf2e/records.js';
 import { characterDocument } from '../pf2e/character.js';
+import { withPrerequisites } from '../pf2e/prerequisites.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { validate } from './helpers/json-schema.js';
 
@@ -13,7 +14,13 @@ const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/publis
 const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
 const DRUID = read('classes/player_core/druid');
 const FEAT = Object.fromEntries('animal_empathy_druid plant_empathy shield_block'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
-const published = new Map([DRUID, ...Object.values(FEAT), read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
+const ORDERS = Object.fromEntries(Object.entries({
+  player_core: 'animal leaf storm untamed', core_rulebook: 'animal leaf storm wild', secrets_of_magic: 'flame stone wave', pathfinder_202_severed_at_the_root: 'cultivation spore',
+}).flatMap(([book, names]) => names.split(' ').map((n) => [`${book}/${n}`, read(`subclasses/${book}/${n}`)])));
+const [LEAF, ANIMAL, UNTAMED, WILD, SPORE, CULTIVATION] = ['player_core/leaf', 'player_core/animal', 'player_core/untamed', 'core_rulebook/wild', 'pathfinder_202_severed_at_the_root/spore', 'pathfinder_202_severed_at_the_root/cultivation'].map((k) => ORDERS[k]);
+const FIRST = ['player_core/animal_companion', 'player_core/leshy_familiar', 'player_core/storm_born', 'player_core/untamed_form', 'core_rulebook/animal_companion', 'core_rulebook/leshy_familiar', 'core_rulebook/storm_born', 'core_rulebook/wild_shape',
+  'secrets_of_magic/fire_lung', 'secrets_of_magic/shore_step', 'secrets_of_magic/steadying_stone'].map((p) => read(`feats/${p}`));
+const published = new Map([DRUID, ...Object.values(FEAT), ...Object.values(ORDERS), ...FIRST, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -28,6 +35,7 @@ function druid({ level = 1, more = [], steps = [] } = {}) {
   const r = build(ROOT, [...picks.map(([slot, p], i) => ({ kind: 'choice', id: id(i + 1), v: 1, params: { slot, pick: p.sources ? refOf(p) : p } })), ...steps], recordFor, { registry: REGISTRY, lists: LISTS });
   return Object.assign(r, { n: (x) => r.graph.resolve(x), doc: () => characterDocument(r, { name: 'X' }) });
 }
+const ORDER = `${CLASS}/druidic-order/order`;
 const codes = (r) => r.marks.map((m) => [m.code, m.reason]);
 // A made-up spell on the records.
 function spell(name, rank, traits) {
@@ -85,4 +93,59 @@ test('prepared spells are any primal one of the slot\'s rank or lower; an uncomm
   for (const [slot, s] of [['prepare-1', wall], ['prepare-1', holy], ['prepare-1', spark], ['prepare-cantrips', bolt]]) assert.deepEqual(marks(slot, s), [['off_list', 'rule']], `${slot} ${s.name}`);
   assert.deepEqual(marks('prepare-1', rare), [['off_list', 'ask']]);
   assert.deepEqual(druid({ more: [[`${S}/learned`, rare], [`${S}/prepare-1`, rare]] }).marks.filter((m) => m.slot === `${S}/prepare-1`), []);
+});
+
+test('every published order at 1st level: skill, feat, order spell, membership and anathema are print\'s', () => {
+  assert.equal(Object.keys(ORDERS).length, 13);
+  for (const [k, o] of Object.entries(ORDERS)) {
+    const r = withPrerequisites(druid({ more: [[ORDER, o]] }));
+    const links = [o.subclass, ...(o.subclass.sections ?? [])].flatMap((x) => x.links ?? []);
+    const of = (kind) => links.find((l) => l['game-obj'] === kind);
+    // Its own feat's prerequisite is met: a grant isn't checked, so nothing is marked.
+    assert.deepEqual(r.marks, [], k);
+    const skill = of('Skills').name.toLowerCase();
+    assert.deepEqual(['rank.skills', 'skills.class_trains', 'class.druid.trains'].map((n) => r.n(`${n}.${skill}`)), [1, 1, 1], k);
+    const focus = r.held['spells.focus'].find((e) => e.aonid === of('Spells').aonid);
+    assert.deepEqual([focus?.name, focus?.block, r.n('focus_points') >= 1], [of('Spells').name.toLowerCase(), 'Druid Order Spells', true], k);
+    assert.ok(r.doc().json.character.feats.some((f) => f.feat.name === of('Feats').name && f.kind === 'class'), k);
+    const variant = ['Cultivation', 'Spore'].includes(o.name);
+    assert.deepEqual(r.held['druid.orders'].map((e) => e.id).sort(), [orderId(o.name), ...(variant ? ['leaf'] : [])].sort(), k);
+    const { text } = r.held['abilities.automatic'].find((e) => e.id === `${orderId(o.name)}_order_anathema`);
+    assert.ok(o.subclass.sections ? o.subclass.sections.some((x) => x.text === text) : o.subclass.text.endsWith(text) && /^[A-Z].*anathema to your order/.test(text), `${k}: ${text}`);
+    const lines = r.not_encoded.flatMap((x) => x.rules).filter((l) => l.startsWith(`${o.name}: `));
+    assert.deepEqual(lines, { 'core_rulebook/leaf': 1, 'core_rulebook/storm': 1, 'pathfinder_202_severed_at_the_root/spore': 1 }[k] ? lines.slice(0, 1) : [], k);
+    assert.equal(lines.length > 0, ['core_rulebook/leaf', 'core_rulebook/storm', 'pathfinder_202_severed_at_the_root/spore'].includes(k), k);
+    assert.deepEqual(validate(schema.$defs.pf2e_character_section, r.doc().json.character, schema), [], k);
+  }
+});
+
+test('the table of order feats is the published records\'', () => {
+  assert.deepEqual(Object.keys(ORDER_FEATS).map(Number).sort((a, b) => a - b), FIRST.map((f) => f.aonid).sort((a, b) => a - b));
+  for (const f of FIRST) assert.deepEqual(ORDER_FEATS[f.aonid], refOf(f), f.name);
+});
+
+test('an order\'s prerequisite: yours, or the one yours is a variant of, as of the feat\'s level', () => {
+  const take = (order, name, { level = 4, slot = 'druid-feat-2', steps = [] } = {}) => {
+    const f = { ...JSON.parse(JSON.stringify(FIRST[0])), name: `Needs ${name}`, 'entry-id': `made:needs-${name}` };
+    Object.assign(f.feat, { prerequisite: `*${name}*`, links: [{ name, 'game-obj': name.includes('instinct') ? 'Instincts' : 'DruidicOrders', aonid: 1, type: 'link' }] });
+    published.set(f['entry-id'], f);
+    const r = withPrerequisites(druid({ level, more: [[ORDER, order], [`${CLASS}/${slot}`, f]], steps }));
+    return [r.marks.filter((m) => m.code === 'prerequisite').length, r.prerequisites.length];
+  };
+  const [met, lacking] = [[0, 0], [1, 0]];
+  assert.deepEqual([take(LEAF, 'leaf order'), take(SPORE, 'leaf order'), take(CULTIVATION, 'leaf order'), take(LEAF, 'spore order'), take(ANIMAL, 'leaf order')], [met, met, met, lacking, lacking]);
+  assert.deepEqual([take(WILD, 'untamed order'), take(UNTAMED, 'wild order')], [met, met], 'the remaster renamed it');
+  assert.deepEqual(take(ANIMAL, 'animal instinct')[0], 1, "a Barbarian's instinct isn't an order");
+  // An order gained at 4th doesn't help a feat of 2nd level.
+  const joins = (level) => ({ kind: 'give', id: id(40), v: 1, params: { level, record: { json: { name: 'Joins', effects: [{ target: 'druid.orders', op: 'add', entry: { id: 'leaf' } }] } } } });
+  assert.deepEqual([take(ANIMAL, 'leaf order', { steps: [joins(4)] }), take(ANIMAL, 'leaf order', { steps: [joins(2)] }), take(ANIMAL, 'leaf order', { slot: 'druid-feat-4', steps: [joins(4)] })], [lacking, met, met]);
+  // "[Druid] *animal order*".
+  const companion = (order) => withPrerequisites(druid({ level: 2, more: [[ORDER, order], [`${CLASS}/druid-feat-2`, FIRST[0]]] })).marks.filter((m) => m.code === 'prerequisite').map((m) => m.text);
+  assert.deepEqual([companion(ANIMAL), companion(LEAF)], [[], ['[Druid] animal order']]);
+});
+
+test('Untamed, and legacy Wild, have two order spells, so 2 Focus Points; the others 1', () => {
+  const points = (o) => { const r = druid({ more: [[ORDER, o]] }); return [r.n('focus_points'), r.held['spells.focus'].map((e) => e.name).sort()]; };
+  assert.deepEqual([points(UNTAMED), points(WILD), points(LEAF)], [[2, ['untamed form', 'untamed shift']], [2, ['wild morph', 'wild shape']], [1, ['cornucopia']]]);
+  for (const [f, name] of [[FIRST[3], 'untamed form'], [FIRST[7], 'wild shape']]) assert.equal(recordFor(refOf(f)).effects[0].entry.aonid, f.feat.links.find((l) => l.name === name && l['game-obj'] === 'Spells').aonid);
 });
