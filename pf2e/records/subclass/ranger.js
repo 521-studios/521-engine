@@ -38,14 +38,12 @@ export default [
       ...RECALLS.map((s) => ranked(`skills.${s}`, `rank.skills.${s}`, [0, 0, 0, 4, 4], { situation: RECALL_PREY })),
       { target: 'outwit.master', value: 1, ...MASTER }],
   })),
-  // Vindication, for Vindicators, who "learn warden spells as divine spells instead of primal spells". The trait is ours, for the
+  // Vindication, for Vindicators, whose archetype makes their warden spells divine (archetype/vindicator.js). The trait is ours, for the
   // choice's filter. At 17th only "divine spell attack rolls" go to +2.
   { entry_id: '6fe8a375-5e72-4104-bd38-8cfc5b855416', traits: ['vindicator'], entry: { id: 'vindication', name: 'Vindication' },
-    effects: [...[...WARDEN, wardenSpell("vindicator's mark", 2148),
-      { target: 'spellcasting.ranger.tradition', op: 'remove', entry: { id: 'primal' } }, { target: 'spellcasting.ranger.tradition', op: 'add', entry: { id: 'divine', name: 'Divine' } }].map((e) => ({ ...e, part: 'vindicator' })),
+    effects: [...[...WARDEN, wardenSpell("vindicator's mark", 2148)].map((e) => ({ ...e, part: 'vindicator' })),
       spellAttack('spellcasting.*.attack', 1), spellAttack('spells.innate_attack', 1),
       spellAttack('spellcasting.ranger.attack', 2, MASTER), spellAttack('spellcasting.*.attack', 2, { ...MASTER, where: { tradition: 'divine' } }),
       penalty('vindication', 1), { target: 'abilities.automatic', op: 'remove', entry: { id: 'vindication' }, ...MASTER }, penalty('vindication_master', 2, MASTER)],
-    not_encoded: ["Vindication: the Vindicator archetype's own adjustments (a deity and its sanctification, Religion instead of Nature, your deity's favored weapon) aren't on the sheet",
-      'Vindication: at 17th level its bonus to "divine spell attack rolls" is +2, but divine innate spells, and those of a class whose tradition is a choice, show +1'] },
+    not_encoded: ['Vindication: at 17th level its bonus to "divine spell attack rolls" is +2, but divine innate spells, and those of a class whose tradition is a choice, show +1'] },
 ];

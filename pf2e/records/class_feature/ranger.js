@@ -18,7 +18,7 @@ export default [
     effects: [...PREY_CHECKS.map(([target, situation]) => ({ target, value: 2, bonus_type: 'circumstance', situation })),
       text('hunt_prey', 'Hunt Prey', "You ignore the penalty for making ranged attacks within your second range increment against the prey you're hunting.")],
   }),
-  // The Vindication edge is for Vindicators: until the Dedication feat puts it on the list, the GM's call (521-Architect).
+  // The Vindication edge is for Vindicators: the archetype puts it on the list, and for any other Ranger it's the GM's call (521-Architect).
   feature('hunters-edge', "Hunter's Edge", {
     nodes: { 'ranger.vindicator': { list: true } },
     choices: [{ id: 'edge', level: 1, from: { type: 'subclass', class: 'ranger', kind: 'hunters_edge', any: [{ not_traits: ['vindicator'] }, { on_list: { list: 'ranger.vindicator', off: 'for Vindicators' } }] } }],

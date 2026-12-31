@@ -350,7 +350,12 @@ test('the Fighter: its printed rules, every named feature up to 20th level grant
 });
 
 test('a class with one key attribute gives it as effects; one printed with or_other is the overlay\'s; unknown words are not_encoded', () => {
-  const cls = (key, extra = {}) => printedRules({ name: 'Test', class: { key_attribute: key, proficiencies: extra } });
+  const cls = (key, extra = {}) => {
+    const r = printedRules({ name: 'Test', class: { key_attribute: key, proficiencies: extra } });
+    // Every class has the optional class archetype choice (fc82.66).
+    assert.ok(r.choices.some((c) => c.id === 'class-archetype' && c.optional === true));
+    return { ...r, choices: r.choices.filter((c) => c.id !== 'class-archetype') };
+  };
   const wizard = cls({ attributes: ['Intelligence'] });
   assert.deepEqual([wizard.choices.length, wizard.effects.filter((e) => e.target !== 'hp_max')], [0, [{ target: 'boosts.int', value: 1 }, { target: 'class_dc', from: 'attributes.int', bonus_type: 'ability' }, { target: 'key_attribute.int', value: 1 }]]);
   const rogue = cls({ attributes: ['Dexterity'], or_other: true, text: 'Dexterity or an option from rogue\'s racket.' });
@@ -362,9 +367,9 @@ test('a class with one key attribute gives it as effects; one printed with or_ot
   assert.ok(odd.effects.some((e) => e.target === 'rank.skills.religion' && e.value === 1));
   // Malformed records don't throw either; Monk's wording of its additional skills reads.
   assert.deepEqual(printedRules({ class: { advancement: { levels: [{ level: 1, features: ['x feat'] }] } } }).not_encoded, ['A class with no name']);
-  assert.deepEqual(printedRules({ name: 'X', class: { advancement: { levels: [null, 3] } } }).choices, []);
+  assert.deepEqual(printedRules({ name: 'X', class: { advancement: { levels: [null, 3] } } }).choices.map((c) => c.id), ['class-archetype']);
   const monk = printedRules({ name: 'Monk', class: { proficiencies: { additional_skills: 4, skills: [{ name: 'a number of skills equal to 4 plus your Intelligence modifier', rank: 'trained' }] } } });
-  assert.deepEqual([monk.not_encoded, monk.choices.map((c) => c.id)], [['Key attribute: not printed'], ['skills']]);
+  assert.deepEqual([monk.not_encoded, monk.choices.map((c) => c.id)], [['Key attribute: not printed'], ['skills', 'class-archetype']]);
 });
 
 test('shippedRecords lists our own records with the fields a host filters on, the rules root left out', () => {
@@ -377,7 +382,7 @@ test('shippedRecords lists our own records with the fields a host filters on, th
     assert.deepEqual(validate(schema.$defs.choice_params, { slot: 'root/x', pick: r.ref }, schema), [], r.id);
   }
   assert.deepEqual(all.find((r) => r.id === 'pf2e:animal-attack:claw'), { ref: { id: 'pf2e:animal-attack:claw', name: 'Claw', book: 'Howl of the Wild', page: 23 }, id: 'pf2e:animal-attack:claw', name: 'Claw', type: 'weapon', traits: ['agile', 'finesse', 'unarmed'], book: 'Howl of the Wild', page: 23 });
-  assert.equal(all.filter((r) => r.type === 'class_feature').length, 128);
+  assert.equal(all.filter((r) => r.type === 'class_feature').length, 129);
 });
 
 test('weapon specialization reads the Strike\'s own ranks: nothing when trained, an advanced weapon\'s group rank its own', () => {

@@ -20,7 +20,7 @@ const NUMBERS = {
 };
 const ATTRIBUTE = /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) (?:\+(\d)|(\d\d))$/;
 // The published kinds of record the engine applies under their own ids, and the word print puts after a subclass's name.
-const KINDS = new Set(['Feats', 'Heritages', 'ArcaneSchools', 'ArcaneThesis', 'Bloodlines', 'Causes', 'ConsciousMinds', 'Doctrines', 'DruidicOrders', 'Eidolons', 'HuntersEdge', 'HybridStudies', 'Innovations',
+const KINDS = new Set(['Archetypes', 'Feats', 'Heritages', 'ArcaneSchools', 'ArcaneThesis', 'Bloodlines', 'Causes', 'ConsciousMinds', 'Doctrines', 'DruidicOrders', 'Eidolons', 'HuntersEdge', 'HybridStudies', 'Innovations',
   'Instincts', 'Methodologies', 'Muses', 'Mysteries', 'Patrons', 'Practices', 'Rackets', 'ResearchFields', 'Styles', 'SubconsciousMinds', 'Ways']);
 const NOUN = /^(?: (?:muse|racket|doctrine|order|instinct|innovation|methodology|mystery|cause|practice|subconscious mind|conscious mind|hybrid study|research field))?$/;
 // Links that name a class feature: matched by name, since a feature has no id of its own.
@@ -52,7 +52,8 @@ const features = () => (named ??= new Set(OVERLAYS.filter((o) => o.type === 'cla
 // A prerequisite's parts: { text, any, atoms }, atoms undefined for one that isn't read. An atom is { rank, node, skill? },
 // { attribute, min }, { link, name }, { focus: a class whose focus spells count } or undefined.
 export function readPrerequisite(feat) {
-  const links = list(feat?.links);
+  // A class archetype's name isn't linked where it's a prerequisite ("*Vindicator*"), but the feat's own archetype is.
+  const links = [...list(feat?.links), ...list(feat?.archetype).map((x) => x?.link).filter(Boolean)];
   return String(typeof feat?.prerequisite === 'string' ? feat.prerequisite : '').split(';').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean).map((text) => {
     const names = [];
     // "[Druid] *animal order*", on a feat two classes have: only that class's, and not checked for another.

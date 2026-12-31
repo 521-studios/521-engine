@@ -215,16 +215,19 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   };
   // A grant shown only while a node is above 0 (Warpriest's Deadly Simplicity, fc82.54).
   const hidden = (a) => typeof a.via?.shown_while === 'string' && (has.has(a.via.shown_while) ? graph.resolve(a.via.shown_while) : 0) <= 0;
-  const feats = applications.filter((a) => a.record.type === 'feat' && !hidden(a))
+  const feats = applications.filter((a) => a.record.type === 'feat' && !hidden(a) && !a.ended)
     .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), ...picked(a), ...(a.via?.daily === true ? { daily: true } : {}), path: a.path }))
     .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
-  const features = applications.filter((a) => a.record.type === 'class_feature')
+  const features = applications.filter((a) => a.record.type === 'class_feature' && !a.ended)
     .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name, path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path)); // a given one has no slot: first
   // A class's subclass (fc82.41: the Rogue's racket), with what its own choices hold.
-  const subclasses = applications.filter((a) => a.record.type === 'subclass')
+  const subclasses = applications.filter((a) => a.record.type === 'subclass' && !a.ended)
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), kind: a.record.kind, subclass: refOf(a), ...picked(a), path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
+  // A class archetype (fc82.66), and the parts of the class it replaces, by name.
+  const archetype = applications.find((a) => a.record.type === 'archetype' && a.parent !== undefined);
+  const replaced = (result.replaced ?? []).filter((x) => x.by === archetype?.path).map((x) => x.name);
   // The deity a class's Deity feature holds (fc82.54), written as a subclass is.
   const deities = applications.filter((a) => a.record.type === 'deity')
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), deity: refOf(a), ...picked(a), path: a.path }))
@@ -281,6 +284,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
     feats: feats.map(({ path, ...f }) => f),
     class_features: features.map(({ path, ...f }) => f),
     ...(subclasses.length ? { subclasses: subclasses.map(({ path, ...s }) => s) } : {}),
+    ...(archetype ? { class_archetype: { archetype: refOf(archetype), slot: archetype.slot, ...(replaced.length ? { replaced } : {}) } } : {}),
     ...(deities.length ? { deities: deities.map(({ path, ...x }) => x) } : {}),
     ...(spellcasting.length ? { spellcasting: spellcasting.map(({ node, ...s }) => s) } : {}),
     // Everything put on the character without a slot (fc82.19 c): by level, then step id. A given feat or class feature
