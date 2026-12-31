@@ -1,6 +1,6 @@
 // Familiar and master abilities: Player Core's (pp. 212-214), the Pet feat's (p. 259), which a familiar can have too, and those only
 // other books have (fc82.60). Records of our own until pfsrd2-data has them (bd_521Studios-jylja). Each has its AoN Familiars
-// id, so a published one can take its place. An older version of one here does the same, so it has no record. needs: what print
+// id, so a published one can take its place. An older version of one here has no record: the newest stands for it. needs: what print
 // says you or the familiar must have, checked beside the feats' prerequisites (pf2e/prerequisites.js); infused reagents and
 // Quick Alchemy wait for the Alchemist, and are only in the text. The Pet feat is at the end, since its options are these.
 import { BY_RANK, WHEN_NODE } from '../../modules.js';
