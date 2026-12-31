@@ -1059,9 +1059,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         }
       } else if (k === 'not_on_list') {
         // { list, off }: that list has no entry for it from another choice, at any rank (Esoteric Polymath's spell of the day).
-        const id = entryFor(record).id;
+        // An entry may name the record itself, by its own id (fc82.66: the feats a class archetype disallows).
+        const ids = [entryFor(record).id, record.id];
         const there = graph.lists().includes(want?.list) ? graph.explain(want.list).resolved : read({ slot }, want?.list) ?? [];
-        const others = there.length ? there.filter((e) => String(e.id).replace(/_\d+$/, '') === id && e.sources.some((s) => apps.get(owner.get(s)?.app)?.from.slot !== slot)) : [];
+        const others = there.length ? there.filter((e) => ids.includes(String(e.id).replace(/_\d+$/, '')) && e.sources.some((s) => apps.get(owner.get(s)?.app)?.from.slot !== slot)) : [];
         if (others.length) return { reason: typeof want.off === 'string' ? want.off : `on list ${want.list}` };
       } else if (k === 'access') {
         continue; // last, below

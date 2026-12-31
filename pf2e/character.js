@@ -215,8 +215,10 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   };
   // A grant shown only while a node is above 0 (Warpriest's Deadly Simplicity, fc82.54).
   const hidden = (a) => typeof a.via?.shown_while === 'string' && (has.has(a.via.shown_while) ? graph.resolve(a.via.shown_while) : 0) <= 0;
+  // A legacy option with no remastered version, which a remastered character may use (fc82.66, Devon): marked, so a host can show it and filter on it.
+  const legacy = (a) => (a.record.legacy === true ? { legacy: true } : {});
   const feats = applications.filter((a) => a.record.type === 'feat' && !hidden(a) && !a.ended)
-    .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), ...picked(a), ...(a.via?.daily === true ? { daily: true } : {}), path: a.path }))
+    .map((a) => ({ level: a.level, kind: KINDS.includes(a.via?.feat_kind) ? a.via.feat_kind : 'bonus', slot: a.slot, feat: refOf(a), ...legacy(a), ...picked(a), ...(a.via?.daily === true ? { daily: true } : {}), path: a.path }))
     .sort((a, b) => a.level - b.level || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   const features = applications.filter((a) => a.record.type === 'class_feature' && !a.ended)
     .map((a) => ({ level: a.level, slot: a.slot, name: a.record.name, path: a.path }))
@@ -271,6 +273,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
     return [{ node, class: a.record.name, ...(tradition ? { tradition } : {}), ...(type ? { type } : {}), rank: graph.resolve(`rank.${node}`),
       ...(attribute ? { attribute, attack: graph.resolve(`${node}.attack`), dc: graph.resolve(`${node}.dc`) } : {}),
       ...(has.has(`${node}.cantrips`) ? { cantrips: graph.resolve(`${node}.cantrips`), slots } : {}),
+      ...(has.has(`${node}.collection`) && graph.resolve(`${node}.collection`) > 0 ? { collection: graph.resolve(`${node}.collection`) } : {}),
       ...fontOf(node, slots),
       ...((l) => (l.length ? { learned: l } : {}))(learnedOf(node).map((e) => ({ name: e.name, rank: e.level, ...(Number.isInteger(e.own_level) && e.own_level > 0 && e.own_level !== e.level ? { own_rank: e.own_level } : {}), ...(isCantrip(e) ? { cantrip: true } : {}), ...(signed.has(`${node}.learned\u0000${e.id}`) ? { signature: true } : {}), ...learnedRef(e, `${node}.learned`) }))) }];
   });
@@ -285,7 +288,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
     feats: feats.map(({ path, ...f }) => f),
     class_features: features.map(({ path, ...f }) => f),
     ...(subclasses.length ? { subclasses: subclasses.map(({ path, ...s }) => s) } : {}),
-    ...(archetype ? { class_archetype: { archetype: refOf(archetype), ...(archetype.slot !== undefined ? { slot: archetype.slot } : {}), ...(replaced.length ? { replaced } : {}) } } : {}),
+    ...(archetype ? { class_archetype: { archetype: refOf(archetype), ...legacy(archetype), ...(archetype.slot !== undefined ? { slot: archetype.slot } : {}), ...(replaced.length ? { replaced } : {}) } } : {}),
     ...(deities.length ? { deities: deities.map(({ path, ...x }) => x) } : {}),
     ...(spellcasting.length ? { spellcasting: spellcasting.map(({ node, ...s }) => s) } : {}),
     // Everything put on the character without a slot (fc82.19 c): by level, then step id. A given feat or class feature
@@ -470,7 +473,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
     for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
     const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));
     const ranks = new Map(); // rank, 0 for cantrips -> entry -> how many
-    for (const p of picks.filter((x) => x.choice.prepares && !x.choice.prepares.font && `spellcasting.${x.choice.prepares.class}` === node)) {
+    for (const p of picks.filter((x) => x.choice.prepares && !x.choice.prepares.font && !x.choice.prepares.collection && `spellcasting.${x.choice.prepares.class}` === node)) {
       const e = book.get(p.value);
       if (!e) { skipped.push({ list: `${node}.learned`, id: p.value, why: 'prepared, but not learned' }); continue; }
       const r = p.choice.prepares.cantrips ? 0 : p.choice.prepares.rank;
@@ -478,7 +481,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
       ranks.get(r).set(e, (ranks.get(r).get(e) ?? 0) + 1);
     }
     const prepared = new Map(); // one spell in two slots is one row
-    for (const a of pickedSpells.filter((x) => `spellcasting.${x.via.prepares.class}` === node)) {
+    for (const a of pickedSpells.filter((x) => !x.via.prepares.collection && `spellcasting.${x.via.prepares.class}` === node)) {
       const r = a.via.prepares.cantrips ? 0 : a.via.prepares.rank;
       const e = prepared.get(a.record.entry.id) ?? a.record.entry;
       prepared.set(e.id, e);
@@ -492,28 +495,37 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
       if (!ranks.has(font.rank)) ranks.set(font.rank, new Map());
       ranks.get(font.rank).set({ ...e }, n);
     }
-    const kind = type === 'spontaneous' ? 'Spontaneous Spells' : 'Prepared Spells';
+    // A flexible spellcaster's collection (fc82.66), a block of its own beside what is still prepared: at each rank with slots below 10th, every
+    // spell of it that can be cast there, since any can be heightened. Its slots are counted as a spontaneous caster's are.
+    const collected = new Map([...picks.filter((p) => p.choice.prepares?.collection && `spellcasting.${p.choice.prepares.class}` === node).map((p) => {
+      if (!book.has(p.value)) skipped.push({ list: `${node}.learned`, id: p.value, why: 'in the collection, but not learned' });
+      return book.get(p.value);
+    }), ...pickedSpells.filter((x) => x.via.prepares.collection && `spellcasting.${x.via.prepares.class}` === node).map((a) => a.record.entry)].filter(Boolean).map((e) => [e.id, e]));
+    const collection = new Map(Object.keys(slots ?? {}).map(Number).filter((r) => r < 10)
+      .map((r) => [r, new Map([...collected.values()].filter((e) => e.level <= r).map((e) => [e, 1]))]).filter(([, es]) => es.size));
     if (type === 'spontaneous') for (const e of book.values()) {
       const r = isCantrip(e) ? 0 : e.level;
       if (!ranks.has(r)) ranks.set(r, new Map());
       ranks.get(r).set(e, 1);
     }
-    if (!ranks.size) continue;
-    const name = `${tradition ? `${title(tradition)} ` : ''}${kind}`;
-    const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}/spells`;
-    if (dc !== undefined) {
-      place(`${where}/saving_throw/dc`, { node: `${node}.dc` });
-      place(`${where}/spell_attack`, { node: `${node}.attack` });
+    for (const [kind, at, counted] of [[type === 'spontaneous' ? 'Spontaneous Spells' : 'Prepared Spells', ranks, type === 'spontaneous'], ['Spell Collection', collection, true]]) {
+      if (!at.size) continue;
+      const name = `${tradition ? `${title(tradition)} ` : ''}${kind}`;
+      const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}/spells`;
+      if (dc !== undefined) {
+        place(`${where}/saving_throw/dc`, { node: `${node}.dc` });
+        place(`${where}/spell_attack`, { node: `${node}.attack` });
+      }
+      sb.offense.offensive_actions.push(section('offensive_action', { name, offensive_action_type: 'spells', spells: section('spells', {
+        name, ...(dc !== undefined ? { saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: attack } : {}), ...(tradition ? { spell_tradition: title(tradition) } : {}), spell_type: kind,
+        spell_list: [...at].sort(([a], [b]) => b - a).map(([r, es]) => section('spell_list', { ...(r ? {} : { cantrips: true }), level: r || rank, level_text: r ? ordinal(r) : `(${ordinal(rank)})`,
+          spells: [...es].sort(([a], [b]) => cmp(a.name, b.name) || cmp(a.id, b.id)).map(([e, count], i, all) => {
+            const n = counted && r && i === all.length - 1 ? slots?.[r] : undefined;
+            const spell = Number.isInteger(e.aonid) ? e.name.toLowerCase() : e.name; // print's are lower case
+            return section('spell', { name: spell, ...(n ? { count_text: `${n} slot${n === 1 ? '' : 's'}` } : { count, ...(count > 1 ? { count_text: `×${count}` } : {}) }), ...(Number.isInteger(e.aonid) ? { links: [{ alt: spell, aonid: e.aonid, 'game-obj': 'Spells', name: spell, type: 'link' }] } : {}) });
+          }) })),
+      }) }));
     }
-    sb.offense.offensive_actions.push(section('offensive_action', { name, offensive_action_type: 'spells', spells: section('spells', {
-      name, ...(dc !== undefined ? { saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: attack } : {}), ...(tradition ? { spell_tradition: title(tradition) } : {}), spell_type: kind,
-      spell_list: [...ranks].sort(([a], [b]) => b - a).map(([r, es]) => section('spell_list', { ...(r ? {} : { cantrips: true }), level: r || rank, level_text: r ? ordinal(r) : `(${ordinal(rank)})`,
-        spells: [...es].sort(([a], [b]) => cmp(a.name, b.name) || cmp(a.id, b.id)).map(([e, count], i, all) => {
-          const n = type === 'spontaneous' && r && i === all.length - 1 ? slots?.[r] : undefined;
-          const spell = Number.isInteger(e.aonid) ? e.name.toLowerCase() : e.name; // print's are lower case
-          return section('spell', { name: spell, ...(n ? { count_text: `${n} slot${n === 1 ? '' : 's'}` } : { count, ...(count > 1 ? { count_text: `×${count}` } : {}) }), ...(Number.isInteger(e.aonid) ? { links: [{ alt: spell, aonid: e.aonid, 'game-obj': 'Spells', name: spell, type: 'link' }] } : {}) });
-        }) })),
-    }) }));
   }
 
   // Focus spells (fc82.42): the spells.focus list, { id, name, aonid, class, block }, one block for each class and name of
@@ -670,8 +682,8 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   listed('/character/feats', featApps);
   listed('/character/given', givenApps.map((a) => a.path));
   listed('/character/class_features', featureApps);
-  spellcasting.forEach(({ node, slots }, i) => {
-    for (const k of ['attack', 'dc', 'cantrips']) if (has.has(`${node}.${k}`)) place(`/character/spellcasting/${i}/${k}`, { node: `${node}.${k}` });
+  spellcasting.forEach(({ node, slots, collection }, i) => {
+    for (const k of ['attack', 'dc', 'cantrips', ...(collection ? ['collection'] : [])]) if (has.has(`${node}.${k}`)) place(`/character/spellcasting/${i}/${k}`, { node: `${node}.${k}` });
     place(`/character/spellcasting/${i}/rank`, { node: `rank.${node}` });
     for (const r of Object.keys(slots ?? {})) place(`/character/spellcasting/${i}/slots/${r}`, { node: `${node}.slots.${r}` });
     const from = new Map((result.held?.[`${node}.learned`] ?? []).map((e) => [e.id, [...new Set(e.sources.map((s) => s.slice(s.lastIndexOf('@') + 1)))].sort()]));

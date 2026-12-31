@@ -1,5 +1,5 @@
 // The Wizard's class features (in its class record, Player Core p. 192), as the Fighter's (class_feature/fighter.js).
-import { WHEN_ELEMENTALIST, UNLESS_ELEMENTALIST, spellList } from '../../rules.js';
+import { WHEN_ELEMENTALIST, UNLESS_ELEMENTALIST, spellCollection, spellList } from '../../rules.js';
 
 const WIZARD = { name: 'Wizard', entry_id: '94e5a738-8fdf-490d-9fa2-b5b381132730', game_id: '3751b83a465a39c13fc790ab2063a8b3', version: '1.0', book: 'Player Core', page: 192 };
 const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:wizard:${id}`, name, type: 'class_feature', class: WIZARD, feature: name, ...rest });
@@ -18,11 +18,13 @@ const SCHOOLS = [{ when: { ...UNLESS_ELEMENTALIST, off: "an elementalist's schoo
   { traits: ['runelord'], on_list: { list: 'wizard.runelord', off: 'for runelords' } },
   { when: WHEN_ELEMENTALIST, names: ['School of Unified Magical Theory', 'Universalist'] }, { when: WHEN_ELEMENTALIST, traits: ['elemental_school'], any_trait: { list: 'spells.elements' } }];
 
+const COLLECTION = spellCollection('wizard', { list: LEARNED, not_traits: ['cantrip'] });
+
 export default [
   // The numbers and slots are print's (pf2e/records.js, spellRules).
   // The spellbook (p. 194) is a list, so a spell from anywhere can be prepared; the school adds its curriculum's (records.js).
   feature('wizard-spellcasting', 'Wizard Spellcasting', {
-    nodes: { [LEARNED]: { list: true } },
+    nodes: { [LEARNED]: { list: true }, ...COLLECTION.nodes }, effects: COLLECTION.effects,
     choices: [
       book('book-cantrips', 1, { count: 10 }, { any: spellList({ traits: ['arcane', 'cantrip'] }), traits: ['cantrip'] }),
       book('book-1', 1, { count: 5 }, { ...SPELL, level: { min: 1, max: 1 } }),
@@ -32,6 +34,7 @@ export default [
       { id: 'learned', level: 1, count: null, optional: true, adds: LEARNED, from: { type: 'spell', ...ARCANE, not_traits: ['focus'] } },
       { id: 'prepare-cantrips', level: 1, daily: true, count: { node: 'spellcasting.wizard.cantrips' }, prepares: { class: 'wizard', cantrips: true }, from: { list: LEARNED, traits: ['cantrip'] } },
       ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => ({ id: `prepare-${r}`, level: 2 * r - 1, daily: true, count: { node: `spellcasting.wizard.slots.${r}` }, prepares: { class: 'wizard', rank: r }, from: { list: LEARNED, level: { max: r }, not_traits: ['cantrip'] } })),
+      ...COLLECTION.choices,
     ],
   }),
   feature('arcane-thesis', 'Arcane Thesis', subclass('thesis', 'arcane_thesis')),

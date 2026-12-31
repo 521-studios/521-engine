@@ -1,5 +1,5 @@
 // The Cleric's class features (in its class record, Player Core p. 108), as the Wizard's (class_feature/wizard.js).
-import { SKILL_ATTRIBUTES } from '../../rules.js';
+import { SKILL_ATTRIBUTES, spellCollection } from '../../rules.js';
 
 const CLERIC = { name: 'Cleric', entry_id: '4edaa52d-92a0-45d9-8ad2-095324a2b43f', game_id: '9862df49d0a33cb2148cf72a9ef8a25f', version: '1.0', book: 'Player Core', page: 108 };
 const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:cleric:${id}`, name, type: 'class_feature', class: CLERIC, feature: name, ...rest });
@@ -8,8 +8,10 @@ const LEARNED = 'spellcasting.cleric.learned';
 const ASK = ['uncommon', 'rare', 'unique'];
 // "from the common spells on the divine spell list or from other divine spells to which you gain access and learn via
 // Learn a Spell", and the deity's, "just like you can any spell on the divine spell list", each once you can prepare its rank.
+const SPELLS = { type: 'spell', not_traits: ['cantrip', 'focus'], any: [{ traits: ['divine'], access: ASK }, { on_list: { list: 'deity.spells', only: true } }, { on_list: { list: LEARNED, only: true } }] };
+const COLLECTION = spellCollection('cleric', SPELLS);
 const prepare = (r) => ({ id: `prepare-${r}`, level: 2 * r - 1, daily: true, count: { node: `spellcasting.cleric.slots.${r}` }, prepares: { class: 'cleric', rank: r },
-  from: { type: 'spell', not_traits: ['cantrip', 'focus'], level: { max: r }, any: [{ traits: ['divine'], access: ASK }, { on_list: { list: 'deity.spells', only: true } }, { on_list: { list: LEARNED, only: true } }] } });
+  from: { ...SPELLS, level: { max: r } } });
 const font = (id, aonid) => ({ id, effects: [{ target: 'deity.font', op: 'add', entry: { id, name: id, aonid } }] });
 
 export default [
@@ -22,12 +24,12 @@ export default [
   }),
   // No spellbook: the whole divine list. The numbers and slots are print's (pf2e/records.js, spellRules).
   feature('cleric-spellcasting', 'Cleric Spellcasting', {
-    nodes: { [LEARNED]: { list: true } },
+    nodes: { [LEARNED]: { list: true }, ...COLLECTION.nodes }, effects: COLLECTION.effects,
     choices: [
       { id: 'learned', level: 1, count: null, optional: true, adds: LEARNED, from: { type: 'spell', traits: ['divine'], not_traits: ['focus'] } },
       { id: 'prepare-cantrips', level: 1, daily: true, count: { node: 'spellcasting.cleric.cantrips' }, prepares: { class: 'cleric', cantrips: true },
         from: { type: 'spell', traits: ['cantrip'], not_traits: ['focus'], any: [{ traits: ['divine'], access: ASK }, { on_list: { list: LEARNED, only: true } }] } },
-      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(prepare),
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(prepare), ...COLLECTION.choices,
     ],
   }),
   // Its slots are at your highest rank, never 10th (Miraculous Spell), and hold only the font's spell, so nothing is picked

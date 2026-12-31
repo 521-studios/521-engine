@@ -1,5 +1,5 @@
 // The Witch's class features (in its class record, Player Core p. 178), as the Wizard's (class_feature/wizard.js).
-import { FAMILIAR, FAMILIAR_ABILITIES, spellList } from '../../rules.js';
+import { FAMILIAR, FAMILIAR_ABILITIES, spellList, spellCollection } from '../../rules.js';
 
 const WITCH = { name: 'Witch', entry_id: '83e0336b-a7d3-4454-849c-053f085db34e', game_id: '88b7cecfd6d7e43e6b4f78e7fb08f364', version: '1.0', book: 'Player Core', page: 178 };
 const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:witch:${id}`, name, type: 'class_feature', class: WITCH, feature: name, ...rest });
@@ -12,6 +12,8 @@ const OURS = { type: 'spell', any: spellList({ any_trait: { list: TRADITION, emp
 const teach = (id, level, count, from) => ({ id, level, count, adds: LEARNED, from: { ...OURS, ...from, access: ASK } });
 const SPELL = ['cantrip', 'focus'];
 const hex = (id, name, aonid) => ({ id, name, effects: [{ target: 'spells.focus', op: 'add', entry: { id: `witch:${id}`, name: name.toLowerCase(), aonid, class: 'witch', block: 'Witch Hexes' } }] });
+
+const COLLECTION = spellCollection('witch', { list: LEARNED, not_traits: ['cantrip'] });
 
 export default [
   // A rare patron (Baba Yaga) is the GM's to allow.
@@ -36,9 +38,11 @@ export default [
   }),
   // The numbers and slots are print's (pf2e/records.js, spellRules).
   feature('witch-spellcasting', 'Witch Spellcasting', {
+    nodes: COLLECTION.nodes, effects: COLLECTION.effects,
     choices: [
       { id: 'prepare-cantrips', level: 1, daily: true, count: { node: 'spellcasting.witch.cantrips' }, prepares: { class: 'witch', cantrips: true }, from: { list: LEARNED, traits: ['cantrip'] } },
       ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => ({ id: `prepare-${r}`, level: 2 * r - 1, daily: true, count: { node: `spellcasting.witch.slots.${r}` }, prepares: { class: 'witch', rank: r }, from: { list: LEARNED, level: { max: r }, not_traits: ['cantrip'] } })),
+      ...COLLECTION.choices,
     ],
   }),
   feature('hexes', 'Hex Spells', {

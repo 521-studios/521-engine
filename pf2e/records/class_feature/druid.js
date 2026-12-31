@@ -1,5 +1,5 @@
 // The Druid's class features (in its class record, Player Core p. 122), as the Cleric's (class_feature/cleric.js).
-import { spellList } from '../../rules.js';
+import { spellCollection, spellList } from '../../rules.js';
 
 const DRUID = { name: 'Druid', entry_id: '823fe315-d9ee-4184-9705-e940a65cbe7c', game_id: 'c5bd4346c8ae2315aabf04d81719cba6', version: '1.0', book: 'Player Core', page: 122 };
 const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:druid:${id}`, name, type: 'class_feature', class: DRUID, feature: name, ...rest });
@@ -8,19 +8,21 @@ const LEARNED = 'spellcasting.druid.learned';
 const ASK = ['uncommon', 'rare', 'unique'];
 // "from the common spells on the primal spell list, or from other primal spells to which you gain access and learn via Learn a Spell".
 const PRIMAL = [{ any: spellList({ traits: ['primal'] }), access: ASK }, { on_list: { list: LEARNED, only: true } }];
+const SPELLS = { type: 'spell', not_traits: ['cantrip', 'focus'], any: PRIMAL };
+const COLLECTION = spellCollection('druid', SPELLS);
 const prepare = (r) => ({ id: `prepare-${r}`, level: 2 * r - 1, daily: true, count: { node: `spellcasting.druid.slots.${r}` }, prepares: { class: 'druid', rank: r },
-  from: { type: 'spell', not_traits: ['cantrip', 'focus'], level: { max: r }, any: PRIMAL } });
+  from: { ...SPELLS, level: { max: r } } });
 const text = (id, name) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, printed: true } });
 
 export default [
   // No spellbook: the whole primal list. The numbers and slots are print's (pf2e/records.js, spellRules).
   feature('druid-spellcasting', 'Druid Spellcasting', {
-    nodes: { [LEARNED]: { list: true } },
+    nodes: { [LEARNED]: { list: true }, ...COLLECTION.nodes }, effects: COLLECTION.effects,
     choices: [
       { id: 'learned', level: 1, count: null, optional: true, adds: LEARNED, from: { type: 'spell', any: spellList({ traits: ['primal'] }), not_traits: ['focus'] } },
       { id: 'prepare-cantrips', level: 1, daily: true, count: { node: 'spellcasting.druid.cantrips' }, prepares: { class: 'druid', cantrips: true },
         from: { type: 'spell', traits: ['cantrip'], not_traits: ['focus'], any: PRIMAL } },
-      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(prepare),
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(prepare), ...COLLECTION.choices,
     ],
   }),
   feature('anathema', 'Anathema', {
