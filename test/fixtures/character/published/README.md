@@ -36,3 +36,5 @@ Also (fc82.78, fc82.79), from pfsrd2-data at 80d66c6481: Mature Animal Companion
 Also (fc82.90), from pfsrd2-data at 9c6c424994: the snares here again, now with saving_throw and damage, with Striking, Bleeding Spines and Flying Blade Wheel Snare in equipment/player_core_2/, and both editions of Vicious Snares in feats/.
 
 Also (fc82.72), from pfsrd2-data at 9c6c424994: United Assault, Giant Hunter, Animal Empathy (the Ranger's and the Druid's), Snare Expert, Trapsmith Dedication, Gear Gnash, Big Game Trapper and both editions of Lightning Snares in feats/.
+
+Also (fc82.71), from pfsrd2-data at 9c6c424994: the Core Rulebook versions of the Ranger feats up to 4th level, both editions of Ranger Dedication, and the Advanced Player's Guide snare feats in feats/; Crossbow, Heavy Crossbow, Arbalest and the Core Rulebook Hand Crossbow in weapons/.

@@ -281,7 +281,7 @@ test('animal heritages give their Speeds; Swimming Animal is aquatic or water-dw
 // A granted Speed or resistance is typed, so two don't add (#115). An increase is listed here by record and target.
 // Fleet and Nimble Elf: "Your Speed increases by 5 feet". Seaweed Leshy: "your land Speed is reduced by 5 feet". Favored Terrain: "a
 // +10-foot status bonus to your land Speed".
-const INCREASES = ['04e8fef4-c41e-4125-9450-db077cdb78e4 speed', '594b65bb-8031-4046-9e03-6a1fde6f7a57 speed', 'b0466059-56f3-4448-9179-c495c729585b speed', '0eb15731-7d01-4dca-9135-f2dd5eb4a4c1 speed'];
+const INCREASES = ['04e8fef4-c41e-4125-9450-db077cdb78e4 speed', '594b65bb-8031-4046-9e03-6a1fde6f7a57 speed', 'b0466059-56f3-4448-9179-c495c729585b speed', '0eb15731-7d01-4dca-9135-f2dd5eb4a4c1 speed', '819131b6-e376-4c36-a909-8f90b1eaa670 speed'];
 test('every shipped overlay types its Speeds and resistances, unless listed as an increase', () => {
   const effects = (o) => [...(o.effects ?? []), ...(o.choices ?? []).flatMap((c) => [...(c.effects ?? []), ...(c.options ?? []).flatMap((x) => x?.effects ?? [])])];
   for (const o of OVERLAYS) {

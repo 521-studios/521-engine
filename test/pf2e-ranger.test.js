@@ -21,9 +21,15 @@ const FEATS = Object.fromEntries(['player_core/initiate_warden', 'player_core/ad
   'player_core/experienced_tracker', 'player_core/survey_wildlife', 'advanced_players_guide/gravity_weapon', 'advanced_players_guide/snare_hopping', 'advanced_players_guide/magic_hide', 'advanced_players_guide/hunters_luck',
   'howl_of_the_wild/natural_conduit', 'impossible_lands/greenwatch_initiate', 'war_of_immortals/haft_striker_stance',
   'knights_of_lastwall/united_assault', 'kingmaker_companion_guide/giant_hunter', 'player_core/animal_empathy_ranger', 'player_core/animal_empathy_druid'].map((n) => [n.split('/')[1], read(`feats/${n}`)]));
+// The Core Rulebook's versions (fc82.71).
+const OLD = Object.fromEntries(['crossbow_ace', 'monster_hunter', 'favored_terrain', 'hunters_aim', 'monster_warden', 'wild_empathy', 'far_shot', 'favored_enemy', 'twin_parry', 'ranger_dedication', 'hunted_shot', 'twin_takedown', 'quick_draw', 'disrupt_prey', 'running_reload', 'scouts_warning'].map((n) => [`old_${n}`, read(`feats/core_rulebook/${n}`)]));
+Object.assign(FEATS, OLD, { ranger_dedication: read('feats/player_core/ranger_dedication') });
+const BOWS = { ...Object.fromEntries(['crossbow', 'heavy_crossbow', 'arbalest'].map((n) => [n, read(`weapons/player_core/${n}`)])), old_hand_crossbow: read('weapons/core_rulebook/hand_crossbow') };
+Object.assign(GEAR, BOWS);
+const FIGHTER = read('classes/player_core/fighter');
 const SPELLS = Object.fromEntries(['player_core/gravity_weapon', 'player_core/animal_feature', 'player_core/heal_companion', 'advanced_players_guide/gravity_weapon', 'howl_of_the_wild/imitate_fauna', 'howl_of_the_wild/keen_smell'].map((n) => [n, read(`spells/${n}`)]));
 const HUMAN = read('ancestries/player_core/human');
-const published = new Map([read('weapons/player_core/fist'), CLASS, DEDICATION, HUMAN, ...[EDGES, GEAR, ARMOR, FEATS, SPELLS].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
+const published = new Map([read('weapons/player_core/fist'), CLASS, FIGHTER, DEDICATION, HUMAN, ...[EDGES, GEAR, ARMOR, FEATS, SPELLS].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -313,4 +319,54 @@ test('United Assault: 1 to 4 circumstance damage, by how many others damaged the
   const flat = (o) => Number(/\+(\d+)$/.exec(play(r, { on: o }).drawn.stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'longsword').attack.damage[0].formula)?.[1] ?? 0);
   assert.deepEqual([['1 other creature'], ['2 other creatures'], ['3 other creatures'], ['4 or more other creatures'], ['1 other creature', '3 other creatures']].map((x) => flat(on(...x)) - flat([])), [1, 2, 3, 4, 3]);
   assert.deepEqual(left, []);
+});
+
+// The older feats (fc82.71).
+const on = (situation) => [{ situation }];
+const gain = (r, node, situation) => r.n(node, on(situation)) - r.n(node);
+
+test('the older Ranger feats are all read, and those that say the same as the remastered ones do the same', () => {
+  for (const name of Object.keys(OLD)) {
+    const { needs_review, not_encoded } = mergeOverlay(FEATS[name], overlayFor(refOf(FEATS[name])));
+    assert.deepEqual([needs_review, (not_encoded ?? []).length], [undefined, name === 'old_ranger_dedication' ? 1 : 0], name);
+  }
+  const r = ranger('flurry', { level: 4, gear: 'shortbow', more: [feat(30, 'old_monster_hunter'), feat(31, 'old_far_shot'), feat(32, 'old_twin_parry')] });
+  assert.equal(gain(r, `${r.strike('ranged')}.attack`, 'for your next attack roll against your hunted prey, after Monster Hunter'), 1);
+  assert.deepEqual([r.n('weapons.far_shot'), gain(r, 'ac', 'with Twin Parry'), gain(r, 'ac', 'with Twin Parry, a weapon with parry')], [1, 1, 2]);
+  assert.ok(plain(FEATS.old_wild_empathy.feat.text).includes(given('old_wild_empathy')[0]['Wild Empathy']));
+  assert.match(given('old_favored_enemy', [choice(31, `${id(30)}/enemy`, { value: 'dragons' })])[0]['Favored Enemy (Dragons)'], /can see a dragon/);
+});
+
+test('the older Monster Warden is +1 to AC and to the next save, each its own switch', () => {
+  const r = ranger('flurry', { level: 4, more: [feat(30, 'old_monster_warden')] });
+  const [ac, save] = ["against your hunted prey's next attack, after Monster Hunter", 'for your next save against your hunted prey, after Monster Hunter'];
+  assert.deepEqual([gain(r, 'ac', ac), gain(r, 'saves.will', ac), gain(r, 'ac', save), gain(r, 'saves.will', save)], [1, 0, 0, 1]);
+});
+
+test("the older Hunter's Aim ignores no cover, and the older Favored Terrain names Wild Stride", () => {
+  const [aim, , r] = given('old_hunters_aim');
+  assert.equal(aim["Hunter's Aim"], "On Hunter's Aim's ranged weapon Strike against your hunted prey, you ignore its concealed condition.");
+  assert.equal(r.marks.filter((m) => m.code !== 'given').length, 0);
+  const plains = (level) => given('old_favored_terrain', [choice(31, `${id(30)}/terrain`, { value: 'plains' })], level);
+  assert.match(plains(4)[0]['Favored Terrain (Plains)'], /If you have Wild Stride, while there you gain a \+10-foot status bonus/);
+  assert.deepEqual([10, 11].map((level) => gain(plains(level)[2], 'speed', 'in your favored terrain')), [0, 10]);
+});
+
+test('the older Crossbow Ace: +2 damage with a crossbow, of either edition, and a bigger die with a simple one', () => {
+  const ace = 'with Crossbow Ace, after you Hunt Prey or reload this crossbow';
+  const at = (gear) => { const r = ranger('flurry', { level: 1, gear, more: [feat(30, 'old_crossbow_ace')] }); const d = `${r.strike('ranged')}.damage.0`; return [gain(r, `${d}.flat`, ace), gain(r, `${d}.die`, ace)]; };
+  assert.deepEqual(['crossbow', 'heavy_crossbow', 'old_hand_crossbow', 'arbalest', 'shortbow'].map(at), [[2, 2], [2, 2], [2, 2], [2, 0], [0, 0]]);
+});
+
+test('Ranger Dedication: Hunt Prey and Survival, or another skill when the class already trained it', () => {
+  const as = (cls, name, more = []) => build(ROOT, [choice(1, 'root/level', { number: 2 }), choice(4, 'root/class', refOf(cls)), feat(30, name, 2), ...more], recordFor, { registry: REGISTRY, lists: LISTS });
+  for (const name of ['ranger_dedication', 'old_ranger_dedication']) {
+    const r = as(FIGHTER, name);
+    assert.deepEqual([r.graph.resolve('rank.skills.survival'), r.graph.view(on('to Seek your hunted prey')).resolve('perception') - r.graph.resolve('perception'), r.open.includes(`${id(30)}/skill`)], [1, 2, false], name);
+    assert.ok(r.not_encoded.some((x) => x.app === id(30) && /ranger class DC/.test(x.text ?? JSON.stringify(x))), name);
+    const picked = as(FIGHTER, name, [choice(32, `${id(4)}/skills`, { value: 'survival' })]);
+    assert.deepEqual([picked.open.includes(`${id(30)}/skill`), picked.marks.filter((m) => m.code === 'nothing_new').length], [true, 0], `${name}: Survival a free pick`);
+    const trained = as(CLASS, name, [choice(31, `${id(30)}/skill`, { value: 'stealth' })]);
+    assert.deepEqual([trained.graph.resolve('rank.skills.stealth'), trained.marks.filter((m) => m.slot === `${id(30)}/skill`)], [1, []], name);
+  }
 });

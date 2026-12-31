@@ -170,6 +170,13 @@ export default [
   { entry_id: '653746fd-06c9-4a7f-b372-437a12a19e56', name: 'Irezoko Tattoo' },
   // Ranger feats, levels 1 to 4 (Player Core pp. 157-159, fc82.64): inside an action or reaction, or the spell cast next.
   { entry_id: '02d72d21-652c-4dd9-bca1-991390b79d2a', name: 'Crossbow Ace' },
+  // Their Core Rulebook versions say the same (fc82.71).
+  { entry_id: 'b839994f-6918-496f-8630-121d874c9107', name: 'Hunted Shot' },
+  { entry_id: 'd52f14b5-70b1-4232-91f7-5c1bf1625b71', name: 'Twin Takedown' },
+  { entry_id: '1f47fe41-c302-42e7-8af8-f757d810abad', name: 'Quick Draw' },
+  { entry_id: '2205edc1-3c69-4e21-888a-61e5df1f6a56', name: 'Disrupt Prey' },
+  { entry_id: 'e172b735-cd8d-439e-94a5-fea841fdff97', name: 'Running Reload' },
+  { entry_id: '6125d13a-fba2-4404-aec3-aded9695a7e8', name: "Scout's Warning" },
   { entry_id: '4efe92d7-aedd-4dbf-8536-8270460e3a02', name: 'Hunted Shot' },
   { entry_id: 'cb994a75-53bd-410e-8346-d70fe5e3f212', name: 'Twin Takedown' },
   { entry_id: '7c1e6a5b-aaea-4c84-a63a-00e68351efe2', name: 'Disrupt Prey' },

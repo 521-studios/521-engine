@@ -30,6 +30,7 @@ const snareCrafting = (entry_id, from, text) => ({ entry_id, effects: [{ target:
     // Bought, found or invented: as Learn a Spell does for a spellbook.
     { id: 'learned', level: 1, count: null, optional: true, adds: 'formulas', text: 'Snare formulas you bought or found.', from: { ...SNARE, access: ['uncommon', ...RARE] } }] });
 const SNARE_CRAFTING = { id: 'snare-crafting', level: 1, feat_kind: 'bonus', ref: { name: 'Snare Crafting', entry_id: '6f2100bd-42a5-4623-b0f9-e96d55699a88', game_id: '825ccacc39b60a633fd30fb01b66bd13', version: '1.0', book: 'Player Core 2', page: 234 } };
+const LEGACY_SNARE_CRAFTING = { id: 'snare-crafting', level: 1, feat_kind: 'bonus', ref: { name: 'Snare Crafting', entry_id: '46cd894b-06e3-469c-9a45-59139f7f6018', game_id: 'a835e304827f7386e2143f2fe65f4b70', version: '1.0', book: 'Core Rulebook', page: 266 } };
 // "the DC of any saving throw it requires uses the higher of your class DC or the snare's DC"
 const CLASS_DC = { target: 'snares.dc_min', from: 'class_dc', bonus_type: 'snares' };
 
@@ -37,6 +38,7 @@ const specialist = prepares([4, 4, 4, 6, 8], { doubled: 'snares.ubiquitous' });
 const specialistFormulas = formulas({ ...SNARE, not_traits: RARE }, 'Three common or uncommon snares; six if you are a master in Crafting, nine if you are legendary.');
 const crafter = prepares([4, 4, 4, 6, 8], { rank: 'feat.{app}.rank', doubled: 'snares.plentiful' });
 const crafterFormulas = formulas({ ...SNARE, level: { max: { node: 'level' } }, any: COMMON }, 'Three snares of your level or lower each time you become an expert, a master and legendary in Crafting.', 'feat.{app}.rank');
+const olderCrafter = prepares([4, 4, 4, 6, 8], { doubled: 'snares.plentiful' });
 const genius = prepares([3, 3, 3, 4, 5]);
 
 export default [
@@ -56,15 +58,19 @@ export default [
       { target: 'feat.{app}.rank', compute: BY_RANK, args: { node: 'class.ranger', min: 1, rank: 'rank.skills.survival', by: [0, 1, 2, 3, 4] }, bonus_type: 'snares' },
       { target: 'snares.survival', from: 'class.ranger', bonus_type: 'snares' }, ...crafter.effects, crafterFormulas.effect, CLASS_DC],
     choices: [crafterFormulas.choice, crafter.choice] },
-  { entry_id: 'c82978ff-3b90-40f8-983a-54105b704d3d', effects: [{ target: 'snares.plentiful', value: 1 }] },
+  ...['c82978ff-3b90-40f8-983a-54105b704d3d', '619afc6d-b9ca-45cd-bca2-dcf7ed0caaf6'].map((entry_id) => ({ entry_id, effects: [{ target: 'snares.plentiful', value: 1 }] })),
+  // The older Dedication, Advanced Player's Guide p. 194, prepares as many; it needs Snare Crafting, and gives no formulas or class DC.
+  { entry_id: '7ee45326-c1ae-4b79-8055-55c4cec7ef3f', nodes: olderCrafter.nodes, effects: olderCrafter.effects, choices: [olderCrafter.choice] },
   // Snare Genius, Player Core 2 p. 22.
   { entry_id: '165c8d76-eb7e-46b6-8359-ea9256e49ae4', nodes: genius.nodes, effects: [...genius.effects, says('snare_genius', 'Snare Genius', 'When a creature critically fails its saving throw against and takes damage from the initial effect of a snare you Crafted and deployed, that creature is off-guard until the end of its next turn.')], choices: [genius.choice] },
-  // Snare Setter, Player Core 2 p. 22.
-  { entry_id: '376c1f66-5756-4e27-a3e9-f361f1e8c329', nodes: { 'feat.{app}.replaced': { base: 0 } }, grants: [SNARE_CRAFTING],
-    effects: [{ target: 'rank.skills.crafting', op: 'rank', value: 1 }, { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['crafting'] } },
+  // The older one, Advanced Player's Guide: the same, for a snare that deals damage.
+  { entry_id: '7989abec-8735-44ed-8392-ee9f0eb1c763', nodes: genius.nodes, effects: [...genius.effects, says('snare_genius_older', 'Snare Genius', "When you Craft and deploy a snare that deals damage, any creature that critically fails its saving throw against the snare's initial effect and takes damage becomes flat-footed until the end of its next turn.")], choices: [genius.choice] },
+  // Snare Setter, Player Core 2 p. 22, and the older one, which gives the older Snare Crafting.
+  ...[['376c1f66-5756-4e27-a3e9-f361f1e8c329', SNARE_CRAFTING], ['ef1970d2-4434-4b1e-8e8a-7e5e13848fad', LEGACY_SNARE_CRAFTING]].map(([entry_id, crafting]) => ({ entry_id, nodes: { 'feat.{app}.replaced': { base: 0 } }, grants: [crafting],
+    effects: [{ target: 'rank.skills.crafting', op: 'rank', value: 1 }, { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['crafting'], picks: true } },
       { target: 'snares.access', op: 'add', entry: { id: 'kobold', name: 'Kobold' } }],
     choices: [{ id: 'skill', level: 1, count: { node: 'feat.{app}.replaced' }, distinct: true, from: { list: 'skills' }, new: 'skill',
-      text: 'If you were already trained in Crafting, you instead become trained in a skill of your choice.', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }] },
+      text: 'If you were already trained in Crafting, you instead become trained in a skill of your choice.', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }] })),
   // Snare Expert, Battlecry! p. 60.
   { entry_id: 'cbaf3ae1-d340-45be-b253-4b40ba2f1a8b', grants: [SNARE_CRAFTING], effects: [CLASS_DC, says('snare_expert', 'Snare Expert', 'Snares you set within your favored location increase their Stealth DC by 2.')] },
   // Powerful Snares, Core Rulebook p. 174.

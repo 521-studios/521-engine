@@ -14,6 +14,7 @@ const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/publis
 const FEATS = { crafting: read('feats/player_core_2/snare_crafting'), crafting_legacy: read('feats/core_rulebook/snare_crafting'), crafter: read('feats/player_core_2/snarecrafter_dedication'), plentiful: read('feats/player_core_2/plentiful_snares'),
   genius: read('feats/player_core_2/snare_genius'), setter: read('feats/player_core_2/snare_setter'), specialist: read('feats/core_rulebook/snare_specialist'), ubiquitous: read('feats/core_rulebook/ubiquitous_snares'), expert: read('feats/battlecry/snare_expert'), trapsmith: read('feats/guns__gears/trapsmith_dedication'), gnash: read('feats/guns__gears/gear_gnash'), trapper: read('feats/pathfinder_175_broken_tusk_moon/big_game_trapper'),
   lightning: read('feats/player_core_2/lightning_snares'), lightning_legacy: read('feats/core_rulebook/lightning_snares'), vicious: read('feats/player_core_2/vicious_snares'), vicious_legacy: read('feats/ancestry_guide/vicious_snares'), powerful: read('feats/core_rulebook/powerful_snares') };
+Object.assign(FEATS, Object.fromEntries(['snarecrafter_dedication', 'snare_genius', 'snare_setter', 'plentiful_snares'].map((n) => [`old_${n}`, read(`feats/advanced_players_guide/${n}`)])));
 const SNARES = { spike: read('equipment/player_core_2/spike_snare'), spike_legacy: read('equipment/core_rulebook/spike_snare'), alarm: read('equipment/player_core_2/alarm_snare'), trip: read('equipment/player_core_2/trip_snare'),
   smoke: read('equipment/pathfinder_176_lost_mammoth_valley/smoke_screen_snare'), deadweight: read('equipment/player_core_2/deadweight_snare'),
   striking: read('equipment/player_core_2/striking_snare'), spines: read('equipment/player_core_2/bleeding_spines_snare'), wheel: read('equipment/player_core_2/flying_blade_wheel_snare') };
@@ -178,4 +179,19 @@ test("a Ranger's Survival meets the Crafting prerequisites of Snarecrafter's fea
     [[], [], ['master in Crafting'], ['master in Crafting']]);
   assert.deepEqual([lacks('crafter', { survival: 1 }, true, null), lacks('crafter', { survival: 1 }, FIGHTER, null)], [[], ['trained in Crafting']], 'the Dedication itself');
   assert.ok(lacks('lightning_legacy', { crafting: 1, survival: 3 }, true).some((t) => t.includes('master in Crafting')), "the older archetype doesn't say it");
+});
+
+test('the older Snarecrafter Dedication, Snare Genius and Snare Setter (fc82.71)', () => {
+  const prepared = (crafting, ...more) => hero(12, [...more, ranks({ crafting })]).graph.resolve(`feat.${id(20)}.prepared`);
+  const crafter = feat(20, 'old_snarecrafter_dedication');
+  assert.deepEqual([prepared(1, crafter), prepared(3, crafter), prepared(4, crafter), prepared(1, crafter, feat(30, 'old_plentiful_snares'))], [4, 6, 8, 8]);
+  assert.deepEqual([2, 3, 4].map((c) => prepared(c, feat(20, 'old_snare_genius'))), [3, 4, 5]);
+  // The older Dedication gives no Snare Crafting, no formulas and no save DC.
+  const r = hero(12, [crafter, feat(10, 'crafting_legacy'), ranks({ crafting: 1, survival: 3 })], { cls: true });
+  assert.deepEqual([snares(r).save_dc_min, snares(r).skill, r.applications.filter((a) => a.record.name === 'Snare Crafting').length], [undefined, 'crafting', 1]);
+  const genius = doc(hero(5, [feat(10, 'old_snare_genius')])).json.stat_block.defense.automatic_abilities.find((a) => a.name === 'Snare Genius').text;
+  assert.ok(FEATS.old_snare_genius.feat.text.replaceAll('’', "'").replace(/\s+/g, ' ').includes(genius));
+  // The older Snare Setter gives the older Snare Crafting: any level, uncommon kobold snares too.
+  const setter = hero(3, [feat(10, 'old_snare_setter'), choice(11, `${id(10)}/snare-crafting/formulas`, refOf(SNARES.deadweight))]);
+  assert.deepEqual([setter.graph.resolve('rank.skills.crafting'), setter.applications.find((a) => a.path === `${id(10)}/snare-crafting`).record.name, setter.marks.filter((m) => m.code === 'off_list')], [1, 'Snare Crafting', []]);
 });
