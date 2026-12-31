@@ -8,6 +8,7 @@ import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY, entryId } from './records.js';
 import { FOCUS_BLOCKS, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, TRADITIONS } from './rules.js';
 import { familiarSection } from './familiar.js';
+import { companionSection } from './companion.js';
 import { snaresSection } from './snares.js';
 import { condition, conditionInfo } from './conditions.js';
 import { MODULES } from './modules.js';
@@ -302,6 +303,8 @@ function write(result, { name, license } = {}, graph, drawn) {
   if (familiar) character.familiar = familiar;
   const snares = snaresSection({ result, value, crossed: crossedOut, learnedRef, skipped, place, cmp });
   if (snares) character.snares = snares;
+  const companions = companionSection(result, characterDocument, place, skipped);
+  if (companions) character.companions = companions;
   const featApps = feats.map((f) => f.path);
   const featureApps = features.map((f) => f.path);
 

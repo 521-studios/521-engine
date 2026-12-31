@@ -7,7 +7,7 @@ import { PICKED_WARDEN, WARDEN, wardenSpell } from '../../rules.js';
 const SAVES = ['fortitude', 'reflex', 'will'];
 const line = (entry_id, ...not_encoded) => ({ entry_id, not_encoded });
 const circumstance = (target, value, situation, more = {}) => ({ target, value, bonus_type: 'circumstance', situation, ...more });
-const COMPANION = "the companion isn't on the sheet";
+const COMPANION = "what it does for your companion isn't on the sheet";
 const gives = (entry_id, name, aonid, ...not_encoded) => ({ entry_id, effects: [...WARDEN, wardenSpell(name, aonid)], ...(not_encoded.length ? { not_encoded } : {}) });
 
 // The warden spells of a tier: our spells don't name it, and it goes by rank (initial 1st, advanced 2nd, master 3rd, peerless

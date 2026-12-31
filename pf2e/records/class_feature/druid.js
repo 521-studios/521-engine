@@ -25,7 +25,7 @@ export default [
     // Its list is a section of its own in print.
     effects: [{ target: 'abilities.automatic', op: 'add', entry: { id: 'druid_anathema', name: 'Anathema', text: 'The following acts are anathema to all druids: despoil natural places, consume more natural resources than you require to live comfortably, teach the Wildsong to non-druids. If you repeatedly perform these acts, you lose your magical abilities from the druid class, including your druid spellcasting and the benefits of your order. These abilities can be regained only if you demonstrate your repentance with an atone ritual.' } }],
   }),
-  feature('druidic-order', 'Druidic Order', { nodes: { 'druid.orders': { list: true } }, choices: [{ id: 'order', level: 1, from: { type: 'subclass', class: 'druid', kind: 'druidic_order' } }] }),
+  feature('druidic-order', 'Druidic Order', { choices: [{ id: 'order', level: 1, from: { type: 'subclass', class: 'druid', kind: 'druidic_order' } }] }),
   // "You gain your choice of the Animal Empathy or Plant Empathy druid feat."
   feature('voice-of-nature', 'Voice of Nature', { choices: [{ id: 'feat', level: 1, feat_kind: 'class', from: { type: 'feat', traits: ['druid'], level: { max: 1 }, names: ['Animal Empathy (Druid)', 'Plant Empathy'] } }] }),
   feature('wildsong', 'Wildsong', { effects: [{ target: 'languages', op: 'add', entry: { id: 'wildsong', name: 'Wildsong' } }] }),

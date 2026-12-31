@@ -1,0 +1,124 @@
+// Animal companions (fc82.56; 521-Architect's docs/architecture/companions-snares-archetypes.md §2). A record's companion block
+// ({ nodes, effects, damage, grants }) is for the companion, not its owner: the owner's build carries it, and a second build
+// here applies the blocks, each under its owner application's path, so a part keeps the place it came from. What's wrong with
+// a part (red, blue, crossed out) is the owner's to say: this build's own marks aren't used.
+import { Registry } from '../src/registry.js';
+import { build } from '../src/build.js';
+import { CLASS_HP, MODULES } from './modules.js';
+import { strikeRules } from './strikes.js';
+import { SKILL_ATTRIBUTES } from './rules.js';
+import { OVERLAYS } from './records/index.js';
+
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const list = (x) => (Array.isArray(x) ? x : []);
+const id = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+const SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
+export const STAGES = [undefined, 'young', 'mature'];
+
+// A printed attack as a weapon record of its own, so its Strike is built as every other's. ponytail: print gives a companion's
+// attack no weapon group; brawling, as other unarmed attacks, until something reads it.
+function attackRecord(a, i) {
+  const mode = { name: a.weapon, subtype: a.attack_type, traits: list(a.traits), weapon_group: { name: 'Brawling' }, ...(a.range ? { range: a.range } : {}),
+    damage: list(a.damage).map((d) => { const m = /^(\d+)d(\d+)$/.exec(d?.formula ?? ''); return m ? { ...d, dice_count: Number(m[1]), die_size: Number(m[2]) } : d; }) };
+  const json = { name: a.weapon, type: 'weapon', stat_block: { traits: [], statistics: { category: 'Unarmed' }, offense: { weapon_modes: [mode] } } };
+  const { not_encoded: _, ...rules } = strikeRules(json, { [a.attack_type]: { mode: a.attack_type } });
+  return { id: `pf2e:companion:attack-${i}`, name: a.weapon, type: 'weapon', json, ...rules };
+}
+
+// A published animal_companion's rules (PFSRD2-Parser-remx): its sizes a choice of the owner's, the rest for the companion.
+export function companionType(published) {
+  const c = published.animal_companion ?? {};
+  const add = (target, name, more = {}) => ({ target, op: 'add', entry: { id: id(name), name, ...more } });
+  const skills = list(c.skills).map((s) => id(s?.name));
+  const sizes = list(c.sizes).map((s) => s.toLowerCase());
+  const order = /^You are a member of the (\w+) order\.?$/i.exec(c.access ?? '')?.[1];
+  return {
+    nodes: {}, effects: [], choices: sizes.length > 1 ? [{ id: 'size', level: 1, options: sizes }] : [],
+    not_encoded: skills.filter((s) => !Object.hasOwn(SKILL_ATTRIBUTES, s)).map((s) => `Its skill ${s} isn't on the sheet`),
+    ...(order ? { entry: { id: id(order), name: order } } : {}),
+    companion: {
+      effects: [
+        ...['str', 'dex', 'con', 'int', 'wis', 'cha'].filter((a) => Number.isInteger(c[a])).map((a) => ({ target: `attributes.${a}`, value: c[a] })),
+        // "Ancestry Hit Points from its type, plus 6 plus its Constitution modifier for each level you have."
+        { target: 'hp_max', value: c.hit_points ?? 0 }, { target: 'hp_max', compute: CLASS_HP, args: { hp: 6 } },
+        ...list(c.speed?.movement).filter((m) => Number.isFinite(m?.value)).map((m) => ({ target: m.movement_type === 'walk' ? 'speed' : `speed.${m.movement_type}`, value: m.value, bonus_type: 'speed' })),
+        ...skills.filter((s) => Object.hasOwn(SKILL_ATTRIBUTES, s)).map((s) => ({ target: `rank.skills.${s}`, op: 'rank', value: 1 })),
+        ...list(c.traits).map((t) => add('traits', t.name)),
+        // The bat's: "the bat can use hearing as a precise sense within this range", on the range, with precise its link.
+        ...list(c.senses).map((s) => [s, s.modifiers?.[0]?.name ?? s.range?.modifiers?.[0]?.links?.[0]?.name]).map(([s, acuity]) => add('senses', s.name, { ...(acuity ? { acuity } : {}), ...(Number.isFinite(s.range?.range) ? { range: s.range.range } : {}) })),
+      ],
+      grants: list(c.attacks).map(attackRecord).map((part, i) => ({ id: `attack-${i}`, ref: { id: part.id, part } })),
+    },
+  };
+}
+
+// Made on first use: the goja bundle loads the records after this file.
+let registry, root;
+const start = () => {
+  if (root) return;
+  registry = new Registry();
+  for (const [hash, fn] of Object.entries(MODULES)) registry.addModule(hash, fn);
+  const [character, own] = ['character', 'companion'].map((r) => OVERLAYS.find((o) => o.id === `pf2e:rules:${r}`));
+  root = { ...character, ...own, stacking: { ...character.stacking, ...own.stacking }, nodes: { ...character.nodes, ...own.nodes }, effects: [...character.effects, ...own.effects],
+    choices: character.choices.filter((c) => c.id === 'level'), grants: [] };
+};
+const built = new WeakMap();
+// The companions of a build, each { base, type (applications of the owner's), result (its own build) }: result.graph explains
+// a companion's numbers. One with no type picked yet isn't listed. Kept with the owner's result, so a second call costs nothing.
+export function companionBuilds(result) {
+  if (!built.has(result)) built.set(result, make(result));
+  return built.get(result);
+}
+function make(result) {
+  const crossed = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
+  const live = result.applications.filter((a) => !crossed.has(a.path));
+  const bases = live.filter((a) => a.record.id === 'pf2e:companion').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
+  const under = (a, base) => a.path.startsWith(`${base.path}/`) || a.slot?.startsWith(`${base.path}/`);
+  // A homemade type has no companion block (checkUserRecord refuses one), so nothing to build.
+  const typed = bases.map((base) => ({ base, type: live.filter((a) => a.slot === `${base.path}/type` && !a.user && a.record.companion && a.record.json?.animal_companion).sort((a, b) => cmp(a.path, b.path))[0] })).filter((x) => x.type);
+  return typed.map(({ base, type }, i) => {
+    // ponytail: a stage goes to the first companion. A second is marked today; Beastmaster needs a choice of which.
+    // Two feats that give one stage give it once.
+    const parts = live.filter((a) => a.record.companion && (a === type || (a.record.type !== 'animal_companion' && (under(a, base) || (i === 0 && !bases.some((b) => under(a, b)))))))
+      .filter((a, n, all) => all.findIndex((b) => b.record.id === a.record.id) === n);
+    start();
+    const steps = [{ kind: 'choice', id: 'level', v: 1, params: { slot: 'root/level', pick: { number: result.level } } },
+      ...parts.map((a) => ({ kind: 'give', id: a.path, v: 1, params: { level: Math.max(1, a.level), record: { id: a.record.id, part: { ...a.record.companion, id: a.record.id, name: a.record.name ?? a.record.json?.name, type: 'companion' } } } }))];
+    return { base, type, result: build(root, steps, (ref) => ref.part ?? null, { registry }) };
+  });
+}
+
+// character.companions. write: characterDocument, for the companion's own stat block.
+export function companionSection(result, write, place, skipped) {
+  for (const a of result.applications) if (a.user && a.record.type === 'animal_companion') skipped.push({ list: 'companions', id: a.path, why: 'a homemade companion type' });
+  const rows = companionBuilds(result).map(({ base, type, result: own }, i) => {
+    const at = `/character/companions/${i}`;
+    const c = type.record.json.animal_companion;
+    const pick = (slot) => result.picks.filter((p) => p.slot === slot).sort((a, b) => cmp(a.step ?? '', b.step ?? ''))[0];
+    const said = pick(`${base.path}/name`)?.name;
+    const name = typeof said === 'string' && said.trim() ? said : c.name;
+    const { json: { stat_block }, paths } = write(own, { name });
+    // "If your companion is Medium or smaller, it grows by one size." Not picked yet: each size it could be.
+    const chosen = pick(`${type.path}/size`)?.value;
+    const grown = list(c.sizes).filter((s, _, all) => chosen === undefined || !all.some((x) => x.toLowerCase() === chosen) || s.toLowerCase() === chosen).map((s) => {
+      let n = SIZES.indexOf(s);
+      for (let k = own.graph.resolve('companion.grows'); k > 0 && n >= 0 && n <= 2; k--) n++;
+      return SIZES[n] ?? s;
+    });
+    stat_block.creature_type.size = [...new Set(grown)].join(' or ');
+    stat_block.creature_type.rarity = list(c.traits).map((t) => t.name).find((t) => ['Uncommon', 'Rare', 'Unique'].includes(t)) ?? 'Common';
+    stat_block.sources = type.record.json.sources ?? [];
+    // node is in the companion's graph, companionBuilds(result)[companion].result.graph.
+    for (const [p, x] of Object.entries(paths)) if (p.startsWith('/stat_block')) place(`${at}${p}`, { ...x, companion: i });
+    place(at, { app: [base.path] });
+    place(`${at}/type`, { app: [type.path] });
+    return {
+      name, type: type.ref, stage: STAGES[own.graph.resolve('companion.stage')],
+      ...(c.mount ? { mount: true } : {}),
+      ...(typeof c.support_benefit?.text === 'string' ? { support_benefit: c.support_benefit.text } : {}),
+      ...(list(c.special).length ? { special: c.special.map((s) => s.text) } : {}),
+      stat_block,
+    };
+  });
+  return rows.length ? rows : undefined;
+}
