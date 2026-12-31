@@ -253,7 +253,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   const casters = applications.filter((a) => a.record.type === 'class' && typeof a.record.name === 'string' && !crossedOut.has(a.path));
   const spellcasting = casters.filter((a, i) => casters.findIndex((b) => entryId(b.record.name) === entryId(a.record.name)) === i).flatMap((a) => {
     const node = `spellcasting.${entryId(a.record.name)}`;
-    if (!has.has(`rank.${node}`)) return [];
+    if (!has.has(`rank.${node}`) || graph.resolve(`rank.${node}`) === 0) return []; // a Ranger with no warden spells casts none
     const { tradition: printed, type } = graph.explain(`rank.${node}`).data ?? {};
     // A Witch's is its patron's (fc82.58), on a list; two patrons of two traditions name none.
     const given = result.held?.[`${node}.tradition`] ?? [];
@@ -375,13 +375,15 @@ function write(result, { name, license } = {}, graph, drawn) {
         })];
       });
       const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}`;
-      const attack = situations(`${n}.attack`);
+      // A lower multiple attack penalty (Flurry) is a note of its own: "+2 to your second attack vs. your hunted prey".
+      const attack = [...situations(`${n}.attack`).map((x) => note(x)), ...[['map2', ' to your second attack'], ['map3', ' to your third and later attacks']]
+        .flatMap(([m, to]) => situations(`${n}.${m}`).map((x) => note({ ...x, ...(x.type === 'multiple_attack' ? { type: undefined } : {}) }, to)))];
       sb.offense.offensive_actions.push(section('offensive_action', {
         name: label, offensive_action_type: 'attack',
         attack: section('attack', {
           name: label, attack_type: at, weapon: String(mode.name ?? item.name).toLowerCase(),
           // modifiers: our one addition to pfsrd2's attack_bonus (doc 14), shaped as a save's.
-          bonus: section('attack_bonus', { bonuses: ['attack', 'map2', 'map3'].map((k) => value(`${n}.${k}`)), ...(attack.length ? { modifiers: attack.map((x) => note(x)) } : {}) }),
+          bonus: section('attack_bonus', { bonuses: ['attack', 'map2', 'map3'].map((k) => value(`${n}.${k}`)), ...(attack.length ? { modifiers: attack } : {}) }),
           // A component keeps its other fields (persistent, notes), as applyTo keeps an appended one's.
           // The Strike's data (group, traits…) is for where, not print (fc82.19).
           damage: damage.map(([c, i], j) => {

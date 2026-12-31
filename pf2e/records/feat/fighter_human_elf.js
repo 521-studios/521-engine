@@ -1,6 +1,7 @@
 // Fighter, human and elf feats, levels 1 to 5 (Player Core pp. 48, 63-64, 140-144, fc82.39 PR 3). Each was read in
 // full; those that need nothing on the sheet are in review/no_rules.js.
 import { ALREADY_TRAINED } from '../../modules.js';
+import { RECALL_KNOWLEDGE } from '../../rules.js';
 
 const INNATE_WAIT = 'waits for class spellcasting, so the spell you choose isn\'t on the sheet';
 const SAVES = ['fortitude', 'reflex', 'will'];
@@ -25,10 +26,9 @@ export default [
   // Clever Improviser, p. 64. Its other sentence lets you attempt trained actions: no number.
   { entry_id: '7330a4e7-6020-4b26-8711-e3f05034c7bb',
     grants: [{ id: 'untrained-improvisation', level: 1, feat_kind: 'bonus', ref: { name: 'Untrained Improvisation', entry_id: '396a828d-5038-41d9-80d6-a74f68aa9428', game_id: '6376b2fc701390c7047759cf3ffcea75', version: '1.0', book: 'Player Core', page: 264 } }] },
-  // Combat Assessment, p. 140. The skills Recall Knowledge uses; every Lore is an Intelligence skill.
+  // Combat Assessment, p. 140.
   { entry_id: '69809d94-69db-4a39-91ba-f1f0d16a81e7',
-    effects: [{ where: { attribute: 'int' }, target: 'skills.*' }, ...['medicine', 'nature', 'religion'].map((s) => ({ target: `skills.${s}` }))]
-      .map(({ target, ...more }) => circumstance(target, 2, 'to Recall Knowledge after Combat Assessment critically hits', more)) },
+    effects: RECALL_KNOWLEDGE.map(({ target, ...more }) => circumstance(target, 2, 'to Recall Knowledge after Combat Assessment critically hits', more)) },
   // Cooperative Nature, p. 64. An Aid check is a skill or Perception check, or an attack roll.
   { entry_id: '29c23219-8d47-473b-96dc-c499a03f097f',
     effects: ['perception', 'skills.*', 'strikes.*.*.attack'].map((n) => circumstance(n, 4, 'to Aid')) },

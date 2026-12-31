@@ -631,7 +631,7 @@ function spellRules(c, cls) {
     const said = /spell attack (?:rolls?|modifiers?) and (?:your )?spell DCs? use your (\w+) modifier/i.exec(text) ?? /spellcasting (?:ability|attribute) is (\w+)/i.exec(text);
     const by = attribute(said?.[1]);
     if (by) {
-      nodes[`${n}.attack`] = { base: 0, data: { attribute: by } };
+      nodes[`${n}.attack`] = { base: 0, data: { attribute: by, ...(tradition.length === 1 ? { tradition: tradition[0] } : {}) } }; // tradition: for Vindication's where
       nodes[`${n}.dc`] = { base: 10, data: { attribute: by } };
       for (const x of ['attack', 'dc']) effects.push({ target: `${n}.${x}`, from: `attributes.${by}`, bonus_type: 'ability' }, { target: `${n}.${x}`, compute: PROFICIENCY, args: { rank: `rank.${n}` } });
     } else {
