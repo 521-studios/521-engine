@@ -284,6 +284,28 @@ test('armor runes: potency on AC and resilient on every save, taken off a printe
   assert.equal(back.stat_block.gear.at(-1).name, '+1 greater resilient chain mail');
 });
 
+// Print puts property runes before resilient and striking too (ipu6q): Ivarsa, Phomandala and Rage Rider, trimmed.
+test('resilient and striking are read after a property rune in a printed name', () => {
+  const HIDE = armor('Hide', 7, 3, 2);
+  const wearing = (dex, ac, [fort, ref, will], gear, actions = []) => tagItems({ name: 'Worn', stat_block: { statistics: { str: 5, dex },
+    defense: { ac: { value: ac }, saves: { fort: { value: fort }, ref: { value: ref }, will: { value: will } } }, gear, offense: { offensive_actions: actions } } }, 'base');
+  const ivarsa = wearing(2, 33, [24, 22, 19], [link('+2 fire resistant resilient hide', 7, 'Armor')]);
+  const hide = gearId(ivarsa, '+2 fire resistant resilient hide');
+  const bare = apply(ivarsa, step('unequip', { target: hide, item: HIDE }));
+  assert.deepEqual([bare.stat_block.defense.ac.value, saves(bare)], [28, [23, 21, 18]]);
+  // The same armor with another rune moves nothing; a greater resilient moves the saves by the difference.
+  const swap = (resilient) => applyStep(ivarsa, step('equip', { item: runed(HIDE, { potency: 2, resilient }), replaces: hide.split('@')[1], replaced: HIDE }));
+  for (const [resilient, want] of [[1, [24, 22, 19]], [2, [25, 23, 20]]]) {
+    const r = swap(resilient);
+    assert.equal(r.status, 'applied', r.reason);
+    assert.deepEqual([r.doc.stat_block.defense.ac.value, saves(r.doc)], [33, want]);
+  }
+  const phomandala = wearing(8, 45, [33, 35, 32], [link('+2 glamered fortification greater resilient leather armor', 4, 'Armor')]);
+  assert.deepEqual(saves(apply(phomandala, step('unequip', { target: '/stat_block/gear/@' + phomandala.stat_block.gear[0].lab_id, item: LEATHER }))), [31, 33, 30]);
+  const rider = wearing(3, 29, [20, 17, 19], [link('+1 returning striking spear', 365, 'Weapons')], [strike('melee', 'spear', [22, 17, 12], '2d6+11', 'piercing')]);
+  assert.deepEqual(strikes(apply(rider, step('equip', { item: LONGSWORD }))).find((x) => x[0] === 'longsword'), ['longsword', [21, 16, 11], '1d8+11 slashing'], 'its +1 and its striking die come off');
+});
+
 test('major runes, die_size over a stale formula, and the dice count never below one', () => {
   const doc = axiomite();
   doc.stat_block.gear[0] = { ...link('+3 major striking warhammer', 64, 'Weapons'), lab_id: 'base.w.0' };

@@ -180,8 +180,11 @@ function gearRunes(name) {
   let rest = lower(name).trim();
   const take = (re) => { const m = rest.match(re); if (m) rest = rest.slice(m[0].length); return m; };
   const potency = take(/^\+(\d+)\s+/);
-  const striking = take(/^(?:(greater|major)\s+)?striking\s+/);
-  const resilient = take(/^(?:(greater|major)\s+)?resilient\s+/);
+  // Print also puts property runes first ('+2 fire resistant resilient hide'), so after a potency they're read anywhere before a
+  // 'with'. What follows the last of them is the base.
+  const read = (rune) => (potency ? new RegExp(`(?:^|\\s)(?:(greater|major)\\s+)?${rune}\\s+`) : new RegExp(`^(?:(greater|major)\\s+)?${rune}\\s+`)).exec(rest.split(/\s+with\s/)[0]);
+  const [striking, resilient] = [read('striking'), read('resilient')];
+  rest = rest.slice(Math.max(0, ...[striking, resilient].map((m) => (m ? m.index + m[0].length : 0))));
   return { base: rest.replace(/\s+with\s+\d+\s+\S+$/, ''), potency: potency ? Number(potency[1]) : 0, dice: striking ? 1 + TIER[striking[1] ?? ''] : 1, resilient: resilient ? TIER[resilient[1] ?? ''] : 0 };
 }
 // A Strike wields a gear weapon when one name ends with the other ('holy warhammer', 'composite shortbow'),
