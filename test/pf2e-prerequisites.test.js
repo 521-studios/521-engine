@@ -69,6 +69,16 @@ test('ranks: by the level the feat was taken, and an increase at that level coun
   assert.deepEqual(lacks(character(CLERIC, { level: 3, picks: [[general(3), feat('Sailor', 'trained in *Sailing Lore*')]] })), ['trained in Sailing Lore']);
 });
 
+test("a feat with a part for each of several classes: yours alone, or not checked when none is yours", () => {
+  const F1 = feat('Opening Stance', undefined);
+  const both = () => feat('Many Styles', '[Fighter] *Opening Stance*; [Monk] *Reflexive Stance*');
+  const at = (cls, ...more) => checks(character(cls, { level: 2, picks: [...more.map((f) => ['$/fighter-feat-1', f]), [skill(2), both()]] }));
+  assert.deepEqual([at(FIGHTER), at(FIGHTER, F1)], [[['[Fighter] Opening Stance'], []], [[], []]]);
+  assert.deepEqual(at(CLERIC), [[], ['[Fighter] Opening Stance', '[Monk] Reflexive Stance']]);
+  // A part with no class is everyone's.
+  assert.deepEqual(checks(character(FIGHTER, { level: 2, picks: [[skill(2), feat('Warden', '[Champion] *divine ally*; [Fighter] *Opening Stance*; expert in *Religion*')]] })), [['[Fighter] Opening Stance; expert in Religion'], []]);
+});
+
 test('attributes: a modifier, or a legacy score, at the level the feat was taken', () => {
   const boosts = (n) => [`root/boosts-${n}`, { value: 'str' }];
   const at = (needs, slot, ...more) => lacks(character(CLERIC, { level: 5, picks: [...more.map(boosts), [slot, feat('Strong', needs)]] }));

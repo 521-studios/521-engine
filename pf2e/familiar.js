@@ -31,15 +31,16 @@ export function familiarSection({ result, graph, value, live, picked, spellcasti
   const languages = held('languages').map((e) => section('language', { name: e.name }));
   const skills = [['Acrobatics', keen], ['Stealth', keen], ...held('skills').map((e) => [e.name, level + casting])].sort(([a], [b]) => cmp(a, b)).map(([name, v]) => section('skill', { name, value: v }));
 
+  // A lasting pick (Leshy Familiar's plant or fungus) is one it always has.
   const abilities = [
     ...held('fixed').filter((e) => typeof e.text === 'string').map((e) => ({ row: { name: e.name, kind: 'fixed', text: e.text }, app: (e.sources ?? []).map((s) => s.slice(s.lastIndexOf('@') + 1)) })),
-    ...live.filter((a) => a.record.type === 'familiar_ability').map((a) => ({ row: { name: a.record.name, kind: a.record.kind, ...(a.record.text ? { text: a.record.text } : {}),
+    ...live.filter((a) => a.record.type === 'familiar_ability').map((a) => ({ row: { name: a.record.name, kind: a.how === 'picked' && a.via?.daily !== true ? 'fixed' : a.record.kind, ...(a.record.text ? { text: a.record.text } : {}),
       ...(Number.isInteger(a.record.aonid) ? { aonid: a.record.aonid } : {}), ...(a.record.source ? { source: a.record.source } : {}), ...picked(a) }, app: [a.path] }))
       .sort((a, b) => cmp(a.row.name, b.row.name) || cmp(a.app[0], b.app[0])),
   ];
   abilities.forEach((x, i) => place(`${at}/abilities/${i}`, { app: x.app }));
   place(at, { app: [base.path] });
-  place(`${at}/abilities_per_day`, { node: 'familiar.abilities' });
+  place(`${at}/abilities_per_day`, { node: 'familiar.abilities_per_day' });
   const said = (id) => { const p = bases.map((b) => result.picks.find((x) => x.slot === `${b.path}/${id}`)).find(Boolean); return p ? { [id]: typeof p.name === 'string' && p.name.trim() ? p.name : title(p.value) } : {}; };
   return {
     ...said('name'), ...said('animal'), level, size: 'Tiny', traits: held('traits').map((e) => ({ name: e.name, type: 'trait' })).sort((a, b) => cmp(a.name, b.name)),
@@ -52,7 +53,7 @@ export function familiarSection({ result, graph, value, live, picked, spellcasti
       hitpoints: [section('hitpoints', { hp: level * value('familiar.hp_per_level'), ...(immunities.length ? { immunities } : {}), ...(resistances.length ? { resistances } : {}) })],
     }),
     speed: section('speeds', { movement }),
-    abilities_per_day: value('familiar.abilities'),
+    abilities_per_day: value('familiar.abilities_per_day'),
     abilities: abilities.map((x) => x.row),
   };
 }

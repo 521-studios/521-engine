@@ -21,7 +21,7 @@ const ROOT = overlayFor({ id: 'pf2e:rules:character' });
 const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'], version: '1.0', book: p.sources[0].name, page: p.sources[0].page });
 const recordFor = (ref) => (ref.id === ROOT.id ? ROOT : published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref)) : ownRecord(ref));
 const id = (n) => `01JG4ZH000000000000000${String(n).padStart(4, '0')}`;
-const ALL = shippedRecords().filter((r) => r.type === 'familiar_ability');
+const ALL = shippedRecords().filter((r) => r.type === 'familiar_ability' && !r.traits.includes('leshy_familiar')); // those are pf2e-druid.test.js's
 const REF = Object.fromEntries(ALL.map((r) => [r.id.split(':').at(-1), r.ref]));
 const CLASS = id(2);
 const AT = `${CLASS}/familiar/familiar`; // the Witch's
