@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applyStep, gearEntry, strikeTraits, tagItems, untagItems } from '../pf2e/apply.js';
+import { applyStep, gearEntry, moveItem, strikeTraits, tagItems, untagItems } from '../pf2e/apply.js';
 import { RUNE_CHOICES } from '../pf2e/rules.js';
 
 // Trimmed from pfsrd2-data (schema 1.4): Boggard Warrior and Scout, and catalog items. Inline so goja runs it.
@@ -1145,4 +1145,46 @@ test('a rune\'s resistance doesn\'t follow the creature\'s level, and a changed 
   // The mark: on every row the armor's type is on, whatever its number.
   assert.deepEqual(putOn(resisting([['fire', 8]]), FIRE).stat_block.defense.hitpoints[0].resistances[0].armor, { value: 5, was: 8 });
   assert.deepEqual(pool.resistances.map((r) => r.armor), [{ value: 10 }, { value: 5, was: 3 }, undefined]);
+});
+
+test('every tier of resilient and striking is named, and read back when the item comes off (tz2z9)', () => {
+  const saves = (doc) => ['fort', 'ref', 'will'].map((k) => doc.stat_block.defense.saves[k].value);
+  const before = resisting([]);
+  before.stat_block.defense.saves = { fort: { value: 10 }, ref: { value: 11 }, will: { value: 12 } };
+  for (const [tier, words] of [[1, 'resilient'], [2, 'greater resilient'], [3, 'major resilient'], [4, 'mythic resilient']]) {
+    const mail = { ...CHAIN, stat_block: { ...CHAIN.stat_block, defense: { ...CHAIN.stat_block.defense, modifiers: [{ bonus_type: 'item', bonus_value: 1, subtype: 'ac' }, { bonus_type: 'item', bonus_value: tier, subtype: 'save' }] } } };
+    const on = tagItems(apply(before, step('equip', { item: mail })), '01EQ');
+    assert.deepEqual([gearOf(on), saves(on)], [[`+1 ${words} chain mail`], [10 + tier, 11 + tier, 12 + tier]]);
+    assert.deepEqual(saves(offAgain(on)), [10, 11, 12]);
+    const sword = { ...LONGSWORD, stat_block: { ...LONGSWORD.stat_block, offense: { weapon_modes: [{ subtype: 'melee', damage: [{ formula: `${tier + 1}d8`, dice_count: tier + 1, damage_type: 'slashing' }] }] } } };
+    const armed = tagItems(apply(warrior(), step('equip', { item: sword })), '01EQ');
+    const line = gearOf(armed).at(-1);
+    assert.equal(line, `${words.replace('resilient', 'striking')} longsword`);
+    assert.deepEqual(strikes(apply(armed, step('unequip', { target: gearId(armed, line), item: LONGSWORD }))), strikes(warrior()));
+  }
+});
+
+test('resistance runes: a second suit, a line removed by hand, a borrowed row, a list that isn\'t one', () => {
+  // The suit the engine wrote counts once the better one is off: its line's rune data has the type.
+  const ids = { 'game-id': 'a'.repeat(32), 'game-obj': 'Equipment' };
+  const mail = etched(FIRE);
+  mail['game-id'] = 'b'.repeat(32);
+  Object.assign(mail.stat_block.runes[0], ids);
+  const on = tagItems(apply(resisting([]), step('equip', { item: mail })), '01EQ');
+  on.stat_block.defense = resisting([]).stat_block.defense;
+  on.stat_block.gear.push({ ...link('full plate', 9, 'Armor'), lab_id: 'plate' });
+  const PLATE = armor('Full Plate', 9, 6, 0);
+  const off = apply(on, step('unequip', { target: '/stat_block/gear/@plate', item: PLATE, worn: { [on.stat_block.gear[0].lab_id]: mail } }));
+  assert.deepEqual(rowsOf(off), [['fire', 5]]);
+
+  const left = putOn(resisting([['fire', 3]]), FIRE);
+  left.stat_block.gear = [];
+  assert.deepEqual(rowsOf(offAgain(putOn(left, FIRE))), [['fire', 3]]);
+
+  const [row] = putOn(resisting([['fire', 3]]), FIRE).stat_block.defense.hitpoints[0].resistances;
+  assert.equal('armor' in moveItem('/stat_block/defense/hitpoints/0/resistances', row, 5, 5).item, false);
+
+  const odd = resisting([]);
+  odd.stat_block.defense.hitpoints[0].resistances = 'fire 5';
+  assert.equal(putOn(odd, FIRE).stat_block.defense.hitpoints[0].resistances, 'fire 5');
 });

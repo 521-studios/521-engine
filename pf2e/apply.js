@@ -175,14 +175,14 @@ const isArmorGear = (g) => (g.links ?? []).some((l) => l?.['game-obj'] === 'Armo
 // Runes. A printed gear entry names them ('+2 greater striking warhammer'); its Strike names only the base
 // weapon, maybe after a property rune's word ('holy warhammer'). A composed item (data API /items/apply) carries
 // potency and resilient as item bonuses, striking as dice_count, and property runes in stat_block.runes.
-const TIER = { '': 1, greater: 2, major: 3 };
+const TIER = { '': 1, greater: 2, major: 3, mythic: 4 };
 function gearRunes(name) {
   let rest = lower(name).trim();
   const take = (re) => { const m = rest.match(re); if (m) rest = rest.slice(m[0].length); return m; };
   const potency = take(/^\+(\d+)\s+/);
   // Print also puts property runes first ('+2 fire resistant resilient hide'), so after a potency they're read anywhere before a
   // 'with'. What follows the last of them is the base.
-  const read = (rune) => (potency ? new RegExp(`(?:^|\\s)(?:(greater|major)\\s+)?${rune}\\s+`) : new RegExp(`^(?:(greater|major)\\s+)?${rune}\\s+`)).exec(rest.split(/\s+with\s/)[0]);
+  const read = (rune) => (potency ? new RegExp(`(?:^|\\s)(?:(greater|major|mythic)\\s+)?${rune}\\s+`) : new RegExp(`^(?:(greater|major|mythic)\\s+)?${rune}\\s+`)).exec(rest.split(/\s+with\s/)[0]);
   const [striking, resilient] = [read('striking'), read('resilient')];
   rest = rest.slice(Math.max(0, ...[striking, resilient].map((m) => (m ? m.index + m[0].length : 0))));
   return { base: rest.replace(/\s+with\s+\d+\s+\S+$/, ''), potency: potency ? Number(potency[1]) : 0, dice: striking ? 1 + TIER[striking[1] ?? ''] : 1, resilient: resilient ? TIER[resilient[1] ?? ''] : 0 };
@@ -227,7 +227,7 @@ const runeDamage = (item, mode, edition) => {
   const tabled = [...new Set(propertyRunes(item).map(baseRune))].filter((r) => Object.prototype.hasOwnProperty.call(table, r));
   return [...tabled.map((r) => table[r]), ...runeEntries(mode).filter((d) => !tabled.includes(d.rune) && typeof d.formula === 'string').map(({ rune: _, dice_count: _c, die_size: _s, ...d }) => copy(d))];
 };
-const tier = (n, word) => (n > 0 ? `${['', '', 'greater ', 'major '][n] ?? ''}${word} ` : '');
+const tier = (n, word) => (n > 0 ? `${['', '', 'greater ', 'major ', 'mythic '][n] ?? ''}${word} ` : '');
 
 // The resistances an armor's runes give (xg2kh), each { type, value }: energy-resistant and energy-absorbing give 5, or 10 when
 // greater, to the type chosen when the rune was made. One with none chosen gives nothing.
@@ -253,7 +253,8 @@ const plainResist = (r, type) => isObject(r) && lower(r.name) === type && Number
 const withArmor = ({ value, was }) => Math.max(value, was ?? 0);
 function addResists(sb, resists) {
   const pool = sb.defense?.hitpoints?.[0];
-  if (!isObject(pool)) return;
+  if (!isObject(pool) || !Array.isArray(pool.resistances ?? [])) return;
+  liftResists(sb); // what a suit whose gear line was removed by hand left
   for (const type of new Set(resists.map((r) => r.type))) {
     const value = Math.max(...resists.filter((r) => r.type === type).map((r) => r.value));
     const rows = (pool.resistances ??= []);
@@ -893,7 +894,7 @@ function levelStep(doc, { by, mode }) {
   const [from, to] = [type.level, type.level + by];
   type.level = to;
   // A rune's resistance is the armor's, not the creature's level's: only the creature's own number moves.
-  const lifted = liftResists(out.stat_block, listOr(out.stat_block.gear).filter((g) => isObject(g) && typeof g.name === 'string').flatMap(printedResists));
+  const lifted = liftResists(out.stat_block, listOr(out.stat_block.gear).filter((g) => isObject(g) && isArmorGear(g)).flatMap(printedResists));
   const done = () => {
     putBackResists(out.stat_block, lifted);
     return { doc: out, status: 'applied' };
