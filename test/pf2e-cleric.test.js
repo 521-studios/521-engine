@@ -30,11 +30,11 @@ const id = (n) => `01JG4ZH000000000000000${String(n).padStart(4, '0')}`;
 const CLASS = id(2);
 const DEITY = id(3);
 
-function cleric(deity, { level = 1, more = [], gear } = {}) {
+function cleric(deity, { level = 1, more = [], gear, steps: extra = [] } = {}) {
   const picks = [['root/level', { number: level }], ['root/class', CLERIC], ...(deity ? [[`${CLASS}/deity/deity`, DEITIES[deity]]] : []), ...more];
   const steps = picks.map(([slot, p], i) => ({ kind: 'choice', id: id(i + 1), v: 1, params: { slot, pick: p.sources ? refOf(p) : p } }));
   if (gear) steps.push({ kind: 'equip', id: id(50), v: 1, params: { item: refOf(gear) } });
-  const r = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const r = build(ROOT, [...steps, ...extra], recordFor, { registry: REGISTRY, lists: LISTS });
   return Object.assign(r, { n: (x) => r.graph.resolve(x), doc: () => characterDocument(r, { name: 'X' }).json });
 }
 let made = 0;
@@ -72,7 +72,8 @@ test('the deity: one record picked on the class, on the document, with no mark',
   assert.ok(r.open.includes(`${CLASS}/skills`));
   assert.ok(cleric(undefined).open.includes(`${CLASS}/deity/deity`));
   assert.equal(autos(r).Anathema, DEITIES.sarenrae.deity.anathema);
-  for (const k of Object.keys(DEITIES)) assert.deepEqual(validate(schema, characterDocument(cleric(k), { name: 'X' }).json, schema).filter((e) => /deit/.test(JSON.stringify(e))), [], k);
+  for (const k of Object.keys(DEITIES)) assert.deepEqual(validate(schema.$defs.pf2e_character_section, cleric(k).doc().character, schema), [], k);
+  assert.ok(validate(schema.$defs.pf2e_character_section, { ...r.doc().character, deities: [{ nonsense: true }] }, schema).length > 0, 'the check can fail');
 });
 
 test('sanctification: must gives the trait, can offers it, none gives nothing', () => {
@@ -95,6 +96,14 @@ test('the divine skill is a class skill: one you had already gives another pick;
   DEITIES.stern = changed(DEITIES.sarenrae, { divine_skill: [{ name: 'Intimidation' }] });
   const guard = (d) => slots(cleric(d, { more: [['root/background', GUARD], [`${id(4)}/skill`, { value: 'intimidation' }]] }));
   assert.deepEqual([guard('sarenrae'), guard('stern')], [2, 3]);
+  // The class trains Religion itself, so a deity of Religion gives another pick, and a background that trains it one more.
+  DEITIES.pious = changed(DEITIES.sarenrae, { divine_skill: [{ name: 'Religion' }] });
+  const acolyte = { kind: 'give', id: id(60), v: 1, params: { record: { json: { name: 'Acolyte', effects: [{ target: 'skills.before_class.religion', op: 'rank', value: 1 }] } } } };
+  assert.deepEqual([slots(cleric('pious')), slots(cleric('pious', { steps: [acolyte] })), slots(cleric('sarenrae', { steps: [acolyte] }))], [3, 4, 3]);
+  // "Lore, Performance" (the Enlightened Scholar's Path): Performance is offered, never forced, and the Lore is a line.
+  DEITIES.scholar = changed(DEITIES.sarenrae, { divine_skill: [{ name: 'Lore' }, { name: 'Performance' }] });
+  const scholar = cleric('scholar');
+  assert.deepEqual([scholar.n('rank.skills.performance'), scholar.open.includes(`${DEITY}/divine-skill`), lines(scholar).some((l) => /divine skill Lore: ask your GM/.test(l))], [0, true, true]);
   const s = cleric('shelyn', { more: [[`${DEITY}/divine-skill`, { value: 'performance' }]] });
   assert.deepEqual([s.n('rank.skills.performance'), s.n('rank.skills.crafting'), marks(s)], [1, 0, []]);
   assert.ok(cleric('shelyn').open.includes(`${DEITY}/divine-skill`));
@@ -104,14 +113,23 @@ test('the favored weapon: a Strike with it takes the better rank, by its printed
   const rank = (d, gear) => cleric(d, { gear }).n(`strikes.${id(50)}.${gear === CROSSBOW ? 'ranged' : 'melee'}.rank`);
   DEITIES.sword = changed(DEITIES.sarenrae, { favored_weapon: [{ name: 'longsword', aonid: 0 }] });
   assert.deepEqual([rank('sword', LONGSWORD), rank('sarenrae', LONGSWORD)], [1, 0]);
-  assert.deepEqual([rank('malthus', CROSSBOW), rank('jezelda', LONGSWORD)], [1, 0], 'Light Crossbow is the Crossbow; the better of two trained ranks, never the sum');
+  assert.deepEqual([rank('malthus', CROSSBOW), rank('jezelda', LONGSWORD)], [1, 0], 'the better of two trained ranks, never the sum');
   assert.ok(lines(cleric('jezelda')).some((l) => /two favored weapons \(claw, scimitar\)/.test(l)));
   const wheres = printedRules(DEITIES.jezelda).effects.filter((e) => e.where).map((e) => e.where.weapon);
   assert.deepEqual(wheres, ['claw', 'claws', 'scimitar']);
+  assert.deepEqual(printedRules(DEITIES.malthus).effects.filter((e) => e.where).map((e) => e.where.weapon), ['crossbow'], 'printed as Light Crossbow');
 });
+test('odd homemade names are read as names, never as object keys', () => {
+  const odd = changed(DEITIES.sarenrae, { favored_weapon: [{ name: 'constructor', aonid: 0 }], divine_skill: [{ name: 'constructor' }] });
+  DEITIES.odd = odd;
+  assert.deepEqual(printedRules(odd).effects.filter((e) => e.where).map((e) => e.where.weapon), ['constructor']);
+  assert.deepEqual(marks(cleric('odd')), []);
+  assert.ok(lines(cleric('odd')).some((l) => /divine skill constructor: ask your GM/.test(l)));
+});
+
 test('a deity with nothing for a cleric is marked and stays; what one leaves out or asks for is a line', () => {
   const r = cleric('atheism');
-  assert.deepEqual(marks(r), [['off_book', 'rule', 'Atheism prints no benefits for a cleric']]);
+  assert.deepEqual(marks(r), [['off_book', 'rule', 'Atheism prints no granted spells, divine font, domains or favored weapon']]);
   assert.equal(r.doc().character.deities.length, 1);
   assert.ok(lines(cleric('razmir')).some((l) => /Razmiran priest archetype/.test(l)));
   const part = JSON.parse(JSON.stringify(DEITIES.legacy));

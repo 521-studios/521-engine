@@ -325,7 +325,7 @@ function deityRules(published) {
   const absent = Object.keys(BENEFITS).filter((k) => (k === 'divine_sanctification' ? !b[k] : !list(b[k]).length));
   // No spells, font, domains or weapon: a philosophy or Atheism, which gives a cleric nothing to be one with.
   const none = ['cleric_spells', 'divine_font', 'domains', 'favored_weapon'].every((k) => absent.includes(k));
-  if (none) breaks.push({ id: 'no-benefits', node: 'rank.weapons.favored', text: `${published.name} prints no benefits for a cleric` });
+  if (none) breaks.push({ id: 'no-benefits', node: 'rank.weapons.favored', text: `${published.name} prints no granted spells, divine font, domains or favored weapon` });
   else if (absent.length) not_encoded.push(`${published.name}: it prints no ${absent.map((k) => BENEFITS[k]).join(', ')}`);
   if (typeof b.special === 'string') not_encoded.push(`${published.name}: "${b.special}" Not checked`);
 
@@ -337,19 +337,19 @@ function deityRules(published) {
   if (typeof holy?.note === 'string') not_encoded.push(`${published.name}: its divine sanctification: "${holy.note}"`); // a legacy deity prints none
 
   // One skill; a deity that lists two (Shelyn) gives a pick of one.
-  const skills = list(b.divine_skill).map((x) => entryId(x?.name ?? ''));
-  const unknown = list(b.divine_skill).filter((x) => !(entryId(x?.name ?? '') in SKILL_ATTRIBUTES));
+  const isSkill = (x) => Object.hasOwn(SKILL_ATTRIBUTES, entryId(x?.name ?? ''));
+  const unknown = list(b.divine_skill).filter((x) => !isSkill(x));
   if (unknown.length) not_encoded.push(`${published.name}: divine skill ${unknown.map((x) => x?.name).join(', ')}: ask your GM which. Not on the sheet`);
-  const known = skills.filter((x) => x in SKILL_ATTRIBUTES);
+  const known = list(b.divine_skill).filter(isSkill).map((x) => entryId(x.name));
   const trains = (x) => [rankUp(`skills.${x}`, 1), { target: `deity.trains.${x}`, value: 1 }];
-  if (known.length === 1) effects.push(...trains(known[0]));
+  if (known.length === 1 && !unknown.length) effects.push(...trains(known[0]));
   else if (known.length) choices.push({ id: 'divine-skill', level: 1, options: known, effects: trains('{pick}') });
 
   const weapons = list(b.favored_weapon).filter((x) => typeof x?.name === 'string');
   if (weapons.length) effects.push(rankUp('weapons.favored', 1));
   for (const w of weapons) {
     const id = entryId(w.name);
-    const ids = FISTS.includes(w.aonid) ? [id, id.endsWith('s') ? id.slice(0, -1) : `${id}s`] : [FAVORED_AS[id] ?? id];
+    const ids = FISTS.includes(w.aonid) ? [id, id.endsWith('s') ? id.slice(0, -1) : `${id}s`] : [Object.hasOwn(FAVORED_AS, id) ? FAVORED_AS[id] : id];
     effects.push(...ids.map((weapon) => ({ target: 'strikes.*.*.rank', from: 'rank.weapons.favored', bonus_type: 'strike_rank', where: { weapon } })));
   }
   if (weapons.length > 1) not_encoded.push(`${published.name}: print names two favored weapons (${weapons.map((w) => w.name).join(', ')}); both count here. Ask your GM if both do`);

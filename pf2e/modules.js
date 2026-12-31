@@ -91,9 +91,10 @@ const propulsive = ({ graph }) => { const s = graph.resolve('attributes.str'); r
 // A value from a level on (fc82.32: innate spell proficiency is expert from 12th, Player Core p. 298).
 const fromLevel = ({ graph, args }) => (graph.resolve('level') >= args.level ? args.value : 0);
 // A class's skill picks (fc82.38, 521-Architect): Intelligence plus its number, at least its floor, plus one for each
-// skill the class trains that was trained before it ("you can select another skill", Player Core p. 92).
+// time the class trains a skill that is already trained, before it or by the class itself, as a Cleric of a deity of Religion
+// is (fc82.54): "you can select another skill" (Player Core p. 92).
 const skillSlots = ({ graph, args }) => Math.max(args.min, graph.resolve('attributes.int') + args.plus)
-  + args.skills.filter((s) => graph.resolve(`skills.before_class.${s}`) > 0 && graph.resolve(`${args.trains}.${s}`) > 0).length;
+  + args.skills.reduce((n, s) => { const t = graph.resolve(`${args.trains}.${s}`); return t > 0 ? n + t - 1 + (graph.resolve(`skills.before_class.${s}`) > 0 ? 1 : 0) : n; }, 0);
 // A value by a rank node, untrained to legendary (fc82.39): Specialty Crafting's +1, +2 at master. With node and min, 0
 // until that node reaches min (Intimidating Prowess's Strength +5).
 const byRank = ({ graph, args }) => (args.node !== undefined && graph.resolve(args.node) < args.min ? 0 : args.by[graph.resolve(args.rank)]);
@@ -136,7 +137,7 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed,
   'cmp:447aa816e94c': whenNode, 'cmp:9836dec097ab': criticalSpecialization, 'cmp:98740d49e2f6': armorCheck,
   'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
-  'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:f890761a6062': skillSlots,
+  'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:cd62f6605366': alreadyTrained,
   'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
   'cmp:3aaf6e0c0773': focusPoints };
@@ -161,7 +162,7 @@ export const FINESSE_ENFEEBLED = 'cmp:2cc420320f42';
 export const DRAINED_HP_CHARACTER = 'cmp:4f4994b40d66';
 export const PROPULSIVE = 'cmp:9b916efabf3c';
 export const FROM_LEVEL = 'cmp:9a9f6d7a2dbd';
-export const SKILL_SLOTS = 'cmp:f890761a6062';
+export const SKILL_SLOTS = 'cmp:a83b6db429f6';
 export const BY_RANK = 'cmp:00bbace46ba6';
 export const UNTRAINED_IMPROVISATION = 'cmp:5fcac980cc19';
 export const ALREADY_TRAINED = 'cmp:cd62f6605366';
