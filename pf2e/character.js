@@ -253,7 +253,10 @@ function write(result, { name, license } = {}, graph, drawn) {
   const spellcasting = casters.filter((a, i) => casters.findIndex((b) => entryId(b.record.name) === entryId(a.record.name)) === i).flatMap((a) => {
     const node = `spellcasting.${entryId(a.record.name)}`;
     if (!has.has(`rank.${node}`)) return [];
-    const { tradition, type } = graph.explain(`rank.${node}`).data ?? {};
+    const { tradition: printed, type } = graph.explain(`rank.${node}`).data ?? {};
+    // A Witch's is its patron's (fc82.58), on a list; two patrons of two traditions name none.
+    const given = result.held?.[`${node}.tradition`] ?? [];
+    const tradition = printed ?? (given.length === 1 && TRADITIONS.includes(given[0].id) ? given[0].id : undefined);
     const attribute = has.has(`${node}.attack`) ? graph.explain(`${node}.attack`).data?.attribute : undefined;
     const slots = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((r) => has.has(`${node}.slots.${r}`) && graph.resolve(`${node}.slots.${r}`) > 0).map((r) => [r, graph.resolve(`${node}.slots.${r}`)]));
     return [{ node, class: a.record.name, ...(tradition ? { tradition } : {}), ...(type ? { type } : {}), rank: graph.resolve(`rank.${node}`),

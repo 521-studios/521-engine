@@ -312,6 +312,63 @@ function schoolRules(published) {
   return { nodes: { [TAUGHT]: { list: true }, ...Object.fromEntries(ranks.map((r) => [EXTRA(r), { base: 0 }])) }, effects, choices: CURRICULUM_CHOICES, not_encoded };
 }
 
+// A Witch's patron from print (fc82.58; Player Core pp. 182-184), all 26: its tradition (a list, spellcasting.witch.tradition,
+// that the spell choices filter by), its skill, its hex cantrip, the spell the familiar learns and the familiar's ability. A
+// remastered one has a "Lesson of ..." and a "Familiar of ..." section; a legacy one "Hex Cantrip" and "Granted Spell", and no
+// familiar ability. The skill sets both counts, as a racket's does (subclass/rackets.js).
+// Four remastered patrons link to the legacy spell, where a remastered one exists: Fear, Share Lore, Spirit Object, Pact Broker.
+const REMASTERED_SPELL = { 110: 1524, 584: 2363, 810: 2437, 1180: 2436 };
+// Print's *gust of wind* as the spell's own record names it, so the same spell picked again is one entry.
+const spellName = (name) => name.split(' ').map((w, i) => (i && /^(?:a|an|and|for|from|in|of|on|or|the|to|with)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+const LESSON = /\bthe \*([^*]+)\* hex(?: cantrip)?,? and your familiar learns (.+)$/is; // The Inscribed One's leaves "cantrip" out
+const TAUGHT_SPELLS = /^(?:your choice of )?\*[^*]+\*(?:,? or \*[^*]+\*)*\.?$/i;
+function patronRules(published) {
+  const s = published?.subclass;
+  if (published?.type !== 'subclass' || s?.class !== 'Witch' || s.kind !== 'Patron') return undefined;
+  const sections = list(s.sections).filter((x) => typeof x?.name === 'string');
+  if (!sections.length) return undefined;
+  const [effects, choices, not_encoded] = [[], [], []];
+  const say = (line) => not_encoded.push(`${published.name}: ${line}`);
+  const linked = (x, name) => {
+    const link = list(x.links).find((l) => l?.name === name && l['game-obj'] === 'Spells' && Number.isInteger(l.aonid));
+    if (!link) say(`${name} has no link. Not on the sheet`);
+    return link && (published.edition !== 'legacy' && REMASTERED_SPELL[link.aonid] || link.aonid);
+  };
+  const found = new Set();
+  const hex = (x, name) => {
+    const aonid = linked(x, name);
+    if (aonid) effects.push({ target: 'spells.focus', op: 'add', entry: { id: `witch:${entryId(name)}`, name, aonid, class: 'witch', block: 'Witch Hexes', cantrip: true } });
+  };
+  // Every published one is 1st rank. "Even if it's not on your tradition's spell list", so it isn't checked against it.
+  const learns = (x, text) => {
+    if (!TAUGHT_SPELLS.test(text)) return say(`the spell your familiar learns: "${text}" Not on the sheet`);
+    const spells = [...text.matchAll(/\*([^*]+)\*/g)].map(([, name]) => [name, linked(x, name)]).filter(([, aonid]) => aonid)
+      .map(([name, aonid]) => ({ target: 'spellcasting.witch.learned', op: 'add', entry: { id: spellId(name), name: spellName(name), level: 1, aonid } }));
+    if (spells.length === 1) effects.push(spells[0]);
+    else if (spells.length) choices.push({ id: 'lesson-spell', level: 1, options: spells.map((e) => ({ id: e.entry.id, name: e.entry.name, effects: [e] })) });
+  };
+  for (const x of sections) {
+    const text = String(x.text ?? '').trim();
+    const id = entryId(text);
+    const starred = /^\*([^*]+)\*$/.exec(text)?.[1];
+    const lesson = /^Lesson of /.test(x.name) ? LESSON.exec(text) : null;
+    if (x.name === 'Spell List' && TRADITIONS.includes(id)) { found.add('spell list'); effects.push({ target: 'spellcasting.witch.tradition', op: 'add', entry: { id, name: spellName(id) } }); }
+    else if (x.name === 'Patron Skill' && Object.hasOwn(SKILL_ATTRIBUTES, id)) { found.add('skill'); effects.push(rankUp(`skills.${id}`, 1), { target: `skills.class_trains.${id}`, value: 1 }, { target: `class.witch.trains.${id}`, value: 1 }); }
+    else if (lesson) { found.add('hex cantrip').add('spell for your familiar'); hex(x, lesson[1]); learns(x, lesson[2].trim()); }
+    else if (x.name === 'Hex Cantrip' && starred) { found.add('hex cantrip'); hex(x, starred); }
+    else if (x.name === 'Granted Spell') { found.add('spell for your familiar'); learns(x, text); }
+    else if (/^Familiar of /.test(x.name) && text) effects.push({ target: 'abilities.automatic', op: 'add', entry: { id: entryId(x.name), name: x.name, text } });
+    else say(`${x.name}: "${text}" Not on the sheet`);
+  }
+  const none = ['spell list', 'skill', 'hex cantrip', 'spell for your familiar'].filter((k) => !found.has(k));
+  if (none.length) say(`its ${none.join(', ')} can't be read. Not on the sheet`);
+  // Legacy Baba Yaga's object familiar is in its description.
+  for (const t of sentences(s.text)) if (/\bfamiliar\b/i.test(t)) say(`"${t}" Not on the sheet`);
+  return { nodes: {}, effects, choices, not_encoded };
+}
+// A subclass whose rules are read from print.
+const subclassRules = (published) => schoolRules(published) ?? patronRules(published);
+
 // A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
 // anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored), and its granted spells,
 // font and domains, on lists (deity.spells, deity.font, deity.domains, deity.alternate_domains). An animal's natural attack ("jaws") links to the Fist, so a weapon goes by its
@@ -397,8 +454,8 @@ export function printedRules(published) {
   if (published?.class !== null && typeof published?.class === 'object' && !Array.isArray(published.class)) return classRules(published);
   if (published?.deity !== null && typeof published?.deity === 'object' && !Array.isArray(published.deity)) return deityRules(published);
   if (published?.type === 'domain' && published.domain !== null && typeof published.domain === 'object') return domainRules(published);
-  const school = schoolRules(published);
-  if (school) return school;
+  const subclass = subclassRules(published);
+  if (subclass) return subclass;
   const a = published?.ancestry;
   if (a === null || typeof a !== 'object') return { nodes: {}, effects: [], choices: [], not_encoded: [] };
   const nodes = {};
@@ -662,7 +719,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   if (overlay == null && published?.type === 'spell' && published.spell) return spellRecord(published);
   // A published feat or heritage with no overlay and not reviewed as needing nothing says so (fc82.39), so a sheet
   // never looks complete when it isn't.
-  const unread = overlay == null && !schoolRules(published) && ['feat', 'heritage', 'subclass'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
+  const unread = overlay == null && !subclassRules(published) && ['feat', 'heritage', 'subclass'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
   overlay ??= {};
   const grade = graded(published, variant);
   const armed = shieldAttacks(grade.json);
