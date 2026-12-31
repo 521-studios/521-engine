@@ -3,7 +3,7 @@
 // sources) come from the published records the applications carry (record.json); the numbers come from the graph.
 // Every list is in a fixed order, whatever order the steps were stored in.
 import { gearEntry, gearKind, raisedNote, shieldStats, strikeKind, strikeLabel, strikeTraits } from './apply.js';
-import { STRIKE_DATA, strikeMode } from './strikes.js';
+import { HUNTED_PREY, STRIKE_DATA, strikeMode } from './strikes.js';
 import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY, entryId } from './records.js';
 import { FOCUS_BLOCKS, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, TRADITIONS } from './rules.js';
@@ -97,7 +97,8 @@ export function characterDocument(result, opts) {
 // The writer, from the build's graph (the document) or from a view with switches on (play()'s drawn, fc82.21). Which
 // Strikes, gear and feats there are always comes from the build's own graph: a switch never adds or removes one. drawn
 // lists every damage component, keyed ones too, never as notes; components gives each Strike component's place.
-function write(result, { name, license } = {}, graph, drawn) {
+// writeCompanion writes a companion's sheet (pf2e/companion.js).
+function write(result, { name, license } = {}, graph, drawn, writeCompanion = characterDocument) {
   const { applications, picks } = result;
   const has = new Set(graph.names());
   const value = (n) => (has.has(n) ? graph.resolve(n) : 0);
@@ -303,7 +304,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   if (familiar) character.familiar = familiar;
   const snares = snaresSection({ result, value, crossed: crossedOut, learnedRef, skipped, place, cmp });
   if (snares) character.snares = snares;
-  const companions = companionSection(result, characterDocument, place, skipped);
+  const companions = companionSection(result, writeCompanion, place, skipped);
   if (companions) character.companions = companions;
   const featApps = feats.map((f) => f.path);
   const featureApps = features.map((f) => f.path);
@@ -701,7 +702,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   if (marked.size) {
     const damageParts = new Map(); // a damage node's parts, once each
     for (const [pointer, p] of Object.entries(paths)) {
-      if (!numbers.has(p.node)) continue;
+      if (p.companion !== undefined || !numbers.has(p.node)) continue; // a companion's node is in its own graph
       let parts;
       if (component.has(pointer)) {
         if (!damageParts.has(p.node)) damageParts.set(p.node, graph.parts(p.node));
@@ -725,7 +726,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   for (const m of (result.marks ?? []).filter((x) => x.code === 'off_book' && numbers.has(x.node))) {
     const parts = graph.parts(m.node).filter(({ source }) => source.slice(source.lastIndexOf('@') + 1) === m.app);
     if (!parts.length) continue;
-    for (const p of Object.values(paths).filter((x) => x.node === m.node)) {
+    for (const p of Object.values(paths).filter((x) => x.node === m.node && x.companion === undefined)) {
       p.rule = [...(p.rule ?? []).filter((x) => !(x.apps.length === 1 && x.apps[0] === m.app)), ...parts.map(({ value }) => ({ apps: [m.app], ...(value !== undefined ? { value } : {}) }))];
     }
   }
@@ -735,6 +736,9 @@ function write(result, { name, license } = {}, graph, drawn) {
   return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))), components, skipped };
 }
 
+// An entry of switches.situations as a key; and whether it's the one switch an owner and its companion share, since it's the same prey.
+const entryKey = (k) => switchKey(k.against !== undefined ? { against: k.against } : { situation: k.situation });
+const isShared = (k) => typeof k?.against === 'string' && k.against.trim().toLowerCase() === HUNTED_PREY;
 // The sheet for play (fc82.21, 521-Architect's design on the bead): play(result, { on, off }) -> { drawn, paths, switches }.
 // on: switches to count, { against: label } or { situation: label }; off: damage types to switch off on every Strike.
 // drawn has the document's shape, written by the same writer from a view, so texts made from numbers follow; it is
@@ -749,11 +753,15 @@ function write(result, { name, license } = {}, graph, drawn) {
 // as passed (gaining() is for the moment one is gained) to a copy of the graph, never build()'s. A condition's line in
 // parts says condition: <key>; it is neither a switch nor a rule break. Off-guard { against } is a switch like any other.
 // An unknown name throws.
-export function play(result, { on: given = [], off = [], conditions = [], name, license } = {}) {
+// companions (fc82.73): each companion's own { on, off, conditions }, in character.companions' order, and switches.companions is
+// each one's switches. "your hunted prey" is shared: the owner's on counts on both, and it's offered here if either reads it; in a
+// companion's own on it's ignored.
+export function play(result, { on: given = [], off = [], conditions = [], companions = [], name, license } = {}) {
   if (!Array.isArray(given) || !Array.isArray(off) || !off.every((t) => typeof t === 'string')) throw new Error('play takes on: [switches] and off: [damage types]');
   if (!Array.isArray(conditions) || !conditions.every((c) => c !== null && typeof c === 'object' && typeof c.name === 'string')) {
     throw new Error('play takes conditions: [{ name, value?, ...options }]');
   }
+  if (!Array.isArray(companions) || !companions.every((c) => c !== null && typeof c === 'object' && !Array.isArray(c) && (c.on === undefined || Array.isArray(c.on)))) throw new Error('play takes companions: [{ on, off, conditions }]');
   const loaded = [];
   const listed = new Set();
   for (const { name: cname, value, ...options } of conditions) {
@@ -773,7 +781,13 @@ export function play(result, { on: given = [], off = [], conditions = [], name, 
   const now = loaded.length ? base.copy() : base;
   for (const o of loaded) now.load(o, CONDITION_MODULES());
   const view = now.view(on);
-  const { json: drawn, paths, components } = write(result, { name, license }, view, true);
+  const theirs = []; // each companion's switches
+  const { json: drawn, paths, components } = write(result, { name, license }, view, true, (own, opts, i) => {
+    const mine = companions[i] ?? {};
+    const sheet = play(own, { ...opts, off: mine.off, conditions: mine.conditions, on: [...(mine.on ?? []).filter((k) => !isShared(k)), ...on.filter(isShared)] });
+    theirs[i] = sheet.switches;
+    return { json: sheet.drawn, paths: sheet.paths };
+  });
   const offTypes = new Set(off);
   // A condition's line worth 0 (a finesse attack's that the other attribute escapes) isn't a reason.
   const keyed = (x) => x.against !== undefined || x.situation !== undefined || (bySource.has(x.source) && x.value !== 0);
@@ -786,7 +800,7 @@ export function play(result, { on: given = [], off = [], conditions = [], name, 
   // Numbers by node: a Speed's row can appear only in the view, so its default is the node's.
   const numbers = new Set(base.names());
   for (const p of Object.values(paths)) {
-    if (!numbers.has(p.node)) continue;
+    if (p.companion !== undefined || !numbers.has(p.node)) continue;
     const was = base.resolve(p.node);
     if (view.resolve(p.node) !== was) p.play = { from: was, parts: view.parts(p.node).filter(keyed).map(line) };
   }
@@ -798,11 +812,17 @@ export function play(result, { on: given = [], off = [], conditions = [], name, 
   }
   // The situations whose lines reach a number or Strike on this sheet, or a Speed or resistance it could show.
   // A crossed-out Strike offers none (fc82.20).
-  const sheet = new Set(Object.values(paths).filter((p) => p.crossed === undefined).map((p) => p.node).filter((n) => n !== undefined));
+  const sheet = new Set(Object.values(paths).filter((p) => p.crossed === undefined && p.companion === undefined).map((p) => p.node).filter((n) => n !== undefined));
   // The land Speed too: its row is left out at 0 when another Speed shows (521-Architect on #134).
   for (const n of numbers) if (n === 'speed' || n.startsWith('speed.') || n.startsWith('resistances.')) sheet.add(n);
   const passed = new Set(on.map(switchKey));
-  const situations = now.switches([...sheet]).map(({ sources, ...k }) => ({ ...k, on: passed.has(switchKey(k)), sources }));
+  const found = now.switches([...sheet]);
+  for (const { sources, on: _, ...k } of theirs.flatMap((s) => s.situations).filter(isShared)) {
+    const same = found.find((f) => entryKey(f) === entryKey(k));
+    if (same) same.sources = [...new Set([...same.sources, ...sources])].sort();
+    else found.push({ ...k, sources });
+  }
+  const situations = found.sort((a, b) => cmp(entryKey(a), entryKey(b))).map(({ sources, ...k }) => ({ ...k, on: passed.has(switchKey(k)), sources }));
   const offered = new Set(situations.map(({ sources, on: _, ...k }) => switchKey(k)));
   const types = [...new Set(components.filter(({ pointer }) => paths[pointer].crossed === undefined).map(({ c }) => c.type))].sort();
   // Each once: by switch, then by type.
@@ -810,7 +830,8 @@ export function play(result, { on: given = [], off = [], conditions = [], name, 
   for (const k of on) if (!offered.has(switchKey(k)) && !unusedKeys.has(switchKey(k))) unusedKeys.set(switchKey(k), k);
   const unused = [...unusedKeys.values(), ...new Set(off.filter((t) => !types.includes(t)))].map((x) => (typeof x === 'string' ? { type: x } : { ...x }))
     .sort((a, b) => cmp(JSON.stringify(a), JSON.stringify(b)));
-  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused } };
+  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused,
+    ...(theirs.length ? { companions: theirs.map((s) => ({ ...s, situations: s.situations.filter((k) => !isShared(k)), unused: s.unused.filter((k) => !isShared(k)) })) } : {}) } };
 }
 
 // The value a character gains a condition at (fc82.29, 521-Architect): the value printed, plus the condition_gained.<key>

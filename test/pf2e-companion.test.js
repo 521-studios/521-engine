@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs';
 import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
-import { characterDocument } from '../pf2e/character.js';
+import { characterDocument, play } from '../pf2e/character.js';
 import { companionBuilds } from '../pf2e/companion.js';
-import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
+import { COMMON_LANGUAGES, RECALL_PREY, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
+import { HUNTED_PREY } from '../pf2e/strikes.js';
 import { validate } from './helpers/json-schema.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
@@ -19,8 +20,11 @@ const [HORSE, SCORPION, BAT, SHARK, SAPLING, DRAKE] = TYPES;
 const [DRUID, LEAF, ANIMAL] = ['classes/player_core/druid', 'subclasses/player_core/leaf', 'subclasses/player_core/animal'].map(read);
 const COMPANION = read('feats/player_core/animal_companion');
 const MATURE = read('feats/player_core/mature_animal_companion_druid');
+const [LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER] = ['animal_companion', 'mature_animal_companion_druid', 'mature_animal_companion_ranger'].map((n) => read(`feats/core_rulebook/${n}`));
+const RANGER = read('classes/player_core/ranger');
+const EDGES = Object.fromEntries([...['flurry', 'precision', 'outwit'].flatMap((n) => [[n, `player_core/${n}`], [`${n}_legacy`, `core_rulebook/${n}`]]), ['vindication', 'war_of_immortals/vindication']].map(([n, p]) => [n, read(`subclasses/${p}`)]));
 const HUMAN = read('ancestries/player_core/human');
-const published = new Map([read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, ...TYPES].map((p) => [p['entry-id'], p]));
+const published = new Map([read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER, RANGER, ...Object.values(EDGES), ...TYPES].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
@@ -140,4 +144,119 @@ test('a grant of a grade print does not have is marked, and not applied', () => 
 test('a second Animal Companion is marked, and stands beside the first', () => {
   const r = hero(1, horse, give(30, COMPANION), choice(31, `${id(30)}/companion/type`, refOf(SCORPION)));
   assert.deepEqual([companions(r).map((c) => c.name), r.marks.filter((m) => m.code === 'repeated').map((m) => m.record)], [['Horse', 'Scorpion'], [COMPANION['entry-id'], 'pf2e:companion']]);
+});
+
+test("the legacy Mature Animal Companion feats, the Druid's and the Ranger's, give the stage", () => {
+  const mature = companions(hero(6, horse, give(20, MATURE)));
+  for (const p of [LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER]) assert.deepEqual(companions(hero(6, horse, give(20, p))), mature, p['entry-id']);
+  assert.equal(mature[0].stage, 'mature');
+});
+
+// A Ranger with an edge and a companion from the feat, remastered or legacy.
+const PREY = [{ against: HUNTED_PREY }];
+const hit = (n) => [{ against: `${HUNTED_PREY}, ${n} hit in a round` }];
+const hunter = (edge, { level = 1, p = HORSE, feat = COMPANION, more = [] } = {}) => build(ROOT, [choice(1, 'root/level', { number: level }), choice(2, 'root/ancestry', refOf(HUMAN)), choice(4, 'root/class', refOf(RANGER)),
+  ...(edge ? [choice(5, `${id(4)}/hunters-edge/edge`, refOf(EDGES[edge]))] : []), give(10, feat), choice(11, `${AT}/type`, refOf(p)), ...more], recordFor, { registry: REGISTRY, lists: { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES } });
+// The companion's graph: what a node gains with switches on, and its first Strike's nodes.
+const beast = (r) => {
+  const { result: own } = companionBuilds(r)[0];
+  assert.deepEqual(own.marks.filter((m) => m.code === 'bad_record'), []);
+  const strike = own.graph.names().find((n) => /^strikes\..*\.attack$/.test(n) && !n.includes('fist')).replace(/\.attack$/, '');
+  const at = (n, on = []) => own.graph.view(on).resolve(n);
+  return { gain: (n, on) => at(n, on) - at(n), map: (on) => ['map2', 'map3'].map((m) => at(`${strike}.${m}`, on) - at(`${strike}.attack`, on)),
+    dice: (on) => /(\d+d8) precision/.exec(own.graph.view(on).explain(`${strike}.damage`).formula)?.[1], abilities: Object.fromEntries((companions(r)[0].stat_block.defense.automatic_abilities ?? []).map((a) => [a.name, a.text])) };
+};
+const EDITIONS = ['', '_legacy'].flatMap((e) => [COMPANION, LEGACY_COMPANION].map((feat) => [e, feat]));
+
+test("a Ranger's companion gains Hunt Prey: +2 to Seek and Track, still +2 when Masterful Hunter gives the Ranger +4", () => {
+  for (const level of [1, 17, 20]) for (const feat of [COMPANION, LEGACY_COMPANION]) {
+    const b = beast(hunter(undefined, { level, feat }));
+    assert.deepEqual([b.gain('perception', [{ situation: 'to Seek your hunted prey' }]), b.gain('skills.survival', [{ situation: 'to Track your hunted prey' }]), Object.keys(b.abilities)], [2, 2, ['Hunt Prey']], `${level}`);
+  }
+});
+
+test("Flurry on a companion: the edge's penalties at every level, a horse's agile hoof and a shark's jaws", () => {
+  for (const [e, feat] of EDITIONS) for (const level of [1, 20]) {
+    const b = beast(hunter(`flurry${e}`, { level, feat })); // a hoof is agile
+    assert.deepEqual([b.map([]), b.map(PREY)], [[-4, -8], [-2, -4]]);
+    const s = beast(hunter(`flurry${e}`, { level, feat, p: SHARK }));
+    assert.deepEqual([s.map([]), s.map(PREY)], [[-5, -10], [-3, -6]]);
+  }
+});
+
+test("Precision on a companion: its own 11th and 19th level dice, and never Masterful Hunter's second or third hit", () => {
+  for (const [e, feat] of EDITIONS) {
+    const dice = (level) => { const b = beast(hunter(`precision${e}`, { level, feat })); return ['first', 'second', 'third'].map((n) => b.dice(hit(n))); };
+    assert.deepEqual([1, 10, 11, 17, 19].map(dice), ['1d8', '1d8', '2d8', '2d8', '3d8'].map((d) => [d, undefined, undefined]));
+  }
+});
+
+test('Outwit on a companion: +1 AC, +2 to three skills and to Recall Knowledge, at 20th too', () => {
+  for (const [e, feat] of EDITIONS) for (const level of [1, 20]) {
+    const b = beast(hunter(`outwit${e}`, { level, feat }));
+    const gains = (on) => Object.fromEntries(Object.keys(SKILL_ATTRIBUTES).map((s) => [s, b.gain(`skills.${s}`, on)]).filter(([, v]) => v));
+    assert.deepEqual([b.gain('ac', PREY), gains(PREY), gains([{ situation: RECALL_PREY }])],
+      [1, { deception: 2, intimidation: 2, stealth: 2 }, { arcana: 2, crafting: 2, medicine: 2, nature: 2, occultism: 2, religion: 2, society: 2 }]);
+  }
+});
+
+test("Vindication on a companion: the edge's benefit, with no warden spells and no 17th-level part", () => {
+  for (const level of [1, 20]) {
+    const r = hunter('vindication', { level });
+    assert.deepEqual(beast(r).abilities.Vindication, 'Your hunted prey takes a –1 status penalty to its saving throws against divine spells you cast.');
+    assert.deepEqual([companions(r)[0].stat_block.offense.offensive_actions.filter((a) => a.spells), beast(r).gain('spells.innate_attack', PREY)], [[], 1]);
+    const mine = doc(r).json.stat_block.defense.automatic_abilities.filter((a) => a.name === 'Vindication').map((a) => a.text);
+    assert.deepEqual(mine, [`Your hunted prey takes a –${level === 20 ? 2 : 1} status penalty to its saving throws against divine spells you cast.`]);
+  }
+});
+
+test("without the feat's Ranger line there is none: a Druid's companion, and an edge crossed out", () => {
+  const druid = hero(1, choice(3, 'root/class', refOf(DRUID)), horse);
+  assert.deepEqual(beast(druid).abilities, {});
+  const crossed = beast(hunter('flurry', { more: [cross(50, id(5))] }));
+  assert.deepEqual([crossed.map(PREY), Object.keys(crossed.abilities)], [[-4, -8], ['Hunt Prey']]);
+});
+
+test('play: your hunted prey is one switch for both; every other is each creature\'s own', () => {
+  const r = hunter('outwit');
+  const ac = (s) => [s.drawn.stat_block.defense.ac.value, s.drawn.character.companions[0].stat_block.defense.ac.value];
+  const [off, on] = [play(r), play(r, { on: PREY })];
+  assert.deepEqual(ac(on).map((v, i) => v - ac(off)[i]), [1, 1]);
+  const labels = (s) => s.situations.map((x) => x.against ?? x.situation);
+  assert.deepEqual([labels(on.switches).filter((x) => x === HUNTED_PREY), labels(on.switches.companions[0]).includes(HUNTED_PREY), labels(on.switches.companions[0]).includes('to Seek your hunted prey')], [[HUNTED_PREY], false, true]);
+  const sources = on.switches.situations.find((x) => x.against === HUNTED_PREY).sources;
+  assert.deepEqual([new Set(sources).size, sources.length > 0], [sources.length, true]);
+  // The place of each number is its own creature's: neither one's change shows on the other.
+  assert.deepEqual([on.paths['/stat_block/defense/ac/value'].play.from, on.paths['/character/companions/0/stat_block/defense/ac/value'].play.from], ac(off));
+
+  // Precision's first hit: the companion's only, then the owner's only.
+  const p = hunter('precision');
+  const dice = (s) => [s.drawn.stat_block, s.drawn.character.companions[0].stat_block].map((b, i) => { const at = i ? '/character/companions/0' : ''; return b.offense.offensive_actions.flatMap((a, j) => (a.attack?.damage ?? []).map((d, k) => [d, s.paths[`${at}/stat_block/offense/offensive_actions/${j}/attack/damage/${k}/formula`]])).filter(([d]) => d.damage_type === 'precision').map(([, x]) => x.off === undefined); });
+  const [first] = hit('first');
+  assert.deepEqual([dice(play(p)), dice(play(p, { companions: [{ on: [first] }] })), dice(play(p, { on: [first] }))], [[[false], [false]], [[false], [true]], [[true], [false]]]);
+  // One in a companion's own list is ignored, and unused never names the shared one for a reader that has it.
+  const own = play(r, { companions: [{ on: PREY }] });
+  assert.deepEqual([ac(own), own.switches.companions[0].unused, on.switches.unused, on.switches.companions[0].unused], [ac(off), [], [], []]);
+});
+
+test("play: a companion's damage types and conditions are its own; a bad companions list throws", () => {
+  const r = hunter('flurry');
+  const s = play(r, { companions: [{ off: ['bludgeoning'], conditions: [{ name: 'frightened', value: 1 }] }] });
+  const base = play(r);
+  assert.deepEqual([s.drawn.stat_block, s.switches.damage_types.every((t) => t.on), s.switches.companions[0].damage_types], [base.drawn.stat_block, true, [{ type: 'bludgeoning', on: false }]]);
+  assert.equal(s.drawn.character.companions[0].stat_block.defense.ac.value, base.drawn.character.companions[0].stat_block.defense.ac.value - 1);
+  for (const companions of [{}, [null], [3], [{ on: 'x' }]]) assert.throws(() => play(r, { companions }), /companions/);
+  assert.throws(() => play(r, { companions: [{ on: [{}] }] }), /a switch is/);
+  assert.equal(play(hero(1)).switches.companions, undefined);
+});
+
+test("the owner's own marks stay off a companion's numbers: a homemade +1 AC reddens only the owner's", () => {
+  const { paths } = doc(hero(1, horse, { kind: 'give', id: id(40), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'ac', value: 1 }] } } } }));
+  assert.deepEqual([paths['/stat_block/defense/ac/value'].rule?.length, paths['/character/companions/0/stat_block/defense/ac/value'].rule], [1, undefined]);
+});
+
+test("a homemade hunter's edge is the owner's only, and reported", () => {
+  const r = build(ROOT, [choice(1, 'root/level', { number: 1 }), choice(4, 'root/class', refOf(RANGER)), choice(5, `${id(4)}/hunters-edge/edge`, { lab: 'abc', name: 'Stalk' }), give(10, COMPANION), horse],
+    (ref) => (ref.lab ? { id: 'user:e', name: 'Stalk', type: 'subclass', effects: [{ target: 'ac', value: 1 }] } : recordFor(ref)), { registry: REGISTRY });
+  assert.deepEqual([companions(r)[0].stat_block.defense.ac.value, doc(r).skipped], [15, [{ list: 'companions', id: id(5), why: "a homemade hunter's edge, for the companion" }]]);
 });

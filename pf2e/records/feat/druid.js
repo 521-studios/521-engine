@@ -29,7 +29,8 @@ export default [
   leshy('07bd1b6a-0904-4238-8c1f-c6adcea31190', 'A Tiny plant (or fungus for a fungus leshy).'),
   // Animal Companion, p. 127 and Core Rulebook p. 133, and Mature Animal Companion, p. 130 (bd_521Studios-fc82.56).
   ...['e34ad671-9c0d-4164-95ab-e8a428b9eaba', 'eca3dc31-8fac-4460-8abf-dcf28038a9ba'].map((entry_id) => ({ entry_id, grants: [{ id: 'companion', level: 1, ref: { id: 'pf2e:companion' } }],
-    not_encoded: ["Animal Companion: what a ranger's companion gains from Hunt Prey and the hunter's edge isn't on the sheet"] })),
+    // "When you Hunt Prey, your animal companion gains the action's benefits and your hunter's edge benefit if you have one."
+    companion_hunts: true })),
   // The Druid's at 4th and the Ranger's at 6th (p. 159), and the Core Rulebook's (pp. 135 and 173), with the same numbers. Its Stride or Strike without a command is in the feat's text.
   ...['3a5849e0-e8eb-4110-9e6a-f03b20beb907', '18d4ec6d-6336-408d-816b-a5edd6e32727', 'c0dc4d15-6058-4c81-a9bf-22349d21757a', '9c057a38-51ce-4023-890b-3948428c52b5'].map((entry_id) => ({ entry_id, grants: [{ id: 'mature', level: 1, ref: { id: 'pf2e:companion:mature' } }] })),
   // Animal Empathy and Plant Empathy, p. 127.
