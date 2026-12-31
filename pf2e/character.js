@@ -189,8 +189,9 @@ function write(result, { name, license } = {}, graph, drawn) {
   }
   for (const list of ['skills', 'weapon_groups', 'weapon_groups_advanced']) if (proficiencies[list]) proficiencies[list] = Object.fromEntries(Object.entries(proficiencies[list]).sort(([a], [b]) => cmp(a, b)));
 
+  const crossedOut = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
   // The favored weapon (fc82.54): the rank, and the names print gives.
-  const favored = [...new Set(applications.filter((a) => a.record.type === 'deity').flatMap((a) => a.record.json?.deity?.devotee_benefits?.favored_weapon ?? []).map((w) => w?.name).filter((n) => typeof n === 'string'))];
+  const favored = [...new Set(applications.filter((a) => a.record.type === 'deity' && !crossedOut.has(a.path)).flatMap((a) => a.record.json?.deity?.devotee_benefits?.favored_weapon ?? []).map((w) => w?.name).filter((n) => typeof n === 'string'))];
   if (favored.length && graph.resolve('rank.weapons.favored') > 0) proficiencies.favored_weapon = { rank: graph.resolve('rank.weapons.favored'), weapons: favored };
 
   const key = picks.filter((p) => p.slot.endsWith('/key-attribute')).sort((a, b) => cmp(a.step, b.step))[0];
@@ -246,7 +247,6 @@ function write(result, { name, license } = {}, graph, drawn) {
   };
   // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a
   // class crossed out whole; one picked twice is listed once. A homemade record's own node can have no data.
-  const crossedOut = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
   const casters = applications.filter((a) => a.record.type === 'class' && typeof a.record.name === 'string' && !crossedOut.has(a.path));
   const spellcasting = casters.filter((a, i) => casters.findIndex((b) => entryId(b.record.name) === entryId(a.record.name)) === i).flatMap((a) => {
     const node = `spellcasting.${entryId(a.record.name)}`;

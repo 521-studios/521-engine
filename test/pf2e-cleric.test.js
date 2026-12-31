@@ -236,6 +236,9 @@ test('the document: the favored weapon\'s rank and names, and page 0 for a sourc
   const p = cleric('jezelda', { level: 7, ...as(WARPRIEST) }).doc().character;
   assert.deepEqual(p.proficiencies.favored_weapon, { rank: 2, weapons: ['claw', 'scimitar'] });
   assert.deepEqual(validate(schema.$defs.pf2e_character_section, p, schema), []);
+  // The doctrine still raises the rank with the deity crossed out, but no weapon is favored then.
+  const crossed = cleric('sword', { level: 7, ...as(WARPRIEST), steps: [{ kind: 'cross', id: id(80), v: 1, params: { on: { app: DEITY } } }] });
+  assert.deepEqual([crossed.n('rank.weapons.favored'), crossed.doc().character.proficiencies.favored_weapon], [2, undefined]);
   const web = cleric('expanse', { more: [[...DOCTRINE, WARPRIEST], [PREPARE(1), SPELL.bane]] }).doc().character;
   assert.equal(web.deities[0].deity.page, 0);
   assert.deepEqual(validate(schema.$defs.pf2e_character_section, web, schema), []);
