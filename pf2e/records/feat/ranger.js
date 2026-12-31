@@ -1,5 +1,5 @@
 // Ranger feats, levels 1 to 4 (Player Core pp. 157-159, fc82.64), and the legacy ones with no remastered version. Each was read
-// in full; those that need nothing on the sheet are in review/no_rules.js. Shared ones are in feat/druid.js (Animal Companion) and
+// in full; those that need nothing on the sheet are in review/no_rules.js. Shared ones are in feat/druid.js (Animal Companion, Companion's Cry) and
 // feat/fighter_human_elf.js (Twin Parry), and Snare Specialist's in feat/snares.js.
 import { WHEN_RANKED } from '../../modules.js';
 import { PICKED_WARDEN, WARDEN, wardenSpell } from '../../rules.js';
@@ -7,7 +7,6 @@ import { PICKED_WARDEN, WARDEN, wardenSpell } from '../../rules.js';
 const SAVES = ['fortitude', 'reflex', 'will'];
 const line = (entry_id, ...not_encoded) => ({ entry_id, not_encoded });
 const circumstance = (target, value, situation, more = {}) => ({ target, value, bonus_type: 'circumstance', situation, ...more });
-const COMPANION = "what it does for your companion isn't on the sheet";
 const gives = (entry_id, name, aonid, ...not_encoded) => ({ entry_id, effects: [...WARDEN, wardenSpell(name, aonid)], ...(not_encoded.length ? { not_encoded } : {}) });
 
 // The warden spells of a tier: our spells don't name it, and it goes by rank (initial 1st, advanced 2nd, master 3rd, peerless
@@ -24,8 +23,8 @@ export default [
   warden('de2d877e-0b5e-42e5-a473-a8cd04f7b4b2', 'advanced', 2),
   // Advanced Player's Guide p. 132: a named warden spell each, the remastered one where there is one.
   gives('b267e5c8-895a-4d80-9734-d82d5529a39c', 'gravity weapon', 1863),
-  gives('bd4c4815-c20a-4926-b2ed-49040e18a1fc', 'heal companion', 1864, `Heal Companion: ${COMPANION}`),
-  gives('896a4ccb-b1e3-4534-b5a2-417d017d53ce', 'magic hide', 1865, `Magic Hide: ${COMPANION}`),
+  gives('bd4c4815-c20a-4926-b2ed-49040e18a1fc', 'heal companion', 1864),
+  gives('896a4ccb-b1e3-4534-b5a2-417d017d53ce', 'magic hide', 1865),
   gives('dc420a05-722d-4f13-8099-40ead0e6eb2f', 'snare hopping', 776),
   gives('ca167877-d2e1-46a3-8db9-63e56bac8e44', 'animal feature', 1866),
   gives('2b41656a-3fb1-4504-b390-4249ec87e633', "hunter's luck", 1868),
@@ -49,8 +48,6 @@ export default [
     not_encoded: ['Hunter\'s Aim: "ignore your prey\'s concealed condition and any lesser cover". Not on the sheet'] },
   // United Assault, Knights of Lastwall p. 82.
   line('c6c87c70-1dcf-4b08-9173-a8d0c7f15339', 'United Assault: "a circumstance bonus to damage rolls equal to the number of other different creatures that damaged the target since the end of the target\'s last turn, to a maximum of a +4 circumstance bonus". Not on the sheet'),
-  // Companion's Cry, p. 159.
-  line('1bc92c6a-079d-4716-9e9e-3760a19a7a5f', `Companion's Cry: ${COMPANION}`),
   // Far Shot, p. 159.
   { entry_id: '76b0ee40-22bc-4c3a-b2c9-f748c5340386', effects: [{ target: 'weapons.far_shot', value: 1 }] },
   // Farabellus Flip, Pathfinder Society Guide p. 119.
