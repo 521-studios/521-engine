@@ -70,12 +70,28 @@ test("alignment: full words and traits; a neutral deity's cantrip is daze; none 
   assert.deepEqual(traits(good).filter((t) => ['Lawful', 'Good', 'Neutral', 'Evil', 'Chaotic'].includes(t)), ['Lawful', 'Good']);
   assert.deepEqual(spells(good, INNATE), ['divine lance']);
   assert.deepEqual(spells(run(LEGACY, [L(deity('Nethys', 'legacy'))]), INNATE), ['daze']);
-  for (const alignment of ['No Alignment', 'Any', undefined]) {
+  for (const alignment of ['No Alignment', 'Any']) {
     const as = (ref) => resolveRecord(ref).map((d) => (d.deity ? { ...d, deity: { ...d.deity, alignment } } : d));
     const r = run(LEGACY, [L(deity('Iomedae', 'legacy'))], { doc: evil(), resolveRecord: as });
     assert.equal(r.creature.stat_block.creature_type.alignment, 'Neutral Evil', String(alignment));
     assert.deepEqual(spells(r, INNATE), ['daze'], String(alignment));
   }
+});
+
+test('a deity with no alignment field: the cantrip is a question where the page has two', () => {
+  const evil = { doc: golem(5, { alignment: 'Neutral Evil' }) };
+  const pick = (answers) => run(LEGACY, [L(deity('Iomedae', 'remastered'), answers), { id: 'c7/e0', option_indices: [1] }], evil);
+  const r = pick();
+  assert.equal(r.creature.stat_block.creature_type.alignment, 'Neutral Evil');
+  assert.equal(action(r, INNATE), undefined);
+  assert.deepEqual(questions(r, 'c8/e0'), [['cantrip', true], ['domains', true]]);
+  assert.deepEqual(listing(r, 'c8/e0').questions[0].options.map((o) => o.id), ['divine lance', 'daze']);
+  assert.deepEqual([spells(pick({ cantrip: 'daze' }), INNATE), action(pick({ cantrip: 'daze' }), INNATE).spells.spell_attack], [['daze'], undefined]);
+  assert.deepEqual(spells(pick({ cantrip: 'divine lance' }), INNATE), ['divine lance']);
+  assert.ok(action(pick({ cantrip: 'divine lance' }), INNATE).spells.spell_attack > 0);
+  const known = run(LEGACY, [L(deity('Nethys', 'legacy'), { cantrip: 'divine lance' })]);
+  assert.deepEqual([spells(known, INNATE), listing(known, 'c8/e0').dropped_answers], [['daze'], [{ id: 'cantrip', answer: 'divine lance' }]], 'a known alignment answers it');
+  assert.ok(!questions(run(REMASTERED, [R(deity('Iomedae', 'remastered'))]), 'c7/e0').some(([id]) => id === 'cantrip'));
 });
 
 test('either edition is allowed', () => {

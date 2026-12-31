@@ -77,10 +77,18 @@ const PARTS = {
     const options = [...new Set(named(benefits.divine_font).map(lower))].filter((f) => f === 'heal' || f === 'harm').map((f) => ({ id: f, name: f }));
     return ask('font', "Choose the deity's divine font: heal or harm.", 1, options).flatMap((o) => effectsFor(part, o.id, 'font'));
   },
-  cantrip(part, { deity, level }) {
-    // A deity with any alignment component gives the spell; a neutral one, or one with no alignment, the other.
-    const neutral = part.neutral && !alignmentWords(deity).some((w) => w !== 'Neutral');
-    return spellEntry(part, level, [neutral ? part.neutral : part.spell], { cantrips: true, attack: neutral ? undefined : part.attack });
+  cantrip(part, { deity, level, ask }) {
+    // A deity with any alignment component gives the spell; a neutral one, or one of "No Alignment" or "Any", the
+    // other. One with no alignment field (every remastered deity) is unknown, not neutral: the GM says.
+    const words = alignmentWords(deity);
+    const known = words.length > 0 || deity.alignment === 'No Alignment' || deity.alignment === 'Any';
+    const both = part.neutral ? [part.spell, part.neutral] : [part.spell];
+    const options = part.neutral && known ? [words.some((w) => w !== 'Neutral') ? part.spell : part.neutral] : both;
+    const text = `The deity's alignment isn't known. Choose ${both.map(lower).join(' or ')}: ${lower(part.spell)} if it has any lawful, chaotic, good or evil component.`;
+    return ask('cantrip', text, 1, options.map((l) => ({ id: lower(l), name: lower(l) }))).flatMap(({ id }) => {
+      const picked = options.find((l) => lower(l) === id);
+      return spellEntry(part, level, [picked], { cantrips: true, attack: picked === part.spell ? part.attack : undefined });
+    });
   },
   domains(part, { benefits, level, ask, domain }) {
     const options = named(benefits.domains).map(domain);
