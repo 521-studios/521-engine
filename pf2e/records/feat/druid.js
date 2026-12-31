@@ -18,14 +18,15 @@ const each = (node) => Object.fromEntries(ORDERS.map(([id]) => [`druid.${node}.$
 const member = (id, name) => ({ target: 'druid.orders', op: 'add', entry: { id, name } });
 
 // Leshy Familiar, p. 127, and Core Rulebook p. 133 ("a Tiny plant (or fungus for a fungus leshy)"): the ability it always has.
-const leshy = (entry_id) => ({ entry_id, grants: [{ id: 'familiar', level: 1, ref: FAMILIAR }],
-  choices: [{ id: 'body', level: 1, from: { type: 'familiar_ability', names: ['Plant', 'Fungus'] }, text: "Your choice of either the plant or fungus familiar ability; this doesn't count against your usual limit of familiar abilities." }] });
+const leshy = (entry_id, text) => ({ entry_id, grants: [{ id: 'familiar', level: 1, ref: FAMILIAR }],
+  choices: [{ id: 'body', level: 1, from: { type: 'familiar_ability', names: ['Plant', 'Fungus'] }, text }] });
 
 export default [
   // Untamed Form, p. 128, and the Core Rulebook's Wild Shape, p. 134: a second order spell, so a second Focus Point.
   form('06a340a8-5b01-44c8-aea4-7731089c81d1', 'Untamed Form', 'untamed form', 1861),
   form('c1b004f7-8236-4c4d-9770-6ec1fa3a1b52', 'Wild Shape', 'wild shape', 481),
-  leshy('1d726ecc-b3c5-4010-b3fe-9e7f37815638'), leshy('07bd1b6a-0904-4238-8c1f-c6adcea31190'),
+  leshy('1d726ecc-b3c5-4010-b3fe-9e7f37815638', "Your choice of either the plant or fungus familiar ability; this doesn't count against your usual limit of familiar abilities."),
+  leshy('07bd1b6a-0904-4238-8c1f-c6adcea31190', 'A Tiny plant (or fungus for a fungus leshy).'),
   // Animal Companion, p. 127 and Core Rulebook p. 133, and Mature Animal Companion, p. 130 (bd_521Studios-fc82.56).
   ...['e34ad671-9c0d-4164-95ab-e8a428b9eaba', 'eca3dc31-8fac-4460-8abf-dcf28038a9ba'].map((id) => line(id, "Animal Companion: the companion isn't on the sheet")),
   line('3a5849e0-e8eb-4110-9e6a-f03b20beb907', "Mature Animal Companion: the companion isn't on the sheet"),
@@ -56,12 +57,15 @@ export default [
     choices: [{ id: 'ability', level: 1, daily: true, from: { type: 'familiar_ability', traits: ['leshy_familiar'] }, text: 'You can select one additional familiar ability each day, which must be one of the leshy familiar abilities.' }] },
   // Anthropomorphic Shape, p. 129.
   line('4f6fe91e-aa62-477f-b463-f3bb8d7d4707', 'Anthropomorphic Shape: "You add the shapes listed in *humanoid form* to your untamed form list." The forms aren\'t on the sheet'),
-  // Fire Lung and Steadying Stone, Secrets of Magic p. 198.
-  line('e9c3fe90-7af3-4ac2-8ebf-c7ad5fea59f8', 'Fire Lung: "You need only a successful DC 10 flat check to recover from persistent fire damage, rather than DC 15 (and the DC when receiving particularly effective assistance is 5 instead of 10)." Not on the sheet'),
+  // Fire Lung, Shore Step and Steadying Stone, Secrets of Magic p. 198.
+  line('e9c3fe90-7af3-4ac2-8ebf-c7ad5fea59f8', 'Fire Lung: "You can breathe normally in areas of ash and smoke without risk of suffocation, and you ignore the concealed condition from smoke." Not on the sheet',
+    'Fire Lung: "You need only a successful DC 10 flat check to recover from persistent fire damage, rather than DC 15 (and the DC when receiving particularly effective assistance is 5 instead of 10)." Not on the sheet'),
+  line('b8d24f77-97ce-46d6-8721-fa725f17ea03', 'Shore Step: "You ignore difficult terrain resulting from shallow water. In addition, if you roll a success on an Acrobatics check to Balance on a slippery or wet surface, or on an Athletics check to Swim, you get a critical success instead." Not on the sheet'),
   // "If you're a rock dwarf, this bonus increases to +3."
   { entry_id: 'bc29644b-69c9-4866-9bfd-b8493ebbbcb0', nodes: { 'heritage.rock_dwarf': { base: 0 } },
     effects: [...['fortitude', 'reflex'].map((s) => [s, { situation: 'for your DC against Shove or Trip, on the ground' }]), ...SAVES.map((s) => [s, { against: 'effects that would knock you prone, on the ground' }])]
-      .map(([s, when]) => ({ target: `saves.${s}`, compute: BY_RANK, args: { rank: 'heritage.rock_dwarf', by: [2, 3] }, bonus_type: 'circumstance', ...when })) },
+      .map(([s, when]) => ({ target: `saves.${s}`, compute: BY_RANK, args: { rank: 'heritage.rock_dwarf', by: [2, 3] }, bonus_type: 'circumstance', ...when })),
+    not_encoded: ['Steadying Stone: "If you roll a success on an Acrobatics check made to Balance on uneven ground composed of earth or rock, you get a critical success instead." Not on the sheet'] },
   // Natural Swimmer, Secrets of Magic p. 199.
   { entry_id: '05335f06-17bc-46cb-a8e9-44f3680f1488', effects: [{ target: 'speed.swim', value: 15, bonus_type: 'speed' }],
     not_encoded: ['Natural Swimmer: "If you already have a permanent swim Speed, swimming up or down isn\'t difficult terrain." Not on the sheet'] },

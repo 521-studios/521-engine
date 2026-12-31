@@ -155,7 +155,6 @@ export default [
   { entry_id: '6e610651-0bda-41ef-ae1c-a950abaf52a5', name: 'Storm Born' },
   { entry_id: 'db0f323b-41e8-4891-a501-721b46afcd99', name: 'Storm Born' },
   { entry_id: '897fb172-a336-4771-ae0e-5b05ea445b48', name: 'Forest Passage' },
-  { entry_id: 'b8d24f77-97ce-46d6-8721-fa725f17ea03', name: 'Shore Step' },
   // "replace a spell you’ve prepared ... with a summon animal or summon plant or fungus spell": that's changing its pick.
   { entry_id: 'ceb967c9-4633-46ad-9cfa-623ad75fd624', name: 'Call of the Wild' },
   { entry_id: '5c4c9745-5280-4a81-b71d-544668adac7c', name: 'Elemental Summons' },
