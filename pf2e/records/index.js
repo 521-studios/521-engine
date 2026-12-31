@@ -23,6 +23,7 @@ import fistLegacy from './weapon/fist_legacy.js';
 import shieldBash from './weapon/shield_bash.js';
 import animalAttacks from './weapon/animal_attacks.js';
 import heritageAttacks from './weapon/heritage_attacks.js';
+import witchsArmaments from './weapon/witchs_armaments.js';
 import swimmingAnimalForms from './option/swimming_animal.js';
 import fighter from './class/fighter.js';
 import fighterFeatures from './class_feature/fighter.js';
@@ -41,6 +42,7 @@ import doctrines from './subclass/cleric.js';
 import clericFeats from './feat/cleric.js';
 import witch from './class/witch.js';
 import witchFeatures from './class_feature/witch.js';
+import witchFeats from './feat/witch.js';
 import toughness from './feat/toughness.js';
 import naturalAmbition from './feat/natural_ambition.js';
 import generalAndSkill from './feat/general_and_skill.js';
@@ -50,8 +52,8 @@ import wizardFeats from './feat/wizard.js';
 import bardFeats from './feat/bard.js';
 import noRules from './review/no_rules.js';
 
-export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir, ...playerCoreHeritages, ...playerCoreAncestries, ...heritageAttacks,
+export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir, ...playerCoreHeritages, ...playerCoreAncestries, ...heritageAttacks, ...witchsArmaments,
   climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, fistLegacy, ...shieldBash, ...animalAttacks, ...swimmingAnimalForms,
-  fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, wizard, ...wizardFeatures, ...wizardSubclasses, bard, ...bardFeatures, ...muses, cleric, ...clericFeatures, ...doctrines, ...clericFeats, witch, ...witchFeatures, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...rogueFeats, ...bardFeats, ...wizardFeats];
+  fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, wizard, ...wizardFeatures, ...wizardSubclasses, bard, ...bardFeatures, ...muses, cleric, ...clericFeatures, ...doctrines, ...clericFeats, witch, ...witchFeatures, ...witchFeats, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...rogueFeats, ...bardFeats, ...wizardFeats];
 // Published feats, heritages and subclasses reviewed as needing nothing on the sheet (fc82.39).
 export const NO_RULES = noRules;

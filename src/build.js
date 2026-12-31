@@ -211,7 +211,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if (!ok) { mark('bad_record', { app: gpath, message: `not a valid user record: ${errors.join('; ')}` }); continue; }
       }
       if (apps.get(path).chain.has(granted.id)) mark('grant_loop', { app: gpath, record: granted.id });
-      else if (addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { how: 'granted', ref: g.ref, slot: gpath, via: g, parent: path })) promise(path, record, g, gpath, granted);
+      else if (addApp(gpath, granted, Math.max(g.level ?? 0, at), apps.get(path).chain, { how: 'granted', ref: g.ref, slot: gpath, via: typeof g.shown_while === 'string' ? { ...g, shown_while: fill(g.shown_while, '{app}', path) } : g, parent: path })) promise(path, record, g, gpath, granted);
     }
     return true;
   };
@@ -812,14 +812,15 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // Lists (fc82.2): what the character holds, for the Lab to hide; a pick that adds what a grant or an earlier pick
   // (smaller step id) already gave is marked already_has, and stays applied. A second pick of one value in one distinct
   // group is that group's not_distinct, so it isn't marked again (decided by value, never by which pick not_distinct
-  // marked). Two sources giving an entry's field differently mark list_conflict.
+  // marked). Two sources giving an entry's field differently mark list_conflict,
+  // except its aonid: two editions of one spell have one each, and both are print's.
   const held = {};
   const pickOf = new Map(picks.filter((p) => p.step.grant === undefined).map((p) => [`${apps.get(p.app).record.id}@${p.step.id}`, p]));
   const twice = (p, q) => p.value === q.value && groupOf(p.slot, p.choice) !== undefined && groupOf(p.slot, p.choice) === groupOf(q.slot, q.choice);
   for (const list of graph.lists().sort()) {
     const { resolved, conflicts } = graph.explain(list);
     held[list] = resolved;
-    for (const c of conflicts ?? []) mark('list_conflict', { list, id: c.id, field: c.field, app: owner.get(c.source)?.app });
+    for (const c of conflicts ?? []) if (c.field !== 'aonid') mark('list_conflict', { list, id: c.id, field: c.field, app: owner.get(c.source)?.app });
     for (const entry of resolved) {
       const by = entry.sources.map((s) => pickOf.get(s));
       const grant = by.some((p) => p === undefined);

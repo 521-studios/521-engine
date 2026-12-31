@@ -343,7 +343,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   for (const a of applications.filter((x) => x.record.strikes).sort(byPath)) {
     // A grant shown only while a node is above 0 and nothing else applies its record (the root's Fist, which an
     // animal attack replaces, or a picked Fist repeats).
-    if (typeof a.via?.shown_while === 'string' && (hidden(a) || applications.some((b) => b !== a && b.record.id === a.record.id))) continue;
+    if (typeof a.via?.shown_while === 'string' && (hidden(a) || applications.some((b, i) => b !== a && b.record.id === a.record.id && !hidden(b) && (typeof b.via?.shown_while !== 'string' || i < applications.indexOf(a))))) continue;
     const item = a.record.json;
     for (const [id, s] of Object.entries(a.record.strikes)) {
       const mode = strikeMode(item, s);
