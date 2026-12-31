@@ -474,8 +474,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     });
   }
   for (const [path, { record, from }] of adding) {
-    const { list, rank: at, unranked } = addsTo(from.via);
-    const e = entryFor(record);
+    const { list, rank: at, unranked, entry: more } = addsTo(from.via);
+    // entry: fields the choice puts on it (fc82.64: a warden spell's class and block); {id} in its id is the record's own.
+    const e = { ...entryFor(record), ...more, ...(typeof more?.id === 'string' ? { id: fill(more.id, '{id}', entryFor(record).id) } : {}) };
     // 'own': the spell's own rank; one with the trait unranked names (a cantrip) keeps its plain id.
     const rank = at !== 'own' ? at : [e.traits].flat().includes(unranked) ? undefined : e.level;
     const entry = { ...e, ...(rank === undefined ? {} : { id: `${e.id}_${rank}`, level: rank, own_level: e.level }), ref: from.ref };

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, printedRules } from '../pf2e/records.js';
+import { withPrerequisites } from '../pf2e/prerequisites.js';
 import { characterDocument, play } from '../pf2e/character.js';
 import { COMMON_LANGUAGES, RECALL_PREY, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { HUNTED_PREY } from '../pf2e/strikes.js';
@@ -14,15 +15,20 @@ const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/publis
 const CLASS = read('classes/player_core/ranger');
 const EDGES = { ...Object.fromEntries(['flurry', 'precision', 'outwit'].flatMap((n) => [[n, read(`subclasses/player_core/${n}`)], [`${n}_legacy`, read(`subclasses/core_rulebook/${n}`)]])), vindication: read('subclasses/war_of_immortals/vindication') };
 const DEDICATION = read('feats/war_of_immortals/vindicator_dedication');
-const GEAR = Object.fromEntries(['longsword', 'dagger', 'shortbow', 'sawtooth_saber'].map((n) => [n, read(`weapons/player_core/${n}`)]));
+const GEAR = Object.fromEntries(['longsword', 'dagger', 'shortbow', 'sawtooth_saber', 'javelin', 'longspear'].map((n) => [n, read(`weapons/player_core/${n}`)]));
 const ARMOR = Object.fromEntries(['scale_mail', 'full_plate'].map((n) => [n, read(`armor/player_core/${n}`)]));
+const FEATS = Object.fromEntries(['player_core/initiate_warden', 'player_core/advanced_warden', 'player_core/monster_hunter', 'player_core/monster_warden', 'player_core/hunters_aim', 'player_core/far_shot', 'player_core/favored_terrain', 'player_core/favored_prey',
+  'player_core/experienced_tracker', 'player_core/survey_wildlife', 'advanced_players_guide/gravity_weapon', 'advanced_players_guide/snare_hopping', 'advanced_players_guide/magic_hide', 'advanced_players_guide/hunters_luck',
+  'howl_of_the_wild/natural_conduit', 'impossible_lands/greenwatch_initiate', 'war_of_immortals/haft_striker_stance'].map((n) => [n.split('/')[1], read(`feats/${n}`)]));
+const SPELLS = Object.fromEntries(['player_core/gravity_weapon', 'player_core/animal_feature', 'player_core/heal_companion', 'advanced_players_guide/gravity_weapon', 'howl_of_the_wild/imitate_fauna', 'howl_of_the_wild/keen_smell'].map((n) => [n, read(`spells/${n}`)]));
 const HUMAN = read('ancestries/player_core/human');
-const published = new Map([read('weapons/player_core/fist'), CLASS, DEDICATION, HUMAN, ...[EDGES, GEAR, ARMOR].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
+const published = new Map([read('weapons/player_core/fist'), CLASS, DEDICATION, HUMAN, ...[EDGES, GEAR, ARMOR, FEATS, SPELLS].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
 const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'], version: '1.0', book: p.sources[0].name, page: p.sources[0].page });
+const feat = (n, name, level = 1) => ({ kind: 'give', id: id(n), v: 1, params: { record: refOf(FEATS[name]), level } });
 const recordFor = (ref) => (ref.id === ROOT.id ? ROOT : published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref)) : ownRecord(ref));
 const id = (n) => `01JG4ZH00000000000000000${String(n).padStart(2, '0')}`;
 const choice = (n, slot, pick) => ({ kind: 'choice', id: id(n), v: 1, params: { slot, pick } });
@@ -158,4 +164,104 @@ test('play: the prey switch is offered to a Ranger it changes something for, and
   const { drawn } = play(ranger('flurry', { gear: 'longsword' }), { on: PREY });
   const { bonuses } = drawn.stat_block.offense.offensive_actions.find((a) => a.attack?.weapon === 'longsword').attack.bonus;
   assert.deepEqual(bonuses.map((b) => b - bonuses[0]), [0, -3, -6]);
+});
+
+const block = (r) => r.doc().json.stat_block.offense.offensive_actions.find((a) => a.name === 'Ranger Warden Spells')?.spells;
+const names = (r) => block(r)?.spell_list[0].spells.map((s) => [s.name, s.links[0].aonid]);
+
+test('Initiate and Advanced Warden: one spell of the tier each, others ask; the first gives the spell proficiency', () => {
+  const take = (which, spell, level = 4) => ranger('flurry', { level, more: [feat(30, which), choice(31, `${id(30)}/spell`, refOf(SPELLS[spell]))] });
+  const asks = (r) => r.marks.filter((m) => m.slot === `${id(30)}/spell`).map((m) => [m.code, m.kind, m.reason]);
+  const r = take('initiate_warden', 'player_core/gravity_weapon');
+  assert.deepEqual([names(r), block(r).spell_tradition, block(r).focus_points, block(r).spell_attack, asks(r)], [[['gravity weapon', 1863]], 'Primal', 1, 7, []]);
+  assert.deepEqual([asks(take('initiate_warden', 'howl_of_the_wild/keen_smell')), asks(take('advanced_warden', 'howl_of_the_wild/imitate_fauna')), asks(take('advanced_warden', 'player_core/animal_feature'))], [[], [], []]);
+  for (const spell of ['player_core/animal_feature', 'advanced_players_guide/gravity_weapon']) {
+    assert.deepEqual(asks(take('initiate_warden', spell)), [['off_list', 'ask', 'not one of the initial warden spells, ask your GM']], spell);
+  }
+  // Two different ones are two points; the same one twice is marked, and is one spell and one point.
+  const two = (spell) => ranger('flurry', { more: [feat(30, 'initiate_warden'), choice(31, `${id(30)}/spell`, refOf(SPELLS['player_core/gravity_weapon'])), feat(32, 'initiate_warden'), choice(33, `${id(32)}/spell`, refOf(SPELLS[spell]))] });
+  const [other, same] = [two('player_core/heal_companion'), two('player_core/gravity_weapon')];
+  assert.deepEqual([block(other).focus_points, names(other).length, other.marks.filter((m) => m.code !== 'given').length], [2, 2, 0]);
+  assert.deepEqual([block(same).focus_points, names(same).length], [1, 1]);
+  assert.ok(same.marks.some((m) => ['repeated', 'not_distinct'].includes(m.code)));
+});
+
+test("the Advanced Player's Guide's warden feats give the remastered spell, once with a pick of the same one", () => {
+  const r = ranger('flurry', { more: [feat(30, 'gravity_weapon'), feat(31, 'hunters_luck'), feat(32, 'snare_hopping'), feat(33, 'initiate_warden'), choice(34, `${id(33)}/spell`, refOf(SPELLS['player_core/gravity_weapon']))] });
+  assert.deepEqual([names(r), block(r).focus_points], [[['gravity weapon', 1863], ["hunter's luck", 1868], ['snare hopping', 776]], 3]);
+});
+
+test('"warden spells" as a prerequisite: any ranger focus spell taken by then, vindicator\'s mark too', () => {
+  const pick = (more, edge = 'flurry') => {
+    const r = withPrerequisites(ranger(edge, { level: 4, more: [...more, choice(40, `${id(4)}/ranger-feat-4`, refOf(FEATS.natural_conduit))] }));
+    assert.ok(r.applications.some((a) => a.path === id(40)));
+    return r.marks.filter((m) => m.code === 'prerequisite').map((m) => m.text);
+  };
+  assert.deepEqual([pick([]), pick([feat(30, 'gravity_weapon')]), pick([], 'vindication')], [['warden spells'], [], []]);
+  // Picked on Initiate Warden; not once that's crossed out, nor before its spell is picked.
+  const initiate = [choice(30, `${id(4)}/ranger-feat-1`, refOf(FEATS.initiate_warden)), choice(31, `${id(30)}/spell`, refOf(SPELLS['player_core/gravity_weapon']))];
+  const cross = { kind: 'cross', id: id(35), v: 1, params: { on: { app: id(30) } } };
+  assert.deepEqual([pick(initiate), pick([...initiate, cross]), pick(initiate.slice(0, 1))], [[], ['warden spells'], ['warden spells']]);
+  // A spell gained at 4th doesn't count for a feat taken at 2nd.
+  const early = (level) => withPrerequisites(ranger('flurry', { level: 4, more: [feat(30, 'gravity_weapon', level), choice(40, `${id(4)}/ranger-feat-2`, refOf(FEATS.natural_conduit))] })).marks.filter((m) => m.code === 'prerequisite').length;
+  assert.deepEqual([early(1), early(4)], [0, 1]);
+});
+
+test('Far Shot doubles range increments, thrown ones too, and leaves the rest', () => {
+  const traits = (gear, more) => ranger('flurry', { gear, level: 4, more }).doc().json.stat_block.offense.offensive_actions.filter((a) => a.attack?.weapon === gear)
+    .map((a) => a.attack.traits.filter((t) => ['Range', 'Thrown'].includes(t.name)).map((t) => [t.name, t.value]));
+  const far = [feat(30, 'far_shot', 4)];
+  assert.deepEqual([traits('shortbow', []), traits('shortbow', far)], [[[['Range', 'increment 60 feet']]], [[['Range', 'increment 120 feet']]]]);
+  assert.deepEqual(traits('javelin', far)[0].at(-1), ['Range', 'increment 60 feet']);
+  assert.deepEqual(traits('dagger', far), [[['Thrown', '20 feet']], [['Thrown', '20 feet']]]);
+});
+
+test("Hunter's Aim, Monster Hunter and Monster Warden are switches of their own", () => {
+  const r = ranger('flurry', { gear: 'shortbow', level: 4, more: [feat(30, 'hunters_aim'), feat(31, 'monster_hunter'), feat(32, 'monster_warden')] });
+  const s = (x) => [{ situation: x }];
+  const gain = (node, on) => r.n(node, on) - r.n(node);
+  const aim = s("with Hunter's Aim, against your hunted prey");
+  assert.deepEqual([gain(`${r.strike('ranged')}.attack`, aim), gain('strikes.root/fist.melee.attack', aim), gain('strikes.root/fist.melee.attack', s('for your next attack roll against your hunted prey, after Monster Hunter'))], [2, 0, 1]);
+  assert.deepEqual(['ac', 'saves.will'].map((n) => gain(n, s("against your hunted prey's next attack or effect, after Monster Hunter"))), [2, 2]);
+});
+
+test('Favored Terrain: +10 feet in plains, only with Unimpeded Journey; a pick of any terrain or prey applies', () => {
+  const speed = (level, terrain) => { const r = ranger('flurry', { level, more: [feat(30, 'favored_terrain'), choice(31, `${id(30)}/terrain`, { value: terrain })] }); assert.deepEqual(r.marks.filter((m) => m.code !== 'given'), []); return r.n('speed', [{ situation: 'in your favored terrain' }]) - r.n('speed'); };
+  assert.deepEqual([speed(10, 'plains'), speed(11, 'plains'), speed(11, 'forest')], [0, 10, 0]);
+});
+
+test('Greenwatch Initiate: expert in Survival and its two feats', () => {
+  const r = ranger('flurry', { level: 4, more: [feat(30, 'greenwatch_initiate', 4)] });
+  assert.deepEqual([r.n('rank.skills.survival'), r.applications.filter((a) => a.path.startsWith(`${id(30)}/`)).map((a) => a.record.name).sort()], [2, ['Experienced Tracker', 'Survey Wildlife']]);
+});
+
+test("Haft Striker Stance: a two-handed spear's haft, with its potency and striking, only with the feat", () => {
+  const list = (r) => r.doc().json.stat_block.offense.offensive_actions.filter((a) => a.attack).map((a) => a.attack);
+  const haft = (r) => list(r).find((a) => a.weapon.endsWith('(haft)'));
+  const stance = [feat(30, 'haft_striker_stance', 4)];
+  assert.equal(haft(ranger('flurry', { level: 4, gear: 'longspear' })), undefined);
+  assert.equal(haft(ranger('flurry', { level: 4, gear: 'longsword', more: stance })), undefined);
+  const r = ranger('flurry', { level: 4, gear: 'longspear', more: stance });
+  const spear = list(r).find((a) => a.weapon === 'longspear');
+  const { bonus, damage, traits, weapon } = haft(r);
+  // Str +1, trained, level 4: +7; agile.
+  assert.deepEqual([weapon, bonus.bonuses, damage[0].formula, damage[0].damage_type, traits.map((t) => t.name)], ['longspear (haft)', [7, 3, -1], '1d4+1', 'bludgeoning', ['Agile', 'Finesse']]);
+  assert.deepEqual([spear.bonus.bonuses, spear.damage[0].formula], [[7, 2, -3], '1d8+1']);
+  // +1 striking, as the data API composes it: both on the haft.
+  const runed = JSON.parse(JSON.stringify(GEAR.longspear));
+  Object.assign(runed.stat_block.offense.weapon_modes[0], { modifiers: [{ bonus_type: 'item', bonus_value: 1, subtype: 'attack', type: 'bonus' }] });
+  Object.assign(runed.stat_block.offense.weapon_modes[0].damage[0], { dice_count: 2, formula: '2d8' });
+  published.set(runed['entry-id'], runed);
+  const better = haft(ranger('flurry', { level: 4, gear: 'longspear', more: stance }));
+  published.set(runed['entry-id'], GEAR.longspear);
+  assert.deepEqual([better.bonus.bonuses, better.damage[0].formula, better.traits.map((t) => t.name)], [[8, 4, 0], '2d4+1', ['Agile', 'Finesse', 'Magical']]);
+  // Any two-handed hammer, spear or polearm; no other. It's a weapon of its own, and takes no property rune.
+  const merged = (group, hands, more = {}) => { const w = JSON.parse(JSON.stringify(GEAR.longspear)); Object.assign(w.stat_block, more); Object.assign(w.stat_block.offense.weapon_modes[0], { hands, weapon_group: { ...w.stat_block.offense.weapon_modes[0].weapon_group, name: group } }); return mergeOverlay(w, undefined); };
+  assert.deepEqual([['Hammer', '2'], ['Polearm', '2'], ['Spear', '1'], ['Sword', '2']].map((x) => 'haft' in merged(...x).strikes), [true, true, false, false]);
+  assert.ok(merged('Hammer', undefined, { statistics: { ...GEAR.longspear.stat_block.statistics, hands: 2 } }).strikes.haft, 'a combination weapon');
+  const flaming = merged('Spear', '2', { runes: [{ name: 'Flaming', form: 'property' }] });
+  const parts = (s) => flaming.damage[`strikes.{app}.${s}.damage`].components.filter((c) => c.type === 'fire').length;
+  assert.deepEqual([parts('haft'), flaming.nodes['strikes.{app}.haft.attack'].data.weapon, flaming.nodes['strikes.{app}.melee.attack'].data.weapon], [0, 'haft', 'longspear']);
+  // It isn't offered to play when it isn't listed.
+  assert.ok(!Object.values(play(ranger('flurry', { level: 4, gear: 'longspear' }), {}).paths).some((p) => p.node?.includes('.haft.')));
 });

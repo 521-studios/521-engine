@@ -38,6 +38,8 @@ export default {
     'weapon_specialization': RANK,
     // Above 0, your level is your proficiency bonus with a weapon you're untrained in (Martial Experience, fc82.39).
     'weapons.untrained_level': { base: 0 },
+    // Above 0: Haft Striker Stance lists a two-handed weapon's haft, and Far Shot doubles weapons' range increments (fc82.64).
+    'stance.haft_striker': { base: 0 }, 'weapons.far_shot': { base: 0 },
     // The rank in your deity's favored weapon, which the deity's own line gives its Strikes (records.js deityRules, fc82.54), and
     // 1 for the skill your deity trains, which each class with a deity counts as its own.
     'rank.weapons.favored': RANK,

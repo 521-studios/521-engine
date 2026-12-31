@@ -168,4 +168,14 @@ export default [
   { entry_id: 'b718dd53-0b4f-481a-85f3-0aa7190d4ef1', name: 'Sheltering Cave' },
   // "recover 1 Focus Point": spent and regained points aren't on the sheet.
   { entry_id: '653746fd-06c9-4a7f-b372-437a12a19e56', name: 'Irezoko Tattoo' },
+  // Ranger feats, levels 1 to 4 (Player Core pp. 157-159, fc82.64): inside an action or reaction, or the spell cast next.
+  { entry_id: '02d72d21-652c-4dd9-bca1-991390b79d2a', name: 'Crossbow Ace' },
+  { entry_id: '4efe92d7-aedd-4dbf-8536-8270460e3a02', name: 'Hunted Shot' },
+  { entry_id: 'cb994a75-53bd-410e-8346-d70fe5e3f212', name: 'Twin Takedown' },
+  { entry_id: '7c1e6a5b-aaea-4c84-a63a-00e68351efe2', name: 'Disrupt Prey' },
+  { entry_id: '72097624-8016-4c35-bb00-27d430bc6432', name: 'Running Reload' },
+  { entry_id: 'f8496028-a6d0-4c3b-ad2a-80ba988ad107', name: 'Relentless Stalker' },
+  { entry_id: 'aabdbe6a-3504-4a6a-b0e6-e9c09d19274a', name: 'Natural Conduit' },
+  // What you can Impersonate, not a number.
+  { entry_id: '3d1f1fdc-dfcd-4b66-9b17-0f2adea5b8fe', name: "Wolf in Sheep's Clothing" },
 ];
