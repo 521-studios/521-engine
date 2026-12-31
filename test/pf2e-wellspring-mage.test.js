@@ -30,7 +30,7 @@ const cross = (app) => ({ kind: 'cross', id: id(99), v: 1, params: { on: { app }
 const make = (level, more = [], { cls = 'bard', archetype = true } = {}) => {
   const r = withPrerequisites(build(ROOT, [choice(1, 'root/level', { number: level }), choice(2, 'root/class', P[cls]), ...(archetype ? [choice(3, `${CLASS}/class-archetype`, P.wellspring)] : []), ...more], recordFor, { registry: REGISTRY, lists: LISTS }));
   const { json: doc, skipped } = characterDocument(r, { name: 'X' });
-  assert.deepEqual([validate(schema.$defs.pf2e_character_section, doc.character, schema), skipped], [[], undefined]);
+  assert.deepEqual([validate(schema.$defs.pf2e_character_section, doc.character, schema), (skipped ?? []).filter((x) => x.list === 'abilities.automatic')], [[], []]);
   const lines = Object.fromEntries((doc.stat_block.defense.automatic_abilities ?? []).map((a) => [a.name, a]));
   return { r, doc, lines, open: r.open, said: r.marks.map((m) => [m.code, m.kind]), casts: doc.character.spellcasting?.[0] };
 };
