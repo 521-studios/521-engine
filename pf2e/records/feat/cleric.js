@@ -12,13 +12,15 @@ export default [
   { entry_id: '12ca419e-c57c-407a-865a-5de375d1bdb3', effects: [{ target: 'favored.die_step', value: 2, bonus_type: 'die_step' }] },
   // Premonition of Avoidance, p. 114.
   { entry_id: 'd1456213-7e42-4fbb-b244-050605c8ca27', effects: saves('against a hazard, with Premonition of Avoidance') },
-  // Emblazon Armament, p. 115.
+  // Emblazon Armament, p. 115: a weapon's Strikes, thrown and ranged too, never an unarmed attack's.
   { entry_id: 'a98aedcb-176e-474e-8502-7de98379f5eb',
-    effects: [{ target: 'strikes.*.*.damage.0.flat', value: 1, bonus_type: 'status', situation: 'with the weapon you emblazoned' }],
+    effects: ['simple', 'martial', 'advanced'].map((category) => ({ target: 'strikes.*.*.damage.0.flat', value: 1, bonus_type: 'status', where: { category, main: true }, situation: 'with the weapon you emblazoned' })),
     not_encoded: ['Emblazon Armament: "The shield gains a +1 status bonus to its Hardness." Not on the sheet'] },
-  // Versatile Font, p. 115: both spells are the font's, and each day's preparations say how many of each.
+  // Versatile Font, p. 115: both spells are the font's, and each day's preparations say how many of each. They go on a list of
+  // the feat's own, so the font you had to pick first isn't marked already_has.
   { entry_id: 'f3daf906-4ec2-48be-8ea8-e98a2291644f',
-    effects: FONT.map(([id, aonid]) => ({ target: 'deity.font', op: 'add', entry: { id, name: id, aonid } })),
+    nodes: { 'deity.font_versatile': { list: true } },
+    effects: FONT.map(([id, aonid]) => ({ target: 'deity.font_versatile', op: 'add', entry: { id, name: id, aonid } })),
     choices: [{ id: 'prepare-font', level: 1, daily: true, count: { node: 'spellcasting.cleric.font_slots' }, prepares: { class: 'cleric', font: true }, options: FONT.map(([id]) => id) }] },
   // Warpriest's Armor, p. 116. The Warpriest's 13th-level feature is the only one that makes a Cleric an expert in medium armor.
   // ponytail: so expert is by level, a Cloistered Cleric's too, who shouldn't have the feat; read the rank once an effect can follow one.

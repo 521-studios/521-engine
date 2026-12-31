@@ -270,6 +270,8 @@ test('feats that change a number: saves, Strikes, armor and cantrips, each in it
     assert.ok(w('raise_symbol').held[`degrees.saves.${s}`].some((e) => e.id === 'raise-symbol'));
   }
   assert.equal(on(w('emblazon_armament'), 'with the weapon you emblazoned', `${melee}.damage.0.flat`), 1);
+  assert.equal(on(w('emblazon_armament', { gear: CROSSBOW }), 'with the weapon you emblazoned', `strikes.${id(50)}.ranged.damage.0.flat`), 1);
+  assert.equal(on(w('emblazon_armament'), 'with the weapon you emblazoned', 'strikes.root/fist.melee.damage.0.flat'), 0);
   assert.equal(on(w('restorative_strike'), "with Restorative Strike and your deity's favored weapon", `${melee}.attack`), 1);
   assert.equal(w('cantrip_expansion').n('spellcasting.cleric.cantrips'), 7);
   assert.deepEqual([12, 13].map((level) => cleric('sarenrae', { level, ...as(WARPRIEST), steps: gives(FEATS.warpriests_armor) }).n('rank.armor.heavy')), [1, 2]);
@@ -284,6 +286,12 @@ test('Versatile Font: both spells, and the day\'s picks say how many of each', (
   const day = r(['heal', 'harm', 'heal', 'heal']);
   assert.deepEqual([marks(day).map((m) => m[0]), day.doc().skipped], [['given'], undefined]);
   assert.deepEqual(spellLists(day).map(([l, n]) => [l, [...n].sort()]), [[1, ['harm x1', 'heal x3']]]);
+  // By the book: a deity of both, one picked first, and then the feat. The pick isn't marked for it.
+  for (const first of ['heal', 'harm']) {
+    const more = [[`${CLASS}/divine-font/font`, { value: first }]];
+    const both = cleric('abadar', { more, steps: [...gives(FEATS.versatile_font), ...['heal', 'harm', 'heal', 'harm'].map((value, i) => ({ kind: 'choice', id: id(100 + i), v: 1, params: { slot, pick: { value } } }))] });
+    assert.deepEqual([marks(both).map((m) => m[0]), spellLists(both).map(([l, n]) => [l, [...n].sort()])], [['given'], [[1, ['harm x2', 'heal x2']]]]);
+  }
   assert.ok(marks(r(['heal', 'harm', 'heal', 'heal', 'harm'])).some((m) => m[0] === 'over_count'));
 });
 
