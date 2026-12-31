@@ -51,6 +51,9 @@ const filled = (effects, key, value) => effects.map((e) => ({
 const own = (o, k) => (o !== null && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined);
 // What a choice takes: a number, a value (options, effects or a list), or else a record.
 const kindOf = (c) => (c.number ? 'number' : c.options || c.effects || c.from?.list !== undefined ? 'value' : 'record');
+// A record's entry on a list a choice's or grant's adds names: its own (pf2e/records.js), or, for a homemade record, one with an
+// id from the record's (each character a pick's value can't hold is its code, so no two ids meet), since two people's records can share a name. An entry already on a list is its own.
+const entryFor = (r) => r.entry ?? (r.sources ? r : { id: `own_${String(r.id).replace(/[^a-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}`, name: r.name, level: r.level, traits: r.traits ?? [] });
 const SKIP = Symbol('skip'); // a filter value that can't be read: not checked
 // A give's record (fc82.19 c): a ref the host fetches, or { json } written in the step itself, which isn't fetched.
 const inline = (r) => r !== null && typeof r === 'object' && 'json' in r && r.lab === undefined && !composed(r);
@@ -430,8 +433,20 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const inForce = (e, at) => (e.level ?? 0) <= level && (e.taken_by === undefined || at <= e.taken_by);
   // Load in a fixed order: by level, then by application path (doc 14 §5, step 5). A global node a second
   // application declares is shared; a different base or data marks node_conflict.
+  // adds (fc82.42): a choice or grant that puts its record on a list, a spell in a spellbook. A copy of one already there,
+  // another printing included (its entry has the same id), is marked repeated and adds nothing: the first one's entry stays.
+  const added = new Map(); // app -> its record with that entry
+  const has = new Map(); // list and entry id -> the first app that adds it
+  for (const [path, { record, from }] of [...apps].filter(([p, a]) => a.from.via?.adds !== undefined && !crossed.get(p)?.whole).sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
+    const entry = { ...entryFor(record), ref: from.ref };
+    const key = `${from.via.adds}\u0000${entry.id}`;
+    if (!has.has(key)) {
+      has.set(key, path);
+      added.set(path, { ...record, effects: [...(record.effects ?? []), { target: from.via.adds, op: 'add', entry }] });
+    } else if (!marks.some((m) => m.code === 'repeated' && m.app === path)) mark('repeated', { app: path, record: record.id, first: has.get(key) });
+  }
   const unsorted = [
-    ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: record, user, crossed: crossedOut(path, record) })),
+    ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: added.get(path) ?? record, user, crossed: crossedOut(path, record) })),
     ...expansions.values(),
     ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user,
       // Nobody can change a grant's answer, so it goes when what it answers is crossed out whole; a person's pick stays (fc82.39).
@@ -632,6 +647,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const answers = new Map(); // slot -> applied steps, in stored order
   for (const s of [...on, ...kept]) if (s.kind === 'choice' && applied(s) && s.params.slot !== 'root/level') answers.set(s.params.slot, [...(answers.get(s.params.slot) ?? []), s]);
   const reported = new Set();
+  const nodeLists = new Map(); // list node -> its entries by id, read once
   // where: { slot } or, for a pool, { slots } (every choice that names it).
   const read = (where, node) => {
     if (Object.hasOwn(values, node)) return values[node];
@@ -640,7 +656,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     reported.add(key);
     return undefined;
   };
-  const countOf = (slot, c) => (c === undefined ? 1 : typeof c === 'number' ? c : (() => {
+  // null: no limit (Learn a Spell, fc82.42).
+  const countOf = (slot, c) => (c === undefined ? 1 : c === null ? undefined : typeof c === 'number' ? c : (() => {
     const v = read({ slot }, c?.node);
     return v === undefined ? undefined : Math.max(c.min ?? 0, v + (c.plus ?? 0));
   })());
@@ -762,13 +779,19 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const at = read({ slot }, node);
     return at === undefined || c.daily ? at : graph.explain(node).lasting ?? at;
   }
+  // A list a filter names: the host's, or a list node's entries (the spells a class has learned), by id.
+  function entryOn(l, id) {
+    if (own(lists, l) !== undefined) return listed(l, id);
+    if (!nodeLists.has(l)) nodeLists.set(l, new Map(graph.lists().includes(l) ? graph.explain(l).resolved.map((e) => [e.id, e]) : []));
+    return nodeLists.get(l).get(id);
+  }
   function offList(c, pick, slot) {
     if ('value' in pick) {
       // new (beside a list) and made (fc82.45) let a value the build made as that kind stand beside the list or options:
       // a Lore in a choice of skills. new makes one; made only takes one something else made.
       const kind = c.new ?? c.made;
       const x = own(root.expansions, kind);
-      const listless = c.from?.list === undefined || listed(c.from.list, pick.value) === undefined;
+      const listless = c.from?.list === undefined || entryOn(c.from.list, pick.value) === undefined;
       const made = x !== undefined && listless && expansions.has(`${kind}:${pick.value}`);
       const beside = made && (c.made !== undefined || !c.options);
       if (c.from?.list !== undefined && listless && !beside) return { reason: `not on list ${c.from.list}` };
@@ -798,7 +821,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if (at !== undefined && min !== undefined && at < min) return { reason: `needs ${node} at ${min} or more` };
         if (at !== undefined && max !== undefined && at > max) return { reason: `needs ${node} at ${max} or less` };
       }
-      return undefined;
+      // The filter's other fields read the entry: a prepared spell's level and traits.
+      const { list: _, ...rest } = c.from ?? {};
+      return !listless && Object.keys(rest).length ? filterFails(rest, entryOn(c.from.list, pick.value), slot) : undefined;
     }
     const record = loadRecord(pick);
     return c.from && record ? filterFails(c.from, record, slot) : undefined;
@@ -811,6 +836,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (read({ slot }, x.node) === undefined) return SKIP;
       return number ? values[x.node] : graph.explain(x.node).data?.value;
     };
+    let off;
+    // A homemade filter or list entry may hold anything here, and never throws.
+    const traits = Array.isArray(record.traits) ? record.traits : [];
     for (const [k, want] of Object.entries(f ?? {})) {
       if (k === 'any') {
         if (Array.isArray(want) && want.every((g) => filterFails(g, record, slot))) return { reason: 'no filter in any holds' };
@@ -819,15 +847,25 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if (t !== SKIP && record.type !== t) return { reason: `type is not ${t}` };
       } else if (k === 'traits') {
         const need = (Array.isArray(want) ? want : [want]).map((t) => v(t)).filter((t) => t !== SKIP);
-        const lacks = need.filter((t) => !(record.traits ?? []).includes(t));
+        const lacks = need.filter((t) => !traits.includes(t));
         if (lacks.length) return { reason: `lacks traits ${lacks.join(', ')}` };
+      } else if (k === 'not_traits') {
+        const has = [want].flat().filter((t) => traits.includes(t));
+        if (has.length) return { reason: `has traits ${has.join(', ')}` };
+      } else if (k === 'on_list') {
+        // The record's entry, or this entry, is on that list too (fc82.42: a school's curriculum).
+        // One that isn't is the GM's call, once everything else holds: below, with access.
+        if (!graph.lists().includes(want)) read({ slot }, want);
+        else if (!entryOn(want, entryFor(record).id)) off = want;
+      } else if (k === 'access') {
+        continue; // last, below
       } else if (k === 'any_trait') {
         // { list, empty? }: the record has a trait one of the list's entries names (fc82.6, ancestry.feat_traits).
         const ids = graph.lists().includes(want?.list) ? graph.explain(want.list).resolved.map((e) => e.id) : undefined;
         if (ids === undefined) { read({ slot }, want?.list); continue; }
         // empty: what to say while the list is empty, in the system's words.
         if (!ids.length) return { reason: typeof want.empty === 'string' ? want.empty : `${want.list} is empty` };
-        if (!ids.some((t) => (record.traits ?? []).includes(t))) return { reason: `has no trait of ${want.list}` };
+        if (!ids.some((t) => traits.includes(t))) return { reason: `has no trait of ${want.list}` };
       } else if (k === 'names') {
         // One of these printed names (fc82.38: "Assurance or Quick Repair", a background's feat choice).
         if (!Array.isArray(want) || !want.includes(record.name)) return { reason: `not ${Array.isArray(want) ? want.join(' or ') : 'a listed name'}` };
@@ -844,7 +882,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if ((min !== undefined && min !== SKIP && l < min) || (max !== undefined && max !== SKIP && l > max)) return { reason: `level ${l} is outside ${JSON.stringify(want)}` };
       } else return { reason: `unknown filter field ${k}` };
     }
-    return undefined;
+    if (off !== undefined) return { reason: `${ASK}: not on list ${off}` };
+    // access: traits that need the GM's say (uncommon, rare), once everything else holds.
+    const ask = [f?.access ?? []].flat().filter((t) => traits.includes(t));
+    return ask.length ? { reason: `${ASK}: ${ask.join(', ')}` } : undefined;
   }
 
   // A node whose data.max the build exceeds (fc82.15: two suits of armor, armor.worn max 1) is marked, not refused: the

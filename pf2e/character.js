@@ -199,7 +199,8 @@ function write(result, { name, license } = {}, graph, drawn) {
     return label !== s ? label : undefined;
   };
   const picked = (a) => {
-    const of = (a.record.choices ?? []).map((c) => [c.id, picks.filter((p) => p.slot === `${a.path}/${c.id}` && typeof p.value === 'string')
+    // A prepared spell is in its spells block.
+    const of = (a.record.choices ?? []).filter((c) => !c.prepares).map((c) => [c.id, picks.filter((p) => p.slot === `${a.path}/${c.id}` && typeof p.value === 'string')
       .sort((p, q) => (q.grant !== undefined) - (p.grant !== undefined) || cmp(p.step ?? '', q.step ?? '')).map((p) => ({ id: p.value, name: p.name || loreName(c, p.value) || title(p.value), ...(c.daily === true ? { daily: true } : {}) }))]).filter(([, ps]) => ps.length);
     return of.length ? { picks: Object.fromEntries(of) } : {};
   };
@@ -213,6 +214,15 @@ function write(result, { name, license } = {}, graph, drawn) {
   const subclasses = applications.filter((a) => a.record.type === 'subclass')
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), kind: a.record.kind, subclass: refOf(a), ...picked(a), path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
+  // A class's learned spells (the Wizard's spellbook), cantrips first, then by rank and name. One a person's own effect adds
+  // without a name, or a rank from 1 to 10, is skipped and reported.
+  const skipped = [];
+  const isCantrip = (e) => Array.isArray(e.traits) && e.traits.includes('cantrip');
+  const readable = (e) => typeof e.name === 'string' && e.name.trim() !== '' && Number.isInteger(e.level) && e.level >= 1 && e.level <= 10;
+  // Its ref is its pick's, never one a person's own effect wrote.
+  const learnedRef = (e, list) => { const a = applications.find((x) => x.via?.adds === list && e.sources.includes(`${x.record.id}@${x.path}`)); return a ? { ref: refOf(a) } : {}; };
+  const learnedOf = (node) => (result.held?.[`${node}.learned`] ?? []).filter(readable)
+    .sort((a, b) => isCantrip(b) - isCantrip(a) || a.level - b.level || cmp(a.name, b.name) || cmp(a.id, b.id));
   // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a
   // class crossed out whole; one picked twice is listed once. A homemade record's own node can have no data.
   const crossedOut = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
@@ -225,7 +235,8 @@ function write(result, { name, license } = {}, graph, drawn) {
     const slots = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((r) => has.has(`${node}.slots.${r}`) && graph.resolve(`${node}.slots.${r}`) > 0).map((r) => [r, graph.resolve(`${node}.slots.${r}`)]));
     return [{ node, class: a.record.name, ...(tradition ? { tradition } : {}), ...(type ? { type } : {}), rank: graph.resolve(`rank.${node}`),
       ...(attribute ? { attribute, attack: graph.resolve(`${node}.attack`), dc: graph.resolve(`${node}.dc`) } : {}),
-      ...(has.has(`${node}.cantrips`) ? { cantrips: graph.resolve(`${node}.cantrips`), slots } : {}) }];
+      ...(has.has(`${node}.cantrips`) ? { cantrips: graph.resolve(`${node}.cantrips`), slots } : {}),
+      ...((l) => (l.length ? { learned: l } : {}))(learnedOf(node).map((e) => ({ name: e.name, rank: e.level, ...(isCantrip(e) ? { cantrip: true } : {}), ...learnedRef(e, `${node}.learned`) }))) }];
   });
   const character = {
     ...Object.fromEntries(TOP.map((t) => [t, top[t] ? refOf(top[t]) : null])),
@@ -374,7 +385,6 @@ function write(result, { name, license } = {}, graph, drawn) {
   // Innate spells (fc82.10, 521-Architect's design on the bead): the spells.innate list, one '<Tradition> Innate Spells'
   // action per tradition, as pfsrd2-data writes a creature's. Only cantrips so far: "A cantrip is heightened to a spell rank
   // equal to half your level rounded up" (Seer Elf, Player Core p. 47), worked out here. An entry without a usable name, tradition or aonid is skipped and reported.
-  const skipped = [];
   const innate = {};
   for (const e of result.held?.['spells.innate'] ?? []) {
     const why = typeof e.name !== 'string' || e.name.trim() === '' ? 'no name'
@@ -396,6 +406,36 @@ function write(result, { name, license } = {}, graph, drawn) {
       spell_list: [section('spell_list', { cantrips: true, level: rank, level_text: `(${ordinal(rank)})`, spells: [...innate[t].values()].map((e) => section('spell', {
         name: e.name, count: 1, links: [{ alt: e.name, aonid: e.aonid, 'game-obj': 'Spells', name: e.name, type: 'link' }],
       })) })],
+    }) }));
+  }
+
+  // Prepared spells (fc82.42): the picks of the choices that prepare one, by the slot's rank, highest first and cantrips last,
+  // with a repeat counted, as pfsrd2-data writes a creature's "Arcane Prepared Spells".
+  for (const { node, tradition, attack, dc, learned } of spellcasting) {
+    for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
+    const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));
+    const ranks = new Map(); // rank, 0 for cantrips -> entry -> how many
+    for (const p of picks.filter((x) => x.choice.prepares && `spellcasting.${x.choice.prepares.class}` === node)) {
+      const e = book.get(p.value);
+      if (!e) { skipped.push({ list: `${node}.learned`, id: p.value, why: 'prepared, but not learned' }); continue; }
+      const r = p.choice.prepares.cantrips ? 0 : p.choice.prepares.rank;
+      if (!ranks.has(r)) ranks.set(r, new Map());
+      ranks.get(r).set(e, (ranks.get(r).get(e) ?? 0) + 1);
+    }
+    if (!ranks.size) continue;
+    const name = `${tradition ? `${title(tradition)} ` : ''}Prepared Spells`;
+    const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}/spells`;
+    if (dc !== undefined) {
+      place(`${where}/saving_throw/dc`, { node: `${node}.dc` });
+      place(`${where}/spell_attack`, { node: `${node}.attack` });
+    }
+    sb.offense.offensive_actions.push(section('offensive_action', { name, offensive_action_type: 'spells', spells: section('spells', {
+      name, ...(dc !== undefined ? { saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: attack } : {}), ...(tradition ? { spell_tradition: title(tradition) } : {}), spell_type: 'Prepared Spells',
+      spell_list: [...ranks].sort(([a], [b]) => b - a).map(([r, es]) => section('spell_list', { ...(r ? {} : { cantrips: true }), level: r || rank, level_text: r ? ordinal(r) : `(${ordinal(rank)})`,
+        spells: [...es].sort(([a], [b]) => cmp(a.name, b.name) || cmp(a.id, b.id)).map(([e, count]) => {
+          const spell = Number.isInteger(e.aonid) ? e.name.toLowerCase() : e.name; // print's are lower case
+          return section('spell', { name: spell, count, ...(count > 1 ? { count_text: `×${count}` } : {}), ...(Number.isInteger(e.aonid) ? { links: [{ alt: spell, aonid: e.aonid, 'game-obj': 'Spells', name: spell, type: 'link' }] } : {}) });
+        }) })),
     }) }));
   }
 
@@ -556,6 +596,8 @@ function write(result, { name, license } = {}, graph, drawn) {
     for (const k of ['attack', 'dc', 'cantrips']) if (has.has(`${node}.${k}`)) place(`/character/spellcasting/${i}/${k}`, { node: `${node}.${k}` });
     place(`/character/spellcasting/${i}/rank`, { node: `rank.${node}` });
     for (const r of Object.keys(slots ?? {})) place(`/character/spellcasting/${i}/slots/${r}`, { node: `${node}.slots.${r}` });
+    const from = new Map((result.held?.[`${node}.learned`] ?? []).map((e) => [e.id, [...new Set(e.sources.map((s) => s.slice(s.lastIndexOf('@') + 1)))].sort()]));
+    learnedOf(node).forEach((e, j) => { const apps = from.get(e.id); place(`/character/spellcasting/${i}/learned/${j}`, { app: apps.length === 1 ? apps[0] : apps }); });
   });
   listed('/character/subclasses', subclasses.map((s) => s.path));
   listed('/stat_block/gear', equipped.map((a) => a.path));

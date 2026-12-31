@@ -75,6 +75,10 @@ test('ranks at each level that raises one, and the spell attack and DC with them
   assert.ok(json.stat_block.defense.automatic_abilities.some((a) => a.name === "Archwizard's Spellcraft" && a.text.includes("you can't use 10th-rank slots")));
 });
 
+// Focus spells print names in the runelords' sins, each under its own heading.
+const INITIAL = new Set(SCHOOLS.school_of_thassilonian_rune_magic.subclass.sections.flatMap((x) => x.sections ?? []).flatMap((x) => x.sections ?? [])
+  .filter((x) => !/Sin Spells/.test(x.name)).flatMap((x) => x.links ?? []).map((l) => l.name));
+
 test('every published remastered school: its initial spell is print\'s, and what isn\'t read yet is named', () => {
   for (const [k, s] of Object.entries(SCHOOLS)) {
     const printed = s.subclass.sections.find((x) => x.name === 'School Spells');
@@ -84,7 +88,11 @@ test('every published remastered school: its initial spell is print\'s, and what
     assert.deepEqual(focus, initial ? [[initial, printed.links.find((l) => l.name === initial).aonid]] : [], k);
     assert.equal(r.n('focus_points'), initial ? 1 : 0, k);
     assert.deepEqual(r.marks, [], k);
-    assert.equal(lines(r).some((l) => l.includes('its curriculum spells')), s.subclass.sections.some((x) => x.name === 'Curriculum'), k);
+    // Every curriculum spell print names is on the list, a branch's or sin's too; a school without a curriculum has no slots for one.
+    const print = s.subclass.sections.filter((x) => /^(Curriculum|(Branch|Sin) Curriculums)$/.test(x.name));
+    const spells = [...new Set([...JSON.stringify(print).matchAll(/"game-obj":"Spells","name":"([^"]+)"/g)].map((m) => m[1]).filter((n) => !INITIAL.has(n)))].sort();
+    assert.deepEqual((r.held['spellcasting.wizard.curriculum'] ?? []).map((e) => e.name).sort(), spells, k);
+    assert.equal(r.open.some((x) => x.includes('/curriculum-')), spells.length > 0, k);
     assert.ok(!lines(r).some((l) => l.includes("rules aren't read yet")), k);
   }
   assert.equal(Object.values(SCHOOLS).filter((s) => wizard({ school: s }).n('focus_points') === 0).length, 1, 'only the runelords\' has none of its own');
@@ -190,7 +198,7 @@ test('the School of Unified Magical Theory: a 1st-level wizard feat, its own sch
   const r = wizard({ school });
   assert.deepEqual(r.graph.resolve('spells.focus').map((e) => e.name), ['hand of the apprentice']);
   assert.ok(autos(r).includes('School of Unified Magical Theory'));
-  assert.ok(lines(r).some((l) => l.includes('one 1st- rank spell of your choice')));
+  assert.ok(r.open.includes(`${SCHOOL}/book-1`), 'its extra 1st-rank spell');
 });
 
 test('a thesis or school of another kind is off the list', () => {
