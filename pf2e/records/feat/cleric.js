@@ -19,9 +19,10 @@ export default [
   // Versatile Font, p. 115: both spells are the font's, and each day's preparations say how many of each. They go on a list of
   // the feat's own, so the font you had to pick first isn't marked already_has.
   { entry_id: 'f3daf906-4ec2-48be-8ea8-e98a2291644f',
-    nodes: { 'deity.font_versatile': { list: true } },
+    nodes: { 'deity.font_versatile': { list: true }, 'cleric.battle_font': { base: 0 } },
     effects: FONT.map(([id, aonid]) => ({ target: 'deity.font_versatile', op: 'add', entry: { id, name: id, aonid } })),
-    choices: [{ id: 'prepare-font', level: 1, daily: true, count: { node: 'spellcasting.cleric.font_slots' }, prepares: { class: 'cleric', font: true }, options: FONT.map(([id]) => id) }] },
+    choices: [{ id: 'prepare-font', level: 1, daily: true, pool: 'spellcasting.cleric.font_slots', prepares: { class: 'cleric', font: true },
+      options: FONT.map(([id]) => ({ id, when: { node: 'cleric.battle_font', max: 0, off: 'a battle font holds only battle auras' } })) }] },
   // Warpriest's Armor, p. 116. The Warpriest's 13th-level feature is the only one that makes a Cleric an expert in medium armor.
   // ponytail: so expert is by level, a Cloistered Cleric's too, who shouldn't have the feat; read the rank once an effect can follow one.
   { entry_id: 'b55d3499-e687-4d00-997c-d7e2c380341b',

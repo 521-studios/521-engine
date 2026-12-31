@@ -33,11 +33,15 @@ export default [
   // Its slots are at your highest rank, never 10th (Miraculous Spell), and hold only the font's spell, so nothing is picked
   // for them: character.js writes the spell with their number.
   feature('divine-font', 'Divine Font', {
-    nodes: { 'spellcasting.cleric.font_slots': { base: 0 } },
+    nodes: { 'spellcasting.cleric.font_slots': { base: 0 }, 'cleric.battle_font': { base: 0 } },
     choices: [{ id: 'font', level: 1, count: { node: 'deity.font_choices' }, options: [font('heal', 1554), font('harm', 1552)] }],
     effects: [{ target: 'spellcasting.cleric.font_slots', value: 4 }, ...[5, 15].map((level) => ({ target: 'spellcasting.cleric.font_slots', value: 1, level }))],
   }),
-  feature('doctrine', 'Doctrine', { choices: [{ id: 'doctrine', level: 1, from: { type: 'subclass', class: 'cleric', kind: 'doctrine' } }] }),
+  // The battle creed is a Battle Harbinger's (archetype/battle_harbinger.js).
+  feature('doctrine', 'Doctrine', {
+    nodes: { 'cleric.battle_harbinger': { list: true } },
+    choices: [{ id: 'doctrine', level: 1, from: { type: 'subclass', class: 'cleric', kind: 'doctrine', any: [{ not_traits: ['battle_harbinger'] }, { on_list: { list: 'cleric.battle_harbinger', off: 'for Battle Harbingers' } }] } }],
+  }),
   feature('perception-expertise', 'Perception Expertise', { effects: [rank('perception', 2)] }),
   feature('resolute-faith', 'Resolute Faith', {
     effects: [rank('saves.will', 3), { target: 'degrees.saves.will', op: 'add', entry: { id: 'resolute-faith', from: 'success', to: 'critical_success', text: 'When you roll a success at a Will save, you get a critical success instead.' } }],

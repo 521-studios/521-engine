@@ -8,7 +8,8 @@ import { asPet, PET, SKILL_ATTRIBUTES } from '../../rules.js';
 
 const has = (ability) => ({ ability: `pf2e:familiar-ability:${ability}`, text: ability.replaceAll('_', ' ') });
 const level = (min) => ({ node: 'level', min, text: `${min}th level` });
-const slots = (rank) => ({ node: `spellcasting.*.slots.${rank}`, min: 1, text: `${rank}th-rank spell slots` });
+// Of that rank or higher: a Battle Harbinger loses its low ones, and "still qualif[ies]" (Divine Mysteries p. 272).
+const slots = (rank) => ({ any: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((r) => r >= rank).map((r) => ({ node: `spellcasting.*.slots.${r}`, min: 1 })), text: `${rank}th-rank spell slots` });
 const add = (list, id, name) => ({ target: `familiar.${list}`, op: 'add', entry: { id, name } });
 const speed = (kind, value) => ({ effects: [{ target: `familiar.speed.${kind}`, value, bonus_type: 'speed' }] });
 const sense = (id, name, rest) => ({ effects: [{ target: 'familiar.senses', op: 'add', entry: { id, name, ...rest } }] });

@@ -202,4 +202,8 @@ export default [
   // the range or source of a spell you cast.
   { entry_id: 'bbb09af6-fcf9-4898-bf00-3399413ba946', name: "Witch's Charge" },
   { entry_id: '7f18747e-102d-48e1-9e39-bd4752b99f51', name: 'Seneschal Spell' },
+  // Reactive Strike (Player Core 2 p. 80), which the battle creed gives (fc82.66): the reaction, listed from its own record.
+  { entry_id: '542de492-2cb7-411f-a098-f63c79060577', name: 'Reactive Strike' },
+  // Tandem Onslaught (Divine Mysteries p. 274): a hit Sustains a battle aura.
+  { entry_id: '628c1c8b-d2ff-4e3c-9ce1-cb74951c3fc7', name: 'Tandem Onslaught' },
 ];

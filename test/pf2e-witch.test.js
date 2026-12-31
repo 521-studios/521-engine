@@ -343,6 +343,9 @@ test('a Seneschal (War of Immortals p. 62): manifest will and a spell of its cho
   assert.ok(!two.not_encoded.some((x) => x.rules.some((l) => /aren't read yet/.test(l))));
   const off = witch(SHADOW, { more: [[`${CLASS}/class-archetype`, SENESCHAL]], steps: [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }] });
   assert.deepEqual([ids(off, HEXES), ids(off, 'spellcasting.witch.learned')], [['witch:shroud_of_night'], ['spell_fear']]);
+  // Nor does its dedication, or the feat that gave, stay.
+  const gone = witch(SHADOW, { level: 2, more: [[`${CLASS}/class-archetype`, SENESCHAL]], steps: [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }] });
+  assert.deepEqual(gone.applications.filter((a) => a.record.type === 'feat').map((a) => [a.record.name, a.ended]), [['Seneschal Witch Dedication', true], ["Witch's Charge", true]]);
 });
 
 test('a Seneschal\'s spell is common and of 1st rank; manifest will is a cantrip; a patron given, or a second one, has no lesson either', () => {
