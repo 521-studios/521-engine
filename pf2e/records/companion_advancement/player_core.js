@@ -9,7 +9,7 @@ const up = (skill) => ({ target: `rank.skills.${skill}`, op: 'increase' });
 const advanced = (entry_id, id, stage, added, effects) => ({ entry_id, stacking: { [`companion_${id}`]: 'highest' },
   nodes: { 'companions.advanced': { base: 0, data: { max: 1 } } }, effects: [{ target: 'companions.advanced', value: 1, bonus_type: `companion_${id}` }],
   companion: { effects: [{ target: 'companion.stage', value: stage, bonus_type: 'companion_stage' }, { target: 'companion.added_damage', value: added },
-    { target: 'strikes.*.*.damage.0.flat', where: { main: true }, from: 'companion.added_damage' }, ...effects] } });
+    { target: 'strikes.*.*.damage.0.flat', where: { main: true }, value: added }, ...effects] } });
 const special = (entry_id, effects, more = {}) => ({ entry_id, ...more, companion: { effects, ...more.companion } });
 
 export default [

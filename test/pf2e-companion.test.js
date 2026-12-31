@@ -141,6 +141,13 @@ test('a homemade type is skipped and reported, never thrown', () => {
   }
 });
 
+test('a homemade advancement is skipped and reported; a Special entry with no words does not throw', () => {
+  const steps = [choice(1, 'root/level', { number: 8 }), give(10, COMPANION), choice(11, `${AT}/type`, refOf(HORSE)), give(20, MATURE), give(21, INCREDIBLE), choice(22, `${id(21)}/advancement`, { lab: 'abc', name: 'Swift' })];
+  const r = build(ROOT, steps, (ref) => (ref.lab ? { id: 'user:t', name: 'Swift', type: 'companion_advancement' } : recordFor(ref)), { registry: REGISTRY });
+  assert.deepEqual([companions(r)[0].stage, companions(r)[0].advancements, doc(r).skipped], ['mature', undefined, [{ list: 'companions', id: id(22), why: 'a homemade companion advancement' }]]);
+  assert.equal(atStage(undefined, {}), undefined);
+});
+
 test('a grant of a grade print does not have is marked, and not applied', () => {
   const r = build(ROOT, [{ kind: 'give', id: id(10), v: 1, params: { record: { json: { name: 'Mine', grants: [{ id: 'g', ref: { id: 'x' } }] } } } }], (ref) => (ref.id === 'x' ? { id: 'x', waits: 'no such grade' } : recordFor(ref)), { registry: REGISTRY });
   assert.deepEqual([r.marks.filter((m) => m.code === 'bad_record').map((m) => m.message), r.applications.some((a) => a.record.id === 'x')], [['no such grade'], false]);
@@ -204,12 +211,16 @@ test("the Racer's Speed: +10 feet to the one picked, and a line for a Speed it d
   const speeds = (c) => c.stat_block.offense.speed.movement.map((m) => m.name);
   assert.deepEqual([speeds(racer(HORSE)), speeds(racer(HORSE, 'speed')), racer(HORSE, 'speed').notes], [['40 feet'], ['50 feet'], undefined]);
   assert.deepEqual([speeds(racer(HORSE, 'fly')), racer(HORSE, 'fly').notes], [['40 feet'], ['Racer: your companion has no fly Speed']]);
+  assert.deepEqual(racer(SHARK, 'speed').notes, ['Racer: your companion has no land Speed']);
   assert.deepEqual(speeds(racer(BAT, 'fly')).at(-1), `fly ${BAT.animal_companion.speed.movement.find((m) => m.movement_type === 'fly').value + 10} feet`);
 });
 
 test('both nimble and savage are marked and both count; one from two feats counts once; every edition of the feats gives them', () => {
   const both = grown(10, ...became(21, 'nimble'), ...became(23, 'savage', FEATS['player_core incredible ranger']));
   assert.deepEqual([companions(both)[0].advancements.map((a) => a.name), codes(both)], [['Nimble', 'Savage'], ['over_max']]);
+  // Str 3 + 1 + 1 + 2; 2 + 3 more damage, each once, and specialized doubles it.
+  const dice = (r) => companions(r)[0].stat_block.offense.offensive_actions[0].attack.damage[0].formula;
+  assert.deepEqual([dice(both), dice(grown(14, ...became(21, 'nimble'), ...became(23, 'savage', FEATS['player_core incredible ranger']), ...special(25, 'tracker')))], ['2d6+12', '3d6+17']);
   const nimble = companions(grown(10, ...became(21, 'nimble')));
   const twice = grown(10, ...became(21, 'nimble'), ...became(23, 'nimble', FEATS['player_core incredible ranger']));
   assert.deepEqual([companions(twice)[0].stat_block, codes(twice).includes('over_max')], [nimble[0].stat_block, false]);

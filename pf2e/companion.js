@@ -27,7 +27,7 @@ const AT_STAGE = [
   // "deals 12 bludgeoning damage … If the snake is a specialized animal companion, increase this damage to 20."
   [/\b\d+( \w+ damage)\b([^]*?) If the [\w ]+ is a specialized animal companion, increase this damage to (\d+)\./g, (o) => (all, kind, words, b) => (o.specialized ? `${b}${kind}${words}` : all.replace(/ If the [\w ]+ is a specialized [^.]*\.$/, ''))],
 ];
-export const atStage = (text, o) => AT_STAGE.reduce((t, [re, to]) => t.replace(re, to(o)), text);
+export const atStage = (text, o) => (typeof text !== 'string' ? text : AT_STAGE.reduce((t, [re, to]) => t.replace(re, to(o)), text));
 
 // A printed attack as a weapon record of its own, so its Strike is built as every other's. ponytail: print gives a companion's
 // attack no weapon group; brawling, as other unarmed attacks, until something reads it.
@@ -110,7 +110,7 @@ function make(result) {
     parts.forEach((a, n) => {
       const more = Object.entries(a.record.companion.picks ?? {}).flatMap(([slot, by]) => list(by[pickOf(result, `${a.path}/${slot}`)?.value]));
       const [ok, no] = [more.filter((e) => has.has(e.target)), more.filter((e) => !has.has(e.target))];
-      lacks.push(...no.map((e) => `${a.record.name ?? a.record.json?.name}: your companion has no ${e.target.split('.').at(-1)} Speed`));
+      lacks.push(...no.map((e) => `${a.record.name ?? a.record.json?.name}: your companion has no ${e.target.split('.')[1] ?? 'land'} Speed`));
       if (ok.length) parts[n] = { ...a, record: { ...a.record, companion: { ...a.record.companion, effects: [...a.record.companion.effects, ...ok] } } };
     });
     // Animal Companion's Ranger line: Hunt Prey and the edge themselves, less what only Masterful Hunter or the Vindicator gives.
@@ -138,6 +138,7 @@ export function companionSection(result, write, place, skipped) {
   const dressed = new Set(companionBuilds(result).flatMap((c) => c.worn.map((a) => a.path)));
   for (const a of result.applications) if (a.for !== undefined && !dressed.has(a.path)) skipped.push({ list: 'companions', id: a.path, why: 'barding for a companion that has no type yet, or is crossed out' });
   for (const a of result.applications) if (a.user && a.record.type === 'animal_companion') skipped.push({ list: 'companions', id: a.path, why: 'a homemade companion type' });
+  for (const a of result.applications) if (a.user && a.via?.from?.type === 'companion_advancement') skipped.push({ list: 'companions', id: a.path, why: 'a homemade companion advancement' });
   // ponytail: a homemade edge is the owner's only, until a homemade record can say what its companion gets.
   for (const a of result.applications) if (a.user && a.slot?.endsWith('/hunters-edge/edge') && companionBuilds(result).some((c) => c.hunts)) skipped.push({ list: 'companions', id: a.path, why: "a homemade hunter's edge, for the companion" });
   const rows = companionBuilds(result).map(({ base, type, worn, advancements, lacks, result: own }, i) => {
