@@ -193,6 +193,11 @@ test('crossing out the patron takes its tradition, hex and spell; two patrons of
 
 // Feats, 1st to 4th level (PR 2). A Witch has no class feat at 1st; the first is at 2nd. picks: the feat's own slots.
 const feat = (level, f, picks = {}, more = [], patron = SHADOW) => witch(patron, { level: Math.max(level, 2), more: [[`${CLASS}/witch-feat-${level}`, f], ...Object.entries(picks).map(([c, value]) => [`${id(4)}/${c}`, { value }]), ...more] });
+// Print's own records of what the feats give, as entries: [id, name, aonid].
+const OF = (n, hex) => { const p = read(`spells/player_core/${n}`); return hex ? [`witch:${n}`, p.name.toLowerCase(), p.aonid] : [spellId(p.name), p.name, p.aonid]; };
+const has = (r, list, want) => assert.deepEqual(entries(r.held[list]).filter(([, , a]) => a === want[2]), [want]);
+const entries = (list) => (list ?? []).map((e) => [e.id, e.name, e.aonid]);
+const hexBlock = (r) => blocks(r).filter((b) => /hex/i.test(b.name)).map((b) => b.spells.spell_list.flatMap((l) => l.spells.map((x) => x.name)));
 const hexes = (r) => (r.held['spells.focus'] ?? []).map((e) => e.aonid).sort();
 
 test('every Witch feat is taken with no mark, and quotes print', () => {
@@ -206,25 +211,31 @@ test('every Witch feat is taken with no mark, and quotes print', () => {
 
 test('Cackle: the hex, and a second Focus Point', () => {
   const r = feat(2, FEAT.cackle);
-  assert.ok(hexes(r).includes(1875));
+  has(r, 'spells.focus', OF('cackle', true));
+  const [names, ...others] = hexBlock(r);
+  assert.ok(names.includes('cackle') && names.length === 2 && !others.length, 'in the one block with the patron\'s hex');
   assert.equal(r.n('focus_points') - witch(SHADOW, { level: 2 }).n('focus_points'), 1);
-  assert.ok(blocks(r).find((b) => b.name === 'Witch Hexes'));
 });
 
 test('Basic Lesson: each lesson gives its hex and its spell, whatever the tradition; the Elements has a pick', () => {
-  const LESSONS = { dreams: [1886, 1675], life: [1879, 1686], protection: [1874, 1611], vengeance: [1881, 1632] };
+  const LESSONS = { dreams: ['veil_of_dreams', 'sleep'], life: ['life_boost', 'spirit_link'], protection: ['blood_ward', 'mystic_armor'], vengeance: ['needle_of_vengeance', 'phantom_pain'] };
   const added = (r) => held(r, 'learned').map((e) => [e.id, e.aonid, e.level]).filter(([, a]) => a !== 1524);
   const before = hexes(witch(SHADOW, { level: 2 }));
-  for (const [lesson, [hex, aonid]] of Object.entries(LESSONS)) for (const patron of [SHADOW, FLAME]) {
+  for (const [lesson, [hex, taught]] of Object.entries(LESSONS)) for (const patron of [SHADOW, FLAME]) {
     const r = feat(2, FEAT.basic_lesson, { lesson }, [], patron);
-    assert.ok(hexes(r).includes(hex) && held(r, 'learned').some((e) => e.aonid === aonid && e.level === 1 && e.id === spellId(e.name)), lesson);
+    has(r, 'spells.focus', OF(hex, true));
+    has(r, 'spellcasting.witch.learned', OF(taught));
+    assert.ok(held(r, 'learned').every((e) => e.level === 1), lesson);
+    assert.equal(hexBlock(r).length, 1, lesson);
     assert.deepEqual([codes(r), r.open.filter((s) => s.startsWith(id(4)))], [[], []], lesson);
   }
   const r = feat(2, FEAT.basic_lesson, { lesson: 'elements' });
+  has(r, 'spells.focus', OF('elemental_betrayal', true));
   assert.deepEqual([hexes(r).length - before.length, added(r), r.open.filter((s) => s.startsWith(id(4)))], [1, [], [`${id(4)}/element-spell`]]);
-  for (const [value, aonid] of [['spell_breathe_fire', 1457], ['spell_gust_of_wind', 1550], ['spell_hydraulic_push', 1561], ['spell_pummeling_rubble', 1642]]) {
-    const picked = feat(2, FEAT.basic_lesson, { lesson: 'elements', 'element-spell': value });
-    assert.deepEqual([added(picked), codes(picked)], [[[value, aonid, 1]], []], value);
+  for (const n of ['breathe_fire', 'gust_of_wind', 'hydraulic_push', 'pummeling_rubble']) {
+    const picked = feat(2, FEAT.basic_lesson, { lesson: 'elements', 'element-spell': `spell_${n}` });
+    has(picked, 'spellcasting.witch.learned', OF(n));
+    assert.deepEqual([added(picked).length, codes(picked)], [1, []], n);
   }
   assert.deepEqual(codes(feat(2, FEAT.basic_lesson, { lesson: 'life', 'element-spell': 'spell_breathe_fire' })).map(([c]) => c), ['over_count'], 'only the Elements has one');
 });
@@ -234,8 +245,13 @@ test('Witch\'s Armaments: print\'s attack for the one picked, a different one ea
   const PRINT = { eldritch_nails: ['nails', '1d6', 'slashing', ['Agile', 'Unarmed']], iron_teeth: ['jaws', '1d8', 'piercing', []], living_hair: ['hair', '1d4', 'bludgeoning', ['Agile', 'Disarm', 'Finesse', 'Trip', 'Unarmed']] };
   for (const [armament, want] of Object.entries(PRINT)) assert.deepEqual(strikes(feat(2, FEAT.witchs_armaments, { armament })), [want], armament);
   for (const [name, die, type, traits] of Object.values(PRINT)) for (const x of [name, die, type, ...traits.map((t) => (name === 'jaws' ? '' : t.toLowerCase()))]) assert.ok(FEAT.witchs_armaments.feat.text.includes(x), x);
+  for (const a of ['eldritch_nails', 'iron_teeth', 'living_hair']) {
+    const { stat_block: { statistics, offense } } = ownRecord({ id: `pf2e:witchs-armament:${a}` }).json;
+    assert.deepEqual([statistics.category, offense.weapon_modes[0].weapon_group.name], ['Unarmed', 'Brawling'], a);
+  }
   assert.deepEqual(strikes(feat(2, FEAT.witchs_armaments)), [], 'none until one is picked');
   const two = (second) => witch(SHADOW, { level: 4, more: [[`${CLASS}/witch-feat-2`, FEAT.witchs_armaments], [`${id(4)}/armament`, { value: 'iron_teeth' }], [`${CLASS}/witch-feat-4`, FEAT.witchs_armaments], [`${id(6)}/armament`, { value: second }]] });
   assert.deepEqual([strikes(two('living_hair')).map(([w]) => w).sort(), codes(two('living_hair'))], [['hair', 'jaws'], []]);
   assert.deepEqual([strikes(two('iron_teeth')).map(([w]) => w), codes(two('iron_teeth')).map(([c]) => c)], [['jaws'], ['not_distinct']], 'the same one twice is one attack');
+  assert.ok(Object.values(two('iron_teeth').doc().paths).some((x) => String(x.node).startsWith(`strikes.${id(4)}/iron-teeth.`)), 'the first one\'s');
 });
