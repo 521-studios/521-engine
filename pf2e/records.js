@@ -323,7 +323,7 @@ function schoolRules(published) {
       const it = spell ? focus(spell, name) : [];
       if (spell && !it.length) not_encoded.push(`${published.name}: ${y.name}'s initial school spell, ${name ?? 'unnamed'}, has no link. Not on the sheet`);
       const anathema = list(y.sections).find((z) => z?.name === 'Anathema')?.text;
-      return { id: entryId(y.name), name: y.name, effects: [...more.spells.map((entry) => ({ target: TAUGHT, op: 'add', entry })), ...it,
+      return { id: entryId(y.name), name: y.name, effects: [...more.spells.filter((s) => !taught.has(s.id)).map((entry) => ({ target: TAUGHT, op: 'add', entry })), ...it,
         ...(typeof anathema === 'string' ? [{ target: 'abilities.automatic', op: 'add', entry: { id: `${entryId(y.name)}_anathema`, name: `Anathema (${y.name})`, text: anathema } }] : [])] };
     });
     if (missing.length) not_encoded.push(`${published.name}: ${missing.join(', ')}: no link, so not in the curriculum`);

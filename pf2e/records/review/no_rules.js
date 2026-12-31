@@ -209,9 +209,8 @@ export default [
   // Mage's Field Dressing and Shield Spell Reinforcement (Battlecry! p. 68), the War Mage's (fc82.66): inside the action.
   { entry_id: 'cda473a4-66d9-43a0-9ecc-5757797bc47f', name: "Mage's Field Dressing" },
   { entry_id: '4891ec9e-32fb-46d6-a040-a135fe687f74', name: 'Shield Spell Reinforcement' },
-  // The runelord's (Rival Academies p. 116, fc82.66). "you can also exchange one spell you have prepared": the day's picks change. An embedded
+  // The runelord's (Rival Academies p. 116, fc82.66). An embedded
   // stone works as one worn does. The school has Advanced School Spell's spell (Player Core p. 203; schoolRules).
-  { entry_id: '82d069b2-7ca4-466d-8d3c-1e209931f7ab', name: 'Runelord Dedication' },
   { entry_id: 'cc3e3620-fd2a-4d5b-a3eb-1e32f49cd843', name: 'Embed Aeon Stone' },
   { entry_id: 'aea0a596-dd95-4501-b077-ec7f62bbf92f', name: 'Advanced School Spell' },
 ];

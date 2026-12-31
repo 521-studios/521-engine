@@ -104,7 +104,10 @@ test('every published remastered school: its initial spell is print\'s, and what
     for (const x of parts) for (const y of x.sections) {
       const one = wizard({ school: s, more: [choice(7, `${SCHOOL}/${x.name.split(' ')[0].toLowerCase()}`, { value: entryId(y.name) })] });
       assert.deepEqual(held(one), [...new Set([...main, ...named(y)])].sort(), y.name);
-      assert.deepEqual(one.not_encoded, r.not_encoded, y.name);
+      assert.deepEqual([one.not_encoded, one.marks], [r.not_encoded, r.marks], y.name);
+      const cross = { kind: 'cross', id: id(9), v: 1, params: { on: { app: SCHOOL } } };
+      const gone = wizard({ school: s, more: [choice(7, `${SCHOOL}/${x.name.split(' ')[0].toLowerCase()}`, { value: entryId(y.name) }), cross] });
+      assert.deepEqual([held(gone), gone.graph.resolve('spells.focus'), autos(gone).filter((n) => /Anathema/.test(n))], [[], [], []], y.name);
     }
     // The advanced one comes with its feat.
     const advanced = /advanced: \*([^*]+)\*/.exec(printed.text)[1];
@@ -309,6 +312,8 @@ test('War Mage Dedication: Warfare Lore, and another Lore if a background or the
   const had = early('warfare_lore', 3);
   assert.deepEqual([had.n('rank.skills.warfare_lore'), had.open.includes(slot), codes(had)], [2, true, [['given', undefined]]]);
   assert.equal(had.doc().json.character.feats.filter((f) => f.feat.name === 'Additional Lore').length, 1);
+  const crossed = lore([{ kind: 'give', id: id(13), v: 1, at: 1, params: { record: refOf(MAGE.lore) } }, choice(14, `${id(13)}/lore`, { value: 'warfare_lore' }), { kind: 'cross', id: id(15), v: 1, params: { on: { app: id(13) } } }], 5);
+  assert.deepEqual([crossed.n('rank.skills.warfare_lore'), codes(crossed).some(([c]) => c === 'not_distinct')], [2, false], 'its pick still counts, once');
   const other = early('sailing_lore', 3);
   assert.deepEqual([other.n('rank.skills.warfare_lore'), other.n('rank.skills.sailing_lore'), other.open.includes(slot), codes(other)], [2, 2, false, [['given', undefined]]]);
 });
@@ -335,7 +340,7 @@ test('a runelord: a sin for the thesis, with its own school spell, and the advan
   const { character } = r.doc().json;
   assert.deepEqual([character.subclasses.map((s) => s.subclass.name), character.class_archetype.replaced], [['School of Thassilonian Rune Magic'], ['Arcane Thesis']]);
   assert.deepEqual(character.feats.map((f) => f.feat.name).sort(), ['Advanced School Spell', 'Runelord Dedication']);
-  assert.ok(autos(r).includes('Drain Bonded Item') && autos(r).includes('Anathema (Envy)') && autos(r).includes('Personal Rune'));
+  assert.ok(autos(r).includes('Drain Bonded Item') && autos(r).includes('Anathema (Envy)') && autos(r).includes('Personal Rune') && autos(r).includes('Runelord Dedication'));
   assert.ok(!r.open.some((s) => /thesis|\/school$|\/sin$/.test(s)) && !lines(r).some((l) => /aren't read|Runelord|Thassilonian/.test(l)));
   assert.ok(r.graph.resolve('languages').some((e) => e.id === 'thassilonian' && e.name === 'Thassilonian'));
   const focus = (sin, level) => runelord({ level, sin }).graph.resolve('spells.focus').map((e) => e.name);
