@@ -397,12 +397,13 @@ function orderRules(published) {
   const sections = list(s.sections).filter((x) => typeof x?.name === 'string');
   const part = (name) => sections.find((x) => x.name === name);
   const text = String(s.text ?? '').trim();
-  const at = text.search(/[^.]*\b(?:is|are) anathema to your order\b/);
+  const said = sentences(text);
+  const at = said.findIndex((t) => /\b(?:is|are) anathema to your order\b/.test(t));
   // One place for each part: { text, links }.
   const parts = sections.length ? { skill: part('Order Skill'), feat: part('Druid Feat'), spell: part('Order Spell'), anathema: part('Anathema') } : {
-    skill: { text: /\btrained in ([A-Z][a-z]+)\./.exec(text)?.[1] }, feat: s, spell: s, ...(at >= 0 ? { anathema: { text: text.slice(at).trim() } } : {}),
+    skill: { text: /\btrained in ([A-Z][a-z]+)\./.exec(text)?.[1] }, feat: s, spell: s, ...(at >= 0 ? { anathema: { text: said.slice(at).join(' ') } } : {}),
   };
-  const link = (x, kind) => list(x?.links).find((l) => l?.['game-obj'] === kind && Number.isInteger(l.aonid));
+  const link = (x, kind) => list(x?.links).find((l) => l?.['game-obj'] === kind && Number.isInteger(l.aonid) && typeof l.name === 'string');
   const id = orderId(published.name);
   const member = (o) => effects.push({ target: 'druid.orders', op: 'add', entry: { id: o, name: spellName(o) } });
   member(id);

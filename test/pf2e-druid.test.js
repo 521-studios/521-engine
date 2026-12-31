@@ -119,6 +119,17 @@ test('every published order at 1st level: skill, feat, order spell, membership a
   }
 });
 
+test('an order whose spell or feat has no readable link says so, and gives the rest', () => {
+  for (const k of ['player_core/storm', 'core_rulebook/storm']) {
+    const o = { ...JSON.parse(JSON.stringify(ORDERS[k])), 'entry-id': `made:${k}` };
+    for (const x of [o.subclass, ...(o.subclass.sections ?? [])]) for (const l of x.links ?? []) if (l['game-obj'] === 'Spells') l.name = 5; else if (l['game-obj'] === 'Feats') l.aonid = 1;
+    published.set(o['entry-id'], o);
+    const r = druid({ more: [[ORDER, o]] });
+    assert.ok(r.not_encoded.some((x) => x.rules.includes("Storm: its druid feat, order spell can't be read. Not on the sheet")), k);
+    assert.equal(r.n('rank.skills.acrobatics'), 1, k);
+  }
+});
+
 test('the table of order feats is the published records\'', () => {
   assert.deepEqual(Object.keys(ORDER_FEATS).map(Number).sort((a, b) => a - b), FIRST.map((f) => f.aonid).sort((a, b) => a - b));
   for (const f of FIRST) assert.deepEqual(ORDER_FEATS[f.aonid], refOf(f), f.name);
@@ -139,6 +150,8 @@ test('an order\'s prerequisite: yours, or the one yours is a variant of, as of t
   // An order gained at 4th doesn't help a feat of 2nd level.
   const joins = (level) => ({ kind: 'give', id: id(40), v: 1, params: { level, record: { json: { name: 'Joins', effects: [{ target: 'druid.orders', op: 'add', entry: { id: 'leaf' } }] } } } });
   assert.deepEqual([take(ANIMAL, 'leaf order', { steps: [joins(4)] }), take(ANIMAL, 'leaf order', { steps: [joins(2)] }), take(ANIMAL, 'leaf order', { slot: 'druid-feat-4', steps: [joins(4)] })], [lacking, met, met]);
+  const none = withPrerequisites(druid({ steps: [joins(1)] }));
+  assert.deepEqual([none.marks, none.held['druid.orders'].map((e) => e.id)], [[], ['leaf']], 'with no order picked yet');
   // "[Druid] *animal order*".
   const companion = (order) => withPrerequisites(druid({ level: 2, more: [[ORDER, order], [`${CLASS}/druid-feat-2`, FIRST[0]]] })).marks.filter((m) => m.code === 'prerequisite').map((m) => m.text);
   assert.deepEqual([companion(ANIMAL), companion(LEAF)], [[], ['[Druid] animal order']]);
