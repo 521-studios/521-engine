@@ -6,6 +6,7 @@ import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, printedRules } from '../pf2e/records.js';
 import { characterDocument } from '../pf2e/character.js';
+import { withPrerequisites } from '../pf2e/prerequisites.js';
 import { validate } from './helpers/json-schema.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 
@@ -292,7 +293,7 @@ test('Versatile Font: both spells, and the day\'s picks say how many of each', (
     const both = cleric('abadar', { more, steps: [...gives(FEATS.versatile_font), ...['heal', 'harm', 'heal', 'harm'].map((value, i) => ({ kind: 'choice', id: id(100 + i), v: 1, params: { slot, pick: { value } } }))] });
     assert.deepEqual([marks(both).map((m) => m[0]), spellLists(both).map(([l, n]) => [l, [...n].sort()])], [['given'], [[1, ['harm x2', 'heal x2']]]]);
   }
-  assert.ok(marks(r(['heal', 'harm', 'heal', 'heal', 'harm'])).some((m) => m[0] === 'over_count'));
+  assert.ok(marks(r(['heal', 'harm', 'heal', 'heal', 'harm'])).some((m) => m[0] === 'over_pool'));
 });
 
 test('a grant that is hidden is no copy: Deadly Simplicity by hand is repeated only when the doctrine shows its own', () => {
@@ -304,4 +305,104 @@ test('a homemade rule that breaks the node a hidden grant reads is dropped and m
   const broken = (effects) => marks(cleric('sarenrae', { steps: [{ kind: 'give', id: id(60), v: 1, params: { record: { json: { name: 'Odd', effects } } } }] })).map((m) => m[0]);
   assert.ok(broken([{ target: 'unarmed.fist', from: 'unarmed.fist' }]).includes('cycle'));
   assert.ok(broken([{ target: 'unarmed.fist', from: 'nowhere.x' }]).includes('bad_reference'));
+});
+
+// The Battle Harbinger (Divine Mysteries p. 272, fc82.66), a Cleric's class archetype.
+const [HARBINGER, CREED, HARBINGER_FEAT, ENHANCEMENT, ONSLAUGHT, REACTIVE, TOUGHNESS] = ['archetypes/divine_mysteries/battle_harbinger', 'subclasses/divine_mysteries/battle_creed', 'feats/divine_mysteries/battle_harbinger_dedication',
+  'feats/divine_mysteries/aura_enhancement', 'feats/divine_mysteries/tandem_onslaught', 'feats/player_core_2/reactive_strike', 'feats/player_core/toughness'].map(read);
+for (const p of [HARBINGER, CREED, HARBINGER_FEAT, ENHANCEMENT, ONSLAUGHT, REACTIVE, TOUGHNESS]) published.set(p['entry-id'], p);
+const ARCH = id(4);
+const DEDICATION = `${ARCH}/dedication`;
+const harbinger = (deity, { more = [], ...o } = {}) => cleric(deity, { ...o, more: [[`${CLASS}/class-archetype`, HARBINGER], ...more] });
+const font = (r) => r.doc().character.spellcasting[0].font;
+const cut = (app) => ({ kind: 'cross', id: id(80), v: 1, params: { on: { app } } });
+const day = (slot, ...values) => values.map((value, i) => ({ kind: 'choice', id: id(100 + i), v: 1, params: { slot, pick: { value } } }));
+
+test('a Battle Harbinger: its printed slots at every level, and the battle font at the highest rank', () => {
+  // The archetype's own table, as published.
+  const table = HARBINGER.archetype.sections.find((s) => s.name === 'Battle Harbinger Spells Per Day').text.split('\n').slice(2).map((l) => l.split('|').slice(1, -1).map((x) => Number(x.trim()) || 0));
+  assert.equal(table.length, 20);
+  for (const [level, cantrips, ...slots] of table) {
+    const c = harbinger('sarenrae', { level }).doc().character.spellcasting[0];
+    assert.deepEqual([c.cantrips, c.slots], [cantrips, Object.fromEntries(slots.flatMap((n, i) => (n ? [[i + 1, n]] : [])))], `level ${level}`);
+    assert.deepEqual([c.font.slots, c.font.rank, c.font.spells], [level >= 15 ? 6 : level >= 5 ? 5 : 4, Math.max(...Object.keys(c.slots)), ['bane', 'bless']], `level ${level}`);
+  }
+});
+
+test('the battle creed: each part at its level, and no Resolute Faith or Miraculous Spell', () => {
+  const NAMES = ['saves.fortitude', 'saves.will', 'class_dc', 'spellcasting.cleric', 'weapons.favored', 'weapons.martial', 'weapons.simple', 'weapons.unarmed', 'armor.light', 'armor.medium', 'armor.heavy', 'armor.unarmored'];
+  const at = (level) => ranksOf(harbinger('sarenrae', { level }), NAMES).join('');
+  assert.deepEqual([1, 4, 5, 10, 11, 12, 13, 14, 15, 18, 19].map(at), ['221111111101', '221111111101', '222122221101', '222122221101', '222222221101', '222222221101', '322232222202', '322232222202', '333232222202', '333232222202', '334232223303']);
+  const r = harbinger('sarenrae', { level: 20 });
+  assert.deepEqual([marks(r), r.held['degrees.saves.will'] ?? [], r.held['degrees.saves.fortitude'].map((e) => e.id), autos(r)['Miraculous Spell'], r.n('spellcasting.cleric.slots.10')], [[], [], ['battle_creed'], undefined, 0]);
+  assert.match(autos(r)['Battle Font'], /use your class DC instead of your spell DC/);
+  const { character, stat_block } = r.doc();
+  assert.deepEqual(validate(schema.$defs.pf2e_character_section, character, schema), []);
+  assert.deepEqual([character.subclasses.map((s) => s.subclass.name), character.class_archetype.replaced], [['Battle Creed'], ['Spell slots', 'Divine font', 'Resolute Faith', 'Miraculous Spell']]);
+  assert.ok(JSON.stringify(stat_block).includes('Reactive Strike') && !lines(r).some((l) => /aren't read/.test(l)));
+  const feats = (level, d = 'sarenrae') => harbinger(d, { level }).doc().character.feats.map((f) => f.feat.name);
+  assert.deepEqual([feats(8).includes('Reactive Strike'), feats(9).includes('Reactive Strike'), feats(1), feats(1, 'abadar')], [false, true, [], ['Deadly Simplicity']]);
+  const crit = (level) => harbinger('sword', { level, gear: LONGSWORD }).n(`strikes.${id(50)}.melee.critical_specialization`);
+  assert.deepEqual([crit(4), crit(5)], [0, 1]);
+});
+
+test('the battle font: bane and bless whatever the deity, two more with Aura Enhancement, and a day\'s picks fill it', () => {
+  const slot = `${ARCH}/prepare-font`;
+  for (const d of ['sarenrae', 'urgathoa', 'abadar', 'atheism']) assert.deepEqual([font(harbinger(d)).spells, harbinger(d).open.includes(`${CLASS}/divine-font/font`)], [['bane', 'bless'], false], d);
+  const filled = harbinger('sarenrae', { steps: day(slot, 'bane', 'bless', 'bless', 'bless') });
+  assert.deepEqual([marks(filled), spellLists(filled).map(([l, n]) => [l, [...n].sort()]), filled.open.includes(slot), harbinger('sarenrae').daily.includes(slot)], [[], [[1, ['bane x1', 'bless x3']]], false, true]);
+  assert.deepEqual(marks(harbinger('sarenrae', { steps: day(slot, 'bane', 'bane', 'bane', 'bane', 'bane') })).map((m) => m[0]), ['over_pool']);
+  assert.deepEqual(marks(harbinger('sarenrae', { steps: day(slot, 'benediction') })), [['off_list', 'rule', 'only with Aura Enhancement']]);
+  const more = harbinger('sarenrae', { level: 4, steps: [...gives(ENHANCEMENT), ...day(slot, 'benediction', 'malediction')] });
+  assert.deepEqual([marks(more).map((m) => m[0]), font(more).spells.length, spellLists(more)[0][1].length], [['given'], 4, 2]);
+  assert.ok(!lines(harbinger('sarenrae', { level: 4, steps: gives(ENHANCEMENT, ONSLAUGHT) })).some((l) => /aren't read/.test(l)));
+  // On any other Cleric it adds nothing to the font.
+  assert.deepEqual(font(cleric('sarenrae', { level: 4, steps: gives(ENHANCEMENT) })).spells, ['heal']);
+  // Versatile Font shares the slots, and heal isn't a battle aura.
+  const both = harbinger('sarenrae', { steps: [...gives(FEATS.versatile_font), ...day(`${FEAT}/prepare-font`, 'heal')] });
+  assert.ok(marks(both).some((m) => m[2] === 'a battle font holds only battle auras'));
+  const five = harbinger('sarenrae', { steps: [...gives(FEATS.versatile_font), ...day(slot, 'bane', 'bane', 'bane', 'bane')] });
+  assert.ok(!five.open.some((s) => s.endsWith('/prepare-font')));
+  // The font someone picked anyway stays, marked.
+  assert.deepEqual(marks(harbinger('abadar', { more: [[`${CLASS}/divine-font/font`, { value: 'harm' }]] })), [['off_list', 'rule', 'Battle Harbinger replaces Divine font']]);
+});
+
+test('Battle Harbinger Dedication: Acrobatics or Athletics, or another skill with both; Toughness, or another general feat with it', () => {
+  const opens = (r) => r.open.filter((s) => s.startsWith(`${DEDICATION}/`)).map((s) => s.slice(DEDICATION.length + 1));
+  const two = (o) => harbinger('sarenrae', { level: 2, ...o });
+  const hp = (r) => r.n('hp_max');
+  assert.deepEqual([marks(two()), opens(two()), opens(harbinger('sarenrae'))], [[], ['skill'], []]);
+  assert.equal(two({ more: [[`${DEDICATION}/skill`, { value: 'athletics' }]] }).n('rank.skills.athletics'), 1);
+  const skills = (...s) => s.map((value) => [`${CLASS}/skills`, { value }]);
+  assert.deepEqual([opens(two({ more: skills('athletics') })), opens(two({ more: skills('athletics', 'acrobatics') }))], [['skill'], ['other-skill']]);
+  const other = two({ more: [...skills('athletics', 'acrobatics'), [`${DEDICATION}/other-skill`, { value: 'stealth' }]] });
+  assert.deepEqual([other.n('rank.skills.stealth'), marks(other), opens(other)], [1, [], []]);
+  // Toughness once, whoever gave it, and the general feat only with one there first.
+  const tough = (level, o = {}) => ({ kind: 'give', id: id(90), v: 1, params: { record: refOf(TOUGHNESS), level }, ...o });
+  const had = two({ steps: [tough(1)] });
+  assert.deepEqual([opens(had), marks(had).map((m) => m[0]), hp(had) - hp(two()), had.doc().character.feats.filter((f) => f.feat.name === 'Toughness').length], [['skill', 'general-feat'], ['given'], 0, 1]);
+  const pick = [`${DEDICATION}/general-feat`, SHIELD_BLOCK];
+  assert.deepEqual(marks(two({ more: [pick], steps: [tough(1)] })).map((m) => m[0]), ['given']);
+  assert.deepEqual(marks(two({ more: [pick] })), [['off_list', 'rule', 'only if you already have Toughness']]);
+  // One taken later is the copy; one crossed out isn't there.
+  const later = harbinger('sarenrae', { level: 3, steps: [tough(3)] });
+  assert.deepEqual([marks(later).map((m) => m[0]).sort(), opens(later)], [['given', 'repeated'], ['skill']]);
+  const crossed = two({ steps: [tough(1), cut(id(90))] });
+  assert.deepEqual([opens(crossed), hp(crossed)], [['skill'], hp(two())]);
+});
+
+test('the battle creed is only for Battle Harbingers, another doctrine is marked, and crossed out, the Cleric is as before', () => {
+  assert.deepEqual(marks(cleric('sarenrae', as(CREED))), [['off_list', 'ask', 'for Battle Harbingers, ask your GM']]);
+  assert.deepEqual(marks(harbinger('sarenrae', { more: [[...DOCTRINE, CREED]] })), []);
+  assert.deepEqual(marks(harbinger('sarenrae', { more: [[...DOCTRINE, WARPRIEST]] })), [['off_list', 'rule', 'Battle Harbinger gives Battle Creed']]);
+  const NAMES = ['saves.fortitude', 'saves.will', 'class_dc', 'spellcasting.cleric', 'weapons.martial', 'armor.medium'];
+  const [plain, off] = [cleric('sarenrae', { level: 20 }), harbinger('sarenrae', { level: 20, steps: [cut(ARCH)] })];
+  assert.deepEqual([ranksOf(off, NAMES), off.doc().character.spellcasting, off.n('hp_max')], [ranksOf(plain, NAMES), plain.doc().character.spellcasting, plain.n('hp_max')]);
+  assert.ok(off.open.includes(`${CLASS}/doctrine/doctrine`) && off.open.includes(`${CLASS}/cleric-feat-2`));
+});
+
+test('a Battle Harbinger has its low ranks for what asks to cast them, with no slots there', () => {
+  const battery = overlayFor({ id: 'pf2e:familiar-ability:spell_battery' });
+  const lacks = (level, o = harbinger) => withPrerequisites(o('sarenrae', { level, steps: [{ kind: 'give', id: id(90), v: 1, params: { record: { id: battery.id }, level: 1 } }] })).marks.filter((m) => m.code === 'prerequisite').length;
+  assert.deepEqual([lacks(6), lacks(7), lacks(20), lacks(6, cleric)], [1, 0, 0, 1]);
 });

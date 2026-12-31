@@ -475,7 +475,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const a = apps.get(app);
     // A record picked on one that ends so goes with it, as a value picked there does.
     const by = a?.from.fixed ?? (a?.record.ends_with_parent === true || (a?.from.how === 'picked' && apps.get(a.from.parent)?.record.ends_with_parent === true) ? a.from.parent : undefined);
-    return by !== undefined && (crossed.get(by)?.whole === true || ended(by) || dropped(by));
+    if (by !== undefined) return crossed.get(by)?.whole === true || ended(by) || dropped(by);
+    // What an ended record gave ends with it (a fixed dedication's Toughness). A person's cross-out of a record leaves what it gave.
+    return a?.from.how === 'granted' && ended(a.from.parent);
   };
   // drops (fc82.66): the parts of what a record is picked on that it replaces: { grant } by the grant's id, or { effects } by their targets (a grant's, with both),
   // with the part's name. A dropped grant, and what it grants, has no effects and no slots. It's a rule, not a cross-out, so nothing is
@@ -484,7 +486,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const replaced = []; // { by, app, name, effects? }
   // { choice: '<id>' }, on the record or with grant on that grant: the slot isn't open. An answer someone gives it stays and is marked, but
   // with gives: true it has no effects, since the archetype gives every option (Acrobatics and Athletics).
-  const closed = new Map(); // slot -> { by, name, gives }
+  const closed = new Map(); // slot -> { reason, gives? }
   // { at: '<slot>' }, as fixes write it: those of the record picked there (a patron's lesson), and of one given without a slot that
   // the choice there is for.
   const pickedAt = (slot) => {
@@ -501,7 +503,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (!apps.has(app)) continue;
       if (d.choice !== undefined) {
         if (!apps.get(app).record.choices?.some((c) => c.id === d.choice)) continue;
-        closed.set(`${app}/${d.choice}`, { by, name: d.name, gives: d.gives === true });
+        closed.set(`${app}/${d.choice}`, { reason: `${record.name} replaces ${d.name}`, gives: d.gives === true });
         replaced.push({ by, app, name: d.name });
         continue;
       }
@@ -511,6 +513,14 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (droppedOf.get(app) !== true) droppedOf.set(app, new Set([...(droppedOf.get(app) ?? []), ...effects]));
       replaced.push({ by, app, name: d.name, effects });
     }
+  }
+  // instead: '<choice id>' on a grant (fc82.66: "You gain the Toughness general feat. If you already have this feat, you gain another"): with
+  // the same record there already, no later, the grant isn't given. Otherwise that choice of the granting record isn't open.
+  for (const [path, { record, level: at, from }] of [...apps].filter(([, a]) => a.from.how === 'granted' && a.from.via?.instead !== undefined).sort(([p], [q]) => cmp(p, q))) {
+    if (ended(path) || dropped(path)) continue;
+    const had = [...apps].some(([p, a]) => p !== path && sameAs(a.record) === sameAs(record) && a.level <= at && !crossed.get(p)?.whole && !ended(p) && !dropped(p));
+    if (had) droppedOf.set(path, true);
+    else closed.set(`${from.parent}/${from.via.instead}`, { reason: `only if you already have ${record.name}` });
   }
   markCopies((a) => !shy.has(sameAs(a.record))); // here, since a grant an archetype drops is no copy
   const crossedOut = (app, record) => {
@@ -820,7 +830,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       const must = by && !crossed.get(by.by)?.whole && !dropped(by.by);
       const same = must && !('value' in s.params.pick) && entryOf(s.params.pick) === entryOf(by.ref);
       const why = same ? undefined : offList(c, s.params.pick, slot) ?? (must ? { reason: `${apps.get(by.by).record.name} gives ${by.ref.name}` } : undefined)
-        ?? (closed.has(slot) ? { reason: `${apps.get(closed.get(slot).by).record.name} replaces ${closed.get(slot).name}` } : undefined);
+        ?? (closed.has(slot) ? { reason: closed.get(slot).reason } : undefined);
       if (why) mark('off_list', { step: s.id, slot, ...why });
     }
   }
