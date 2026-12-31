@@ -41,7 +41,7 @@ export default {
     // Above 0: Haft Striker Stance lists a two-handed weapon's haft, and Far Shot doubles weapons' range increments (fc82.64).
     // Snares (fc82.65): formulas is every formula known, snares or not; snares.access the traits of uncommon snares a feat gives
     // access to; dc_min the least save DC of a snare you set; survival above 0, Survival can stand for Crafting. The rest are switches a feat sets.
-    formulas: { list: true }, 'snares.access': { list: true }, 'snares.crafting': { base: 0 }, 'snares.dc_min': { base: 0 }, 'snares.survival': { base: 0 }, 'snares.ubiquitous': { base: 0 }, 'snares.plentiful': { base: 0 },
+    formulas: { list: true }, 'snares.access': { list: true }, 'snares.crafting': { base: 0 }, 'snares.dc_min': { base: 0 }, 'snares.vicious': { base: 0 }, 'snares.survival': { base: 0 }, 'snares.ubiquitous': { base: 0 }, 'snares.plentiful': { base: 0 },
     // The Druid orders you're a member of: an animal companion's access reads it for anyone.
     'druid.orders': { list: true },
     // Above 0 for a Ranger, for a rule that only a Ranger uses.

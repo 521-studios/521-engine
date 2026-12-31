@@ -82,6 +82,16 @@
     }
   ],
   "stat_block": {
+    "damage": [
+      {
+        "damage_type": "piercing",
+        "dice_count": 2,
+        "die_size": 8,
+        "formula": "2d8",
+        "subtype": "attack_damage",
+        "type": "stat_block_section"
+      }
+    ],
     "item_category": "Snares",
     "level": 1,
     "links": [
@@ -99,6 +109,14 @@
       "text": "3 gp",
       "type": "stat_block_section",
       "value": 3
+    },
+    "saving_throw": {
+      "basic": true,
+      "dc": 17,
+      "save_type": "Ref",
+      "subtype": "save_dc",
+      "text": "DC 17 basic Reflex",
+      "type": "stat_block_section"
     },
     "subtype": "equipment",
     "text": "This basic snare consists of hidden spikes that rely on a creature's momentum to lacerate or potentially impale it as it enters the snare's square, dealing 2d8 piercing damage. The creature must attempt a DC 17 basic Reflex saving throw.",

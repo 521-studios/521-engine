@@ -71,6 +71,10 @@ export default [
     not_encoded: ['Snare Expert: "Snares you set within your favored location increase their Stealth DC by 2." Not on the sheet'] },
   // Powerful Snares, Core Rulebook p. 174.
   { entry_id: '775dd8df-338a-457d-9ebf-4ad2e4a5f573', effects: [CLASS_DC] },
+  // Vicious Snares, Player Core 2 p. 23, Ancestry Guide p. 39: "an additional 1d6 precision damage", 2d6 if legendary in Crafting.
+  ...['5e94ce12-011f-4cc1-93e9-cb53fe5a0b64', 'c93615da-a4da-4aa7-a1eb-536b6b5614d0'].map((entry_id) => ({ entry_id, effects: [{ ...crafting('snares.vicious', [1, 1, 1, 1, 2]), bonus_type: 'snares' }], // both editions count once
+   
+    not_encoded: ["Vicious Snares: its precision damage is shown on snares that print damage of their own. Add it yourself to one that takes its damage from something else (Bomb Snare)"] })),
   // Trapsmith Dedication and Gear Gnash, Guns & Gears p. 54, and Big Game Trapper, Pathfinder #175 p. 81.
   line('b3e982cb-3215-4f14-8b41-d48daeb0f220', 'Trapsmith Dedication: what a snare built using gears does more isn\'t on the sheet'),
   line('5b4e7845-09c0-4eab-b336-4a5f07c080f2', 'Gear Gnash: the second Thievery check against a snare that uses gears, and its damage, aren\'t on the sheet'),

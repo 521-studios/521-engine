@@ -32,3 +32,5 @@ Also (fc82.74), from pfsrd2-data at 80d66c6481: the eight Player Core companion 
 Also (fc82.76), from pfsrd2-data at 80d66c6481: every animal companion here again, now with entry-ids.
 
 Also (fc82.78, fc82.79), from pfsrd2-data at 80d66c6481: Mature Animal Companion (the Ranger's), Companion's Cry, Side by Side and Instinctive Support in feats/, and Magic Hide and Enlarge Companion in spells/player_core/, with the Advanced Player's Guide Enlarge Companion.
+
+Also (fc82.90), from pfsrd2-data at 9c6c424994: the snares here again, now with saving_throw and damage, with Striking, Bleeding Spines and Flying Blade Wheel Snare in equipment/player_core_2/, and both editions of Vicious Snares in feats/.

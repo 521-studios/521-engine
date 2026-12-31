@@ -108,6 +108,13 @@
       "success": "The creature takes a -1 status penalty to attack rolls for 1 round or until it Escapes (DC 18).",
       "type": "stat_block_section"
     },
+    "saving_throw": {
+      "dc": 18,
+      "save_type": "Ref",
+      "subtype": "save_dc",
+      "text": "DC 18 Reflex save",
+      "type": "stat_block_section"
+    },
     "subtype": "equipment",
     "text": "This snare is made of magnetized weights and heavy ropes rigged to a trip wire or pressure plate. When a creature enters the square, the magnets and ropes deploy, weighing down the creature's weapons and limbs. The creature must attempt a DC 18 Reflex save.",
     "traits": [
