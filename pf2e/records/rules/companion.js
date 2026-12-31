@@ -9,9 +9,9 @@ export default [
   { id: 'pf2e:rules:companion', name: 'Animal companion rules', type: 'rule', source, stacking: { companion_stage: 'highest' },
     // "The only item bonuses an animal companion can benefit from are to Speed and AC (their maximum item bonus to AC is +3)", every Speed.
     limits: { item: { on: ['ac', 'speed', 'speed.*'], max: { ac: 3 }, reason: 'a companion benefits from item bonuses only to Speed and AC, at most +3 to AC' } },
-    // stage: 1 young, and mature adds 1 (the highest counts, so a later stage's adds more). grows: how many times it "grows by
+    // stage: 1 young, and mature adds 1, nimble 2, savage 3, specialized 4 (the highest counts). added_damage: nimble's or savage's. grows: how many times it "grows by
     // one size" if Medium or smaller.
-    nodes: { 'companion.stage': { base: 1 }, 'companion.grows': { base: 0 },
+    nodes: { 'companion.stage': { base: 1 }, 'companion.grows': { base: 0 }, 'companion.added_damage': { base: 0 },
       // Barding has a rank of its own: Ambusher and Daredevil raise only unarmored defense. swims: its type has a swim Speed.
       'rank.armor.barding': { base: 0, data: { fold: 'rank' } }, 'companion.swims': { base: 0 }, 'companion.no_swim': { base: 1 } },
     // "It's trained in its unarmed attacks, unarmored defense, barding, all saving throws, Perception, Acrobatics, and Athletics."
@@ -33,5 +33,14 @@ export default [
     { target: 'strikes.*.*.damage.0.count', where: { main: true }, value: 1 },
     ...['perception', 'saves.fortitude', 'saves.reflex', 'saves.will'].map((n) => rank(n, 2)),
     ...['intimidation', 'stealth', 'survival'].map((s) => ({ target: `rank.skills.${s}`, op: 'increase' })),
+  ] } },
+  // "The first time an animal gains a specialization, it also gains the following": every Specialized Companion feat grants this, and it counts once.
+  { id: 'pf2e:companion:specialized', name: 'Specialized Animal Companion', type: 'companion', source: { ...source, page: 211 }, repeatable: true, companion: { effects: [
+    { target: 'companion.stage', value: 4, bonus_type: 'companion_stage' },
+    { target: 'attributes.dex', value: 1 }, { target: 'attributes.int', value: 2 }, rank('weapons.unarmed', 2),
+    ...['perception', 'saves.fortitude', 'saves.reflex', 'saves.will'].map((n) => rank(n, 3)),
+    { target: 'strikes.*.*.damage.0.count', where: { main: true }, value: 1 },
+    // "from 2 to 4 or from 3 to 6": the same again.
+    { target: 'strikes.*.*.damage.0.flat', where: { main: true }, from: 'companion.added_damage' },
   ] } },
 ];

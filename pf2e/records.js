@@ -836,6 +836,8 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(published?.type === 'domain' && typeof published.name === 'string' ? { entry: { id: entryId(published.name), name: published.name } } : {}),
     // A subclass's class and kind, for a choice's filter (fc82.41): rogue, racket.
     ...(published?.type === 'subclass' ? Object.fromEntries(['class', 'kind'].filter((k) => typeof body?.[k] === 'string').map((k) => [k, entryId(body[k])])) : {}),
+    // nimble and savage are advanced, Ambusher and the rest specialization (fc82.74).
+    ...(published?.type === 'companion_advancement' && typeof published.companion_advancement?.kind === 'string' ? { kind: published.companion_advancement.kind } : {}),
     ...((r) => (r ? { repeatable: r } : {}))(published?.type === 'feat' ? repeatable(JSON.stringify(body ?? null)) : undefined),
   };
   overlay = { ...own, ...overlay };

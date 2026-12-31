@@ -26,3 +26,5 @@ Also (fc82.54 PR 3), from pfsrd2-data at fa83882422: Player Core's other 17 Cler
 Also (fc82.58), from pfsrd2-data at fa83882422: Player Core's Witch, in classes/player_core/, and all 26 published patrons, legacy ones too, in subclasses/.
 Also (fc82.57), from pfsrd2-data at fa83882422: Player Core 2's Barbarian, Champion and Monk, in classes/player_core_2/, and Catfolk Lore and Adrenaline Rush, in feats/player_core_2/.
 Also (fc82.58 PR 2), from pfsrd2-data at fa83882422: Player Core's seven Witch feats up to 4th level, in feats/player_core/, and Howl of the Wild's two, in feats/howl_of_the_wild/. The 14 spells they give are in spells/player_core/.
+
+Also (fc82.74), from pfsrd2-data at 80d66c6481: the eight Player Core companion advancements in companion_advancements/, Incredible Companion and Specialized Companion (the Druid's and the Ranger's, Player Core and Core Rulebook) in feats/, and the snake and bear in animal_companions/.

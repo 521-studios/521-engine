@@ -33,6 +33,11 @@ export default [
     companion_hunts: true })),
   // The Druid's at 4th and the Ranger's at 6th (p. 159), and the Core Rulebook's (pp. 135 and 173), with the same numbers. Its Stride or Strike without a command is in the feat's text.
   ...['3a5849e0-e8eb-4110-9e6a-f03b20beb907', '18d4ec6d-6336-408d-816b-a5edd6e32727', 'c0dc4d15-6058-4c81-a9bf-22349d21757a', '9c057a38-51ce-4023-890b-3948428c52b5'].map((entry_id) => ({ entry_id, grants: [{ id: 'mature', level: 1, ref: { id: 'pf2e:companion:mature' } }] })),
+  // Incredible Companion and Specialized Companion, the Druid's and the Ranger's, in both editions (fc82.74).
+  ...['b15d5c47-d540-419f-93b0-5dcbf0575880', '2c14c73e-f75a-4a39-a4c3-1fefa0d49f8e', '13bc0cb9-2b6b-4915-af7a-a234e85a7a5c', '0a7d611f-c811-40dd-af82-cca3fcb927fa'].map((entry_id) => ({ entry_id,
+    choices: [{ id: 'advancement', level: 1, from: { type: 'companion_advancement', kind: 'advanced' }, text: 'It becomes a nimble or savage animal companion (your choice).' }] })),
+  ...['09ccd16e-991c-465b-99e9-da4681080331', 'a9a056ec-e949-46a8-a7ed-778c33770a73', '6ff0a41b-ebce-430f-a996-2aebecbf4a1c', 'c1c11809-dabc-4386-87a9-ca99e6d4e4a4'].map((entry_id) => ({ entry_id, grants: [{ id: 'specialized', level: 1, ref: { id: 'pf2e:companion:specialized' } }],
+    choices: [{ id: 'specialization', level: 1, distinct: 'companion-specialization', from: { type: 'companion_advancement', kind: 'specialization' }, text: 'Your animal companion gains one specialization of your choice.' }] })),
   // Animal Empathy and Plant Empathy, p. 127.
   line('8fcbc7fc-971c-440d-a919-77e804f6730c', 'Animal Empathy: "You can ask questions of, receive answers from, and use the Diplomacy skill with animals." Not on the sheet'),
   line('9dc18eaf-7da1-4417-8676-f210c3ad8dab', 'Plant Empathy: "You can ask questions of, receive answers from, and use the Diplomacy skill with plants and fungus." Not on the sheet'),
