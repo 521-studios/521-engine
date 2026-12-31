@@ -48,6 +48,10 @@ export default [
     not_encoded: ['Staff Nexus: "You begin play with a makeshift staff of your own invention. It has the magical trait and contains one cantrip and one 1st-rank spell, both from your spellbook. During your daily preparations, you can expend one spell to grant the staff a number of charges equal to that spell\'s rank, which dissipate after 24 hours. While you are holding the staff, you can Cast the Spells it contains. The 1st-rank spell consumes 1 charge but the cantrip doesn\'t require charges." Not on the sheet',
       'Staff Nexus: "You can Craft your makeshift staff into any other type of magical staff for the new staff\'s usual cost, adding the two spells you originally chose to the staff you Craft. This staff gains charges from preparing it along with expended spells." Not on the sheet',
       'Staff Nexus: "At 8th level, you can expend two spells instead of one when preparing any staff, adding additional charges equal to the combined ranks of the expended spells. At 16th level, you can expend up to a total of three spells to add charges to the staff, adding additional charges equal to the combined ranks of all three spells." Not on the sheet'] },
+  // School of Thassilonian Rune Magic, for runelords (archetype/runelord.js). The trait is ours, for the choice's filter.
+  { entry_id: '35bf8c37-27a1-4324-a25a-285e7493c859', traits: ['runelord'], ends_with_parent: true },
+  // School of Rooted Wisdom. Its branch goes with it when it's crossed out, as a sin does with the school above.
+  { entry_id: '6d33fbcf-b291-46ab-98ab-53d149b1a22d', ends_with_parent: true },
   // School of Unified Magical Theory
   { entry_id: '89146c15-bdc0-47f3-beb6-42c0e8e4b75c',
     choices: [{ id: 'feat', level: 1, feat_kind: 'class', from: { type: 'feat', traits: ['wizard'], level: { max: 1 } } },

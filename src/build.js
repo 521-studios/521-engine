@@ -524,6 +524,13 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     if (had) droppedOf.set(path, true);
     else closed.set(slot, { reason: `only if you already have ${record.name}` });
   }
+  // once: true on a grant (fc82.95: "If you were already trained in Warfare Lore, you become trained in a Lore skill of your choice"): not
+  // given when the same record, with the same answers, came at an earlier level. One crossed out still counts, since its answers do.
+  for (const [path, { record, level: at, from }] of [...apps].filter(([, a]) => a.from.how === 'granted' && a.from.via?.once === true)) {
+    const same = ([p, a]) => p !== path && sameAs(a.record) === sameAs(record) && a.level < at && !ended(p) && !dropped(p)
+      && Object.entries(from.via.answers ?? {}).every(([cid, x]) => picks.some((k) => k.app === p && k.choice.id === cid && k.value === (isObj(x) ? x.value : x)));
+    if (!ended(path) && !dropped(path) && [...apps].some(same)) droppedOf.set(path, true);
+  }
   markCopies((a) => !shy.has(sameAs(a.record))); // here, since a grant an archetype drops is no copy
   const crossedOut = (app, record) => {
     const gone = droppedOf.get(app);

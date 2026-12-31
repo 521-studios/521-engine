@@ -22,8 +22,9 @@ const SCHOOLS = all({
 });
 const FEATS = Object.fromEntries('bespell_strikes call_wizardly_tools cantrip_expansion conceal_spell counterspell energy_ablation enhanced_familiar familiar linked_focus nonlethal_spell reach_spell spell_protection_array spellbook_prodigy widen_spell magical_shorthand'
   .split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
+const ADVANCED = read('feats/player_core/advanced_school_spell');
 const EVOCATION = read('subclasses/core_rulebook/evocation');
-const published = new Map([WIZARD, read('weapons/player_core/fist'), EVOCATION, ...Object.values(THESES), ...Object.values(SCHOOLS), ...Object.values(FEATS)].map((p) => [p['entry-id'], p]));
+const published = new Map([WIZARD, read('weapons/player_core/fist'), EVOCATION, ADVANCED, ...Object.values(THESES), ...Object.values(SCHOOLS), ...Object.values(FEATS)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -91,18 +92,30 @@ test('every published remastered school: its initial spell is print\'s, and what
     const focus = r.graph.resolve('spells.focus').map((e) => [e.name, e.aonid]);
     assert.deepEqual(focus, initial ? [[initial, printed.links.find((l) => l.name === initial).aonid]] : [], k);
     assert.equal(r.n('focus_points'), initial ? 1 : 0, k);
-    assert.deepEqual(r.marks, [], k);
-    // Every curriculum spell print names is on the list, a branch's or sin's too; a school without a curriculum has no slots for one.
-    const print = s.subclass.sections.filter((x) => /^(Curriculum|(Branch|Sin) Curriculums)$/.test(x.name));
-    const spells = [...new Set([...JSON.stringify(print).matchAll(/"game-obj":"Spells","name":"([^"]+)"/g)].map((m) => m[1]).filter((n) => !INITIAL.has(n)))].sort();
-    assert.deepEqual((r.held['spellcasting.wizard.curriculum'] ?? []).map((e) => e.name).sort(), spells, k);
-    assert.equal(r.open.some((x) => x.includes('/curriculum-')), spells.length > 0, k);
+    assert.deepEqual(r.marks.map((m) => m.reason), k === 'school_of_thassilonian_rune_magic' ? ['for runelords, ask your GM'] : [], k);
+    // Every curriculum spell print names is on the list, and a branch's or sin's once it's chosen; a school without a curriculum has no slots for one.
+    const named = (x) => [...JSON.stringify(x).matchAll(/"game-obj":"Spells","name":"([^"]+)"/g)].map((m) => m[1]).filter((n) => !INITIAL.has(n));
+    const main = named(s.subclass.sections.filter((x) => x.name === 'Curriculum'));
+    const held = (b) => (b.held['spellcasting.wizard.curriculum'] ?? []).map((e) => e.name).sort();
+    assert.deepEqual(held(r), [...new Set(main)].sort(), k);
+    assert.equal(r.open.some((x) => x.includes('/curriculum-')), main.length > 0, k);
+    const parts = s.subclass.sections.filter((x) => /^(Branch|Sin) Curriculums$/.test(x.name));
+    assert.deepEqual(r.open.filter((x) => /\/(branch|sin)$/.test(x)).length, parts.length, k);
+    for (const x of parts) for (const y of x.sections) {
+      const one = wizard({ school: s, more: [choice(7, `${SCHOOL}/${x.name.split(' ')[0].toLowerCase()}`, { value: entryId(y.name) })] });
+      assert.deepEqual(held(one), [...new Set([...main, ...named(y)])].sort(), y.name);
+      assert.deepEqual([one.not_encoded, one.marks], [r.not_encoded, r.marks], y.name);
+      const cross = { kind: 'cross', id: id(9), v: 1, params: { on: { app: SCHOOL } } };
+      const gone = wizard({ school: s, more: [choice(7, `${SCHOOL}/${x.name.split(' ')[0].toLowerCase()}`, { value: entryId(y.name) }), cross] });
+      assert.deepEqual([held(gone), gone.graph.resolve('spells.focus'), autos(gone).filter((n) => /Anathema/.test(n))], [[], [], []], y.name);
+    }
+    // The advanced one comes with its feat.
+    const advanced = /advanced: \*([^*]+)\*/.exec(printed.text)[1];
+    const feat = { kind: 'give', id: id(8), v: 1, params: { record: refOf(ADVANCED) } };
+    assert.deepEqual(wizard({ level: 8, school: s, more: [feat] }).graph.resolve('spells.focus').map((e) => e.name).sort(), [...(initial ? [initial] : []), advanced].sort(), k);
     assert.ok(!lines(r).some((l) => l.includes("rules aren't read yet")), k);
   }
   assert.equal(Object.values(SCHOOLS).filter((s) => wizard({ school: s }).n('focus_points') === 0).length, 1, 'only the runelords\' has none of its own');
-  assert.ok(lines(wizard({ school: SCHOOLS.school_of_rooted_wisdom })).some((l) => l.includes('Branch Curriculums (Cascade Bearers, Emerald Boughs, Rain-Scribes, Tempest-Sun Mages, Uzunjati)')));
-  const rune = lines(wizard({ school: SCHOOLS.school_of_thassilonian_rune_magic }));
-  assert.ok(rune.some((l) => l.includes('prints no initial school spell')) && rune.some((l) => l.includes('Sin Curriculums (Envy, Gluttony, Greed, Lust, Pride, Sloth, Wrath)')));
   // A legacy school prints no sections: it says so, and gives nothing.
   const legacy = wizard({ school: EVOCATION });
   assert.ok(lines(legacy).includes("Evocation: its rules aren't read yet"));
@@ -294,6 +307,15 @@ test('War Mage Dedication: Warfare Lore, and another Lore if a background or the
   const both = lore([warrior, choice(12, slot, { value: 'sailing_lore' })]);
   assert.deepEqual([both.n('rank.skills.sailing_lore'), both.open.includes(slot), both.marks], [1, false, []]);
   assert.deepEqual(codes(lore([choice(12, slot, { value: 'sailing_lore' })])).map(([c]) => c), ['over_count']);
+  // Additional Lore for it from 1st level counts too (fc82.95), and the dedication gives no second one, whose increases would count twice.
+  const early = (value, level) => lore([{ kind: 'give', id: id(13), v: 1, at: 1, params: { record: refOf(MAGE.lore) } }, choice(14, `${id(13)}/lore`, { value })], level);
+  const had = early('warfare_lore', 3);
+  assert.deepEqual([had.n('rank.skills.warfare_lore'), had.open.includes(slot), codes(had)], [2, true, [['given', undefined]]]);
+  assert.equal(had.doc().json.character.feats.filter((f) => f.feat.name === 'Additional Lore').length, 1);
+  const crossed = lore([{ kind: 'give', id: id(13), v: 1, at: 1, params: { record: refOf(MAGE.lore) } }, choice(14, `${id(13)}/lore`, { value: 'warfare_lore' }), { kind: 'cross', id: id(15), v: 1, params: { on: { app: id(13) } } }], 5);
+  assert.deepEqual([crossed.n('rank.skills.warfare_lore'), codes(crossed).some(([c]) => c === 'not_distinct')], [2, false], 'its pick still counts, once');
+  const other = early('sailing_lore', 3);
+  assert.deepEqual([other.n('rank.skills.warfare_lore'), other.n('rank.skills.sailing_lore'), other.open.includes(slot), codes(other)], [2, 2, false, [['given', undefined]]]);
 });
 
 test('a War Mage\'s own answers are marked, its feats are read, and crossed out, the Wizard is as before', () => {
@@ -304,4 +326,41 @@ test('a War Mage\'s own answers are marked, its feats are read, and crossed out,
   const [plain, off] = [wizard({ level: 13, more: [sword] }), mage({ level: 13, more: [sword, { kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }] })];
   const see = (r) => [r.doc().json.character.feats, r.doc().json.character.proficiencies, r.doc().json.character.spellcasting, autos(r), r.n(`strikes.${id(40)}.melee.rank`), r.open];
   assert.deepEqual(see(off), see(plain));
+});
+
+// The remastered runelord (Rival Academies p. 114, fc82.66), a Wizard's class archetype.
+const RUNE = Object.fromEntries(Object.entries({ archetype: 'archetypes/rival_academies/runelord', dedication: 'feats/rival_academies/runelord_dedication', embed: 'feats/rival_academies/embed_aeon_stone', resonance: 'feats/rival_academies/aeon_resonance',
+  glaive: 'weapons/player_core/glaive', trident: 'weapons/player_core/trident' }).map(([k, p]) => [k, read(p)]));
+for (const p of Object.values(RUNE)) published.set(p['entry-id'], p);
+const runelord = ({ more = [], sin = 'envy', ...o } = {}) => wizard({ ...o, more: [choice(4, `${CLASS}/class-archetype`, refOf(RUNE.archetype)), ...(sin ? [choice(7, `${ARCH}/school/sin`, { value: sin })] : []), ...more] });
+
+test('a runelord: a sin for the thesis, with its own school spell, and the advanced one at 8th', () => {
+  const r = runelord({ level: 8 });
+  assert.deepEqual(withPrerequisites(r).marks, []);
+  const { character } = r.doc().json;
+  assert.deepEqual([character.subclasses.map((s) => s.subclass.name), character.class_archetype.replaced], [['School of Thassilonian Rune Magic'], ['Arcane Thesis']]);
+  assert.deepEqual(character.feats.map((f) => f.feat.name).sort(), ['Advanced School Spell', 'Runelord Dedication']);
+  assert.ok(autos(r).includes('Drain Bonded Item') && autos(r).includes('Anathema (Envy)') && autos(r).includes('Personal Rune') && autos(r).includes('Runelord Dedication'));
+  assert.ok(!r.open.some((s) => /thesis|\/school$|\/sin$/.test(s)) && !lines(r).some((l) => /aren't read|Runelord|Thassilonian/.test(l)));
+  assert.ok(r.graph.resolve('languages').some((e) => e.id === 'thassilonian' && e.name === 'Thassilonian'));
+  const focus = (sin, level) => runelord({ level, sin }).graph.resolve('spells.focus').map((e) => e.name);
+  assert.deepEqual([focus('envy', 7), focus('envy', 8), focus('wrath', 1), focus(undefined, 7).length], [['cutting eye'], ['cutting eye', 'personal runewell'], ['vengeful glare'], 1]);
+  assert.deepEqual([focus(null, 7), focus(null, 8)], [[], ['personal runewell']]);
+  assert.deepEqual([runelord({ level: 7 }).n('focus_points'), r.n('focus_points')], [1, 2]);
+  assert.ok(runelord({ sin: null }).open.includes(`${ARCH}/school/sin`));
+  const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
+  assert.deepEqual(validate(schema.$defs.pf2e_character_section, character, schema), []);
+});
+
+test('a runelord\'s martial polearms and spears count as simple weapons; its feats are read; crossed out, the Wizard is as before', () => {
+  const equip = (w) => ({ kind: 'equip', id: id(40), v: 1, params: { item: refOf(w) } });
+  const rank = (make, w, level) => make({ level, more: [equip(w)] }).n(`strikes.${id(40)}.melee.rank`);
+  assert.deepEqual([1, 10, 11].map((l) => rank(runelord, RUNE.glaive, l)), [1, 1, 2]);
+  assert.deepEqual([rank(wizard, RUNE.glaive, 11), rank(runelord, MAGE.longsword, 11), rank(wizard, RUNE.trident, 11), rank(runelord, RUNE.trident, 11)], [0, 0, 0, 2]);
+  const four = runelord({ level: 4, more: [RUNE.embed, RUNE.resonance].map((f, i) => ({ kind: 'give', id: id(20 + i), v: 1, params: { record: refOf(f) } })) });
+  assert.deepEqual([lines(four).filter((l) => /aren't read/.test(l)), lines(four).filter((l) => /^Aeon Resonance/.test(l)).length], [[], 1]);
+  assert.deepEqual(codes(runelord({ sin: null, school: SCHOOLS.school_of_mentalism })), [['off_list', 'Runelord gives School of Thassilonian Rune Magic']]);
+  const cross = { kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } };
+  const see = (r) => [r.doc().json.character.feats, r.doc().json.character.proficiencies, r.doc().json.character.spellcasting, r.graph.resolve('spells.focus'), r.graph.resolve('languages'), autos(r), r.n(`strikes.${id(40)}.melee.rank`), r.open];
+  assert.deepEqual(see(runelord({ level: 13, more: [equip(RUNE.glaive), cross] })), see(wizard({ level: 13, more: [equip(RUNE.glaive)] })));
 });
