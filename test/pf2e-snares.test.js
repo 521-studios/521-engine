@@ -1,0 +1,121 @@
+// Snares (fc82.65; Player Core 2 pp. 216, 234, 297, Core Rulebook pp. 172, 589), built on the real root from copies of the published records.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Registry, build } from '../src/index.js';
+import { MODULES } from '../pf2e/modules.js';
+import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
+import { characterDocument } from '../pf2e/character.js';
+import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
+import { validate } from './helpers/json-schema.js';
+
+const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
+const FEATS = { crafting: read('feats/player_core_2/snare_crafting'), crafting_legacy: read('feats/core_rulebook/snare_crafting'), crafter: read('feats/player_core_2/snarecrafter_dedication'), plentiful: read('feats/player_core_2/plentiful_snares'),
+  genius: read('feats/player_core_2/snare_genius'), setter: read('feats/player_core_2/snare_setter'), specialist: read('feats/core_rulebook/snare_specialist'), ubiquitous: read('feats/core_rulebook/ubiquitous_snares'), powerful: read('feats/core_rulebook/powerful_snares') };
+const SNARES = { spike: read('equipment/player_core_2/spike_snare'), spike_legacy: read('equipment/core_rulebook/spike_snare'), alarm: read('equipment/player_core_2/alarm_snare'), trip: read('equipment/player_core_2/trip_snare'),
+  smoke: read('equipment/pathfinder_176_lost_mammoth_valley/smoke_screen_snare'), deadweight: read('equipment/player_core_2/deadweight_snare') };
+const RANGER = read('classes/player_core/ranger');
+const HUMAN = read('ancestries/player_core/human');
+const published = new Map([read('weapons/player_core/fist'), RANGER, HUMAN, ...Object.values(FEATS), ...Object.values(SNARES)].map((p) => [p['entry-id'], p]));
+const REGISTRY = new Registry();
+for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
+const ROOT = overlayFor({ id: 'pf2e:rules:character' });
+const refOf = (p, variant) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'], version: '1.0', book: p.sources[0].name, page: p.sources[0].page, ...(variant ? { variant } : {}) });
+const recordFor = (ref) => (ref.id === ROOT.id ? ROOT : published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref), { variant: ref.variant }) : ownRecord(ref));
+const id = (n) => `01JG4ZH00000000000000000${String(n).padStart(2, '0')}`;
+const choice = (n, slot, pick) => ({ kind: 'choice', id: id(n), v: 1, params: { slot, pick } });
+const feat = (n, name) => ({ kind: 'give', id: id(n), v: 1, params: { record: refOf(FEATS[name]) } });
+const ranks = (o) => ({ kind: 'give', id: id(90), v: 1, params: { record: { json: { name: 'Mine', effects: Object.entries(o).map(([s, value]) => ({ target: `rank.skills.${s}`, op: 'rank', value })) } } } });
+const hero = (level, more, { cls } = {}) => build(ROOT, [choice(1, 'root/level', { number: level }), choice(2, 'root/ancestry', refOf(HUMAN)), ...(cls ? [choice(3, 'root/class', refOf(RANGER))] : []), ...more], recordFor, { registry: REGISTRY, lists: { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES } });
+const doc = (r) => characterDocument(r, { name: 'X' });
+const SCHEMA = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
+// Every section a test reads fits the schema.
+const snares = (r) => {
+  const s = doc(r).json.character.snares;
+  if (s) assert.deepEqual(validate(SCHEMA.$defs.pf2e_character_section.properties.snares, s, SCHEMA), []);
+  return s;
+};
+const why = (r, slot) => r.marks.filter((m) => m.slot === slot).map((m) => [m.code, m.kind]);
+const F = (n) => `${id(n)}/formulas`;
+const P = (n) => `${id(n)}/prepared`;
+
+test('no snares section without a formula or Snare Crafting; with the feat, the DC and an empty list', () => {
+  assert.equal(snares(hero(1, [])), undefined);
+  // Int +0, trained at 1st.
+  assert.deepEqual(snares(hero(1, [feat(10, 'crafting'), ranks({ crafting: 1 })])), { dc: 13, skill: 'crafting', formulas: [] });
+  assert.deepEqual(snares(hero(3, [feat(10, 'crafting'), ranks({ crafting: 2 })])), { dc: 17, skill: 'crafting', only_searching: true, legacy_rank: 'trained', formulas: [] });
+});
+
+test('Snare Crafting: four common 1st-level formulas; the legacy feat takes any level; one bought is no limit and asks if uncommon', () => {
+  const at = (which, snare, slot = 'formulas') => why(hero(5, [feat(10, which), choice(11, `${id(10)}/${slot}`, refOf(SNARES[snare]))]), `${id(10)}/${slot}`);
+  assert.deepEqual([at('crafting', 'spike'), at('crafting', 'trip'), at('crafting', 'deadweight'), at('crafting_legacy', 'trip')], [[], [['off_list', 'rule']], [['off_list', 'rule']], []]);
+  assert.deepEqual([at('crafting', 'trip', 'learned'), at('crafting', 'deadweight', 'learned')], [[], [['off_list', 'ask']]]);
+  const r = hero(1, [feat(10, 'crafting'), choice(11, F(10), refOf(SNARES.spike)), choice(12, F(10), refOf(SNARES.alarm))]);
+  assert.deepEqual(snares(r).formulas, [['Alarm Snare', SNARES.alarm], ['Spike Snare', SNARES.spike]].map(([name, s]) => ({ name, level: 1, ref: refOf(s) })));
+  assert.equal(doc(r).json.stat_block.gear.length, 0, 'a formula is no gear');
+  // Both editions are one formula.
+  const twice = hero(1, [feat(10, 'crafting'), choice(11, F(10), refOf(SNARES.spike)), choice(12, F(10), refOf(SNARES.spike_legacy))]);
+  assert.deepEqual([snares(twice).formulas.length, twice.marks.filter((m) => m.code === 'repeated').length], [1, 1]);
+});
+
+test('a grade of Smoke Screen Snare is a formula of its own, at its own level', () => {
+  const r = hero(7, [feat(10, 'crafting_legacy'), choice(11, `${id(10)}/learned`, refOf(SNARES.smoke, 'Smoke Screen Snare (Greater)')), choice(12, `${id(10)}/learned`, refOf(SNARES.smoke, 'Smoke Screen Snare (Lesser)'))]);
+  assert.deepEqual(snares(r).formulas.map((f) => [f.name, f.level, f.ref.variant]), [['Smoke Screen Snare (Lesser)', 1, 'Smoke Screen Snare (Lesser)'], ['Smoke Screen Snare (Greater)', 7, 'Smoke Screen Snare (Greater)']]);
+});
+
+test("Snare Specialist: 3, 6 or 9 formulas and 4, 6 or 8 snares a day by Crafting, doubled by Ubiquitous Snares; not another feat's", () => {
+  const counts = (rank, more = []) => { const r = hero(20, [feat(10, 'crafting'), feat(20, 'specialist'), feat(30, 'genius'), ranks({ crafting: rank }), ...more]); const n = (x) => r.graph.resolve(`feat.${x}`); return [n(`${id(20)}.formulas`), n(`${id(20)}.prepared`), n(`${id(30)}.prepared`)]; };
+  assert.deepEqual([1, 2, 3, 4].map((r) => counts(r)), [[0, 4, 3], [3, 4, 3], [6, 6, 4], [9, 8, 5]]);
+  assert.deepEqual([2, 4].map((r) => counts(r, [feat(40, 'ubiquitous')])), [[3, 8, 3], [9, 16, 5]]);
+});
+
+test("the day's snares: from the formulas, the same one twice, one over the count or above your level marked; daily", () => {
+  const known = [feat(10, 'crafting_legacy'), choice(11, F(10), refOf(SNARES.spike)), choice(12, F(10), refOf(SNARES.trip)), feat(30, 'genius'), ranks({ crafting: 1 })];
+  const day = (level, ...ids) => hero(level, [...known, ...ids.map((v, i) => choice(31 + i, P(30), { value: v }))]);
+  const r = day(5, 'item_spike_snare', 'item_spike_snare', 'item_trip_snare');
+  assert.deepEqual([why(r, P(30)), snares(r).prepared], [[], [{ name: 'Spike Snare', level: 1, ref: refOf(SNARES.spike), count: 2 }, { name: 'Trip Snare', level: 4, ref: refOf(SNARES.trip), count: 1 }]]);
+  assert.deepEqual(why(day(3, 'item_trip_snare'), P(30)), [['off_list', 'rule']]);
+  assert.deepEqual(why(day(5, ...Array(4).fill('item_spike_snare')), P(30)), [['over_count', 'rule']]);
+  assert.ok(day(5).daily.includes(P(30)));
+  assert.equal(doc(r).json.character.feats.some((f) => f.picks?.prepared), false, 'in snares, not on the feat');
+  const lost = day(5, 'item_alarm_snare');
+  assert.deepEqual([why(lost, P(30)), snares(lost).prepared, doc(lost).skipped.map((s) => s.id)], [[['off_list', 'rule']], undefined, ['item_alarm_snare']]);
+});
+
+test('Snarecrafter Dedication: Snare Crafting, your class DC as the least save DC, and Survival for a Ranger', () => {
+  const r = hero(4, [feat(20, 'crafter'), ranks({ crafting: 1, survival: 3 })]);
+  assert.deepEqual([r.applications.some((a) => a.record.name === 'Snare Crafting'), snares(r).skill, r.graph.resolve(`feat.${id(20)}.prepared`)], [true, 'crafting', 4]);
+  const ranger = hero(4, [feat(20, 'crafter'), feat(30, 'plentiful'), ranks({ crafting: 1, survival: 3 })], { cls: true });
+  const n = (x) => ranger.graph.resolve(`feat.${id(20)}.${x}`);
+  // Wis +0, master at 4th: 10 + 4 + 6. The class DC is 10 + 4 + 2, Str +0.
+  assert.deepEqual([snares(ranger).dc, snares(ranger).skill, snares(ranger).legacy_rank, snares(ranger).save_dc_min, n('formulas'), n('prepared')], [20, 'survival', 'expert', 16, 6, 12]);
+});
+
+test('Snare Setter: trained in Crafting, or a skill of your choice, and its Snare Crafting takes uncommon kobold snares', () => {
+  const r = hero(3, [feat(10, 'setter'), choice(11, `${id(10)}/snare-crafting/formulas`, refOf(SNARES.deadweight))]);
+  // Deadweight is 2nd level, so only its level is off.
+  assert.deepEqual([r.graph.resolve('rank.skills.crafting'), r.marks.filter((m) => m.code === 'off_list').map((m) => m.reason)], [1, ['level 2 is outside {"max":1}']]);
+});
+
+test('Powerful Snares gives the least save DC; crossed out, it gives none, and a crossed-out feat prepares nothing', () => {
+  const steps = [feat(10, 'crafting'), feat(20, 'powerful'), feat(30, 'genius'), choice(11, F(10), refOf(SNARES.spike)), choice(31, P(30), { value: 'item_spike_snare' })];
+  const cross = (n, app) => ({ kind: 'cross', id: id(n), v: 1, params: { on: { app: id(app) } } });
+  const [on, off] = [hero(8, steps, { cls: true }), hero(8, [...steps, cross(50, 20), cross(51, 30)], { cls: true })].map(snares);
+  assert.deepEqual([on.save_dc_min, on.prepared.length, off.save_dc_min, off.prepared], [20, 1, undefined, undefined]);
+});
+
+test("a grade print doesn't have waits, and a formula with no usable level is skipped and reported", () => {
+  const r = hero(5, [feat(10, 'crafting_legacy'), choice(11, F(10), refOf(SNARES.smoke, 'Nope')), { kind: 'give', id: id(12), v: 1, params: { record: refOf(SNARES.smoke, 'Nope') } }]);
+  assert.deepEqual([snares(r).formulas, r.steps.filter((s) => s.status === 'waiting').map((s) => s.reason)], [[], Array(2).fill('Smoke Screen Snare has no grade "Nope"')]);
+  const bad = hero(5, [{ kind: 'give', id: id(10), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'formulas', op: 'add', entry: { id: 'a', name: 'A', level: -1, traits: ['snare'] } }] } } } }]);
+  assert.deepEqual([snares(bad), doc(bad).skipped], [undefined, [{ list: 'formulas', id: 'a', why: 'no name or level' }]]);
+});
+
+test('Snare Setter when already trained in Crafting asks for another skill; a crossed-out Ubiquitous Snares doubles nothing', () => {
+  const before = { kind: 'give', id: id(60), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'skills.before_class.crafting', op: 'rank', value: 1 }] } } } };
+  const r = hero(1, [before, feat(10, 'setter'), choice(11, `${id(10)}/skill`, { value: 'stealth' })]);
+  assert.deepEqual([why(r, `${id(10)}/skill`), r.graph.resolve('rank.skills.stealth')], [[], 1]);
+  const twice = [feat(20, 'specialist'), feat(40, 'ubiquitous'), ranks({ crafting: 4 })];
+  const n = (more) => hero(20, [...twice, ...more]).graph.resolve(`feat.${id(20)}.prepared`);
+  assert.deepEqual([n([]), n([{ kind: 'cross', id: id(50), v: 1, params: { on: { app: id(40) } } }])], [16, 8]);
+});

@@ -203,6 +203,11 @@
           "description": "0: a source without pages (a web post). A display leaves the page out.",
           "type": "integer",
           "minimum": 0
+        },
+        "variant": {
+          "description": "Optional, on a pick: the grade, the exact printed name from the item's stat_block.variants (\"Smoke Screen Snare (Greater)\", fc82.65). An equip step names its grade beside item instead. It is part of the ref's key.",
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false
@@ -1745,6 +1750,105 @@
         },
         "familiar": {
           "$ref": "#/$defs/pf2e_familiar"
+        },
+        "snares": {
+          "description": "The character's snares (fc82.65; Player Core 2 p. 297, Core Rulebook p. 589). Absent for a character with no snare formula and no Snare Crafting. Where a snare is set, and which are used up, is the host's to keep.",
+          "type": "object",
+          "required": [
+            "dc",
+            "skill",
+            "formulas"
+          ],
+          "properties": {
+            "dc": {
+              "description": "The DC to find or disable one: the Crafting DC, or Survival's for a Ranger with Snarecrafter Dedication, if it's higher.",
+              "type": "integer"
+            },
+            "skill": {
+              "description": "The skill dc comes from.",
+              "enum": [
+                "crafting",
+                "survival"
+              ]
+            },
+            "only_searching": {
+              "description": "Only creatures actively searching can find them (expert or better).",
+              "const": true
+            },
+            "legacy_rank": {
+              "description": "The Core Rulebook's rules only: the rank a creature needs in Perception to find one and in Thievery to disable it. With only_searching.",
+              "enum": [
+                "trained",
+                "expert",
+                "master"
+              ]
+            },
+            "save_dc_min": {
+              "description": "A snare's save DC is the higher of its own and this (your class DC, from Snarecrafter Dedication and others).",
+              "type": "integer"
+            },
+            "formulas": {
+              "description": "Every snare formula known, by level and name.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "level"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ref": {
+                    "$ref": "#/$defs/record_ref"
+                  },
+                  "aonid": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "prepared": {
+              "description": "The day's snares, set with 3 Interact actions if they normally take 1 minute. Absent when none is picked.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "level",
+                  "count"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ref": {
+                    "$ref": "#/$defs/record_ref"
+                  },
+                  "aonid": {
+                    "type": "integer"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
         },
         "spellcasting": {
           "description": "One entry for each class that casts spells (fc82.42). tradition is absent when print gives none or both and no one patron has given a Witch's (fc82.58), type when print doesn't say; attribute, attack and dc when its attribute isn't read; cantrips and slots (a count for each spell rank it has) when it prints no table or one that isn't read. Absent when no class casts.",

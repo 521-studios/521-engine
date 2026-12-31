@@ -8,6 +8,7 @@ import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY, entryId } from './records.js';
 import { FOCUS_BLOCKS, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, TRADITIONS } from './rules.js';
 import { familiarSection } from './familiar.js';
+import { snaresSection } from './snares.js';
 import { condition, conditionInfo } from './conditions.js';
 import { MODULES } from './modules.js';
 import { Registry } from '../src/registry.js';
@@ -299,6 +300,8 @@ function write(result, { name, license } = {}, graph, drawn) {
   };
   const familiar = familiarSection({ result, graph, value, live: applications.filter((a) => !crossedOut.has(a.path) && !hidden(a)), picked, spellcasting, section, title, place });
   if (familiar) character.familiar = familiar;
+  const snares = snaresSection({ result, value, crossed: crossedOut, learnedRef, skipped, place, cmp });
+  if (snares) character.snares = snares;
   const featApps = feats.map((f) => f.path);
   const featureApps = features.map((f) => f.path);
 

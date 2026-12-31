@@ -232,6 +232,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   const whyOf = (s) => (typeof s.params?.why === 'string' ? s.params.why : undefined);
   // A user record that fails checkUserRecord waits with its errors: nothing of it loads.
   const userOk = (s, record, ref) => {
+    // A record the host merged for a grade it doesn't print says why (fc82.34), however it's brought.
+    if (typeof record.waits === 'string') return wait(s, record.waits), false;
     if (!isUser(record, ref)) return true;
     const { ok, errors } = checkUserRecord(record);
     if (!ok) wait(s, `not a valid user record: ${errors.join('; ')}`);
@@ -248,8 +250,6 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (!ref) return wait(s, 'malformed step'), false;
       const record = fetch(ref);
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
-      // A record the host merged for a grade it doesn't print says why (fc82.34).
-      if (typeof record.waits === 'string') return wait(s, record.waits), false;
       if (!userOk(s, record, ref)) return false;
       return addApp(s.id, record, 1, undefined, { how: 'equipped', ref, why: whyOf(s) }) || capped();
     }

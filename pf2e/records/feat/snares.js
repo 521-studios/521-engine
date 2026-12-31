@@ -1,0 +1,78 @@
+// Snares (fc82.65; 521-Architect's docs/architecture/companions-snares-archetypes.md): the feats that give snare formulas or
+// prepare snares each day, levels 1 to 5, and the two later ones that double a day's snares. A formula is a snare on the list
+// formulas; a day's snare is a daily pick from it (prepares: { snares: true }), which character.snares lists.
+import { ALREADY_TRAINED, BY_RANK } from '../../modules.js';
+
+const SNARE = { type: 'equipment', traits: ['snare'] };
+const RARE = ['rare', 'unique'];
+const line = (entry_id, ...not_encoded) => ({ entry_id, not_encoded });
+const crafting = (target, by, args = {}) => ({ target, compute: BY_RANK, args: { rank: 'rank.skills.crafting', by, ...args } });
+// "common" snares, and the ones a feat gives access to by a trait (Snare Setter's uncommon kobold snares).
+const COMMON = [{ not_traits: ['uncommon', ...RARE] }, { not_traits: RARE, any_trait: { list: 'snares.access' } }];
+
+// Snares prepared for the day: by the rank in Crafting, or in what stands for it, doubled while the node doubled is above 0.
+const prepares = (by, { rank = 'rank.skills.crafting', doubled } = {}) => ({
+  nodes: { 'feat.{app}.prepared': { base: 0 } },
+  effects: [crafting('feat.{app}.prepared', by, { rank }), ...(doubled ? [crafting('feat.{app}.prepared', by, { rank, node: doubled, min: 1 })] : [])],
+  // A snare above your level is offered and marked: Craft needs an item of your level or lower.
+  choice: { id: 'prepared', level: 1, daily: true, count: { node: 'feat.{app}.prepared' }, prepares: { snares: true }, text: 'The snares you prepare today for quick deployment, from your formula book.',
+    from: { list: 'formulas', traits: ['snare'], level: { max: { node: 'level' } } } },
+});
+// Three more formulas at expert, master and legendary.
+const formulas = (from, text, rank = 'rank.skills.crafting') => ({
+  effect: crafting('feat.{app}.formulas', [0, 0, 3, 6, 9], { rank }),
+  choice: { id: 'formulas', level: 1, count: { node: 'feat.{app}.formulas' }, adds: 'formulas', text, from },
+});
+
+const snareCrafting = (entry_id, from, text) => ({ entry_id, effects: [{ target: 'snares.crafting', value: 1 }],
+  choices: [{ id: 'formulas', level: 1, count: 4, adds: 'formulas', text, from: { ...SNARE, ...from, any: COMMON } },
+    // Bought, found or invented: as Learn a Spell does for a spellbook.
+    { id: 'learned', level: 1, count: null, optional: true, adds: 'formulas', text: 'Snare formulas you bought or found.', from: { ...SNARE, access: ['uncommon', ...RARE] } }] });
+const SNARE_CRAFTING = { id: 'snare-crafting', level: 1, feat_kind: 'bonus', ref: { name: 'Snare Crafting', entry_id: '6f2100bd-42a5-4623-b0f9-e96d55699a88', game_id: '825ccacc39b60a633fd30fb01b66bd13', version: '1.0', book: 'Player Core 2', page: 234 } };
+// "the DC of any saving throw it requires uses the higher of your class DC or the snare's DC"
+const CLASS_DC = { target: 'snares.dc_min', from: 'class_dc', bonus_type: 'snares' };
+
+const specialist = prepares([4, 4, 4, 6, 8], { doubled: 'snares.ubiquitous' });
+const specialistFormulas = formulas({ ...SNARE, not_traits: RARE }, 'Three common or uncommon snares; six if you are a master in Crafting, nine if you are legendary.');
+const crafter = prepares([4, 4, 4, 6, 8], { rank: 'feat.{app}.rank', doubled: 'snares.plentiful' });
+const crafterFormulas = formulas({ ...SNARE, level: { max: { node: 'level' } }, any: COMMON }, 'Three snares of your level or lower each time you become an expert, a master and legendary in Crafting.', 'feat.{app}.rank');
+const genius = prepares([3, 3, 3, 4, 5]);
+
+export default [
+  // Snare Crafting, Player Core 2 p. 234, and Core Rulebook p. 266, which has no level limit.
+  snareCrafting('6f2100bd-42a5-4623-b0f9-e96d55699a88', { level: { max: 1 } }, 'Four common 1st-level snares.'),
+  snareCrafting('46cd894b-06e3-469c-9a45-59139f7f6018', {}, 'Four common snares.'),
+  // Snare Specialist, Core Rulebook p. 172, and Ubiquitous Snares, p. 177: "Double the number of prepared snares from Snare Specialist."
+  { entry_id: 'a41d4df3-73d7-4fcd-a160-f466f9245cd9', nodes: { ...specialist.nodes, 'feat.{app}.formulas': { base: 0 } },
+    effects: [...specialist.effects, specialistFormulas.effect], choices: [specialistFormulas.choice, specialist.choice] },
+  { entry_id: '43bd5dbf-45ab-4972-a921-10307cbeab8f', effects: [{ target: 'snares.ubiquitous', value: 1 }] },
+  // Snarecrafter Dedication, Player Core 2 p. 216, and Plentiful Snares. "If you are a ranger, you can use Survival instead of
+  // Crafting for all prerequisites and functions of feats from this archetype", so the better rank of the two counts. The
+  // formulas go by rank, as Snare Specialist's do.
+  { entry_id: '784d88c4-ab99-4b06-ad89-16f264c1ae48', grants: [SNARE_CRAFTING],
+    nodes: { ...crafter.nodes, 'feat.{app}.formulas': { base: 0 }, 'feat.{app}.rank': { base: 0 } },
+    effects: [{ target: 'feat.{app}.rank', from: 'rank.skills.crafting', bonus_type: 'snares' },
+      { target: 'feat.{app}.rank', compute: BY_RANK, args: { node: 'class.ranger', min: 1, rank: 'rank.skills.survival', by: [0, 1, 2, 3, 4] }, bonus_type: 'snares' },
+      { target: 'snares.survival', from: 'class.ranger', bonus_type: 'snares' }, ...crafter.effects, crafterFormulas.effect, CLASS_DC],
+    choices: [crafterFormulas.choice, crafter.choice],
+    not_encoded: ['Snarecrafter Dedication: a ranger can use Survival for this archetype\'s prerequisites. The sheet checks Crafting'] },
+  { entry_id: 'c82978ff-3b90-40f8-983a-54105b704d3d', effects: [{ target: 'snares.plentiful', value: 1 }] },
+  // Snare Genius, Player Core 2 p. 22.
+  { entry_id: '165c8d76-eb7e-46b6-8359-ea9256e49ae4', nodes: genius.nodes, effects: genius.effects, choices: [genius.choice],
+    not_encoded: ['Snare Genius: a creature that critically fails its save against your snare and takes damage "is off-guard until the end of its next turn". Not on the sheet'] },
+  // Snare Setter, Player Core 2 p. 22.
+  { entry_id: '376c1f66-5756-4e27-a3e9-f361f1e8c329', nodes: { 'feat.{app}.replaced': { base: 0 } }, grants: [SNARE_CRAFTING],
+    effects: [{ target: 'rank.skills.crafting', op: 'rank', value: 1 }, { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['crafting'] } },
+      { target: 'snares.access', op: 'add', entry: { id: 'kobold', name: 'Kobold' } }],
+    choices: [{ id: 'skill', level: 1, count: { node: 'feat.{app}.replaced' }, distinct: true, from: { list: 'skills' }, new: 'skill',
+      text: 'If you were already trained in Crafting, you instead become trained in a skill of your choice.', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }] },
+  // Snare Expert, Battlecry! p. 60.
+  { entry_id: 'cbaf3ae1-d340-45be-b253-4b40ba2f1a8b', grants: [SNARE_CRAFTING], effects: [CLASS_DC],
+    not_encoded: ['Snare Expert: "Snares you set within your favored location increase their Stealth DC by 2." Not on the sheet'] },
+  // Powerful Snares, Core Rulebook p. 174.
+  { entry_id: '775dd8df-338a-457d-9ebf-4ad2e4a5f573', effects: [CLASS_DC] },
+  // Trapsmith Dedication and Gear Gnash, Guns & Gears p. 54, and Big Game Trapper, Pathfinder #175 p. 81.
+  line('b3e982cb-3215-4f14-8b41-d48daeb0f220', 'Trapsmith Dedication: what a snare built using gears does more isn\'t on the sheet'),
+  line('5b4e7845-09c0-4eab-b336-4a5f07c080f2', 'Gear Gnash: the second Thievery check against a snare that uses gears, and its damage, aren\'t on the sheet'),
+  line('d7c50fef-b6e9-4e4d-8233-b621700d1af5', 'Big Game Trapper: the size of creature that triggers a snare isn\'t on the sheet'),
+];
