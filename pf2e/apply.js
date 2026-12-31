@@ -1211,6 +1211,41 @@ function addStep(doc, { section, item, replaces }, id) {
   return { doc: out, status: 'applied' };
 }
 
+// What a rename says of its gear line's data (mchxw, 521-Architect): params.gear on a set of the line's name. Why it isn't
+// usable, or undefined. Steps come from people, so every shape is checked; a rune and a material may carry fields besides these.
+const GEAR_NAME = /^\/stat_block\/gear\/\d+\/name$/;
+const GEAR_IDS = ['game_id', 'entry_id', 'entry_type'];
+const isGameId = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
+const isEntryId = (v) => typeof v === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
+const GEAR_TYPES = ['armor', 'equipment', 'shields', 'weapons'];
+const badPart = (x, grade) => !isObject(x) || !isGameId(x.game_id) || !GEAR_TYPES.includes(x.entry_type) || (x.entry_id !== undefined && !isEntryId(x.entry_id)) || (x.grade !== undefined && !grade(x.grade)) || JSON.stringify(x).length > 1000;
+function badGear(gear) {
+  if (!isObject(gear)) return 'gear must be an object';
+  const { runes, material, variant, game_id, entry_id, entry_type, ...rest } = gear;
+  if (Object.keys(rest).length) return `gear has unknown keys: ${Object.keys(rest).join(', ').slice(0, 100)}`;
+  if (runes !== undefined && (!Array.isArray(runes) || runes.length > 20 || runes.some((r) => badPart(r, Number.isSafeInteger)))) return 'gear.runes must be a list of at most 20 runes, each with a game_id, an entry_type and, if any, a whole-number grade';
+  if (material !== undefined && material !== null && badPart(material, (g) => ['low', 'standard', 'high'].includes(g))) return 'gear.material must be null or have a game_id, an entry_type and, if any, a grade of low, standard or high';
+  if (variant !== undefined && variant !== null && (typeof variant !== 'string' || variant === '' || variant.length > 200)) return 'gear.variant must be null or a name';
+  if (GEAR_IDS.some((k) => gear[k] !== undefined) && !(isGameId(game_id) && isEntryId(entry_id) && GEAR_TYPES.includes(entry_type))) return 'gear.game_id, entry_id and entry_type go together, each a valid id or type';
+  return undefined;
+}
+// A renamed line with a game_id: gear is its data now, null taking a key off. Without gear (each rune step saved before it) the
+// name's runes and material are unknown, which pending says. A line with no game_id has no such data to keep true.
+function renameGear(line, gear, renamed) {
+  if (line.game_id === undefined || (gear === undefined && !renamed)) return;
+  if (gear === undefined) {
+    delete line.runes;
+    delete line.material;
+    line.pending = 'rune';
+    return;
+  }
+  delete line.pending;
+  for (const [k, v] of Object.entries(gear)) {
+    if (v === null) delete line[k];
+    else if (v !== undefined) line[k] = copy(v);
+  }
+}
+
 export function applyStep(doc, step) {
   const fail = (reason) => ({ status: 'failed', reason });
   if (!isObject(step)) return fail('a step must be an object');
@@ -1260,8 +1295,14 @@ export function applyStep(doc, step) {
     return done(out);
   }
 
-  const { value } = params;
+  const { value, gear } = params;
   if (value === undefined) return fail('set needs a value');
+  const named = GEAR_NAME.test(pointer);
+  if (named && typeof value !== 'string') return fail("a gear line's name is text");
+  if (gear !== undefined) {
+    const bad = named ? badGear(gear) : "gear goes with a gear line's name";
+    if (bad) return fail(bad);
+  }
   if (typeof current === 'number') {
     if (!Number.isFinite(value)) return fail(`${params.target} is a number; set it to a number`);
     // As a delta, so the value lands as typed and what it is built on (an attribute) still moves it later.
@@ -1274,5 +1315,6 @@ export function applyStep(doc, step) {
   } else {
     parent[key] = copy(value);
   }
+  if (named) renameGear(parent, gear, value !== current);
   return done(out);
 }

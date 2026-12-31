@@ -747,3 +747,55 @@ test('h1hn.65: setting an ability damage type or persistence rewords its text, a
   const out = apply(attack, set(`${JAWS}/attack/damage/@base.piercing.0/damage_type`, 'slashing'));
   assert.equal(out.stat_block.offense.offensive_actions[0].attack.text, 'Bites for 1d6+2 piercing.', "a Strike's text isn't an ability's prose");
 });
+
+// mchxw (521-Architect): a gear line's data after its name changes, in PFSRD2-Parser-ow0r's shape.
+const hex = (c) => c.repeat(32);
+const uuid = (c) => [8, 4, 4, 4, 12].map((n) => c.repeat(n)).join('-');
+const armed = (more = {}) => {
+  const doc = wolf();
+  doc.stat_block.gear = [{ name: '+1 striking silver dagger', game_id: hex('a'), entry_id: uuid('a'), entry_type: 'weapons', qty: 2, differs: ['large'], variant: 'Dagger (Low-Grade)', runes: [{ game_id: hex('b'), entry_type: 'equipment', grade: 2 }, { game_id: hex('c'), entry_type: 'equipment' }], material: { game_id: hex('d'), entry_type: 'equipment', grade: 'low' }, ...more }, { name: 'rope' }];
+  return tagItems(doc, 'base');
+};
+const NAME = '/stat_block/gear/@base.1-striking-silver-dagger.0/name';
+const rename = (value, gear) => step('set', { target: NAME, value, ...(gear === undefined ? {} : { gear }) });
+const gearLine = (doc) => { const { lab_id: _, ...line } = untagItems(doc).stat_block.gear[0]; return line; };
+const KEPT = { game_id: hex('a'), entry_id: uuid('a'), entry_type: 'weapons', qty: 2, differs: ['large'] };
+const PARTS = { runes: [{ game_id: hex('b'), entry_type: 'equipment', grade: 2 }, { game_id: hex('c'), entry_type: 'equipment' }], material: { game_id: hex('d'), entry_type: 'equipment', grade: 'low' }, variant: 'Dagger (Low-Grade)' };
+
+test("a gear line's rename writes the data it carries; null takes a key off and a key left out stays", () => {
+  const after = (value, gear, doc = armed()) => gearLine(apply(doc, rename(value, gear)));
+  assert.deepEqual(after('+1 silver dagger', { runes: [{ game_id: hex('b'), entry_type: 'equipment', grade: 2 }] }), { ...KEPT, ...PARTS, name: '+1 silver dagger', runes: [{ game_id: hex('b'), entry_type: 'equipment', grade: 2 }] });
+  assert.deepEqual(after('dagger', { runes: [], material: null, variant: null }), { ...KEPT, name: 'dagger', runes: [] });
+  const ids = { game_id: hex('e'), entry_id: uuid('e'), entry_type: 'equipment' };
+  assert.deepEqual(after('silver knife', ids), { ...KEPT, ...PARTS, ...ids, name: 'silver knife' });
+  assert.deepEqual(after('+1 striking silver dagger', { runes: [] }).runes, [], 'the same name still takes its data');
+});
+
+test("a rename without data marks a line's runes unknown, and a later one with data clears that", () => {
+  const { variant } = PARTS;
+  const old = apply(armed(), rename('+2 silver dagger'));
+  assert.deepEqual(gearLine(old), { ...KEPT, variant, name: '+2 silver dagger', pending: 'rune' });
+  assert.deepEqual(gearLine(apply(old, rename('+1 dagger', { runes: [{ game_id: hex('b'), entry_type: 'equipment', grade: 2 }], material: null }))), { ...KEPT, variant, name: '+1 dagger', runes: [{ game_id: hex('b'), entry_type: 'equipment', grade: 2 }] });
+  assert.deepEqual(gearLine(apply(armed(), rename('+1 striking silver dagger'))), gearLine(armed()), 'the same name changes nothing');
+  assert.deepEqual(gearLine(apply(armed(), step('set', { target: NAME.replace('name', 'qty'), value: 3 }))), { ...gearLine(armed()), qty: 3 }, 'nor does another field');
+});
+
+test('a gear line with no game_id only gets its name, with data or without', () => {
+  const doc = () => armed({ game_id: undefined, entry_id: undefined, entry_type: undefined, runes: undefined, material: undefined, variant: undefined, pending: 'spell' });
+  for (const gear of [undefined, { runes: [], material: null }]) assert.deepEqual(gearLine(apply(doc(), rename('dagger', gear))), { ...gearLine(doc()), name: 'dagger' });
+});
+
+test('gear data of a wrong shape, or on another target, fails the step', () => {
+  const ids = { game_id: hex('e'), entry_id: uuid('e'), entry_type: 'weapons' };
+  const rune = { game_id: hex('b'), entry_type: 'equipment' };
+  for (const gear of [null, [], 'x', { qty: 3 }, { runes: null }, { runes: [null] }, { runes: [{}] }, { runes: [{ game_id: 'B'.repeat(32) }] }, { runes: [{ ...rune, grade: '2' }] }, { runes: [{ game_id: hex('b') }] }, { runes: [{ ...rune, entry_type: 'spells' }] }, { material: { game_id: hex('b') } }, { material: { ...rune, entry_type: 'spells' } }, { runes: [{ ...rune, grade: 1.5 }] }, { runes: [{ ...rune, entry_id: 'x' }] },
+    { runes: Array(21).fill(rune) }, { runes: [{ ...rune, note: 'x'.repeat(1000) }] }, { material: 'silver' }, { material: { ...rune, grade: 2 } }, { variant: '' }, { variant: 'x'.repeat(201) }, { variant: 3 }, { game_id: hex('e') }, { ...ids, entry_id: undefined },
+    { ...ids, entry_type: 'spells' }, { ...ids, entry_id: 'e' }, { ...ids, game_id: null }, { game_id: null, entry_id: null, entry_type: null }]) {
+    const r = applyStep(armed(), rename('dagger', gear));
+    assert.equal(r.status, 'failed', JSON.stringify(gear)?.slice(0, 80));
+    assert.match(r.reason, /gear/);
+  }
+  assert.equal(applyStep(armed(), step('set', { target: STEALTH, value: 3, gear: { runes: [] } })).status, 'failed');
+  for (const name of [5, null, ['q'], { x: 1 }]) for (const gear of [undefined, { runes: [] }]) assert.equal(applyStep(armed(), rename(name, gear)).status, 'failed', "a name that isn't text");
+  assert.equal(applyStep(armed(), rename('dagger', { runes: Array(20).fill(rune), material: { ...rune, grade: 'high' }, variant: 'Dagger', ...ids })).status, 'applied');
+});
