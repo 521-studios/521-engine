@@ -27,9 +27,12 @@ const EDGES = Object.fromEntries([...['flurry', 'precision', 'outwit'].flatMap((
 const ITEMS = Object.fromEntries(['player_core/barding', 'core_rulebook/barding', 'gm_core/barding_of_the_zephyr', 'core_rulebook/barding_of_the_zephyr', 'grand_bazaar/waverider_barding', 'draconic_codex/anti-dragon_barding', 'battlecry/barding_saddle', 'knights_of_lastwall/barding_saddle'].map((n) => [n, read(`equipment/${n}`)]));
 const GROWN = Object.fromEntries('nimble savage ambusher bully daredevil racer tracker wrecker'.split(' ').map((n) => [n, read(`companion_advancements/player_core/${n}`)]));
 const FEATS = Object.fromEntries(['player_core', 'core_rulebook'].flatMap((b) => ['incredible', 'specialized'].flatMap((n) => ['druid', 'ranger'].map((c) => [`${b} ${n} ${c}`, read(`feats/${b}/${n}_companion_${c}`)]))));
+const HELP = Object.fromEntries([...['mature_animal_companion_ranger', 'companions_cry', 'side_by_side_druid', 'side_by_side_ranger', 'instinctive_support', 'initiate_warden', 'advanced_warden'].map((n) => [n, `player_core/${n}`]),
+  ...['companions_cry', 'side_by_side_druid', 'side_by_side_ranger'].map((n) => [`${n}_legacy`, `core_rulebook/${n}`]), ['magic_hide', 'advanced_players_guide/magic_hide']].map(([n, p]) => [n, read(`feats/${p}`)]));
+const SPELLS = Object.fromEntries(['heal_companion', 'magic_hide', 'enlarge_companion'].map((n) => [n, read(`spells/player_core/${n}`)]));
 const LONGSWORD = read('weapons/player_core/longsword');
 const HUMAN = read('ancestries/player_core/human');
-const published = new Map([...Object.values(GROWN), ...Object.values(FEATS), read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER, RANGER, ...Object.values(EDGES), ...Object.values(ITEMS), LONGSWORD, ...TYPES].map((p) => [p['entry-id'], p]));
+const published = new Map([...Object.values(HELP), ...Object.values(SPELLS), ...Object.values(GROWN), ...Object.values(FEATS), read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, LEGACY_COMPANION, LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER, RANGER, ...Object.values(EDGES), ...Object.values(ITEMS), LONGSWORD, ...TYPES].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
@@ -162,8 +165,9 @@ test('a second Animal Companion is marked, and stands beside the first', () => {
 });
 
 test("the legacy Mature Animal Companion feats, the Druid's and the Ranger's, give the stage", () => {
-  const mature = companions(hero(6, horse, give(20, MATURE)));
-  for (const p of [LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER]) assert.deepEqual(companions(hero(6, horse, give(20, p))), mature, p['entry-id']);
+  const worded = (p) => companions(hero(6, horse, give(20, p))).map(({ abilities, ...c }) => c); // each feat's own words aside
+  const mature = worded(MATURE);
+  for (const p of [LEGACY_MATURE_DRUID, LEGACY_MATURE_RANGER]) assert.deepEqual(worded(p), mature, p['entry-id']);
   assert.equal(mature[0].stage, 'mature');
 });
 
@@ -308,6 +312,42 @@ test("the horse's support: twice the weapon's dice on a melee Strike, three time
   const r = build(ROOT, [choice(1, 'root/level', { number: 14 }), choice(2, 'root/ancestry', refOf(HUMAN)), give(10, COMPANION), horse, equip(40, LONGSWORD)], (ref) => (ref.entry_id === LONGSWORD['entry-id'] ? mergeOverlay(striking, overlayFor(ref)) : recordFor(ref)), { registry: REGISTRY });
   const at = (x) => play(r, { on: x }).drawn.stat_block.offense.offensive_actions.find((a) => a.attack.weapon === 'longsword').attack.damage[0].formula;
   assert.deepEqual([at([]), at([SUPPORT])], ['2d8', '2d8+6']);
+});
+
+// What your feats and spells do for it (fc82.78, fc82.79).
+const names = (r) => companions(r)[0].abilities?.map((a) => a.name);
+
+test("Mature Animal Companion's Stride or Strike without a command is on the companion, in the words of the feat you have", () => {
+  const text = (p) => companions(hero(6, horse, give(20, p)))[0].abilities.map((a) => a.text);
+  assert.deepEqual([companions(hero(6, horse))[0].abilities, text(MATURE)], [undefined, [MATURE.feat.text]]);
+  assert.match(text(LEGACY_MATURE_RANGER)[0], /Stride toward or Strike your prey/);
+  const r = hero(6, horse, give(20, MATURE));
+  assert.deepEqual(doc(r).paths['/character/companions/0/abilities/0'].app, [id(20)]);
+  assert.equal(companions(hero(6, horse, give(20, MATURE), cross(30, id(20))))[0].abilities, undefined, 'crossed out');
+});
+
+test("Companion's Cry, Side by Side and Instinctive Support are said on the companion, and nowhere as unread", () => {
+  for (const n of ['companions_cry', 'companions_cry_legacy', 'side_by_side_druid', 'side_by_side_ranger', 'side_by_side_druid_legacy', 'side_by_side_ranger_legacy', 'instinctive_support']) {
+    const r = hero(12, horse, give(20, HELP[n]));
+    assert.deepEqual([companions(r)[0].abilities, r.not_encoded.filter((x) => x.app === id(20)), companions(r)[0].stat_block], [[{ name: HELP[n].feat.name, text: HELP[n].feat.text }], [], companions(hero(12, horse))[0].stat_block], n);
+  }
+});
+
+test('Heal Companion, Magic Hide and Enlarge Companion, whatever feat gave the spell', () => {
+  const warden = (level, feat, spell) => hunter('flurry', { level, more: [give(20, HELP[feat]), choice(21, `${id(20)}/spell`, refOf(SPELLS[spell]))] });
+  const said = (r) => companions(r)[0].abilities;
+  assert.deepEqual([1, 5, 20].map((level) => said(warden(level, 'initiate_warden', 'heal_companion'))), [[1, 8], [3, 24], [10, 80]].map(([d, n]) => [{ name: 'Heal Companion', text: `1 action, touch: ${d}d10 Hit Points. 2 actions, 30 feet: ${d}d10+${n} Hit Points.` }]));
+  const on = (r, situation) => { const p = play(r, { companions: [{ on: [{ situation }] }] }); const b = p.drawn.character.companions[0].stat_block; return [b.defense.ac.value, b.offense.offensive_actions[0].attack.damage[0].formula, p.switches.companions[0].situations.filter((s) => s.situation === situation).length]; };
+  const [ac, dice] = on(hunter('flurry', { level: 5 }), 'x');
+  for (const r of [warden(5, 'initiate_warden', 'magic_hide'), hunter('flurry', { level: 5, more: [give(20, HELP.magic_hide)] })]) {
+    assert.deepEqual([on(r, 'with Magic Hide'), names(r)], [[ac + 1, dice, 1], ['Magic Hide']]);
+    assert.deepEqual(companions(r)[0].stat_block.defense.ac.value, ac, 'off: as before');
+  }
+  const flat = (f) => Number(/\+(\d+)$/.exec(f)[1]);
+  const [five, seven] = [5, 7].map((level) => warden(level, 'advanced_warden', 'enlarge_companion'));
+  assert.deepEqual([five, seven].map((r) => flat(on(r, 'with Enlarge Companion')[1]) - flat(on(r, 'x')[1])), [2, 4]);
+  assert.deepEqual([five, seven].map((r) => /it's (\w+):/.exec(said(r)[0].text)[1]), ['Large', 'Huge']);
+  assert.deepEqual(doc(five).paths['/character/companions/0/abilities/0'].app.length, 1);
 });
 
 // A Ranger with an edge and a companion from the feat, remastered or legacy.

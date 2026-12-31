@@ -1917,6 +1917,27 @@
                   "additionalProperties": false
                 }
               },
+              "abilities": {
+                "description": "What your feats and focus spells do for it that isn't a number on its sheet, in words: a Stride or Strike without a command, Heal Companion's dice at your level (fc82.78, fc82.79).",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "text"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "mount": {
                 "description": "It has the mount special ability.",
                 "const": true

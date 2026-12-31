@@ -43,6 +43,19 @@ function attackRecord(a, i, more) {
   return { id: `pf2e:companion:attack-${i}`, name: a.weapon, type: 'weapon', json, ...rules };
 }
 
+// Focus spells of the owner's that act on the companion (fc82.79; Player Core p. 383), by name, whatever gave them: { text,
+// effects? } at the spell's rank, "half your level rounded up".
+const status = (target, value, name, more = {}) => ({ target, value, bonus_type: 'status', situation: `with ${name}`, ...more });
+const SPELLS = {
+  'heal companion': (rank) => ({ text: `1 action, touch: ${rank}d10 Hit Points. 2 actions, 30 feet: ${rank}d10+${8 * rank} Hit Points.` }),
+  'magic hide': () => ({ text: '+1 status bonus to AC for 1 minute.', effects: [status('ac', 1, 'Magic Hide')] }),
+  'enlarge companion': (rank) => {
+    const [size, damage, reach] = rank >= 4 ? ['Huge', 4, '10 feet (15 feet if it started out Tiny)'] : ['Large', 2, '5 feet (10 feet if it started out Tiny)'];
+    return { text: `For 1 minute it's ${size}: clumsy 1, its reach increases by ${reach}, and +${damage} status bonus to melee damage. No effect if it's already ${size} or larger.`,
+      effects: [status('strikes.*.*.damage.0.flat', damage, 'Enlarge Companion', { where: { kind: 'melee', main: true } })] };
+  },
+};
+
 // A published animal_companion's rules (PFSRD2-Parser-remx): its sizes a choice of the owner's, the rest for the companion.
 export function companionType(published) {
   const c = published.animal_companion ?? {};
@@ -82,7 +95,7 @@ const start = () => {
     choices: character.choices.filter((c) => c.id === 'level'), grants: [] };
 };
 const built = new WeakMap();
-// The companions of a build, each { base, type (applications of the owner's), advancements (nimble, Ambusher: theirs too), lacks (lines for its notes), hunts (it shares Hunt Prey and the edge), worn (its barding), result (its own build) }: result.graph explains
+// The companions of a build, each { base, type (applications of the owner's), advancements (nimble, Ambusher: theirs too), abilities ({ app, name, text }: what your feats and spells do for it), lacks (lines for its notes), hunts (it shares Hunt Prey and the edge), worn (its barding), result (its own build) }: result.graph explains
 // a companion's numbers. One with no type picked yet isn't listed. Kept with the owner's result, so a second call costs nothing.
 export function companionBuilds(result) {
   if (!built.has(result)) built.set(result, make(result));
@@ -107,6 +120,16 @@ function make(result) {
     const parts = live.filter((a) => a.record.companion && a.how !== 'equipped' && (a === type || (a.record.type !== 'animal_companion' && (under(a, base) || (i === 0 && !bases.some((b) => under(a, b)))))))
       .map((a, n) => [a, n]).sort(([a, m], [b, n]) => ruled.has(a.path) - ruled.has(b.path) || m - n)
       .filter(([a], n, all) => all.findIndex(([b]) => b.record.id === a.record.id) === n).sort(([, m], [, n]) => m - n).map(([a]) => a);
+    // says: the feat's own words are for the companion too, on its sheet.
+    const abilities = parts.filter((a) => a.record.companion.says && typeof a.record.json?.feat?.text === 'string')
+      .map((a) => ({ app: a.path, name: a.record.json.feat.name ?? a.record.json.name, text: a.record.json.feat.text }));
+    for (const e of result.graph.lists().includes('spells.focus') ? result.graph.resolve('spells.focus') : []) {
+      const spell = Object.hasOwn(SPELLS, String(e.name).toLowerCase()) ? SPELLS[String(e.name).toLowerCase()](Math.ceil(result.level / 2)) : undefined;
+      if (!spell) continue;
+      const a = live.find((x) => e.sources.some((s) => s === `${x.record.id}@${x.path}`));
+      abilities.push({ ...(a ? { app: a.path } : {}), name: e.name.replace(/(^| )[a-z]/g, (c) => c.toUpperCase()), text: spell.text });
+      if (a && spell.effects) parts.push({ ...a, path: `${a.path}/${id(e.name)}`, record: { id: a.record.id, name: e.name, companion: { effects: spell.effects } } });
+    }
     const advancements = parts.filter((a) => a.record.type === 'companion_advancement');
     // A pick's own part for the companion (the Racer's Speed). A Speed it doesn't have gains nothing, and a line says so.
     const has = new Set(type.record.companion.effects.map((e) => e.target));
@@ -133,7 +156,7 @@ function make(result) {
     start();
     const steps = [{ kind: 'choice', id: 'level', v: 1, params: { slot: 'root/level', pick: { number: result.level } } },
       ...parts.map((a) => ({ kind: 'give', id: a.path, v: 1, params: { level: Math.max(1, a.level), record: { id: a.record.id, part: { ...a.record.companion, id: a.record.id, name: a.record.name ?? a.record.json?.name, type: 'companion' } } } }))];
-    return { base, type, hunts, worn, advancements, lacks, result: build(root, steps, (ref) => ref.part ?? null, { registry }) };
+    return { base, type, hunts, worn, advancements, abilities, lacks, result: build(root, steps, (ref) => ref.part ?? null, { registry }) };
   });
 }
 
@@ -145,7 +168,7 @@ export function companionSection(result, write, place, skipped) {
   for (const a of result.applications) if (a.user && a.via?.from?.type === 'companion_advancement') skipped.push({ list: 'companions', id: a.path, why: 'a homemade companion advancement' });
   // ponytail: a homemade edge is the owner's only, until a homemade record can say what its companion gets.
   for (const a of result.applications) if (a.user && a.slot?.endsWith('/hunters-edge/edge') && companionBuilds(result).some((c) => c.hunts)) skipped.push({ list: 'companions', id: a.path, why: "a homemade hunter's edge, for the companion" });
-  const rows = companionBuilds(result).map(({ base, type, worn, advancements, lacks, result: own }, i) => {
+  const rows = companionBuilds(result).map(({ base, type, worn, advancements, abilities, lacks, result: own }, i) => {
     const at = `/character/companions/${i}`;
     const c = type.record.json.animal_companion;
     const pick = (slot) => pickOf(result, slot);
@@ -176,6 +199,7 @@ export function companionSection(result, write, place, skipped) {
       stat_block.offense.offensive_actions.push({ type: 'stat_block_section', subtype: 'offensive_action', offensive_action_type: 'ability', name: maneuver,
         ability: { ...c.advanced_maneuver, ability_type: 'offensive', ...(typeof text === 'string' ? { text: atStage(text, o) } : {}) } });
     }
+    abilities.forEach((a, j) => { if (a.app !== undefined) place(`${at}/abilities/${j}`, { app: [a.app] }); });
     advancements.forEach((a, j) => place(`${at}/advancements/${j}`, { app: [a.path] }));
     const notes = [...misfits, ...lacks];
     // node is in the companion's graph, companionBuilds(result)[companion].result.graph.
@@ -185,6 +209,7 @@ export function companionSection(result, write, place, skipped) {
     return {
       name, type: type.ref, stage: STAGES[stage],
       ...(advancements.length ? { advancements: advancements.map((a) => ({ ref: a.ref, name: a.record.json.name, kind: a.record.kind, text: a.record.json.companion_advancement.text })) } : {}),
+      ...(abilities.length ? { abilities: abilities.map(({ app, ...x }) => x) } : {}),
       ...(c.mount ? { mount: true } : {}),
       ...(typeof c.support_benefit?.text === 'string' ? { support_benefit: atStage(c.support_benefit.text, o) } : {}),
       ...(list(c.special).length ? { special: c.special.map((s) => atStage(s.text, o)) } : {}),

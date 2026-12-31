@@ -30,3 +30,5 @@ Also (fc82.58 PR 2), from pfsrd2-data at fa83882422: Player Core's seven Witch f
 Also (fc82.74), from pfsrd2-data at 80d66c6481: the eight Player Core companion advancements in companion_advancements/, Incredible Companion and Specialized Companion (the Druid's and the Ranger's, Player Core and Core Rulebook) in feats/, and the snake and bear in animal_companions/.
 
 Also (fc82.76), from pfsrd2-data at 80d66c6481: every animal companion here again, now with entry-ids.
+
+Also (fc82.78, fc82.79), from pfsrd2-data at 80d66c6481: Mature Animal Companion (the Ranger's), Companion's Cry, Side by Side and Instinctive Support in feats/, and Magic Hide and Enlarge Companion in spells/player_core/.
