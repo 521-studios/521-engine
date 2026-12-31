@@ -499,7 +499,7 @@ function deityRules(published) {
     effects.push(...ids.flatMap((weapon) => [{ target: 'strikes.*.*.rank', from: 'rank.weapons.favored', bonus_type: 'strike_rank', where: { weapon } },
       { target: 'strikes.*.*.critical_specialization', from: 'favored.critical', bonus_type: 'critical_specialization', where: { weapon } },
       // Deadly Simplicity's bigger die: a simple weapon or an unarmed attack only.
-      { target: 'strikes.*.*.damage.0.die', from: 'favored.die_step', where: { weapon, category: unarmed ? 'unarmed' : 'simple' } }]));
+      { target: 'strikes.*.*.damage.0.die', from: 'favored.die_step', bonus_type: 'die_step', where: { weapon, category: unarmed ? 'unarmed' : 'simple' } }]));
     // Whether one is simple or unarmed: the deity prints no category, so the host's weapons list gives it.
     effects.push({ target: 'favored.simple', value: 1, ...(unarmed ? {} : { if_listed: { list: 'weapons', id: ids[0], category: ['simple', 'unarmed'] } }) });
   }

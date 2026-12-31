@@ -1,7 +1,7 @@
 // Ranger feats, levels 1 to 4 (Player Core pp. 157-159, fc82.64), and the legacy ones with no remastered version. Each was read
 // in full; those that need nothing on the sheet are in review/no_rules.js. Shared ones are in feat/druid.js (Animal Companion, Companion's Cry) and
 // feat/fighter_human_elf.js (Twin Parry), and Snare Specialist's in feat/snares.js.
-import { WHEN_RANKED } from '../../modules.js';
+import { ALREADY_TRAINED, WHEN_RANKED } from '../../modules.js';
 import { PICKED_WARDEN, WARDEN, wardenSpell } from '../../rules.js';
 
 const SAVES = ['fortitude', 'reflex', 'will'];
@@ -25,6 +25,7 @@ const TERRAINS = { Aquatic: speedToo('swim'), Arctic: weather('cold', 'across ic
   Plains: 'you gain a +10-foot status bonus to your land Speed', Sky: 'you gain a +10-foot status bonus to your fly Speed, if you have one',
   Swamp: 'you can move across bogs at full Speed, even if they are deep enough to be greater difficult terrain or to normally require you to Swim', Underground: speedToo('climb') };
 
+const ACE = 'with Crossbow Ace, after you Hunt Prey or reload this crossbow';
 const freeHunt = (id, name, one, it) => says(id, name, `When you roll initiative and can see ${one}, you can Hunt Prey as a free action, designating that enemy, even if you haven't identified the ${it} yet with Recall Knowledge. This doesn't apply against such an enemy disguised as another creature, and the GM determines whether it applies against a creature disguised as ${one}.`);
 
 export default [
@@ -39,32 +40,39 @@ export default [
   gives('2b41656a-3fb1-4504-b390-4249ec87e633', "hunter's luck", 1868),
   gives('244f428e-62cb-473a-a8c3-391458ca3026', 'soothing mist', 1869),
   // Monster Hunter, p. 157, and Monster Warden, p. 159.
-  { entry_id: '9047a506-96b6-493b-8189-98ef3c916cdd',
-    effects: ['strikes.*.*.attack', 'spellcasting.*.attack', 'spells.innate_attack'].map((n) => circumstance(n, 1, 'for your next attack roll against your hunted prey, after Monster Hunter')) },
+  ...['9047a506-96b6-493b-8189-98ef3c916cdd', 'b0c63a36-ba60-45fa-a578-240908f3156c'].map((entry_id) => ({ entry_id,
+    effects: ['strikes.*.*.attack', 'spellcasting.*.attack', 'spells.innate_attack'].map((n) => circumstance(n, 1, 'for your next attack roll against your hunted prey, after Monster Hunter')) })),
   { entry_id: '2face83e-d788-4614-9764-6ec184551a69',
     effects: ['ac', ...SAVES.map((s) => `saves.${s}`)].map((n) => circumstance(n, 2, "against your hunted prey's next attack or effect, after Monster Hunter")) },
+  // The older one, Core Rulebook p. 170: +1 to both, each for its own next time.
+  { entry_id: '98d4e1f5-880b-481e-acef-4637ea424446', effects: [circumstance('ac', 1, "against your hunted prey's next attack, after Monster Hunter"),
+    ...SAVES.map((s) => circumstance(`saves.${s}`, 1, "for your next save against your hunted prey, after Monster Hunter"))] },
+  // Crossbow Ace, Core Rulebook p. 170; the remastered one is another feat. Older crossbows are in the bow group.
+  { entry_id: 'f64b3765-56da-4788-82a7-23bb55c61219', effects: [{ group: 'crossbow' }, ...['crossbow', 'hand_crossbow', 'heavy_crossbow', 'alchemical_crossbow'].map((weapon) => ({ group: 'bow', weapon }))].flatMap((where) => [
+    circumstance('strikes.*.*.damage.0.flat', 2, ACE, { where: { kind: 'ranged', ...where } }),
+    { target: 'strikes.*.*.damage.0.die', value: 2, bonus_type: 'die_step', situation: ACE, where: { kind: 'ranged', category: 'simple', ...where } }]) },
   // Animal Empathy, p. 158.
-  { entry_id: '1bbd728b-a2ba-432f-bf81-d3b58cc016cb', effects: [says('animal_empathy', 'Animal Empathy', 'You can use Diplomacy to Make an Impression on animals and to make very simple Requests of them. In most cases, wild animals will give you time to make your case.')] },
+  ...[['1bbd728b-a2ba-432f-bf81-d3b58cc016cb', 'Animal Empathy'], ['09d92e36-45bc-4777-ad9e-a530bacb1b30', 'Wild Empathy']].map(([entry_id, name]) => ({ entry_id, effects: [says(name.toLowerCase().replace(' ', '_'), name, 'You can use Diplomacy to Make an Impression on animals and to make very simple Requests of them. In most cases, wild animals will give you time to make your case.')] })),
   // Favored Terrain, p. 158. Unimpeded Journey comes at 11th level.
-  { entry_id: '0eb15731-7d01-4dca-9135-f2dd5eb4a4c1', nodes: { 'ranger.unimpeded_journey': { base: 0 } },
+  ...[['0eb15731-7d01-4dca-9135-f2dd5eb4a4c1', 'Unimpeded Journey'], ['819131b6-e376-4c36-a909-8f90b1eaa670', 'Wild Stride']].map(([entry_id, feature]) => ({ entry_id, nodes: { 'ranger.unimpeded_journey': { base: 0 } },
     choices: [{ id: 'terrain', level: 1, text: 'Choose your favored terrain.', options: Object.entries(TERRAINS).map(([name, more]) => ({ id: name.toLowerCase(), name, effects: [
-      says(`favored_terrain_${name.toLowerCase()}`, `Favored Terrain (${name})`, `When in your favored terrain (${name.toLowerCase()}), you can ignore the effects of non-magical difficult terrain. If you have Unimpeded Journey, while there ${more}.`),
-      ...(name === 'Plains' ? [{ target: 'speed', compute: WHEN_RANKED, args: { rank: 'level', min: 1, node: 'ranger.unimpeded_journey', value: 10 }, bonus_type: 'status', situation: 'in your favored terrain' }] : [])] })) }] },
+      says(`favored_terrain_${name.toLowerCase()}`, `Favored Terrain (${name})`, `When in your favored terrain (${name.toLowerCase()}), you can ignore the effects of non-magical difficult terrain. If you have ${feature}, while there ${more}.`),
+      ...(name === 'Plains' ? [{ target: 'speed', compute: WHEN_RANKED, args: { rank: 'level', min: 1, node: 'ranger.unimpeded_journey', value: 10 }, bonus_type: 'status', situation: 'in your favored terrain' }] : [])] })) }] })),
   // Hunter's Aim, p. 158: a ranged weapon Strike, so no unarmed attack.
-  { entry_id: '0a602308-0645-4ba0-b75d-764fb25a80a1',
+  ...[['0a602308-0645-4ba0-b75d-764fb25a80a1', ' and any lesser cover'], ['aea42e67-f31b-49e7-ad91-d4b163dde1a7', '']].map(([entry_id, cover]) => ({ entry_id,
     effects: [...['simple', 'martial', 'advanced'].map((category) => circumstance('strikes.*.*.attack', 2, "with Hunter's Aim, against your hunted prey", { where: { kind: 'ranged', category } })),
-      says('hunters_aim', "Hunter's Aim", "On Hunter's Aim's ranged weapon Strike against your hunted prey, you ignore its concealed condition and any lesser cover.")] },
+      says('hunters_aim', "Hunter's Aim", `On Hunter's Aim's ranged weapon Strike against your hunted prey, you ignore its concealed condition${cover}.`)] })),
   // United Assault, Knights of Lastwall p. 82.
   { entry_id: 'c6c87c70-1dcf-4b08-9173-a8d0c7f15339', effects: ['1 other creature', '2 other creatures', '3 other creatures', '4 or more other creatures']
     .map((who, i) => circumstance('strikes.*.*.damage.0.flat', i + 1, `with United Assault, ${who} damaged the target since the end of its last turn`)) },
   // Far Shot, p. 159.
-  { entry_id: '76b0ee40-22bc-4c3a-b2c9-f748c5340386', effects: [{ target: 'weapons.far_shot', value: 1 }] },
+  ...['76b0ee40-22bc-4c3a-b2c9-f748c5340386', 'c07de527-fcc5-462b-ab1f-8000225b0d57'].map((entry_id) => ({ entry_id, effects: [{ target: 'weapons.far_shot', value: 1 }] })),
   // Farabellus Flip, Pathfinder Society Guide p. 119.
   { entry_id: '32d42713-d6e3-4551-a399-11228df94bb2', effects: [circumstance('ac', 2, 'against the attack that triggers Farabellus Flip')] },
   // Favored Prey, p. 159, and Giant Hunter, Kingmaker Companion Guide p. 23.
-  { entry_id: '73cb121b-6df7-40c4-bcfe-f0235dcdbc9a',
-    choices: [{ id: 'prey', level: 1, text: 'Choose your favored prey.', options: [['animals', 'Animals', 'an animal'], ['beasts', 'Beasts', 'a beast'], ['dragons', 'Dragons', 'a dragon'], ['fungi_and_plants', 'Fungi and plants', 'a fungus or plant']].map(([id, name, one]) => ({ id, name,
-      effects: [freeHunt(`favored_prey_${id}`, `Favored Prey (${name})`, one, 'creature')] })) }] },
+  ...[['73cb121b-6df7-40c4-bcfe-f0235dcdbc9a', 'Favored Prey'], ['eee0aad1-6feb-4980-92e0-eb1e378d40fe', 'Favored Enemy']].map(([entry_id, feat]) => ({ entry_id,
+    choices: [{ id: feat.split(' ')[1].toLowerCase(), level: 1, text: `Choose your ${feat.toLowerCase()}.`, options: [['animals', 'Animals', 'an animal'], ['beasts', 'Beasts', 'a beast'], ['dragons', 'Dragons', 'a dragon'], ['fungi_and_plants', 'Fungi and plants', 'a fungus or plant']].map(([id, name, one]) => ({ id, name,
+      effects: [freeHunt(`${feat.toLowerCase().replace(' ', '_')}_${id}`, `${feat} (${name})`, one, 'creature')] })) }] })),
   { entry_id: 'f74d001f-cfd8-4d79-9a9a-e5fc2c891c9b', effects: [freeHunt('giant_hunter', 'Giant Hunter', 'a giant', 'giant')] },
   // Greenwatch Initiate, Impossible Lands p. 129.
   { entry_id: 'a55c3688-6e27-4e82-8b1a-da4fb54bcf88', effects: [{ target: 'rank.skills.survival', op: 'rank', value: 2 }],
@@ -73,6 +81,13 @@ export default [
   // Haft Striker Stance, War of Immortals p. 59: the haft is a mode of the weapon's own (withHaft, pf2e/records.js).
   { entry_id: 'f49bf896-b326-4a9b-9a94-dbcadec1cdec', effects: [{ target: 'stance.haft_striker', value: 1 },
     says('haft_striker_stance', 'Haft Striker Stance', "While in this stance, you can use feats and abilities that normally require you to be wielding two melee weapons each in a different hand, treating the haft as the second weapon, but you can't use abilities that require you to be wielding a two-handed weapon.")] },
+  // Ranger Dedication, Player Core p. 217 and Core Rulebook p. 228.
+  ...[['e00a44c4-b323-4da6-adac-3f3a4de3bc8f', ['Ranger Dedication: "If you gain a warden spell through this archetype, you become trained in spell attacks and spell DCs." Not on the sheet']], ['46fb9a45-4140-4718-b1aa-46d201bd7abf', []]].map(([entry_id, more]) => ({ entry_id,
+    nodes: { 'feat.{app}.replaced': { base: 0 } }, grants: [{ id: 'hunt-prey', level: 1, ref: { id: 'pf2e:class-feature:ranger:hunt-prey' } }],
+    effects: [{ target: 'rank.skills.survival', op: 'rank', value: 1 }, { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['survival'] } }],
+    choices: [{ id: 'skill', level: 1, count: { node: 'feat.{app}.replaced' }, distinct: true, from: { list: 'skills' }, new: 'skill',
+      text: 'If you were already trained in Survival, you instead become trained in another skill of your choice.', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }],
+    not_encoded: ['Ranger Dedication: "You become trained in ranger class DC." The sheet has only your own class\'s DC', ...more] })),
   // Vindicator Dedication, War of Immortals p. 64: with it, the Vindication edge needs no GM's say.
   { entry_id: '6ad801c4-a1d4-4e48-883b-6725b4708f3f', nodes: { 'ranger.vindicator': { list: true } },
     effects: [{ target: 'ranger.vindicator', op: 'add', entry: { id: 'vindication', name: 'Vindication' } }],

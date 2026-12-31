@@ -44,8 +44,8 @@ export default [
     not_encoded: ['Dual-Handed Assault: with a two-hand weapon, "you gain the benefit of that trait and a circumstance bonus to damage equal to the weapon\'s number of damage dice". Not on the sheet'] },
   // Dueling Parry, p. 141, and Twin Parry, p. 144.
   { entry_id: '91d28693-85e5-49a0-9b20-5bf6c26c62dd', effects: [circumstance('ac', 2, 'with Dueling Parry')] },
-  { entry_id: 'c79c54dd-66eb-4dab-914b-131e467e57f1',
-    effects: [circumstance('ac', 1, 'with Twin Parry'), circumstance('ac', 2, 'with Twin Parry, a weapon with parry')] },
+  ...['c79c54dd-66eb-4dab-914b-131e467e57f1', '565eb620-ae5a-4e4a-83cb-0206764805ac'].map((entry_id) => ({ entry_id,
+    effects: [circumstance('ac', 1, 'with Twin Parry'), circumstance('ac', 2, 'with Twin Parry, a weapon with parry')] })),
   // Elven Lore, p. 48. Its own rule for a skill you'd be trained in anyway takes the place of the class's (Player Core
   // p. 92), so it writes no skills.before_class.
   { entry_id: '1c1bb049-858c-4161-be8e-603474a7074b',
