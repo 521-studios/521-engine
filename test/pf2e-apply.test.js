@@ -848,6 +848,21 @@ test('a gear line with no game_id only gets its name, with data or without', () 
   for (const gear of [undefined, { runes: [], material: null }]) assert.deepEqual(gearLine(apply(doc(), rename('dagger', gear))), { ...gearLine(doc()), name: 'dagger' });
 });
 
+test("a rename keeps a rune's choices, and one of a wrong shape fails (4fnk6)", () => {
+  const rune = (choices) => ({ game_id: hex('b'), entry_type: 'equipment', grade: 8, choices });
+  const long = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`k${i}`, Array(20).fill('é'.repeat(50))]));
+  for (const c of [{ damage_type: 'fire' }, { damage_type: ['fire', 'cold'] }, long]) assert.deepEqual(gearLine(apply(armed(), rename('dagger', { runes: [rune(c)] }))).runes, [rune(c)]);
+  for (const c of [null, [], 'fire', {}, { a: '' }, { a: ' ' }, { '': 'x' }, { a: 3 }, { a: [] }, { a: Array(21).fill('x') }, { a: [['x']] }, { a: 'x'.repeat(101) }, { a: 'é'.repeat(51) }, { ...long, k8: 'x' }]) {
+    const r = applyStep(armed(), rename('dagger', { runes: [rune(c)] }));
+    assert.deepEqual([r.status, /choices/.test(r.reason)], ['failed', true], JSON.stringify(c)?.slice(0, 60));
+  }
+  assert.equal(applyStep(armed(), rename('dagger', { material: { ...rune({ a: 'x' }), grade: 'low' } })).status, 'failed', 'not on a material');
+  // The line's own choices (a ring of fire resistance) stay, and params.gear doesn't take them.
+  const ring = armed({ choices: { damage_type: 'fire' } });
+  assert.deepEqual(gearLine(apply(ring, rename('dagger', { runes: [] }))).choices, { damage_type: 'fire' });
+  assert.equal(applyStep(ring, rename('dagger', { choices: { damage_type: 'cold' } })).status, 'failed');
+});
+
 test('gear data of a wrong shape, or on another target, fails the step', () => {
   const ids = { game_id: hex('e'), entry_id: uuid('e'), entry_type: 'weapons' };
   const rune = { game_id: hex('b'), entry_type: 'equipment' };
