@@ -6,7 +6,7 @@
 // A part is one of the "; "-separated pieces, all of which must hold. It's read as a list joined by "or", or by "and" and
 // commas; one that mixes the two, or an "and" with a piece that isn't read, isn't read. What can be read: a rank ("expert in
 // *Stealth*"), an attribute ("Strength +2", legacy "Strength 14"), and a feat, class feature, heritage or subclass by the link print gives its name.
-// A familiar's ability says what it needs in its record's needs (records/familiar_ability), read as of now.
+// A familiar's ability says what it needs in its record's needs (records/familiar_ability), and a companion's advancement in its own, read as of now.
 // Everything is as it was at the level the feat was taken, with all that was gained at that level. A daily pick is as of now.
 import { entryId, orderId } from './records.js';
 import { OVERLAYS } from './records/index.js';
@@ -142,7 +142,7 @@ export function withPrerequisites(result) {
   };
   // What a specific familiar grants, it has whatever the ability needs.
   for (const a of live) {
-    const lacks = a.user || a.how === 'granted' || !['familiar_ability', 'specific_familiar'].includes(a.record.type) ? [] : list(a.record.needs).filter((x) => !has(x, a.path)).map((x) => x.text);
+    const lacks = a.user || a.how === 'granted' || !['familiar_ability', 'specific_familiar', 'companion_advancement'].includes(a.record.type) ? [] : list(a.record.needs).filter((x) => !has(x, a.path)).map((x) => x.text);
     if (lacks.length) marks.push({ code: 'prerequisite', app: a.path, text: lacks.join('; '), kind: 'rule', ...(a.why !== undefined ? { why: a.why } : {}) });
   }
   for (const a of live) {

@@ -1963,11 +1963,14 @@
                   "mature",
                   "nimble",
                   "savage",
+                  "unseen",
+                  "genie-touched",
+                  "indomitable",
                   "specialized"
                 ]
               },
               "advancements": {
-                "description": "What it became past mature, nimble or savage (kind advanced) and its specializations, with their printed words, since part of what they give is no number (fc82.74).",
+                "description": "What it became past mature, nimble or savage or another book's in their place (kind advanced) and its specializations, with their printed words, since part of what they give is no number (fc82.74).",
                 "type": "array",
                 "minItems": 1,
                 "items": {

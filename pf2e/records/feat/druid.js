@@ -23,6 +23,8 @@ const leshy = (entry_id, text) => ({ entry_id, grants: [{ id: 'familiar', level:
 
 // The feat's text is on the companion's sheet too (pf2e/companion.js).
 const SAYS = { effects: [], says: true };
+const specialized = (entry_id, more) => ({ entry_id, grants: [{ id: 'specialized', level: 1, ref: { id: 'pf2e:companion:specialized' } }], ...more,
+  choices: [{ id: 'specialization', level: 1, distinct: 'companion-specialization', from: { type: 'companion_advancement', kind: 'specialization', access: ['uncommon', 'rare'] }, text: 'Your animal companion gains one specialization of your choice.' }] });
 
 export default [
   // Untamed Form, p. 128, and the Core Rulebook's Wild Shape, p. 134: a second order spell, so a second Focus Point.
@@ -38,9 +40,11 @@ export default [
   ...['3a5849e0-e8eb-4110-9e6a-f03b20beb907', '18d4ec6d-6336-408d-816b-a5edd6e32727', 'c0dc4d15-6058-4c81-a9bf-22349d21757a', '9c057a38-51ce-4023-890b-3948428c52b5'].map((entry_id) => ({ entry_id, grants: [{ id: 'mature', level: 1, ref: { id: 'pf2e:companion:mature' } }], companion: SAYS })),
   // Incredible Companion and Specialized Companion, the Druid's and the Ranger's, in both editions (fc82.74).
   ...['b15d5c47-d540-419f-93b0-5dcbf0575880', '2c14c73e-f75a-4a39-a4c3-1fefa0d49f8e', '13bc0cb9-2b6b-4915-af7a-a234e85a7a5c', '0a7d611f-c811-40dd-af82-cca3fcb927fa'].map((entry_id) => ({ entry_id,
-    choices: [{ id: 'advancement', level: 1, from: { type: 'companion_advancement', kind: 'advanced' }, text: 'It becomes a nimble or savage animal companion (your choice).' }] })),
-  ...['09ccd16e-991c-465b-99e9-da4681080331', 'a9a056ec-e949-46a8-a7ed-778c33770a73', '6ff0a41b-ebce-430f-a996-2aebecbf4a1c', 'c1c11809-dabc-4386-87a9-ca99e6d4e4a4'].map((entry_id) => ({ entry_id, grants: [{ id: 'specialized', level: 1, ref: { id: 'pf2e:companion:specialized' } }],
-    choices: [{ id: 'specialization', level: 1, distinct: 'companion-specialization', from: { type: 'companion_advancement', kind: 'specialization' }, text: 'Your animal companion gains one specialization of your choice.' }] })),
+    choices: [{ id: 'advancement', level: 1, from: { type: 'companion_advancement', kind: 'advanced', access: ['uncommon', 'rare'] }, text: 'It becomes a nimble or savage animal companion (your choice).' }] })),
+  ...['09ccd16e-991c-465b-99e9-da4681080331', 'a9a056ec-e949-46a8-a7ed-778c33770a73', '6ff0a41b-ebce-430f-a996-2aebecbf4a1c', 'c1c11809-dabc-4386-87a9-ca99e6d4e4a4'].map((entry_id) => specialized(entry_id)),
+  // The Animal Trainer's, Pathfinder #152.
+  specialized('e109b8f6-fe74-48f4-8fb5-48bf6bab5215', { companion: { effects: [{ target: 'rank.skills.performance', op: 'rank', value: 4 }] },
+    not_encoded: ['Specialized Companion: its Performance is legendary "instead of one of the specialization\'s skill increases". That skill increase isn\'t taken off'] }),
   // Companion's Cry, Side by Side (the Druid's and the Ranger's) and Instinctive Support: what they let the companion do is their words (fc82.79).
   ...['1bc92c6a-079d-4716-9e9e-3760a19a7a5f', '0f82039f-b123-4da0-9f4d-035bf99e8361', '9ee78acc-0b32-4898-b80f-737eba4ede58', 'a7183e6e-e12d-4d22-884f-73699d700452',
     '13a9ef9a-edc7-409d-b100-36ac28cec355', '15dfbca8-39eb-4427-9473-c955682d4622', '1d575ed7-3690-4edc-aa08-6d4380dee81b'].map((entry_id) => ({ entry_id, companion: SAYS })),

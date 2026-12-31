@@ -987,7 +987,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       } else if (k === 'level') {
         const l = record.level ?? 0;
         const [min, max] = [v(want?.min, true), v(want?.max, true)];
-        if ((min !== undefined && min !== SKIP && l < min) || (max !== undefined && max !== SKIP && l > max)) return { reason: `level ${l} is outside ${JSON.stringify(want)}` };
+        if ((min !== undefined && min !== SKIP && l < min) || (max !== undefined && max !== SKIP && l > max)) return { reason: `level ${l} is outside ${JSON.stringify({ ...(min === undefined || min === SKIP ? {} : { min }), ...(max === undefined || max === SKIP ? {} : { max }) })}` };
       } else return { reason: `unknown filter field ${k}` };
     }
     if (off !== undefined) return { reason: `${off}, ask your GM`, ask: true };
