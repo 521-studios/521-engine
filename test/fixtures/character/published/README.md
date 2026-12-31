@@ -21,3 +21,4 @@ Also (fc82.42 PR 5), from pfsrd2-data at c1ae6bd8cc: Player Core's Bard, its fou
 Also (fc82.42 PR 6), from pfsrd2-data at fa83882422: Player Core's other 21 Bard feats up to 5th level, and Howl of the Wild's three, in feats/.
 Also (fc82.54), from pfsrd2-data at fa83882422: Player Core's Cleric, and ten deities, in deities/: Player Core's Abadar, Atheism, Gozreh, Sarenrae, Shelyn and Urgathoa, Divine Mysteries' Jezelda, Malthus and Razmir, and the Core Rulebook's Sarenrae.
 Also (fc82.54 PR 2), from pfsrd2-data at fa83882422: Player Core's two doctrines, in subclasses/, its Death, Healing and Sun domains, in domains/, its Domain Initiate and Deadly Simplicity, in feats/, its Bane, Breathe Fire and Ring of Truth, and the Core Rulebook's Burning Hands, in spells/, and Gods of the Expanse's Sky Keepers (page 0: a web post), in deities/.
+Also (fc82.54 PR 3), from pfsrd2-data at fa83882422: Player Core's other 17 Cleric feats up to 4th level, in feats/player_core/.

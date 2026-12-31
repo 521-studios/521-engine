@@ -239,8 +239,10 @@ function write(result, { name, license } = {}, graph, drawn) {
   const learnedOf = (node) => (result.held?.[`${node}.learned`] ?? []).filter(readable)
     .sort((a, b) => isCantrip(b) - isCantrip(a) || a.level - b.level || cmp(a.name, b.name) || cmp(a.id, b.id));
   // A divine font (fc82.54): its slots, at the highest rank the class has below 10th, and the spell they hold.
+  const fontSpells = () => [...new Map([...(result.held?.['deity.font'] ?? []), ...(result.held?.['deity.font_versatile'] ?? [])]
+    .filter((e) => typeof e.name === 'string' && Number.isInteger(e.aonid)).map((e) => [e.id, e])).values()];
   const fontOf = (node, slots) => {
-    const spells = (result.held?.['deity.font'] ?? []).filter((e) => typeof e.name === 'string' && Number.isInteger(e.aonid));
+    const spells = fontSpells();
     const n = has.has(`${node}.font_slots`) ? graph.resolve(`${node}.font_slots`) : 0;
     const rank = Math.max(0, ...Object.keys(slots).map(Number).filter((r) => r < 10));
     return n > 0 && rank > 0 && spells.length ? { font: { slots: n, rank, spells: spells.map((e) => e.name) } } : {};
@@ -441,7 +443,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
     const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));
     const ranks = new Map(); // rank, 0 for cantrips -> entry -> how many
-    for (const p of picks.filter((x) => x.choice.prepares && `spellcasting.${x.choice.prepares.class}` === node)) {
+    for (const p of picks.filter((x) => x.choice.prepares && !x.choice.prepares.font && `spellcasting.${x.choice.prepares.class}` === node)) {
       const e = book.get(p.value);
       if (!e) { skipped.push({ list: `${node}.learned`, id: p.value, why: 'prepared, but not learned' }); continue; }
       const r = p.choice.prepares.cantrips ? 0 : p.choice.prepares.rank;
@@ -456,10 +458,12 @@ function write(result, { name, license } = {}, graph, drawn) {
       if (!ranks.has(r)) ranks.set(r, new Map());
       ranks.get(r).set(e, (ranks.get(r).get(e) ?? 0) + 1);
     }
-    // Versatile Font lets one font hold two spells: how many of each is the day's, so with two the first has the count.
-    for (const e of font ? (result.held['deity.font'] ?? []).filter((x) => x.name === font.spells[0]) : []) {
+    // A font of one spell fills its slots with it. With both (Versatile Font), the day's picks say how many of each.
+    for (const e of font ? fontSpells() : []) {
+      const n = font.spells.length === 1 ? font.slots : picks.filter((p) => p.choice.prepares?.font && p.value === e.id).length;
+      if (!n) continue;
       if (!ranks.has(font.rank)) ranks.set(font.rank, new Map());
-      ranks.get(font.rank).set({ ...e }, font.slots);
+      ranks.get(font.rank).set({ ...e }, n);
     }
     const kind = type === 'spontaneous' ? 'Spontaneous Spells' : 'Prepared Spells';
     if (type === 'spontaneous') for (const e of book.values()) {
