@@ -614,14 +614,14 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
 
   // Automatic abilities (fc82.14, 521-Architect): rules that change no number, on the sheet where a printed creature has
   // them. Each { id, name } with a link (aonid, game_obj), its text, or printed: true, the text of the printed ability of
-  // that name on the record that adds it, or a class feature's own. on: 'hitpoints' puts it on the Hit Points line (void healing). After chain and
+  // that name on the record that adds it, a class feature's own, or a class archetype's section. on: 'hitpoints' puts it on the Hit Points line (void healing). After chain and
   // wood's abilities, whose paths keep their indexes. A bad entry is skipped and reported.
   const autos = { hitpoints: [], defense: [] };
   const seen = new Set();
   for (const e of result.held?.['abilities.automatic'] ?? []) {
     const link = e.aonid !== undefined || e.game_obj !== undefined;
     const from = e.printed === true ? (e.sources ?? []).map((src) => applications.find((a) => a.path === src.slice(src.lastIndexOf('@') + 1)))
-      .map((a) => a && [...(bodyOf(a)?.abilities ?? []), ...(a.record.type === 'class_feature' ? [bodyOf(a)] : [])].find((x) => x?.name === e.name && typeof x.text === 'string')).find(Boolean) : undefined;
+      .map((a) => a && [...(bodyOf(a)?.abilities ?? []), ...(a.record.type === 'class_feature' ? [bodyOf(a)] : a.record.type === 'archetype' ? bodyOf(a)?.sections ?? [] : [])].find((x) => x?.name === e.name && typeof x.text === 'string')).find(Boolean) : undefined;
     const why = unnamed(e) ? 'no name' : ![undefined, 'hitpoints'].includes(e.on) ? 'no known place'
       : link && !LINKED.includes(e.game_obj) ? 'no known game_obj' : link && !Number.isInteger(e.aonid) ? 'no aonid'
         : e.printed === true && !from ? 'no printed ability' : !link && !from && (typeof e.text !== 'string' || !e.text.trim()) ? 'no text' : undefined;

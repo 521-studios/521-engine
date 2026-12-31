@@ -50,3 +50,5 @@ Also (fc82.83), from pfsrd2-data at 54303c06e4: fifteen animal companions outsid
 Also (fc82.66), from pfsrd2-data at b68f585c0d: three class archetypes (Vindicator, Avenger, the remastered Elementalist) in archetypes/, and Interrogate in feats/war_of_immortals/.
 
 Also (fc82.66), from pfsrd2-data at b68f585c0d: the Flexible Spellcaster in archetypes/secrets_of_magic/, its dedication in feats/secrets_of_magic/, and both editions of the nine feats it can't take in feats/.
+
+Also (fc82.66), from pfsrd2-data at b68f585c0d: the Wellspring Mage in archetypes/secrets_of_magic/, and its dedication and Wellspring Control in feats/secrets_of_magic/.
