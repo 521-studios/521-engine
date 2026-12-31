@@ -13,7 +13,8 @@ import { validate } from './helpers/json-schema.js';
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
 const [WIZARD, WITCH, CLERIC] = ['wizard', 'witch', 'cleric'].map((n) => read(`classes/player_core/${n}`));
-const published = new Map([WIZARD, WITCH, CLERIC, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
+const PET_PRINT = read('feats/player_core/pet');
+const published = new Map([WIZARD, WITCH, CLERIC, PET_PRINT, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -48,12 +49,13 @@ const skills = (f) => Object.fromEntries(f.skills.map((s) => [s.name, s.value]))
 const saves = (f) => ['fort', 'ref', 'will'].map((s) => f.defense.saves[s].value);
 const give = (n, effects) => ({ kind: 'give', id: id(n), v: 1, params: { record: { json: { name: 'Gift', effects } } } });
 
-test('41 abilities, each with its AoN id, page and printed text', () => {
-  assert.equal(ALL.length, 41);
-  const records = ALL.map((r) => ownRecord(r.ref));
+test("Player Core's 41 abilities and other books' 23, each with its AoN id, page and printed text", () => {
+  const all = ALL.map((r) => ownRecord(r.ref));
+  const records = all.filter((r) => r.source.book === 'Player Core');
+  assert.deepEqual([records.length, all.length, new Set(all.map((r) => r.aonid)).size, new Set(all.map((r) => r.id)).size], [41, 64, 64, 64]);
   assert.deepEqual(records.map((r) => r.aonid).sort((a, b) => a - b), Array.from({ length: 41 }, (_, i) => 108 + i));
   assert.deepEqual([records.filter((r) => r.kind === 'master').length, records.filter((r) => r.source.page === 259).length], [10, 10]);
-  assert.ok(records.every((r) => r.text.length > 20));
+  assert.ok(all.every((r) => r.text.length > 20 && ['familiar', 'master'].includes(r.kind) && Number.isInteger(r.source.page)));
 });
 
 test('a familiar at 1st level: its numbers are its own or yours, and no familiar is no section', () => {
@@ -192,4 +194,46 @@ test('crossing out what gives the familiar takes it off (fc82.80)', () => {
 test('a crossed-out ability changes nothing', () => {
   const r = witch({ abilities: ['tough'], steps: [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: id(3) } } }] });
   assert.deepEqual([hp(r.familiar()).hp, r.familiar().abilities.filter((a) => a.kind !== 'fixed')], [5, []]);
+});
+
+test("other books' abilities: what they change and what they need (fc82.60)", () => {
+  const f = (level, ...abilities) => { const r = witch({ level, abilities }); assert.deepEqual(validate(schema.$defs.pf2e_familiar, r.familiar(), schema), []); return r.familiar(); };
+  assert.deepEqual(f(1, 'tremorsense', 'wavesense').senses.special_senses.slice(1).map((s) => [s.name, s.modifiers[0].name, s.range.range]), [['Tremorsense', 'imprecise', 30], ['Wavesense', 'imprecise', 30]]);
+  const resists = (level, ...more) => hp(f(level, ['resistance', 'cold', 'fire'], ...more)).resistances[0].value;
+  assert.deepEqual([resists(1), resists(1, 'greater_resistance'), resists(9, 'greater_resistance'), resists(9, 'greater_resistance', 'major_resistance'), resists(20, 'greater_resistance')], [1, 3, 7, 9, 13]);
+  const at = (level, ...abilities) => needs(witch({ level, abilities }));
+  assert.deepEqual(at(1, 'greater_resistance', 'item_delivery', 'lab_assistant'), ['resistance', 'manual dexterity', 'manual dexterity']);
+  assert.deepEqual(at(1, 'item_delivery', 'manual_dexterity'), []);
+  const SHADOW = 'a shadow familiar, or to be a shadowcaster';
+  assert.deepEqual(at(6, 'darkeater', 'shadow_step', 'poison_reservoir'), [SHADOW, `7th level; ${SHADOW}`, 'a homunculus familiar']);
+  const caster = { kind: 'give', id: id(60), v: 1, params: { record: { json: { name: 'Shadowcaster Dedication', type: 'feat', effects: [] } } } };
+  assert.deepEqual(needs(witch({ level: 7, abilities: ['darkeater', 'shadow_step'], steps: [caster] })), []);
+  assert.deepEqual(at(1, 'versatile_form'), ['the construct trait; trained in Crafting']);
+  const crafter = give(61, [{ target: 'rank.skills.crafting', op: 'rank', value: 1 }]);
+  assert.deepEqual(needs(witch({ level: 1, abilities: ['tough', 'construct', 'versatile_form'], steps: [crafter] })), []);
+});
+
+test("the Pet feat: a pet of its own beside a familiar, with two abilities for good (Player Core p. 259)", () => {
+  const F = id(70);
+  const feat = { kind: 'give', id: F, v: 1, params: { record: refOf(PET_PRINT), level: 1 } };
+  const pick = (n, slot, value) => ({ kind: 'choice', id: id(n), v: 1, params: { slot: `${F}/${slot}`, pick: { value } } });
+  const make = (picks, more = {}) => { const r = witch({ level: 4, int: 1, ...more, steps: [feat, ...picks.map(([slot, value], i) => pick(71 + i, slot, value)), ...(more.steps ?? [])] }); return Object.assign(r, { pet: () => r.doc().character.pet }); };
+  const r = make([['pet-abilities', 'tough'], ['pet-abilities', 'fast_movement'], ['fast-movement', 'land'], ['pet/name', 'Rex']], { abilities: ['flier'] });
+  const pet = r.pet();
+  assert.deepEqual(validate(schema.$defs.pf2e_character_section.properties.pet, pet, schema), []);
+  assert.deepEqual([r.marks.filter((m) => m.code !== 'given'), r.not_encoded.filter((x) => x.app === F)], [[], []]);
+  assert.deepEqual([pet.level, hp(pet).hp, speeds(pet), pet.senses.perception.value, pet.other_skills, 'abilities_per_day' in pet], [4, 28, [['walk', 40]], 7, 4, false]);
+  assert.deepEqual(pet.abilities.map((a) => [a.name, a.kind]), [['Fast Movement', 'fixed'], ['Pet', 'fixed'], ['Tough', 'fixed']]);
+  assert.ok(pet.abilities.every((a) => !/familiar/i.test(a.text)));
+  // The familiar has its own numbers, and neither has the other's.
+  assert.deepEqual([hp(r.familiar()).hp, speeds(r.familiar())], [20, [['walk', 25], ['fly', 25]]]);
+  assert.deepEqual([make([['pet/form', 'aquatic'], ['pet-abilities', 'amphibious']]).pet().speed.movement.map((m) => [m.movement_type, m.value])], [[['walk', 25], ['swim', 25]]]);
+  // Fast Movement's Speed is asked only with it, and one that isn't 25 feet is marked.
+  assert.ok(!make([['pet-abilities', 'tough']]).open.some((o) => o.slot === `${F}/fast-movement`));
+  assert.ok(make([['pet-abilities', 'fast_movement'], ['fast-movement', 'fly']]).marks.some((m) => m.code === 'off_list'));
+  assert.ok(make([['pet-abilities', 'tough'], ['pet-abilities', 'scent'], ['pet-abilities', 'flier']]).marks.some((m) => m.slot === `${F}/pet-abilities`), 'two at most');
+  // Your spellcasting attribute is a familiar's only, and the pet goes with its feat.
+  const keen = make([], { level: 20, int: 5 });
+  assert.deepEqual([keen.pet().senses.perception.value, keen.familiar().senses.perception.value > 23], [23, true]);
+  assert.equal(make([], { steps: [{ kind: 'cross', id: id(90), v: 1, params: { on: { app: F } } }] }).pet(), undefined);
 });

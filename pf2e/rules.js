@@ -138,6 +138,9 @@ export const FOCUS_BLOCKS = ['Bard Composition Spells', 'Champion Devotion Spell
 // The familiar's record (records/rules/familiar.js), and how many abilities it can have each day: two. Each record that
 // raises that has the node too, since its own can come first.
 export const FAMILIAR = { id: 'pf2e:familiar' };
+// The Pet feat's, whose nodes are the familiar's under pet. (records/rules/familiar.js); asPet renames them in a rule.
+export const PET = { id: 'pf2e:pet' };
+export const asPet = (rule) => JSON.parse(JSON.stringify(rule).replaceAll('"familiar.', '"pet.'));
 export const FAMILIAR_ABILITIES = { 'familiar.abilities': { base: 2 } };
 
 // The skills Recall Knowledge uses, as effects' targets (Player Core p. 231): every Intelligence skill, so every Lore, and three more.

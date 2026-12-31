@@ -121,7 +121,7 @@ test('Fleet, Adopted Ancestry, Automatic Knowledge', () => {
   assert.equal(on('594b', 1).n('speed') - on('de0c', 1).n('speed'), 5);
   const r = on('8c34', 1, { ancestry: 'dwarf' });
   assert.ok(r.held['ancestry.feat_traits'].some((e) => e.id === 'dwarf' && e.name === 'Dwarf'));
-  assert.deepEqual(on('8aff', 1, { 'pet-abilities': ['scent', 'speech'] }).own, [['off_list', 'ask', 'needs access, ask your GM']]);
+  assert.deepEqual(on('8aff', 1, { 'pet-abilities': ['scent', 'speech'] }).own, [['off_list', 'ask', 'needs access, ask your GM; it changes nothing']]);
   assert.deepEqual(on('8c34', 1, { ancestry: 'kholo' }).own, [['off_list', 'ask', 'needs access, ask your GM']]);
   assert.deepEqual(on('a2f2', 1, { skill: 'athletics' }).own, [['off_list', 'rule', 'not in options']]);
   assert.deepEqual(on('a2f2', 1, { skill: 'arcana' }).own, [['off_list', 'rule', 'needs rank.skills.arcana at 2 or more']]);
