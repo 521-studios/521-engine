@@ -32,11 +32,10 @@ export default [
   feature('weapon-specialization', 'Weapon Specialization', { effects: [{ target: 'weapon_specialization', op: 'rank', value: 1 }] }),
   feature('battle-hardened', 'Battle Hardened', { effects: [rank('saves.fortitude', 3), better('fortitude', 'battle-hardened', 'When you roll a success on a Fortitude save, you get a critical success instead.')] }),
   // "During daily preparations, gain one fighter feat of 8th level or lower ... until your next daily preparations": a
-  // fighter feat slot whose pick is meant to change daily (daily: true, fc82.13; 521-Architect). Feat prerequisites
-  // aren't checked for any pick yet.
+  // fighter feat slot whose pick is meant to change daily (daily: true, fc82.13; 521-Architect). Its
+  // prerequisites are checked as every pick's are (pf2e/prerequisites.js), and one you already have is repeated.
   feature('combat-flexibility', 'Combat Flexibility', {
     choices: [{ id: 'feat', level: 9, feat_kind: 'class', daily: true, from: { type: 'feat', traits: ['fighter'], level: { max: 8 } } }],
-    not_encoded: ['The daily fighter feat must be one whose prerequisites you meet and that you don\'t already have.'],
   }),
   feature('armor-expertise', 'Armor Expertise', { effects: [...each(ARMOR, 2), ...['medium', 'heavy'].map((c) => ({ target: `armor_specialization.${c}`, op: 'rank', value: 1 }))] }),
   feature('fighter-expertise', 'Fighter Expertise', { effects: [rank('class_dc', 2)] }),
@@ -46,7 +45,6 @@ export default [
   // can be up to 14th level": one more daily slot, this feature's.
   feature('improved-flexibility', 'Improved Flexibility', {
     choices: [{ id: 'feat', level: 15, feat_kind: 'class', daily: true, from: { type: 'feat', traits: ['fighter'], level: { max: 14 } } }],
-    not_encoded: ['The second daily fighter feat must be one whose prerequisites you meet and that you don\'t already have; the first daily feat can meet its prerequisites.'],
   }),
   feature('tempered-reflexes', 'Tempered Reflexes', { effects: [rank('saves.reflex', 3), better('reflex', 'tempered-reflexes', 'When you roll a success on a Reflex save, you get a critical success instead.')] }),
   feature('armor-mastery', 'Armor Mastery', { effects: each(ARMOR, 3) }),

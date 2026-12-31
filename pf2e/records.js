@@ -709,7 +709,7 @@ function graded(published, variant) {
 // A feat printed as one you can take more than once (fc82.39; 185 of 7,838 in pfsrd2-data). The 6 other "this feat
 // again" sentences are about using it again, and "You gain the Multilingual skill feat twice" grants another feat.
 // A printed limit is a number: "a second time" or "twice" 2, "a third time" 3, "up to five times" 5. A level the
-// later copies need ("a second time if you're 14th level or higher") isn't read, as prerequisites aren't.
+// later copies need ("a second time if you're 14th level or higher") isn't read.
 const REPEATABLE = /\byou can (?:select|take|choose) this (?:ancestry )?feat (?:more than once|multiple times|again|a second time|twice|up to (\w+) times)\b|\b(?:if|when) you (?:select|take|choose) this feat (?:again|more than once|multiple times)\b|\beach time you (?:select|take|choose) this feat\b/i;
 const TIMES = { two: 2, three: 3, four: 4, five: 5 };
 const repeatable = (text) => {

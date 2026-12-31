@@ -1,5 +1,5 @@
 // Wizard feats, levels 1 to 5 (Player Core pp. 101, 128-129, 186-187, 201-202, fc82.42). Each was read in full; those that need
-// nothing on the sheet are in review/no_rules.js. A feature or feat a feat needs isn't checked yet for any pick.
+// nothing on the sheet are in review/no_rules.js.
 const SHORTHAND = { name: 'Magical Shorthand', entry_id: '7aec0f58-57d9-45f1-9859-eb1a678f1bb6', game_id: '899e9c0be8fccde0b2f8d9926d50715b', version: '1.0', book: 'Player Core', page: 258 };
 
 export default [

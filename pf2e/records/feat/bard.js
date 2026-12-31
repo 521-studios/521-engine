@@ -1,5 +1,5 @@
 // Bard feats, levels 1 to 5 (Player Core pp. 100-103; Howl of the Wild p. 65, fc82.42). Each was read in full; those that need
-// nothing on the sheet are in review/no_rules.js, and Cantrip Expansion is in feat/wizard.js. A muse a feat needs isn't checked.
+// nothing on the sheet are in review/no_rules.js, and Cantrip Expansion is in feat/wizard.js.
 import { BY_RANK } from '../../modules.js';
 
 const LEARNED = 'spellcasting.bard.learned';

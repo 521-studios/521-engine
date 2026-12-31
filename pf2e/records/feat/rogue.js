@@ -1,5 +1,5 @@
 // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41). Each was read in full; those that need nothing on
-// the sheet are in review/no_rules.js. A racket or feat a feat needs isn't checked yet for any pick.
+// the sheet are in review/no_rules.js.
 import { BY_RANK } from '../../modules.js';
 
 const SAVES = ['saves.fortitude', 'saves.reflex', 'saves.will'];

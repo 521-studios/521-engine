@@ -1,5 +1,5 @@
 // Ancient Elf (Player Core p. 47): a multiclass dedication feat at any level. "Other than your own" and its other
-// prerequisites are shown as printed, never enforced (doc 14 §6).
+// prerequisites are checked, never enforced (pf2e/prerequisites.js).
 export default {
   entry_id: 'e807decf-e047-424c-92b9-6b5ccb07cc8b',
   choices: [{
