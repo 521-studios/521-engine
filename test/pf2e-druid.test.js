@@ -151,7 +151,7 @@ test('an order\'s prerequisite: yours, or the one yours is a variant of, as of t
   const joins = (level) => ({ kind: 'give', id: id(40), v: 1, params: { level, record: { json: { name: 'Joins', effects: [{ target: 'druid.orders', op: 'add', entry: { id: 'leaf' } }] } } } });
   assert.deepEqual([take(ANIMAL, 'leaf order', { steps: [joins(4)] }), take(ANIMAL, 'leaf order', { steps: [joins(2)] }), take(ANIMAL, 'leaf order', { slot: 'druid-feat-4', steps: [joins(4)] })], [lacking, met, met]);
   const none = withPrerequisites(druid({ steps: [joins(1)] }));
-  assert.deepEqual([none.marks, none.held['druid.orders'].map((e) => e.id)], [[], ['leaf']], 'with no order picked yet');
+  assert.deepEqual([none.marks.map((m) => m.code), none.held['druid.orders'].map((e) => e.id)], [['homemade'], ['leaf']], 'with no order picked yet');
   // "[Druid] *animal order*".
   const companion = (order) => withPrerequisites(druid({ level: 2, more: [[ORDER, order], [`${CLASS}/druid-feat-2`, FIRST[0]]] })).marks.filter((m) => m.code === 'prerequisite').map((m) => m.text);
   assert.deepEqual([companion(ANIMAL), companion(LEAF)], [[], ['[Druid] animal order']]);
