@@ -13,8 +13,8 @@ const resists = (entry_id, type, bonus_type, against) => ({ entry_id,
 // [id, name, its initial order spell, the spell's AoN id, remastered where there is one]
 const ORDERS = [['animal', 'Animal', 'heal animal', 1855], ['cultivation', 'Cultivation', 'cornucopia', 1856], ['flame', 'Flame', 'wildfire', 1308], ['leaf', 'Leaf', 'cornucopia', 1856],
   ['spore', 'Spore', 'mushroom patch', 2442], ['stone', 'Stone', 'crushing ground', 1306], ['storm', 'Storm', 'tempest surge', 1860], ['untamed', 'Untamed', 'untamed shift', 1862], ['wave', 'Wave', 'rising surf', 1310]];
-// The older orders' (Core Rulebook p. 132, Secrets of Magic p. 197): [spell, AoN id], where print's isn't the one above.
-const OLDER_SPELLS = { animal: ['heal animal', 474], flame: ['wildfire', 1059], leaf: ['goodberry', 473], stone: ['crushing ground', 1053], storm: ['tempest surge', 479], untamed: ['wild morph', 480], wave: ['rising surf', 1056] };
+// The older orders' (Core Rulebook pp. 131-132): [spell, AoN id], where print's isn't the one above.
+const OLDER_SPELLS = { animal: ['heal animal', 474], leaf: ['goodberry', 473], storm: ['tempest surge', 479], untamed: ['wild morph', 480] };
 const each = (node) => Object.fromEntries(ORDERS.map(([id]) => [`druid.${node}.${id}`, { base: 0 }]));
 const member = (id, name) => ({ target: 'druid.orders', op: 'add', entry: { id, name } });
 

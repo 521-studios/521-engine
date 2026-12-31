@@ -407,8 +407,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (!equipped.has(path) && a.from.via?.adds?.rank === undefined && !a.from.via?.prepares) copies.set(sameAs(a.record), [...(copies.get(sameAs(a.record)) ?? []), path]);
     }
     for (const [first, ...rest] of copies.values()) {
-      const r = apps.get(first).record.repeatable;
-      for (const path of rest.slice(r === true ? Infinity : Number.isInteger(r) && r > 1 ? r - 1 : 0)) mark('repeated', { app: path, record: apps.get(path).record.id, first });
+      // Of two versions, the one that allows more counts, whichever was taken first.
+      const allow = [first, ...rest].map((p) => apps.get(p).record.repeatable);
+      const r = allow.includes(true) || Math.max(1, ...allow.filter(Number.isInteger));
+      for (const path of rest.slice(r === true ? Infinity : r - 1)) mark('repeated', { app: path, record: apps.get(path).record.id, first });
     }
   };
   markCopies((a) => !shy.has(sameAs(a.record)));
