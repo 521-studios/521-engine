@@ -473,8 +473,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // What a class archetype fixes ends with the archetype (fc82.66).
   const ended = (app) => {
     const a = apps.get(app);
-    // A record picked on one that ends so goes with it, as a value picked there does.
-    const by = a?.from.fixed ?? (a?.record.ends_with_parent === true || (a?.from.how === 'picked' && apps.get(a.from.parent)?.record.ends_with_parent === true) ? a.from.parent : undefined);
+    // What was given or picked on one that ends so goes with it, as a value picked there does.
+    const by = a?.from.fixed ?? (a?.record.ends_with_parent === true || (['granted', 'picked'].includes(a?.from.how) && apps.get(a.from.parent)?.record.ends_with_parent === true) ? a.from.parent : undefined);
     if (by !== undefined) return crossed.get(by)?.whole === true || ended(by) || dropped(by);
     // What an ended record gave, and what was picked on it, ends with it (a fixed dedication's Toughness). A person's cross-out of a record
     // leaves what it gave.

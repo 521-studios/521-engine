@@ -302,6 +302,6 @@ test('a War Mage\'s own answers are marked, its feats are read, and crossed out,
   assert.deepEqual([lines(four).filter((l) => /aren't read/.test(l)), lines(four).filter((l) => /^Siege Ritualist/.test(l)).length], [[], 3]);
   assert.deepEqual(withPrerequisites(mage({ level: 2 })).marks, []);
   const [plain, off] = [wizard({ level: 13, more: [sword] }), mage({ level: 13, more: [sword, { kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }] })];
-  const see = (r) => [r.doc().json.character.proficiencies, r.doc().json.character.spellcasting, autos(r), r.n(`strikes.${id(40)}.melee.rank`), r.open];
+  const see = (r) => [r.doc().json.character.feats.filter((f) => !r.applications.some((a) => a.ended && a.record.name === f.feat.name)), r.doc().json.character.proficiencies, r.doc().json.character.spellcasting, autos(r), r.n(`strikes.${id(40)}.melee.rank`), r.open];
   assert.deepEqual(see(off), see(plain));
 });

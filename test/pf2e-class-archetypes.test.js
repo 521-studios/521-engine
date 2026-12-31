@@ -178,6 +178,15 @@ test('every archetype\'s drops and fixes name parts of its own class, and a fix 
   }
 });
 
+test('crossed out, every archetype leaves its class as it was: nothing it gave, filled in or replaced', () => {
+  for (const [arch, cls] of [[VINDICATOR, RANGER], [AVENGER, ROGUE], [WARRIOR, FIGHTER], [SENESCHAL, WITCH], [HARBINGER, CLERIC], [WAR_MAGE, WIZARD]]) {
+    const make = (...more) => build(ROOT, [choice(1, 'root/level', { number: 9 }), choice(4, 'root/class', cls), ...more], recordFor, { registry: REGISTRY, lists: LISTS });
+    const see = (r) => [r.applications.filter((a) => !a.ended && a.path !== ARCH).map((a) => a.path).sort(), r.graph.names().filter((n) => n.startsWith('rank.') && !n.endsWith('_lore')).map((n) => [n, r.graph.resolve(n)]), r.open.filter((s) => !s.startsWith(`${ARCH}/`))];
+    assert.ok(JSON.stringify(see(make(choice(5, `${CLASS}/class-archetype`, arch)))) !== JSON.stringify(see(make())), arch.name);
+    assert.deepEqual(see(make(choice(5, `${CLASS}/class-archetype`, arch), cross)), see(make()), arch.name);
+  }
+});
+
 test('on another class it\'s marked, and nothing is a fault', () => {
   for (const level of [1, 5]) {
     const r = withPrerequisites(build(ROOT, [choice(1, 'root/level', { number: level }), choice(4, 'root/class', FIGHTER), choice(5, `${CLASS}/class-archetype`, VINDICATOR), choice(6, `${ARCH}/deity`, DEITY.sarenrae)], recordFor, { registry: REGISTRY, lists: LISTS }));

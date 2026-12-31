@@ -18,11 +18,12 @@ export default [
       { target: 'strikes.*.*.familiar', value: 1, where: { category: 'martial' } },
       ability('martial_familiarity', 'Martial Weapon Familiarity', 'You have familiarity with martial weapons, treating them as simple weapons for the purposes of proficiency.'),
       ability('war_magic', 'War Magic', 'As a free action that can be taken once per round at the start of your turn, you can exchange any spell you currently have memorized for sure strike, heightened to the same level as the replaced spell. As normal, you can cast most spells while wielding a weapon in your hands. You can Refocus by studying plans of war, maps of troop movement, and reports from the field for an active conflict in lieu of studying your spellbook.')] },
-  // War Mage Dedication, p. 68. What it does to a spell's targets is inside casting it.
+  // War Mage Dedication, p. 68.
   // ponytail: Warfare Lore from a background or the class's picks counts as already trained; an earlier Additional Lore for it doesn't.
   { entry_id: '8af3f819-1af8-4f59-ab65-1dfccc67476a', nodes: { 'feat.{app}.replaced': { base: 0 } },
     grants: [{ id: 'additional-lore', level: 1, feat_kind: 'general', answers: { lore: { value: 'warfare_lore', name: 'Warfare Lore' } }, ref: ref('Additional Lore', '63c799b2-0e41-44e5-b6e1-59fcb03c5e6f', '6af843f7788d851183d91f86ac158532', 252, 'Player Core') }],
     effects: [{ target: 'feat.{app}.replaced', compute: BY_RANK, args: { rank: 'skills.class_picks.warfare_lore', by: [0, 1, 1] } }],
+    not_encoded: ['War Mage Dedication: "When you cast a non-cantrip spell that deals damage in an area, choose a number of targets equal to your Intelligence modifier who failed their saving throw against the effect. Move each one up to 10 feet from their original position after they take damage and any other effects from the spell." Not on the sheet'],
     choices: [{ id: 'lore', level: 1, count: { node: 'feat.{app}.replaced' }, new: 'skill', text: 'If you were already trained in Warfare Lore, you become trained in a Lore skill of your choice.', effects: each(['skills.{pick}'], 1) }] },
   // Siege Ritualist, p. 68. No rituals on the sheet.
   { entry_id: 'e0907b55-743e-46ac-a389-beb4abdc9087', not_encoded: [

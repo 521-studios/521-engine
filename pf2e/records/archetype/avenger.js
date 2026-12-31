@@ -4,7 +4,7 @@ const ref = (name, entry_id, game_id, page) => ({ name, entry_id, game_id, versi
 const TRAINS = ['intimidation', 'religion']; // with Stealth, which the Rogue has
 
 export default {
-  entry_id: 'f0294fd5-d3cd-47ea-8fad-16078c02feaa',
+  entry_id: 'f0294fd5-d3cd-47ea-8fad-16078c02feaa', ends_with_parent: true,
   drops: [{ name: 'Surprise Attack', grant: 'surprise-attack' }],
   // "You must choose the avenger racket", and "You must select Avenger Dedication as your 2nd-level class feat".
   fixes: [
