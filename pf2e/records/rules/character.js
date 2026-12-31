@@ -27,7 +27,7 @@ export default {
   // A granted resistance is bonus_type resistance: two to one type don't add, the highest counts (Player Core p. 408).
   // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
   // #115). An increase ("+10 feet") is untyped and adds on top.
-  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', die_step: 'highest' },
+  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', familiar_abilities: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', die_step: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.

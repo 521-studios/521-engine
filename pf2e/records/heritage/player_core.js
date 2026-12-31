@@ -38,7 +38,8 @@ export default [
   { entry_id: 'f06307a7-3ac5-4ba7-a307-05b93a6af7d6', effects: [resistance('fire')], not_encoded: [HEAT] },
   // Rock.
   { entry_id: 'dac5b08d-e28b-4da6-ba9a-f6d9f69a1daa',
-    effects: [...FIRM, ability('rock_dwarf', 'Rock Dwarf', 'If any effect would force you to move 10 feet or more, you are moved only half the distance.')] },
+    nodes: { 'heritage.rock_dwarf': { base: 0 } }, // Steadying Stone reads it (feat/druid.js)
+    effects: [{ target: 'heritage.rock_dwarf', value: 1 }, ...FIRM, ability('rock_dwarf', 'Rock Dwarf', 'If any effect would force you to move 10 feet or more, you are moved only half the distance.')] },
   // Strong-Blooded.
   { entry_id: 'a11faa43-68bd-4665-8811-c92464e206ea',
     effects: [resistance('poison'), ability('strong_blooded_dwarf', 'Strong-Blooded Dwarf', 'Each of your successful saving throws against a poison affliction reduces its stage by 2, or by 1 for a virulent poison. Each critical success against an ongoing poison reduces its stage by 3, or by 2 for a virulent poison.')] },

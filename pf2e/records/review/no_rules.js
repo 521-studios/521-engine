@@ -149,4 +149,23 @@ export default [
   { entry_id: 'eae7ed54-f5df-4ddb-8c97-0787615913bc', name: 'Sympathetic Strike' },
   { entry_id: '593dc829-f253-4b1e-a040-f49e41e9a831', name: 'Portents of the Haruspex' },
   { entry_id: 'c2a9adf5-7331-4a91-bbe9-b8f69a381008', name: 'Scatter Swarm' },
+  // Druid feats, levels 1 to 4 (Player Core pp. 128-131, Howl of the Wild p. 56, fc82.61), and the legacy ones with no remastered
+  // version (Secrets of Magic pp. 198-199, Dark Archive p. 64, Absalom p. 185) or that the legacy Storm order gives.
+  // Weather's penalties, or difficult terrain, that you ignore: neither is on the sheet.
+  { entry_id: '6e610651-0bda-41ef-ae1c-a950abaf52a5', name: 'Storm Born' },
+  { entry_id: 'db0f323b-41e8-4891-a501-721b46afcd99', name: 'Storm Born' },
+  { entry_id: '897fb172-a336-4771-ae0e-5b05ea445b48', name: 'Forest Passage' },
+  // "replace a spell you’ve prepared ... with a summon animal or summon plant or fungus spell": that's changing its pick.
+  { entry_id: 'ceb967c9-4633-46ad-9cfa-623ad75fd624', name: 'Call of the Wild' },
+  { entry_id: '5c4c9745-5280-4a81-b71d-544668adac7c', name: 'Elemental Summons' },
+  // What it changes is the spell you cast next, or happens inside its action, reaction or activity.
+  { entry_id: 'a7164a4f-28ba-47f7-8a56-af518b79a3f7', name: 'Form Control' },
+  { entry_id: 'e1ff7df8-da49-44ad-aae4-c95e6014e482', name: 'Snowdrift Spell' },
+  { entry_id: 'f33342bb-838d-431f-ab6a-7a10bcc42a48', name: 'Brutal Crush' },
+  { entry_id: 'e1da6769-01ae-4b3c-9fc5-fe009c786311', name: 'Creature Comforts' },
+  { entry_id: '91854ad5-635f-4707-af9d-eb770fea52c9', name: 'Rip and Tear' },
+  { entry_id: '7317bf1e-7bda-49eb-be98-009de642e40b', name: 'Cryptic Spell' },
+  { entry_id: 'b718dd53-0b4f-481a-85f3-0aa7190d4ef1', name: 'Sheltering Cave' },
+  // "recover 1 Focus Point": spent and regained points aren't on the sheet.
+  { entry_id: '653746fd-06c9-4a7f-b372-437a12a19e56', name: 'Irezoko Tattoo' },
 ];

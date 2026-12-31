@@ -412,7 +412,8 @@ function orderRules(published) {
     for (const t of sentences(x.text)) {
       const of = /\byou count as a member of the (\w+) order\b/i.exec(t);
       if (of) member(orderId(of[1]));
-      else if (!/ is a variant of the \w+ order\.$/.test(t)) say(`"${t}" Not on the sheet`);
+      // Spore's familiar: the plant ability's needs (records/familiar_ability).
+      else if (!/ is a variant of the \w+ order\.$/.test(t) && !(id === 'spore' && t === 'Your familiar must be a fungus leshy.')) say(`"${t}" Not on the sheet`);
     }
   }
   const missing = [];
@@ -432,7 +433,9 @@ function orderRules(published) {
   // Legacy: the pool is one Focus Point for each focus spell now, so this has no number of its own.
   const more = /\byou increase the number of Focus Points in your focus pool by 1\b/.exec(text);
   if (more) say(`"${more[0]}" isn't added: your pool has a point for each focus spell you know`);
-  return { nodes: { 'druid.orders': { list: true } }, effects, choices: [], grants, not_encoded };
+  // Your own order, for Order Explorer, which takes another.
+  effects.push({ target: `druid.own_order.${id}`, value: 1 });
+  return { nodes: { 'druid.orders': { list: true }, [`druid.own_order.${id}`]: { base: 0 } }, effects, choices: [], grants, not_encoded };
 }
 // A subclass whose rules are read from print.
 const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published);
