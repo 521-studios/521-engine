@@ -89,6 +89,8 @@ export default {
     // name. The focus pool is one point for each focus spell known that costs one, at most 3 (Player Core p. 298), worked
     // out from the list, so a spell two sources or classes give counts once; a focus cantrip costs none.
     'spells.focus': { list: true },
+    // An elementalist's (fc82.66; archetype/elementalist.js): 1 for one, and the elements in its philosophy and outside it.
+    'spells.elementalist': { base: 0 }, 'spells.elements': { list: true }, 'spells.other_elements': { list: true },
     focus_points: { base: 0 },
     // Reactions (fc82.13): plain data, { id, name, aonid, game_obj }, written by character.js under reactive_abilities.
     'abilities.reactive': { list: true },

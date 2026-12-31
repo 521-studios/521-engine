@@ -1808,7 +1808,15 @@
                 "type": "string"
               },
               "subclass": {
-                "$ref": "#/$defs/record_ref"
+                "description": "A shipped_ref for a record of our own: an elementalist wizard's elemental school (fc82.66).",
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/record_ref"
+                  },
+                  {
+                    "$ref": "#/$defs/shipped_ref"
+                  }
+                ]
               },
               "picks": {
                 "description": "What the subclass's own choices hold, by choice id, a grant's answer first (fc82.39): { skill: [{ id: 'athletics', name: 'Athletics' }] } for Assurance (Athletics). Absent when it has none. A choice that takes another record isn't here: that record is an entry of its own.",

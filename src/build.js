@@ -1072,6 +1072,15 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         // empty: what to say while the list is empty, in the system's words.
         if (!ids.length) return { reason: typeof want.empty === 'string' ? want.empty : `${want.list} is empty` };
         if (!ids.some((t) => traits.includes(t))) return { reason: `has no trait of ${want.list}` };
+      } else if (k === 'no_trait') {
+        // { list, off? }: none of the record's traits is an entry of the list (fc82.66: an element outside your philosophy).
+        const held = graph.lists().includes(want?.list) ? graph.explain(want.list).resolved.map((e) => e.id) : read({ slot }, want?.list) ?? [];
+        const has = [held].flat().filter((t) => traits.includes(t));
+        if (has.length) return { reason: typeof want.off === 'string' ? want.off : `has traits ${has.join(', ')}` };
+      } else if (k === 'when') {
+        // { node, min?, max?, off? }: the filter holds only while the node is in that range, so a branch of any can wait on it (fc82.66).
+        const at = read({ slot }, want?.node);
+        if ((want?.min !== undefined && at < want.min) || (want?.max !== undefined && at > want.max)) return { reason: typeof want.off === 'string' ? want.off : `needs ${want.node}` };
       } else if (k === 'names') {
         // One of these printed names (fc82.38: "Assurance or Quick Repair", a background's feat choice).
         if (!Array.isArray(want) || !want.includes(record.name)) return { reason: `not ${Array.isArray(want) ? want.join(' or ') : 'a listed name'}` };
