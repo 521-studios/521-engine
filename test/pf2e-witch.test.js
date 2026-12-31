@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
-import { entryId, mergeOverlay, overlayFor, ownRecord, printedRules, spellId } from '../pf2e/records.js';
+import { entryId, mergeOverlay, overlayFor, ownRecord, printedRules, shippedRecords, spellId } from '../pf2e/records.js';
 import { characterDocument } from '../pf2e/character.js';
+import { withPrerequisites } from '../pf2e/prerequisites.js';
 import { validate } from './helpers/json-schema.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 
@@ -22,7 +23,9 @@ const [SHADOW, STEWARD, FLAME, INSCRIBED, SNOW, RESENTMENT] = ['starless_shadow'
 const SPELL = Object.fromEntries('bane fear heal shield detect_magic mist soothe'.split(' ').map((n) => [n, read(`spells/player_core/${n}`)]));
 const FEAT = Object.fromEntries('basic_lesson cackle cauldron witchs_armaments familiars_language rites_of_convocation sympathetic_strike'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
 const HOWL = ['portents_of_the_haruspex', 'scatter_swarm'].map((n) => read(`feats/howl_of_the_wild/${n}`));
-const published = new Map([WITCH, ...Object.values(FEAT), ...HOWL, read('weapons/player_core/fist'), ...Object.values(PATRONS), ...Object.values(SPELL)].map((p) => [p['entry-id'], p]));
+const OLDER = Object.fromEntries('basic_lesson cackle cauldron eldritch_nails familiars_language improved_familiar_witch living_hair rites_of_convocation wortwitch cantrip_expansion enhanced_familiar counterspell conceal_spell reach_spell widen_spell'.split(' ').map((n) => [n, read(`feats/advanced_players_guide/${n}`)]));
+OLDER.tresses = read('feats/pathfinder_166_despair_on_danger_island/syu_tak-nwas_skillful_tresses');
+const published = new Map([WITCH, ...Object.values(FEAT), ...Object.values(OLDER), ...HOWL, read('weapons/player_core/fist'), ...Object.values(PATRONS), ...Object.values(SPELL)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -202,11 +205,11 @@ const hexBlock = (r) => blocks(r).filter((b) => /hex/i.test(b.name)).map((b) => 
 const hexes = (r) => (r.held['spells.focus'] ?? []).map((e) => e.aonid).sort();
 
 test('every Witch feat is taken with no mark, and quotes print', () => {
-  for (const f of [...Object.values(FEAT), ...HOWL]) {
+  for (const f of [...Object.values(FEAT), ...HOWL, ...Object.values(OLDER).filter((x) => x !== OLDER.tresses)]) {
     const r = feat(f.feat.level > 2 ? 4 : 2, f);
     assert.deepEqual(codes(witch(SHADOW, { level: 4, more: [[`${CLASS}/witch-feat-${f.feat.level > 2 ? 4 : 2}`, f]] })), [], f.name);
     assert.ok(r.doc().json, f.name);
-    for (const l of mergeOverlay(f, overlayFor(refOf(f)) ?? undefined).not_encoded ?? []) for (const [, q] of l.matchAll(/"([^"]+)"/g)) if (!l.includes('Lesson of Calamity')) assert.ok(f.feat.text.includes(q), `${f.name}: ${q}`);
+    for (const l of mergeOverlay(f, overlayFor(refOf(f)) ?? undefined).not_encoded ?? []) for (const [, q] of l.matchAll(/"([^"]+)"/g)) assert.ok(f.feat.text.includes(q), `${f.name}: ${q}`);
   }
 });
 
@@ -263,4 +266,49 @@ test('Witch\'s Armaments: print\'s attack for the one picked, a different one ea
   assert.deepEqual([strikes(two('living_hair')).map(([w]) => w).sort(), codes(two('living_hair'))], [['hair', 'jaws'], []]);
   assert.deepEqual([strikes(two('iron_teeth')).map(([w]) => w), codes(two('iron_teeth')).map(([c]) => c)], [['jaws'], ['not_distinct']], 'the same one twice is one attack');
   assert.ok(Object.values(two('iron_teeth').doc().paths).some((x) => String(x.node).startsWith(`strikes.${id(4)}/iron-teeth.`)), 'the first one\'s');
+});
+
+// The Advanced Player's Guide's (fc82.59).
+test('the older Basic Lesson and Cackle give the older hexes and spells; Lesson of Calamity asks the GM in both', () => {
+  const FOCUS = { dreams: [808, 'spell_sleep', 288], life: [799, 'spell_spirit_link', 302], protection: [791, 'spell_mage_armor', 176], vengeance: [801, 'spell_phantom_pain', 220], calamity: [854, 'spell_ill_omen', 696] };
+  const taught = (r) => held(r, 'learned').map((e) => [e.id, e.aonid]);
+  for (const [lesson, [hex, spell, aonid]] of Object.entries(FOCUS)) {
+    const r = feat(2, OLDER.basic_lesson, { lesson });
+    assert.ok(hexes(r).includes(hex), lesson);
+    assert.ok(taught(r).some(([i, a]) => i === spell && a === aonid), lesson);
+    assert.deepEqual(r.marks.map((m) => [m.code, m.kind, m.reason]), lesson === 'calamity' ? [['off_list', 'ask', 'needs access, ask your GM: uncommon']] : [], lesson);
+  }
+  for (const [n, aonid] of [['burning_hands', 30], ['air_bubble', 5], ['hydraulic_push', 154], ['pummeling_rubble', 708]]) {
+    const r = feat(2, OLDER.basic_lesson, { lesson: 'elements', 'element-spell': `spell_${n}` });
+    assert.ok(hexes(r).includes(797) && taught(r).some(([i, a]) => i === `spell_${n}` && a === aonid), n);
+    assert.deepEqual(codes(r), [], n);
+  }
+  const now = feat(2, FEAT.basic_lesson, { lesson: 'calamity' });
+  assert.deepEqual([hexes(now).includes(854), taught(now).some(([i, a]) => i === 'spell_ill_omen' && a === 1566), now.marks.map((m) => m.kind)], [true, true, ['ask']]);
+  assert.ok(hexes(feat(2, OLDER.cackle)).includes(792));
+});
+
+test('the older Living Hair, Eldritch Nails, Enhanced Familiar and Cantrip Expansion', () => {
+  const strikes = (r) => r.doc().json.stat_block.offense.offensive_actions.filter((a) => a.offensive_action_type === 'attack').map((a) => [a.attack.weapon, a.attack.damage[0].formula, a.attack.damage[0].damage_type]).filter(([w]) => w !== 'fist');
+  assert.deepEqual(strikes(feat(2, OLDER.living_hair)), [['hair', '1d4', 'bludgeoning']]);
+  assert.deepEqual(strikes(feat(4, OLDER.eldritch_nails)), [['nails', '1d6', 'slashing']]);
+  const plain = witch(SHADOW, { level: 2 });
+  assert.equal(feat(2, OLDER.enhanced_familiar).n('familiar.abilities') - plain.n('familiar.abilities'), 2);
+  assert.equal(feat(2, OLDER.cantrip_expansion).n('spellcasting.witch.cantrips') - plain.n('spellcasting.witch.cantrips'), 2);
+});
+
+test('Improved Familiar: a specific familiar needs two abilities fewer; Wortwitch: the familiar is a leshy', () => {
+  const refTo = (name) => shippedRecords().find((r) => r.id === `pf2e:specific-familiar:${name}`).ref;
+  const AT = `${CLASS}/familiar/familiar`;
+  const pick = (level, name, f) => withPrerequisites(witch(SHADOW, { level, more: [[`${AT}/specific`, refTo(name)], ...(f ? [[`${CLASS}/witch-feat-4`, f]] : [])] }));
+  const short = (r) => r.marks.some((m) => m.code === 'prerequisite');
+  // 3 abilities at 4th level; an imp needs 8, a spellslime 4 and a poppet 1.
+  assert.deepEqual([short(pick(4, 'spellslime')), short(pick(4, 'spellslime', OLDER.improved_familiar_witch)), short(pick(4, 'imp', OLDER.improved_familiar_witch))], [true, false, true]);
+  const left = (r) => r.doc().json.character.familiar.abilities_per_day;
+  assert.deepEqual([left(pick(4, 'spellslime', OLDER.improved_familiar_witch)), left(pick(4, 'poppet')), left(pick(4, 'poppet', OLDER.improved_familiar_witch))], [1, 2, 3]);
+  assert.equal(left(witch(SHADOW, { level: 4, more: [[`${CLASS}/witch-feat-4`, OLDER.improved_familiar_witch]] })), 3, 'and nothing for an ordinary one');
+  const plant = shippedRecords().find((r) => r.id === 'pf2e:familiar-ability:plant').ref;
+  const wort = feat(2, OLDER.wortwitch, {}, [[`${id(4)}/body`, plant]]);
+  const f = wort.doc().json.character.familiar;
+  assert.deepEqual([codes(wort), f.abilities_per_day, f.abilities.some((a) => a.name === 'Plant' && a.kind === 'fixed'), f.traits.map((t) => t.name)], [[], 3, true, ['Minion', 'Plant']]);
 });

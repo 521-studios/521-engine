@@ -149,6 +149,12 @@ export default [
   { entry_id: 'eae7ed54-f5df-4ddb-8c97-0787615913bc', name: 'Sympathetic Strike' },
   { entry_id: '593dc829-f253-4b1e-a040-f49e41e9a831', name: 'Portents of the Haruspex' },
   { entry_id: 'c2a9adf5-7331-4a91-bbe9-b8f69a381008', name: 'Scatter Swarm' },
+  // The older ones a Witch shares (Advanced Player's Guide pp. 79 and 100-101), and one of Living Hair's (Pathfinder #166 p. 74), fc82.59.
+  { entry_id: 'c8b07b8d-ba3c-4db4-ac72-b22f5ad38e8a', name: 'Counterspell' },
+  { entry_id: '7ccce418-5c8d-4b2d-865a-e521227ee4e0', name: 'Conceal Spell' },
+  { entry_id: '191d5205-f846-43f9-b600-30c0e8661c13', name: 'Reach Spell' },
+  { entry_id: '4031b179-8c2e-4101-9ee7-8f87c78bbdb8', name: 'Widen Spell' },
+  { entry_id: '9ab3b7b6-3edd-4714-bc38-e7526d90ff7a', name: "Syu Tak-Nwa's Skillful Tresses" },
   // Druid feats, levels 1 to 4 (Player Core pp. 128-131, Howl of the Wild p. 56, fc82.61), and the legacy ones with no remastered
   // version (Secrets of Magic pp. 198-199, Dark Archive p. 64, Absalom p. 185) or that the legacy Storm order gives.
   // Weather's penalties, or difficult terrain, that you ignore: neither is on the sheet.

@@ -134,7 +134,7 @@ export default SPECIFIC.map(([id, name, aonid, book, page, count, traits, grante
   const kinds = traits.filter((t) => !NOT_KINDS.includes(t));
   return { id: `pf2e:specific-familiar:${id}`, name, type: 'specific_familiar', ends_with_parent: true, aonid, text, source: { book, page }, traits: traits.map((t) => t.toLowerCase()),
     needs: [{ node: 'familiar.abilities', min: 0, text: `${count} familiar abilities a day` }, ...needs],
-    effects: [{ target: 'familiar.abilities', value: -count }, { target: 'familiar.specific', op: 'add', entry: { id: id.replace('_older', ''), name } },
+    effects: [{ target: 'familiar.abilities', value: -count }, { target: 'familiar.abilities', compute: WHEN_NODE, args: { node: 'familiar.specific_fewer', value: Math.min(2, count) } }, { target: 'familiar.specific', op: 'add', entry: { id: id.replace('_older', ''), name } },
       ...(kinds.length && !swapped ? [{ target: 'familiar.traits', op: 'remove', entry: { id: 'animal' } }, { target: 'familiar.trait_changes', value: 1 }] : []),
       ...(swapped ? [] : kinds.map((t) => add('traits', t.toLowerCase(), t))), ...effects, ...own.map(([n, t]) => add('fixed', slug(n), n, { text: t }))],
     grants: grants(granted.map(has)), ...(choices ? { choices } : {}) };

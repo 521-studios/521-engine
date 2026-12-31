@@ -148,6 +148,8 @@ export const FAMILIAR = { id: 'pf2e:familiar' };
 export const PET = { id: 'pf2e:pet' };
 export const asPet = (rule) => JSON.parse(JSON.stringify(rule).replaceAll('"familiar.', '"pet.'));
 export const FAMILIAR_ABILITIES = { 'familiar.abilities': { base: 2 } };
+// Above 0, a specific familiar needs two abilities fewer (Improved Familiar, Advanced Player's Guide p. 102).
+export const SPECIFIC_FEWER = { 'familiar.specific_fewer': { base: 0 } };
 
 // The skills Recall Knowledge uses, as effects' targets (Player Core p. 231): every Intelligence skill, so every Lore, and three more.
 export const RECALL_KNOWLEDGE = [{ target: 'skills.*', where: { attribute: 'int' } }, ...['medicine', 'nature', 'religion'].map((s) => ({ target: `skills.${s}` }))];
