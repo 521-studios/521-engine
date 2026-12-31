@@ -855,8 +855,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       } else if (k === 'on_list') {
         // The record's entry, or this entry, is on that list too (fc82.42: a school's curriculum).
         // One that isn't is the GM's call, once everything else holds: below, with access.
-        if (!graph.lists().includes(want)) read({ slot }, want);
-        else if (!entryOn(want, entryFor(record).id)) off = want;
+        // { list, off } gives the mark's words for a person ("not in your school's curriculum"); a bare list name is named.
+        const l = want?.list ?? want;
+        if (!graph.lists().includes(l)) read({ slot }, l);
+        else if (!entryOn(l, entryFor(record).id)) off = typeof want?.off === 'string' ? want.off : `not on list ${l}`;
       } else if (k === 'access') {
         continue; // last, below
       } else if (k === 'any_trait') {
@@ -882,10 +884,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if ((min !== undefined && min !== SKIP && l < min) || (max !== undefined && max !== SKIP && l > max)) return { reason: `level ${l} is outside ${JSON.stringify(want)}` };
       } else return { reason: `unknown filter field ${k}` };
     }
-    if (off !== undefined) return { reason: `${ASK}: not on list ${off}` };
+    if (off !== undefined) return { reason: `${off}, ask your GM`, ask: true };
     // access: traits that need the GM's say (uncommon, rare), once everything else holds.
     const ask = [f?.access ?? []].flat().filter((t) => traits.includes(t));
-    return ask.length ? { reason: `${ASK}: ${ask.join(', ')}` } : undefined;
+    return ask.length ? { reason: `${ASK}: ${ask.join(', ')}`, ask: true } : undefined;
   }
 
   // A node whose data.max the build exceeds (fc82.15: two suits of armor, armor.worn max 1) is marked, not refused: the
@@ -933,7 +935,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // Every mark names its kind; one about a step, or a step's application, carries the step's why.
   const byId = new Map(steps.map((s) => [s.id, s]));
   for (const m of marks) {
-    m.kind = KIND[m.code] === 'rule' && m.code === 'off_list' && m.reason.startsWith(ASK) ? 'ask' : KIND[m.code] ?? 'fault';
+    m.kind = m.code === 'off_list' && (m.ask || m.reason.startsWith(ASK)) ? 'ask' : KIND[m.code] ?? 'fault';
+    delete m.ask; // its kind says it
     const why = whyOf(byId.get(m.step ?? m.app) ?? {});
     if (why !== undefined) m.why = why;
   }

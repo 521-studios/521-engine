@@ -220,7 +220,8 @@ function write(result, { name, license } = {}, graph, drawn) {
   const isCantrip = (e) => Array.isArray(e.traits) && e.traits.includes('cantrip');
   const readable = (e) => typeof e.name === 'string' && e.name.trim() !== '' && Number.isInteger(e.level) && e.level >= 1 && e.level <= 10;
   // Its ref is its pick's, never one a person's own effect wrote.
-  const learnedRef = (e, list) => { const a = applications.find((x) => x.via?.adds === list && e.sources.includes(`${x.record.id}@${x.path}`)); return a ? { ref: refOf(a) } : {}; };
+  const adders = new Map(applications.filter((a) => a.via?.adds !== undefined).map((a) => [`${a.record.id}@${a.path}`, a]));
+  const learnedRef = (e, list) => { const a = e.sources.map((s) => adders.get(s)).find((x) => x?.via.adds === list); return a ? { ref: refOf(a) } : {}; };
   const learnedOf = (node) => (result.held?.[`${node}.learned`] ?? []).filter(readable)
     .sort((a, b) => isCantrip(b) - isCantrip(a) || a.level - b.level || cmp(a.name, b.name) || cmp(a.id, b.id));
   // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a

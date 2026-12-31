@@ -11,7 +11,7 @@ import { validate } from './helpers/json-schema.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
-const [WIZARD, FIST, BATTLE, UNIFIED, ROOTED] = ['classes/player_core/wizard', 'weapons/player_core/fist', 'subclasses/player_core/school_of_battle_magic', 'subclasses/player_core/school_of_unified_magical_theory',
+const [WIZARD, FIST, BLENDING, BATTLE, UNIFIED, ROOTED] = ['classes/player_core/wizard', 'weapons/player_core/fist', 'subclasses/player_core/spell_blending', 'subclasses/player_core/school_of_battle_magic', 'subclasses/player_core/school_of_unified_magical_theory',
   'subclasses/rival_academies/school_of_rooted_wisdom'].map(read);
 const [DETECT, SHIELD, FIREBALL, BARRAGE, MIST, ARMOR, HEAL, VEIL] = ['detect_magic', 'shield', 'fireball', 'force_barrage', 'mist', 'mystic_armor', 'heal', 'veil_of_privacy'].map((n) => read(`spells/player_core/${n}`));
 const OLD_FIREBALL = read('spells/core_rulebook/fireball');
@@ -26,7 +26,7 @@ const CANTRIPS = Array.from({ length: 12 }, (_, i) => made(`Cantrip ${i}`, 1, { 
 const SPELLS = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => [r, Array.from({ length: 8 }, (_, i) => made(`Rank ${r} Spell ${i}`, r))]));
 const TAUGHT = { 0: taught('cantrips').map((n) => made(n, 1, { type: 'cantrip' })), ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => [r, taught(`${r}(?:st|nd|rd|th)`).map((n) => made(n, r))])) };
 const FOCUS = Object.fromEntries(['learned', 'book-1', 'book-level-5'].map((k) => [k, made(`Focus ${k}`, 1, { type: 'focus', traits: ['Arcane'], traditions: [] })]));
-const published = new Map([...Object.values(FOCUS), WIZARD, FIST, BATTLE, UNIFIED, ROOTED, DETECT, SHIELD, FIREBALL, BARRAGE, MIST, ARMOR, HEAL, VEIL, OLD_FIREBALL, TOADS, ...CANTRIPS, ...Object.values(SPELLS).flat(), ...Object.values(TAUGHT).flat()].map((p) => [p['entry-id'], p]));
+const published = new Map([...Object.values(FOCUS), WIZARD, FIST, BLENDING, BATTLE, UNIFIED, ROOTED, DETECT, SHIELD, FIREBALL, BARRAGE, MIST, ARMOR, HEAL, VEIL, OLD_FIREBALL, TOADS, ...CANTRIPS, ...Object.values(SPELLS).flat(), ...Object.values(TAUGHT).flat()].map((p) => [p['entry-id'], p]));
 
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
@@ -94,7 +94,7 @@ test('a book spell: its own tradition, rank and kind, and an uncommon one asks t
   assert.deepEqual(at('book-level-5', VEIL), ['off_list ask needs access, ask your GM: uncommon']);
   assert.deepEqual(at('book-level-4', VEIL), ['off_list rule level 3 is outside {"min":1,"max":2}'], 'the rank is the book\'s, whatever the GM says of access');
   assert.deepEqual(marks(wizard({ level: 5, more: [[`${SCHOOL}/curriculum-3`, FIREBALL], [`${SCHOOL}/curriculum-2`, VEIL], [`${SCHOOL}/curriculum-cantrip`, DETECT]] })).sort(),
-    ['off_list ask needs access, ask your GM: not on list spellcasting.wizard.curriculum', 'off_list rule level 3 is outside {"min":2,"max":2}']);
+    ["off_list ask not in your school's curriculum, ask your GM", 'off_list rule level 3 is outside {"min":2,"max":2}']);
 });
 
 test('Learn a Spell: as many as you like, never open and never over, and no ask for an uncommon one; never a focus spell', () => {
@@ -138,8 +138,8 @@ test('a prepared spell comes from the book, at its rank or higher; the school\'s
   // Any curriculum spell of a suitable rank, however it got into the book.
   assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-2`, ARMOR), []);
   assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-cantrip`, SHIELD), []);
-  assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-cantrip`, DETECT), ['off_list ask needs access, ask your GM: not on list spellcasting.wizard.curriculum']);
-  assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-2`, SPELLS[2][0]), ['off_list ask needs access, ask your GM: not on list spellcasting.wizard.curriculum']);
+  assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-cantrip`, DETECT), ["off_list ask not in your school's curriculum, ask your GM"]);
+  assert.deepEqual(at(`${SCHOOL}/prepare-curriculum-2`, SPELLS[2][0]), ["off_list ask not in your school's curriculum, ask your GM"]);
   // A spell a person's own effect puts in the book can be prepared as well.
   const given = wizard({ level: 5, more: [prep(`${BOOK}/prepare-1`, MIST)], steps: [{ kind: 'give', id: id(20), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'spellcasting.wizard.learned', op: 'add', entry: { id: 'spell_mist', name: 'Mist', level: 1, traits: ['arcane'] } }] } } } }] });
   assert.ok(!marks(given).some((m) => m.startsWith('off_list')));
@@ -200,4 +200,33 @@ test('homemade shapes never throw or break the document: a filter of plain strin
   const labs = ['m1', 'M1', 'm-1', 'm_1'];
   for (const lab of labs) mine.set(lab, { id: `user:${lab}`, name: 'Same', type: 'spell', level: 1, traits: ['arcane'] });
   assert.equal(learned(wizard({ more: labs.map((lab) => [`${BOOK}/learned`, { lab, name: 'Same' }]) })).length, 4);
+});
+
+test('Spell Blending: two slots of a rank for one up to two ranks higher, one bonus slot a rank, and one slot for two cantrips', () => {
+  const THESIS = id(4);
+  // level 5: three slots of 1st and 2nd rank, two of 3rd, and the school's one of each.
+  const at = (trades, { level = 5, school } = {}) => wizard({ level, ...(school ? { school } : {}), more: [[`${id(2)}/arcane-thesis/thesis`, BLENDING], ...trades.map(([slot, value]) => [`${THESIS}/${slot}`, { value }])] });
+  const own = (r) => [1, 2, 3].map((k) => r.graph.resolve(`spellcasting.wizard.slots.${k}`)).join('');
+  const extra = (r) => [1, 2, 3].map((k) => r.graph.resolve(`spellcasting.wizard.curriculum_slots.${k}`)).join('');
+  const show = (r) => [marks(r), own(r), extra(r), r.graph.resolve('spellcasting.wizard.cantrips')];
+  assert.deepEqual(show(at([])), [[], '332', '111', 5]);
+  assert.deepEqual(show(at([['blend-3', 'rank_1']])), [[], '133', '111', 5]);
+  assert.deepEqual(show(at([['blend-3', 'rank_2'], ['blend-2', 'rank_1_curriculum'], ['blend-cantrips', 'rank_1']])), [[], '123', '011', 7]);
+  // Both pairs of a rank's four slots, the school's one of them.
+  assert.deepEqual(show(at([['blend-2', 'rank_1'], ['blend-3', 'rank_1_curriculum']])), [[], '043', '011', 5]);
+  // Slots you don't have, a second bonus slot of a rank, and a rank not one or two below.
+  assert.deepEqual(marks(at([['blend-2', 'rank_1'], ['blend-3', 'rank_1']])), ['off_list rule not in options', 'off_list rule not in options']);
+  assert.deepEqual(marks(at([['blend-2', 'rank_1_curriculum'], ['blend-3', 'rank_1_curriculum']])), ['off_list rule not in options', 'off_list rule not in options']);
+  assert.deepEqual(marks(at([['blend-3', 'rank_1'], ['blend-3', 'rank_2']])), ['over_count rule']);
+  assert.deepEqual(marks(at([['blend-cantrips', 'rank_4']])), ['off_list rule not in options']);
+  assert.deepEqual(marks(at([['blend-4', 'rank_1']], { level: 7 })), ['off_list rule not in options; it changes nothing']);
+  // A rank you can't cast has no slot for it, none makes a 10th-rank slot or trades one, and no trade is ever left open.
+  assert.equal(at([['blend-4', 'rank_2']]).steps.at(-1).status, 'waiting');
+  assert.deepEqual([at([]).open.some((x) => x.includes('blend')), recordFor(refOf(BLENDING)).choices.some((c) => c.id === 'blend-10' || c.options.some((o) => o.id.startsWith('rank_10')))], [false, false]);
+  // The bonus slot is one to fill, and the school's traded one isn't.
+  const full = at([['blend-3', 'rank_1_curriculum']]);
+  assert.ok(!full.open.includes(`${SCHOOL}/prepare-curriculum-1`) && full.open.includes(`${SCHOOL}/prepare-curriculum-2`));
+  assert.equal(full.doc().json.character.spellcasting[0].slots[3], 3);
+  // With no curriculum there is no such slot to trade.
+  assert.equal(at([['blend-3', 'rank_1_curriculum']], { school: UNIFIED }).steps.at(-1).status, 'waiting');
 });
