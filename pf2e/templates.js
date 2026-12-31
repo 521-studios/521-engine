@@ -15,6 +15,7 @@
 
 import { DAG, Registry, diff } from '../src/index.js';
 import { convertCreature } from './convert.js';
+import { badSelection, deityPick, replacedSelects } from './deity.js';
 import { DC_LEAD, badMark, isMarked, levelValueAt, markedItems, moveKnowledgeDcs, moveLevelValues } from './level.js';
 import { MODULES } from './modules.js';
 import { LEVEL_DCS, PF2E_STACKING } from './rules.js';
@@ -1206,8 +1207,6 @@ function sensesAsAbilities(senses) {
 
 // ---- selections: a template's choices, answered ----
 
-// A caller's mistake in the selections (Go's ErrBadSelection): code 'bad_selection', which the rules API sends as a 400.
-const badSelection = (msg) => Object.assign(new Error(`bad selection: ${msg}`), { code: 'bad_selection' });
 // effectsFromOption's error, as a bad selection.
 const optionEffects = (opt, target, where) => {
   try {
@@ -1298,7 +1297,9 @@ function spellSwapEffects(statBlock, sel, swaps, resolveSpell) {
 }
 // Applies each answered selection (by id, c<change>/e<effect>), each effect as its own change; an unanswered one
 // offered (4dqj: listed in offered) takes its default option. One not offered applies only if answered.
-function applySelections(working, rules, chosen, pool, sections, resolveSpell, patches, offered, missing = []) {
+// An option with choose_deity (w6dve) takes its effects from the deity the choice names; what it leaves open, and the
+// answers it doesn't offer, go on the listed selection, and so does replaced_by on a select whose answer it wins over.
+function applySelections(working, rules, chosen, pool, sections, resolvers, patches, offered, missing = []) {
   const statBlock = working.stat_block;
   const byId = new Map();
   (rules.changes ?? []).forEach((change, ci) => (change.effects ?? []).forEach((eff, ei) => {
@@ -1311,12 +1312,27 @@ function applySelections(working, rules, chosen, pool, sections, resolveSpell, p
     const at = answered.has(id) || !listed.has(id) ? -1 : (Array.isArray(sel.selection.options) ? sel.selection.options : []).findIndex((o) => isObject(o) && o.default === true);
     if (at >= 0) all.push({ id, option_indices: [at] });
   }
+  const replacedBy = new Map();
+  for (const choice of all) {
+    for (const idx of Array.isArray(choice?.option_indices) ? choice.option_indices : []) {
+      const spec = byId.get(choice.id)?.selection.options?.[idx]?.choose_deity;
+      for (const id of isObject(spec) ? replacedSelects(spec) : []) {
+        if (!byId.has(id)) throw new Error(`choose_deity replaces "${id}", which is not a selection on this template`);
+        replacedBy.set(id, choice.id);
+      }
+    }
+  }
   const seen = new Set();
   for (const choice of all) {
     if (seen.has(choice.id)) throw badSelection(`selection "${choice.id}" answered twice`);
     seen.add(choice.id);
     const sel = byId.get(choice.id);
     if (!sel) throw badSelection(`selection "${choice.id}" does not exist on this template`);
+    const listing = offered.find((x) => x.id === choice.id);
+    if (replacedBy.has(choice.id)) {
+      if (listing && picksSomething(choice)) listing.replaced_by = replacedBy.get(choice.id);
+      continue;
+    }
     const opts = Array.isArray(sel.selection.options) ? sel.selection.options : [];
     const effects = [...(Array.isArray(choice.effects) ? choice.effects : [])];
     // The option each effect came from (a2cw): only an option's removals are reported, not the client's own effects.
@@ -1338,7 +1354,7 @@ function applySelections(working, rules, chosen, pool, sections, resolveSpell, p
     }
     if (Array.isArray(choice.spell_swaps) && choice.spell_swaps.length > 0) {
       try {
-        const swaps = spellSwapEffects(statBlock, sel, choice.spell_swaps, resolveSpell);
+        const swaps = spellSwapEffects(statBlock, sel, choice.spell_swaps, resolvers.resolveSpell);
         effects.push(...swaps);
         from.push(...swaps.map(() => undefined));
       } catch (e) {
@@ -1355,7 +1371,20 @@ function applySelections(working, rules, chosen, pool, sections, resolveSpell, p
         if (picked.has(idx)) throw badSelection(`selection "${choice.id}": option ${idx} chosen twice`);
         picked.add(idx);
         if (!Number.isInteger(idx) || idx < 0 || idx >= opts.length) throw badSelection(`selection "${choice.id}": option index ${idx} out of range (${opts.length} options)`);
-        fromOption(idx, optionEffects(opts[idx], sel.target, `selection "${choice.id}" option ${idx}`));
+        if (!isObject(opts[idx]?.choose_deity)) {
+          fromOption(idx, optionEffects(opts[idx], sel.target, `selection "${choice.id}" option ${idx}`));
+          continue;
+        }
+        let pick;
+        try {
+          pick = deityPick(opts[idx].choose_deity, choice, statBlock.creature_type?.level ?? 0, resolvers.resolveRecord);
+        } catch (e) {
+          if (e?.code !== 'bad_selection') throw e;
+          throw Object.assign(new Error(`selection "${choice.id}": ${e.message}`), { code: 'bad_selection' });
+        }
+        const { effects: own, questions, dropped } = pick;
+        fromOption(idx, own);
+        if (listing) Object.assign(listing, questions.length ? { questions } : {}, dropped.length ? { dropped_answers: dropped } : {});
       }
     }
     if (effects.length === 0) continue;
@@ -1423,11 +1452,12 @@ function warnUnconsumed(changes, pool) {
 }
 
 // The creature with the template applied, as a new document. selections answer the template's choices
-// ({ id, option_indices, effects, spell_swaps, skill }); resolveSpell finds a swapped-in spell by game id. warn
+// ({ id, option_indices, effects, spell_swaps, skill, record, answers }); resolveSpell finds a swapped-in spell by game
+// id, and resolveRecord a deity by its ref and a domain by its link ({ 'game-obj', aonid }). warn
 // (message) hears what Go leaves silent: an effect whose target is not on the creature, a pool ability nothing
 // adds, a named ability sent somewhere other than its category's list.
 export function applyTemplate(creature, template, selections = [], options = {}) {
-  return withWarn(options.warn, () => applyTemplateNow(creature, template, selections, options.resolveSpell).creature);
+  return withWarn(options.warn, () => applyTemplateNow(creature, template, selections, options).creature);
 }
 
 // applyTemplate's creature with the patch document pfsrd2-data-api's Go engine sends beside it (bd 055m):
@@ -1435,7 +1465,7 @@ export function applyTemplate(creature, template, selections = [], options = {})
 // selections, the template's choices by id; applied_selections, the ids that changed something.
 // recorder is for tests.
 export function applyTemplateResult(creature, template, selections = [], options = {}, recorder = unitRecorder) {
-  return withWarn(options.warn, () => applyTemplateNow(creature, template, selections, options.resolveSpell, recorder));
+  return withWarn(options.warn, () => applyTemplateNow(creature, template, selections, options, recorder));
 }
 function withWarn(onWarn, fn) {
   const saved = warn;
@@ -1446,7 +1476,7 @@ function withWarn(onWarn, fn) {
     warn = saved;
   }
 }
-function applyTemplateNow(creature, template, selections, resolveSpell, recorder) {
+function applyTemplateNow(creature, template, selections, resolvers, recorder) {
   const patches = recorder?.(creature);
   const working = patches?.working ?? clone(creature);
   const statBlock = working.stat_block;
@@ -1455,12 +1485,12 @@ function applyTemplateNow(creature, template, selections, resolveSpell, recorder
   const saved = baseHasNoDc;
   baseHasNoDc = usesBase(rules.changes) ? !hasSaveDc(statBlock) : undefined;
   try {
-    return applyRulesNow(creature, template, selections, resolveSpell, working, patches, rules);
+    return applyRulesNow(creature, template, selections, resolvers, working, patches, rules);
   } finally {
     baseHasNoDc = saved;
   }
 }
-function applyRulesNow(creature, template, selections, resolveSpell, working, patches, rules) {
+function applyRulesNow(creature, template, selections, resolvers, working, patches, rules) {
   const statBlock = working.stat_block;
   const pool = abilityPool(rules);
   const changes = (rules.changes ?? []).length === 0 && pool.length > 0 ? [synthesizeAbilitiesChange(rules.abilities ?? [])] : rules.changes ?? [];
@@ -1472,7 +1502,7 @@ function applyRulesNow(creature, template, selections, resolveSpell, working, pa
   }
   const offered = selectionList(rules, statBlock, selections ?? []);
   const missing = [];
-  applySelections(working, rules, selections ?? [], pool, template.sections, resolveSpell, patches, offered, missing);
+  applySelections(working, rules, selections ?? [], pool, template.sections, resolvers, patches, offered, missing);
   if (becameUndead(creature.stat_block, statBlock)) {
     const before = patches?.snapshot(STRIP_UNITS);
     stripUndead(creature.stat_block, statBlock);
@@ -1481,7 +1511,7 @@ function applyRulesNow(creature, template, selections, resolveSpell, working, pa
   if (patches && !patches.complete()) {
     warn('patch document: a step changed a part of the stat block it was not expected to; recording it again in full');
     // Quietly: the first pass has already given every other warning.
-    return withWarn(undefined, () => applyTemplateNow(creature, template, selections, resolveSpell, fullRecorder));
+    return withWarn(undefined, () => applyTemplateNow(creature, template, selections, resolvers, fullRecorder));
   }
   normalizeSenseShapes(working, patches?.groups);
   if (!patches) return { creature: working };
