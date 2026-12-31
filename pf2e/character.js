@@ -237,7 +237,8 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // Its ref is its pick's, never one a person's own effect wrote.
   const adders = new Map(applications.filter((a) => a.via?.adds !== undefined).map((a) => [`${a.record.id}@${a.path}`, a]));
   // One no pick gave (a muse's spell) has its AoN id instead.
-  const learnedRef = (e, list) => { const a = e.sources.map((s) => adders.get(s)).find((x) => (x?.via.adds?.list ?? x?.via.adds) === list); return a ? { ref: refOf(a) } : Number.isInteger(e.aonid) ? { aonid: e.aonid } : {}; };
+  const adderOf = (e, list) => e.sources.map((s) => adders.get(s)).find((x) => (x?.via.adds?.list ?? x?.via.adds) === list);
+  const learnedRef = (e, list) => { const a = adderOf(e, list); return a ? { ref: refOf(a) } : Number.isInteger(e.aonid) ? { aonid: e.aonid } : {}; };
   // The signature spells: entries the picks of a signature choice name.
   const signed = new Set(picks.filter((p) => p.choice.signature === true).map((p) => `${p.choice.from?.list}\u0000${p.value}`));
   const learnedOf = (node) => (result.held?.[`${node}.learned`] ?? []).filter(readable)
@@ -302,7 +303,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   };
   const familiar = familiarSection({ result, graph, value, live: applications.filter((a) => !crossedOut.has(a.path) && !hidden(a)), picked, spellcasting, section, title, place });
   if (familiar) character.familiar = familiar;
-  const snares = snaresSection({ result, value, crossed: crossedOut, learnedRef, skipped, place, cmp });
+  const snares = snaresSection({ result, value, crossed: crossedOut, learnedRef, adderOf, skipped, place, cmp });
   if (snares) character.snares = snares;
   const companions = companionSection(result, writeCompanion, place, skipped);
   if (companions) character.companions = companions;

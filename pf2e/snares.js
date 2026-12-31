@@ -2,15 +2,27 @@
 // snares, and the DC to find or disable them. Where a snare is set and which are used up is the host's, not the engine's.
 const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
 
-// learnedRef: a list entry's own ref, from the pick that added it. crossed: application paths crossed out whole.
-export function snaresSection({ result, value, crossed, learnedRef, skipped, place, cmp }) {
+// learnedRef: a list entry's own ref, from the pick that added it; adderOf: that pick's application. crossed: application paths crossed out whole.
+export function snaresSection({ result, value, crossed, learnedRef, adderOf, skipped, place, cmp }) {
   const held = (result.held?.formulas ?? []).filter((e) => Array.isArray(e.traits) && e.traits.includes('snare'));
   const readable = (e) => typeof e.name === 'string' && e.name.trim() !== '' && Number.isInteger(e.level) && e.level >= 0;
   for (const e of held) if (!readable(e)) skipped.push({ list: 'formulas', id: e.id, why: 'no name or level' });
   const known = held.filter(readable).sort((a, b) => a.level - b.level || cmp(a.name, b.name));
   if (!known.length && !(value('snares.crafting') > 0)) return undefined;
   const at = '/character/snares';
-  const row = (e) => ({ name: e.name, level: e.level, ...learnedRef(e, 'formulas') });
+  // Its save and damage, from the published record (PFSRD2-Parser-lit9); no snare with grades prints either.
+  const vicious = value('snares.vicious');
+  const row = (e, path) => {
+    const a = adderOf(e, 'formulas');
+    const { saving_throw: save, damage } = a?.record.json?.stat_block ?? {};
+    const dc = Number.isInteger(save?.dc);
+    if (dc) place(`${path}/save/dc`, { node: `snares.${a.path}.dc` });
+    const dice = (Array.isArray(damage) ? damage : []).filter((d) => typeof d?.formula === 'string')
+      .map((d) => Object.fromEntries(['formula', 'damage_type', 'persistent', 'notes'].filter((k) => d[k] !== undefined).map((k) => [k, d[k]])));
+    return { name: e.name, level: e.level, ...learnedRef(e, 'formulas'),
+      ...(dc ? { save: { dc: value(`snares.${a.path}.dc`), type: save.save_type, ...(save.basic === true ? { basic: true } : {}) } } : {}),
+      ...(dice.length ? { damage: [...dice, ...(vicious > 0 ? [{ formula: `${vicious}d6`, damage_type: 'precision' }] : [])] } : {}) };
+  };
   const feat = (p) => p.slot.slice(0, p.slot.lastIndexOf('/')); // the application whose choice it answers
   const picks = result.picks.filter((p) => p.choice.prepares?.snares && !crossed.has(feat(p)));
   for (const p of picks) if (!known.some((e) => e.id === p.value)) skipped.push({ list: 'formulas', id: p.value, why: 'not a snare you have the formula for' });
@@ -27,7 +39,7 @@ export function snaresSection({ result, value, crossed, learnedRef, skipped, pla
     // Perception; it asks the same rank in Thievery to disable them.
     ...(rank >= 2 ? { only_searching: true, legacy_rank: RANKS[rank - 1] } : {}),
     ...(value('snares.dc_min') > 0 ? { save_dc_min: value('snares.dc_min') } : {}),
-    formulas: known.map(row),
-    ...(prepared.length ? { prepared: prepared.map(([e, ps]) => ({ ...row(e), count: ps.length })) } : {}),
+    formulas: known.map((e, i) => row(e, `${at}/formulas/${i}`)),
+    ...(prepared.length ? { prepared: prepared.map(([e, ps], i) => ({ ...row(e, `${at}/prepared/${i}`), count: ps.length })) } : {}),
   };
 }

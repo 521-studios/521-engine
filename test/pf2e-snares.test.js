@@ -5,15 +5,16 @@ import { readFileSync } from 'node:fs';
 import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
-import { characterDocument } from '../pf2e/character.js';
+import { characterDocument, play } from '../pf2e/character.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { validate } from './helpers/json-schema.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const FEATS = { crafting: read('feats/player_core_2/snare_crafting'), crafting_legacy: read('feats/core_rulebook/snare_crafting'), crafter: read('feats/player_core_2/snarecrafter_dedication'), plentiful: read('feats/player_core_2/plentiful_snares'),
-  genius: read('feats/player_core_2/snare_genius'), setter: read('feats/player_core_2/snare_setter'), specialist: read('feats/core_rulebook/snare_specialist'), ubiquitous: read('feats/core_rulebook/ubiquitous_snares'), powerful: read('feats/core_rulebook/powerful_snares') };
+  genius: read('feats/player_core_2/snare_genius'), setter: read('feats/player_core_2/snare_setter'), specialist: read('feats/core_rulebook/snare_specialist'), ubiquitous: read('feats/core_rulebook/ubiquitous_snares'), vicious: read('feats/player_core_2/vicious_snares'), vicious_legacy: read('feats/ancestry_guide/vicious_snares'), powerful: read('feats/core_rulebook/powerful_snares') };
 const SNARES = { spike: read('equipment/player_core_2/spike_snare'), spike_legacy: read('equipment/core_rulebook/spike_snare'), alarm: read('equipment/player_core_2/alarm_snare'), trip: read('equipment/player_core_2/trip_snare'),
-  smoke: read('equipment/pathfinder_176_lost_mammoth_valley/smoke_screen_snare'), deadweight: read('equipment/player_core_2/deadweight_snare') };
+  smoke: read('equipment/pathfinder_176_lost_mammoth_valley/smoke_screen_snare'), deadweight: read('equipment/player_core_2/deadweight_snare'),
+  striking: read('equipment/player_core_2/striking_snare'), spines: read('equipment/player_core_2/bleeding_spines_snare'), wheel: read('equipment/player_core_2/flying_blade_wheel_snare') };
 const RANGER = read('classes/player_core/ranger');
 const HUMAN = read('ancestries/player_core/human');
 const published = new Map([read('weapons/player_core/fist'), RANGER, HUMAN, ...Object.values(FEATS), ...Object.values(SNARES)].map((p) => [p['entry-id'], p]));
@@ -35,6 +36,7 @@ const snares = (r) => {
   if (s) assert.deepEqual(validate(SCHEMA.$defs.pf2e_character_section.properties.snares, s, SCHEMA), []);
   return s;
 };
+const SPIKE = { save: { dc: 17, type: 'Ref', basic: true }, damage: [{ formula: '2d8', damage_type: 'piercing' }] };
 const why = (r, slot) => r.marks.filter((m) => m.slot === slot).map((m) => [m.code, m.kind]);
 const F = (n) => `${id(n)}/formulas`;
 const P = (n) => `${id(n)}/prepared`;
@@ -51,7 +53,7 @@ test('Snare Crafting: four common 1st-level formulas; the legacy feat takes any 
   assert.deepEqual([at('crafting', 'spike'), at('crafting', 'trip'), at('crafting', 'deadweight'), at('crafting_legacy', 'trip')], [[], [['off_list', 'rule']], [['off_list', 'rule']], []]);
   assert.deepEqual([at('crafting', 'trip', 'learned'), at('crafting', 'deadweight', 'learned')], [[], [['off_list', 'ask']]]);
   const r = hero(1, [feat(10, 'crafting'), choice(11, F(10), refOf(SNARES.spike)), choice(12, F(10), refOf(SNARES.alarm))]);
-  assert.deepEqual(snares(r).formulas, [['Alarm Snare', SNARES.alarm], ['Spike Snare', SNARES.spike]].map(([name, s]) => ({ name, level: 1, ref: refOf(s) })));
+  assert.deepEqual(snares(r).formulas, [['Alarm Snare', SNARES.alarm], ['Spike Snare', SNARES.spike]].map(([name, s]) => ({ name, level: 1, ref: refOf(s), ...(s === SNARES.spike ? SPIKE : {}) })));
   assert.equal(doc(r).json.stat_block.gear.length, 0, 'a formula is no gear');
   // Both editions are one formula.
   const twice = hero(1, [feat(10, 'crafting'), choice(11, F(10), refOf(SNARES.spike)), choice(12, F(10), refOf(SNARES.spike_legacy))]);
@@ -73,7 +75,7 @@ test("the day's snares: from the formulas, the same one twice, one over the coun
   const known = [feat(10, 'crafting_legacy'), choice(11, F(10), refOf(SNARES.spike)), choice(12, F(10), refOf(SNARES.trip)), feat(30, 'genius'), ranks({ crafting: 1 })];
   const day = (level, ...ids) => hero(level, [...known, ...ids.map((v, i) => choice(31 + i, P(30), { value: v }))]);
   const r = day(5, 'item_spike_snare', 'item_spike_snare', 'item_trip_snare');
-  assert.deepEqual([why(r, P(30)), snares(r).prepared], [[], [{ name: 'Spike Snare', level: 1, ref: refOf(SNARES.spike), count: 2 }, { name: 'Trip Snare', level: 4, ref: refOf(SNARES.trip), count: 1 }]]);
+  assert.deepEqual([why(r, P(30)), snares(r).prepared], [[], [{ name: 'Spike Snare', level: 1, ref: refOf(SNARES.spike), ...SPIKE, count: 2 }, { name: 'Trip Snare', level: 4, ref: refOf(SNARES.trip), save: { dc: 21, type: 'Ref' }, count: 1 }]]);
   assert.deepEqual(why(day(3, 'item_trip_snare'), P(30)), [['off_list', 'rule']]);
   assert.deepEqual(why(day(5, ...Array(4).fill('item_spike_snare')), P(30)), [['over_count', 'rule']]);
   assert.ok(day(5).daily.includes(P(30)));
@@ -118,4 +120,30 @@ test('Snare Setter when already trained in Crafting asks for another skill; a cr
   const twice = [feat(20, 'specialist'), feat(40, 'ubiquitous'), ranks({ crafting: 4 })];
   const n = (more) => hero(20, [...twice, ...more]).graph.resolve(`feat.${id(20)}.prepared`);
   assert.deepEqual([n([]), n([{ kind: 'cross', id: id(50), v: 1, params: { on: { app: id(40) } } }])], [16, 8]);
+});
+
+// fc82.90, from stat_block.saving_throw and damage (PFSRD2-Parser-lit9).
+test("a snare's save DC is the higher of its own and your class DC, and follows a condition on that; its damage is print's", () => {
+  const all = [feat(10, 'crafting_legacy'), ...['spike', 'spines', 'wheel', 'striking', 'alarm'].map((s, i) => choice(11 + i, F(10), refOf(SNARES[s]))), feat(30, 'genius'), choice(31, P(30), { value: 'item_spike_snare' })];
+  const r = hero(8, all, { cls: true });
+  const by = (s, name) => s.formulas.find((f) => f.name === name);
+  const s = snares(r);
+  assert.deepEqual(['Alarm Snare', 'Flying Blade Wheel Snare', 'Bleeding Spines Snare', 'Striking Snare'].map((n) => { const { save, damage } = by(s, n); return [save, damage]; }), [
+    [undefined, undefined], [undefined, [{ formula: '8d8', damage_type: 'slashing' }]],
+    [{ dc: 31, type: 'Ref', basic: true }, [{ formula: '8d8', damage_type: 'piercing' }, { formula: '2d8', damage_type: 'bleed', persistent: true }]],
+    [{ dc: 26, type: 'Ref', basic: true }, [{ formula: '9d8', damage_type: 'bludgeoning or piercing', notes: SNARES.striking.stat_block.damage[0].notes }]],
+  ]);
+  // Powerful Snares: class DC 20 over Spike's 17, under Bleeding Spines' 31. Frightened 1, then 4, which leaves its own DC.
+  const strong = hero(8, [...all, feat(20, 'powerful')], { cls: true });
+  const dcs = (x) => [by(x, 'Spike Snare').save.dc, x.prepared[0].save.dc, by(x, 'Bleeding Spines Snare').save.dc, x.save_dc_min];
+  const frightened = (value) => play(strong, { conditions: [{ name: 'frightened', value }] }).drawn.character.snares;
+  assert.deepEqual([dcs(snares(strong)), dcs(frightened(1)), dcs(frightened(4))], [[20, 20, 31, 20], [19, 19, 31, 19], [17, 17, 31, 16]]);
+  assert.equal(by(snares(hero(8, [...all, feat(20, 'powerful'), { kind: 'cross', id: id(50), v: 1, params: { on: { app: id(20) } } }], { cls: true })), 'Spike Snare').save.dc, 17);
+});
+
+test('Vicious Snares: 1d6 precision more on a snare that prints damage, 2d6 when legendary in Crafting', () => {
+  for (const which of ['vicious', 'vicious_legacy']) {
+    const at = (rank, more = []) => snares(hero(15, [feat(10, 'crafting_legacy'), choice(11, F(10), refOf(SNARES.spike)), choice(12, F(10), refOf(SNARES.trip)), feat(20, which), ranks({ crafting: rank }), ...more])).formulas.map((f) => f.damage?.slice(1));
+    assert.deepEqual([at(2), at(4), at(4, [{ kind: 'cross', id: id(50), v: 1, params: { on: { app: id(20) } } }])], [[[{ formula: '1d6', damage_type: 'precision' }], undefined], [[{ formula: '2d6', damage_type: 'precision' }], undefined], [[], undefined]]);
+  }
 });

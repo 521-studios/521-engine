@@ -158,6 +158,33 @@
     }
   ],
   "$defs": {
+    "snare_save": {
+      "description": "A snare's saving throw. dc is the higher of its own and the character's save_dc_min.",
+      "type": "object",
+      "required": ["dc", "type"],
+      "properties": {
+        "dc": { "type": "integer" },
+        "type": { "enum": ["Fort", "Ref", "Will"] },
+        "basic": { "const": true }
+      },
+      "additionalProperties": false
+    },
+    "snare_damage": {
+      "description": "A snare's initial damage, Vicious Snares' precision damage last. Absent when it prints none.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["formula"],
+        "properties": {
+          "formula": { "type": "string" },
+          "damage_type": { "type": "string" },
+          "persistent": { "type": "boolean" },
+          "notes": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
     "ulid": {
       "type": "string",
       "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
@@ -1814,6 +1841,12 @@
                   },
                   "aonid": {
                     "type": "integer"
+                  },
+                  "save": {
+                    "$ref": "#/$defs/snare_save"
+                  },
+                  "damage": {
+                    "$ref": "#/$defs/snare_damage"
                   }
                 },
                 "additionalProperties": false
@@ -1843,6 +1876,12 @@
                   },
                   "aonid": {
                     "type": "integer"
+                  },
+                  "save": {
+                    "$ref": "#/$defs/snare_save"
+                  },
+                  "damage": {
+                    "$ref": "#/$defs/snare_damage"
                   },
                   "count": {
                     "type": "integer",

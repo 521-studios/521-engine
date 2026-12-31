@@ -846,6 +846,11 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   const again = (overlay.effects ?? []).find((e) => e?.entry && keys.has(`${e.target}\u0000${e.entry.id}`));
   if (again) throw new Error(`${overlay.id}: the overlay adds ${again.entry.id} to ${again.target}, which the published record gives`);
   const rules = printedRules(published);
+  // A snare's save DC (fc82.65): its own, or your class DC where a feat says the higher counts.
+  if (snare && Number.isInteger(body.saving_throw?.dc)) {
+    rules.nodes['snares.{app}.dc'] = { base: 0 };
+    rules.effects.push({ target: 'snares.{app}.dc', value: body.saving_throw.dc, bonus_type: 'snares' }, { target: 'snares.{app}.dc', from: 'snares.dc_min', bonus_type: 'snares' });
+  }
   if (overlay.barding) {
     const b = bardingRecord(overlay.barding, variant);
     rules.companion = b.companion;
