@@ -214,6 +214,10 @@ function write(result, { name, license } = {}, graph, drawn) {
   const subclasses = applications.filter((a) => a.record.type === 'subclass')
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), kind: a.record.kind, subclass: refOf(a), ...picked(a), path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
+  // The deity a class's Deity feature holds (fc82.54), written as a subclass is.
+  const deities = applications.filter((a) => a.record.type === 'deity')
+    .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), deity: refOf(a), ...picked(a), path: a.path }))
+    .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   // A class's learned spells (the Wizard's spellbook), cantrips first, then by rank and name. One a person's own effect adds
   // without a name, or a rank from 1 to 10, is skipped and reported.
   const skipped = [];
@@ -253,6 +257,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     feats: feats.map(({ path, ...f }) => f),
     class_features: features.map(({ path, ...f }) => f),
     ...(subclasses.length ? { subclasses: subclasses.map(({ path, ...s }) => s) } : {}),
+    ...(deities.length ? { deities: deities.map(({ path, ...x }) => x) } : {}),
     ...(spellcasting.length ? { spellcasting: spellcasting.map(({ node, ...s }) => s) } : {}),
     // Everything put on the character without a slot (fc82.19 c): by level, then step id. A given feat or class feature
     // is in feats or class_features too, with no slot.
@@ -612,6 +617,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     learnedOf(node).forEach((e, j) => { const apps = from.get(e.id); place(`/character/spellcasting/${i}/learned/${j}`, { app: apps.length === 1 ? apps[0] : apps }); });
   });
   listed('/character/subclasses', subclasses.map((s) => s.path));
+  listed('/character/deities', deities.map((x) => x.path));
   listed('/stat_block/gear', equipped.map((a) => a.path));
   // A list entry names every application (or pick's step) that adds it: its sources are '<record>@<app>'.
   const appsOf = (list, id) => (result.held?.[list] ?? []).find((e) => e.id === id)?.sources.map((src) => src.slice(src.lastIndexOf('@') + 1));

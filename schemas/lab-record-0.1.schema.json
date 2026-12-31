@@ -1034,6 +1034,58 @@
             "additionalProperties": false
           }
         },
+        "deities": {
+          "description": "The deity a class's Deity feature holds (fc82.54: the Cleric's), its own record. Absent when there is none.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "level",
+              "deity"
+            ],
+            "properties": {
+              "level": {
+                "$ref": "#/$defs/level"
+              },
+              "slot": {
+                "$ref": "#/$defs/slot"
+              },
+              "deity": {
+                "$ref": "#/$defs/record_ref"
+              },
+              "picks": {
+                "description": "What the deity's own choices hold, by choice id: its sanctification, and its divine skill where it lists two. Absent when it has none.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "daily": {
+                        "description": "From a daily choice (Ancestral Longevity's skill, fc82.40): it can change at the next daily preparations.",
+                        "const": true
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
         "subclasses": {
           "description": "A class's subclass (fc82.41: the Rogue's racket), its own record; kind is what print calls it, absent on a homemade one. Absent when there is none.",
           "type": "array",
