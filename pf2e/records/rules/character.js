@@ -142,6 +142,8 @@ export default {
     ...Object.fromEntries(SKILLS.map((s) => [`skills.before_class.${s}`, RANK])),
     // A skill the class trains, fixed or picked from its "X or Y" (never its free picks): each adds 1.
     ...Object.fromEntries(SKILLS.map((s) => [`skills.class_trains.${s}`, { base: 0 }])),
+    // Those free picks, for a feat that asks if you were already trained (fc82.71).
+    ...Object.fromEntries(SKILLS.map((s) => [`skills.class_picks.${s}`, { base: 0 }])),
   },
   effects: [
     ...ATTRIBUTES.map((a) => ({ target: `attributes.${a}`, compute: BOOSTED, args: { raw: `boosts.${a}` } })),
@@ -185,7 +187,7 @@ export default {
   expansions: {
     skill: {
       names: { end: '_lore', text: 'not a skill or a Lore' },
-      nodes: { 'skills.before_class.{new}': { base: 1, data: { fold: 'rank' } }, 'rank.skills.{new}': RANK, 'skills.{new}': { base: 0, data: { attribute: 'int' } } },
+      nodes: { 'skills.before_class.{new}': { base: 1, data: { fold: 'rank' } }, 'skills.class_picks.{new}': { base: 0 }, 'rank.skills.{new}': RANK, 'skills.{new}': { base: 0, data: { attribute: 'int' } } },
       effects: [
         { target: 'skills.{new}', from: 'attributes.int', bonus_type: 'ability' },
         proficient('skills.{new}', 'rank.skills.{new}'),

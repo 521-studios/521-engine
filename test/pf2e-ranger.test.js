@@ -362,8 +362,10 @@ test('Ranger Dedication: Hunt Prey and Survival, or another skill when the class
   const as = (cls, name, more = []) => build(ROOT, [choice(1, 'root/level', { number: 2 }), choice(4, 'root/class', refOf(cls)), feat(30, name, 2), ...more], recordFor, { registry: REGISTRY, lists: LISTS });
   for (const name of ['ranger_dedication', 'old_ranger_dedication']) {
     const r = as(FIGHTER, name);
-    assert.deepEqual([r.graph.resolve('rank.skills.survival'), r.graph.view(on('to Seek your hunted prey')).resolve('perception') - r.graph.resolve('perception'), r.open.some((o) => o.slot === `${id(30)}/skill`)], [1, 2, false], name);
+    assert.deepEqual([r.graph.resolve('rank.skills.survival'), r.graph.view(on('to Seek your hunted prey')).resolve('perception') - r.graph.resolve('perception'), r.open.includes(`${id(30)}/skill`)], [1, 2, false], name);
     assert.ok(r.not_encoded.some((x) => x.app === id(30) && /ranger class DC/.test(x.text ?? JSON.stringify(x))), name);
+    const picked = as(FIGHTER, name, [choice(32, `${id(4)}/skills`, { value: 'survival' })]);
+    assert.deepEqual([picked.open.includes(`${id(30)}/skill`), picked.marks.filter((m) => m.code === 'nothing_new').length], [true, 0], `${name}: Survival a free pick`);
     const trained = as(CLASS, name, [choice(31, `${id(30)}/skill`, { value: 'stealth' })]);
     assert.deepEqual([trained.graph.resolve('rank.skills.stealth'), trained.marks.filter((m) => m.slot === `${id(30)}/skill`)], [1, []], name);
   }

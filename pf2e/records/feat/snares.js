@@ -64,10 +64,10 @@ export default [
   // Snare Genius, Player Core 2 p. 22.
   { entry_id: '165c8d76-eb7e-46b6-8359-ea9256e49ae4', nodes: genius.nodes, effects: [...genius.effects, says('snare_genius', 'Snare Genius', 'When a creature critically fails its saving throw against and takes damage from the initial effect of a snare you Crafted and deployed, that creature is off-guard until the end of its next turn.')], choices: [genius.choice] },
   // The older one, Advanced Player's Guide: the same, for a snare that deals damage.
-  { entry_id: '7989abec-8735-44ed-8392-ee9f0eb1c763', nodes: genius.nodes, effects: [...genius.effects, says('snare_genius', 'Snare Genius', "When you Craft and deploy a snare that deals damage, any creature that critically fails its saving throw against the snare's initial effect and takes damage becomes flat-footed until the end of its next turn.")], choices: [genius.choice] },
+  { entry_id: '7989abec-8735-44ed-8392-ee9f0eb1c763', nodes: genius.nodes, effects: [...genius.effects, says('snare_genius_older', 'Snare Genius', "When you Craft and deploy a snare that deals damage, any creature that critically fails its saving throw against the snare's initial effect and takes damage becomes flat-footed until the end of its next turn.")], choices: [genius.choice] },
   // Snare Setter, Player Core 2 p. 22, and the older one, which gives the older Snare Crafting.
   ...[['376c1f66-5756-4e27-a3e9-f361f1e8c329', SNARE_CRAFTING], ['ef1970d2-4434-4b1e-8e8a-7e5e13848fad', LEGACY_SNARE_CRAFTING]].map(([entry_id, crafting]) => ({ entry_id, nodes: { 'feat.{app}.replaced': { base: 0 } }, grants: [crafting],
-    effects: [{ target: 'rank.skills.crafting', op: 'rank', value: 1 }, { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['crafting'] } },
+    effects: [{ target: 'rank.skills.crafting', op: 'rank', value: 1 }, { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['crafting'], picks: true } },
       { target: 'snares.access', op: 'add', entry: { id: 'kobold', name: 'Kobold' } }],
     choices: [{ id: 'skill', level: 1, count: { node: 'feat.{app}.replaced' }, distinct: true, from: { list: 'skills' }, new: 'skill',
       text: 'If you were already trained in Crafting, you instead become trained in a skill of your choice.', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }] })),

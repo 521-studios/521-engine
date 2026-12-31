@@ -759,7 +759,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // A value pick that gives only ranks something else already gives (fc82.44) is marked nothing_new, and stays applied:
   // the character would have the same without it. The newest pick is tried first, against what's left, so of two alike
   // one is marked, whatever the stored order. A rank gives nothing if the rank before its level, increases included, or
-  // another grant at its level is as high. A not_distinct pick has its mark already.
+  // another grant at its level is as high. A not_distinct pick has its mark already. An effect with tally: true only notes that
+  // the pick was made, so it isn't something the pick gives.
   const sourceOf = (p) => `${apps.get(p.app).record.id}@${p.step.id}`;
   const spare = new Set(picks.filter((p) => repeats.has(p.step.id)).map(sourceOf));
   const rankBefore = (lines, base, at) => [...new Set(lines.map((m) => m.level ?? 0))].filter((l) => l < at).sort((a, b) => a - b)
@@ -776,7 +777,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     return rankLines.get(node);
   };
   for (const p of picks.filter((x) => x.step.grant === undefined && !repeats.has(x.step.id)).sort((a, b) => cmp(b.step.id, a.step.id))) {
-    const live = p.effects.filter((e) => inForce(e, p.level));
+    const live = p.effects.filter((e) => inForce(e, p.level) && e.tally !== true);
     if (!live.length || !live.every((e) => e.op === 'rank' && Object.hasOwn(values, e.target))) continue;
     const me = sourceOf(p);
     const by = new Set();
@@ -803,7 +804,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // nothing_new. over_rank: a choice's rank_levels is the lowest level its increases may reach a rank at ({ 3: 7, 4: 15 }).
   const stepOf = new Map(picks.map((p) => [sourceOf(p), p.step.id]));
   for (const p of picks.filter((x) => x.step.grant === undefined).sort((a, b) => cmp(a.step.id, b.step.id))) {
-    const live = p.effects.filter((e) => inForce(e, p.level));
+    const live = p.effects.filter((e) => inForce(e, p.level) && e.tally !== true);
     if (!live.some((e) => e.op === 'increase')) continue;
     const me = sourceOf(p);
     const by = new Set();

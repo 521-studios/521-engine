@@ -56,12 +56,12 @@ export default [
   // Favored Terrain, p. 158. Unimpeded Journey comes at 11th level.
   ...[['0eb15731-7d01-4dca-9135-f2dd5eb4a4c1', 'Unimpeded Journey'], ['819131b6-e376-4c36-a909-8f90b1eaa670', 'Wild Stride']].map(([entry_id, feature]) => ({ entry_id, nodes: { 'ranger.unimpeded_journey': { base: 0 } },
     choices: [{ id: 'terrain', level: 1, text: 'Choose your favored terrain.', options: Object.entries(TERRAINS).map(([name, more]) => ({ id: name.toLowerCase(), name, effects: [
-      says(`favored_terrain_${name.toLowerCase()}`, `Favored Terrain (${name})`, `When in your favored terrain (${name.toLowerCase()}), you can ignore the effects of non-magical difficult terrain. If you have ${feature}, while there ${more}.`),
+      says(`favored_terrain_${name.toLowerCase()}${feature === 'Wild Stride' ? '_older' : ''}`, `Favored Terrain (${name})`, `When in your favored terrain (${name.toLowerCase()}), you can ignore the effects of non-magical difficult terrain. If you have ${feature}, while there ${more}.`),
       ...(name === 'Plains' ? [{ target: 'speed', compute: WHEN_RANKED, args: { rank: 'level', min: 1, node: 'ranger.unimpeded_journey', value: 10 }, bonus_type: 'status', situation: 'in your favored terrain' }] : [])] })) }] })),
   // Hunter's Aim, p. 158: a ranged weapon Strike, so no unarmed attack.
   ...[['0a602308-0645-4ba0-b75d-764fb25a80a1', ' and any lesser cover'], ['aea42e67-f31b-49e7-ad91-d4b163dde1a7', '']].map(([entry_id, cover]) => ({ entry_id,
     effects: [...['simple', 'martial', 'advanced'].map((category) => circumstance('strikes.*.*.attack', 2, "with Hunter's Aim, against your hunted prey", { where: { kind: 'ranged', category } })),
-      says('hunters_aim', "Hunter's Aim", `On Hunter's Aim's ranged weapon Strike against your hunted prey, you ignore its concealed condition${cover}.`)] })),
+      says(cover ? 'hunters_aim' : 'hunters_aim_older', "Hunter's Aim", `On Hunter's Aim's ranged weapon Strike against your hunted prey, you ignore its concealed condition${cover}.`)] })),
   // United Assault, Knights of Lastwall p. 82.
   { entry_id: 'c6c87c70-1dcf-4b08-9173-a8d0c7f15339', effects: ['1 other creature', '2 other creatures', '3 other creatures', '4 or more other creatures']
     .map((who, i) => circumstance('strikes.*.*.damage.0.flat', i + 1, `with United Assault, ${who} damaged the target since the end of its last turn`)) },
@@ -84,7 +84,7 @@ export default [
   // Ranger Dedication, Player Core p. 217 and Core Rulebook p. 228.
   ...[['e00a44c4-b323-4da6-adac-3f3a4de3bc8f', ['Ranger Dedication: "If you gain a warden spell through this archetype, you become trained in spell attacks and spell DCs." Not on the sheet']], ['46fb9a45-4140-4718-b1aa-46d201bd7abf', []]].map(([entry_id, more]) => ({ entry_id,
     nodes: { 'feat.{app}.replaced': { base: 0 } }, grants: [{ id: 'hunt-prey', level: 1, ref: { id: 'pf2e:class-feature:ranger:hunt-prey' } }],
-    effects: [{ target: 'rank.skills.survival', op: 'rank', value: 1 }, { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['survival'] } }],
+    effects: [{ target: 'rank.skills.survival', op: 'rank', value: 1 }, { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['survival'], picks: true } }],
     choices: [{ id: 'skill', level: 1, count: { node: 'feat.{app}.replaced' }, distinct: true, from: { list: 'skills' }, new: 'skill',
       text: 'If you were already trained in Survival, you instead become trained in another skill of your choice.', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }],
     not_encoded: ['Ranger Dedication: "You become trained in ranger class DC." The sheet has only your own class\'s DC', ...more] })),

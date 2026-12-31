@@ -723,7 +723,7 @@ function classRules(published) {
     effects.push({ target: 'class.{app}.skill_slots', compute: SKILL_SLOTS, args: { min: 0, plus: p.additional_skills, trains: `class.${cls}.trains`, skills: Object.keys(SKILL_ATTRIBUTES) } });
     choices.push({ id: 'skills', level: 1, count: { node: 'class.{app}.skill_slots' }, distinct: true, from: { list: 'skills' }, new: 'skill',
       text: "If your class would make you trained in a skill you're already trained in (typically due to your background), you can select another skill to become trained in. (Player Core p. 92)",
-      effects: [rankUp('skills.{pick}', 1)] });
+      effects: [rankUp('skills.{pick}', 1), { target: 'skills.class_picks.{pick}', value: 1, tally: true }] });
   }
 
   const spells = spellRules(c, cls);

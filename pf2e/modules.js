@@ -103,8 +103,9 @@ const byRank = ({ graph, args }) => (args.node !== undefined && graph.resolve(ar
 // the full level from 7th.
 const untrainedImprovisation = ({ graph, args }) => { const l = graph.resolve('level'); return graph.resolve(args.rank) > 0 ? 0 : Math.max(0, l >= 7 ? l : l >= 5 ? l - 1 : l - 2); };
 // Elven Lore (Player Core p. 48): how many of its skills the background, heritage or class trains anyway, each giving
-// another skill in its place.
-const alreadyTrained = ({ graph, args }) => args.skills.filter((s) => graph.resolve(`skills.before_class.${s}`) > 0 || graph.resolve(`skills.class_trains.${s}`) > 0).length;
+// another skill in its place. picks: the class's free picks count too (Ranger Dedication's "if you were already trained").
+const alreadyTrained = ({ graph, args }) => args.skills.filter((s) => graph.resolve(`skills.before_class.${s}`) > 0 || graph.resolve(`skills.class_trains.${s}`) > 0
+  || (args.picks === true && graph.resolve(`skills.class_picks.${s}`) > 0)).length;
 // Sneak attack's dice on a Strike (Player Core p. 165): all of them if the Strike qualifies as printed, or, while any_weapon
 // is above 0 (Ruffian), if its die is within the limit; else none.
 const sneakAttack = ({ graph, args }) => (args.qualifies || (args.max !== undefined && graph.resolve('sneak_attack.any_weapon') > 0 && graph.resolve(args.die) <= args.max) ? graph.resolve('sneak_attack.dice') : 0);
@@ -142,7 +143,7 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:447aa816e94c': whenNode, 'cmp:e59d9f47ca56': whenRanked, 'cmp:98740d49e2f6': armorCheck,
   'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
-  'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:cd62f6605366': alreadyTrained,
+  'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
   'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
   'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie };
 export const PER_DIE = 'cmp:a7c4ca998d78';
@@ -170,7 +171,7 @@ export const FROM_LEVEL = 'cmp:9a9f6d7a2dbd';
 export const SKILL_SLOTS = 'cmp:a83b6db429f6';
 export const BY_RANK = 'cmp:00bbace46ba6';
 export const UNTRAINED_IMPROVISATION = 'cmp:5fcac980cc19';
-export const ALREADY_TRAINED = 'cmp:cd62f6605366';
+export const ALREADY_TRAINED = 'cmp:b7796dca3a43';
 export const SNEAK_ATTACK = 'cmp:77dad2bcbd40';
 export const SMALL_DIE = 'cmp:fe09cd947d7c';
 export const FINESSE_DAMAGE = 'cmp:4df4d85ea58a';
