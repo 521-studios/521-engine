@@ -61,7 +61,7 @@ const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s
 // Each mark's kind (fc82.19, 521-Architect): rule, a departure from the book a GM may approve (red until then); ask, a
 // pick that needs the GM's say on access; fault, something wrong with the records or the build; info, nothing broken.
 const KIND = {
-  off_list: 'rule', off_book: 'rule', over_count: 'rule', over_pool: 'rule', over_max: 'rule', not_distinct: 'rule', repeated: 'rule', given: 'rule', homemade: 'rule', crossed_out: 'rule',
+  off_list: 'rule', off_book: 'rule', over_count: 'rule', over_pool: 'rule', over_max: 'rule', over_rank: 'rule', not_distinct: 'rule', repeated: 'rule', given: 'rule', homemade: 'rule', crossed_out: 'rule',
   superseded: 'info', already_has: 'info', nothing_new: 'info',
 };
 const ASK = 'needs access, ask your GM';
@@ -766,6 +766,21 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     if (![...new Set(live.map((e) => e.target))].every(given)) continue;
     spare.add(me);
     mark('nothing_new', { step: p.step.id, slot: p.slot, by: [...by].sort() });
+  }
+  // over_rank (fc82.48): a choice's rank_levels is the lowest level its increases may reach a rank at ({ 3: 7, 4: 15 }:
+  // master from 7th, legendary from 15th), by the pick's own level. Increases at one level count in step id order, after a
+  // record's own, so the newest is marked. One on a rank already legendary raises nothing, so it isn't.
+  const stepOf = new Map(picks.map((p) => [sourceOf(p), p.step.id]));
+  for (const p of picks.filter((x) => x.choice.rank_levels && x.step.grant === undefined).sort((a, b) => cmp(a.step.id, b.step.id))) {
+    for (const node of new Set(p.effects.filter((e) => e.op === 'increase' && inForce(e, p.level) && Object.hasOwn(values, e.target)).map((e) => e.target))) {
+      const { base, lines } = linesOf(node);
+      const me = sourceOf(p);
+      if (!lines.some((m) => m.source === me)) continue;
+      const counts = lines.filter((m) => !m.temporary && (m.op === 'rank' || (m.level ?? 0) < p.level || m.source === me || !(stepOf.get(m.source) > p.step.id)));
+      const rank = rankBefore(counts, base, p.level + 1);
+      const needs = p.choice.rank_levels[rank];
+      if (needs !== undefined && p.level < needs) mark('over_rank', { step: p.step.id, slot: p.slot, node, rank, needs });
+    }
   }
   // Lists (fc82.2): what the character holds, for the Lab to hide; a pick that adds what a grant or an earlier pick
   // (smaller step id) already gave is marked already_has, and stays applied. A second pick of one value in one distinct

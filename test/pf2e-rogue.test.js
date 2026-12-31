@@ -201,3 +201,9 @@ test('Martial Experience at 11th: a class not trained in every weapon is trained
   // Dex +2: the level alone as the bonus at 10th, 2 + level when trained.
   assert.deepEqual([rank(10, [feat]), rank(11, [feat]), rank(11)], [[0, 12], [1, 15], [0, 2]]);
 });
+
+test('skill increases: master before 7th level is marked (Player Core, Skill Increases)', () => {
+  const up = (...levels) => rogue('thief', { level: 7, more: levels.map((l, i) => choice(30 + i, `${CLASS}/skill-increase-${l}`, { value: 'stealth' })) });
+  const over = (r) => [r.n('rank.skills.stealth'), ...r.marks.filter((m) => m.code === 'over_rank').map((m) => [m.step, m.rank, m.needs])];
+  assert.deepEqual([up(2, 3), up(2, 7)].map(over), [[3, [id(31), 3, 7]], [3]]);
+});
