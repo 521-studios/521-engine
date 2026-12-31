@@ -796,5 +796,6 @@ test('gear data of a wrong shape, or on another target, fails the step', () => {
     assert.match(r.reason, /gear/);
   }
   assert.equal(applyStep(armed(), step('set', { target: STEALTH, value: 3, gear: { runes: [] } })).status, 'failed');
+  for (const name of [5, null, ['q'], { x: 1 }]) for (const gear of [undefined, { runes: [] }]) assert.equal(applyStep(armed(), rename(name, gear)).status, 'failed', "a name that isn't text");
   assert.equal(applyStep(armed(), rename('dagger', { runes: Array(20).fill(rune), material: { ...rune, grade: 'high' }, variant: 'Dagger', ...ids })).status, 'applied');
 });

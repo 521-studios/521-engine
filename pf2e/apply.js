@@ -1297,6 +1297,7 @@ export function applyStep(doc, step) {
   const { value, gear } = params;
   if (value === undefined) return fail('set needs a value');
   const named = GEAR_NAME.test(pointer);
+  if (named && typeof value !== 'string') return fail("a gear line's name is text");
   if (gear !== undefined) {
     const bad = named ? badGear(gear) : "gear goes with a gear line's name";
     if (bad) return fail(bad);
