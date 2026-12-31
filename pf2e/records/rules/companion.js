@@ -13,7 +13,9 @@ export default [
     // "It's trained in its unarmed attacks, unarmored defense, barding, all saving throws, Perception, Acrobatics, and Athletics."
     effects: ['weapons.unarmed', 'armor.unarmored', 'saves.fortitude', 'saves.reflex', 'saves.will', 'perception', 'skills.acrobatics', 'skills.athletics'].map((n) => rank(n, 1)) },
   { id: 'pf2e:companion', name: 'Animal Companion', type: 'companion', source, choices: [
-    { id: 'type', level: 1, from: { type: 'animal_companion' }, text: 'The species of animal you choose is called your companion\'s type.' },
+    { id: 'type', level: 1, from: { type: 'animal_companion',
+      // "You are a member of the leaf order" (the arboreal sapling): companionType's entry names the order.
+      any: [{ on_list: { list: 'druid.orders', only: true } }, { access: ['uncommon', 'rare', 'unique'] }] }, text: 'The species of animal you choose is called your companion\'s type.' },
     // What you call it, in your words: a pick's name.
     { id: 'name', level: 1, optional: true, effects: [] },
   ] },

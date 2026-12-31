@@ -886,7 +886,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(rules.grants?.length ? { grants: [...(overlay.grants ?? []), ...rules.grants.filter((g) => !(overlay.grants ?? []).some((o) => o?.id === g.id))] } : {}),
     ...(rules.not_encoded.length ? { not_encoded: [...(overlay.not_encoded ?? []), ...rules.not_encoded] } : {}),
     // For the companion's own build (fc82.56, pf2e/companion.js).
-    ...(rules.companion ? { companion: rules.companion } : {}),
+    ...(rules.companion ? { companion: rules.companion } : {}), ...(rules.entry ? { entry: rules.entry } : {}),
     // Rule breaks the printed record carries (fc82.28): { id, node, text }, each an off_book mark on its own node.
     ...(rules.breaks?.length ? { breaks: [...(overlay.breaks ?? []), ...rules.breaks] } : {}),
   };

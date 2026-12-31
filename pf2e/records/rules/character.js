@@ -42,6 +42,8 @@ export default {
     // Snares (fc82.65): formulas is every formula known, snares or not; snares.access the traits of uncommon snares a feat gives
     // access to; dc_min the least save DC of a snare you set; survival above 0, Survival can stand for Crafting. The rest are switches a feat sets.
     formulas: { list: true }, 'snares.access': { list: true }, 'snares.crafting': { base: 0 }, 'snares.dc_min': { base: 0 }, 'snares.survival': { base: 0 }, 'snares.ubiquitous': { base: 0 }, 'snares.plentiful': { base: 0 },
+    // The Druid orders you're a member of: an animal companion's access reads it for anyone.
+    'druid.orders': { list: true },
     // Above 0 for a Ranger, for a rule that only a Ranger uses.
     'class.ranger': { base: 0 },
     'stance.haft_striker': { base: 0 }, 'weapons.far_shot': { base: 0 },

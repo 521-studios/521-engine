@@ -205,6 +205,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       const granted = fetch(g.ref);
       if (granted === null) mark('no_such_record', { app: gpath, ref: g.ref });
       if (!granted) continue;
+      if (typeof granted.waits === 'string') { mark('bad_record', { app: gpath, message: granted.waits }); continue; }
       // A granted user record is checked as a picked one is; one that fails is marked and not applied.
       if (isUser(granted, g.ref)) {
         const { ok, errors } = checkUserRecord(granted);

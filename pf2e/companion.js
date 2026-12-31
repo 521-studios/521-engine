@@ -31,9 +31,11 @@ export function companionType(published) {
   const add = (target, name, more = {}) => ({ target, op: 'add', entry: { id: id(name), name, ...more } });
   const skills = list(c.skills).map((s) => id(s?.name));
   const sizes = list(c.sizes).map((s) => s.toLowerCase());
+  const order = /^You are a member of the (\w+) order\.?$/i.exec(c.access ?? '')?.[1];
   return {
     nodes: {}, effects: [], choices: sizes.length > 1 ? [{ id: 'size', level: 1, options: sizes }] : [],
     not_encoded: skills.filter((s) => !Object.hasOwn(SKILL_ATTRIBUTES, s)).map((s) => `Its skill ${s} isn't on the sheet`),
+    ...(order ? { entry: { id: id(order), name: order } } : {}),
     companion: {
       effects: [
         ...['str', 'dex', 'con', 'int', 'wis', 'cha'].filter((a) => Number.isInteger(c[a])).map((a) => ({ target: `attributes.${a}`, value: c[a] })),
@@ -42,7 +44,8 @@ export function companionType(published) {
         ...list(c.speed?.movement).filter((m) => Number.isFinite(m?.value)).map((m) => ({ target: m.movement_type === 'walk' ? 'speed' : `speed.${m.movement_type}`, value: m.value, bonus_type: 'speed' })),
         ...skills.filter((s) => Object.hasOwn(SKILL_ATTRIBUTES, s)).map((s) => ({ target: `rank.skills.${s}`, op: 'rank', value: 1 })),
         ...list(c.traits).map((t) => add('traits', t.name)),
-        ...list(c.senses).map((s) => add('senses', s.name, { ...(s.modifiers?.[0]?.name ? { acuity: s.modifiers[0].name } : {}), ...(Number.isFinite(s.range?.range) ? { range: s.range.range } : {}) })),
+        // The bat's: "the bat can use hearing as a precise sense within this range", on the range, with precise its link.
+        ...list(c.senses).map((s) => [s, s.modifiers?.[0]?.name ?? s.range?.modifiers?.[0]?.links?.[0]?.name]).map(([s, acuity]) => add('senses', s.name, { ...(acuity ? { acuity } : {}), ...(Number.isFinite(s.range?.range) ? { range: s.range.range } : {}) })),
       ],
       grants: list(c.attacks).map(attackRecord).map((part, i) => ({ id: `attack-${i}`, ref: { id: part.id, part } })),
     },
@@ -71,20 +74,23 @@ function make(result) {
   const live = result.applications.filter((a) => !crossed.has(a.path));
   const bases = live.filter((a) => a.record.id === 'pf2e:companion').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
   const under = (a, base) => a.path.startsWith(`${base.path}/`) || a.slot?.startsWith(`${base.path}/`);
-  return bases.flatMap((base, i) => {
-    const type = live.filter((a) => a.slot === `${base.path}/type` && a.record.type === 'animal_companion').sort((a, b) => cmp(a.path, b.path))[0];
-    if (!type) return [];
+  // A homemade type has no companion block (checkUserRecord refuses one), so nothing to build.
+  const typed = bases.map((base) => ({ base, type: live.filter((a) => a.slot === `${base.path}/type` && !a.user && a.record.companion && a.record.json?.animal_companion).sort((a, b) => cmp(a.path, b.path))[0] })).filter((x) => x.type);
+  return typed.map(({ base, type }, i) => {
     // ponytail: a stage goes to the first companion. A second is marked today; Beastmaster needs a choice of which.
-    const parts = live.filter((a) => a.record.companion && (a === type || (a.record.type !== 'animal_companion' && (under(a, base) || (i === 0 && !bases.some((b) => under(a, b)))))));
+    // Two feats that give one stage give it once.
+    const parts = live.filter((a) => a.record.companion && (a === type || (a.record.type !== 'animal_companion' && (under(a, base) || (i === 0 && !bases.some((b) => under(a, b)))))))
+      .filter((a, n, all) => all.findIndex((b) => b.record.id === a.record.id) === n);
     start();
     const steps = [{ kind: 'choice', id: 'level', v: 1, params: { slot: 'root/level', pick: { number: result.level } } },
       ...parts.map((a) => ({ kind: 'give', id: a.path, v: 1, params: { level: Math.max(1, a.level), record: { id: a.record.id, part: { ...a.record.companion, id: a.record.id, name: a.record.name ?? a.record.json?.name, type: 'companion' } } } }))];
-    return [{ base, type, result: build(root, steps, (ref) => ref.part ?? null, { registry }) }];
+    return { base, type, result: build(root, steps, (ref) => ref.part ?? null, { registry }) };
   });
 }
 
 // character.companions. write: characterDocument, for the companion's own stat block.
-export function companionSection(result, write, place) {
+export function companionSection(result, write, place, skipped) {
+  for (const a of result.applications) if (a.user && a.record.type === 'animal_companion') skipped.push({ list: 'companions', id: a.path, why: 'a homemade companion type' });
   const rows = companionBuilds(result).map(({ base, type, result: own }, i) => {
     const at = `/character/companions/${i}`;
     const c = type.record.json.animal_companion;
@@ -100,6 +106,7 @@ export function companionSection(result, write, place) {
       return SIZES[n] ?? s;
     });
     stat_block.creature_type.size = [...new Set(grown)].join(' or ');
+    stat_block.creature_type.rarity = list(c.traits).map((t) => t.name).find((t) => ['Uncommon', 'Rare', 'Unique'].includes(t)) ?? 'Common';
     stat_block.sources = type.record.json.sources ?? [];
     // node is in the companion's graph, companionBuilds(result)[companion].result.graph.
     for (const [p, x] of Object.entries(paths)) if (p.startsWith('/stat_block')) place(`${at}${p}`, { ...x, companion: i });

@@ -303,7 +303,7 @@ function write(result, { name, license } = {}, graph, drawn) {
   if (familiar) character.familiar = familiar;
   const snares = snaresSection({ result, value, crossed: crossedOut, learnedRef, skipped, place, cmp });
   if (snares) character.snares = snares;
-  const companions = companionSection(result, characterDocument, place);
+  const companions = companionSection(result, characterDocument, place, skipped);
   if (companions) character.companions = companions;
   const featApps = feats.map((f) => f.path);
   const featureApps = features.map((f) => f.path);

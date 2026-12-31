@@ -1,5 +1,4 @@
-// Animal companions (fc82.56; Player Core pp. 206-211), a second build from the owner's. The horse and scorpion are written to the
-// parser's schema (PFSRD2-Parser-remx) with made-up ids, until the published records are in pfsrd2-data.
+// Animal companions (fc82.56; Player Core pp. 206-211), a second build from the owner's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,19 +12,15 @@ import { validate } from './helpers/json-schema.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const read = (p) => json(`./fixtures/character/published/${p}.json`);
-const attack = (weapon, die, damage_type, traits = [], more = []) => ({ type: 'stat_block_section', subtype: 'attack', name: 'Melee', attack_type: 'melee', weapon, traits: traits.map((name) => ({ type: 'trait', name })), damage: [{ type: 'stat_block_section', subtype: 'attack_damage', formula: die, damage_type }, ...more] });
-const type = (n, name, page, c) => ({ type: 'animal_companion', name, aonid: n, 'game-obj': 'AnimalCompanions', 'game-id': String(n).padStart(32, '0'), 'entry-id': `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, edition: 'remastered',
-  sources: [{ type: 'source', name: 'Player Core', page }], animal_companion: { type: 'stat_block_section', subtype: 'animal_companion', name, traits: ['Animal', 'Minion'].map((t) => ({ type: 'trait', name: t })), int: -4, wis: 1, cha: 0, ...c } });
-const speed = (movement_type, value) => ({ type: 'stat_block_section', subtype: 'speeds', movement: [{ type: 'stat_block_section', subtype: 'speed', name: `${value} feet`, movement_type, value }] });
-const sense = (name, more) => ({ type: 'stat_block_section', subtype: 'ability', ability_type: 'special_sense', name, ...more });
-const HORSE = type(76, 'Horse', 209, { sizes: ['Medium', 'Large'], attacks: [attack('hoof', '1d6', 'bludgeoning', ['Agile'])], str: 3, dex: 2, con: 2, hit_points: 8, skills: [{ name: 'Survival' }],
-  senses: [sense('low-light vision'), sense('scent', { modifiers: [{ name: 'imprecise' }], range: { range: 30, unit: 'feet', text: '30 feet' } })], speed: speed('walk', 40), mount: { type: 'stat_block_section', subtype: 'companion_mount' }, support_benefit: { text: 'Until the start of your next turn…' } });
-const SCORPION = type(78, 'Scorpion', 210, { sizes: ['Small'], attacks: [attack('stinger', '1d6', 'piercing', [], [{ joiner: 'plus', effect: 'poison', notes: 'see Special' }]), attack('pincer', '1d6', 'slashing', ['Agile'])], str: 3, dex: 3, con: 1, hit_points: 6, skills: [{ name: 'Stealth' }],
-  senses: [sense('darkvision')], speed: speed('walk', 30), special: [{ text: "The scorpion's stinger attack deals an additional 1d4 poison damage." }], support_benefit: { text: 'Your scorpion drips poison…' } });
+// Published records from the parser (PFSRD2-Parser #458), which have no entry-id until pfsrd2-data gives them one: a made-up one here.
+const type = (name) => { const p = read(`animal_companions/player_core/${name}`); return { ...p, 'entry-id': p['entry-id'] ?? `00000000-0000-4000-8000-${String(p.aonid).padStart(12, '0')}` }; };
+const TYPES = 'horse scorpion bat shark arboreal_sapling riding_drake'.split(' ').map(type);
+const [HORSE, SCORPION, BAT, SHARK, SAPLING, DRAKE] = TYPES;
+const [DRUID, LEAF, ANIMAL] = ['classes/player_core/druid', 'subclasses/player_core/leaf', 'subclasses/player_core/animal'].map(read);
 const COMPANION = read('feats/player_core/animal_companion');
 const MATURE = read('feats/player_core/mature_animal_companion_druid');
 const HUMAN = read('ancestries/player_core/human');
-const published = new Map([read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, HORSE, SCORPION].map((p) => [p['entry-id'], p]));
+const published = new Map([read('weapons/player_core/fist'), COMPANION, MATURE, HUMAN, DRUID, LEAF, ANIMAL, ...TYPES].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
@@ -99,6 +94,47 @@ test('crossed out: the mature stage goes back to young, and without its type or 
   const steps = [horse, give(20, MATURE)];
   const after = (app) => companions(hero(4, ...steps, cross(50, app)))?.map((c) => c.stage);
   assert.deepEqual([after(`${id(20)}/mature`), after(id(11)), after(AT)], [['young'], undefined, undefined]);
+});
+
+test('an uncommon type asks the GM, except the sapling for a member of the leaf order', () => {
+  const asks = (r) => r.marks.filter((m) => m.code === 'off_list' && m.step === id(11)).map((m) => [m.kind, m.reason]);
+  const of = (p, ...more) => hero(1, choice(11, `${AT}/type`, refOf(p)), ...more);
+  const order = (p) => [choice(3, 'root/class', refOf(DRUID)), choice(4, `${id(3)}/druidic-order/order`, refOf(p))];
+  const ASK = [['ask', 'needs access, ask your GM: uncommon']];
+  assert.deepEqual([of(HORSE), of(DRAKE), of(SAPLING), of(SAPLING, ...order(LEAF)), of(SAPLING, ...order(ANIMAL)), of(DRAKE, ...order(LEAF))].map(asks), [[], ASK, ASK, [], ASK, ASK]);
+  assert.deepEqual([HORSE, DRAKE].map((p) => companions(of(p))[0].stat_block.creature_type.rarity), ['Common', 'Uncommon']);
+});
+
+test("the Animal order's own feat gives one", () => {
+  const r = hero(1, choice(3, 'root/class', refOf(DRUID)), choice(4, `${id(3)}/druidic-order/order`, refOf(ANIMAL)), choice(11, `${id(4)}/feat/companion/type`, refOf(BAT)));
+  assert.deepEqual(companions(r).map((c) => c.name), ['Bat']); // the given feat's has no type yet, so isn't listed
+});
+
+test("the bat's precise echolocation, and a shark with only a swim Speed and two scents", () => {
+  const [bat, shark] = [BAT, SHARK].map((p) => companions(hero(1, choice(11, `${AT}/type`, refOf(p))))[0].stat_block);
+  const senses = (b) => b.senses.special_senses.map((s) => [s.name, s.modifiers?.[0].name, s.range?.range]);
+  assert.deepEqual(senses(bat), [['echolocation', 'precise', 20], ['low-light vision', undefined, undefined]]);
+  assert.deepEqual([senses(shark), shark.offense.speed.movement.map((m) => m.name)], [[['blood scent', undefined, undefined], ['scent', 'imprecise', 60]], ['swim 40 feet']]);
+});
+
+test('one stage from two feats counts once, and goes to the companion that has a type', () => {
+  const once = companions(hero(4, horse, give(20, MATURE)));
+  assert.deepEqual(companions(hero(4, horse, give(20, MATURE), give(21, MATURE))), once);
+  const later = hero(4, give(20, MATURE), give(30, COMPANION), choice(31, `${id(30)}/companion/type`, refOf(SCORPION)));
+  assert.deepEqual(companions(later).map((c) => [c.name, c.stage, c.stat_block.creature_type.size]), [['Scorpion', 'mature', 'Medium']]);
+});
+
+test('a homemade type is skipped and reported, never thrown', () => {
+  for (const json of [undefined, {}, { animal_companion: null }, { animal_companion: { name: 'Dog' } }]) {
+    const lab = { lab: 'abc', name: 'Dog' };
+    const r = build(ROOT, [choice(1, 'root/level', { number: 1 }), give(10, COMPANION), choice(11, `${AT}/type`, lab)], (ref) => (ref.lab ? { id: 'user:t', name: 'Dog', type: 'animal_companion', ...(json ? { json } : {}) } : recordFor(ref)), { registry: REGISTRY });
+    assert.deepEqual([companions(r), doc(r).skipped], [undefined, [{ list: 'companions', id: id(11), why: 'a homemade companion type' }]]);
+  }
+});
+
+test('a grant of a grade print does not have is marked, and not applied', () => {
+  const r = build(ROOT, [{ kind: 'give', id: id(10), v: 1, params: { record: { json: { name: 'Mine', grants: [{ id: 'g', ref: { id: 'x' } }] } } } }], (ref) => (ref.id === 'x' ? { id: 'x', waits: 'no such grade' } : recordFor(ref)), { registry: REGISTRY });
+  assert.deepEqual([r.marks.filter((m) => m.code === 'bad_record').map((m) => m.message), r.applications.some((a) => a.record.id === 'x')], [['no such grade'], false]);
 });
 
 test('a second Animal Companion is marked, and stands beside the first', () => {
