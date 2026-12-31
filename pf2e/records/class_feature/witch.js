@@ -1,5 +1,5 @@
 // The Witch's class features (in its class record, Player Core p. 178), as the Wizard's (class_feature/wizard.js).
-import { FAMILIAR, FAMILIAR_ABILITIES } from '../../rules.js';
+import { FAMILIAR, FAMILIAR_ABILITIES, spellList } from '../../rules.js';
 
 const WITCH = { name: 'Witch', entry_id: '83e0336b-a7d3-4454-849c-053f085db34e', game_id: '88b7cecfd6d7e43e6b4f78e7fb08f364', version: '1.0', book: 'Player Core', page: 178 };
 const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:witch:${id}`, name, type: 'class_feature', class: WITCH, feature: name, ...rest });
@@ -8,7 +8,7 @@ const LEARNED = 'spellcasting.witch.learned';
 const TRADITION = 'spellcasting.witch.tradition';
 const ASK = ['uncommon', 'rare', 'unique'];
 // A spell of the patron's tradition, which the patron puts on that list.
-const OURS = { type: 'spell', any_trait: { list: TRADITION, empty: 'choose a patron first' } };
+const OURS = { type: 'spell', any: spellList({ any_trait: { list: TRADITION, empty: 'choose a patron first' } }) };
 const teach = (id, level, count, from) => ({ id, level, count, adds: LEARNED, from: { ...OURS, ...from, access: ASK } });
 const SPELL = ['cantrip', 'focus'];
 const hex = (id, name, aonid) => ({ id, name, effects: [{ target: 'spells.focus', op: 'add', entry: { id: `witch:${id}`, name: name.toLowerCase(), aonid, class: 'witch', block: 'Witch Hexes' } }] });

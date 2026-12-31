@@ -27,7 +27,7 @@ const familiar = {
       options: [{ id: 'land', name: 'Land' }, { id: 'aquatic', name: 'Aquatic', effects: [add('traits', 'aquatic', 'Aquatic'), { target: 'familiar.speed.land', value: -25 }, { target: 'familiar.speed.swim', value: 25, bonus_type: 'speed' }, { target: 'familiar.aquatic', value: 1 }] }] },
     { id: 'specific', level: 1, optional: true, from: { type: 'specific_familiar', access: ['uncommon', 'rare'] },
       text: "Any character can gain a specific familiar so long as they already have a familiar with at least the required number of abilities. Once you've selected a specific familiar, you can't change it without losing your familiar. You can never swap out any of its granted or unique abilities. If your familiar gains more abilities than are necessary for that specific familiar, you can use the remaining abilities to select familiar and master abilities as normal." },
-    { id: 'abilities', level: 1, daily: true, pool: 'familiar.abilities', from: { type: 'familiar_ability', not_traits: ['leshy_familiar', 'leshy_familiar_older'] },
+    { id: 'abilities', level: 1, daily: true, pool: 'familiar.abilities', from: { type: 'familiar_ability', not_traits: ['leshy_familiar', 'leshy_familiar_older', 'elemental_familiar'] },
       text: "If your pet is an animal that naturally has one of these abilities (for instance, an owl has a fly Speed), you must select that ability. Your pet can't be an animal that naturally has more pet abilities than the maximum. You can't swap out abilities that are innate to your familiar. For example, you couldn't choose not to give a raven familiar flying." },
   ],
 };

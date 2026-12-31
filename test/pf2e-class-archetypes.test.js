@@ -35,7 +35,7 @@ const [SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW] = ['archetypes/war_of_immortals
 const [HARBINGER, CLERIC, CREED, HARBINGER_FEAT] = ['archetypes/divine_mysteries/battle_harbinger', 'classes/player_core/cleric', 'subclasses/divine_mysteries/battle_creed', 'feats/divine_mysteries/battle_harbinger_dedication'].map(read);
 const [WAR_MAGE, WIZARD, BATTLE_MAGIC, WAR_MAGE_FEAT] = ['archetypes/battlecry/war_mage', 'classes/player_core/wizard', 'subclasses/player_core/school_of_battle_magic', 'feats/battlecry/war_mage_dedication'].map(read);
 const [RUNELORD, RUNE_MAGIC, RUNE_FEAT, SCHOOL_FEAT] = ['archetypes/rival_academies/runelord', 'subclasses/rival_academies/school_of_thassilonian_rune_magic', 'feats/rival_academies/runelord_dedication', 'feats/player_core/advanced_school_spell'].map(read);
-const published = new Map([RUNELORD, RUNE_MAGIC, RUNE_FEAT, SCHOOL_FEAT, WAR_MAGE, WIZARD, BATTLE_MAGIC, WAR_MAGE_FEAT, HARBINGER, CLERIC, CREED, HARBINGER_FEAT, SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW, WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
+const published = new Map([read('feats/rage_of_elements/elementalist_dedication'), RUNELORD, RUNE_MAGIC, RUNE_FEAT, SCHOOL_FEAT, WAR_MAGE, WIZARD, BATTLE_MAGIC, WAR_MAGE_FEAT, HARBINGER, CLERIC, CREED, HARBINGER_FEAT, SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW, WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES, weapons: [['scimitar', 'Martial'], ['scythe', 'Martial'], ['glaive', 'Martial'], ['crossbow', 'Simple'], ['sickle', 'Simple'], ['sawtooth_saber', 'Advanced']].map(([w, category]) => ({ id: w, name: w, category })) };
@@ -146,23 +146,26 @@ test('the order of the steps changes nothing, and refsOf names what it fixes', (
 });
 
 test('an archetype of another class is marked; one whose prerequisite isn\'t a class is an ask; both say they aren\'t read', () => {
-  const unread = (r) => r.not_encoded.flatMap((x) => x.rules).filter((l) => /archetype|Unread|Elementalist/.test(l));
+  const unread = (r) => r.not_encoded.flatMap((x) => x.rules).filter((l) => /archetype|Unread|Loose/.test(l));
   const mine = { ...JSON.parse(JSON.stringify(AVENGER)), name: 'Unread', 'entry-id': '00000000-0000-4000-8000-000000000014' }; // any Rogue's nobody has read
   published.set(mine['entry-id'], mine);
-  const [a, e] = [mine, ELEMENTALIST].map((archetype) => ranger({ archetype, deity: null }));
+  // A made-up one: every published one of that kind may be read some day.
+  const loose = { ...JSON.parse(JSON.stringify(ELEMENTALIST)), name: 'Loose', 'entry-id': '00000000-0000-4000-8000-000000000021', 'game-id': 'f'.repeat(32) };
+  published.set(loose['entry-id'], loose);
+  const [a, e] = [mine, loose].map((archetype) => ranger({ archetype, deity: null }));
   assert.deepEqual([a.said, unread(a)], [[['off_list', 'rule', 'class is not ranger']], ["Unread: its rules aren't read yet"]]);
-  assert.deepEqual([e.said, unread(e)], [[['off_list', 'ask', 'needs access, ask your GM: its prerequisite']], ["Elementalist: its rules aren't read yet"]]);
-  assert.deepEqual([a, e].map((r) => [skills(r)[0], r.c.class_archetype.archetype.name]), [[1, 'Unread'], [1, 'Elementalist']]);
+  assert.deepEqual([e.said, unread(e)], [[['off_list', 'ask', 'needs access, ask your GM: its prerequisite']], ["Loose: its rules aren't read yet"]]);
+  assert.deepEqual([a, e].map((r) => [skills(r)[0], r.c.class_archetype.archetype.name]), [[1, 'Unread'], [1, 'Loose']]);
 });
 
 test('every archetype\'s drops and fixes name parts of its own class, and a fix is the record it names', () => {
-  const CLASSES = { [VINDICATOR['entry-id']]: RANGER, [AVENGER['entry-id']]: ROGUE, [WARRIOR['entry-id']]: FIGHTER, [SENESCHAL['entry-id']]: WITCH, [HARBINGER['entry-id']]: CLERIC, [WAR_MAGE['entry-id']]: WIZARD, [RUNELORD['entry-id']]: WIZARD };
+  const CLASSES = { [VINDICATOR['entry-id']]: RANGER, [AVENGER['entry-id']]: ROGUE, [WARRIOR['entry-id']]: FIGHTER, [SENESCHAL['entry-id']]: WITCH, [HARBINGER['entry-id']]: CLERIC, [WAR_MAGE['entry-id']]: WIZARD, [RUNELORD['entry-id']]: WIZARD, [ELEMENTALIST['entry-id']]: WIZARD };
   const AT = { 'patron/patron': SHADOW, 'deity/deity': DEITY.sarenrae };
   const all = OVERLAYS.filter((o) => o.drops || o.fixes);
   assert.deepEqual(all.map((o) => o.entry_id), Object.keys(CLASSES));
   for (const o of all) {
     const cls = recordFor(refOf(CLASSES[o.entry_id]));
-    for (const d of o.drops) {
+    for (const d of o.drops ?? []) {
       const grant = d.grant && cls.grants.find((g) => g.id === d.grant);
       assert.ok(!d.grant || grant, d.name);
       // at: the record a player picks there, a patron or a deity; not every patron has a choice of spell.
@@ -170,7 +173,7 @@ test('every archetype\'s drops and fixes name parts of its own class, and a fix 
       const on = d.grant && (d.effects || d.choice) ? recordFor(grant.ref) : cls;
       assert.ok((d.effects ?? []).every((t) => on.effects.some((e) => e.target === t)) && (!d.choice || on.choices.some((c) => c.id === d.choice)), d.name);
     }
-    for (const f of o.fixes) {
+    for (const f of o.fixes.filter((x) => x.slot !== 'druid-feat-2' && x.slot !== 'witch-feat-2')) { // the Elementalist's, for its other classes
       const [grant, slot] = f.slot.includes('/') ? f.slot.split('/') : [undefined, f.slot];
       const at = grant ? recordFor(cls.grants.find((g) => g.id === grant).ref) : cls;
       assert.ok(at.choices.some((c) => c.id === slot), f.slot);
@@ -180,7 +183,7 @@ test('every archetype\'s drops and fixes name parts of its own class, and a fix 
 });
 
 test('crossed out, every archetype leaves its class as it was: nothing it gave, filled in or replaced', () => {
-  for (const [arch, cls] of [[VINDICATOR, RANGER], [AVENGER, ROGUE], [WARRIOR, FIGHTER], [SENESCHAL, WITCH], [HARBINGER, CLERIC], [WAR_MAGE, WIZARD], [RUNELORD, WIZARD]]) {
+  for (const [arch, cls] of [[VINDICATOR, RANGER], [AVENGER, ROGUE], [WARRIOR, FIGHTER], [SENESCHAL, WITCH], [HARBINGER, CLERIC], [WAR_MAGE, WIZARD], [RUNELORD, WIZARD], [ELEMENTALIST, WIZARD]]) {
     const make = (...more) => build(ROOT, [choice(1, 'root/level', { number: 9 }), choice(4, 'root/class', cls), ...more], recordFor, { registry: REGISTRY, lists: LISTS });
     const see = (r) => [r.applications.filter((a) => !a.ended && a.path !== ARCH).map((a) => a.path).sort(), r.graph.names().filter((n) => n.startsWith('rank.') && !n.endsWith('_lore')).map((n) => [n, r.graph.resolve(n)]), r.open.filter((s) => !s.startsWith(`${ARCH}/`))];
     assert.ok(JSON.stringify(see(make(choice(5, `${CLASS}/class-archetype`, arch)))) !== JSON.stringify(see(make())), arch.name);

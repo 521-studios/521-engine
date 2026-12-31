@@ -2,7 +2,7 @@
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
 import { NO_RULES, OVERLAYS } from './records/index.js';
-import { COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, wardenSpell } from './rules.js';
+import { ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
 import { CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
 import { HUNTED_PREY, OFF_GUARD, defaultStrikes, strikeRules } from './strikes.js';
 import { itemRunes } from './apply.js';
@@ -257,7 +257,9 @@ function spellRecord(published) {
   const own = { name: published.name, level: s.rank, traits };
   // alternate: the other edition's AoN id, for a list that names that one.
   const other = published.alternate_link?.aonid;
-  return { id: published['entry-id'] ?? published['game-id'], type: 'spell', ...own, ...(Number.isInteger(other) ? { alternate: other } : {}), entry: { id: spellId(published.name), ...own, aonid: published.aonid }, json: published, effects: [] };
+  // The elementalist's list isn't a trait, so the entry, which the sheet shows, doesn't have it (fc82.66).
+  const elemental = list(s.spell_access).some((a) => a?.access_type === 'spell_list' && a.name === 'elemental') ? { traits: [...traits, 'elemental_list'] } : {};
+  return { id: published['entry-id'] ?? published['game-id'], type: 'spell', ...own, ...elemental, ...(Number.isInteger(other) ? { alternate: other } : {}), entry: { id: spellId(published.name), ...own, aonid: published.aonid }, json: published, effects: [] };
 }
 
 // The spells a curriculum prints ("1st: *alarm*, *charm*"), each with its link; missing: the ones without one.
@@ -273,22 +275,10 @@ function curriculum(section) {
   for (const x of list(section?.sections)) { const more = curriculum(x); spells.push(...more.spells); missing.push(...more.missing); }
   return { spells, missing };
 }
-// The book spells and prepared spells a school adds (Player Core pp. 194-198): at 1st level a curriculum cantrip and two 1st-rank
-// spells, then one spell of each new rank; and one more cantrip and spell of each rank prepared, from any of the
-// curriculum's in the book.
-const LEARNED = 'spellcasting.wizard.learned';
 const TAUGHT = 'spellcasting.wizard.curriculum';
-const ON_CURRICULUM = { list: TAUGHT, off: "not in your school's curriculum" };
-// The extra slots, a node for each rank, so a slot traded away (Spell Blending) can be one of them.
-const EXTRA = (r) => `spellcasting.wizard.curriculum_slots.${r}`;
-const CURRICULUM_CHOICES = [
-  { id: 'curriculum-cantrip', level: 1, adds: LEARNED, from: { type: 'spell', traits: ['cantrip'], on_list: ON_CURRICULUM } },
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `curriculum-${r}`, level: 2 * r - 1, ...(r === 1 ? { count: 2 } : {}), adds: LEARNED, from: { type: 'spell', level: { min: r, max: r }, not_traits: ['cantrip'], on_list: ON_CURRICULUM } })),
-  { id: 'prepare-curriculum-cantrip', level: 1, daily: true, prepares: { class: 'wizard', cantrips: true }, from: { list: LEARNED, traits: ['cantrip'], on_list: ON_CURRICULUM } },
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((r) => ({ id: `prepare-curriculum-${r}`, level: 2 * r - 1, daily: true, count: { node: EXTRA(r) }, prepares: { class: 'wizard', rank: r }, from: { list: LEARNED, level: { max: r }, not_traits: ['cantrip'], on_list: ON_CURRICULUM } })),
-];
+// Worked out when asked for: goja's bundle loads this file before rules.js.
+const schoolChoices = () => curriculumChoices({ on_list: { list: TAUGHT, off: "not in your school's curriculum" } });
 
-const ADVANCED_SCHOOL_SPELL = 'aea0a596-dd95-4501-b077-ec7f62bbf92f';
 function schoolRules(published) {
   const s = published?.subclass;
   if (published?.type !== 'subclass' || s?.class !== 'Wizard' || s.kind !== 'Arcane School') return undefined;
@@ -333,9 +323,8 @@ function schoolRules(published) {
   }
   if (!taught.size && !choices.length) return { nodes: {}, effects, choices, not_encoded };
   effects.push(...[...taught.values()].map((entry) => ({ target: TAUGHT, op: 'add', entry })));
-  const ranks = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-  effects.push(...ranks.map((r) => ({ target: EXTRA(r), value: 1, level: 2 * r - 1 })));
-  return { nodes: { [TAUGHT]: { list: true }, ...Object.fromEntries(ranks.map((r) => [EXTRA(r), { base: 0 }])) }, effects, choices: [...choices, ...CURRICULUM_CHOICES], not_encoded };
+  effects.push(...schoolSlots.effects);
+  return { nodes: { [TAUGHT]: { list: true }, ...schoolSlots.nodes }, effects, choices: [...choices, ...schoolChoices()], not_encoded };
 }
 
 // A Witch's patron from print (fc82.58; Player Core pp. 182-184), all 26: its tradition (a list, spellcasting.witch.tradition,
@@ -770,7 +759,7 @@ function classRules(published) {
   }
 
   // A class archetype (fc82.66): one, at 1st level, whose prerequisite is this class. One whose prerequisite isn't a class by name is the GM's call.
-  choices.push({ id: 'class-archetype', level: 1, optional: true, from: { type: 'archetype', any: [{ class: cls }, { traits: [UNREAD_PREREQUISITE], access: [UNREAD_PREREQUISITE] }] } });
+  choices.push({ id: 'class-archetype', level: 1, optional: true, from: { type: 'archetype', any: [{ class: cls }, { traits: [`for_${cls}`] }, { traits: [UNREAD_PREREQUISITE], access: [UNREAD_PREREQUISITE] }] } });
 
   const spells = spellRules(c, cls);
   Object.assign(nodes, spells.nodes);

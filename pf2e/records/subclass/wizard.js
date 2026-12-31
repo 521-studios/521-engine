@@ -1,7 +1,7 @@
 // The Wizard's arcane theses (Player Core p. 195) and the one school whose rules are its own text. Every other school's are
 // read from print (schoolRules in pf2e/records.js).
 import { HALF_LEVEL_MIN_1 } from '../../modules.js';
-import { FAMILIAR_ABILITIES } from '../../rules.js';
+import { FAMILIAR_ABILITIES, spellList } from '../../rules.js';
 
 const ability = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const FAMILIAR = { name: 'Familiar', entry_id: '15a1fa59-5c91-4e36-965d-db8c05a2c37d', game_id: '372ea947cdb0a74b282230be2ee5b91d', version: '1.0', book: 'Player Core', page: 201 };
@@ -55,7 +55,7 @@ export default [
   // School of Unified Magical Theory
   { entry_id: '89146c15-bdc0-47f3-beb6-42c0e8e4b75c',
     choices: [{ id: 'feat', level: 1, feat_kind: 'class', from: { type: 'feat', traits: ['wizard'], level: { max: 1 } } },
-      { id: 'book-1', level: 1, adds: 'spellcasting.wizard.learned', from: { type: 'spell', traits: ['arcane'], not_traits: ['cantrip', 'focus'], level: { min: 1, max: 1 }, access: ['uncommon', 'rare', 'unique'] } }],
+      { id: 'book-1', level: 1, adds: 'spellcasting.wizard.learned', from: { type: 'spell', any: spellList({ traits: ['arcane'] }), not_traits: ['cantrip', 'focus'], level: { min: 1, max: 1 }, access: ['uncommon', 'rare', 'unique'] } }],
     effects: [ability('unified_magical_theory', 'School of Unified Magical Theory', 'Instead of using Drain Bonded Item only once per day, you can use it once per day for each rank of spell you can cast, recalling a spell of that rank each time.')],
     not_encoded: ['School of Unified Magical Theory: "you don\'t have curriculum spells and can\'t benefit from abilities that specifically affect them." Not checked'] },
 ];

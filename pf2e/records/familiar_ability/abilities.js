@@ -161,6 +161,16 @@ const OLDER_LESHY = [
   ["verdant_burst_older", "Verdant Burst", "When your familiar dies, it releases its primal energy to cast the 3-action version of heal, heightened to a level 1 lower than your highest-level spell slot. The heal spell gains a status bonus equal to twice the spell's level to the Hit Points it restores to plants. You must be able to cast 2nd-level spells using spell slots to select this familiar ability.", RULES.verdant_burst.needs],
 ];
 
+// The elementalist's (Elemental Familiar, Rage of Elements p. 59, fc82.66), which only that feat's choice offers.
+const ELEMENTAL = [
+  ["Air", "If your familiar stays completely still for 1 round, it becomes invisible until it next takes an action. Any motion, even being moved or carried by another creature, ends this effect."],
+  ["Earth", "Your familiar gains resistance to physical damage (except adamantine) equal to half your level."],
+  ["Fire", "Your familiar sheds bright light in a 20-foot radius (and dim light for the next 20 feet) and emits warmth. Creatures who remain within a 15-foot emanation don't take damage from severe environmental cold."],
+  ["Metal", "Your familiar gains resistance to physical damage from metal weapons equal to half your level."],
+  ["Water", "Your familiar can move through a gap at least 2 inches wide without Squeezing and can Squeeze through a gap at least 1 inch wide."],
+  ["Wood", "If your familiar remains in bright light for 1 round, it gains fast healing equal to half your level. Once it is out of bright light, this effect ends."],
+];
+
 const record = (id, name, page, kind, text, rest, book = 'Player Core') => ({ id: `pf2e:familiar-ability:${id}`, name, type: 'familiar_ability', ends_with_parent: true, kind, text, source: { book, page }, ...rest, ...RULES[id] });
 
 // Pet, p. 259: its own creature, beside a familiar (rules/familiar.js), with two of page 259's abilities for good.
@@ -176,5 +186,6 @@ export default [
   ...OTHERS.map(([id, name, aonid, page, kind, text, book]) => record(id, name, page, kind, text, { aonid }, book)),
   ...LESHY.map(([id, name, text]) => record(id, name, 130, 'familiar', text, { traits: ['leshy_familiar', ...(id === 'grasping_tendrils' ? ['leshy_familiar_older'] : [])] })),
   ...OLDER_LESHY.map(([id, name, text, needs]) => record(id, name, 124, 'familiar', text, { traits: ['leshy_familiar_older'], ...(needs ? { needs } : {}) }, "Advanced Player's Guide")),
+  ...ELEMENTAL.map(([name, text]) => record(`elemental_${name.toLowerCase()}`, name, 59, 'familiar', text, { traits: ['elemental_familiar', name.toLowerCase()], effects: [add('traits', name.toLowerCase(), name)] }, 'Rage of Elements')),
   PET_FEAT,
 ];
