@@ -686,3 +686,10 @@ So both fit the 250 ms budget, though a busy machine measured 150 spells at up t
   - Its AC and saves are yours less every circumstance and status bonus and penalty that counts, always-on or switched on in `play()`; item and untyped ones stay. Perception, Acrobatics and Stealth are level + 3, or + the spellcasting attribute of the class that gives it if that's higher.
   - What an ability needs (`needs` on its record: another ability, a node's range, or an entry on a list, `pick` naming the choice whose answer it is, as Speech's language you know) is a `prerequisite` rule mark from `withPrerequisites`, never a block. "An animal that naturally has one of these abilities, you must select that ability" is the choice's text and isn't checked.
   - Cantrip Connection, Spell Battery and Accompanist change the character's own numbers. Spell Battery's ranks go by level, which is right for a class with all ten.
+- **The Druid and its orders** (fc82.61 PR 1, agreed with 521-Architect; Player Core pp. 122-127):
+  - Spells work as the Cleric's: no spellbook, each slot takes a primal spell of its rank or lower, and an uncommon one is an `ask` unless it's learned.
+  - An order is a subclass picked on the Druidic Order feature. `orderRules` in `pf2e/records.js` reads all 13 published ones, the remastered ones by section and the legacy ones by sentence. It gives the skill (both class-skill counts), the 1st-level feat, the order spell (`spells.focus`, block "Druid Order Spells") and the anathema.
+  - Print names the feat by its AoN id and a grant needs a full ref, so `ORDER_FEATS` maps one to the other. An order whose feat isn't in it has a line.
+  - `druid.orders` lists the orders you belong to. Cultivation and Spore add leaf too, one way only; legacy Wild and remastered Untamed share the id `untamed`. A prerequisite that links a druidic order reads the list, counting a source only from its own level.
+  - "[Druid] *animal order*" is read for a Druid, and for a character without that class it's returned as not checked.
+  - Animal Companion waits on published companions (fc82.56), and battle forms' numbers aren't on the sheet; both say so.

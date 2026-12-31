@@ -371,8 +371,71 @@ function patronRules(published) {
   for (const t of sentences(s.text)) if (/\bfamiliar\b/i.test(t)) say(`"${t}" Not on the sheet`);
   return { nodes: { 'familiar.fixed': { list: true } }, effects, choices, not_encoded };
 }
+// A druidic order from print (fc82.61): its skill (both counts, as a patron's), 1st-level feat, order spell and anathema. The
+// remastered ones print each as a section, the legacy ones in sentences. druid.orders holds the orders you belong to, which a
+// feat's prerequisite reads (pf2e/prerequisites.js). Print gives the feat by its AoN id; a grant needs its ref:
+export const ORDER_FEATS = {
+  311: { name: 'Animal Companion', entry_id: 'eca3dc31-8fac-4460-8abf-dcf28038a9ba', game_id: '87b776fb388839546945e2b365019ce9', version: '1.0', book: 'Core Rulebook', page: 133 },
+  312: { name: 'Leshy Familiar', entry_id: '07bd1b6a-0904-4238-8c1f-c6adcea31190', game_id: '09f38760a51469ffdc91d00a6a9b8ee0', version: '1.0', book: 'Core Rulebook', page: 133 },
+  314: { name: 'Storm Born', entry_id: 'db0f323b-41e8-4891-a501-721b46afcd99', game_id: '7e5cbfd8b0d77fa7d184b15feae27ba5', version: '1.0', book: 'Core Rulebook', page: 134 },
+  316: { name: 'Wild Shape', entry_id: 'c1b004f7-8236-4c4d-9770-6ec1fa3a1b52', game_id: '804aff0581ab27f0ce3d033099a8ae4f', version: '1.0', book: 'Core Rulebook', page: 134 },
+  2970: { name: 'Fire Lung', entry_id: 'e9c3fe90-7af3-4ac2-8ebf-c7ad5fea59f8', game_id: '650b1856824f9e26cb36cf2d5c72a73d', version: '1.0', book: 'Secrets of Magic', page: 198 },
+  2971: { name: 'Shore Step', entry_id: 'b8d24f77-97ce-46d6-8721-fa725f17ea03', game_id: '2ad85273f648ca2b9221df5c09744cb6', version: '1.0', book: 'Secrets of Magic', page: 198 },
+  2972: { name: 'Steadying Stone', entry_id: 'bc29644b-69c9-4866-9bfd-b8493ebbbcb0', game_id: '81b21ffef322de0e12d1517b7fafbe7e', version: '1.0', book: 'Secrets of Magic', page: 198 },
+  4708: { name: 'Animal Companion', entry_id: 'e34ad671-9c0d-4164-95ab-e8a428b9eaba', game_id: '98fcff1616afb28df594a5816d095bd9', version: '1.0', book: 'Player Core', page: 127 },
+  4710: { name: 'Leshy Familiar', entry_id: '1d726ecc-b3c5-4010-b3fe-9e7f37815638', game_id: '2187a4ce700a613947dfbf01861171cf', version: '1.0', book: 'Player Core', page: 127 },
+  4712: { name: 'Storm Born', entry_id: '6e610651-0bda-41ef-ae1c-a950abaf52a5', game_id: 'dc411a64246d1a60042951d1e153cc61', version: '1.0', book: 'Player Core', page: 128 },
+  4713: { name: 'Untamed Form', entry_id: '06a340a8-5b01-44c8-aea4-7731089c81d1', game_id: 'c283abff7c1bc52c08b29616c2612d5e', version: '1.0', book: 'Player Core', page: 128 },
+};
+// The remaster renamed the Wild order Untamed.
+export const orderId = (name) => ((id) => (id === 'wild' ? 'untamed' : id))(entryId(String(name).replace(/ order$/i, '')));
+function orderRules(published) {
+  const s = published?.subclass;
+  if (published?.type !== 'subclass' || s?.class !== 'Druid' || s.kind !== 'Druidic Order' || typeof published.name !== 'string') return undefined;
+  const [effects, grants, not_encoded] = [[], [], []];
+  const say = (line) => not_encoded.push(`${published.name}: ${line}`);
+  const sections = list(s.sections).filter((x) => typeof x?.name === 'string');
+  const part = (name) => sections.find((x) => x.name === name);
+  const text = String(s.text ?? '').trim();
+  const said = sentences(text);
+  const at = said.findIndex((t) => /\b(?:is|are) anathema to your order\b/.test(t));
+  // One place for each part: { text, links }.
+  const parts = sections.length ? { skill: part('Order Skill'), feat: part('Druid Feat'), spell: part('Order Spell'), anathema: part('Anathema') } : {
+    skill: { text: /\btrained in ([A-Z][a-z]+)\./.exec(text)?.[1] }, feat: s, spell: s, ...(at >= 0 ? { anathema: { text: said.slice(at).join(' ') } } : {}),
+  };
+  const link = (x, kind) => list(x?.links).find((l) => l?.['game-obj'] === kind && Number.isInteger(l.aonid) && typeof l.name === 'string');
+  const id = orderId(published.name);
+  const member = (o) => effects.push({ target: 'druid.orders', op: 'add', entry: { id: o, name: spellName(o) } });
+  member(id);
+  for (const x of sections) {
+    if (['Order Skill', 'Druid Feat', 'Order Spell', 'Anathema'].includes(x.name)) continue;
+    for (const t of sentences(x.text)) {
+      const of = /\byou count as a member of the (\w+) order\b/i.exec(t);
+      if (of) member(orderId(of[1]));
+      else if (!/ is a variant of the \w+ order\.$/.test(t)) say(`"${t}" Not on the sheet`);
+    }
+  }
+  const missing = [];
+  const skill = entryId(String(parts.skill?.text ?? '').trim());
+  if (Object.hasOwn(SKILL_ATTRIBUTES, skill)) effects.push(rankUp(`skills.${skill}`, 1), { target: `skills.class_trains.${skill}`, value: 1 }, { target: `class.druid.trains.${skill}`, value: 1 });
+  else missing.push('skill');
+  const feat = link(parts.feat, 'Feats');
+  if (feat && Object.hasOwn(ORDER_FEATS, feat.aonid)) grants.push({ id: 'feat', level: 1, ref: ORDER_FEATS[feat.aonid], feat_kind: 'class' });
+  else missing.push('druid feat');
+  const spell = link(parts.spell, 'Spells');
+  if (spell) effects.push({ target: 'spells.focus', op: 'add', entry: { id: `druid:${entryId(spell.name)}`, name: spell.name.toLowerCase(), aonid: spell.aonid, class: 'druid', block: 'Druid Order Spells' } });
+  else missing.push('order spell');
+  const anathema = String(parts.anathema?.text ?? '').trim();
+  if (anathema) effects.push({ target: 'abilities.automatic', op: 'add', entry: { id: `${id}_order_anathema`, name: `Anathema (${published.name} Order)`, text: anathema } });
+  else missing.push('anathema');
+  if (missing.length) say(`its ${missing.join(', ')} can't be read. Not on the sheet`);
+  // Legacy: the pool is one Focus Point for each focus spell now, so this has no number of its own.
+  const more = /\byou increase the number of Focus Points in your focus pool by 1\b/.exec(text);
+  if (more) say(`"${more[0]}" isn't added: your pool has a point for each focus spell you know`);
+  return { nodes: { 'druid.orders': { list: true } }, effects, choices: [], grants, not_encoded };
+}
 // A subclass whose rules are read from print.
-const subclassRules = (published) => schoolRules(published) ?? patronRules(published);
+const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published);
 
 // A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
 // anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored), and its granted spells,
