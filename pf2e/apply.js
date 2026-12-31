@@ -7,7 +7,7 @@ import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
 import { WEAPONS } from './weapons.js';
-import { averageDamage, defaultRank, isMarked, moveAcNotes, moveKnowledgeDcs, moveLevelValues, proficiency, rate } from './level.js';
+import { averageDamage, defaultRank, isMarked, moveAcNotes, moveKnowledgeDcs, moveKnowledgeTypes, moveLevelValues, proficiency, rate } from './level.js';
 import { isBomb } from './bombs.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -1150,8 +1150,10 @@ function trainingStep(doc, { skill, rank }) {
 // rarity the uncommon, rare or unique trait (else Common) and alignment the alignment traits joined by spaces.
 // After a step changes the traits, the fields follow. With no size trait left, size stays as it was.
 const TRAITS = /^\/stat_block\/creature_type\/traits(\/|$)/;
-function syncCreatureType(doc) {
+// was: the document before the step, whose types the Recall Knowledge line had (b7db9); id tags an entry it gains.
+function syncCreatureType(doc, was, id) {
   const ct = doc.stat_block.creature_type;
+  if (was) moveKnowledgeTypes(was.stat_block, doc.stat_block, doc.edition, (entry) => tagItems([entry], id)[0]);
   const named = (...classes) => listOr(ct.traits).filter((t) => isObject(t) && typeof t.name === 'string' && (t.classes ?? []).some((c) => classes.includes(c))).map((t) => t.name);
   const [size] = named('size');
   if (size !== undefined) ct.size = size;
@@ -1243,7 +1245,7 @@ function reworkAgile(attack, had) {
 }
 
 // remove: takes out the list item at target (@<lab_id>), and a trait's name from creature_types.
-function removeStep(doc, { target }) {
+function removeStep(doc, { target }, id) {
   const out = copy(doc);
   const at = locate(out, target);
   if (at.status) return at;
@@ -1261,7 +1263,7 @@ function removeStep(doc, { target }) {
   const [gone] = parent.splice(key, 1);
   if (strike?.[2] === 'traits') reworkAgile(valueAt(out, strike[1].slice(1)), had);
   dropCreatureType(out, pointer, gone);
-  if (TRAITS.test(pointer)) syncCreatureType(out);
+  if (TRAITS.test(pointer)) syncCreatureType(out, doc, id);
   return { doc: out, status: 'applied' };
 }
 
@@ -1405,7 +1407,7 @@ function addStep(doc, { section, item, replaces }, id) {
   else if (strike?.[2] === 'damage') list.splice(strikeDamageSlot(list, item), 0, added);
   else list.push(added);
   if (strike?.[2] === 'traits') reworkAgile(valueAt(out, strike[1].slice(1)), had);
-  if (TRAITS.test(at.pointer)) syncCreatureType(out);
+  if (TRAITS.test(at.pointer)) syncCreatureType(out, doc, id);
   return { doc: out, status: 'applied' };
 }
 
@@ -1463,7 +1465,7 @@ export function applyStep(doc, step) {
   if (step.kind === 'roadmap') return roadmapStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind === 'training') return trainingStep(doc, isObject(step.params) ? step.params : {});
   if (step.kind === 'set' && step.params?.target === '/stat_block/creature_type/alignment') return alignmentStep(doc, step.params, step.id);
-  if (step.kind === 'remove') return removeStep(doc, isObject(step.params) ? step.params : {});
+  if (step.kind === 'remove') return removeStep(doc, isObject(step.params) ? step.params : {}, step.id);
   if (step.kind === 'add') return addStep(doc, isObject(step.params) ? step.params : {}, step.id);
   if (step.kind !== 'bonus' && step.kind !== 'set') return fail(`unknown step kind ${step.kind}`);
   const params = step.params ?? {};
@@ -1475,7 +1477,7 @@ export function applyStep(doc, step) {
   const source = `lab:${step.id}`;
   const done = (result) => {
     follow(result, pointer, current);
-    if (TRAITS.test(pointer)) syncCreatureType(result);
+    if (TRAITS.test(pointer)) syncCreatureType(result, doc, step.id);
     return { doc: result, status: 'applied' };
   };
 

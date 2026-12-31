@@ -16,7 +16,7 @@
 import { DAG, Registry, diff } from '../src/index.js';
 import { convertCreature } from './convert.js';
 import { badSelection, deityPick, replacedSelects } from './deity.js';
-import { DC_LEAD, badMark, isMarked, levelValueAt, markedItems, moveAcNotes, moveKnowledgeDcs, moveLevelValues } from './level.js';
+import { DC_LEAD, badMark, isMarked, levelValueAt, markedItems, moveAcNotes, moveKnowledgeDcs, moveKnowledgeTypes, moveLevelValues } from './level.js';
 import { MODULES } from './modules.js';
 import { LEVEL_DCS, PF2E_STACKING } from './rules.js';
 import { TABLES } from './tables.js';
@@ -1532,6 +1532,10 @@ function applyRulesNow(creature, template, selections, resolvers, working, patch
     stripUndead(creature.stat_block, statBlock);
     patches?.add(before, { change_category: 'undead', text: "- Remove the base creature's abilities that need a living body." });
   }
+  // Once, at the end: one change can take Humanoid off and a later one add Undead (b7db9).
+  const known = patches?.snapshot(new Set(['creature_type\0knowledge']));
+  moveKnowledgeTypes(creature.stat_block, statBlock, creature.edition);
+  patches?.add(known, { change_category: 'knowledge', text: '- Change Recall Knowledge to match the creature\'s types.' });
   if (patches && !patches.complete()) {
     warn('patch document: a step changed a part of the stat block it was not expected to; recording it again in full');
     // Quietly: the first pass has already given every other warning.
