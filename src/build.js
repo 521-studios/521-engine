@@ -556,10 +556,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     unlisted.set(app, [...new Set([...(unlisted.get(app) ?? []), `The host's ${c.list} list has no category for ${c.id}, so what depends on it isn't on the sheet`])]);
     return false;
   };
-  // if_on: ['<record id>', …] (fc82.66): the effect counts only with all of those records on the character, not crossed out.
+  // if_on: ['<record id>', …] (fc82.66): the effect counts only with all of those records on the character, not crossed out; if_off, with none.
   const onSheet = new Set([...apps].filter(([p]) => !crossed.get(p)?.whole && !ended(p) && !dropped(p)).map(([, a]) => a.record.id));
   const outOf = (app, record) => {
-    const gone = (record.effects ?? []).flatMap((e, i) => ((e?.unless !== undefined && swapped.has(`${app}/${e.unless}`)) || (e?.if_listed !== undefined && !listedAs(app, e.if_listed)) || (e?.if_on !== undefined && !e.if_on.every((x) => onSheet.has(x))) ? [i] : []));
+    const gone = (record.effects ?? []).flatMap((e, i) => ((e?.unless !== undefined && swapped.has(`${app}/${e.unless}`)) || (e?.if_listed !== undefined && !listedAs(app, e.if_listed)) || (e?.if_on !== undefined && !e.if_on.every((x) => onSheet.has(x))) || (e?.if_off !== undefined && e.if_off.some((x) => onSheet.has(x))) ? [i] : []));
     return gone.length ? new Set([...gone, ...(crossedOut(app, record) ?? [])]) : crossedOut(app, record);
   };
   // adds (fc82.42): a choice or grant that puts its record on a list, a spell in a spellbook; { list, rank } for one learned at a
