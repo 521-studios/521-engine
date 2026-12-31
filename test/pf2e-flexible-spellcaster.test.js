@@ -36,10 +36,10 @@ const choice = (n, slot, p) => ({ kind: 'choice', id: id(n), v: 1, params: { slo
 const cross = (app, n = 99) => ({ kind: 'cross', id: id(n), v: 1, params: { on: { app } } });
 const make = (cls, level, more = [], archetype = true) => {
   const r = withPrerequisites(build(ROOT, [choice(1, 'root/level', { number: level }), choice(2, 'root/class', P[cls]), ...(archetype ? [choice(3, `${CLASS}/class-archetype`, P.flexible)] : []), ...more], recordFor, { registry: REGISTRY, lists: LISTS }));
-  const doc = characterDocument(r, { name: 'X' }).json;
+  const { json: doc, paths } = characterDocument(r, { name: 'X' });
   assert.deepEqual(validate(schema.$defs.pf2e_character_section, doc.character, schema), []);
   const blocks = Object.fromEntries((doc.stat_block.offense.offensive_actions ?? []).filter((x) => x.spells).map((x) => [x.name, x.spells.spell_list.map((l) => [l.level, l.spells.map((s) => [s.name, s.count_text ?? s.count])])]));
-  return { r, doc, blocks, open: r.open, said: r.marks.map((m) => [m.code, m.kind, m.text ?? m.reason]), casts: doc.character.spellcasting?.[0] };
+  return { r, doc, paths, blocks, open: r.open, said: r.marks.map((m) => [m.code, m.kind, m.text ?? m.reason]), casts: doc.character.spellcasting?.[0] };
 };
 const CLASSES = ['cleric', 'druid', 'witch', 'wizard'];
 const prepare = (cls) => `${CLASS}/${cls}-spellcasting`;
@@ -72,8 +72,8 @@ test('the record and the sheet say it is legacy', () => {
 test('a wizard\'s collection: spells from the book, each at every rank it can be cast, with the rank\'s slots', () => {
   const book = ['one', 'two', 'three', 'ten'].map((s, i) => choice(10 + i, `${prepare('wizard')}/learned`, S[s]));
   const day = (level, ...picks) => make('wizard', level, [...book, ...picks.map(([slot, s], i) => choice(20 + i, `${prepare('wizard')}/${slot}`, { value: spellId(S[s].name) }))]);
-  const a = day(3, ['collection-1', 'one'], ['collection', 'three'], ['collection', 'two'], ['collection', 'two']);
-  assert.deepEqual([a.said, a.open.filter((s) => /collection/.test(s))], [[], []]);
+  const a = day(3, ['collection-1', 'one'], ['collection', 'three'], ['collection', 'two']);
+  assert.deepEqual([a.said, a.open.filter((s) => /collection/.test(s)).length, a.casts.collection], [[], 1, 4]);
   assert.deepEqual(a.blocks, { 'Arcane Spell Collection': [[2, [['one', 1], ['three', 1], ['two', '2 slots']]], [1, [['one', 1], ['two', '2 slots']]]] });
   // One 1st-rank spell at least, none above what you can cast, and no more than the number.
   const why = (...p) => day(...p).said;
@@ -81,6 +81,9 @@ test('a wizard\'s collection: spells from the book, each at every rank it can be
   assert.deepEqual(why(1, ['collection', 'one'], ['collection', 'two']).map(([c]) => c), ['over_count']);
   assert.deepEqual([why(19, ['collection', 'ten']), why(19, ['prepare-10', 'ten'])], [[['off_list', 'rule', 'level 10 is outside {"max":9}']], []]);
   assert.deepEqual(day(19, ['collection', 'three'], ['prepare-10', 'ten']).blocks['Arcane Prepared Spells'], [[10, [['ten', 1]]]]);
+  // A spell twice in the collection would be one fewer.
+  for (const p of [[['collection-1', 'one'], ['collection', 'one']], [['collection', 'two'], ['collection', 'two']]]) assert.deepEqual(why(3, ...p).map(([c, k]) => [c, k]), [['not_distinct', 'rule']]);
+  assert.deepEqual(a.paths['/character/spellcasting/0/collection'], { node: 'spellcasting.wizard.collection' });
   // A spell still prepared in a slot is marked, since the collection takes its place.
   assert.deepEqual(why(1, ['prepare-1', 'one']), [['off_list', 'rule', 'Flexible Spellcaster replaces Spells prepared in each slot']]);
 });
@@ -88,6 +91,8 @@ test('a wizard\'s collection: spells from the book, each at every rank it can be
 test('a druid\'s and a cleric\'s collection come from the whole list; a school\'s slots are apart, and Spell Blending\'s trades count', () => {
   for (const [cls, name] of [['druid', 'Primal'], ['cleric', 'Divine']]) {
     const { said, blocks } = make(cls, 1, [choice(20, `${prepare(cls)}/collection-1`, S.one), choice(21, `${prepare(cls)}/collection`, S.two)]);
+    const twice = make(cls, 1, [choice(20, `${prepare(cls)}/collection-1`, S.one), choice(21, `${prepare(cls)}/collection`, S.one)]).said;
+    assert.deepEqual(twice.map(([c, k]) => [c, k]), [['not_distinct', 'rule']]);
     assert.deepEqual([said, blocks], [[], { [`${name} Spell Collection`]: [[1, [['one', 1], ['two', '2 slots']]]] }]);
   }
   const school = make('wizard', 5, [choice(20, `${CLASS}/arcane-school/school`, P.battle)]);

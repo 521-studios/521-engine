@@ -682,8 +682,8 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   listed('/character/feats', featApps);
   listed('/character/given', givenApps.map((a) => a.path));
   listed('/character/class_features', featureApps);
-  spellcasting.forEach(({ node, slots }, i) => {
-    for (const k of ['attack', 'dc', 'cantrips']) if (has.has(`${node}.${k}`)) place(`/character/spellcasting/${i}/${k}`, { node: `${node}.${k}` });
+  spellcasting.forEach(({ node, slots, collection }, i) => {
+    for (const k of ['attack', 'dc', 'cantrips', ...(collection ? ['collection'] : [])]) if (has.has(`${node}.${k}`)) place(`/character/spellcasting/${i}/${k}`, { node: `${node}.${k}` });
     place(`/character/spellcasting/${i}/rank`, { node: `rank.${node}` });
     for (const r of Object.keys(slots ?? {})) place(`/character/spellcasting/${i}/slots/${r}`, { node: `${node}.slots.${r}` });
     const from = new Map((result.held?.[`${node}.learned`] ?? []).map((e) => [e.id, [...new Set(e.sources.map((s) => s.slice(s.lastIndexOf('@') + 1)))].sort()]));

@@ -152,7 +152,7 @@ export const curriculumChoices = ({ traits = [], ...ours }, learn = {}) => {
 export const FLEXIBLE_SPELLCASTER = '97327284-c303-42d0-ba90-108ae775b836';
 export const spellCollection = (cls, from) => {
   const n = `spellcasting.${cls}.collection`;
-  const choice = (id, count, max) => ({ id, level: 1, daily: true, count: { node: count }, prepares: { class: cls, collection: true }, from: { ...from, level: { max } } });
+  const choice = (id, count, max) => ({ id, level: 1, daily: true, count: { node: count }, distinct: n, prepares: { class: cls, collection: true }, from: { ...from, level: { max } } });
   const mine = (target, rest) => ({ target, ...rest, if_on: [FLEXIBLE_SPELLCASTER] });
   return {
     nodes: Object.fromEntries([n, `${n}_first`, `${n}_others`, `${n}_rank`].map((x) => [x, { base: 0 }])),
