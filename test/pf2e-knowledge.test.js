@@ -43,7 +43,7 @@ test('a template or family: the line follows the types it leaves, and the patch 
     assert.deepEqual(lines(out), want, what);
     assert.equal(JSON.stringify(doc), before, what);
     const groups = patch_doc.applied_patches ?? [];
-    assert.deepEqual(applyOps(structuredClone(doc), groups.flatMap((g) => g.operations)), out, what);
+    assert.deepEqual(applyOps(JSON.parse(before), groups.flatMap((g) => g.operations)), out, what);
     const own = groups.filter((g) => g.change_category === 'knowledge');
     const types = (d) => JSON.stringify((lines(d) ?? []).map(([n]) => n));
     assert.equal(own.length, types(doc) === types(out) ? 0 : 1, what);

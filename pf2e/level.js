@@ -126,7 +126,7 @@ export function moveKnowledgeTypes(base, result, edition, made = (x) => x) {
   const [had, has] = [traitNames(base), traitNames(result)];
   const types = Object.keys(KNOWLEDGE_SKILLS);
   const went = types.map((t) => t.toLowerCase()).filter((t) => had.has(t) && !has.has(t));
-  const came = types.filter((t) => has.has(t.toLowerCase()) && !had.has(t.toLowerCase())).sort();
+  const came = types.filter((t) => has.has(t.toLowerCase()) && !had.has(t.toLowerCase()));
   const own = ct.knowledge.find((k) => Number.isFinite(k?.dc))?.dc;
   if (went.length) ct.knowledge = ct.knowledge.filter((k) => !went.includes(lowerName(k)));
   const byLevel = Number.isInteger(ct.level) ? LEVEL_DCS[ct.level + 1] : undefined;
