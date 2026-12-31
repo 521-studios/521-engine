@@ -611,6 +611,10 @@ test("runes: a damage entry the item apply marked with its rune (fc82.81) isn't 
   assert.equal(made(decaying).r.graph.explain(`strikes.${made(decaying).id(0)}.melee.damage`).components[1].rune, 'decaying');
   // An entry whose record is gone still counts.
   assert.deepEqual(damage(made(change((runes) => runes.pop()))).slice(1), [['1d6', 'fire', undefined, undefined]]);
+  // rune that isn't text marks nothing: the entry is the weapon's own.
+  assert.deepEqual(damage(made(change((_, m) => { m.damage[0].rune = null; }))), damage(before));
+  // A mode with its own traits (a bomb, a haft) takes no property rune, marked or recorded.
+  assert.equal(damage(made(change((_, m) => { m.own_traits = true; }))).length, 1);
   // A mode with nothing but a rune's damage has no Strike of its own.
   const { doc, id } = made(change((_, m) => m.damage.shift()));
   assert.ok(!Object.entries(doc.paths).some(([p, x]) => /offensive_actions\/\d+$/.test(p) && x.app === id(0)));

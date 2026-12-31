@@ -122,7 +122,7 @@ export function strikeRules(json, strikes) {
     // What its published effect added to the mode (fc82.81) counts only for a rune the table doesn't have: the table also has
     // its switch and its grades.
     const added = new Map();
-    for (const d of runeEntries(mode).filter(dice)) added.set(d.rune, [...(added.get(d.rune) ?? []), { ...component(d), rune: d.rune }]);
+    for (const d of mode.own_traits ? [] : runeEntries(mode).filter(dice)) added.set(d.rune, [...(added.get(d.rune) ?? []), { ...component(d), rune: d.rune }]);
     for (const [base, { name, grade, edition }] of etched) {
       // The rune's own edition, or the weapon's on an item composed before the item apply recorded it, then the other.
       const editions = (edition ?? json.edition) === 'legacy' ? ['legacy', 'remastered'] : ['remastered', 'legacy'];

@@ -194,7 +194,7 @@ const itemBonus = (mods, subtype) =>
   Math.max(0, ...(Array.isArray(mods) ? mods : []).filter((m) => m?.bonus_type === 'item' && m.subtype === subtype && Number.isFinite(m.bonus_value)).map((m) => m.bonus_value));
 // A mode's own damage, without what a property rune's published effect added (fc82.81): each such entry has rune, the rune's
 // name in lower case without its grade.
-export const ownDamage = (mode) => (Array.isArray(mode?.damage) ? mode.damage : []).filter((d) => d?.rune === undefined);
+export const ownDamage = (mode) => (Array.isArray(mode?.damage) ? mode.damage : []).filter((d) => typeof d?.rune !== 'string');
 export const runeEntries = (mode) => (Array.isArray(mode?.damage) ? mode.damage : []).filter((d) => typeof d?.rune === 'string');
 export function itemRunes(item) {
   const sb = item.stat_block;
