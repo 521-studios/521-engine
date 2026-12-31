@@ -198,4 +198,8 @@ export default [
   { entry_id: 'ecaefc98-11b7-49e7-94e2-ec005270ae1d', name: 'Snare Commando' },
   // What you can Impersonate, not a number.
   { entry_id: '3d1f1fdc-dfcd-4b66-9b17-0f2adea5b8fe', name: "Wolf in Sheep's Clothing" },
+  // Witch's Charge (Player Core p. 188) and Seneschal Spell (War of Immortals p. 62), the Seneschal's (fc82.66): knowing how your charge fares, and
+  // the range or source of a spell you cast.
+  { entry_id: 'bbb09af6-fcf9-4898-bf00-3399413ba946', name: "Witch's Charge" },
+  { entry_id: '7f18747e-102d-48e1-9e39-bd4752b99f51', name: 'Seneschal Spell' },
 ];

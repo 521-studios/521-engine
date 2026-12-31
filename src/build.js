@@ -484,12 +484,14 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // { choice: '<id>' }, on the record or with grant on that grant: the slot isn't open. An answer someone gives it stays and is marked, but
   // with gives: true it has no effects, since the archetype gives every option (Acrobatics and Athletics).
   const closed = new Map(); // slot -> { by, name, gives }
+  // { at: '<slot>' }, as fixes write it: those of the record picked there (a patron's lesson), of several the first.
+  const pickedAt = (slot) => [...apps].filter(([, a]) => a.from.slot === slot).map(([p]) => p).sort(cmp)[0];
   const dropped = (app) => droppedOf.get(app) === true || (apps.get(app)?.from.how === 'granted' && apps.get(app).from.fixed === undefined && dropped(apps.get(app).from.parent));
   for (const [by, { record }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
     const home = record.drops ? homeOf(by) : undefined;
     if (home === undefined || crossed.get(by)?.whole || crossed.get(home)?.whole || ended(by)) continue;
     for (const d of record.drops) {
-      const app = d.grant !== undefined ? `${home}/${d.grant}` : home;
+      const app = d.at !== undefined ? pickedAt(`${home}/${d.at}`) : d.grant !== undefined ? `${home}/${d.grant}` : home;
       if (!apps.has(app)) continue;
       if (d.choice !== undefined) {
         if (!apps.get(app).record.choices?.some((c) => c.id === d.choice)) continue;
