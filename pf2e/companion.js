@@ -63,12 +63,13 @@ const start = () => {
     choices: character.choices.filter((c) => c.id === 'level'), grants: [] };
 };
 const built = new WeakMap();
-// The companions of a build, each { base, type (applications of the owner's), result (its own build) }: result.graph explains
+// The companions of a build, each { base, type (applications of the owner's), hunts (it shares Hunt Prey and the edge), result (its own build) }: result.graph explains
 // a companion's numbers. One with no type picked yet isn't listed. Kept with the owner's result, so a second call costs nothing.
 export function companionBuilds(result) {
   if (!built.has(result)) built.set(result, make(result));
   return built.get(result);
 }
+const isEdge = (a) => /^hunter.?s edge$/i.test(a.record.json?.subclass?.kind ?? '');
 function make(result) {
   const crossed = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
   const live = result.applications.filter((a) => !crossed.has(a.path));
@@ -81,23 +82,31 @@ function make(result) {
     // Two feats that give one stage give it once.
     const parts = live.filter((a) => a.record.companion && (a === type || (a.record.type !== 'animal_companion' && (under(a, base) || (i === 0 && !bases.some((b) => under(a, b)))))))
       .filter((a, n, all) => all.findIndex((b) => b.record.id === a.record.id) === n);
+    // Animal Companion's Ranger line: Hunt Prey and the edge themselves, less what only Masterful Hunter or the Vindicator gives.
+    const hunts = live.find((a) => a.path === base.parent)?.record.companion_hunts === true;
+    if (hunts) {
+      parts.push(...live.filter((a) => !a.user && (a.record.id === 'pf2e:class-feature:ranger:hunt-prey' || isEdge(a)))
+        .map((a) => ({ ...a, record: { ...a.record, companion: { effects: list(a.record.effects).filter((e) => e.part === undefined) } } })));
+    }
     start();
     const steps = [{ kind: 'choice', id: 'level', v: 1, params: { slot: 'root/level', pick: { number: result.level } } },
       ...parts.map((a) => ({ kind: 'give', id: a.path, v: 1, params: { level: Math.max(1, a.level), record: { id: a.record.id, part: { ...a.record.companion, id: a.record.id, name: a.record.name ?? a.record.json?.name, type: 'companion' } } } }))];
-    return { base, type, result: build(root, steps, (ref) => ref.part ?? null, { registry }) };
+    return { base, type, hunts, result: build(root, steps, (ref) => ref.part ?? null, { registry }) };
   });
 }
 
-// character.companions. write: characterDocument, for the companion's own stat block.
+// character.companions. write(its build, { name }, its index) gives { json, paths }: characterDocument, or play()'s.
 export function companionSection(result, write, place, skipped) {
   for (const a of result.applications) if (a.user && a.record.type === 'animal_companion') skipped.push({ list: 'companions', id: a.path, why: 'a homemade companion type' });
+  // ponytail: a homemade edge is the owner's only, until a homemade record can say what its companion gets.
+  for (const a of result.applications) if (a.user && a.slot?.endsWith('/hunters-edge/edge') && companionBuilds(result).some((c) => c.hunts)) skipped.push({ list: 'companions', id: a.path, why: "a homemade hunter's edge, for the companion" });
   const rows = companionBuilds(result).map(({ base, type, result: own }, i) => {
     const at = `/character/companions/${i}`;
     const c = type.record.json.animal_companion;
     const pick = (slot) => result.picks.filter((p) => p.slot === slot).sort((a, b) => cmp(a.step ?? '', b.step ?? ''))[0];
     const said = pick(`${base.path}/name`)?.name;
     const name = typeof said === 'string' && said.trim() ? said : c.name;
-    const { json: { stat_block }, paths } = write(own, { name });
+    const { json: { stat_block }, paths } = write(own, { name }, i);
     // "If your companion is Medium or smaller, it grows by one size." Not picked yet: each size it could be.
     const chosen = pick(`${type.path}/size`)?.value;
     const grown = list(c.sizes).filter((s, _, all) => chosen === undefined || !all.some((x) => x.toLowerCase() === chosen) || s.toLowerCase() === chosen).map((s) => {
