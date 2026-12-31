@@ -14,6 +14,15 @@ const weapons = (part, kind, line) => ['simple', 'martial', 'advanced'].map((cat
 const CONTROL = 'effects that would control you';
 
 export default [
+  // Heroic Defiance, War of Immortals p. 67, the Warrior of Legend's.
+  { entry_id: '438ad67c-516f-412c-9d1d-3c0e36a40e55', effects: SAVES.map((s) => ({ target: `saves.${s}`, value: 1, bonus_type: 'status', situation: 'with Heroic Defiance' })),
+    not_encoded: ['Heroic Defiance: "You gain temporary Hit Points equal to your level". Not on the sheet'] },
+  // Warrior of Legend Dedication, War of Immortals p. 66. Its damage is a switch for each doomed value, of which the highest on counts:
+  // with Diehard you die at dying 5, so 4 is the most you live with.
+  { entry_id: '02822996-4c02-4659-9a10-98191d2428ec', stacking: { doomed: 'highest' }, effects: [
+    circumstance('ac', 1, 'parrying with a spear or polearm, without heavy armor or a shield'), circumstance('ac', 2, 'parrying with a spear or polearm that has parry, without heavy armor or a shield'),
+    ...['spear', 'polearm'].flatMap((group) => [1, 2, 3, 4].map((value) => ({ target: 'strikes.*.*.damage.0.flat', value, bonus_type: 'doomed', where: { group }, situation: `while doomed ${value}` }))),
+  ], not_encoded: ['Warrior of Legend Dedication: "spears and polearms you wield gain the parry trait". It isn\'t among the weapon\'s traits; the bonus to AC is a switch'] },
   // Ageless Patience, p. 48.
   { entry_id: 'fdf9d128-b493-4f13-9a8d-34fd805ceb00',
     effects: ['perception', 'skills.*'].map((n) => circumstance(n, 2, 'when you spend twice as much time as normal')),

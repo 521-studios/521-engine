@@ -29,7 +29,9 @@ const [DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN] = ['war_of_immortals/v
 const INTERROGATE = read('feats/war_of_immortals/interrogate');
 const SUN = read('domains/player_core/sun');
 const SABER = read('weapons/player_core/sawtooth_saber');
-const published = new Map([RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
+const WARRIOR = read('archetypes/war_of_immortals/warrior_of_legend');
+const [WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE] = ['feats/war_of_immortals/warrior_of_legend_dedication', 'feats/player_core/diehard', 'weapons/player_core/glaive', 'feats/war_of_immortals/heroic_defiance'].map(read);
+const published = new Map([WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES, weapons: [['scimitar', 'Martial'], ['scythe', 'Martial'], ['glaive', 'Martial'], ['crossbow', 'Simple'], ['sickle', 'Simple'], ['sawtooth_saber', 'Advanced']].map(([w, category]) => ({ id: w, name: w, category })) };
@@ -150,12 +152,17 @@ test('an archetype of another class is marked; one whose prerequisite isn\'t a c
 });
 
 test('every archetype\'s drops and fixes name parts of its own class, and a fix is the record it names', () => {
-  const CLASSES = { [VINDICATOR['entry-id']]: RANGER, [AVENGER['entry-id']]: ROGUE };
+  const CLASSES = { [VINDICATOR['entry-id']]: RANGER, [AVENGER['entry-id']]: ROGUE, [WARRIOR['entry-id']]: FIGHTER };
   const all = OVERLAYS.filter((o) => o.drops || o.fixes);
   assert.deepEqual(all.map((o) => o.entry_id), Object.keys(CLASSES));
   for (const o of all) {
     const cls = recordFor(refOf(CLASSES[o.entry_id]));
-    for (const d of o.drops) assert.ok(d.grant ? cls.grants.some((g) => g.id === d.grant) : d.effects.every((t) => cls.effects.some((e) => e.target === t)), d.name);
+    for (const d of o.drops) {
+      const grant = d.grant && cls.grants.find((g) => g.id === d.grant);
+      assert.ok(!d.grant || grant, d.name);
+      const on = d.grant && (d.effects || d.choice) ? recordFor(grant.ref) : cls;
+      assert.ok((d.effects ?? []).every((t) => on.effects.some((e) => e.target === t)) && (!d.choice || on.choices.some((c) => c.id === d.choice)), d.name);
+    }
     for (const f of o.fixes) {
       const [grant, slot] = f.slot.includes('/') ? f.slot.split('/') : [undefined, f.slot];
       const at = grant ? recordFor(cls.grants.find((g) => g.id === grant).ref) : cls;
@@ -280,4 +287,70 @@ test('the Avenger racket is for Avengers, and another racket on one is the playe
   // On a class that isn't a Rogue, nothing of the Rogue's.
   const fighter = build(ROOT, [choice(1, 'root/level', { number: 2 }), choice(4, 'root/class', FIGHTER), choice(5, `${CLASS}/class-archetype`, AVENGER)], recordFor, { registry: REGISTRY, lists: LISTS });
   assert.deepEqual([fighter.marks.filter((m) => m.kind === 'fault'), fighter.graph.resolve(`class.${CLASS}.skill_slots`)], [[], 3]);
+});
+
+// The Warrior of Legend (War of Immortals p. 66), a Fighter's.
+function warrior({ level = 1, more = [], archetype = WARRIOR, cls = FIGHTER, weakness = 'slashing', wields = GLAIVE } = {}) {
+  const steps = [choice(1, 'root/level', { number: level }), choice(4, 'root/class', cls), ...(archetype ? [choice(5, `${CLASS}/class-archetype`, archetype)] : []),
+    ...(archetype && weakness ? [choice(6, `${ARCH}/cursed-weakness`, { value: weakness })] : []), { kind: 'equip', id: id(20), v: 1, params: { item: refOf(wields) } }, ...more];
+  const r = withPrerequisites(build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS }));
+  const doc = characterDocument(r, { name: 'X' }).json;
+  assert.deepEqual(validate(schema.$defs.pf2e_character_section, doc.character, schema), []);
+  return Object.assign(r, { n: (x) => r.graph.resolve(x), doc, c: doc.character, weak: doc.stat_block.defense.hitpoints[0].weaknesses?.map((w) => [w.name, w.value]), abilities: (doc.stat_block.defense.automatic_abilities ?? []),
+    said: r.marks.filter((m) => m.kind !== 'info').map((m) => [m.code, m.kind, m.reason]) });
+}
+const armor = (r) => ['light', 'medium', 'unarmored', 'heavy'].map((a) => r.n(`rank.armor.${a}`));
+const groups = (r) => ['spear', 'polearm', 'sword'].map((g) => `${r.n(`rank.weapon_groups.${g}`)}/${r.n(`rank.weapon_groups_advanced.${g}`)}`);
+
+test('a Warrior of Legend: no heavy armor or Shield Block, both skills, its cursed weakness and Diehard', () => {
+  const r = warrior();
+  assert.deepEqual([r.said, armor(r), trained(r), slots(r)], [[], [1, 1, 1, 0], ['acrobatics', 'athletics'], 3]);
+  assert.deepEqual(r.c.class_archetype.replaced, ['Heavy armor', 'Shield Block', 'Acrobatics or Athletics']);
+  assert.deepEqual(r.c.feats.map((f) => f.feat.name), ['Diehard']);
+  assert.ok(!r.open.includes(`${CLASS}/class-skill`));
+  assert.ok(warrior({ weakness: null }).open.includes(`${ARCH}/cursed-weakness`));
+  // Half your level, at least 1.
+  assert.deepEqual([1, 3, 4, 20].map((level) => warrior({ level }).weak), [[['slashing', 1]], [['slashing', 1]], [['slashing', 2]], [['slashing', 10]]]);
+  assert.match(r.abilities.find((a) => a.name === 'Cursed Weakness').text, /doomed 2 whenever you take damage from your cursed weakness, slashing/);
+  assert.deepEqual([11, 17].map((level) => armor(warrior({ level }))), [[2, 2, 2, 0], [3, 3, 3, 0]]);
+  assert.equal(warrior({ archetype: null }).weak, undefined);
+  // Shield Block as a general feat is the only one they have; a Fighter who isn't a Warrior has it twice.
+  const block = (archetype) => warrior({ level: 3, archetype, more: [choice(30, `${CLASS}/general-feat-3`, SHIELD_BLOCK)] }).said.map(([c]) => c);
+  assert.deepEqual([block(WARRIOR), block(null)], [[], ['repeated']]);
+});
+
+test('its weapon groups: spears and polearms both, and another is the player\'s, marked', () => {
+  assert.deepEqual([4, 5, 13].map((level) => groups(warrior({ level }))), [['0/0', '0/0', '0/0'], ['3/2', '3/2', '0/0'], ['4/3', '4/3', '0/0']]);
+  const five = warrior({ level: 5 });
+  assert.deepEqual([five.said, five.open.filter((s) => /group|feat-2$/.test(s) && !s.includes('skill'))], [[], []]);
+  const sword = warrior({ level: 5, more: [choice(30, `${CLASS}/weapon-mastery/group`, { value: 'sword' })] });
+  assert.deepEqual([groups(sword)[2], sword.said], ['3/2', [['off_list', 'rule', 'Warrior Of Legend replaces Weapon group']]]);
+  // Weapon Legend's too, at 13th.
+  const legend = warrior({ level: 13, more: [choice(30, `${CLASS}/weapon-legend/group`, { value: 'sword' })] });
+  assert.deepEqual([groups(legend)[2], legend.said], ['4/3', [['off_list', 'rule', 'Warrior Of Legend replaces Weapon group']]]);
+  // An answer to the skill it replaces gives nothing, and so no other skill in its place.
+  const skill = warrior({ more: [choice(30, `${CLASS}/class-skill`, { value: 'athletics' })] });
+  assert.deepEqual([trained(skill), slots(skill), skill.said], [['acrobatics', 'athletics'], 3, [['off_list', 'rule', 'Warrior Of Legend replaces Acrobatics or Athletics']]]);
+});
+
+test('its dedication: damage equal to its doomed value, the highest on, and parrying', () => {
+  const doomed = (r, ...values) => r.graph.view(values.map((v) => ({ situation: `while doomed ${v}` }))).explain(`strikes.${id(20)}.melee.damage`).formula;
+  const r = warrior({ level: 2 });
+  assert.deepEqual(r.c.feats.map((f) => f.feat.name).sort(), ['Diehard', 'Warrior Of Legend Dedication']);
+  assert.deepEqual([doomed(r), doomed(r, 2), doomed(r, 1, 2), doomed(r, 3), doomed(r, 4)], ['1d8 slashing', '1d8+2 slashing', '1d8+2 slashing', '1d8+3 slashing', '1d8+4 slashing']);
+  assert.equal(doomed(warrior({ level: 2, wields: FLAIL }), 2), '1d6 bludgeoning');
+  const ac = (...situations) => r.graph.view(situations.map((situation) => ({ situation }))).resolve('ac') - r.n('ac');
+  const [plain, has] = ['a spear or polearm', 'a spear or polearm that has parry'].map((w) => `parrying with ${w}, without heavy armor or a shield`);
+  assert.deepEqual([ac(plain), ac(has), ac(plain, has)], [1, 2, 2]);
+  const four = warrior({ level: 4, more: [choice(30, `${CLASS}/fighter-feat-4`, DEFIANCE)] });
+  const saves = (on) => ['fortitude', 'reflex', 'will'].map((s) => four.graph.view(on).resolve(`saves.${s}`) - four.n(`saves.${s}`));
+  assert.deepEqual(saves([{ situation: 'with Heroic Defiance' }]), [1, 1, 1]);
+});
+
+test('crossed out, the Fighter is as before; on another class nothing is a fault', () => {
+  const [off, plain] = [warrior({ level: 5, more: [cross] }), warrior({ level: 5, archetype: null })];
+  assert.deepEqual([armor(off), trained(off), groups(off), off.weak], [armor(plain), trained(plain), groups(plain), undefined]);
+  assert.ok(['class-skill', 'weapon-mastery/group'].every((s) => off.open.includes(`${CLASS}/${s}`)));
+  const other = warrior({ level: 13, cls: RANGER });
+  assert.deepEqual([other.marks.filter((m) => m.kind === 'fault').map((m) => m.code), groups(other)], [[], ['0/0', '0/0', '0/0']]);
 });

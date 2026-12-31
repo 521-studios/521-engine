@@ -324,6 +324,9 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   if (sb.offense.speed.movement.length > 1 && sb.offense.speed.movement[0].value <= 0) sb.offense.speed.movement.shift();
   const resistances = RESISTANCES.filter((r) => value(`resistances.${r}`) > 0).map((r) => section('resistance', { name: r, value: value(`resistances.${r}`) }));
   if (resistances.length) sb.defense.hitpoints[0].resistances = resistances;
+  // The Warrior of Legend's cursed weakness (fc82.66), the one record that declares any.
+  const weaknesses = RESISTANCES.filter((r) => graph.hasNode(`weaknesses.${r}`) && value(`weaknesses.${r}`) > 0).map((r) => section('weakness', { name: r, value: value(`weaknesses.${r}`) }));
+  if (weaknesses.length) sb.defense.hitpoints[0].weaknesses = weaknesses;
   // Chain and wood armor specialization (fc82.18, Core Rulebook p. 275, Treasure Vault p. 9): an ability with its number,
   // named for the armor when an armor's line counts in the node, and for the effect when only a given bonus does.
   const armorApps = new Set(applications.filter((a) => a.how === 'equipped' && a.record.json?.stat_block && gearKind(a.record.json) === 'armor').map((a) => a.path));
@@ -657,6 +660,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   }
   sb.offense.speed.movement.forEach((m, i) => place(`/stat_block/offense/speed/movement/${i}/value`, { node: m.movement_type === 'walk' ? 'speed' : `speed.${m.movement_type}` }));
   (sb.defense.hitpoints[0].resistances ?? []).forEach((r, i) => place(`/stat_block/defense/hitpoints/0/resistances/${i}/value`, { node: `resistances.${r.name}` }));
+  (sb.defense.hitpoints[0].weaknesses ?? []).forEach((r, i) => place(`/stat_block/defense/hitpoints/0/weaknesses/${i}/value`, { node: `weaknesses.${r.name}` }));
   critical.forEach(([n, a]) => place(`/stat_block/defense/automatic_abilities/${sb.defense.automatic_abilities.indexOf(a)}/value`, { node: n }));
   const ranks = (o, pointer, node) => Object.entries(o).forEach(([k, v]) => (typeof v === 'object' ? ranks(v, `${pointer}/${k}`, `${node}.${k}`) : has.has(`${node}.${k}`) && place(`${pointer}/${k}`, { node: `${node}.${k}` })));
   ranks(doc.character.proficiencies, '/character/proficiencies', 'rank');
