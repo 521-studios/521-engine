@@ -174,6 +174,15 @@ test('an uncommon divine spell asks the GM until it is learned', () => {
   assert.deepEqual(marks(cleric('sarenrae', { level: 5, more: [ring, [`${CLASS}/cleric-spellcasting/learned`, SPELL.ring_of_truth]] })), []);
 });
 
+test('an any filter with no filters in it holds nothing', () => {
+  const pick = (any) => {
+    const json = { name: 'House rule', choices: [{ id: 'x', level: 1, from: { type: 'spell', any } }] };
+    const steps = [{ kind: 'give', id: id(60), v: 1, params: { record: { json } } }, { kind: 'choice', id: id(61), v: 1, params: { slot: `${id(60)}/x`, pick: refOf(SPELL.bane) } }];
+    return marks(cleric('sarenrae', { steps })).filter((m) => m[0] === 'off_list').length;
+  };
+  assert.deepEqual([pick([]), pick([{ traits: ['divine'] }])], [1, 0]);
+});
+
 test('divine font: its slots by level, at the highest rank but never 10th, with one spell or a choice of two', () => {
   const font = (d, level, more) => cleric(d, { level, more }).doc().character.spellcasting[0].font;
   assert.deepEqual([1, 4, 5, 15, 19, 20].map((l) => { const f = font('sarenrae', l); return [f.slots, f.rank]; }), [[4, 1], [4, 2], [5, 3], [6, 8], [6, 9], [6, 9]]);

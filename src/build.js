@@ -906,8 +906,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     for (const [k, want] of Object.entries(f ?? {})) {
       if (k === 'any') {
         // One branch holding is enough. If none does and one only needs the GM's say, so does this (fc82.54), once the rest holds.
-        const fails = Array.isArray(want) ? want.map((g) => filterFails(g, record, slot)) : [];
-        if (fails.length && fails.every(Boolean)) {
+        const fails = Array.isArray(want) ? want.map((g) => filterFails(g, record, slot)) : undefined;
+        if (fails?.every(Boolean)) {
           ask = fails.find((x) => x.ask);
           if (!ask) return { reason: 'no filter in any holds' };
         }
