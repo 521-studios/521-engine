@@ -1,7 +1,7 @@
 // The flexible spellcaster (Secrets of Magic p. 209, fc82.66), a class archetype for the Cleric, the Druid, the Witch and the Wizard. A legacy one with no
 // remastered version, whose rules still work on the remastered classes (Devon): legacy: true says so. The day's collection is each class's own
 // choice (spellCollection in pf2e/rules.js), from what it prepares from.
-import { FLEXIBLE } from '../../rules.js';
+import { FLEXIBLE_SPELLCASTER } from '../../rules.js';
 
 const CLASSES = ['cleric', 'druid', 'witch', 'wizard'];
 const RANKS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -19,7 +19,7 @@ const DISALLOWED = [
 ];
 
 export default [
-  { entry_id: FLEXIBLE, legacy: true, ends_with_parent: true, traits: [...CLASSES.map((c) => `for_${c}`), 'its prerequisite'],
+  { entry_id: FLEXIBLE_SPELLCASTER, legacy: true, ends_with_parent: true, traits: [...CLASSES.map((c) => `for_${c}`), 'its prerequisite'],
     // The 10th-rank slot, the school's and the font's are prepared as before.
     drops: CLASSES.flatMap((c) => RANKS.map((r) => ({ name: 'Spells prepared in each slot', grant: `${c}-spellcasting`, choice: `prepare-${r}` }))),
     fixes: CLASSES.map((c) => ({ id: 'dedication', slot: `${c}-feat-2`, ref: { name: 'Flexible Spellcaster Dedication', entry_id: '2a8e5f13-3a74-40fd-a7d2-b0546bda54b8', game_id: '4b9bec6e967502e5eab10365b40e6c0b', version: '1.0', book: 'Secrets of Magic', page: 209 } })),
@@ -30,5 +30,5 @@ export default [
       { target: 'abilities.automatic', op: 'add', entry: { id: 'flexible_spell_preparation', name: 'Flexible Spell Preparation', text: "You can cast any of the spells in your collection by using a spell slot of an appropriate level. Once you gain 2nd-level spells, you can heighten any spell in your spell collection to any level you can cast, similar to a spontaneous spellcaster's signature spells. Some of your class feats or features might rely on the fact that you prepare spells in spell slots: replace “a spell you have prepared” or “a prepared spell” for “a spell in your collection” or “a spell slot.”" } },
     ] },
   // Flexible Spellcaster Dedication: "You now have four cantrips per day instead of three. At 4th level, you have five cantrips per day instead of four."
-  { entry_id: '2a8e5f13-3a74-40fd-a7d2-b0546bda54b8', legacy: true, effects: [1, 4].map((level) => ({ target: 'spellcasting.*.cantrips', value: 1, level, if_on: [FLEXIBLE] })) },
+  { entry_id: '2a8e5f13-3a74-40fd-a7d2-b0546bda54b8', legacy: true, effects: [1, 4].map((level) => ({ target: 'spellcasting.*.cantrips', value: 1, level, if_on: [FLEXIBLE_SPELLCASTER] })) },
 ];

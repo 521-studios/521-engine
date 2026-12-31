@@ -39,7 +39,7 @@ const make = (cls, level, more = [], archetype = true) => {
   const doc = characterDocument(r, { name: 'X' }).json;
   assert.deepEqual(validate(schema.$defs.pf2e_character_section, doc.character, schema), []);
   const blocks = Object.fromEntries((doc.stat_block.offense.offensive_actions ?? []).filter((x) => x.spells).map((x) => [x.name, x.spells.spell_list.map((l) => [l.level, l.spells.map((s) => [s.name, s.count_text ?? s.count])])]));
-  return { r, doc, blocks, open: r.open, said: r.marks.map((m) => [m.code, m.kind, m.text ?? m.reason]), casts: doc.character.spellcasting[0] };
+  return { r, doc, blocks, open: r.open, said: r.marks.map((m) => [m.code, m.kind, m.text ?? m.reason]), casts: doc.character.spellcasting?.[0] };
 };
 const CLASSES = ['cleric', 'druid', 'witch', 'wizard'];
 const prepare = (cls) => `${CLASS}/${cls}-spellcasting`;
@@ -113,5 +113,8 @@ test('the feats print disallows are marked, in both editions, and no other', () 
 test('crossed out, the class is as before; and the dedication alone gives its cantrips back', () => {
   const see = ({ doc, open, said }) => [doc.character.feats, doc.character.spellcasting, open, said.filter(([c]) => c !== 'crossed_out')];
   for (const cls of CLASSES) assert.deepEqual(see(make(cls, 19, [cross(ARCH)])), see(make(cls, 19, [], false)), cls);
+  // The class crossed out takes the archetype with it.
+  const has = (more) => JSON.stringify(make('wizard', 5, more).doc.stat_block).includes('Flexible Spell Preparation');
+  assert.deepEqual([has([]), has([cross(CLASS)])], [true, false]);
   assert.equal(make('wizard', 5, [cross(`${ARCH}/dedication`)]).casts.cantrips, 3);
 });
