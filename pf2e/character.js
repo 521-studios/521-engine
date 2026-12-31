@@ -836,7 +836,7 @@ export function play(result, { on: given = [], off = [], conditions = [], compan
   // A crossed-out Strike offers none (fc82.20).
   const sheet = new Set(Object.values(paths).filter((p) => p.crossed === undefined && p.companion === undefined).map((p) => p.node).filter((n) => n !== undefined));
   // The land Speed too: its row is left out at 0 when another Speed shows (521-Architect on #134).
-  for (const n of numbers) if (n === 'speed' || n.startsWith('speed.') || n.startsWith('resistances.') || n.startsWith('weaknesses.')) sheet.add(n);
+  for (const n of numbers) if (n === 'speed' || n.startsWith('speed.') || n.startsWith('resistances.')) sheet.add(n);
   const passed = new Set(on.map(switchKey));
   const found = now.switches([...sheet]);
   for (const { sources, on: _, ...k } of theirs.flatMap((s) => s.situations).filter(isShared)) {
