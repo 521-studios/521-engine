@@ -93,7 +93,7 @@ export function strikeRules(json, strikes) {
     const main = typed.length > 0 && !typed[0].persistent && !typed[0].splash;
     if (typed.length && !main) out.not_encoded.push(`Weapon specialization: ${json?.name} prints no main damage, so it isn't on the sheet`);
     const splash = data.traits.includes('splash') || typed.some((d) => d.splash);
-    const strDamage = !main || splash ? undefined : !ranged || data.traits.includes('thrown') ? 'full' : data.traits.includes('propulsive') ? 'propulsive' : undefined;
+    const strDamage = !main || splash || mode.no_strength ? undefined : !ranged || data.traits.includes('thrown') ? 'full' : data.traits.includes('propulsive') ? 'propulsive' : undefined;
     Object.assign(out.nodes, { [`${n}.attack`]: { base: 0, data: finesse ? data : { ...data, attribute: attackAttr } }, [`${n}.map2`]: { base: agile ? -4 : -5, data }, [`${n}.map3`]: { base: agile ? -8 : -10, data } });
     // A component keeps persistent and splash (its words), a limited target as its switch ("to nindorus"), and nonlethal
     // as a note (pfsrd2's attack_damage has no field for it).
