@@ -15,12 +15,13 @@ export function snaresSection({ result, value, crossed, learnedRef, adderOf, ski
   const row = (e, path) => {
     const a = adderOf(e, 'formulas');
     const { saving_throw: save, damage } = a?.record.json?.stat_block ?? {};
-    const dc = Number.isInteger(save?.dc);
-    if (dc) place(`${path}/save/dc`, { node: `snares.${a.path}.dc` });
+    const dc = Number.isInteger(save?.dc) ? value(`snares.${a.path}.dc`) : 0; // 0 when its line is crossed out
+    if (dc > 0) place(`${path}/save/dc`, { node: `snares.${a.path}.dc` });
     const dice = (Array.isArray(damage) ? damage : []).filter((d) => typeof d?.formula === 'string')
       .map((d) => Object.fromEntries(['formula', 'damage_type', 'persistent', 'notes'].filter((k) => d[k] !== undefined).map((k) => [k, d[k]])));
+    if (dice.length && vicious > 0) place(`${path}/damage/${dice.length}`, { node: 'snares.vicious' });
     return { name: e.name, level: e.level, ...learnedRef(e, 'formulas'),
-      ...(dc ? { save: { dc: value(`snares.${a.path}.dc`), type: save.save_type, ...(save.basic === true ? { basic: true } : {}) } } : {}),
+      ...(dc > 0 ? { save: { dc, type: save.save_type, ...(save.basic === true ? { basic: true } : {}) } } : {}),
       ...(dice.length ? { damage: [...dice, ...(vicious > 0 ? [{ formula: `${vicious}d6`, damage_type: 'precision' }] : [])] } : {}) };
   };
   const feat = (p) => p.slot.slice(0, p.slot.lastIndexOf('/')); // the application whose choice it answers

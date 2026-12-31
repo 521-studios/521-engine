@@ -146,4 +146,15 @@ test('Vicious Snares: 1d6 precision more on a snare that prints damage, 2d6 when
     const at = (rank, more = []) => snares(hero(15, [feat(10, 'crafting_legacy'), choice(11, F(10), refOf(SNARES.spike)), choice(12, F(10), refOf(SNARES.trip)), feat(20, which), ranks({ crafting: rank }), ...more])).formulas.map((f) => f.damage?.slice(1));
     assert.deepEqual([at(2), at(4), at(4, [{ kind: 'cross', id: id(50), v: 1, params: { on: { app: id(20) } } }])], [[[{ formula: '1d6', damage_type: 'precision' }], undefined], [[{ formula: '2d6', damage_type: 'precision' }], undefined], [[], undefined]]);
   }
+  // Both editions, or one twice, count once; its entry says where it's from.
+  const both = (a, b) => hero(15, [feat(10, 'crafting_legacy'), choice(11, F(10), refOf(SNARES.spike)), feat(20, a), feat(21, b), ranks({ crafting: 3 })]);
+  for (const r of [both('vicious', 'vicious_legacy'), both('vicious', 'vicious')]) assert.deepEqual([snares(r).formulas[0].damage[1].formula, doc(r).paths['/character/snares/formulas/0/damage/1'].node], ['1d6', 'snares.vicious']);
+});
+
+test("a snare whose own DC is crossed out shows no save", () => {
+  const steps = [feat(10, 'crafting'), choice(11, F(10), refOf(SNARES.spike))];
+  const { save, ...rest } = SPIKE;
+  const app = hero(1, steps).applications.find((x) => x.record.name === 'Spike Snare').path;
+  const r = hero(1, [...steps, { kind: 'cross', id: id(50), v: 1, params: { on: { app, line: { target: 'snares.{app}.dc', value: 17, bonus_type: 'snares' } } } }]);
+  assert.deepEqual(snares(r).formulas, [{ name: 'Spike Snare', level: 1, ref: refOf(SNARES.spike), ...rest }]);
 });
