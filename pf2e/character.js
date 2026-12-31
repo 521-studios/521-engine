@@ -441,7 +441,7 @@ function write(result, { name, license } = {}, graph, drawn) {
     for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
     const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));
     const ranks = new Map(); // rank, 0 for cantrips -> entry -> how many
-    for (const p of picks.filter((x) => x.choice.prepares && `spellcasting.${x.choice.prepares.class}` === node)) {
+    for (const p of picks.filter((x) => x.choice.prepares && !x.choice.prepares.font && `spellcasting.${x.choice.prepares.class}` === node)) {
       const e = book.get(p.value);
       if (!e) { skipped.push({ list: `${node}.learned`, id: p.value, why: 'prepared, but not learned' }); continue; }
       const r = p.choice.prepares.cantrips ? 0 : p.choice.prepares.rank;
@@ -456,10 +456,12 @@ function write(result, { name, license } = {}, graph, drawn) {
       if (!ranks.has(r)) ranks.set(r, new Map());
       ranks.get(r).set(e, (ranks.get(r).get(e) ?? 0) + 1);
     }
-    // Versatile Font lets one font hold two spells: how many of each is the day's, so with two the first has the count.
-    for (const e of font ? (result.held['deity.font'] ?? []).filter((x) => x.name === font.spells[0]) : []) {
+    // A font of one spell fills its slots with it. With both (Versatile Font), the day's picks say how many of each.
+    for (const e of font ? result.held['deity.font'] : []) {
+      const n = font.spells.length === 1 ? font.slots : picks.filter((p) => p.choice.prepares?.font && p.value === e.id).length;
+      if (!n) continue;
       if (!ranks.has(font.rank)) ranks.set(font.rank, new Map());
-      ranks.get(font.rank).set({ ...e }, font.slots);
+      ranks.get(font.rank).set({ ...e }, n);
     }
     const kind = type === 'spontaneous' ? 'Spontaneous Spells' : 'Prepared Spells';
     if (type === 'spontaneous') for (const e of book.values()) {

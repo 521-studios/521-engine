@@ -133,4 +133,16 @@ export default [
   { entry_id: '7756e5ae-db1d-4db1-b772-4fbfa37ca916', name: 'Zoophonic Composition' },
   // "you can change one of your signature spells to a different spell of that rank": that's changing its pick.
   { entry_id: '1416525a-cd87-4288-99d6-ab414e6676e2', name: 'Versatile Signature' },
+  // Cleric feats, levels 1 to 4 (Player Core pp. 113-116, fc82.54).
+  // What it changes is a heal or harm spell you cast, whose dice, area and targets aren't on the sheet, or it's inside an action.
+  { entry_id: 'ca365370-84e3-4cc0-ac0a-5090380e239a', name: 'Divine Castigation' },
+  { entry_id: '560d116b-f75d-408e-aa4c-f45c8963a0dd', name: 'Harming Hands' },
+  { entry_id: 'eff28000-79b9-4ada-9070-6489e5cfb36a', name: 'Healing Hands' },
+  { entry_id: 'acf490e2-c4ec-4a34-8adf-b12f908d4035', name: 'Communal Healing' },
+  { entry_id: '65982c4b-db2f-467a-a6cf-4c1d05987f8c', name: 'Panic the Dead' },
+  { entry_id: '1ca922ea-6cd5-4dbb-96c5-182d4f571a2e', name: 'Rapid Response' },
+  { entry_id: '4e24cb16-a1d1-4685-8c9c-3c9152dea4e1', name: 'Sap Life' },
+  { entry_id: '73bb1a2e-6db7-4bee-b035-4eaecbfeecb9', name: 'Channel Smite' },
+  { entry_id: 'c06c3be6-ec4c-4fb0-bbe0-580936f1f4c8', name: 'Directed Channel' },
+  { entry_id: '67ae5185-f195-4ddb-8d9a-ca3f8b5ed735', name: 'Sacred Ground' },
 ];

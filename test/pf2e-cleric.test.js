@@ -22,9 +22,11 @@ const GUARD = read('backgrounds/player_core/guard');
 const [CLOISTERED, WARPRIEST] = ['cloistered_cleric', 'warpriest'].map((n) => read(`subclasses/player_core/${n}`));
 const [SUN, HEALING, DEATH] = ['sun', 'healing', 'death'].map((n) => read(`domains/player_core/${n}`));
 const [DOMAIN_INITIATE, DEADLY_SIMPLICITY, SHIELD_BLOCK] = ['domain_initiate', 'deadly_simplicity', 'shield_block'].map((n) => read(`feats/player_core/${n}`));
+const FEATS = Object.fromEntries('divine_castigation harming_hands healing_hands premonition_of_avoidance reach_spell cantrip_expansion communal_healing emblazon_armament panic_the_dead rapid_response sap_life versatile_font warpriests_armor channel_smite directed_channel divine_infusion raise_symbol restorative_strike sacred_ground'
+  .split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
 const SPELL = Object.fromEntries(['bane', 'breathe_fire', 'ring_of_truth', 'heal', 'shield', 'detect_magic', 'fireball', 'force_barrage'].map((n) => [n, read(`spells/player_core/${n}`)]));
 SPELL.burning_hands = read('spells/core_rulebook/burning_hands');
-const published = new Map([CLOISTERED, WARPRIEST, SUN, HEALING, DEATH, DOMAIN_INITIATE, DEADLY_SIMPLICITY, SHIELD_BLOCK, ...Object.values(SPELL), CLERIC, FIST, LONGSWORD, CROSSBOW, GUARD, ...Object.values(DEITIES)].map((p) => [p['entry-id'], p]));
+const published = new Map([CLOISTERED, WARPRIEST, SUN, HEALING, DEATH, DOMAIN_INITIATE, DEADLY_SIMPLICITY, SHIELD_BLOCK, ...Object.values(FEATS), ...Object.values(SPELL), CLERIC, FIST, LONGSWORD, CROSSBOW, GUARD, ...Object.values(DEITIES)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES,
@@ -244,4 +246,48 @@ test('the document: the favored weapon\'s rank and names, and page 0 for a sourc
   assert.deepEqual(validate(schema.$defs.pf2e_character_section, web, schema), []);
   web.deities[0].deity.page = -1;
   assert.ok(validate(schema.$defs.pf2e_character_section, web, schema).length > 0);
+});
+
+const FEAT = id(90);
+const gives = (...feats) => feats.map((f, i) => ({ kind: 'give', id: id(90 + i), v: 1, params: { record: refOf(f) } }));
+
+test('every Cleric feat up to 4th level is read, and none of them marks the character but as given', () => {
+  assert.equal([...Object.values(FEATS), DEADLY_SIMPLICITY, DOMAIN_INITIATE].length, 21);
+  for (const [k, f] of Object.entries(FEATS)) {
+    assert.ok(f.feat.level <= 4 && f.feat.traits.some((t) => t.name === 'Cleric'), k);
+    const r = cleric('sarenrae', { level: 5, steps: gives(f), gear: LONGSWORD });
+    assert.deepEqual([k, marks(r).map((m) => m[0]), lines(r).filter((l) => /aren't read/.test(l))], [k, ['given'], []]);
+  }
+});
+
+test('feats that change a number: saves, Strikes, armor and cantrips, each in its situation', () => {
+  const on = (r, situation, node) => r.graph.view([{ situation }]).resolve(node) - r.n(node);
+  const melee = `strikes.${id(50)}.melee`;
+  const w = (f, o) => cleric('sarenrae', { steps: gives(FEATS[f]), gear: LONGSWORD, ...o });
+  for (const s of ['fortitude', 'reflex', 'will']) {
+    assert.equal(on(w('premonition_of_avoidance'), 'against a hazard, with Premonition of Avoidance', `saves.${s}`), 2);
+    assert.equal(on(w('raise_symbol'), 'with your religious symbol raised', `saves.${s}`), 2);
+    assert.ok(w('raise_symbol').held[`degrees.saves.${s}`].some((e) => e.id === 'raise-symbol'));
+  }
+  assert.equal(on(w('emblazon_armament'), 'with the weapon you emblazoned', `${melee}.damage.0.flat`), 1);
+  assert.equal(on(w('restorative_strike'), "with Restorative Strike and your deity's favored weapon", `${melee}.attack`), 1);
+  assert.equal(w('cantrip_expansion').n('spellcasting.cleric.cantrips'), 7);
+  assert.deepEqual([12, 13].map((level) => cleric('sarenrae', { level, ...as(WARPRIEST), steps: gives(FEATS.warpriests_armor) }).n('rank.armor.heavy')), [1, 2]);
+});
+
+test('Versatile Font: both spells, and the day\'s picks say how many of each', () => {
+  const slot = `${FEAT}/prepare-font`;
+  const r = (values) => cleric('sarenrae', { steps: [...gives(FEATS.versatile_font), ...values.map((value, i) => ({ kind: 'choice', id: id(100 + i), v: 1, params: { slot, pick: { value } } }))] });
+  assert.ok(r([]).open.includes(slot) && r([]).daily.includes(slot));
+  assert.deepEqual([...r([]).doc().character.spellcasting[0].font.spells].sort(), ['harm', 'heal']);
+  assert.deepEqual(spellLists(r([])), [], 'nothing is prepared yet');
+  const day = r(['heal', 'harm', 'heal', 'heal']);
+  assert.deepEqual([marks(day).map((m) => m[0]), day.doc().skipped], [['given'], undefined]);
+  assert.deepEqual(spellLists(day).map(([l, n]) => [l, [...n].sort()]), [[1, ['harm x1', 'heal x3']]]);
+  assert.ok(marks(r(['heal', 'harm', 'heal', 'heal', 'harm'])).some((m) => m[0] === 'over_count'));
+});
+
+test('a grant that is hidden is no copy: Deadly Simplicity by hand is repeated only when the doctrine shows its own', () => {
+  const by = (d) => marks(cleric(d, { ...as(WARPRIEST), steps: gives(DEADLY_SIMPLICITY) })).map((m) => m[0]).sort();
+  assert.deepEqual([by('sword'), by('malthus')], [['given'], ['given', 'repeated']]);
 });

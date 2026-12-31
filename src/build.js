@@ -385,17 +385,23 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
 
   // repeated: every copy of a record past what its `repeatable` allows, in load order (level, then path): true is
   // any number, a number that many copies (fc82.39: "up to three times"), anything else one.
-  const copies = new Map();
+  // A record a grant gives with shown_while waits for the graph: hidden, the grant is no copy (fc82.54: a Warpriest's Deadly
+  // Simplicity, when the favored weapon is martial).
+  const shy = new Set([...apps.values()].filter((a) => typeof a.from.via?.shown_while === 'string').map((a) => a.record.id));
   // Equipped items aren't counted: owning two daggers isn't a rules problem.
   // Nor are prepared spells, since one can fill two slots, or spells learned at a rank: Fear at 1st and at 3rd are two, and adds (below) marks the same one twice.
   const equipped = new Set(on.filter((s) => s.kind === 'equip').map((s) => s.id));
-  for (const [path, a] of [...apps].sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
-    if (!equipped.has(path) && a.from.via?.adds?.rank === undefined && !a.from.via?.prepares) copies.set(a.record.id, [...(copies.get(a.record.id) ?? []), path]);
-  }
-  for (const [record, [first, ...rest]] of copies) {
-    const r = apps.get(first).record.repeatable;
-    for (const path of rest.slice(r === true ? Infinity : Number.isInteger(r) && r > 1 ? r - 1 : 0)) mark('repeated', { app: path, record, first });
-  }
+  const markCopies = (counts) => {
+    const copies = new Map();
+    for (const [path, a] of [...apps].filter(([, a]) => counts(a)).sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q))) {
+      if (!equipped.has(path) && a.from.via?.adds?.rank === undefined && !a.from.via?.prepares) copies.set(a.record.id, [...(copies.get(a.record.id) ?? []), path]);
+    }
+    for (const [record, [first, ...rest]] of copies) {
+      const r = apps.get(first).record.repeatable;
+      for (const path of rest.slice(r === true ? Infinity : Number.isInteger(r) && r > 1 ? r - 1 : 0)) mark('repeated', { app: path, record, first });
+    }
+  };
+  markCopies((a) => !shy.has(a.record.id));
 
   // Crossed out (fc82.20, labs.md §5): an application that was granted, picked or given, whole or one line of its record.
   // The application stays, with its choices, answers and grants; only its own effects stop counting, before the user
@@ -592,6 +598,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // are dropped together. Dropping an effect never makes a new failure, so the nodes already passed stay good, and
   // each round drops at least one effect, so this ends. The graph is built once: a dropped effect is removed in place.
   const graph = load();
+  if (shy.size) markCopies((a) => shy.has(a.record.id) && !(typeof a.from.via?.shown_while === 'string' && !(graph.names().includes(a.from.via.shown_while) && graph.resolve(a.from.via.shown_while) > 0)));
   // A user effect whose target names nothing in the build is marked and does nothing; the rest of its record applies.
   // (A published record's is the overlay's mistake, caught by its own tests.)
   const numbers = new Set(graph.names());
