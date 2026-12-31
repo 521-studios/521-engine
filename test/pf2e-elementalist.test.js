@@ -111,6 +111,8 @@ test('its feats to 4th level: Elemental Familiar\'s own abilities, in print\'s w
   const fire = four('fire');
   assert.deepEqual([fire.said.filter(([c]) => c !== 'given'), four('metal').said.filter(([c]) => c === 'off_list').length], [[], 1]);
   assert.ok(fire.held['familiar.traits'].some((t) => t.id === 'fire') && !lines(fire).some((l) => /aren't read/.test(l)));
+  const day = make(P.wizard, { level: 4, more: [give(20, P.familiar), choice(23, `${id(20)}/familiar/abilities`, own.fire)] });
+  assert.deepEqual(day.said.filter(([c]) => c === 'off_list'), [['off_list', 'rule', 'has traits elemental_familiar']], 'only the feat offers them');
   const see = (r) => [r.doc.character.feats, r.doc.character.proficiencies, r.doc.character.spellcasting, r.focus, r.graph.resolve('spells.elements'), r.open, r.said.filter(([c]) => c !== 'crossed_out')];
   for (const cls of [P.wizard, P.druid]) assert.deepEqual(see(make(cls, { level: 9, more: [cross] })), see(make(cls, { level: 9, archetype: false })), cls.name);
   assert.deepEqual(make(P.fighter).said, [['off_list', 'ask', 'needs access, ask your GM: its prerequisite']]);
