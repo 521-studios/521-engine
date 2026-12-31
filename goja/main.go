@@ -193,10 +193,11 @@ func reader(vm *goja.Runtime, dir string) func(string) string {
 }
 
 // Every recorded parity pair (test/fixtures/template-parity), applied in goja and compared with Go's recorded
-// output: any difference or an error on either side fails, as the Node test holds every recorded pair to 'match'.
+// output: any difference known.json doesn't list, or an error on either side, fails, as in the Node test.
 const parity = `
 function __parity(index, read) {
   const fails = [];
+  const all = JSON.parse(read('known.json'));
   for (const p of index.pairs) {
     const base = JSON.parse(read('data/' + p.creature));
     const go = JSON.parse(read('go/' + p.id.replaceAll('/', '~').replaceAll('@', '+') + '.json'));
@@ -204,7 +205,8 @@ function __parity(index, read) {
     try { got = applyTemplate(JSON.parse(JSON.stringify(base)), JSON.parse(read('data/' + p.template)), p.selections); }
     catch (e) { fails.push(p.id + ': engine error ' + e.message); continue; }
     if (go.error) { fails.push(p.id + ': go error ' + go.error); continue; }
-    const bad = diff(applyOps(base, go.ops), got);
+    const known = (all[p.template] ?? []).filter((k) => k.creature === undefined || k.creature === p.creature);
+    const bad = diff(applyOps(base, go.ops), got).filter((op) => !known.some((k) => op.path === k.path || op.path.startsWith(k.path + '/')));
     if (bad.length) fails.push(p.id + ': ' + JSON.stringify(bad).slice(0, 300));
   }
   return [index.pairs.length, fails];

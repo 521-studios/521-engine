@@ -1282,3 +1282,18 @@ test('level_value: a bad mark in what a change adds fails the apply, even where 
     [{ ...lvAdd(lvMark(3)), conditional: '$.creature_type.level > 20' }, /times/], [{ ...lvAdd(lvMark(3)), target: '$.nowhere[*].list' }, /times/],
   ]) assert.throws(() => applyTemplate(lvDoc(7, {}), { monster_template: { changes: [{ effects: [effect] }] } }), why, JSON.stringify(effect));
 });
+
+test('an AC note that gives the whole AC moves with it, and a bonus or a page number doesn\'t (gsyso)', () => {
+  const doc = goblin(); // AC 16
+  const notes = ['18 with shield raised', '12 when broken, construct armor', '17 vs. traps', 'or 14 vs. non-magical', '18 with shield raised, 20 behind cover', '+1 status vs. evil creatures', 'all-around vision (page 360', '30 feet away'];
+  doc.stat_block.defense.ac.modifiers = notes.map((name) => ({ name, subtype: 'modifier', type: 'stat_block_section' }));
+  const names = (d) => d.stat_block.defense.ac.modifiers.map((m) => m.name);
+  const up = ['20 with shield raised', '14 when broken, construct armor', '19 vs. traps', 'or 16 vs. non-magical', '20 with shield raised, 22 behind cover', ...notes.slice(5)];
+  doc.stat_block.defense.saves.fort.modifiers = [{ name: '12 vs. magic', subtype: 'modifier', type: 'stat_block_section' }]; // only AC's
+  const elite = applyTemplateResult(doc, ELITE);
+  assert.deepEqual([elite.creature.stat_block.defense.ac.value, names(elite.creature)], [18, up]);
+  assert.equal(elite.creature.stat_block.defense.saves.fort.modifiers[0].name, '12 vs. magic');
+  assert.ok(JSON.stringify(elite.patch_doc.applied_patches).includes('20 with shield raised'), 'the patch document says so too');
+  assert.deepEqual(names(applyTemplate(elite.creature, WEAK)), notes, 'Weak takes the 2 back');
+  assert.deepEqual(names(applyStep(doc, { id: '01', v: 1, on: true, kind: 'bonus', params: { target: '/stat_block/defense/ac/value', amount: 2, on: 'value' } }).doc), up, 'as a change by hand does');
+});
