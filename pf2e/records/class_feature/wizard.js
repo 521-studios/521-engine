@@ -16,7 +16,7 @@ const book = (id, level, rest, from) => ({ id, level, ...rest, adds: LEARNED, fr
 // philosophy" (Rage of Elements p. 58; subclass/elemental_schools.js).
 const SCHOOLS = [{ when: { ...UNLESS_ELEMENTALIST, off: "an elementalist's school is an element of its philosophy, or Unified Magical Theory" }, not_traits: ['runelord', 'elemental_school'] },
   { traits: ['runelord'], on_list: { list: 'wizard.runelord', off: 'for runelords' } },
-  { when: WHEN_ELEMENTALIST, names: ['School of Unified Magical Theory'] }, { when: WHEN_ELEMENTALIST, traits: ['elemental_school'], any_trait: { list: 'spells.elements' } }];
+  { when: WHEN_ELEMENTALIST, names: ['School of Unified Magical Theory', 'Universalist'] }, { when: WHEN_ELEMENTALIST, traits: ['elemental_school'], any_trait: { list: 'spells.elements' } }];
 
 export default [
   // The numbers and slots are print's (pf2e/records.js, spellRules).
@@ -24,7 +24,7 @@ export default [
   feature('wizard-spellcasting', 'Wizard Spellcasting', {
     nodes: { [LEARNED]: { list: true } },
     choices: [
-      book('book-cantrips', 1, { count: 10 }, { ...ARCANE, traits: ['cantrip'] }),
+      book('book-cantrips', 1, { count: 10 }, { any: spellList({ traits: ['arcane', 'cantrip'] }), traits: ['cantrip'] }),
       book('book-1', 1, { count: 5 }, { ...SPELL, level: { min: 1, max: 1 } }),
       ...Array.from({ length: 19 }, (_, i) => i + 2).map((l) => book(`book-level-${l}`, l, { count: 2 }, { ...SPELL, level: { min: 1, max: Math.ceil(l / 2) } })),
       // Learn a Spell: as many as you like, of any rank; "You can gain access to a new spell of your tradition" by it, so an

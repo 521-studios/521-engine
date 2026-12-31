@@ -16,13 +16,13 @@ const P = Object.fromEntries(Object.entries({
   wizard: 'classes/player_core/wizard', druid: 'classes/player_core/druid', witch: 'classes/player_core/witch', fighter: 'classes/player_core/fighter', shield: 'feats/player_core/shield_block', born: 'feats/player_core/storm_born', bornOlder: 'feats/core_rulebook/storm_born', leshy: 'feats/player_core/leshy_familiar', fist: 'weapons/player_core/fist',
   elementalist: 'archetypes/rage_of_elements/elementalist', dedication: 'feats/rage_of_elements/elementalist_dedication', elemental: 'feats/rage_of_elements/elemental_familiar', dousing: 'feats/rage_of_elements/dousing_spell',
   familiar: 'feats/player_core/familiar', advanced: 'feats/player_core/advanced_school_spell', battle: 'subclasses/player_core/school_of_battle_magic', unified: 'subclasses/player_core/school_of_unified_magical_theory',
-  storm: 'subclasses/player_core/storm', older: 'subclasses/core_rulebook/storm', leaf: 'subclasses/player_core/leaf', resentment: 'subclasses/player_core/the_resentment', inscribed: 'subclasses/player_core/the_inscribed_one',
+  universalist: 'subclasses/core_rulebook/universalist', storm: 'subclasses/player_core/storm', older: 'subclasses/core_rulebook/storm', leaf: 'subclasses/player_core/leaf', resentment: 'subclasses/player_core/the_resentment', inscribed: 'subclasses/player_core/the_inscribed_one',
 }).map(([k, p]) => [k, read(p)]));
 const S = Object.fromEntries('detect_magic mystic_armor breathe_fire gust_of_wind pummeling_rubble hydraulic_push sleep heal force_barrage'.split(' ').map((n) => [n, read(`spells/player_core/${n}`)]));
 let aonid = 91000;
 const made = (name, traits, { rank = 1, traditions = ['divine'], type = 'spell' } = {}) => ({ name, type: 'spell', 'entry-id': `00000000-0000-4000-8000-0000000${aonid}`, 'game-id': '0'.repeat(32), aonid: aonid++, sources: [{ name: 'Player Core', page: 1 }],
   spell: { name, rank, spell_type: type, traits: traits.map((t) => ({ name: t })), spell_access: traditions.map((t) => ({ access_type: 'tradition', name: t })) } });
-Object.assign(S, { iron: made('Iron', ['Metal']), smoke: made('Smoke', ['Air', 'Fire']), slag: made('Slag', ['Fire', 'Metal']), spark: made('Spark', ['Cantrip', 'Fire'], { type: 'cantrip' }), rare: made('Rare', ['Fire', 'Uncommon']), focus: made('Focus', ['Fire'], { type: 'focus' }) });
+Object.assign(S, { iron: made('Iron', ['Metal']), smoke: made('Smoke', ['Air', 'Fire']), slag: made('Slag', ['Fire', 'Metal']), spark: made('Spark', ['Cantrip', 'Fire'], { type: 'cantrip' }), ore: made('Ore', ['Cantrip', 'Metal'], { type: 'cantrip' }), rare: made('Rare', ['Fire', 'Uncommon']), focus: made('Focus', ['Fire'], { type: 'focus' }) });
 const published = new Map([...Object.values(P), ...Object.values(S)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
@@ -52,6 +52,11 @@ test('the spell list is the universal one and your philosophy\'s elements, whate
   const ALL = ['mystic_armor', 'breathe_fire', 'gust_of_wind', 'pummeling_rubble', 'hydraulic_push', 'smoke', 'iron', 'slag', 'sleep', 'heal', 'force_barrage'];
   const ask = ['off_list', 'ask', 'needs access, ask your GM: its prerequisite'];
   for (const cls of ['wizard', 'druid', 'witch']) for (const [p, yes] of Object.entries(YES)) for (const s of ALL) assert.deepEqual(at(cls, s, p), [...(cls === 'witch' ? [ask] : []), ...(yes.includes(s) ? [] : [OFF])], `${cls} ${p} ${s}`);
+  // The other slots that take a spell: cantrips, a new level's, and Learn a Spell.
+  const slot = (cls, where, s, o = {}) => make(P[cls], { level: 3, ...o, more: [choice(9, `${CLASS}/${where}`, s)] }).said;
+  for (const [cls, where, yes, no] of [['wizard', 'wizard-spellcasting/book-cantrips', S.spark, S.ore], ['wizard', 'wizard-spellcasting/book-level-2', S.smoke, S.iron], ['wizard', 'wizard-spellcasting/learned', S.smoke, S.sleep],
+    ['druid', 'druid-spellcasting/prepare-cantrips', S.spark, S.ore], ['druid', 'druid-spellcasting/learned', S.smoke, S.heal]]) assert.deepEqual([slot(cls, where, yes), slot(cls, where, no)], [[], [OFF]], `${cls} ${where}`);
+  assert.deepEqual(slot('wizard', 'wizard-spellcasting/book-cantrips', S.heal, { archetype: false, philosophy: null }), [['off_list', 'rule', 'lacks traits arcane, cantrip']]);
   // With no philosophy chosen, only the universal spells.
   assert.deepEqual([at('wizard', 'mystic_armor', null), at('wizard', 'breathe_fire', null)], [[], [OFF]]);
   // An uncommon one asks, as on any list, and a focus spell is no spell for a book.
@@ -92,12 +97,14 @@ test('an elementalist wizard is a universalist, or has the school of an element 
     const both = school(SCHOOLS[e], { philosophy, level: 8, more: [give] }).graph.resolve('spells.focus').map((y) => [y.name, y.aonid]).sort();
     assert.deepEqual(both, x.links.map((l) => [l.name, l.aonid]).sort(), e);
   }
-  assert.deepEqual([school(P.unified).said, school(SCHOOLS.metal).said, school(P.battle).said], [[], ...Array(2).fill([['off_list', 'rule', "an elementalist's school is an element of its philosophy, or Unified Magical Theory"]])]);
+  assert.deepEqual([school(P.unified).said, school(P.universalist).said, school(SCHOOLS.metal).said, school(P.battle).said], [[], [], ...Array(2).fill([['off_list', 'rule', "an elementalist's school is an element of its philosophy, or Unified Magical Theory"]])]);
   assert.deepEqual(school(SCHOOLS.fire, { archetype: false }).said, [['off_list', 'rule', 'has traits elemental_school']]);
   // Its curriculum is any spell with the trait, whatever the list, in the book and prepared.
   const taught = (s, slot = 'curriculum-1') => school(SCHOOLS.fire, { more: [choice(9, `${SCHOOL}/${slot}`, s)] }).said;
   assert.deepEqual([taught(S.slag), taught(S.breathe_fire), taught(S.mystic_armor), taught(S.rare), taught(S.spark, 'curriculum-cantrip')],
-    [[], [], [['off_list', 'rule', 'lacks traits fire']], [['off_list', 'ask', 'needs access, ask your GM: uncommon']], []]);
+    [[['off_list', 'ask', 'not on the elemental spell list, for your philosophy, ask your GM']], [], [['off_list', 'rule', 'lacks traits fire']], [['off_list', 'ask', 'needs access, ask your GM: uncommon']], []]);
+  // Learned with the GM's say, it is prepared without a second ask.
+  assert.equal(school(SCHOOLS.fire, { more: [choice(9, `${SCHOOL}/curriculum-1`, S.rare), choice(10, `${SCHOOL}/prepare-curriculum-1`, { value: spellId('Rare') })] }).said.length, 1);
   const day = (s) => school(SCHOOLS.fire, { more: [choice(9, `${CLASS}/wizard-spellcasting/book-1`, s), choice(10, `${SCHOOL}/prepare-curriculum-1`, { value: spellId(s.name) })] }).said;
   assert.deepEqual([day(S.breathe_fire), day(S.mystic_armor)], [[], [['off_list', 'rule', 'lacks traits fire']]]);
 });

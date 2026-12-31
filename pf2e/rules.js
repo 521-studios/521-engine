@@ -130,18 +130,18 @@ export const spellList = (tradition) => [{ when: { ...UNLESS_ELEMENTALIST, off: 
 
 // A school's book and prepared spells (Player Core pp. 194-198): at 1st level a curriculum cantrip and two 1st-rank
 // spells, then one spell of each new rank; and one more cantrip and spell of each rank prepared, from any of the
-// curriculum's in the book. ours is the filter for a curriculum spell.
+// curriculum's in the book. ours is the filter for a curriculum spell, and learn what else one needs to go in the book.
 export const CURRICULUM_SLOTS = (r) => `spellcasting.wizard.curriculum_slots.${r}`;
 export const ADVANCED_SCHOOL_SPELL = 'aea0a596-dd95-4501-b077-ec7f62bbf92f';
 const SCHOOL_RANKS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 export const schoolSlots = { nodes: Object.fromEntries(SCHOOL_RANKS.map((r) => [CURRICULUM_SLOTS(r), { base: 0 }])), effects: SCHOOL_RANKS.map((r) => ({ target: CURRICULUM_SLOTS(r), value: 1, level: 2 * r - 1 })) };
-export const curriculumChoices = ({ traits = [], ...ours }) => {
+export const curriculumChoices = ({ traits = [], ...ours }, learn = {}) => {
   const LEARNED = 'spellcasting.wizard.learned';
   const spell = { ...(traits.length ? { traits } : {}), not_traits: ['cantrip'], ...ours };
   const cantrip = { traits: ['cantrip', ...traits], ...ours };
   return [
-    { id: 'curriculum-cantrip', level: 1, adds: LEARNED, from: { type: 'spell', ...cantrip } },
-    ...SCHOOL_RANKS.map((r) => ({ id: `curriculum-${r}`, level: 2 * r - 1, ...(r === 1 ? { count: 2 } : {}), adds: LEARNED, from: { type: 'spell', level: { min: r, max: r }, ...spell } })),
+    { id: 'curriculum-cantrip', level: 1, adds: LEARNED, from: { type: 'spell', ...cantrip, ...learn } },
+    ...SCHOOL_RANKS.map((r) => ({ id: `curriculum-${r}`, level: 2 * r - 1, ...(r === 1 ? { count: 2 } : {}), adds: LEARNED, from: { type: 'spell', level: { min: r, max: r }, ...spell, ...learn } })),
     { id: 'prepare-curriculum-cantrip', level: 1, daily: true, prepares: { class: 'wizard', cantrips: true }, from: { list: LEARNED, ...cantrip } },
     ...SCHOOL_RANKS.map((r) => ({ id: `prepare-curriculum-${r}`, level: 2 * r - 1, daily: true, count: { node: CURRICULUM_SLOTS(r) }, prepares: { class: 'wizard', rank: r }, from: { list: LEARNED, level: { max: r }, ...spell } })),
   ];
