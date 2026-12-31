@@ -442,11 +442,12 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     return gone.length ? new Set([...gone, ...(crossedOut(app, record) ?? [])]) : crossedOut(app, record);
   };
   // adds (fc82.42): a choice or grant that puts its record on a list, a spell in a spellbook; { list, rank } for one learned at a
-  // rank (a repertoire's), which its id then has. A copy of one already there, another printing included (its entry has the
+  // rank (a repertoire's), or its 'own', which its id then has. A copy of one already there, another printing included (its entry has the
   // same id), or of one a record's own effect gives, is marked repeated and adds nothing: the first one's entry stays.
   const added = new Map(); // app -> its record with that entry
   const has = new Map(); // list and entry id -> the first app that adds it
-  const adding = [...apps].filter(([p, a]) => a.from.via?.adds !== undefined && !crossed.get(p)?.whole).sort(([p, a], [q, b]) => a.level - b.level || cmp(p, q));
+  const adding = [...apps].filter(([p, a]) => a.from.via?.adds !== undefined && !crossed.get(p)?.whole)
+    .sort(([p, a], [q, b]) => (a.from.via.daily === true) - (b.from.via.daily === true) || a.level - b.level || cmp(p, q)); // a day's pick after the lasting ones
   const addsTo = ({ adds }) => (adds === Object(adds) ? adds : { list: adds });
   const onto = new Set(adding.map(([, a]) => addsTo(a.from.via).list));
   if (onto.size) for (const [path, { record, level: at }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
@@ -457,8 +458,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     });
   }
   for (const [path, { record, from }] of adding) {
-    const { list, rank } = addsTo(from.via);
+    const { list, rank: at, unranked } = addsTo(from.via);
     const e = entryFor(record);
+    // 'own': the spell's own rank; one with the trait unranked names (a cantrip) keeps its plain id.
+    const rank = at !== 'own' ? at : [e.traits].flat().includes(unranked) ? undefined : e.level;
     const entry = { ...e, ...(rank === undefined ? {} : { id: `${e.id}_${rank}`, level: rank, own_level: e.level }), ref: from.ref };
     const key = `${list}\u0000${entry.id}`;
     if (!has.has(key)) {
@@ -669,6 +672,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   for (const s of [...on, ...kept]) if (s.kind === 'choice' && applied(s) && s.params.slot !== 'root/level') answers.set(s.params.slot, [...(answers.get(s.params.slot) ?? []), s]);
   const reported = new Set();
   const nodeLists = new Map(); // list node -> its entries by id, read once
+  // fixed: '<words>' on a record's rank effect (fc82.42, Bardic Lore): no pick may raise that rank; one that does is marked with them.
+  const fixed = new Map([...apps].flatMap(([p, { record }]) => (crossed.get(p)?.whole ? [] : (record.effects ?? []).filter((e) => typeof e?.fixed === 'string').map((e) => [e.target, e.fixed]))));
   // where: { slot } or, for a pool, { slots } (every choice that names it).
   const read = (where, node) => {
     if (Object.hasOwn(values, node)) return values[node];
@@ -812,6 +817,10 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       // a Lore in a choice of skills. new makes one; made only takes one something else made.
       const kind = c.new ?? c.made;
       const x = own(root.expansions, kind);
+      for (const e of c.effects ?? []) {
+        const why = ['rank', 'increase'].includes(e?.op) && typeof e.target === 'string' ? fixed.get(fill(e.target, '{pick}', pick.value)) : undefined;
+        if (why) return { reason: why };
+      }
       const listless = c.from?.list === undefined || entryOn(c.from.list, pick.value) === undefined;
       const made = x !== undefined && listless && expansions.has(`${kind}:${pick.value}`);
       const beside = made && (c.made !== undefined || !c.options);
@@ -880,6 +889,12 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         const l = want?.list ?? want;
         if (!graph.lists().includes(l)) read({ slot }, l);
         else if (!entryOn(l, entryFor(record).id)) off = typeof want?.off === 'string' ? want.off : `not on list ${l}`;
+      } else if (k === 'not_on_list') {
+        // { list, off }: that list has no entry for it from another choice, at any rank (Esoteric Polymath's spell of the day).
+        const id = entryFor(record).id;
+        const there = graph.lists().includes(want?.list) ? graph.explain(want.list).resolved : read({ slot }, want?.list) ?? [];
+        const others = there.length ? there.filter((e) => String(e.id).replace(/_\d+$/, '') === id && e.sources.some((s) => apps.get(owner.get(s)?.app)?.from.slot !== slot)) : [];
+        if (others.length) return { reason: typeof want.off === 'string' ? want.off : `on list ${want.list}` };
       } else if (k === 'access') {
         continue; // last, below
       } else if (k === 'any_trait') {

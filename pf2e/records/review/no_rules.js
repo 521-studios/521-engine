@@ -118,4 +118,19 @@ export default [
   { entry_id: '282f896e-6da9-481f-9aa3-575c11643aa3', name: 'Widen Spell' },
   // "you also regain 1 Focus Point": spent and regained points aren't on the sheet, only how many you have.
   { entry_id: '435f85d8-6d74-4969-bf8d-e3bc8c7228ac', name: 'Linked Focus' },
+  // Bard feats, levels 1 to 5 (Player Core pp. 101-103, Howl of the Wild p. 65, fc82.42).
+  // What it changes is inside an action, a reaction or the spell you cast, or which skill you roll for one.
+  { entry_id: '4bbec884-badd-4a72-9a1e-fb0acbf30442', name: 'Combat Reading' },
+  { entry_id: '6ae4ad4c-0d60-4e9b-a829-03ed38a4a223', name: 'Courageous Advance' },
+  { entry_id: '110c78ad-cef2-4fbd-80cb-49ec36d0af28', name: 'Directed Audience' },
+  { entry_id: 'f729dac0-bf83-4ac3-be14-8ddc1dfc8942', name: 'Emotional Push' },
+  { entry_id: 'b7a51708-5af7-48e2-8644-f695d8e7e912', name: 'In Tune' },
+  { entry_id: 'c1e3deee-9583-4ac8-9258-68f7c3765899', name: 'Martial Performance' },
+  { entry_id: '873134a1-d774-4aa4-82eb-3abcb95b1edf', name: 'Melodious Spell' },
+  { entry_id: 'cf703e0d-8bef-43b4-98dd-6ebddf475a0c', name: 'Versatile Performance' },
+  { entry_id: '274d24eb-337f-4d4c-898b-c3d78ce96f86', name: 'Bestial Snarling' },
+  { entry_id: 'ea77df61-a512-4a7e-82fc-b6194ef5f8dd', name: 'Zoophonic Communication' },
+  { entry_id: '7756e5ae-db1d-4db1-b772-4fbfa37ca916', name: 'Zoophonic Composition' },
+  // "you can change one of your signature spells to a different spell of that rank": that's changing its pick.
+  { entry_id: '1416525a-cd87-4288-99d6-ab414e6676e2', name: 'Versatile Signature' },
 ];
