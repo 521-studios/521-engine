@@ -7,7 +7,7 @@ export default {
   id: FAMILIAR.id, name: 'Familiar', type: 'familiar', source: { book: 'Player Core', page: 212 },
   nodes: {
     ...FAMILIAR_ABILITIES,
-    // Those and any a feat adds beside the pool (Leshy Familiar Secrets).
+    // Those (once, however many sources: root stacking) and any a feat adds beside the pool (Leshy Familiar Secrets).
     'familiar.abilities_per_day': { base: 0 },
     // Abilities it always has, beside the picks (a patron's).
     'familiar.fixed': { list: true },
@@ -15,7 +15,7 @@ export default {
     'familiar.hp_per_level': { base: 5 }, 'familiar.major_resistance': { base: 0 }, 'familiar.trait_changes': { base: 0 }, 'familiar.amphibious': { base: 0 }, 'familiar.aquatic': { base: 0 },
     'familiar.speed.land': { base: 25 }, ...Object.fromEntries(['swim', 'climb', 'fly', 'burrow'].map((s) => [`familiar.speed.${s}`, { base: 0 }])),
   },
-  effects: [{ target: 'familiar.abilities_per_day', from: 'familiar.abilities' }, add('traits', 'minion', 'Minion'), add('traits', 'animal', 'Animal'), add('senses', 'low_light_vision', 'Low-Light Vision'),
+  effects: [{ target: 'familiar.abilities_per_day', from: 'familiar.abilities', bonus_type: 'familiar_abilities' }, add('traits', 'minion', 'Minion'), add('traits', 'animal', 'Animal'), add('senses', 'low_light_vision', 'Low-Light Vision'),
     { target: 'familiar.fixed', op: 'add', entry: { id: 'pet', name: 'Pet', text: "It has the minion trait, meaning it gains 2 actions during your turn if you use the Command an Animal action to command it; this replaces the usual effects of Command an Animal, and you don't need to attempt a Nature check. A pet can't make Strikes. It doesn't have or use its own attribute modifiers and can never benefit from item bonuses." } },
     { target: 'familiar.fixed', op: 'add', entry: { id: 'communication', name: 'Communication', text: "Your familiar can communicate empathically with you as long as it's within 1 mile of you, sharing emotions. It doesn't understand or speak languages normally, but it can gain speech from a familiar ability." } }],
   choices: [

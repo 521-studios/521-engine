@@ -248,6 +248,9 @@ test('Order Explorer: another order, whose 1st-level feat it gives, and membersh
     // None of the order's other benefits.
     assert.ok(!r.held['abilities.automatic'].some((e) => e.id === `${order}_order_anathema`));
   }
+  // A second Leshy Familiar is the same familiar, with the same two a day, and Secrets adds one.
+  const two = take(CULTIVATION, 4, E(2), ...pick(10, 'leaf', LEGACY_LESHY), ['$/druid-feat-4', MORE.leshy_familiar_secrets]);
+  assert.deepEqual([two.applications.filter((a) => a.record.id === 'pf2e:familiar').length, two.n('familiar.abilities'), two.doc().json.character.familiar.abilities_per_day], [2, 2, 3]);
   assert.deepEqual(all(take(LEAF, 2, E(2), ...pick(10, 'animal', COMPANION))), []);
   assert.deepEqual(all(take(LEAF, 2, E(2), ...pick(10, 'leaf'))), [['off_list', 'your own order']]);
   assert.deepEqual(all(take(WILD, 2, E(2), ...pick(10, 'untamed'))), [['off_list', 'your own order']], 'the remaster renamed it');
