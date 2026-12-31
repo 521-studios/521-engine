@@ -477,7 +477,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const by = a?.from.fixed ?? (a?.record.ends_with_parent === true || (['granted', 'picked'].includes(a?.from.how) && apps.get(a.from.parent)?.record.ends_with_parent === true) ? a.from.parent : undefined);
     if (by !== undefined) return crossed.get(by)?.whole === true || ended(by) || dropped(by);
     // What an ended record gave, and what was picked on it, ends with it (a fixed dedication's Toughness). A person's cross-out of a record
-    // leaves what it gave.
+    // leaves what it gave, unless it's ends_with_parent.
     return ['granted', 'picked'].includes(a?.from.how) && ended(a.from.parent);
   };
   // drops (fc82.66): the parts of what a record is picked on that it replaces: { grant } by the grant's id, or { effects } by their targets (a grant's, with both),
