@@ -3,7 +3,9 @@
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function familiarSection({ result, graph, value, live, picked, spellcasting, section, title, place }) {
-  const base = live.filter((a) => a.record.id === 'pf2e:familiar').sort((a, b) => a.level - b.level || cmp(a.path, b.path))[0];
+  // ponytail: two sources are one familiar, but each has its own abilities choice; count them together once print allows two.
+  const bases = live.filter((a) => a.record.id === 'pf2e:familiar').sort((a, b) => a.level - b.level || cmp(a.path, b.path));
+  const base = bases[0];
   if (!base) return undefined;
   const at = '/character/familiar';
   const held = (list) => (result.held?.[`familiar.${list}`] ?? []).filter((e) => typeof e.id === 'string').map((e) => ({ ...e, name: typeof e.name === 'string' && e.name.trim() ? e.name : title(e.id) }));
@@ -13,7 +15,7 @@ export function familiarSection({ result, graph, value, live, picked, spellcasti
   let giver = base;
   while (giver && giver.record.type !== 'class') giver = byPath.get(giver.parent ?? giver.slot?.slice(0, giver.slot.lastIndexOf('/')));
   const { attribute } = spellcasting.find((c) => c.class === giver?.record.name) ?? spellcasting[0] ?? {};
-  const casting = attribute ? value(`attributes.${attribute}`) : 3;
+  const casting = attribute ? value(`attributes.${attribute}`) : 0;
   const keen = level + Math.max(3, casting);
   // "Equal to yours before applying circumstance or status bonuses or penalties": by type, a switched-on one's too.
   const yours = (n) => graph.explain(n).modifiers.filter((m) => m.kept !== false && ['circumstance', 'status'].includes(m.bonus_type)).reduce((v, m) => v - m.value, value(n));
@@ -38,7 +40,7 @@ export function familiarSection({ result, graph, value, live, picked, spellcasti
   abilities.forEach((x, i) => place(`${at}/abilities/${i}`, { app: x.app }));
   place(at, { app: [base.path] });
   place(`${at}/abilities_per_day`, { node: 'familiar.abilities' });
-  const said = (id) => { const p = result.picks.find((x) => x.slot === `${base.path}/${id}`); return p ? { [id]: p.name || title(p.value) } : {}; };
+  const said = (id) => { const p = bases.map((b) => result.picks.find((x) => x.slot === `${b.path}/${id}`)).find(Boolean); return p ? { [id]: typeof p.name === 'string' && p.name.trim() ? p.name : title(p.value) } : {}; };
   return {
     ...said('name'), ...said('animal'), level, size: 'Tiny', traits: held('traits').map((e) => ({ name: e.name, type: 'trait' })).sort((a, b) => cmp(a.name, b.name)),
     senses: section('senses', { perception: section('perception', { value: keen }), special_senses: senses }),

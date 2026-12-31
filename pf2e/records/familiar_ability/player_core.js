@@ -2,7 +2,7 @@
 // records of our own until pfsrd2-data has them (PFSRD2-Parser-4yyx; bd_521Studios-jylja). Each has its AoN Familiars id,
 // so a published one can take its place. needs: what print says you or the familiar must have, checked beside the feats'
 // prerequisites (pf2e/prerequisites.js). Other books' abilities are on bd_521Studios-fc82.60.
-import { BY_RANK } from '../../modules.js';
+import { BY_RANK, WHEN_NODE } from '../../modules.js';
 import { SKILL_ATTRIBUTES } from '../../rules.js';
 
 const has = (ability) => ({ ability: `pf2e:familiar-ability:${ability}`, text: ability.replaceAll('_', ' ') });
@@ -37,7 +37,7 @@ const RULES = {
   resistance: { choices: [{ id: 'types', level: 1, count: 2, distinct: true, options: ['acid', 'cold', 'electricity', 'fire', 'poison', 'sonic'].map((r) => ({ id: r, name: r, effects: [add('resistances', r, r)] })) }] },
   // A Lore too, if you have it.
   skilled: { repeatable: true, choices: [{ id: 'skill', level: 1, distinct: 'familiar-skilled', made: 'skill', options: SKILLS, effects: [{ target: 'familiar.skills', op: 'add', entry: { id: '{pick}' } }] }] },
-  speech: { choices: [{ id: 'language', level: 1, from: { list: 'languages' }, effects: [{ target: 'familiar.languages', op: 'add', entry: { id: '{pick}' } }] }] },
+  speech: { needs: [{ list: 'languages', pick: 'language', text: 'a language you know' }], choices: [{ id: 'language', level: 1, from: { list: 'languages' }, effects: [{ target: 'familiar.languages', op: 'add', entry: { id: '{pick}' } }] }] },
   spellcasting: { needs: [slots(6)], not_encoded: ['Spellcasting: "Choose a spell in your repertoire or that you prepared today at least 5 ranks lower than your highest-rank spell slot." The spell isn\'t on the sheet'] },
   toolbearer: { needs: [has('manual_dexterity')] },
   // One more to prepare, or one more in the repertoire, whose own choice then has room for it: not a pick of each day.
@@ -47,8 +47,9 @@ const RULES = {
   // "At least 3 ranks lower than your highest-rank spell slot": a full caster has rank r + 3 from level 2r + 5.
   // ponytail: by level, so right for the classes with all ten ranks; read the slots once one with fewer has rules.
   spell_battery: { needs: [slots(4)], choices: [{ id: 'rank', level: 1, options: [1, 2, 3, 4, 5, 6, 7].map((r) => ({ id: `rank_${r}`, name: `Rank ${r}`, when: { node: 'level', min: 2 * r + 5 }, effects: [{ target: `spellcasting.*.slots.${r}`, value: 1 }] })) }] },
-  // Its other Speed is the same as its highest: pf2e/familiar.js.
-  amphibious: { effects: [add('traits', 'amphibious', 'Amphibious'), { target: 'familiar.amphibious', value: 1 }] },
+  // Both Speeds are there, so Fast Movement can raise either; the other is then the same as the highest (pf2e/familiar.js).
+  amphibious: { effects: [add('traits', 'amphibious', 'Amphibious'), { target: 'familiar.amphibious', value: 1 },
+    { target: 'familiar.speed.swim', value: 25, bonus_type: 'speed' }, { target: 'familiar.speed.land', compute: WHEN_NODE, args: { node: 'familiar.aquatic', value: 25 } }] },
   burrower: speed('burrow', 5),
   climber: speed('climb', 25),
   darkvision: sense('darkvision', 'Darkvision'),

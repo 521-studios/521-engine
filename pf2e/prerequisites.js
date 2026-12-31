@@ -118,17 +118,20 @@ export function withPrerequisites(result) {
 
   const marks = [];
   const prerequisites = [];
-  // A need: { ability: id }, { list, id }, or { node, min, max } (a * in it is any one). One that names nothing here is lacking.
-  const has = (need) => {
+  // A need: { ability: id }, { list, id } (or pick: its choice whose answer is the id), or { node, min, max } (a * in it is any one). One that names nothing here is lacking.
+  const has = (need, path) => {
     if (need.ability) return live.some((x) => x.record.id === need.ability);
-    if (need.list) return list(result.held?.[need.list]).some((e) => e.id === need.id);
+    if (need.list) {
+      const ids = need.pick ? list(result.picks).filter((p) => p.slot === `${path}/${need.pick}`).map((p) => p.value) : [need.id];
+      return ids.every((x) => list(result.held?.[need.list]).some((e) => e.id === x));
+    }
     const parts = need.node.split('*');
     const names = parts.length === 1 ? [need.node] : graph.names().filter((n) => n.startsWith(parts[0]) && n.endsWith(parts[1]));
     const v = Math.max(0, ...names.filter((n) => graph.hasNode(n)).map((n) => graph.resolve(n)));
     return v >= (need.min ?? -Infinity) && v <= (need.max ?? Infinity);
   };
   for (const a of live) {
-    const lacks = a.user || a.record.type !== 'familiar_ability' ? [] : list(a.record.needs).filter((x) => !has(x)).map((x) => x.text);
+    const lacks = a.user || a.record.type !== 'familiar_ability' ? [] : list(a.record.needs).filter((x) => !has(x, a.path)).map((x) => x.text);
     if (lacks.length) marks.push({ code: 'prerequisite', app: a.path, text: lacks.join('; '), kind: 'rule', ...(a.why !== undefined ? { why: a.why } : {}) });
   }
   for (const a of live) {

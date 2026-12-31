@@ -126,8 +126,10 @@ test('what an ability needs is a rule mark when it is lacking, and nothing is re
   assert.deepEqual(at(1, 'construct'), ['tough']);
   assert.deepEqual(at(1, 'construct', 'tough'), []);
   assert.deepEqual(at(1, 'kinspeech'), ['6th level; speech']);
-  assert.deepEqual(at(6, 'kinspeech', ['speech', COMMON_LANGUAGES[1]]), []);
-  assert.deepEqual(at(6, 'kinspeech', ['speech', COMMON_LANGUAGES[1]], 'dragon'), ['an animal']);
+  const elven = { steps: [give(50, [{ target: 'languages', op: 'add', entry: { id: 'elven', name: 'Elven' } }])] };
+  const talks = (...more) => needs(witch({ level: 6, abilities: ['kinspeech', ...more], ...elven }));
+  assert.deepEqual([talks(['speech', 'elven']), talks('speech'), talks(['speech', 'draconic'])], [[], [], ['a language you know']]);
+  assert.deepEqual(talks(['speech', 'elven'], 'dragon'), ['an animal']);
   assert.deepEqual(at(1, 'plant_form'), ['the plant trait']);
   assert.deepEqual(at(1, 'plant_form', 'plant'), []);
   assert.deepEqual(at(1, 'plant', 'fungus').length, 2, 'one creature trait at most');
@@ -143,7 +145,22 @@ test('Skilled can be taken again with another skill, the others once; an aquatic
   assert.ok(codes(['skilled', 'arcana'], ['skilled', 'arcana']).length > 0);
   assert.ok(codes('tough', 'tough').length > 0);
   const f = witch({ more: [[`${AT}/form`, { value: 'aquatic' }], [`${AT}/name`, { value: 'mo', name: 'Mo' }], [`${AT}/animal`, { value: 'eel', name: 'Eel' }]] }).familiar();
+  // A name that isn't text falls back to the value's; Fast Movement can be on either of an amphibious one's Speeds.
+  const odd = witch({ more: [[`${AT}/name`, { value: 'mo', name: {} }]] }).familiar();
+  assert.equal(odd.name, 'Mo');
+  for (const form of ['land', 'aquatic']) for (const fast of [undefined, 'land', 'swim']) {
+    const r = witch({ abilities: ['amphibious', ...(fast ? [['fast_movement', fast]] : [])], more: [[`${AT}/form`, { value: form }]] });
+    assert.deepEqual([r.marks, speeds(r.familiar())], [[], [['walk', fast ? 40 : 25], ['swim', fast ? 40 : 25]]], `${form} ${fast}`);
+  }
   assert.deepEqual([f.name, f.animal, traits(f), speeds(f)], ['Mo', 'Eel', ['Animal', 'Aquatic', 'Minion'], [['swim', 25]]]);
+});
+
+test('from a class that casts no spells: level + 3, and Skilled is the level alone', () => {
+  const steps = [give(50, []), { kind: 'choice', id: id(51), v: 1, params: { slot: 'root/level', pick: { number: 5 } } }];
+  steps[0].params.record.json.grants = [{ id: 'familiar', level: 1, ref: { id: 'pf2e:familiar' } }];
+  steps.push({ kind: 'choice', id: id(52), v: 1, params: { slot: `${id(50)}/familiar/abilities`, pick: REF.skilled } }, { kind: 'choice', id: id(53), v: 1, params: { slot: `${id(52)}/skill`, pick: { value: 'arcana' } } });
+  const f = characterDocument(build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS }), { name: 'X' }).json.character.familiar;
+  assert.deepEqual(skills(f), { Acrobatics: 8, Arcana: 5, Stealth: 8 });
 });
 
 test('a crossed-out ability changes nothing', () => {
