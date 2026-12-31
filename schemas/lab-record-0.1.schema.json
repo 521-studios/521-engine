@@ -1251,7 +1251,7 @@
         },
         "abilities_per_day": {
           "type": "integer",
-          "description": "How many familiar or master abilities can be picked each day. The fixed ones aren't counted."
+          "description": "How many familiar or master abilities can be picked each day. The fixed ones aren't counted; Leshy Familiar Secrets' one more is."
         },
         "abilities": {
           "type": "array",
@@ -1271,7 +1271,7 @@
                   "familiar",
                   "master"
                 ],
-                "description": "fixed: it always has it (Pet, Communication, a patron's); else picked for the day."
+                "description": "fixed: it always has it (Pet, Communication, a patron's, Leshy Familiar's plant or fungus); else picked for the day."
               },
               "text": {
                 "type": "string"

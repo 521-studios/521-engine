@@ -7,13 +7,15 @@ export default {
   id: FAMILIAR.id, name: 'Familiar', type: 'familiar', source: { book: 'Player Core', page: 212 },
   nodes: {
     ...FAMILIAR_ABILITIES,
+    // Those and any a feat adds beside the pool (Leshy Familiar Secrets).
+    'familiar.abilities_per_day': { base: 0 },
     // Abilities it always has, beside the picks (a patron's).
     'familiar.fixed': { list: true },
     ...Object.fromEntries(['traits', 'senses', 'languages', 'skills', 'resistances', 'immunities'].map((l) => [`familiar.${l}`, { list: true }])),
     'familiar.hp_per_level': { base: 5 }, 'familiar.major_resistance': { base: 0 }, 'familiar.trait_changes': { base: 0 }, 'familiar.amphibious': { base: 0 }, 'familiar.aquatic': { base: 0 },
     'familiar.speed.land': { base: 25 }, ...Object.fromEntries(['swim', 'climb', 'fly', 'burrow'].map((s) => [`familiar.speed.${s}`, { base: 0 }])),
   },
-  effects: [add('traits', 'minion', 'Minion'), add('traits', 'animal', 'Animal'), add('senses', 'low_light_vision', 'Low-Light Vision'),
+  effects: [{ target: 'familiar.abilities_per_day', from: 'familiar.abilities' }, add('traits', 'minion', 'Minion'), add('traits', 'animal', 'Animal'), add('senses', 'low_light_vision', 'Low-Light Vision'),
     { target: 'familiar.fixed', op: 'add', entry: { id: 'pet', name: 'Pet', text: "It has the minion trait, meaning it gains 2 actions during your turn if you use the Command an Animal action to command it; this replaces the usual effects of Command an Animal, and you don't need to attempt a Nature check. A pet can't make Strikes. It doesn't have or use its own attribute modifiers and can never benefit from item bonuses." } },
     { target: 'familiar.fixed', op: 'add', entry: { id: 'communication', name: 'Communication', text: "Your familiar can communicate empathically with you as long as it's within 1 mile of you, sharing emotions. It doesn't understand or speak languages normally, but it can gain speech from a familiar ability." } }],
   choices: [
@@ -22,7 +24,7 @@ export default {
     { id: 'animal', level: 1, optional: true, effects: [] },
     { id: 'form', level: 1, optional: true, text: 'You can choose to instead have an aquatic pet, which breathes in water instead of air and has the aquatic trait, no land Speed, and a swim Speed of 25 feet.',
       options: [{ id: 'land', name: 'Land' }, { id: 'aquatic', name: 'Aquatic', effects: [add('traits', 'aquatic', 'Aquatic'), { target: 'familiar.speed.land', value: -25 }, { target: 'familiar.speed.swim', value: 25, bonus_type: 'speed' }, { target: 'familiar.aquatic', value: 1 }] }] },
-    { id: 'abilities', level: 1, daily: true, pool: 'familiar.abilities', from: { type: 'familiar_ability' },
+    { id: 'abilities', level: 1, daily: true, pool: 'familiar.abilities', from: { type: 'familiar_ability', not_traits: ['leshy_familiar'] },
       text: "If your pet is an animal that naturally has one of these abilities (for instance, an owl has a fly Speed), you must select that ability. Your pet can't be an animal that naturally has more pet abilities than the maximum. You can't swap out abilities that are innate to your familiar. For example, you couldn't choose not to give a raven familiar flying." },
   ],
 };

@@ -32,7 +32,8 @@ const RULES = {
   kinspeech: { needs: [level(6), has('speech'), { node: 'familiar.trait_changes', max: 0, text: 'an animal' }] },
   major_resistance: { needs: [level(8), has('resistance')], effects: [{ target: 'familiar.major_resistance', value: 1 }] },
   masters_form: { needs: [has('manual_dexterity'), has('speech')] },
-  plant: swap('plant', 'Plant'),
+  // The Spore order: "Your familiar must be a fungus leshy."
+  plant: swap('plant', 'Plant', { needs: [{ node: 'druid.own_order.spore', max: 0, text: 'a fungus leshy, for the Spore order' }] }),
   plant_form: { needs: [{ list: 'familiar.traits', id: 'plant', text: 'the plant trait' }] },
   resistance: { choices: [{ id: 'types', level: 1, count: 2, distinct: true, options: ['acid', 'cold', 'electricity', 'fire', 'poison', 'sonic'].map((r) => ({ id: r, name: r, effects: [add('resistances', r, r)] })) }] },
   // A Lore too, if you have it.
@@ -59,6 +60,7 @@ const RULES = {
   flier: speed('fly', 25),
   scent: sense('scent', 'Scent', { acuity: 'imprecise', range: 30 }),
   tough: { effects: [{ target: 'familiar.hp_per_level', value: 2 }] },
+  verdant_burst: { needs: [{ ...slots(2), text: '2nd-rank spell slots' }] },
 };
 
 // [id, name, AoN Familiars id, page, kind, printed text]
@@ -106,6 +108,16 @@ const ABILITIES = [
   ["tough", "Tough", 148, 259, "familiar", "Your familiar's max HP increase by 2 per level."],
 ];
 
-export default ABILITIES.map(([id, name, aonid, page, kind, text]) => ({
-  id: `pf2e:familiar-ability:${id}`, name, type: 'familiar_ability', kind, aonid, text, source: { book: 'Player Core', page }, ...RULES[id],
-}));
+// The leshy familiar abilities of the druid feat Leshy Familiar Secrets (p. 130), which only its own choice offers: the trait, ours,
+// keeps them out of the day's others. Their AoN ids aren't known.
+const LESHY = [
+  ["grasping_tendrils", "Grasping Tendrils", "Your familiar can extend vines or similar tendrils, increasing its reach to 15 feet."],
+  ["purify_air", "Purify Air", "Your familiar recycles air, providing enough oxygen for a Medium creature in areas with stale air, such as a sealed chamber or extradimensional space. Creatures within a 15-foot emanation of the leshy gain a +2 circumstance bonus to their saving throws against inhaled poison effects, olfactory effects, or other effects that rely on breathing (such as toxic cloud), at the GM’s discretion."],
+  ["verdant_burst", "Verdant Burst", "When your familiar dies, it releases its primal energy to cast the 3-action version of heal, heightened to a rank 1 lower than your highest-rank spell slot. The heal spell gains a status bonus equal to twice the spell’s rank to the Hit Points it restores to plants. You must be able to cast 2nd-rank spells using spell slots to select this familiar ability."],
+];
+
+const record = (id, name, page, kind, text, rest) => ({ id: `pf2e:familiar-ability:${id}`, name, type: 'familiar_ability', kind, text, source: { book: 'Player Core', page }, ...rest, ...RULES[id] });
+export default [
+  ...ABILITIES.map(([id, name, aonid, page, kind, text]) => record(id, name, page, kind, text, { aonid })),
+  ...LESHY.map(([id, name, text]) => record(id, name, 130, 'familiar', text, { traits: ['leshy_familiar'] })),
+];

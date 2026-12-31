@@ -118,6 +118,10 @@ export function withPrerequisites(result) {
     return has.some((a) => vague.get(a)?.said.some(({ level, sentence: t }) => level <= at && ((own === 'will' ? /\bWill\b/ : word).test(t) || unnamed(family, t))));
   };
 
+  // A value pick's step -> the application whose choice it answers (Order Explorer's order).
+  const pickedOn = new Map(list(result.picks).map((p) => [p.step ?? p.grant, p.slot.slice(0, p.slot.lastIndexOf('/'))]));
+  const isClass = (name) => live.some((x) => x.record.type === 'class' && nameOf(x) === lower(name));
+
   const marks = [];
   const prerequisites = [];
   // A need: { ability: id }, { list, id } (or pick: its choice whose answer is the id), or { node, min, max } (a * in it is any one). One that names nothing here is lacking.
@@ -178,7 +182,8 @@ export function withPrerequisites(result) {
       if (link['game-obj'] === 'DruidicOrders') {
         const paths = new Set(has.map((y) => y.path));
         const entry = list(result.held?.['druid.orders']).find((e) => e.id === orderId(name));
-        return list(entry?.sources).some((s) => paths.has(s.slice(s.lastIndexOf('@') + 1))) || (has.some((y) => vague.get(y)?.unread && /\border\b/.test(vague.get(y).text)) ? undefined : false);
+        const from = (s) => { const at = s.slice(s.lastIndexOf('@') + 1); return pickedOn.get(at) ?? at; };
+        return list(entry?.sources).some((s) => paths.has(from(s))) || (has.some((y) => vague.get(y)?.unread && /\bdruidic orders?\b/.test(vague.get(y).text)) ? undefined : false);
       }
       if (has.some((y) => same(link, name, y)) || (muse && muses.some((m) => id(link, m.link) || lower(m.name) === lower(name)))) return true;
       if (FEATURES.has(link['game-obj']) && !features().has(lower(name))) return undefined;
@@ -187,8 +192,10 @@ export function withPrerequisites(result) {
     };
     const lacks = [];
     const unread = [];
-    for (const { text, any, atoms, only } of readPrerequisite(feat)) {
-      if (only && !live.some((x) => x.record.type === 'class' && nameOf(x) === lower(only))) { unread.push(plain(text)); continue; }
+    const parts = readPrerequisite(feat);
+    const ours = parts.some((p) => p.only && isClass(p.only)); // then another class's parts aren't this character's
+    for (const { text, any, atoms, only } of parts) {
+      if (only && !isClass(only)) { if (!ours) unread.push(plain(text)); continue; }
       const got = atoms?.map(holds) ?? [undefined];
       const met = any ? got.includes(true) || (got.includes(undefined) ? undefined : false) : !got.includes(false) && (got.includes(undefined) ? undefined : true);
       if (met === false) lacks.push(plain(text));
