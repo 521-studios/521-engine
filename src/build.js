@@ -473,7 +473,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // What a class archetype fixes ends with the archetype (fc82.66).
   const ended = (app) => {
     const a = apps.get(app);
-    const by = a?.from.fixed ?? (a?.record.ends_with_parent === true ? a.from.parent : undefined);
+    // A record picked on one that ends so goes with it, as a value picked there does.
+    const by = a?.from.fixed ?? (a?.record.ends_with_parent === true || (a?.from.how === 'picked' && apps.get(a.from.parent)?.record.ends_with_parent === true) ? a.from.parent : undefined);
     return by !== undefined && (crossed.get(by)?.whole === true || ended(by) || dropped(by));
   };
   // drops (fc82.66): the parts of what a record is picked on that it replaces: { grant } by the grant's id, or { effects } by their targets (a grant's, with both),
@@ -484,14 +485,19 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // { choice: '<id>' }, on the record or with grant on that grant: the slot isn't open. An answer someone gives it stays and is marked, but
   // with gives: true it has no effects, since the archetype gives every option (Acrobatics and Athletics).
   const closed = new Map(); // slot -> { by, name, gives }
-  // { at: '<slot>' }, as fixes write it: those of the record picked there (a patron's lesson), of several the first.
-  const pickedAt = (slot) => [...apps].filter(([, a]) => a.from.slot === slot).map(([p]) => p).sort(cmp)[0];
+  // { at: '<slot>' }, as fixes write it: those of the record picked there (a patron's lesson), and of one given without a slot that
+  // the choice there is for.
+  const pickedAt = (slot) => {
+    const [path, id] = slotOf(slot);
+    const from = apps.get(path)?.record.choices?.find((c) => c.id === id)?.from;
+    const fits = (record) => typeof from?.type === 'string' && ['type', 'class', 'kind'].every((k) => from[k] === undefined || from[k] === record[k]);
+    return [...apps].filter(([, a]) => a.from.slot === slot || (a.from.how === 'given' && fits(a.record))).map(([p]) => p).sort(cmp);
+  };
   const dropped = (app) => droppedOf.get(app) === true || (apps.get(app)?.from.how === 'granted' && apps.get(app).from.fixed === undefined && dropped(apps.get(app).from.parent));
   for (const [by, { record }] of [...apps].sort(([p], [q]) => cmp(p, q))) {
     const home = record.drops ? homeOf(by) : undefined;
     if (home === undefined || crossed.get(by)?.whole || crossed.get(home)?.whole || ended(by)) continue;
-    for (const d of record.drops) {
-      const app = d.at !== undefined ? pickedAt(`${home}/${d.at}`) : d.grant !== undefined ? `${home}/${d.grant}` : home;
+    for (const [d, app] of record.drops.flatMap((x) => (x.at !== undefined ? pickedAt(`${home}/${x.at}`) : [x.grant !== undefined ? `${home}/${x.grant}` : home]).map((app) => [x, app]))) {
       if (!apps.has(app)) continue;
       if (d.choice !== undefined) {
         if (!apps.get(app).record.choices?.some((c) => c.id === d.choice)) continue;
@@ -542,7 +548,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
   // same id), or of one a record's own effect gives, is marked repeated and adds nothing: the first one's entry stays.
   const added = new Map(); // app -> its record with that entry
   const has = new Map(); // list and entry id -> the first app that adds it
-  const adding = [...apps].filter(([p, a]) => a.from.via?.adds !== undefined && !crossed.get(p)?.whole)
+  const adding = [...apps].filter(([p, a]) => a.from.via?.adds !== undefined && !crossed.get(p)?.whole && !ended(p) && !dropped(p))
     .sort(([p, a], [q, b]) => (a.from.via.daily === true) - (b.from.via.daily === true) || a.level - b.level || cmp(p, q)); // a day's pick after the lasting ones
   const addsTo = ({ adds }) => (adds === Object(adds) ? adds : { list: adds });
   const onto = new Set(adding.map(([, a]) => addsTo(a.from.via).list));

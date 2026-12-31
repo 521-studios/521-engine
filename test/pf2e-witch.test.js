@@ -344,3 +344,21 @@ test('a Seneschal (War of Immortals p. 62): manifest will and a spell of its cho
   const off = witch(SHADOW, { more: [[`${CLASS}/class-archetype`, SENESCHAL]], steps: [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }] });
   assert.deepEqual([ids(off, HEXES), ids(off, 'spellcasting.witch.learned')], [['witch:shroud_of_night'], ['spell_fear']]);
 });
+
+test('a Seneschal\'s spell is common and of 1st rank; manifest will is a cantrip; a patron given, or a second one, has no lesson either', () => {
+  const ARCH = id(4);
+  const seneschal = (more = [], steps = []) => witch(SHADOW, { more: [[`${CLASS}/class-archetype`, SENESCHAL], ...more], steps });
+  const learn = (spell) => seneschal([[`${ARCH}/familiar-spell`, spell]]).marks.map((m) => [m.code, m.kind]);
+  assert.deepEqual([['Plain', ['occult']], ['Uncommon', ['uncommon', 'occult']], ['Second', ['occult'], { rank: 2 }], ['Cantrip', ['occult', 'cantrip']], ['Focus', ['occult', 'focus'], { spell_type: 'focus' }]].map(([n, traits, rest]) => learn(made(SPELL.bane, n, traits, rest))),
+    [[], [['off_list', 'ask']], [['off_list', 'rule']], [['off_list', 'rule']], [['off_list', 'rule']]]);
+  const r = seneschal();
+  assert.deepEqual(r.held['spells.focus'].map((e) => [e.name, e.aonid, e.cantrip]), [['manifest will', 2147, true]]);
+  const taught = (x) => [x.held['spells.focus'].map((e) => e.id), held(x, 'learned').map((e) => e.id)];
+  const second = seneschal([[`${CLASS}/patron/patron`, SNOW]]);
+  assert.deepEqual([taught(second), codes(second).map(([c]) => c)], [[['witch:manifest_will'], []], ['over_count']]);
+  const given = witch(undefined, { more: [[`${CLASS}/class-archetype`, SENESCHAL]], steps: [{ kind: 'give', id: id(50), v: 1, params: { record: refOf(SHADOW), level: 1 } }] });
+  assert.deepEqual([taught(given), given.held['spellcasting.witch.tradition'].map((e) => e.id)], [[['witch:manifest_will'], []], ['occult']]);
+  // Crossed out, the spell it taught goes with it.
+  const off = seneschal([[`${ARCH}/familiar-spell`, SPELL.bane]], [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }]);
+  assert.deepEqual(taught(off), [['witch:shroud_of_night'], ['spell_fear']]);
+});
