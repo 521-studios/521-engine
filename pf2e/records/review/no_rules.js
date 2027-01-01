@@ -147,6 +147,17 @@ export default [
   // Champion feats, levels 6 to 10 (Player Core 2 pp. 95-97, fc82.99): an action's larger aura, and two reactions used as one.
   { entry_id: 'd9799423-bd2a-4b13-9c30-be52d61313ce', name: 'Expand Aura' },
   { entry_id: 'd6871f96-b1ab-4ddc-be2a-6b8c3c453158', name: 'Shield of Reckoning' },
+  // Cleric feats, levels 6 to 10 (Player Core pp. 116-118, fc82.99): what a heal or harm spell, or Treat Wounds, does to its target, and reactions.
+  { entry_id: 'f4aafaf5-ca73-403e-8599-78bbac8f78da', name: 'Cast Down' },
+  { entry_id: '38373192-23c4-42fd-8e22-8d18397ee4c8', name: 'Divine Rebuttal' },
+  { entry_id: '7711954a-0709-4c8c-8306-0a421f0aa508', name: 'Magic Hands' },
+  { entry_id: '80b526bc-86e3-4b86-bb80-95e5a818e4d8', name: 'Selective Energy' },
+  { entry_id: 'b4203ac8-134f-4625-bf4c-bab7a04e7df6', name: 'Cremate Undead' },
+  { entry_id: '65fd4388-73f9-4047-88bd-89df40664aaf', name: 'Martyr' },
+  { entry_id: '0028c970-eb53-4b84-b2d4-081ab305ec2c', name: 'Surging Focus' },
+  { entry_id: '91a8c973-50dc-47c0-90f6-070ccc3bcc69', name: 'Void Siphon' },
+  { entry_id: '0d115434-a48a-4312-90c1-92bcb4b23828', name: 'Zealous Rush' },
+  { entry_id: 'e0942c9d-93a3-48bb-b54f-4a454703f790', name: 'Shared Avoidance' },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
   // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41): inside an action, or a foe made off-guard,

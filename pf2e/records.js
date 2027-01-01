@@ -774,7 +774,9 @@ function domainRules(published) {
   // ponytail: every domain the character has, so a Champion with Domain Initiate from an archetype would get that one's too.
   const y = published.domain.advanced_domain_spell;
   if (typeof y?.name === 'string' && Number.isInteger(y.aonid)) champion.push({ target: 'spells.focus', op: 'add', if_on: [ADVANCED_DEITYS_DOMAIN], entry: { id: `champion:${entryId(y.name)}`, name: y.name.toLowerCase(), aonid: y.aonid, class: 'champion', block: 'Champion Devotion Spells' } });
-  return { nodes: {}, choices: [], effects: ok ? [{ target: 'spells.focus', op: 'add', entry: { id: `cleric:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'cleric', block: 'Cleric Domain Spells' } }, ...champion, ...vindicator] : [],
+  // What the Cleric's Advanced Domain (Player Core p. 117) picks from: "one of your domains for which you have an initial domain spell".
+  const offered = typeof y?.name === 'string' ? [{ target: 'cleric.advanced_domain_spells', op: 'add', entry: { id: spellId(y.name), name: y.name, aonid: y.aonid } }] : [];
+  return { nodes: { 'cleric.advanced_domain_spells': { list: true } }, choices: [], effects: ok ? [...offered, { target: 'spells.focus', op: 'add', entry: { id: `cleric:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'cleric', block: 'Cleric Domain Spells' } }, ...champion, ...vindicator] : [],
     not_encoded: ok ? [] : [`${published.name}: it prints no domain spell with a link. Not on the sheet`] };
 }
 

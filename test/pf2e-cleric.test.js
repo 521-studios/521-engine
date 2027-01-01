@@ -26,8 +26,10 @@ const [DOMAIN_INITIATE, DEADLY_SIMPLICITY, SHIELD_BLOCK] = ['domain_initiate', '
 const FEATS = Object.fromEntries('divine_castigation harming_hands healing_hands premonition_of_avoidance reach_spell cantrip_expansion communal_healing emblazon_armament panic_the_dead rapid_response sap_life versatile_font warpriests_armor channel_smite directed_channel divine_infusion raise_symbol restorative_strike sacred_ground'
   .split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
 const SPELL = Object.fromEntries(['bane', 'breathe_fire', 'ring_of_truth', 'heal', 'shield', 'detect_magic', 'fireball', 'force_barrage'].map((n) => [n, read(`spells/player_core/${n}`)]));
+const HIGHER = Object.fromEntries('divine_weapon advanced_domain emblazon_energy restorative_channel sanctify_armament castigating_weapon heroic_recovery replenishment_of_war shield_of_faith'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
+for (const n of ['vital_luminance', 'eradicate_undeath']) SPELL[n] = read(`spells/player_core/${n}`);
 SPELL.burning_hands = read('spells/core_rulebook/burning_hands');
-const published = new Map([CLOISTERED, WARPRIEST, SUN, HEALING, DEATH, DOMAIN_INITIATE, DEADLY_SIMPLICITY, SHIELD_BLOCK, ...Object.values(FEATS), ...Object.values(SPELL), CLERIC, FIST, LONGSWORD, CROSSBOW, GUARD, ...Object.values(DEITIES)].map((p) => [p['entry-id'], p]));
+const published = new Map([CLOISTERED, WARPRIEST, SUN, HEALING, DEATH, DOMAIN_INITIATE, DEADLY_SIMPLICITY, SHIELD_BLOCK, ...Object.values(FEATS), ...Object.values(HIGHER), ...Object.values(SPELL), CLERIC, FIST, LONGSWORD, CROSSBOW, GUARD, ...Object.values(DEITIES)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES,
@@ -473,4 +475,53 @@ test("Harbinger's Armament: a rune for the day, its damage a switch, and eight m
   const named = [LATER.harbingers_armament, LATER.greater_armament].flatMap((p) => [...p.feat.text.matchAll(/\*([a-z ]+)\*/g)].map((m) => m[1])).filter((n) => !/handwraps/.test(n)).map((n) => n.replace(' ', '_'));
   const choices = recordFor(refOf(LATER.harbingers_armament)).choices[0].options.map((o) => o.id);
   assert.deepEqual([...choices].sort(), named.sort());
+});
+
+// Levels 6 to 10 (fc82.99), each in its own level's slot; `more` are picks after it, which is id(5).
+const higher = (name, { more = [], ...rest } = {}) => cleric('sarenrae', { level: 10, ...rest, ...as(CLOISTERED, [[`${CLASS}/cleric-feat-${HIGHER[name]?.feat.level ?? 10}`, HIGHER[name] ?? HIGHER.restorative_channel], ...more]) });
+const gained = (r, node, ...on) => r.graph.view(on).resolve(node) - r.n(node);
+
+test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
+  const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
+  for (const [k, f] of Object.entries(HIGHER)) {
+    const r = higher(k);
+    assert.deepEqual([marks(r), lines(r).filter((l) => l.startsWith(f.name)).length], [[], { emblazon_energy: 1, divine_weapon: 1, sanctify_armament: 1, castigating_weapon: 2, heroic_recovery: 1 }[k] ?? 0], k);
+    const said = autos(r)[f.name];
+    assert.equal(said !== undefined, ['restorative_channel', 'replenishment_of_war'].includes(k), k);
+    if (said) assert.ok(plain(f.feat.text).includes(plain(said)), k);
+  }
+});
+
+test('extra damage: Divine Weapon, Sanctify Armament and Emblazon Energy, on a weapon and never on a fist', () => {
+  const dice = (k, gear, situation, value) => {
+    const r = higher(k, { gear, more: value ? [[`${id(5)}/weapon`, { value }]] : [] });
+    const formula = (view) => view.explain(`strikes.${id(50)}.melee.damage`).formula.match(/\d+d\d+ (?:spirit|fire|cold)/g) ?? [];
+    assert.deepEqual([marks(r), formula(r.graph)], [[], []], k);
+    return formula(r.graph.view([{ situation }]));
+  };
+  const ENERGY = "with the weapon you emblazoned with Emblazon Energy, in place of Emblazon Armament's +1";
+  for (const [k, situation, value, want] of [['divine_weapon', 'with Divine Weapon', , '1d4 spirit'], ['divine_weapon', 'with Divine Weapon, 1d4 more against the trait opposing yours', , '1d4 spirit'],
+    ['sanctify_armament', 'with Sanctify Armament, against the trait opposing yours', , '2d6 spirit'], ['emblazon_energy', ENERGY, 'cold', '1d4 cold'], ['emblazon_energy', ENERGY, 'fire_domain', '1d6 fire']]) {
+    assert.deepEqual([dice(k, LONGSWORD, situation, value), dice(k, FIST, situation, value)], [[want], []], situation);
+  }
+  assert.deepEqual(marks(higher('emblazon_energy')), []);
+  const both = higher('divine_weapon', { gear: LONGSWORD }).graph.view([{ situation: 'with Divine Weapon' }, { situation: 'with Divine Weapon, 1d4 more against the trait opposing yours' }]);
+  assert.equal(both.explain(`strikes.${id(50)}.melee.damage`).formula.match(/1d4 spirit/g).length, 2, '2d4 against the opposing trait');
+});
+
+test('Advanced Domain: the advanced spell of a domain you have, once, and not another domain\'s', () => {
+  const domain = [`${id(4)}/domain-initiate/domain`, SUN];
+  const pick = (spell) => higher('advanced_domain', { more: [domain, [`${id(5)}/spell`, spell]] });
+  const r = pick(SPELL.vital_luminance);
+  assert.deepEqual([marks(r), r.graph.resolve('spells.focus').map((e) => [e.name.toLowerCase(), e.aonid, e.block]).sort(), r.n('focus_points')],
+    [[], [['dazzling flash', SUN.domain.domain_spell.aonid, 'Cleric Domain Spells'], ['vital luminance', SUN.domain.advanced_domain_spell.aonid, 'Cleric Domain Spells']], 2]);
+  assert.deepEqual(marks(pick(SPELL.eradicate_undeath)), [['off_list', 'rule', 'not an advanced spell of a domain you have']]);
+});
+
+test('Heroic Recovery on yourself, and Shield of Faith', () => {
+  const r = higher('heroic_recovery', { gear: LONGSWORD });
+  const on = { situation: 'with Heroic Recovery, cast on yourself' };
+  assert.deepEqual(['speed', `strikes.${id(50)}.melee.attack`, `strikes.${id(50)}.melee.damage.0.flat`, 'spellcasting.cleric.attack'].map((n) => gained(r, n, on)), [5, 1, 1, 1]);
+  const s = higher('shield_of_faith');
+  assert.equal(gained(s, 'ac', { situation: 'after you spend a Focus Point on a domain spell, with Shield of Faith' }), 1);
 });
