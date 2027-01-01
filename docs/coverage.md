@@ -15,9 +15,9 @@ What that hides, in the remastered books:
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All on the sheet | 16 | 98 | 8 | 44 | 231 | 14 | 6 |
+| All on the sheet | 16 | 98 | 8 | 44 | 232 | 14 | 6 |
 | Partly, with lines for the rest | 0 | 8 | 0 | 8 | 62 | 8 | 2 |
-| Needs nothing on the sheet | 0 | 0 | 0 | 0 | 224 | 21 | 13 |
+| Needs nothing on the sheet | 0 | 0 | 0 | 0 | 223 | 21 | 13 |
 | Only lines | 0 | 1 | 0 | 2 | 21 | 1 | 1 |
 | Not read yet | 7 | 30 | 4 | 144 | 974 | 1151 | 1204 |
 
