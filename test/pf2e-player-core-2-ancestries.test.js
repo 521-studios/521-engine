@@ -304,8 +304,10 @@ test('Dragonblood: its exemplar gives Draconic Resistance its type and the breat
   for (const [name, type] of [['conspirator', 'poison'], ['diabolic', 'fire'], ['empyreal', 'spirit'], ['fortune', 'force'], ['mirage', 'mental']]) assert.deepEqual([1, 5, 20].map((l) => resist(name, l).n(`resistances.${type}`)), [1, 2, 10], name);
   const open = (r) => r.open.includes(`${FEAT}/damage`);
   assert.deepEqual([open(resist('adamantine', 1)), open(resist('diabolic', 1))], [true, false]);
-  const sonic = resist('adamantine', 6, [choice('11', `${FEAT}/damage`, { value: 'sonic' })]);
-  assert.deepEqual([sonic.n('resistances.sonic'), sonic.wrong], [3, []]);
+  for (const type of ['bludgeoning', 'acid', 'cold', 'fire', 'electricity', 'sonic']) {
+    const r = resist('adamantine', 6, [choice('11', `${FEAT}/damage`, { value: type })]);
+    assert.deepEqual([r.n(`resistances.${type}`), r.wrong], [3, []], type);
+  }
   assert.ok(!autos(on('dragonblood', 1, { more: [exemplar('omen')] })).includes('Breath of the Dragon'));
   const breath = on('dragonblood', 1, { feat: '4b1e4ecf', more: [exemplar('omen')] }).held['abilities.automatic'].find((x) => x.id === 'breath_of_the_dragon');
   assert.match(breath.text, /15-foot cone of mental damage with a basic Will save/);

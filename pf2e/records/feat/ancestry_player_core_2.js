@@ -248,7 +248,7 @@ export default [
   { entry_id: DRAGONBLOOD.DEADLY, effects: [says('deadly_aspect', 'Deadly Aspect', 'The unarmed attack you gained from Draconic Aspect gains the deadly d8 trait.')] },
   // Draconic Resistance.
   { entry_id: DRAGONBLOOD.RESISTANCE, nodes: DRAGONBLOOD.NODES, effects: [says('draconic_resistance', 'Draconic Resistance', 'Double this resistance against damage of that type dealt to you by dragons.')],
-    choices: [{ id: 'damage', level: 1, count: { node: 'dragonblood.other_resistance' }, options: ['acid', 'cold', 'fire', 'electricity', 'sonic'], effects: [resistance('{pick}')],
+    choices: [{ id: 'damage', level: 1, count: { node: 'dragonblood.other_resistance' }, options: ['bludgeoning', 'acid', 'cold', 'fire', 'electricity', 'sonic'], effects: [resistance('{pick}')], // "can": its own type may be kept
       text: 'If your draconic exemplar is associated with bludgeoning, piercing, or slashing damage, instead of gaining resistance to that type you can choose acid, cold, fire, electricity, or sonic.' }],
     not_encoded: ["Draconic Resistance: it needs a draconic exemplar, which you choose on your heritage. The sheet doesn't ask for it"] },
   { entry_id: '4f7be117-3efe-4e25-a763-2cb42a57f9f1', effects: [SCENT],
