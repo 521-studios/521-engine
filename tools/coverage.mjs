@@ -100,7 +100,7 @@ ${table('Feats', feats, byName(kinds))}
 
 ## Equipment that prints an item bonus, every book
 
-Basic weapons, armor and shields have records of their own, which are read from print, and runes and materials go on another item, so none of those are counted here. Magic items, specific armor and weapons (Victory Plate) and the general entries (Magic Armor) are. A bomb is counted with its first grade chosen. An item that isn't read says **nothing** today: put on Boots of Bounding, and Speed doesn't change and no line says why (bd_521Studios-fc82.100).
+Basic weapons, armor and shields have records of their own, which are read from print, and runes and materials go on another item, so none of those are counted here. Magic items, specific armor and weapons (Victory Plate) and the general entries (Magic Armor) are. A bomb is counted with its first grade chosen. The rest say "its rules aren't read yet".
 
 ${table('', ['Read'], [...gear].sort(([a, x], [b, y]) => (b === 'Total') - (a === 'Total') || y.Read.all - x.Read.all || (a < b ? -1 : 1)))}
 
