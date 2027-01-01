@@ -8,18 +8,18 @@ Written by `tools/coverage.mjs` from pfsrd2-data 8dd4865ea9; don't edit it by ha
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All remastered books | 16 of 23 | 106 of 137 (+1) | 8 of 12 | 108 of 198 (+2) | 675 of 1512 (+30) | 171 of 1195 (+7) | 21 of 1226 (+1) |
+| All remastered books | 16 of 23 | 106 of 137 (+1) | 8 of 12 | 108 of 198 (+2) | 675 of 1512 (+30) | 181 of 1195 (+7) | 21 of 1226 (+1) |
 | All legacy books | 0 of 20 | 58 of 123 | 2 of 4 | 0 of 223 | 83 of 1609 (+7) | 12 of 1186 | 11 of 987 |
 
 What that hides, in the remastered books:
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All on the sheet | 16 | 98 | 8 | 88 | 317 | 61 | 6 |
+| All on the sheet | 16 | 98 | 8 | 88 | 317 | 67 | 6 |
 | Partly, with lines for the rest | 0 | 8 | 0 | 19 | 87 | 19 | 2 |
-| Needs nothing on the sheet | 0 | 0 | 0 | 1 | 271 | 91 | 13 |
+| Needs nothing on the sheet | 0 | 0 | 0 | 1 | 271 | 95 | 13 |
 | Only lines | 0 | 1 | 0 | 2 | 30 | 7 | 1 |
-| Not read yet | 7 | 30 | 4 | 88 | 807 | 1017 | 1204 |
+| Not read yet | 7 | 30 | 4 | 88 | 807 | 1007 | 1204 |
 
 ## Player Core and Player Core 2 feats
 
@@ -29,11 +29,11 @@ A feat of two classes counts in both.
 |---|---|---|---|
 | Player Core 2: Alchemist | 15 of 15 | 0 of 10 | 0 of 15 |
 | Player Core 2: Ancestry, heritage and lineage | 128 of 133 (+5) | 0 of 40 | 1 of 44 |
-| Player Core 2: Archetype | 20 of 136 | 4 of 136 | 2 of 49 |
+| Player Core 2: Archetype | 20 of 136 | 5 of 136 | 2 of 49 |
 | Player Core 2: Barbarian | 17 of 17 | 26 of 29 (+3) | 0 of 26 |
 | Player Core 2: Champion | 17 of 17 | 12 of 12 | 0 of 19 |
 | Player Core 2: General and skill | 36 of 40 (+4) | 0 of 14 | 0 of 5 |
-| Player Core 2: Investigator | 17 of 17 | 0 of 8 | 0 of 14 |
+| Player Core 2: Investigator | 17 of 17 | 8 of 8 | 0 of 14 |
 | Player Core 2: Monk | 12 of 12 | 0 of 17 | 0 of 26 |
 | Player Core 2: Oracle | 10 of 10 | 0 of 8 | 0 of 15 |
 | Player Core 2: Sorcerer | 9 of 9 | 0 of 9 | 0 of 15 |
@@ -45,7 +45,7 @@ A feat of two classes counts in both.
 | Player Core: Cleric | 19 of 20 (+1) | 17 of 18 (+1) | 0 of 21 |
 | Player Core: Druid | 14 of 17 (+3) | 18 of 19 (+1) | 1 of 20 |
 | Player Core: Fighter | 13 of 13 | 20 of 20 | 0 of 16 |
-| Player Core: General and skill | 84 of 91 (+7) | 0 of 20 | 0 of 15 |
+| Player Core: General and skill | 84 of 91 (+7) | 1 of 20 | 0 of 15 |
 | Player Core: Investigator |  |  | 0 of 1 |
 | Player Core: Monk |  |  | 0 of 1 |
 | Player Core: Oracle | 3 of 3 | 1 of 1 |  |
@@ -114,8 +114,8 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Pathfinder #217: Death Sails a Wine-Dark Sea |  |  |  |  | 0 of 2 | 0 of 4 |  |
 | Pathfinder #218: Titanbane |  |  |  |  | 0 of 1 | 3 of 6 | 0 of 3 |
 | Pathfinder Adventure Path #219: Lord of the Trinity Star |  |  |  |  |  |  | 0 of 51 |
-| Player Core | 8 of 8 | 35 of 36 (+1) |  | 47 of 49 (+2) | 341 of 385 (+18) | 97 of 232 (+3) | 3 of 236 |
-| Player Core 2 | 8 of 8 | 45 of 45 |  | 57 of 57 | 304 of 429 (+9) | 42 of 299 (+3) | 3 of 244 |
+| Player Core | 8 of 8 | 35 of 36 (+1) |  | 47 of 49 (+2) | 341 of 385 (+18) | 98 of 232 (+3) | 3 of 236 |
+| Player Core 2 | 8 of 8 | 45 of 45 |  | 57 of 57 | 304 of 429 (+9) | 51 of 299 (+3) | 3 of 244 |
 | Prey for Death |  | 1 of 1 |  |  | 0 of 2 | 0 of 5 | 0 of 4 |
 | Rage of Elements | 0 of 1 | 0 of 8 | 1 of 1 | 0 of 2 | 3 of 70 | 8 of 57 | 2 of 45 |
 | Rival Academies |  | 4 of 5 | 1 of 1 |  | 2 of 23 (+1) | 4 of 29 | 0 of 14 (+1) |

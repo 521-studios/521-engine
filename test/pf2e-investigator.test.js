@@ -1,4 +1,4 @@
-// The Investigator: its features, stratagems, investigation bonus, lessons and methodologies, and its feats of levels 1 to 4 (Player Core 2 pp. 100-109, fc82.98.6), on the
+// The Investigator: its features, stratagems, investigation bonus, lessons and methodologies, and its feats of levels 1 to 10 (Player Core 2 pp. 100-110, fc82.98.6, fc82.99), on the
 // real root from copies of the published records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,10 +16,12 @@ const INVESTIGATOR = read('classes/player_core_2/investigator');
 const all = (dir, names) => Object.fromEntries(names.split(' ').map((n) => [n, read(`${dir}/${n}`)]));
 const METHODS = { ...all('subclasses/player_core_2', 'alchemical_sciences empiricism forensic_medicine interrogation'), esoterica: read('subclasses/divine_mysteries/esoterica'), old: read('subclasses/advanced_players_guide/empiricism') };
 const FEATS = all('feats/player_core_2', 'alchemical_discoveries athletic_strategist certain_strategem detectives_readiness eliminate_red_herrings exploit_blunder flexible_studies forensic_acumen known_weaknesses lie_detector ongoing_investigation person_of_interest scalpels_point shared_stratagem solid_lead strategic_assessment takedown_expert thats_odd trap_finder underworld_investigator');
+const LATER = all('feats/player_core_2', 'predictive_purchase thorough_research clue_them_all_in defensive_stratagem whodunnit ongoing_strategy');
+const PRESCIENT = all('feats/player_core', 'prescient_planner prescient_consumable');
 const SKILL = all('feats/player_core', 'battle_medicine no_cause_for_alarm cat_fall assurance additional_lore intimidating_glare untrained_improvisation alchemical_crafting');
 const ARMS = all('weapons/player_core', 'fist sap rapier mace greatclub staff dagger longsword shortbow javelin');
 const ITEMS = { ball: read('equipment/player_core_2/smoke_ball'), elixir: read('equipment/player_core_2/elixir_of_life'), fire: read('equipment/gm_core/alchemists_fire'), fizz: read('equipment/treasure_vault_remastered/egg_cream_fizz'), mint: read('equipment/treasure_vault_remastered/missive_mint') };
-const published = new Map([INVESTIGATOR, ...[METHODS, FEATS, SKILL, ARMS, ITEMS].flatMap(Object.values), read('weapons/player_core/club')].map((p) => [p['entry-id'], p]));
+const published = new Map([INVESTIGATOR, ...[METHODS, FEATS, LATER, PRESCIENT, SKILL, ARMS, ITEMS].flatMap(Object.values), read('weapons/player_core/club')].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -178,4 +180,34 @@ test('the methodology prerequisites are checked', () => {
   const lacks = (method, feat) => wrong(investigator({ level: 4, method, more: [[at('investigator-feat-4'), refOf(feat)]] }));
   assert.deepEqual([lacks('empiricism', FEATS.lie_detector), lacks('forensic_medicine', FEATS.scalpels_point), lacks('alchemical_sciences', FEATS.alchemical_discoveries)], [[], [], []]);
   for (const [m, f] of [['forensic_medicine', 'lie_detector'], ['empiricism', 'scalpels_point'], ['interrogation', 'alchemical_discoveries']]) assert.match(lacks(m, FEATS[f]).join(), /^prerequisite: /, f);
+});
+
+test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
+  const plain = (x) => x.replace(/[*\u2019\u201c\u201d]/g, (c) => ({ '*': '', '\u2019': "'" })[c] ?? '"').replace(/\s+/g, ' ');
+  for (const [k, f] of Object.entries(LATER)) {
+    const r = investigator({ level: 10, more: [[at(`investigator-feat-${f.feat.level}`), refOf(f)]] });
+    assert.deepEqual([wrong(r), unread(r)], [[], []], k);
+    const said = texts(r)[f.name];
+    assert.equal(said === undefined, k === 'ongoing_strategy', k);
+    for (const s of (said ?? '').split(/(?<=\.) /).filter(Boolean)) assert.ok(plain(f.feat.text).includes(plain(s)), `${k}: ${s}`);
+  }
+  const bought = investigator({ level: 10, feats: [LATER.predictive_purchase] }).doc().json.character.feats.map((x) => x.feat.name);
+  assert.deepEqual(['Prescient Planner', 'Prescient Consumable'].filter((n) => bought.includes(n)), ['Prescient Planner', 'Prescient Consumable']);
+  const d = investigator({ level: 10, feats: [LATER.defensive_stratagem] });
+  assert.deepEqual(['ac', 'saves.fortitude', 'saves.reflex', 'saves.will', 'perception'].map((n) => d.n(n, 'against effects caused by the target of your defensive stratagem') - d.n(n)), [1, 1, 1, 1, 0]);
+});
+
+test('Ongoing Strategy: a flat number of precision damage, as many as strategic strike\'s dice, where a stratagem could be', () => {
+  const plain = { on: [{ situation: "when you didn't Devise a Stratagem for the Strike" }] };
+  const equip = ['rapier', 'longsword', 'shortbow', 'mace'].map((n) => ARMS[n]);
+  for (const level of [10, 12, 13, 17, 20]) {
+    const r = investigator({ level, equip, feats: [LATER.ongoing_strategy] });
+    const dice = /(\d+)d6 precision/.exec(strikes(r, on)['fist melee'])[1];
+    const S = strikes(r, plain);
+    for (const n of ['fist melee', 'rapier melee', 'shortbow ranged']) assert.equal(/, \+?(\d+) precision$/.exec(S[n])?.[1], dice, `${level} ${n}: ${S[n]}`);
+    for (const n of ['longsword melee', 'mace melee']) assert.doesNotMatch(S[n], /precision/, n);
+  }
+  const clubs = investigator({ level: 10, equip, feats: [LATER.ongoing_strategy, FEATS.takedown_expert] });
+  assert.match(strikes(clubs, plain)['mace melee'], /3 precision$/);
+  assert.doesNotMatch(Object.values(strikes(clubs)).join(), /precision/);
 });

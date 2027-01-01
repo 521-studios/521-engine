@@ -1,4 +1,4 @@
-// Investigator feats, levels 1 to 4 (Player Core 2 pp. 106-109). Each was read in full; Exploit Blunder and Person of Interest, a reaction and an action of
+// Investigator feats, levels 1 to 10 (Player Core 2 pp. 106-110). Each was read in full; Exploit Blunder and Person of Interest, a reaction and an action of
 // their own, are in review/no_rules.js, and Trap Finder, the Rogue's too, is in feat/rogue.js.
 import { investigation, orCase } from '../../investigator.js';
 import { BY_RANK, INT_INSTEAD } from '../../modules.js';
@@ -6,6 +6,9 @@ import { BY_RANK, INT_INSTEAD } from '../../modules.js';
 const says = (name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id: name.toLowerCase().replace(/[’']/g, '').replaceAll(' ', '_'), name, text } });
 const text = (entry_id, name, words) => ({ entry_id, effects: [says(name, words)] });
 const MANEUVER = 'to Disarm, Grapple, Reposition, Shove or Trip with an attack stratagem, with the d20 you already rolled';
+const FOE = 'against effects caused by the target of your defensive stratagem';
+const PLAIN = "when you didn't Devise a Stratagem for the Strike";
+const general = (id, name, entry_id, game_id) => ({ id, level: 1, feat_kind: 'general', ref: { name, entry_id, game_id, version: '1.0', book: 'Player Core', page: 260 } });
 const CAUGHT = 'against a creature you caught lying';
 
 export default [
@@ -42,4 +45,17 @@ export default [
   // Forensic Acumen, p. 230, a skill feat Forensic Medicine gives. On every skill: "using the appropriate skill".
   { entry_id: 'a48fc61d-d6e1-4a4a-bfee-26b0c754bb91', effects: [{ target: 'skills.*', compute: BY_RANK, args: { rank: 'rank.skills.medicine', by: [2, 2, 2, 3, 4] }, bonus_type: 'circumstance', situation: 'to Recall Knowledge right after a forensic examination' },
     says('Forensic Acumen', 'You can perform a forensic examination on a body, as described under Recall Knowledge in the Medicine skill, in half the normal amount of time (to a minimum of 5 minutes). If you succeed at your check, you can attempt an immediate check to Recall Knowledge to follow up on something you found, with a circumstance bonus. This check is usually related to the cause of injury or death, such as a Crafting check to identify a poison or weapon used or an additional Medicine check to identify a specific disease. If you prefer, you can instead attempt to Recall Knowledge about the type of creature whose body you examined, using the appropriate skill and gaining the same circumstance bonus.')] },
+  // Levels 6 to 10 (fc82.99). Predictive Purchase, p. 109.
+  { entry_id: 'ddb91316-a4b3-4323-af3d-513c7d935556', grants: [general('planner', 'Prescient Planner', '6d12c44c-cec8-4b42-964c-9a9e23422527', '7addaabc49d0b68b6a4573139f28f3af'), general('consumable', 'Prescient Consumable', 'bfe652fa-9e90-48ef-afc0-0309261473bb', '113c1985985446813e466e18d234ee16')],
+    effects: [says('Predictive Purchase', 'When using Prescient Planner, you can pull out the item as a 2-action activity to remove your backpack (or a similar container) and draw the item, rather than taking 1 minute.')] },
+  text('59c636f4-4b0c-44b3-bbd0-3d0b73b8d0a0', 'Thorough Research', 'When you succeed at a Recall Knowledge check, you gain additional information or context. When you critically succeed at a check to Recall Knowledge, you get additional information or context or can ask an additional follow-up question (the GM chooses which).'),
+  text('818ccfb7-64cd-405d-9e93-23eab8e35a97', 'Clue Them All In', 'When you use the Clue In reaction, any of your allies who are attempting the same check to investigate one of your active investigations receive the circumstance bonus from Clue In. If you use this ability during an encounter, they must attempt their check within 1 round of when you Clued them In.'),
+  // Defensive Stratagem, p. 109: "all your defenses" are AC and the saves.
+  { entry_id: 'cd9bb1e3-2d34-421f-876f-013dea5d9358', effects: [...['ac', 'saves.fortitude', 'saves.reflex', 'saves.will'].map((target) => ({ target, value: 1, bonus_type: 'circumstance', situation: FOE })),
+    says('Defensive Stratagem', 'When you use Devise a Stratagem, you can choose a defensive stratagem instead of an attack or skill stratagem after you roll a d20. You can\'t attempt to Strike the target until the start of your next turn. You gain a +1 circumstance bonus to all your defenses against effects caused by the target until the start of your next turn.')] },
+  text('76f77d1b-672b-4dc8-9c96-6556ba64b219', 'Whodunnit?', 'When you Pursue a Lead and learn there\'s a larger mystery, you can ask two questions related to your investigation when you open it. The GM must answer truthfully with “yes” or “no,” though if the answer would be misleading or have no practical application to your investigation, the GM can answer “immaterial.” You can\'t use Whodunnit? more than once for the same lead, even across different days.'),
+  // Ongoing Strategy, p. 110: as many as strategic strike's dice, 3 at 10th level, on the Strikes strategic strike can be on.
+  { entry_id: 'dc3e205f-a33b-4c85-beed-d9b038a2a397', effects: [
+    ...['usual', 'club'].map((stratagem) => ({ target: 'strikes.*.*.damage', op: 'append', id: `ongoing_${stratagem}`, value: { count: 0, die: 0, flat: 1, type: 'precision', ongoing: true }, where: { stratagem }, situation: PLAIN, ...(stratagem === 'club' ? { if_on: ['31b7af2a-80ae-4064-beeb-6950fd60bf01'] } : {}) })),
+    ...[5, 9, 13, 17].map((level) => ({ target: 'strikes.*.*.damage.*.flat', value: 1, level, where: { ongoing: true } }))] },
 ];
