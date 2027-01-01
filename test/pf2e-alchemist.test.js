@@ -110,6 +110,8 @@ test('the research fields', () => {
   assert.deepEqual([medicine([item('skills.medicine', 1)]), medicine([item('skills.crafting', 1)]), medicine([item('skills.medicine', 1), item('skills.crafting', 2)])], [5, 5, 6], 'two item bonuses: the higher');
   assert.deepEqual([medicine([{ target: 'skills.crafting', value: -1, bonus_type: 'status' }]), medicine([{ target: 'skills.*', value: -1, bonus_type: 'untyped' }])], [3, 3], "a penalty to either counts, one to both once");
   assert.deepEqual([medicine([item('skills.medicine', 1, { situation: 'to treat wounds' })], {}, 'to treat wounds'), medicine([item('skills.crafting', 1, { situation: 'to repair' })], {}, 'to repair')], [5, 4]);
+  // Better at Medicine itself: a check with your own modifier isn't one "that uses your Crafting modifier", so Crafting's bonuses aren't on it.
+  assert.deepEqual([medicine([{ target: 'attributes.wis', value: 6 }]), medicine([{ target: 'attributes.wis', value: 6 }, item('skills.crafting', 1)])], [6, 6]);
   // Untrained Improvisation on Medicine goes with Medicine's own rank, so level counts once: 7 + 2 and Intelligence.
   const improviser = (...fields) => alchemist({ level: 7, field: 'chirurgeon', steps: [{ kind: 'give', id: id(81), v: 1, params: { record: refOf(IMPROVISE) } }, ...fields] });
   assert.deepEqual([improviser().n('skills.medicine'), improviser({ kind: 'cross', id: id(91), v: 1, params: { on: { app: id(3) } } }).n('skills.medicine')], [improviser().n('skills.crafting'), 7]);

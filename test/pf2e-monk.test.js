@@ -140,6 +140,7 @@ test('Qi Spells taken twice: a second spell and Focus Point, one tradition, no m
   // Nobody has answered: both ask. Either answer will do.
   const asks = (a, b) => monk({ level: 2, feats: [['qi_spells', { ...a, spell: QI_RUSH }], ['qi_spells', { ...b, spell: INNER_UPHEAVAL }]] }).open.filter((slot) => slot.endsWith('/tradition')).length;
   assert.deepEqual([asks({}, {}), asks({ tradition: 'divine' }, {}), asks({}, { tradition: 'divine' })], [2, 0, 0]);
+  assert.deepEqual(wrong(two(INNER_UPHEAVAL, { tradition: 'divine' })).map(([code]) => code), ['over_count', 'over_count'], 'two saved answers');
 });
 
 test('prerequisites: Shooting Stars Stance needs Monastic Weaponry, Harmonize Self Qi Spells; a focus spell or class feature you have is met, one you lack is asked', () => {

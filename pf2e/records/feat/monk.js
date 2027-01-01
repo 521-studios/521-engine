@@ -34,13 +34,14 @@ export default [
     [on(MOUNTAIN, 'ac', 4), { target: 'ac', compute: DEX_LOST, situation: `in ${MOUNTAIN}` }, ...['speed', ...SPEEDS.map((s) => `speed.${s}`)].map((s) => on(MOUNTAIN, s, -5)),
       ...['ac', 'saves.fortitude', 'saves.reflex', 'saves.will'].map((target) => ({ target, value: 2, bonus_type: 'circumstance', situation: MOVED }))]),
   // Qi Spells: "You can select this feat more than once, choosing a different spell each time" (Archives of Nethys, 2027-01-01; pfsrd2-data lacks it, bd_521Studios-rftx6).
-  // The tradition is picked once, with the first qi spell: a copy asks while none has answered, and the one that did keeps its answer.
-  { entry_id: '5d88a0c9-544a-48b8-ad2c-7b6b3f0452be', repeatable: true, nodes: { 'spellcasting.monk.tradition': { list: true }, 'monk.qi_traditions': { base: 0 }, 'monk.qi_tradition.{app}': { base: 0 } },
+  // The tradition is picked once, with the first qi spell: a copy asks while none has answered, and the one that did keeps its answer. Two answers
+  // (only from a file) are one too many, so both are marked.
+  { entry_id: '5d88a0c9-544a-48b8-ad2c-7b6b3f0452be', repeatable: true, nodes: { 'spellcasting.monk.tradition': { list: true }, 'monk.qi_traditions': { base: 0 }, 'monk.qi_traditions_extra': { base: -1 }, 'monk.qi_tradition.{app}': { base: 0 } },
     effects: [...QI, { target: 'monk.qi_tradition.{app}', compute: UNLESS_NODE, args: { node: 'monk.qi_traditions', value: 1 } }],
     choices: [
       { id: 'tradition', level: 1, count: { node: 'monk.qi_tradition.{app}' }, text: 'When you gain your first qi spell, you decide whether your qi spells are divine or occult spells.', options: [['divine', 'Divine'], ['occult', 'Occult']].map(([id, name]) => ({ id, name,
         effects: [{ target: 'spellcasting.monk.tradition', op: 'add', entry: { id, name } }, { target: `tradition.${id}`, value: 1 },
-          { target: 'monk.qi_traditions', value: 1 }, { target: 'monk.qi_tradition.{app}', value: 1 }] })) },
+          { target: 'monk.qi_traditions', value: 1 }, { target: 'monk.qi_traditions_extra', value: 1 }, { target: 'monk.qi_tradition.{app}', compute: UNLESS_NODE, args: { node: 'monk.qi_traditions_extra', value: 1 } }] })) },
       { id: 'spell', level: 1, distinct: 'qi-spell', adds: PICKED_QI, text: 'You gain inner upheaval, qi rush, or another 1st-rank monk qi spell you have access to.', from: { type: 'spell', traits: ['monk', 'focus'], level: { min: 1, max: 1 } } },
     ] },
   stance('50fac5c9-95fd-487e-a646-abdcd9965eff', 'Stumbling Stance', 'stumbling_swing', 'The only Strikes you can make are stumbling swing unarmed attacks. If an enemy hits you with a melee Strike while in this stance, it becomes off-guard against the next stumbling swing Strike you make against it before the end of your next turn.',
