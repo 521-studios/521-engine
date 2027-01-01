@@ -48,6 +48,27 @@ const lore = (entry_id, skills, value, name) => ({ entry_id, ...replaced(skills)
 
 const BESTIAL = [['claw', 'Claw'], ['hoof', 'Hoof'], ['jaws', 'Jaws'], ['tail', 'Tail']];
 
+// When print lets you take or retrain a feat, which the sheet doesn't check: a line on each. The Lineage trait's goes on every lineage feat.
+const LINEAGE = 'You can have only one lineage feat. You can select a lineage feat only at 1st level, and you can’t retrain into or out of these feats.';
+const LIMITS = {
+  '1e2ca468-5d59-484d-970b-4b45398b1038': ['Tusks', 'You can take this feat only at 1st level, and you can’t retrain into this feat. You can retrain out of this feat only through drastic measures, such as breaking, filing, or extracting your tusks.'],
+  'e89f889f-bd9d-47e4-ad0f-736c5a2c5c69': ['Hag Claws', 'You can select this feat anytime you would gain an ancestry feat, but you can’t retrain out of it.'],
+  '48c34bb3-61b6-487b-9f7c-867727d00a74': ['Orc Sight', 'You can take this feat only at 1st level, and you can’t retrain out of this feat or into this feat.'],
+  '8c775aad-8a0a-41de-a833-a7f40916b376': ['Elf Atavism', 'You can take this feat only at 1st level, and you can’t retrain out of this feat or into this feat.'],
+  'c76e4b21-c24d-49df-b56e-186526680584': ['Bestial Manifestation', 'You can select this feat only at 1st level, and you can’t retrain into or out of this feat, nor can you change the type of attack you gained.'],
+  'ace327eb-b0d4-4745-8155-1da1ed639c21': ['Angelkin', LINEAGE],
+  '98decaf0-3fb6-4117-8e8f-cbcd806a022d': ['Brine May', LINEAGE],
+  '28d8e328-5778-4f9e-805e-839884fe93a6': ['Callow May', LINEAGE],
+  '6542c2b8-76ab-4952-ad49-e21d13e09ad6': ['Dream May', LINEAGE],
+  '19d418de-b70b-4afe-ba4f-61506ba81dda': ['Grimspawn', LINEAGE],
+  '7db31b37-81b4-442f-a474-8354348cbd3a': ['Hellspawn', LINEAGE],
+  'eae9b7ad-207d-4128-9f73-3aa223c9548a': ['Lawbringer', LINEAGE],
+  'ea5b1578-ce74-4005-9307-96bbb0b2add7': ['Musetouched', LINEAGE],
+  '152a3471-80b4-4551-9c23-9b46b6091649': ['Pitborn', LINEAGE],
+  'babf6293-74ec-49ca-9874-df9f2acb5d94': ['Slag May', LINEAGE],
+};
+const limited = (r) => { const [name, text] = LIMITS[r.entry_id] ?? []; return name ? { ...r, not_encoded: [...(r.not_encoded ?? []), `${name}: "${text}" The sheet doesn't check it`] } : r; };
+
 export default [
   // Dwarf, pp. 43-44.
   // Dwarven Doughtiness.
@@ -101,7 +122,7 @@ export default [
 
   // Goblin, pp. 56-57.
   // Burn It!: a bomb's Strike, and any Strike's persistent fire damage, reads it (pf2e/strikes.js).
-  { entry_id: BURN_IT, effects: [], not_encoded: ['Burn It!: "Your spells and alchemical items that deal fire damage gain a status bonus to damage equal to half the spell\'s rank or one-quarter the item\'s level (minimum bonus +1). You also gain a +1 status bonus to any persistent fire damage you deal." Only Strikes, bombs among them, have it on the sheet'] },
+  { entry_id: BURN_IT, effects: [], not_encoded: ['Burn It!: "Your spells and alchemical items that deal fire damage gain a status bonus to damage equal to half the spell\'s rank or one-quarter the item\'s level (minimum bonus +1). You also gain a +1 status bonus to any persistent fire damage you deal." Only Strikes, bombs among them, have it on the sheet, and not their splash damage'] },
   // Junk Tinker and Very Sneaky.
   { entry_id: '73fcec9c-c591-46d6-be13-720a7934e671', effects: [says('junk_tinker', 'Junk Tinker', "When using the Crafting skill to Craft, you can make level 0 items, including weapons and armor, out of junk. This reduces the Price to one-quarter the usual amount but always results in a shoddy item. Shoddy items normally give a penalty, but you don't take this penalty when using shoddy items you made (nor does the worse check penalty of shoddy armor you made apply to you). You can also incorporate junk to save money while you Craft any item. This grants you a discount on the item as if you had spent 1 additional day working to reduce the cost, but the item is obviously made of junk. At the GM's discretion, this might affect the item's resale value depending on the buyer's tastes.")] },
   { entry_id: '15312e57-be83-4dc4-b4ec-9f08a4cc163d', effects: [says('very_sneaky', 'Very Sneaky', "You can move 5 feet farther when you take the Sneak action, up to your Speed. In addition, as long as you continue to use Sneak actions and succeed at your Stealth check, you don't become observed if you don't have cover or greater cover and aren't concealed at the end of the Sneak action, as long as you have cover or greater cover or are concealed at the end of your turn.")] },
@@ -167,7 +188,8 @@ export default [
   { entry_id: 'd6ed5834-05de-4c3f-ab34-7aed243b0818', grants: [bonusFeat('steady-balance', STEADY_BALANCE)],
     effects: [[2, 'if_off'], [4, 'if_on']].flatMap(([value, when]) => [
       ...['fortitude', 'reflex'].map((s) => circumstance(`saves.${s}`, value, { situation: 'while anchored, for your DC against Reposition, Shove, or Trip', [when]: [ROOT_LESHY] })),
-      ...SAVES.map((s) => circumstance(`saves.${s}`, value, { situation: 'while anchored, against effects that would move you or knock you prone', [when]: [ROOT_LESHY] }))]) },
+      ...SAVES.map((s) => circumstance(`saves.${s}`, value, { situation: 'while anchored, against effects that would move you or knock you prone', [when]: [ROOT_LESHY] }))]).concat(
+      says('anchoring_roots', 'Anchoring Roots', 'You can use the Anchor action on a solid surface. Its bonuses last until you move. If an effect forces you to move, you move only half the normal distance, as some of the effort goes to tearing loose the roots.')) },
   // Speak with Kindred.
   { entry_id: 'dfde9409-dfe9-4979-ba7d-b5f42d8bbf8f', effects: [circumstance('skills.diplomacy', 2, { situation: 'with plants or fungi of your kind' }),
     says('speak_with_kindred', 'Speak with Kindred', 'You can ask questions of, receive answers from, and use the Diplomacy skill with plants and fungi. Generally, fungus leshies get the bonus with mushrooms and fungi; gourd leshies with gourds, melons, and similar fruiting plants; leaf leshies with deciduous trees; and vine leshies with vines and climbing plants.')] },
@@ -280,4 +302,4 @@ export default [
   { entry_id: 'caa18179-3b10-4006-a086-949ca5175c90', effects: [['skills.diplomacy', ''], ['perception', 'to Sense the Motives of ']]
     .map(([n, to]) => circumstance(n, 1, { situation: `${to}${to ? '' : 'with '}a non-humanoid intelligent creature, or a humanoid marginalized in human society` })),
     not_encoded: ['Monstrous Peacemaker: which humanoids count is "at the GM\'s discretion, but typically at least including giants, goblins, kobolds, and orcs"'] },
-];
+].map(limited);

@@ -210,6 +210,13 @@ test('Burn It!: a bomb\'s fire damage by its level, and any persistent fire dama
   assert.ok(added(ACID, 'Acid Flask (Major)').every((x) => x === 0), 'acid');
 });
 
+test('a feat you can take only at 1st level, or not retrain, has a line with print\'s words; a lineage feat has its trait\'s', () => {
+  const line = (start, name) => on(start).not_encoded.flatMap((x) => x.rules).filter((l) => l.startsWith(`${name}: "You can`) && l.includes('retrain'));
+  for (const [start, name] of [['1e2c', 'Tusks'], ['e89f', 'Hag Claws'], ['48c3', 'Orc Sight'], ['8c77', 'Elf Atavism'], ['c76e', 'Bestial Manifestation']]) assert.equal(line(start, name).length, 1, name);
+  assert.equal(ancestryFeats.filter((o) => o.not_encoded?.some((l) => l.includes('only one lineage feat'))).length, 10, 'every Player Core lineage feat');
+  assert.match(says(on('d6ed'), 'Anchoring Roots'), /only half the normal distance/);
+});
+
 // Our own text has a source with no page and no errata, "Masterwork Tools", and no book record (i7w5e).
 test('a source with no page: on a trait, an ancestry, a feat or a homemade record, nothing fails or prints "undefined"', () => {
   const ours = [{ name: 'Masterwork Tools', type: 'source' }];
