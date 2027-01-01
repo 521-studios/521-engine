@@ -547,8 +547,10 @@ function deityRules(published) {
     const ids = unarmed ? [id, id.endsWith('s') ? id.slice(0, -1) : `${id}s`] : [Object.hasOwn(FAVORED_AS, id) ? FAVORED_AS[id] : id];
     effects.push(...ids.flatMap((weapon) => [{ target: 'strikes.*.*.rank', from: 'rank.weapons.favored', bonus_type: 'strike_rank', where: { weapon } },
       { target: 'strikes.*.*.critical_specialization', from: 'favored.critical', bonus_type: 'critical_specialization', where: { weapon } },
-      // Deadly Simplicity's bigger die: a simple weapon or an unarmed attack only.
-      { target: 'strikes.*.*.damage.0.die', from: 'favored.die_step', bonus_type: 'die_step', where: { weapon, category: unarmed ? 'unarmed' : 'simple' } }]));
+      // Deadly Simplicity's bigger die: a simple weapon or an unarmed attack only. Deific Weapon's: a simple weapon or "an unarmed attack with a d4
+      // damage die" (Player Core 2 p. 89), so not a d6 jaws.
+      { target: 'strikes.*.*.damage.0.die', from: 'favored.die_step', bonus_type: 'die_step', where: { weapon, category: unarmed ? 'unarmed' : 'simple' } },
+      { target: 'strikes.*.*.damage.0.die', from: 'favored.deific_step', bonus_type: 'die_step', where: { weapon, ...(unarmed ? { category: 'unarmed', printed_die: 4 } : { category: 'simple' }) } }]));
     // The Avenger racket's: a critical hit's specialization while the target is off-guard, and sneak attack against your prey with one that
     // sneak attack doesn't already reach.
     effects.push(...ids.flatMap((weapon) => [{ target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', where: { weapon }, against: OFF_GUARD },

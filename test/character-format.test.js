@@ -633,7 +633,7 @@ test('a Strike from print carries its data on attack, map2, map3 and every damag
   const rules = strikeRules(FIRE_POI_JSON, { melee: { mode: 'melee' } });
   assert.deepEqual(['attack', 'map2', 'map3'].map((k) => rules.nodes[`strikes.{app}.melee.${k}`].data), [POI_DATA, POI_DATA, POI_DATA]);
   assert.deepEqual(rules.damage['strikes.{app}.melee.damage'].components, [
-    { count: 1, die: 4, flat: 0, type: 'bludgeoning', ...POI_DATA, main: true, attribute: 'finesse' }, { count: 1, die: 4, flat: 0, type: 'fire', ...POI_DATA },
+    { count: 1, die: 4, flat: 0, type: 'bludgeoning', ...POI_DATA, main: true, printed_die: 4, attribute: 'finesse' }, { count: 1, die: 4, flat: 0, type: 'fire', ...POI_DATA },
     { count: 0, die: 6, flat: 0, type: 'precision', against: 'off-guard creatures', needs: 'strikes.{app}.melee.sneak_attack', ...POI_DATA }]);
   // 'Deadly d8' is deadly, 'Thrown 20 ft.' thrown; a Strike the overlay uses as ranged is ranged, and attacks with Dex (fc82.32).
   const odd = { name: 'Odd Knife', stat_block: { traits: [{ name: 'Rare' }, { name: 'Deadly d8' }], statistics: { category: 'Simple' },

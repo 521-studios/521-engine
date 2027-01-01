@@ -57,7 +57,7 @@ export default {
     // fonts are a choice, so deity.font_choices is 1 (the count of the class's font choice).
     'deity.spells': { list: true }, 'deity.domains': { list: true }, 'deity.alternate_domains': { list: true }, 'deity.font': { list: true }, 'deity.font_choices': { base: 0 }, 'deity.allows.heal': { base: 0 }, 'champion.causes': { list: true }, 'deity.allows.harm': { base: 0 },
     // What a doctrine or feat gives Strikes with the favored weapon, and above 0 in simple if one is simple or unarmed.
-    'favored.critical': { base: 0 }, 'favored.die_step': { base: 0 }, 'favored.simple': { base: 0 },
+    'favored.critical': { base: 0 }, 'favored.die_step': { base: 0 }, 'favored.deific_step': { base: 0 }, 'favored.simple': { base: 0 },
     // 1 for each Multilingual feat, which gives a Nomadic Halfling another language (fc82.40).
     'feats.multilingual': { base: 0 },
     // Sneak attack (the Rogue, fc82.41): its dice, and above 0 in any_weapon, any weapon within the Ruffian's die limit takes it.
@@ -80,6 +80,8 @@ export default {
     // feature must read something else.
     'armor.worn': { base: 0, data: { max: 1 } },
     'armor.unarmored_bonus': { base: 0 },
+    // Above 0 in light, medium or heavy armor.
+    'armor.suit': { base: 0 },
     // Your rank in what you wear, or in unarmored defense (Outwit, fc82.64).
     'armor.rank': { base: 0 },
     // Above 0 from 17th level: Flurry's lower penalties with a weapon you're a master in, and Outwit's +4 with a Lore you are.

@@ -21,9 +21,9 @@ export const weaponId = (name) => id(name);
 const traitId = (name) => id(String(name ?? '').replace(/\s+(\d|d\d).*$/i, ''));
 
 // The keys of a Strike's data (fc82.19), on its attack, map2 and map3 nodes and its damage components, for where:
-// { target: 'strikes.*.*.attack', where: { group: 'sword' } }; a trait matches when traits includes it. main: true is on the main damage component only (never persistent or splash). The character
+// { target: 'strikes.*.*.attack', where: { group: 'sword' } }; a trait matches when traits includes it. main: true is on the main damage component only (never persistent or splash), and printed_die its die before any rule changes it. The character
 // document leaves them out of attack_damage.
-export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'kind', 'attribute', 'main'];
+export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'kind', 'attribute', 'main', 'printed_die'];
 
 // A printed damage entry as a component's dice: '1d6' is { count: 1, die: 6 }; a flat '1' (Blowgun, Dart Umbrella) is
 // { count: 0, die: 0, flat: 1 }. One with no formula or type ('varies', the Alchemical Bomb) is none.
@@ -103,7 +103,7 @@ export function strikeRules(json, strikes) {
     // as a note (pfsrd2's attack_damage has no field for it).
     const component = (d) => ({ ...dice(d), type: d.damage_type, ...(d.persistent ? { persistent: true } : {}), ...(d.splash ? { splash: true } : {}),
       ...(d.against ? { against: d.against } : {}), ...(d.nonlethal ? { notes: 'nonlethal' } : {}), ...data });
-    const components = typed.map((d, i) => ({ ...component(d), ...(i === 0 && main ? { main: true } : {}), ...(i === 0 && strDamage ? { attribute: finesse ? 'finesse' : 'str' } : {}) }));
+    const components = typed.map((d, i) => ({ ...component(d), ...(i === 0 && main ? { main: true, printed_die: dice(d).die } : {}), ...(i === 0 && strDamage ? { attribute: finesse ? 'finesse' : 'str' } : {}) }));
     // The Ruffian's limit on a weapon's die (Player Core p. 166); an unarmed attack isn't a weapon.
     const max = category === 'unarmed' ? undefined : category === 'simple' ? 8 : 6;
     // Volley (Player Core p. 284): -2 to attacks against a target within its distance, a switch read from the trait's value.
