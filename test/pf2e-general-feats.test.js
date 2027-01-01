@@ -102,7 +102,7 @@ test('switches: Incredible Initiative shares Battlefield Surveyor\'s label and d
   const init = { situation: 'for initiative' };
   assert.deepEqual([on('033d', 1).when(init, 'perception'), on('033d', 7).when(init, 'perception')], [2, 2]);
   const menace = { situation: 'to Coerce or Demoralize a target you can physically menace' };
-  const g = on('a541', 1).graph.copy();
+  const g = on('a54116fc', 1).graph.copy();
   const add = () => g.view([menace]).resolve('skills.intimidation') - g.resolve('skills.intimidation');
   const got = [add()];
   g.addModifier({ source: 'm', target: 'rank.skills.intimidation', op: 'rank', value: 3, level: 1 }); got.push(add());
