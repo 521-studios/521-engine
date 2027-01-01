@@ -140,6 +140,17 @@ test('something with no rules yet that names what\'s missing leaves it unread', 
   }
 });
 
+test('an unread item that says it trains you leaves that rank unread; one that doesn\'t, marked (fc82.100)', () => {
+  const take = (text) => {
+    const p = { name: 'Band', type: 'equipment', aonid: 90900, 'game-obj': 'Equipment', 'entry-id': `00000000-0000-4000-9000-${String(made++).padStart(12, '0')}`, 'game-id': '1'.repeat(32), sources: [{ name: 'GM Core', page: 1 }],
+      stat_block: { subtype: 'equipment', level: 1, traits: [{ name: 'Magical' }], text } };
+    published.set(p['entry-id'], p);
+    return checks(character(CLERIC, { level: 3, picks: [[general(3), feat('X', 'trained in *Arcana*')]], steps: [{ kind: 'equip', id: id(40), v: 1, params: { item: refOf(p) } }] }));
+  };
+  assert.deepEqual(take('You become trained in Arcana while you wear it.'), [[], ['trained in Arcana']]);
+  assert.deepEqual(take('It glows.'), [['trained in Arcana'], []]);
+});
+
 test('the feat\'s own words don\'t make it unread, nor a later one\'s; a not_encoded line about the rank does', () => {
   const own = (overlay, text = '') => checks(character(CLERIC, { level: 3, picks: [[general(3), feat('X', 'trained in *Arcana*', { overlay, text })]] }));
   assert.deepEqual([own(null, 'You recall Arcana lore.'), own({ not_encoded: ['X: you must be trained in Arcana'] })], [[['trained in Arcana'], []], [['trained in Arcana'], []]]);

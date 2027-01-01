@@ -932,10 +932,10 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   }
   // The Strikes built replace the listed ones: one whose mode prints no damage is never listed (review of #153).
   const { strikes: _listed, encodes: _encodes, barding: _barding, ...rest } = overlay;
-  // So does equipment with a level, a magical or alchemical trait or a printed item bonus that gives nothing here (fc82.100); plain gear such as a
-  // rope doesn't. A rune or a material is read on the item it's part of.
+  // So does equipment with a level, a magical or alchemical trait or a printed bonus that gives nothing here (fc82.100); plain gear such as a
+  // rope doesn't. A rune or a material goes on another item; an adamantine armor equipped as an item of its own gives no AC, so it says so.
   if (published?.type === 'equipment' && !['Runes', 'Materials'].includes(body?.item_category) && !NO_RULES.some((n) => n.entry_id === published['entry-id'])
-    && (level > 0 || traits.some((t) => MAGIC.includes(t)) || /item bonus/i.test(JSON.stringify(body)))
+    && (level > 0 || traits.some((t) => MAGIC.includes(t)) || /(?:item|circumstance|status) bonus/i.test(JSON.stringify(body)))
     && ![overlay, rules].some((o) => o.effects?.length || o.not_encoded?.length || o.choices?.length || o.grants?.length || o.strikes || o.companion) && !built) {
     rules.not_encoded.push(`${published.name}: its rules aren't read yet`);
   }

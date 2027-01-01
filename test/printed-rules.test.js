@@ -1010,6 +1010,8 @@ test('unread equipment says so (fc82.100): a level, magic or an item bonus; plai
   assert.deepEqual(lines({ level: 4, item_category: 'Armor' }), said, 'a specific armor');
   assert.deepEqual(lines({ level: 0, traits: [{ name: 'Alchemical' }] }), said);
   assert.deepEqual(lines({ level: 0, text: 'Sterling tools give a +1 item bonus.' }), said);
+  assert.deepEqual(lines({ level: 0, text: 'Earplugs give you a +1 circumstance bonus to saves against auditory effects.' }), said);
+  assert.deepEqual(lines({ level: 2, item_category: 'Armor', item_subcategory: 'Precious Material Armor' }), said, 'adamantine armor, equipped as it is');
   assert.deepEqual(lines({ level: 0, item_category: 'Adventuring Gear', text: 'A rope.' }), []);
   assert.deepEqual([lines({ ...boots, item_category: 'Runes' }), lines({ ...boots, item_category: 'Materials' })], [[], []], 'read on their item');
   assert.deepEqual(lines(boots, 'equipment', { effects: [{ target: 'speed', value: 5, bonus_type: 'item' }] }), [], 'an overlay reads it');
