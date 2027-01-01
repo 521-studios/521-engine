@@ -61,8 +61,8 @@ Basic weapons, armor and shields have records of their own, which are read from 
 
 |  | Read |
 |---|---|
-| Total | 84 of 868 (+19) |
-| Worn Items | 21 of 263 (+2) |
+| Total | 85 of 868 (+18) |
+| Worn Items | 22 of 263 (+1) |
 | Alchemical Items | 53 of 163 |
 | Held Items | 3 of 88 |
 | Adventuring Gear | 5 of 70 (+12) |

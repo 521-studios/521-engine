@@ -43,7 +43,13 @@ export default [
   item('742b9698-9420-4d58-b65c-a27cb889fe05', to('skills.diplomacy'), [["Diplomat's Badge", 1]], [],
     { activations: { "Diplomat's Bearing": { switched: true } }, more: [{ target: 'skills.diplomacy', value: 2, bonus_type: 'item', situation: "with creatures of the group you succeeded at recalling with Diplomat's Bearing today" }] }),
   quoted('767bb805-01c8-4ca5-8dfd-37a6d36b162c', "Doubling Rings: the sheet doesn't copy one weapon's runes onto another. Etch them on the second weapon to see them"),
-  quoted('eff5f97b-def5-4e93-9a58-4912f7d8343d', "Handwraps of Mighty Blows: the sheet doesn't give their runes to your unarmed attacks yet"),
+  // Handwraps of Mighty Blows, p. 290 (fc82.103): every unarmed attack gets the potency and the weapon dice, never more than one pair's. The main
+  // damage only, so "two of that die size" follows each attack's own die.
+  item('eff5f97b-def5-4e93-9a58-4912f7d8343d', ([potency, dice]) => [{ target: 'strikes.*.*.attack', value: potency, bonus_type: 'item', where: { category: 'unarmed' } },
+    ...(dice ? [{ target: 'strikes.*.*.damage.0.count', value: dice, bonus_type: 'striking', where: { category: 'unarmed', main: true } }] : [])],
+  [['+1', 1, 0], ['+1 striking', 1, 1], ['+2 striking', 2, 1], ['+2 greater striking', 2, 2], ['+3 greater striking', 3, 2], ['+3 major striking', 3, 3]].map(([n, ...runes]) => [`Handwraps of Mighty Blows (${n})`, runes]),
+  ['You can upgrade, add, and transfer runes to and from the handwraps just as you would for a weapon, and you can attach talismans to the handwraps. Treat the handwraps as melee weapons of the brawling group with light Bulk for these purposes. Property runes apply only when they would be applicable to the unarmed attack you\'re using. For example, a property that must be applied to a slashing weapon wouldn\'t function when you attacked with a fist, but you would gain its benefits if you attacked with a claw or some other slashing unarmed attack.'],
+  { not_encoded: ["Handwraps of Mighty Blows: property runes etched on them aren't given to your unarmed attacks. Only the version's potency and striking runes are"] }),
   // Healer's Gloves, p. 290.
   item('938c1499-bf53-4a86-8ed8-dc8c7dd2b047', to('skills.medicine'), [["Healer's Gloves", 1], ["Healer's Gloves (Greater)", 2, ['The gloves ... restore 4d6+15 Hit Points.']]]),
   // Lifting Belt, p. 292.
@@ -133,7 +139,7 @@ export default [
   // Repair Toolkit, p. 290.
   item('c03768e5-bb5b-454d-b531-48656a7925a2', to('skills.crafting', 'to Repair with the superb repair toolkit'), [['Repair Toolkit', 0], ['Repair Toolkit (Superb)', 1]], ['You can use a repair toolkit to Repair items using the Crafting skill.', 'You can draw and replace a worn repair toolkit as part of the action that uses it.']),
   // Scholarly Journal, p. 290, uncommon. The Pathfinder Chronicle is from the Character Guide, p. 110.
-  item('db1d7280-ba59-4448-bfac-032e850e308d', recall('about the subject of your scholarly journal, after 1 minute referencing it'), [['Scholarly Journal', 1], ['Scholarly Journal (Compendium)', 1, ['requires both hands to use; each compendium contains several journals and grants its bonus on a broader topic, such as all undead or a whole city.']], ['Pathfinder Chronicle', 1]]),
+  item('db1d7280-ba59-4448-bfac-032e850e308d', recall('to Recall Knowledge about the subject of your scholarly journal, after 1 minute referencing it'), [['Scholarly Journal', 1], ['Scholarly Journal (Compendium)', 1, ['requires both hands to use; each compendium contains several journals and grants its bonus on a broader topic, such as all undead or a whole city.']], ['Pathfinder Chronicle', 1]]),
   // Spyglass, p. 292.
   item('da36e3cd-f6cf-4c83-8840-1752b43dbaff', to('perception', 'to notice details at a distance with the fine spyglass'), [['Spyglass', 0], ['Spyglass (Fine)', 1]], ['A typical spyglass lets you see eight times farther than normal.']),
   // Survey Map, p. 292, uncommon.
