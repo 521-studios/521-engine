@@ -63,9 +63,10 @@ export function changes(a, b, path = '') {
   if (b === undefined) return [[path, 'removed', a, b]];
   const named = byName(a) && byName(b);
   if (!named && !(Array.isArray(a) && Array.isArray(b)) && !(isObject(a) && isObject(b))) return [[path, typeof b === 'number' ? 'number' : typeof b === 'string' ? 'text' : 'changed', a, b]];
-  const [x, y] = named ? [a, b].map((l) => Object.fromEntries(l.map((e) => [e.name, e]))) : [a, b];
-  const out = [...new Set([...Object.keys(x), ...Object.keys(y)])].flatMap((k) => changes(x[k], y[k], `${path}/${Array.isArray(a) ? '*' : k}`));
-  return out.length ? out : [[path, 'order', a, b]];
+  const [x, y] = [a, b].map((l) => new Map(named ? l.map((e) => [e.name, e]) : Object.entries(l)));
+  const shared = (m, other) => JSON.stringify([...m.keys()].filter((k) => other.has(k)));
+  return [...new Set([...x.keys(), ...y.keys()])].flatMap((k) => changes(x.get(k), y.get(k), `${path}/${Array.isArray(a) ? '*' : k}`))
+    .concat(shared(x, y) === shared(y, x) ? [] : [[path, 'order', a, b]]);
 }
 
 async function compare(rev = 'origin/main') {
@@ -82,11 +83,11 @@ async function compare(rev = 'origin/main') {
     run(before, (k, r) => { if (changed.has(k)) docs[0][k] = r; });
     run(undefined, (k, r) => { if (changed.has(k)) docs[1][k] = r; });
     const groups = new Map();
-    const alone = [];
+    const alone = { 'no longer do anything': [], 'now do something': [] };
     for (const k of keys) {
-      if (!docs[0][k] || !docs[1][k]) { alone.push(`${docs[0][k] ? 'no longer changes anything' : 'now changes something'}: ${k}`); continue; }
-      // The patches only where the creature is the same: otherwise they say the same change again.
-      const own = changes(docs[0][k].creature, docs[1][k].creature, '/creature');
+      if (!docs[0][k] || !docs[1][k]) { alone[docs[0][k] ? 'no longer do anything' : 'now do something'].push(k); continue; }
+      // The patches only where nothing else differs: otherwise they say the same change again.
+      const own = changes(docs[0][k].creature, docs[1][k].creature, '/creature').concat(changes(docs[0][k].warnings, docs[1][k].warnings, '/warnings'));
       for (const [path, kind, from, to] of own.length ? own : changes(docs[0][k].patch_doc, docs[1][k].patch_doc, '/patch_doc')) {
         const name = `${path} (${kind})`;
         if (!groups.has(name)) groups.set(name, { applies: new Set(), examples: [] });
@@ -96,7 +97,7 @@ async function compare(rev = 'origin/main') {
       }
     }
     console.log(`${keys.length} of ${Object.keys(now.results).length} results differ from ${rev}`);
-    for (const a of alone) console.log(a);
+    for (const [what, list] of Object.entries(alone)) if (list.length) console.log(`\n${what}: ${list.length} applies\n    ${list.slice(0, 10).join('\n    ')}`);
     for (const [name, g] of [...groups].sort((a, b) => b[1].applies.size - a[1].applies.size)) console.log(`\n${name}: ${g.applies.size} applies\n    ${g.examples.join('\n    ')}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });

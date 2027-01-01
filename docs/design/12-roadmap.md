@@ -198,7 +198,7 @@ The reference implementation in pure JS. Zero dependencies.
 
 ### Recorded results (qn7m4)
 
-`test/fixtures/template-results` has a hash of the engine's own result, creature and patches, for every template and family file on six creatures with nothing chosen, and for each printed option once, on the first of ten creatures where it does something. Node (`test/template-results.test.js`) and goja (`goja/main.go`) check the same hashes. An apply that changes nothing isn't listed, so starting or stopping to change something shows as well. An option that changes nothing fails unless `index.json` gives a reason.
+`test/fixtures/template-results` has a hash of the engine's own result (creature, patches and warnings) for every template and family file on six creatures with nothing chosen, and for each printed option once, on the first of ten creatures where it does something. Node (`test/template-results.test.js`) and goja (`goja/main.go`) check the same hashes. An apply that changes nothing, offers no choice and gives no warning isn't listed, so one that starts or stops shows as well: 522 of the 695 files have no rules the engine reads. An option that changes nothing fails unless `index.json` gives a reason.
 
 - A rule change: `node tools/template-results.mjs diff` shows what it changes, by field and kind, with counts and a few whole values. Put that in the PR, then `record`.
 - The data is pinned (`data_commit`). `corpus` refreshes it, in a PR of its own.
