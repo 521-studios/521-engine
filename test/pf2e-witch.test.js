@@ -429,8 +429,9 @@ test('Greater and Major Lesson: each lesson of its tier or lower, with its hex, 
     assert.ok(r.doc().json, lesson);
   }
   assert.deepEqual(codes(feat(6, UPPER.greater_lesson, { lesson: 'death' })).map(([c]) => c), ['off_list'], 'a major one waits for Major Lesson');
-  const both = (second) => witch(SHADOW, { level: 6, more: [[`${CLASS}/witch-feat-2`, FEAT.basic_lesson], [`${id(4)}/lesson`, { value: 'life' }], [`${CLASS}/witch-feat-6`, UPPER.greater_lesson], [`${id(6)}/lesson`, { value: second }]] });
+  const both = (second, first = FEAT.basic_lesson) => witch(SHADOW, { level: 6, more: [[`${CLASS}/witch-feat-2`, first], [`${id(4)}/lesson`, { value: 'life' }], [`${CLASS}/witch-feat-6`, UPPER.greater_lesson], [`${id(6)}/lesson`, { value: second }]] });
   assert.deepEqual([codes(both('dreams')), codes(both('life')).map(([c]) => c)], [[], ['not_distinct']]);
+  assert.deepEqual(codes(both('life', OLDER.basic_lesson)).map(([c]) => c), ['not_distinct'], 'the older Basic Lesson counts too');
 });
 
 test('the other Witch feats of levels 6 to 10: two more familiar abilities, what the familiar does, and text', () => {

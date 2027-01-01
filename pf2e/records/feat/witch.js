@@ -93,7 +93,7 @@ export default [
   { entry_id: '4981fbfe-a028-4e18-9912-c00283f59deb',
     nodes: { [ELEMENT]: { base: 0 } },
     choices: [
-      { id: 'lesson', level: 1, options: [
+      { id: 'lesson', level: 1, distinct: 'witch-lesson', options: [
         lesson('dreams', 'Dreams', hex('veil_of_dreams', 'veil of dreams', 808), spell('Sleep', 288)),
         lesson('elements', 'the Elements', hex('elemental_betrayal', 'elemental betrayal', 797), { target: ELEMENT, value: 1 }),
         lesson('life', 'Life', hex('life_boost', 'life boost', 799), spell('Spirit Link', 302)),
