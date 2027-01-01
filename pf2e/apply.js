@@ -7,7 +7,7 @@ import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
 import { WEAPONS } from './weapons.js';
-import { averageDamage, defaultRank, isMarked, moveAcNotes, moveKnowledgeDcs, moveKnowledgeTypes, moveLevelValues, proficiency, rate } from './level.js';
+import { averageDamage, defaultRank, isMarked, isScaled, moveAcNotes, moveKnowledgeDcs, moveKnowledgeTypes, moveLevelValues, proficiency, rate } from './level.js';
 import { isBomb } from './bombs.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -849,7 +849,7 @@ const objectOr = (v) => (isObject(v) ? v : {});
 const listOr = (v) => (Array.isArray(v) ? v : []);
 
 // The numbers a level step moves, each as [pointer, table, value the column is read from]. Not one marked level_value
-// (6vuhg): moveLevelValues moves it.
+// (6vuhg) or level_scaling (srfy3): moveLevelValues moves it.
 function levelNumbers(sb) {
   const out = [];
   const add = (pointer, table, value, by = value) => { if (Number.isFinite(value) && Number.isFinite(by)) out.push([pointer, table, by]); };
@@ -881,8 +881,9 @@ function levelNumbers(sb) {
     // Later attacks move with the first, so the multiple attack penalty stays as printed.
     bonuses.forEach((b, j) => add(`${at}/attack/bonus/bonuses/${j}`, 'strike_attack', b, bonuses[0]));
     const damage = Array.isArray(strike?.damage) ? strike.damage : [];
-    const main = damage.findIndex((c) => typeof c?.formula === 'string');
-    const average = damage.filter((c) => typeof c?.formula === 'string' && !c.persistent).reduce((t, c) => t + averageDamage(c.formula), 0);
+    const byTable = (c) => typeof c?.formula === 'string' && !isScaled(c);
+    const main = damage.findIndex(byTable);
+    const average = damage.filter((c) => byTable(c) && !c.persistent).reduce((t, c) => t + averageDamage(c.formula), 0);
     if (main >= 0) add(`${at}/attack/damage/${main}/formula`, 'strike_damage', average);
   });
   return out.filter(([pointer]) => !isMarked(pointer.split('/').slice(2, -1).reduce((v, k) => v[k], sb)));
@@ -1009,7 +1010,7 @@ function moveResistance(v, from, to) {
 const PROSE_NUMBERS = /\bDC \d+\b|\b\d+d\d+(?:\s*[+-]\s*\d+)?\b(?: [a-z]+)?/g;
 // Fields that hold ids or another entry, not words the stat block prints: an md5 game-id reads as dice ('41d69'), and so
 // can a UUID entry-id ('-41d6-'). Gear entries spell theirs game_id and entry_id.
-const NOT_WORDS = new Set(['game-id', 'entry-id', 'game_id', 'entry_id', 'aonid', 'links', 'universal_monster_ability', 'lab_id', 'sources', 'image']);
+const NOT_WORDS = new Set(['game-id', 'entry-id', 'game_id', 'entry_id', 'aonid', 'links', 'universal_monster_ability', 'lab_id', 'sources', 'image', 'level_scaling']);
 export function moveItem(section, item, fromLevel, toLevel) {
   if (!isObject(item)) return { item, moved: [], left: [] };
   const out = { item: untagItems(item), moved: [], left: [] };

@@ -162,10 +162,38 @@ export function badMark(item) {
 }
 export const levelValueAt = (mark, level) => Math.max(mark.minimum ?? 0, mark.steps ? (mark.steps.findLast(([from]) => from <= level) ?? mark.steps[0])[1] : Math.floor(mark.times * level));
 
-// Each marked item in v, with its path: [[item, path], …]. The options in an embedded family aren't on the creature, so they are left out.
+// level_scaling beside a damage entry's formula (srfy3; pfsrd2's schema): an increment, damage = (the base if additive, else nothing) + k x increment,
+// k counting start_level and each per_levels after it, its dice never under minimum's, and below_start what print gives below start_level; or steps,
+// [{ min_level, formula }]. Every published base is one increment, so it isn't kept, and it is also what the templates give where a rule gives nothing.
+// Undefined: a rule it can't read, or a level below the first step, whose damage the data has only where it says below_start.
+export const isScaled = (item) => isObject(item) && Object.hasOwn(item, 'level_scaling');
+const DICE = /^(\d+)d(\d+)([+-]\d+)?$/;
+const diceOf = (f) => { const m = typeof f === 'string' && DICE.exec(f); return m ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)] : undefined; };
+const formulaOf = ([n, die, flat]) => `${n}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`;
+export function scaledDamageAt(mark, level) {
+  if (Array.isArray(mark?.steps)) return mark.steps.findLast((s) => s?.min_level <= level)?.formula ?? mark.below_start;
+  const each = diceOf(mark?.increment);
+  if (!each || !Number.isInteger(mark.start_level) || !(mark.per_levels > 0)) return undefined;
+  const k = level < mark.start_level ? 0 : Math.floor((level - mark.start_level) / mark.per_levels) + 1;
+  if (k === 0 && mark.below_start) return mark.below_start;
+  const times = Math.max(mark.additive ? k + 1 : k, 1);
+  return formulaOf([Math.max(times * each[0], diceOf(mark.minimum)?.[0] ?? 0), each[1], times * each[2]]);
+}
+// A scaled entry's formula moved from one level to another. Only one with the dice its rule gives at the old level moves, keeping a bonus a GM added to
+// it; other dice are the GM's own and stay. From below the first step, where the data gives no formula, dice no better than that step's are taken as the base.
+function rescale({ formula, level_scaling: mark }, from, to) {
+  const [now, was, next] = [formula, scaledDamageAt(mark, from), scaledDamageAt(mark, to)].map(diceOf);
+  if (!now || !next) return formula;
+  const dice = ([n, die]) => n * (die + 1);
+  const first = was ? undefined : diceOf(mark.steps?.[0]?.formula);
+  if (was ? was[0] !== now[0] || was[1] !== now[1] : !first || dice(now) > dice(first)) return formula;
+  return formulaOf([next[0], next[1], next[2] + now[2] - (was?.[2] ?? 0)]);
+}
+
+// Each item in v a level change moves, marked level_value or level_scaling, with its path: [[item, path], …]. The options in an embedded family aren't on the creature, so they are left out.
 export function markedItems(v, path = []) {
   if (v === null || typeof v !== 'object' || (path.length === 2 && path[0] === 'creature_type' && path[1] === 'family')) return [];
-  return [...(isMarked(v) ? [[v, path]] : []), ...Object.entries(v).flatMap(([k, x]) => markedItems(x, [...path, k]))];
+  return [...(isMarked(v) || isScaled(v) ? [[v, path]] : []), ...Object.entries(v).flatMap(([k, x]) => markedItems(x, [...path, k]))];
 }
 
 // What stands before a DC: "DC ", "DC 27/", "the DC to Escape is " (templates.js's DC text rule reads it too).
@@ -176,12 +204,20 @@ const OTHER_BEFORE = /(?:\d[.,]|\dd|\bd|\b(?:levels?|AC) )$/i;
 const OTHER_AFTER = /^(?:[.,]\d|d\d|%|(?:st|nd|rd|th)\b|(?:(?: (?:to|or) |[-–/])\d+)*[ -](?:f(?:oo|ee)?t|miles?|squares?|rounds?|turns?|seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b)/i;
 const isOtherAt = (before, after) => OTHER_BEFORE.test(before) || OTHER_AFTER.test(after) || DC_LEAD.test(before);
 
-// Moves every marked item's value, and that number in its own display text, from one level to another. Returns what
+// Moves every marked item's value, and that number in its own display text, from one level to another, and every scaled formula (its ability's
+// words give the rule, not the total, so they stay). Returns what
 // moved as { path, from, to }; a bad mark, or one with no number, goes to warn and stays.
 export function moveLevelValues(statBlock, from, to, warn = () => {}) {
   if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) return [];
   const moved = [];
   for (const [item, path] of markedItems(statBlock)) {
+    if (isScaled(item)) {
+      const was = item.formula;
+      const now = rescale(item, from, to);
+      if (now !== was) moved.push({ path: [...path, 'formula'], from: was, to: item.formula = now });
+      else if (scaledDamageAt(item.level_scaling, from) && !scaledDamageAt(item.level_scaling, to)) warn(`level_scaling: no damage for level ${to}; ${was} left alone`);
+    }
+    if (!isMarked(item)) continue;
     const bad = badMark(item) ?? (Number.isFinite(item.value) ? undefined : `level_value on "${item.name ?? ''}": it has no value`);
     if (bad) { warn(`${bad}; left alone`); continue; }
     const was = item.value;
