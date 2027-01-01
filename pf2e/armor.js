@@ -93,8 +93,9 @@ export function armorRules(published) {
   }
   const traits = (sb.traits ?? []).map((t) => String(t?.name ?? '').toLowerCase()).filter((t) => t && !RARITIES.includes(t));
   // Hindering: "a -5 penalty to all your Speeds (to a minimum of a 5-foot Speed). This is separate from and in addition
-  // to the armor's Speed penalty", and Strength doesn't reduce it.
-  if (traits.includes('hindering')) for (const s of SPEED_NODES()) out.effects.push({ target: s, value: -5, if_off: [UNBURDENED_IRON] });
+  // to the armor's Speed penalty, and affects you even if your Strength or an ability lets you reduce or ignore the armor's
+  // Speed penalty" (Treasure Vault), so Unburdened Iron doesn't take it off.
+  if (traits.includes('hindering')) for (const s of SPEED_NODES()) out.effects.push({ target: s, value: -5 });
   // Armor specialization, while its category's node (set by a class feature such as Armor Expertise) is above 0.
   const group = String(d.armor_group?.name ?? '').toLowerCase();
   let specText;

@@ -47,7 +47,7 @@ export default [
       text: "If you're already trained in Crafting, you instead gain the Specialty Crafting skill feat for stonemasonry." }] },
   // Unburdened Iron: armor's Speed penalty reads it (pf2e/armor.js).
   { entry_id: '671f060c-db67-4c54-822f-06bcd0581302', effects: [],
-    not_encoded: ['Unburdened Iron: "any time you\'re taking a penalty to your Speed for some other reason (such as from the encumbered condition or from a spell), deduct 5 feet from the penalty". Only armor\'s penalty is taken off on the sheet'] },
+    not_encoded: ['Unburdened Iron: "any time you\'re taking a penalty to your Speed for some other reason (such as from the encumbered condition or from a spell), deduct 5 feet from the penalty". Only armor\'s own Speed penalty is taken off on the sheet. Hindering armor\'s –5 is separate and stays; whether this takes 5 feet off it is your GM\'s call'] },
   // Defy the Darkness.
   { entry_id: '350b80c3-e6b3-45f0-a2b7-ce004e52366a', effects: [{ target: 'senses', op: 'add', entry: { id: 'greater_darkvision', name: 'Greater Darkvision' } },
     says('defy_the_darkness', 'Defy the Darkness', "You can't cast spells with the darkness trait, use item activations with the darkness trait, or use any other ability with the darkness trait.")] },

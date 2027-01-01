@@ -129,7 +129,8 @@ test('Unburdened Iron takes off armor\'s Speed penalty, and only that', () => {
     defense: { ac_bonus: { bonus_value: 6 }, dex_cap: { bonus_cap: 0 }, speed_penalty: { bonus_value: -10 } } } }, null);
   const speed = (start, strength, traits) => { known.set('plate', plate(strength, traits)); return on(start, 1, [], [{ kind: 'equip', id: id(40), v: 1, params: { item: { id: 'plate' } } }]).n('speed'); };
   assert.deepEqual([speed('6c2d', 9) - speed('671f', 9), speed('6c2d', 1) - speed('671f', 1)], [-10, -5]);
-  assert.equal(speed('6c2d', 9, ['Hindering']) - speed('671f', 9, ['Hindering']), -15, 'hindering armor too');
+  assert.equal(speed('6c2d', 9, ['Hindering']) - speed('671f', 9, ['Hindering']), -10, 'Hindering\'s own -5 stays');
+  assert.equal(speed('671f', 9) - speed('671f', 9, ['Hindering']), 5);
 });
 
 test('senses, familiars and rules with no number', () => {
