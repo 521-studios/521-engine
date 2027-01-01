@@ -63,7 +63,11 @@ test('the class: every named feature at its printed level, its ranks, and nothin
   for (const mystery of NEW) for (const level of [1, 20]) { const r = oracle({ level, mystery }); assert.deepEqual([wrong(r), unread(r)], [[], []], `${mystery} ${level}`); }
 });
 
-test("the repertoire: five cantrips and print's spells to pick, the granted ones on top; slots from the table", () => {
+test('the repertoire: five cantrips and a spell for each slot to pick, the granted ones on top; slots from the table', () => {
+  // Each rank's picks are its slots, at every level.
+  const { choices } = ownRecord({ id: 'pf2e:class-feature:oracle:spell-repertoire' });
+  const picks = (level, rank) => choices.filter((c) => c.level <= level && c.adds?.rank === rank).reduce((n, c) => n + c.count, 0);
+  for (let level = 1; level <= 20; level += 1) { const o = oracle({ level }); for (let rank = 1; rank <= 9; rank += 1) assert.equal(picks(level, rank), o.n(`spellcasting.oracle.slots.${rank}`), `level ${level}, rank ${rank}`); }
   const slots = (r) => r.open.filter((s) => s.includes('/repertoire-')).map((s) => s.split('/').at(-1));
   assert.deepEqual([slots(oracle()), slots(oracle({ level: 3 }))], [['repertoire-cantrips', 'repertoire-level-1'], ['repertoire-cantrips', 'repertoire-level-1', 'repertoire-level-2', 'repertoire-level-3']]);
   const r = oracle({ level: 5 });
@@ -203,6 +207,9 @@ test('Meddling Futures (the Wanderer) adds to the Speeds the character has, and 
   const on = (...situations) => Object.fromEntries(play(r, { on: situations.map((situation) => ({ situation })) }).drawn.stat_block.offense.speed.movement.map((m) => [m.movement_type, m.value]));
   const W = 'with Meddling Futures (Wanderer)';
   assert.deepEqual([on(), on(W), on(W, `${W}, while at least cursebound 3`)], [{ walk: 25, fly: 30, swim: 15 }, { walk: 35, fly: 40, swim: 15 }, { walk: 45, fly: 50, swim: 15 }]);
+  // Encumbered, its -10 cancels the bonus, and the least a penalty leaves (5 feet) isn't a climb or burrow Speed (521-Architect).
+  const { drawn } = play(r, { on: [{ situation: W }], conditions: [{ name: 'encumbered' }] });
+  assert.deepEqual(drawn.stat_block.offense.speed.movement.map((m) => [m.movement_type, m.value]), [['walk', 25], ['swim', 5], ['fly', 30]]);
 });
 
 test('signature spells take a granted spell, Oracular Clarity two 10th-rank spells, and Adapted Cantrip an Oracle', () => {

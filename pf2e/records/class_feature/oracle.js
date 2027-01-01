@@ -18,15 +18,15 @@ const limit = (value, rest = {}) => ({ target: 'cursebound.max', value, bonus_ty
 export default [
   // The numbers and slots are print's (pf2e/records.js, spellRules).
   feature('oracle-spellcasting', 'Oracle Spellcasting'),
-  // P. 130: "two 1st-rank divine spells of your choice and five divine cantrips of your choice. ... At 2nd level, you select another 1st-rank spell; at 3rd
-  // level, you select two 2nd-rank spells, and so on." The mystery's granted spells are on top, so none is taken off, though the table has one slot more
-  // than that and "Each time you get a spell slot ... you add a spell" reads otherwise (pm-521-studios).
+  // As Archives of Nethys' current Oracle page words it: "you learn three 1st-rank divine spells of your choice and five divine cantrips of your choice ... At 2nd
+  // level, you select another 1st-rank spell; at 3rd level, you select three 2nd-rank spells, and so on." That's one for each slot in the table. The book's first
+  // printing and pfsrd2-data (c2eb25020a) have the older "two" (pm-521-studios). The mystery's granted spells are on top.
   feature('spell-repertoire', 'Spell Repertoire', {
     nodes: { [LEARNED]: { list: true }, [CANTRIP_PICKS]: { base: 0 } },
     effects: [{ target: CANTRIP_PICKS, from: 'spellcasting.oracle.cantrips' }],
     choices: [
       { id: 'repertoire-cantrips', level: 1, count: { node: CANTRIP_PICKS }, adds: LEARNED, from: { type: 'spell', traits: ['divine', 'cantrip'], not_traits: ['focus'], access: ASK } },
-      ...Array.from({ length: 18 }, (_, i) => i + 1).map((l) => learn(`repertoire-level-${l}`, l, l % 2 ? 2 : 1, Math.ceil(l / 2))),
+      ...Array.from({ length: 18 }, (_, i) => i + 1).map((l) => learn(`repertoire-level-${l}`, l, l % 2 ? 3 : 1, Math.ceil(l / 2))),
     ],
   }),
   feature('mystery', 'Mystery', {

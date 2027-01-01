@@ -328,8 +328,8 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   const sb = doc.stat_block;
   for (const m of sb.offense.speed.movement) m.name = `${m.value} feet`;
   // Other Speeds and resistances (fc82.6), as pfsrd2-data writes a monster's: "climb 20 feet"; cold 1 under hitpoints.
-  // A status, circumstance or item bonus adds to a Speed the character has; it doesn't make one (Meddling Futures, fc82.98.7).
-  const hasSpeed = (n) => graph.explain(n).modifiers.some((m) => m.kept && m.value > 0 && !['status', 'circumstance', 'item'].includes(m.bonus_type));
+  // A status, circumstance or item bonus adds to a Speed the character has; it doesn't make one (Meddling Futures, fc82.98.7), nor does the floor under a penalty.
+  const hasSpeed = (n) => graph.explain(n).modifiers.some((m) => m.kept && m.op !== 'floor' && m.value > 0 && !['status', 'circumstance', 'item'].includes(m.bonus_type));
   for (const s of SPEEDS) if (value(`speed.${s}`) > 0 && hasSpeed(`speed.${s}`)) sb.offense.speed.movement.push(section('speed', { movement_type: s, name: `${s} ${value(`speed.${s}`)} feet`, value: value(`speed.${s}`) }));
   // No land Speed (an aquatic animal's) is no walk entry, as pfsrd2-data writes a swimming monster's.
   if (sb.offense.speed.movement.length > 1 && sb.offense.speed.movement[0].value <= 0) sb.offense.speed.movement.shift();
