@@ -209,6 +209,10 @@ export default [
   { entry_id: '5b90efbe-8638-4838-9c0d-559b93c1e16c', name: 'Swipe Souvenir' },
   { entry_id: '51cd3f57-da7f-4829-ab63-06184033e88d', name: 'Tactical Entry' },
   { entry_id: '61e46cf5-2dd3-4216-ad4c-48535090ca0e', name: 'Nimble Strike' },
+  // Sorcerer feats, levels 6 to 10 (Player Core 2 p. 154, fc82.99): what they do is inside casting a spell.
+  { entry_id: '74b00413-6b9e-4bee-b7ae-229eb57b05cc', name: 'Safeguard Spell' },
+  { entry_id: 'dc465d13-40ca-4e6c-92f4-5eeb0f3696bf', name: 'Spell Relay' },
+  { entry_id: '011a863a-251e-49f0-b475-51517473dce9', name: 'Energy Fusion' },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
   // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41): inside an action, or a foe made off-guard,

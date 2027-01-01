@@ -1,4 +1,4 @@
-// The Sorcerer: its features, bloodlines, repertoire and feats of levels 1 to 4 (Player Core 2 pp. 144-154, fc82.98.4), on the real root
+// The Sorcerer: its features, bloodlines, repertoire and feats of levels 1 to 10 (Player Core 2 pp. 144-155, fc82.98.4, fc82.99), on the real root
 // from copies of the published records. Made-up spells fill a repertoire, as pf2e-bard.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,6 +17,7 @@ const SORCERER = read('classes/player_core_2/sorcerer');
 const LINES = Object.fromEntries('aberrant angelic demonic diabolic draconic elemental fey hag imperial undead'.split(' ').map((n) => [n, read(`subclasses/player_core_2/${n}`)]));
 const [AESIR, GENIE, OLD_IMPERIAL] = ['battlecry/aesir', 'advanced_players_guide/genie', 'core_rulebook/imperial'].map((p) => read(`subclasses/${p}`));
 const FEATS = Object.fromEntries('arcane_evolution divine_evolution occult_evolution primal_evolution propelling_sorcery cantrip_expansion anoint_ally'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
+const LATER = Object.fromEntries('advanced_bloodline greater_bloodline diverting_vortex energy_ward bloodline_resistance crossblooded_evolution explosion_of_power signature_spell_expansion'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
 const [HEAL, FEAR, HASTE] = ['heal', 'fear', 'haste'].map((n) => read(`spells/player_core/${n}`));
 let aonid = 90000;
 const made = (name, rank, tradition, traits = [], type = 'spell') => ({ name, type: 'spell', 'entry-id': `00000000-0000-4000-8000-${String(aonid).padStart(12, '0')}`, 'game-id': '0'.repeat(32), aonid: aonid++, sources: [{ name: 'Player Core', page: 1 }],
@@ -24,7 +25,7 @@ const made = (name, rank, tradition, traits = [], type = 'spell') => ({ name, ty
 const CANTRIPS = Array.from({ length: 7 }, (_, i) => made(`Cantrip ${i}`, 1, 'divine', ['Cantrip'], 'cantrip'));
 const SPELLS = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => [r, Array.from({ length: 3 }, (_, i) => made(`Rank ${r} Spell ${i}`, r, 'divine'))]));
 const [ARCANE, MENTAL, CALM] = [made('Arcane Learned', 1, 'arcane'), made('Mind Trick', 1, 'occult', ['Mental']), made('Occult Calm', 1, 'occult')];
-const published = new Map([SORCERER, read('weapons/player_core/fist'), ...Object.values(LINES), AESIR, GENIE, OLD_IMPERIAL, ...Object.values(FEATS), HEAL, FEAR, HASTE, ...CANTRIPS, ...Object.values(SPELLS).flat(), ARCANE, MENTAL, CALM].map((p) => [p['entry-id'], p]));
+const published = new Map([SORCERER, read('weapons/player_core/fist'), ...Object.values(LINES), AESIR, GENIE, OLD_IMPERIAL, ...Object.values(FEATS), ...Object.values(LATER), HEAL, FEAR, HASTE, ...CANTRIPS, ...Object.values(SPELLS).flat(), ARCANE, MENTAL, CALM].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -204,4 +205,65 @@ test('an older bloodline is read too, and says what it can\'t', () => {
   assert.deepEqual(['skills.stealth', 'skills.arcana', 'saves.will'].map((n) => old.n(n, 'with Imperial blood magic') - old.n(n)), [1, 1, 0]);
   const r = sorcerer({ line: GENIE });
   assert.deepEqual([gifts(r), r.held['spellcasting.sorcerer.tradition'][0].id], [['1 Illusory Disguise', 'c Detect Magic'], 'arcane']);
+});
+
+// Levels 6 to 10 (fc82.99), each in its own level's slot, which is the fourth step.
+const later = (name, { level = 10, more = [], ...o } = {}) => sorcerer({ level, ...o, more: [...(name ? [[at(`sorcerer-feat-${LATER[name].feat.level}`), LATER[name]]] : []), ...more] });
+
+test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
+  const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
+  for (const [k, f] of Object.entries(LATER)) {
+    const r = later(k);
+    assert.deepEqual([wrong(r), lines(r).filter((l) => l.startsWith(f.name)).length], [[], ['energy_ward', 'crossblooded_evolution'].includes(k) ? 1 : 0], k);
+  }
+  const said = abilities(later('explosion_of_power'))['Blood Magic (Explosion of Power)'];
+  assert.ok(plain(LATER.explosion_of_power.feat.text).endsWith(plain(said)));
+});
+
+test('Advanced and Greater Bloodline: each bloodline\'s spell, and a Focus Point with it', () => {
+  const both = [[at('sorcerer-feat-6'), LATER.advanced_bloodline], [at('sorcerer-feat-10'), LATER.greater_bloodline]];
+  for (const [k, line] of [...Object.entries(LINES), ['aesir', AESIR], ['genie', GENIE], ['old_imperial', OLD_IMPERIAL]]) {
+    const print = line.subclass.sections.find((s) => s.name === 'Bloodline Spells');
+    const tiers = ['initial', 'advanced', 'greater'].map((w) => new RegExp(`${w}: \\*([^*]+)\\*`).exec(print.text)[1]);
+    const foci = (r) => [r.held['spells.focus'].map((e) => `${e.name} ${e.aonid}`).sort(), r.n('focus_points')];
+    const want = (...n) => [n.map((i) => `${tiers[i]} ${print.links.find((l) => l.name === tiers[i]).aonid}`).sort(), n.length];
+    assert.deepEqual([foci(later(null, { line })), foci(later('advanced_bloodline', { line })), foci(later('greater_bloodline', { line })), foci(later(null, { line, more: both }))], [want(0), want(0, 1), want(0, 2), want(0, 1, 2)], k);
+  }
+});
+
+test('Diverting Vortex and Bloodline Resistance: +1 status', () => {
+  const v = later('diverting_vortex');
+  assert.equal(v.n('ac', 'with Diverting Vortex, against ranged weapon attacks and physical ranged unarmed attacks') - v.n('ac'), 1);
+  const b = later('bloodline_resistance');
+  const on = b.graph.view([{ against: 'spells and magical effects' }]);
+  assert.deepEqual(['saves.fortitude', 'saves.reflex', 'saves.will', 'ac'].map((n) => on.resolve(n) - b.n(n)), [1, 1, 1, 0]);
+});
+
+test('Crossblooded Evolution: another bloodline\'s blood magic as that bloodline has it, and nothing else of it', () => {
+  const cross = (value, line = LINES.hag) => later('crossblooded_evolution', { line, more: [[`${id(4)}/bloodline`, { value }]] });
+  const magic = (r) => Object.fromEntries(Object.entries(abilities(r)).filter(([n]) => n.startsWith('Blood Magic (')));
+  const switches = (r) => play(r, {}).switches.situations.map((s) => s.situation).filter(Boolean).sort();
+  const own = later(null, { line: LINES.hag });
+  for (const [k, line] of [...Object.entries(LINES), ['aesir', AESIR]].filter(([n]) => n !== 'hag')) {
+    const r = cross(k === 'elemental' ? 'elemental_air' : k);
+    const theirs = later(null, { line: k === 'elemental' ? [line, { influence: 'air' }] : k === 'draconic' ? [line, { exemplar: 'arcane' }] : line });
+    assert.deepEqual([wrong(r), magic(r)], [[], { ...magic(own), ...magic(theirs) }], k);
+    assert.deepEqual(switches(r), [...new Set([...switches(own), ...switches(theirs)])].sort(), k);
+    assert.deepEqual([gifts(r), r.held['spells.focus'].map((e) => e.name), r.held['spellcasting.sorcerer.tradition']?.map((e) => e.id)], [gifts(own), own.held['spells.focus'].map((e) => e.name), own.held['spellcasting.sorcerer.tradition']?.map((e) => e.id)], k);
+  }
+  assert.equal(abilities(cross('elemental_metal'))['Blood Magic Damage (Crossblooded Evolution)'], "Your elemental blood magic's damage is piercing.");
+  // The influences are print's.
+  for (const o of ['air', 'earth', 'fire', 'metal', 'water', 'wood']) {
+    const printed = abilities(later(null, { line: [LINES.elemental, { influence: o }] }))['Blood Magic Damage'];
+    assert.equal(abilities(cross(`elemental_${o}`))['Blood Magic Damage (Crossblooded Evolution)'].split(' is ')[1], printed.split(' is ')[1], o);
+  }
+  assert.deepEqual(wrong(cross('hag')).filter((m) => m.kind === 'rule').map((m) => m.reason), ["your own bloodline's"]);
+});
+
+test('Signature Spell Expansion: two more signature spells, of 3rd rank or lower', () => {
+  const r = later('signature_spell_expansion', { line: LINES.angelic, more: [[`${id(4)}/signature`, { value: learned(later(null)).find((e) => e.level === 2).id }], [`${id(4)}/signature`, { value: learned(later(null)).find((e) => e.level === 3).id }]] });
+  const signed = (x) => x.doc().json.character.spellcasting[0].learned.filter((e) => e.signature).map((e) => e.rank).sort();
+  assert.deepEqual([wrong(r), signed(r), signed(later(null))], [[], [2, 3], []]);
+  const high = later('signature_spell_expansion', { more: [[`${id(4)}/signature`, { value: learned(later(null)).find((e) => e.level === 5).id }]] });
+  assert.equal(wrong(high).length, 1);
 });

@@ -3,6 +3,7 @@
 // (fc82.2), so an overlay never repeats a printed field.
 import { NO_RULES, OVERLAYS } from './records/index.js';
 import { FIELD_TEXT_ONLY, INCREASE_LEVELS, MYSTERY_FEAT, STYLE_FEAT, INSTINCT_TEXT_ONLY, ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
+import { bloodMagic } from './sorcerer.js';
 import { BY_RANK, CLASS_HP, SKILL_SLOTS, PROFICIENCY, WHEN_RANKED } from './modules.js';
 import { HUNTED_PREY, OFF_GUARD, defaultStrikes, strikeRules } from './strikes.js';
 import { itemRunes } from './apply.js';
@@ -615,7 +616,8 @@ function givenSpells(x, words, { list: target, say, noted }) {
       ...(note ? [noted(spell, `${note[0].toUpperCase()}${note.slice(1)}.`, level)] : [])];
   });
 }
-const BLOOD_BONUS = /\+(\d) status bonus to (AC|(?:(?:Fortitude|Reflex|Will) )?(?:saving throws|saves)|skill checks|[A-Z][a-z]+(?= checks|,| or ))/g;
+// Advanced and Greater Bloodline (Player Core 2 p. 154): the bloodline's own record adds each spell while its feat is there.
+const BLOODLINE_FEATS = { advanced: 'd885cb04-4d45-4f15-a611-811c57c1eee5', greater: '283a711c-7462-4642-ae5d-116baad5d0d6' };
 const BLOODLINE_PARTS = { 'Spell List': 'Tradition', 'Granted Spells': 'Sorcerous Gifts' };
 function bloodlineRules(published) {
   const s = published?.subclass;
@@ -646,20 +648,15 @@ function bloodlineRules(published) {
     else if (part === 'Bloodline Skills') { found.add('skills'); effects.push(...words.split(/,| and /).flatMap(skill)); }
     else if (part === 'Sorcerous Gifts') { found.add('spells'); effects.push(...gifts(x, words, name)); }
     else if (part === 'Bloodline Spells') {
-      const first = /^initial: \*([^*]+)\*/.exec(words)?.[1];
-      const aonid = list(x.links).find((l) => l?.name === first)?.aonid;
-      if (Number.isInteger(aonid)) { found.add('bloodline spell'); effects.push({ target: 'spells.focus', op: 'add', entry: { id: `sorcerer:${entryId(first)}`, name: first, aonid, class: 'sorcerer', block: 'Sorcerer Bloodline Spells' } }); }
+      for (const [, tier, spell] of words.matchAll(/(initial|advanced|greater): \*([^*]+)\*/g)) {
+        const aonid = list(x.links).find((l) => l?.name === spell)?.aonid;
+        if (!Number.isInteger(aonid)) { if (tier !== 'initial') say(`its ${tier} bloodline spell has no link. Not on the sheet`); continue; }
+        if (tier === 'initial') found.add('bloodline spell');
+        effects.push({ target: 'spells.focus', op: 'add', ...(tier === 'initial' ? {} : { if_on: [BLOODLINE_FEATS[tier]] }), entry: { id: `sorcerer:${entryId(spell)}`, name: spell, aonid, class: 'sorcerer', block: 'Sorcerer Bloodline Spells' } });
+      }
     } else if (magic) {
       found.add('blood magic');
-      const own = magic[1] ?? `${name} blood magic`;
-      effects.push(text(`blood_magic_${entryId(own)}`, magic[1] ? `Blood Magic (${own})` : `Blood Magic (${name})`, words));
-      // A bonus it can give you is a switch. Two (Imperious Defense) are one or the other, so each has its own.
-      const bonuses = [...words.matchAll(BLOOD_BONUS)];
-      for (const [, value, to] of bonuses) {
-        const save = /^(?:(Fortitude|Reflex|Will) )?sav/.exec(to);
-        const targets = to === 'AC' ? ['ac'] : to === 'skill checks' ? ['skills.*'] : save ? (save[1] ? [save[1]] : ['fortitude', 'reflex', 'will']).map((n) => `saves.${n.toLowerCase()}`) : Object.hasOwn(SKILL_ATTRIBUTES, entryId(to)) ? [`skills.${entryId(to)}`] : [];
-        effects.push(...targets.map((target) => ({ target, value: Number(value), bonus_type: 'status', situation: `with ${own}${bonuses.length > 1 ? `, for ${to}` : ''}` })));
-      }
+      effects.push(...bloodMagic(magic[1] ?? `${name} blood magic`, magic[1] ?? name, words));
     } else if (part === 'Draconic Exemplars' || part === 'Elemental Influences') {
       const specific = list(x.sections).find((y) => y?.name === 'Specific Draconic Exemplars');
       const all = [x, ...(specific ? [specific] : [])].flatMap((y) => options({ ...y, links: [...list(y.links), ...list(x.links)] }));
@@ -674,7 +671,9 @@ function bloodlineRules(published) {
   const none = ['tradition', 'skills', 'spells', 'bloodline spell', 'blood magic'].filter((k) => !found.has(k));
   if (none.length) say(`its ${none.join(', ')} can't be read. Not on the sheet`);
   if (published.edition === 'legacy') say("it's from before the remaster; ask your GM if you can use it");
-  return { nodes: {}, effects, choices, not_encoded };
+  // Your own, for Crossblooded Evolution, which takes another.
+  effects.push({ target: `sorcerer.own_bloodline.${entryId(name)}`, value: 1 });
+  return { nodes: { [`sorcerer.own_bloodline.${entryId(name)}`]: { base: 0 } }, effects, choices, not_encoded };
 }
 const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published) ?? bloodlineRules(published) ?? fieldRules(published) ?? methodologyRules(published) ?? mysteryRules(published) ?? styleRules(published);
 
