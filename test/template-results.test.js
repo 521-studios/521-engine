@@ -34,3 +34,34 @@ test("the diff a reviewer reads goes by name, and misses nothing", () => {
   assert.deepEqual(changes({ a: 1, b: 2 }, { b: 3, a: 1 }).map((c) => c[1]), ['number', 'order'], 'a reorder beside an edit');
   assert.deepEqual(changes({ list: [] }, l('constructor')).map((c) => c[1]), ['added']);
 });
+
+// A field the engine doesn't know stays on every list entry it keeps: Monster Lab finds its own edits again by lab_id
+// (Go's TestApply_KeepsForeignFieldsOnItems). An id may go only if no entry of that name is left in that list.
+test('a field the engine does not know stays on what every template and option keeps', () => {
+  const entries = (v, path, fn) => {
+    if (Array.isArray(v)) v.forEach((x) => { if (typeof x?.name === 'string') fn(x, `${path} ${x.name}`); entries(x, `${path}[${x?.name ?? ''}]`, fn); });
+    else if (typeof v === 'object' && v !== null) for (const [k, x] of Object.entries(v)) entries(x, `${path}.${k}`, fn);
+  };
+  const stamped = new Map();
+  const lost = new Set();
+  let kept = 0;
+  run((creature, template, selections, options) => {
+    if (!stamped.has(creature)) {
+      const doc = JSON.parse(JSON.stringify(creature));
+      const at = new Map();
+      entries(doc.stat_block, '', (x, key) => { x.lab_id = `lab-${at.size}`; at.set(x.lab_id, key); });
+      stamped.set(creature, [doc, at]);
+    }
+    const [doc, at] = stamped.get(creature);
+    const ids = new Set();
+    const keys = new Set();
+    // A spell swap puts another spell in the entry's place.
+    if (!selections.some((s) => s.spell_swaps)) {
+      entries(applyTemplateResult(doc, template, selections, options).creature.stat_block, '', (x, key) => { ids.add(x.lab_id); keys.add(key); });
+      for (const [id, key] of at) if (ids.has(id)) kept += 1; else if (keys.has(key)) lost.add(`${template.name} on ${creature.name}: ${key}`);
+    }
+    return applyTemplateResult(creature, template, selections, options);
+  });
+  assert.ok(kept > 100000);
+  assert.deepEqual([...lost].slice(0, 10), []);
+});
