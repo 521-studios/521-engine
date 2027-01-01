@@ -473,7 +473,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
     for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
     const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));
     const ranks = new Map(); // rank, 0 for cantrips -> entry -> how many
-    for (const p of picks.filter((x) => x.choice.prepares && !x.choice.prepares.font && !x.choice.prepares.collection && `spellcasting.${x.choice.prepares.class}` === node)) {
+    for (const p of picks.filter((x) => !x.ended && x.choice.prepares && !x.choice.prepares.font && !x.choice.prepares.collection && `spellcasting.${x.choice.prepares.class}` === node)) {
       const e = book.get(p.value);
       if (!e) { skipped.push({ list: `${node}.learned`, id: p.value, why: 'prepared, but not learned' }); continue; }
       const r = p.choice.prepares.cantrips ? 0 : p.choice.prepares.rank;
@@ -497,7 +497,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
     }
     // A flexible spellcaster's collection (fc82.66), a block of its own beside what is still prepared: at each rank with slots below 10th, every
     // spell of it that can be cast there, since any can be heightened. Its slots are counted as a spontaneous caster's are.
-    const collected = new Map([...picks.filter((p) => p.choice.prepares?.collection && `spellcasting.${p.choice.prepares.class}` === node).map((p) => {
+    const collected = new Map([...picks.filter((p) => !p.ended && p.choice.prepares?.collection && `spellcasting.${p.choice.prepares.class}` === node).map((p) => {
       if (!book.has(p.value)) skipped.push({ list: `${node}.learned`, id: p.value, why: 'in the collection, but not learned' });
       return book.get(p.value);
     }), ...pickedSpells.filter((x) => x.via.prepares.collection && `spellcasting.${x.via.prepares.class}` === node).map((a) => a.record.entry)].filter(Boolean).map((e) => [e.id, e]));

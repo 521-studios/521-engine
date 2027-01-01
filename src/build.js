@@ -480,6 +480,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     // leaves what it gave, unless it's ends_with_parent.
     return ['granted', 'picked'].includes(a?.from.how) && ended(a.from.parent);
   };
+  // One of those crossed out itself is all of one thing too: nothing it asks for is open, and what's picked on it doesn't count (fc82.96).
+  const shut = (app) => crossed.get(app)?.whole === true && apps.get(app).record.ends_with_parent === true;
   // drops (fc82.66): the parts of what a record is picked on that it replaces: { grant } by the grant's id, or { effects } by their targets (a grant's, with both),
   // with the part's name. A dropped grant, and what it grants, has no effects and no slots. It's a rule, not a cross-out, so nothing is
   // marked. One that names nothing there does nothing (a Vindicator on another class, which is marked for that): a test checks each against its own class.
@@ -591,13 +593,14 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       added.set(path, { ...record, effects: [...(record.effects ?? []), { target: list, op: 'add', entry }] });
     } else if (!marks.some((m) => m.code === 'repeated' && m.app === path)) mark('repeated', { app: path, record: record.id, first: has.get(key) });
   }
+  // Nobody can change a grant's answer, so it goes when what it answers is crossed out whole; a person's pick stays (fc82.39),
+  // unless what it answers ends with its parent: that's all of one thing (fc82.60, a familiar's aquatic form). What has ended has no answers.
+  const pickGone = (p) => (p.step.grant !== undefined && crossed.get(p.app)?.whole) || dropped(p.app) || ended(p.app) || closed.get(p.slot)?.gives || shut(p.app);
   const unsorted = [
     ...[...apps].map(([path, { record, level: at, user }]) => ({ app: path, level: at, obj: added.get(path) ?? record, user, crossed: outOf(path, record) })),
     ...expansions.values(),
     ...picks.map((p) => ({ app: p.step.id, level: p.level, obj: { id: apps.get(p.app).record.id, effects: p.effects }, user: apps.get(p.app).user,
-      // Nobody can change a grant's answer, so it goes when what it answers is crossed out whole; a person's pick stays (fc82.39),
-      // unless what it answers ends with its parent: that's all of one thing (fc82.60, a familiar's aquatic form). What has ended has no answers.
-      ...((p.step.grant !== undefined && crossed.get(p.app)?.whole) || dropped(p.app) || ended(p.app) || closed.get(p.slot)?.gives || (apps.get(p.app).record.ends_with_parent === true && crossed.get(p.app)?.whole) ? { crossed: new Set(p.effects.map((_, i) => i)) } : {}) })),
+      ...(pickGone(p) ? { crossed: new Set(p.effects.map((_, i) => i)) } : {}) })),
   ];
   // User effects across the build (doc 14 §7), under four caps: effects; effects that read (a from), whose chains and
   // cycles cost the most; effect-node pairs once wildcards are matched, counted without building them (521-Architect);
@@ -813,7 +816,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     const v = read({ slot }, c?.node);
     return v === undefined ? undefined : Math.max(c.min ?? 0, v + (c.plus ?? 0));
   })());
-  const slots = [...apps].filter(([path]) => !dropped(path) && !ended(path)).flatMap(([path, { record }]) => (record.choices ?? []).filter((c) => (c.level ?? 0) <= level).map((c) => [`${path}/${c.id}`, choiceAt(path, c)]));
+  const slots = [...apps].filter(([path]) => !dropped(path) && !ended(path) && !shut(path)).flatMap(([path, { record }]) => (record.choices ?? []).filter((c) => (c.level ?? 0) <= level).map((c) => [`${path}/${c.id}`, choiceAt(path, c)]));
   const pools = new Map(); // pool node -> applied steps across its choices
   const counts = new Map();
   // distinct: true is one slot's own; a string is a group, every choice with that string across the build (fc82.45:
@@ -941,6 +944,8 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       for (const p of new Set(ps)) {
         if (!grant && before(p).length === 0) continue;
         if (before(p).some((q) => twice(p, q))) continue;
+        // shared: true: print has it in both places, so the pick wasted nothing (fc82.96, a sin's mind probe).
+        if (p.effects.some((e) => e.shared === true && e.target === list && e.entry?.id === entry.id)) continue;
         mark('already_has', { step: p.step.id, slot: p.slot, list, entry: entry.id, by: entry.sources.filter((s) => pickOf.get(s) !== p) });
       }
     }
@@ -1177,7 +1182,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     // Each application's printed rules its record leaves out (doc 14 §6), for a host to show beside the character.
     not_encoded: [...apps].map(([path, { record }]) => ({ app: path, record: record.id, rules: [...(Array.isArray(record.not_encoded) ? record.not_encoded : []), ...(unlisted.get(path) ?? [])] })).filter((x) => x.rules.length),
     // One a grant answered (fc82.39) has the grant's path in place of a step.
-    picks: picks.map((p) => ({ ...(p.step.grant !== undefined ? { grant: p.step.grant } : { step: p.step.id }), slot: p.slot, value: p.value, ...(p.name ?? p.step.params.pick.name ? { name: p.name ?? p.step.params.pick.name } : {}), level: p.level, choice: p.choice })),
+    picks: picks.map((p) => ({ ...(p.step.grant !== undefined ? { grant: p.step.grant } : { step: p.step.id }), slot: p.slot, value: p.value, ...(pickGone(p) ? { ended: true } : {}), ...(p.name ?? p.step.params.pick.name ? { name: p.name ?? p.step.params.pick.name } : {}), level: p.level, choice: p.choice })),
     steps: steps.map((s) => ({ id: s.id, ...status.get(s.id) })),
     marks,
     notes,

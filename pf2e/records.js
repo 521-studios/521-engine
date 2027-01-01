@@ -279,6 +279,7 @@ const TAUGHT = 'spellcasting.wizard.curriculum';
 // Worked out when asked for: goja's bundle loads this file before rules.js.
 const schoolChoices = () => curriculumChoices({ on_list: { list: TAUGHT, off: "not in your school's curriculum" } });
 
+// A school is all of one thing: crossed out, its branch or sin, its slots and the spells picked on it go with it (fc82.96).
 function schoolRules(published) {
   const s = published?.subclass;
   if (published?.type !== 'subclass' || s?.class !== 'Wizard' || s.kind !== 'Arcane School') return undefined;
@@ -313,7 +314,7 @@ function schoolRules(published) {
       const it = spell ? focus(spell, name) : [];
       if (spell && !it.length) not_encoded.push(`${published.name}: ${y.name}'s initial school spell, ${name ?? 'unnamed'}, has no link. Not on the sheet`);
       const anathema = list(y.sections).find((z) => z?.name === 'Anathema')?.text;
-      return { id: entryId(y.name), name: y.name, effects: [...more.spells.filter((s) => !taught.has(s.id)).map((entry) => ({ target: TAUGHT, op: 'add', entry })), ...it,
+      return { id: entryId(y.name), name: y.name, effects: [...more.spells.map((entry) => ({ target: TAUGHT, op: 'add', entry, ...(taught.has(entry.id) ? { shared: true } : {}) })), ...it,
         ...(typeof anathema === 'string' ? [{ target: 'abilities.automatic', op: 'add', entry: { id: `${entryId(y.name)}_anathema`, name: `Anathema (${y.name})`, text: anathema } }] : [])] };
     });
     if (missing.length) not_encoded.push(`${published.name}: ${missing.join(', ')}: no link, so not in the curriculum`);
@@ -321,10 +322,10 @@ function schoolRules(published) {
     if (options.some((o) => o.effects.length)) choices.push({ id: entryId(x.name.replace(/ Curriculums$/, '')), level: 1, options });
     else if (parts.length) not_encoded.push(`${published.name}: ${x.name} (${parts.map((y) => y.name).join(', ')}): not on the sheet`);
   }
-  if (!taught.size && !choices.length) return { nodes: {}, effects, choices, not_encoded };
+  if (!taught.size && !choices.length) return { ends_with_parent: true, nodes: {}, effects, choices, not_encoded };
   effects.push(...[...taught.values()].map((entry) => ({ target: TAUGHT, op: 'add', entry })));
   effects.push(...schoolSlots.effects);
-  return { nodes: { [TAUGHT]: { list: true }, ...schoolSlots.nodes }, effects, choices: [...choices, ...schoolChoices()], not_encoded };
+  return { ends_with_parent: true, nodes: { [TAUGHT]: { list: true }, ...schoolSlots.nodes }, effects, choices: [...choices, ...schoolChoices()], not_encoded };
 }
 
 // A Witch's patron from print (fc82.58; Player Core pp. 182-184), all 26: its tradition (a list, spellcasting.witch.tradition,
@@ -942,7 +943,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(rules.grants?.length ? { grants: [...(overlay.grants ?? []), ...rules.grants.filter((g) => !(overlay.grants ?? []).some((o) => o?.id === g.id))] } : {}),
     ...(rules.not_encoded.length ? { not_encoded: [...(overlay.not_encoded ?? []), ...rules.not_encoded] } : {}),
     // For the companion's own build (fc82.56, pf2e/companion.js).
-    ...(rules.companion ? { companion: rules.companion } : {}), ...(rules.entry ? { entry: rules.entry } : {}),
+    ...(rules.companion ? { companion: rules.companion } : {}), ...(rules.entry ? { entry: rules.entry } : {}), ...(rules.ends_with_parent ? { ends_with_parent: true } : {}),
     // Rule breaks the printed record carries (fc82.28): { id, node, text }, each an off_book mark on its own node.
     ...(rules.breaks?.length ? { breaks: [...(overlay.breaks ?? []), ...rules.breaks] } : {}),
   };

@@ -82,6 +82,9 @@ test('its deity: sanctification, and no pick of a divine skill', () => {
   // Shelyn lists two skills, for a cleric to pick one of.
   assert.ok(!ranger({ deity: 'shelyn' }).open.some((s) => s.endsWith('/divine-skill')));
   assert.ok(ranger({ deity: null }).open.includes(`${ARCH}/deity`));
+  // Crossed out, the archetype doesn't ask for one, or check the one picked (fc82.96).
+  const under = (r) => [...r.open, ...r.marks.map((m) => m.slot)].filter((s) => s?.startsWith(`${ARCH}/`));
+  assert.deepEqual([null, 'sarenrae'].map((deity) => under(ranger({ deity, more: [cross] }))), [[], []]);
 });
 
 test('the favored weapon: an advanced one is as good as martial ones; Deadly Simplicity only for a simple weapon or unarmed attack under d6', () => {

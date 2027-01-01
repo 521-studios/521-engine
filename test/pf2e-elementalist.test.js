@@ -96,6 +96,9 @@ test('an elementalist wizard is a universalist, or has the school of an element 
     assert.deepEqual([r.said, r.focus, r.n('spellcasting.wizard.curriculum_slots.1'), r.n('spellcasting.wizard.curriculum_slots.2')], [[], [x.links[0].name], 1, 0], e);
     const both = school(SCHOOLS[e], { philosophy, level: 8, more: [give] }).graph.resolve('spells.focus').map((y) => [y.name, y.aonid]).sort();
     assert.deepEqual(both, x.links.map((l) => [l.name, l.aonid]).sort(), e);
+    // Crossed out, it asks for no spells (fc82.96).
+    const asks = (more) => school(SCHOOLS[e], { philosophy, more }).open.some((o) => o.startsWith(`${SCHOOL}/`));
+    assert.deepEqual([asks([]), asks([{ kind: 'cross', id: id(60), v: 1, params: { on: { app: SCHOOL } } }])], [true, false], e);
   }
   assert.deepEqual([school(P.unified).said, school(P.universalist).said, school(SCHOOLS.metal).said, school(P.battle).said], [[], [], ...Array(2).fill([['off_list', 'rule', "an elementalist's school is an element of its philosophy, or Unified Magical Theory"]])]);
   assert.deepEqual(school(SCHOOLS.fire, { archetype: false }).said, [['off_list', 'rule', 'has traits elemental_school']]);
