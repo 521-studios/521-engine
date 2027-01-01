@@ -265,8 +265,9 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   };
   // Slots a feat adds at the highest rank for the spells it names (fc82.107: Divine Evolution), on the list <class>.extra_slots. Never
   // 10th: print keeps those slots from abilities that give more.
-  const extraSlots = (node, slots) => (highest(slots) === 0 ? [] : (result.held?.[`${node}.extra_slots`] ?? [])
-    .filter((e) => typeof e.name === 'string' && Number.isInteger(e.slots) && e.slots > 0 && Array.isArray(e.spells) && e.spells.length > 0 && e.spells.every((s) => typeof s?.name === 'string'))
+  const named = (x) => typeof x?.name === 'string' && x.name.trim() !== '';
+  const holdsSpells = (e) => named(e) && Number.isInteger(e.slots) && e.slots > 0 && Array.isArray(e.spells) && e.spells.length > 0 && e.spells.every(named);
+  const extraSlots = (node, slots) => (highest(slots) === 0 ? [] : (result.held?.[`${node}.extra_slots`] ?? []).filter(holdsSpells)
     .sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id)).map((e) => ({ ...e, rank: highest(slots) })));
   // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a
   // class crossed out whole; one picked twice is listed once. A homemade record's own node can have no data.
@@ -505,6 +506,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // A Cleric prepares from the whole list, so its picks are the spells themselves; the font's spell is listed with its slots.
   const pickedSpells = applications.filter((a) => a.via?.prepares && a.record.entry && !a.ended && !crossedOut.has(a.path)).sort((a, b) => cmp(a.path, b.path));
   for (const { node, tradition, type, attack, dc, learned, slots, font } of spellcasting) {
+    for (const e of (result.held?.[`${node}.extra_slots`] ?? []).filter((x) => !holdsSpells(x))) skipped.push({ list: `${node}.extra_slots`, id: e.id, why: 'no name, no number of slots, or no named spells' });
     for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
     const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));
     const ranks = new Map(); // rank, 0 for cantrips -> entry -> how many

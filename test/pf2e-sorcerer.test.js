@@ -184,6 +184,13 @@ test('Divine and Primal Evolution: a slot of their own at the highest rank below
     }
   }
   assert.ok(!('extra_slots' in casts(sorcerer({ level: 4 }))));
+  // A homemade entry that can't be read is skipped and reported.
+  const own = (entry) => { const r = sorcerer({ level: 4, more: [[`${id(2)}/sorcerer-feat-4`, FEATS.divine_evolution]] }); r.held['spellcasting.sorcerer.extra_slots'].push({ id: 'mine', name: 'Mine', slots: 1, spells: [{ name: 'heal' }], sources: ['x@y'], ...entry }); return r.doc(); };
+  for (const entry of [{ name: ' ' }, { slots: 0 }, { spells: [] }, { spells: 'heal' }, { spells: [{ name: '' }] }, { spells: [null] }]) {
+    const doc = own(entry);
+    assert.deepEqual([doc.json.character.spellcasting[0].extra_slots.length, doc.skipped.filter((x) => x.id === 'mine').length], [1, 1], JSON.stringify(entry));
+  }
+  assert.equal(own({}).json.character.spellcasting[0].extra_slots.length, 2);
   assert.deepEqual(lines(evolve('divine_evolution', LINES.angelic, 4)), []);
 });
 
