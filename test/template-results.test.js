@@ -62,6 +62,6 @@ test('a field the engine does not know stays on what every template and option k
     }
     return applyTemplateResult(creature, template, selections, options);
   });
-  assert.ok(kept > 100000);
+  assert.ok(kept > 800000, `${kept} entries followed`);
   assert.deepEqual([...lost].slice(0, 10), []);
 });

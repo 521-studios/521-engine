@@ -1346,3 +1346,12 @@ test("a replace leaves a rune's damage alone: Flaming and Striking in either ord
   for (const runes of [[striking(2), flaming], [flaming, striking(2)]]) assert.deepEqual(dice(...runes), ['2d8 slashing', '1d6 fire']);
   assert.deepEqual(dice(striking(2), flaming, striking(3)), ['3d8 slashing', '1d6 fire']);
 });
+
+test('Elite, then Weak: the level and AC come back, and a renamed AC note keeps a field the engine does not know', () => {
+  // Go's TestApply_Chaining_EliteThenWeak: the Adult Red Dragon, level 14 and AC 37 (Bestiary).
+  const doc = data('monsters/bestiary/adult_red_dragon.json');
+  doc.stat_block.defense.ac.modifiers = [{ name: '39 with shield raised', lab_id: 'mine' }];
+  const of = ({ stat_block: sb }) => [sb.creature_type.level, sb.defense.ac.value, sb.defense.ac.modifiers];
+  const elite = applyTemplate(doc, ELITE);
+  assert.deepEqual([of(elite), of(applyTemplate(elite, WEAK))], [[15, 39, [{ name: '41 with shield raised', lab_id: 'mine' }]], [14, 37, [{ name: '39 with shield raised', lab_id: 'mine' }]]]);
+});

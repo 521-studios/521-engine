@@ -83,7 +83,7 @@ test('a Speed: its name, one with no value, an equal one, and a value that is no
   assert.deepEqual(add([{ movement_type: 'swim', name: 'swim' }], speed('swim', 25)).map((m) => m.value), [25]);
   assert.deepEqual(add([speed('swim', 25)], speed('swim', 25)), [speed('swim', 25)]);
   // TestSetMovementName_NonNumericComputedNoOp: here through the path that computes one.
-  assert.ok(!add([], { movement_type: 'swim', name: 'swim' }, { value_from: '$.offense.speed.nothing' }).some((m) => m.name !== 'swim'));
+  assert.deepEqual(names(run({ ...doc(), word: 'fast' }, { operation: 'add_item', target: '$.offense.speed.movement', item: { movement_type: 'swim', name: 'swim' }, value_from: '$.word' }).offense.speed.movement), ['swim']);
   // TestReplaceTextSyncScopedToMatchedElement
   const replaced = run(doc(speed('walk', 25, '25 feet'), speed('swim', 25)), { operation: 'replace', target: "$.offense.speed.movement[?(@.movement_type=='walk')].value", value: 20 });
   assert.deepEqual(replaced.offense.speed.movement.map((m) => [m.name, m.value]), [['20 feet', 20], ['swim 25 feet', 25]]);
