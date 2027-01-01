@@ -17,8 +17,8 @@ export default [
   // Domain Acumen: the domain's initial spell, a revelation spell (domainRules in pf2e/records.js).
   { entry_id: 'd1ac6c1a-ef38-4102-bfb7-9c335bcf12ac',
     choices: [{ id: 'domain', level: 1, distinct: 'domain-acumen', from: { type: 'domain', on_list: { list: 'oracle.domains', only: true, off: "not one of your mystery's domains" } } }] },
-  // Meddling Futures. The Sage's bonus is to a spell's damage or healing, which has no number here.
+  // Meddling Futures. The Wanderer's is for a Stride, Fly, Climb or Burrow, "if you have the relevant speed" (character.js draws only those). The Sage's bonus is to a spell's damage or healing, which has no number here.
   { entry_id: 'c735c74d-0f64-4e30-ada4-96ce962fc7c8', effects: [status('strikes.*.*.attack', 1, `${WITH} (Warrior)`), status('strikes.*.*.damage.*.flat', 2, `${WITH} (Warrior)`, DAMAGE), status('strikes.*.*.damage.*.flat', 6, at3('Warrior'), DAMAGE),
-    ...['perception', 'skills.*'].flatMap((n) => [status(n, 1, `${WITH} (Adept)`), status(n, 2, at3('Adept'))]), ...['speed', 'speed.*'].flatMap((n) => [status(n, 10, `${WITH} (Wanderer)`), status(n, 20, at3('Wanderer'))]),
+    ...['perception', 'skills.*'].flatMap((n) => [status(n, 1, `${WITH} (Adept)`), status(n, 2, at3('Adept'))]), ...['speed', 'speed.fly', 'speed.climb', 'speed.burrow'].flatMap((n) => [status(n, 10, `${WITH} (Wanderer)`), status(n, 20, at3('Wanderer'))]),
     { target: 'abilities.automatic', op: 'add', entry: { id: 'meddling_futures_sage', name: 'Meddling Futures (Sage)', text: 'You must attempt to Cast a Spell. You gain a status bonus to the spell’s damage or healing equal to the spell’s rank, or equal to the spell’s rank + 3 if you are at least cursebound 3.' } }] },
 ];

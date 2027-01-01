@@ -20,8 +20,9 @@ const GIFTS = all('feats/player_core_2', 'whispers_of_weakness oracular_warning 
 const SPELLS = all('spells/player_core', 'goblin_pox mask_of_terror guidance bane fear fireball');
 const DOMAINS = all('domains/player_core', 'death sun');
 const DEITIES = all('deities/player_core', 'urgathoa_the_pallid_princess abadar_master_of_the_first_vault');
+const ADAPTED = read('feats/player_core/adapted_cantrip');
 const GEAR = all('weapons/player_core', 'fist dagger shortbow');
-const published = new Map([CLASS, ...[MYSTERIES, GIFTS, SPELLS, DOMAINS, DEITIES, GEAR].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
+const published = new Map([CLASS, ADAPTED, ...[MYSTERIES, GIFTS, SPELLS, DOMAINS, DEITIES, GEAR].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -195,4 +196,34 @@ test('the feats: what each changes', () => {
   assert.deepEqual([wrong(r), r.n('focus_points'), [...new Set(r.held['spells.focus'].map((e) => e.block))]], [[], 2, ['Oracle Revelation Spells']]);
   assert.match(wrong(domain(DOMAINS.sun)).join(), /^off_list: not one of your mystery's domains/);
   for (const f of Object.values(GIFTS)) assert.deepEqual(unread(oracle({ level: 4, feats: [f] })), [], f.name);
+});
+
+test('Meddling Futures (the Wanderer) adds to the Speeds the character has, and makes none', () => {
+  const r = oracle({ level: 4, feats: [GIFTS.meddling_futures], effects: [{ target: 'speed', value: 25 }, { target: 'speed.fly', value: 30 }, { target: 'speed.swim', value: 15 }] });
+  const on = (...situations) => Object.fromEntries(play(r, { on: situations.map((situation) => ({ situation })) }).drawn.stat_block.offense.speed.movement.map((m) => [m.movement_type, m.value]));
+  const W = 'with Meddling Futures (Wanderer)';
+  assert.deepEqual([on(), on(W), on(W, `${W}, while at least cursebound 3`)], [{ walk: 25, fly: 30, swim: 15 }, { walk: 35, fly: 40, swim: 15 }, { walk: 45, fly: 50, swim: 15 }]);
+});
+
+test('signature spells take a granted spell, Oracular Clarity two 10th-rank spells, and Adapted Cantrip an Oracle', () => {
+  const grim = oracle().held['spellcasting.oracle.learned'].find((e) => e.name.toLowerCase() === 'grim tendrils');
+  const r = oracle({ level: 3, more: [[at('signature-spells/signature-1'), { value: grim.id }]] });
+  assert.deepEqual(wrong(r), []);
+  assert.ok(r.picks.some((p) => p.value === grim.id));
+  const top = oracle({ level: 19 });
+  assert.ok(top.open.includes(at('oracular-clarity/repertoire-level-19')));
+  assert.equal(top.n('spellcasting.oracle.slots.10'), 1);
+  const adapted = oracle({ feats: [ADAPTED] });
+  assert.equal(adapted.n('spellcasting.oracle.cantrip_picks'), 4);
+  assert.match(unread(adapted).join(), /only a Bard, Cleric, Druid, Oracle, /);
+});
+
+test('the Ash and Time curses, number by number', () => {
+  const ash = oracle({ mystery: 'ash', level: 5, equip: [GEAR.shortbow], effects: [{ target: 'speed', value: 25 }, { target: 'resistances.fire', value: 5, bonus_type: 'resistance' }] });
+  const bow = `strikes.${id(5)}.ranged.attack`;
+  assert.deepEqual(tiers(ash, (x) => [x.weak.fire ?? 0, x.n(bow) - ash.n(bow), x.drawn.stat_block.offense.speed.movement[0].value, x.drawn.stat_block.defense.hitpoints[0].resistances?.length ?? 0]), [[0, 0, 25, 1], [2, 0, 25, 0], [2, -2, 25, 0], [10, -2, 25, 0], [10, -2, 15, 0]]);
+  const time = oracle({ mystery: 'time' });
+  const against = (node, text) => [1, 4].map((v) => look(time, { ...bound(v), on: [{ against: text }] }).n(node) - time.n(node));
+  assert.deepEqual([against('ac', 'attacks from reactions or free actions'), against('saves.will', 'effects that would make you fatigued or slowed')], [[-1, -4], [-1, -4]]);
+  assert.equal(look(time, bound(4)).n('ac'), time.n('ac'));
 });
