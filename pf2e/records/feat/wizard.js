@@ -1,7 +1,8 @@
-// Wizard feats, levels 1 to 5 (Player Core pp. 101, 128-129, 186-187, 201-202, fc82.42). Each was read in full; those that need
+// Wizard feats, levels 1 to 10 (Player Core pp. 101, 128-129, 186-187, 201-203, fc82.42 and fc82.99). Each was read in full; those that need
 // nothing on the sheet are in review/no_rules.js.
 import { FAMILIAR, FAMILIAR_ABILITIES } from '../../rules.js';
 
+const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const SHORTHAND = { name: 'Magical Shorthand', entry_id: '7aec0f58-57d9-45f1-9859-eb1a678f1bb6', game_id: '899e9c0be8fccde0b2f8d9926d50715b', version: '1.0', book: 'Player Core', page: 258 };
 
 export default [
@@ -28,4 +29,11 @@ export default [
   // Spellbook Prodigy, p. 201.
   { entry_id: '24b107bf-1a01-40ad-ab1a-712032d71e27', grants: [{ id: 'magical-shorthand', level: 1, ref: SHORTHAND, feat_kind: 'skill' }],
     not_encoded: ['Spellbook Prodigy: "when you roll a critical failure on your check to Learn a Spell, you get a failure instead." Not on the sheet'] },
+  // Levels 6 to 10 (fc82.99). Irresistible Magic and Split Slot, p. 203.
+  { entry_id: '6557b671-46f6-4296-82a6-405a84456895', effects: [says('irresistible_magic', 'Irresistible Magic', "Any creature that has a status bonus to saving throws against magic reduces that bonus by 1 against your spells.")] },
+  { entry_id: '91ec45bc-2af5-404d-a6e2-8f27715128dc', effects: [says('split_slot', 'Split Slot', "When you prepare your spells for the day, you can choose one spell slot at least 1 rank lower than the highest-rank spell you can cast and prepare two spells in that slot. When you Cast a Spell from that slot, choose which spell to cast. Once you’ve chosen, the unused spell dissipates as though you hadn’t prepared it at all—for example, it isn’t available for use with Drain Bonded Item.")],
+    not_encoded: ['Split Slot: "prepare two spells in that slot". The sheet takes one spell for a slot, so keep the other on your own'] },
+  // Form Retention and Scroll Adept, p. 203.
+  { entry_id: '2efd48fd-1599-4eda-b434-09de9cf6cd3e', effects: [says('form_retention', 'Form Retention', "When preparing a polymorph spell that lasts 1 minute and grants a battle form, you can prepare the spell in a slot 2 ranks higher than normal. This doesn’t grant any of the normal benefits of heightening a spell, but the spell lasts up to 10 minutes. For example, if you prepared animal form in a 4th-rank slot with Form Retention, you would cast a 2nd-rank animal form that lasts for up to 10 minutes. If the spell can be Dismissed, that doesn’t change.")] },
+  { entry_id: 'f1f2c011-5e3f-450d-b8d4-073bd4897d49', effects: [says('scroll_adept', 'Scroll Adept', "During your daily preparations, you can create two temporary scrolls containing arcane spells from your spellbook. Each scroll must be of a different spell rank, and both spell ranks must be 2 or more ranks lower than your highest-rank spell. Any scrolls you create this way become non-magical the next time you make your daily preparations. A temporary scroll has no value if sold. As normal for a scroll, these are consumable items of light Bulk, and someone holding the item in one hand can Cast the Spell from it if it’s on their spell list, using their spell attack modifier and spell DC. If you have master proficiency in spell DC, you can create three temporary scrolls during your daily preparations, and if you have legendary proficiency, you can create four temporary scrolls.")] },
 ];

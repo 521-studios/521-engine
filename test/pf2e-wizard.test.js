@@ -303,6 +303,21 @@ test('what the feats change: two cantrips, a force die on every Strike, +1 to sa
   assert.deepEqual(prodigy.doc().json.character.feats.map((f) => [f.kind, f.feat.name]).sort(), [['class', 'Spellbook Prodigy'], ['skill', 'Magical Shorthand']]);
 });
 
+test('the Wizard feats of levels 6 to 10: each is read and has no mark; text and the one line are print\'s', () => {
+  const UPPER = Object.fromEntries('convincing_illusion explosive_arrival irresistible_magic split_slot bond_conservation form_retention knowledge_is_power scroll_adept'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
+  const said = {};
+  for (const [k, f] of Object.entries(UPPER)) {
+    published.set(f['entry-id'], f);
+    const r = wizard({ level: 10, more: [choice(7, `${CLASS}/wizard-feat-${f.feat.level}`, refOf(f))] });
+    assert.deepEqual([r.marks, lines(r).filter((l) => l.includes("rules aren't read yet"))], [[], []], k);
+    const print = f.feat.text.replace(/\s+/g, ' ');
+    for (const q of lines(r).filter((l) => l.startsWith(`${f.name}: `)).flatMap((l) => [...l.matchAll(/"([^"]+)"/g)].map((m) => m[1]))) assert.ok(print.includes(q), `${k}: ${q}`);
+    said[k] = (r.doc().json.stat_block.defense.automatic_abilities ?? []).find((a) => a.name === f.name)?.text;
+    for (const s of said[k]?.split(/(?<=\.) /) ?? []) assert.ok(print.includes(s), `${k}: ${s}`);
+  }
+  assert.deepEqual(Object.keys(said).filter((k) => said[k]), ['irresistible_magic', 'split_slot', 'form_retention', 'scroll_adept']);
+});
+
 // The War Mage (Battlecry! p. 68, fc82.66), a Wizard's class archetype.
 const MAGE = Object.fromEntries(Object.entries({ archetype: 'archetypes/battlecry/war_mage', dedication: 'feats/battlecry/war_mage_dedication', dressing: 'feats/battlecry/mages_field_dressing', reinforcement: 'feats/battlecry/shield_spell_reinforcement',
   siege: 'feats/battlecry/siege_ritualist', lore: 'feats/player_core/additional_lore', block: 'feats/player_core/shield_block', warrior: 'backgrounds/player_core/warrior', longsword: 'weapons/player_core/longsword' }).map(([k, p]) => [k, read(p)]));

@@ -8,18 +8,18 @@ Written by `tools/coverage.mjs` from pfsrd2-data 8dd4865ea9; don't edit it by ha
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All remastered books | 16 of 23 | 106 of 137 (+1) | 8 of 12 | 108 of 198 (+2) | 675 of 1512 (+30) | 294 of 1195 (+9) | 21 of 1226 (+1) |
+| All remastered books | 16 of 23 | 106 of 137 (+1) | 8 of 12 | 108 of 198 (+2) | 675 of 1512 (+30) | 302 of 1195 (+9) | 21 of 1226 (+1) |
 | All legacy books | 0 of 20 | 58 of 123 | 2 of 4 | 0 of 223 | 83 of 1609 (+7) | 12 of 1186 | 11 of 987 |
 
 What that hides, in the remastered books:
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All on the sheet | 16 | 98 | 8 | 88 | 317 | 131 | 6 |
-| Partly, with lines for the rest | 0 | 8 | 0 | 19 | 87 | 21 | 2 |
-| Needs nothing on the sheet | 0 | 0 | 0 | 1 | 271 | 142 | 13 |
+| All on the sheet | 16 | 98 | 8 | 88 | 317 | 134 | 6 |
+| Partly, with lines for the rest | 0 | 8 | 0 | 19 | 87 | 22 | 2 |
+| Needs nothing on the sheet | 0 | 0 | 0 | 1 | 271 | 146 | 13 |
 | Only lines | 0 | 1 | 0 | 2 | 30 | 9 | 1 |
-| Not read yet | 7 | 30 | 4 | 88 | 807 | 892 | 1204 |
+| Not read yet | 7 | 30 | 4 | 88 | 807 | 884 | 1204 |
 
 ## Player Core and Player Core 2 feats
 
@@ -53,7 +53,7 @@ A feat of two classes counts in both.
 | Player Core: Rogue | 13 of 14 (+1) | 22 of 22 | 0 of 22 |
 | Player Core: Sorcerer | 3 of 3 | 3 of 3 | 0 of 2 |
 | Player Core: Witch | 9 of 12 (+3) | 11 of 11 | 0 of 13 |
-| Player Core: Wizard | 10 of 11 (+1) | 2 of 10 | 0 of 16 |
+| Player Core: Wizard | 10 of 11 (+1) | 10 of 10 | 0 of 16 |
 
 ## Equipment that prints an item bonus, every book
 
@@ -114,7 +114,7 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Pathfinder #217: Death Sails a Wine-Dark Sea |  |  |  |  | 0 of 2 | 0 of 4 |  |
 | Pathfinder #218: Titanbane |  |  |  |  | 0 of 1 | 3 of 6 | 0 of 3 |
 | Pathfinder Adventure Path #219: Lord of the Trinity Star |  |  |  |  |  |  | 0 of 51 |
-| Player Core | 8 of 8 | 35 of 36 (+1) |  | 47 of 49 (+2) | 341 of 385 (+18) | 149 of 232 (+3) | 3 of 236 |
+| Player Core | 8 of 8 | 35 of 36 (+1) |  | 47 of 49 (+2) | 341 of 385 (+18) | 157 of 232 (+3) | 3 of 236 |
 | Player Core 2 | 8 of 8 | 45 of 45 |  | 57 of 57 | 304 of 429 (+9) | 112 of 299 (+5) | 3 of 244 |
 | Prey for Death |  | 1 of 1 |  |  | 0 of 2 | 0 of 5 | 0 of 4 |
 | Rage of Elements | 0 of 1 | 0 of 8 | 1 of 1 | 0 of 2 | 3 of 70 | 8 of 57 | 2 of 45 |

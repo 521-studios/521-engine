@@ -223,6 +223,11 @@ export default [
   { entry_id: 'a16f86a8-a168-4ab0-b042-2d3820192e9b', name: 'Targeting Finisher' },
   // Witch feat, level 8 (Player Core p. 189, fc82.99): ten minutes' brewing, for what one hex does.
   { entry_id: '926da5f5-96d1-4cc0-90bd-01dcefec64da', name: 'Witch’s Bottle' },
+  // Wizard feats, levels 6 to 10 (Player Core pp. 202-203, fc82.99): a reaction, two spellshapes, and a penalty the creature takes.
+  { entry_id: 'c6b62447-9295-4472-b93d-f380da5807d2', name: 'Convincing Illusion' },
+  { entry_id: '1d24fcfe-4018-4d6c-ba31-a1aae74d4f99', name: 'Explosive Arrival' },
+  { entry_id: '82966b9d-5f5f-408d-855f-827e6d688c68', name: 'Bond Conservation' },
+  { entry_id: 'ab73af86-cbef-4085-81fb-f3519fbc1301', name: 'Knowledge is Power' },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
   // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41): inside an action, or a foe made off-guard,
