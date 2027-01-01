@@ -63,4 +63,4 @@ Also (fc82.98.2), from pfsrd2-data at 8dd4865ea9: Irori in deities/player_core/,
 
 Also (fc82.98.3), from pfsrd2-data at c2eb25020a: Player Core 2's six instincts and War of Immortals' Bloodrager Instinct in subclasses/, ten Barbarian feats in feats/player_core_2/, and Scare to Death and Intimidating Glare in feats/player_core/.
 
-Also (fc82.98.4), from pfsrd2-data at c2eb25020a: the Sorcerer in classes/player_core_2/, its ten bloodlines in subclasses/player_core_2/, Battlecry!'s Aesir and the Advanced Player's Guide's Genie bloodlines in subclasses/, and seven of its feats in feats/player_core_2/.
+Also (fc82.98.4), from pfsrd2-data at c2eb25020a: the Sorcerer in classes/player_core_2/, its ten bloodlines in subclasses/player_core_2/, Battlecry!'s Aesir the Advanced Player's Guide's Genie and the Core Rulebook's Imperial bloodlines in subclasses/, and seven of its feats in feats/player_core_2/.

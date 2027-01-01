@@ -499,7 +499,7 @@ function instinctRules(published) {
 // gifts (a spell of each rank, as you get it), its initial bloodline spell and its blood magic. Draconic and elemental print a table of what
 // you choose between; what one gives is that option's. The older bloodlines print the same parts under other names.
 const GIFT = /(cantrip|\d+(?:st|nd|rd|th))\s*:?\s*(.*?)\s*(?=[,;]\s*(?:cantrip|\d+(?:st|nd|rd|th))\b|$)/gs;
-const BLOOD_BONUS = /\+(\d) status bonus to (AC|(?:(?:Fortitude|Reflex|Will) )?(?:saving throws|saves)|[A-Z][a-z]+(?= checks|,| or ))/g;
+const BLOOD_BONUS = /\+(\d) status bonus to (AC|(?:(?:Fortitude|Reflex|Will) )?(?:saving throws|saves)|skill checks|[A-Z][a-z]+(?= checks|,| or ))/g;
 const BLOODLINE_PARTS = { 'Spell List': 'Tradition', 'Granted Spells': 'Sorcerous Gifts' };
 function bloodlineRules(published) {
   const s = published?.subclass;
@@ -551,7 +551,7 @@ function bloodlineRules(published) {
       const bonuses = [...words.matchAll(BLOOD_BONUS)];
       for (const [, value, to] of bonuses) {
         const save = /^(?:(Fortitude|Reflex|Will) )?sav/.exec(to);
-        const targets = to === 'AC' ? ['ac'] : save ? (save[1] ? [save[1]] : ['fortitude', 'reflex', 'will']).map((n) => `saves.${n.toLowerCase()}`) : Object.hasOwn(SKILL_ATTRIBUTES, entryId(to)) ? [`skills.${entryId(to)}`] : [];
+        const targets = to === 'AC' ? ['ac'] : to === 'skill checks' ? ['skills.*'] : save ? (save[1] ? [save[1]] : ['fortitude', 'reflex', 'will']).map((n) => `saves.${n.toLowerCase()}`) : Object.hasOwn(SKILL_ATTRIBUTES, entryId(to)) ? [`skills.${entryId(to)}`] : [];
         effects.push(...targets.map((target) => ({ target, value: Number(value), bonus_type: 'status', situation: `with ${own}${bonuses.length > 1 ? `, for ${to}` : ''}` })));
       }
     } else if (part === 'Draconic Exemplars' || part === 'Elemental Influences') {
@@ -559,7 +559,10 @@ function bloodlineRules(published) {
       const all = [x, ...(specific ? [specific] : [])].flatMap((y) => options({ ...y, links: [...list(y.links), ...list(x.links)] }));
       choices.push({ id: part === 'Draconic Exemplars' ? 'exemplar' : 'influence', level: 1, options: all,
         text: `${sentences(words)[0]}${specific ? ' A tradition is the usual choice. "If you want choose a specific type of dragon as your draconic exemplar instead of a category, you can work with your GM".' : ''}` });
-    } else if (words) effects.push(text(`bloodline_${entryId(x.name)}`, `${x.name} (${name})`, words));
+    } else if (words) {
+      effects.push(text(`bloodline_${entryId(x.name)}`, `${x.name} (${name})`, words));
+      if (/ Type$/.test(x.name)) say(`${x.name}: there is no choice for it on the sheet, only its text`);
+    }
     if (!choices.length) for (const y of list(x.sections)) if (typeof y?.name === 'string') say(`${x.name}: what ${y.name} gives isn't on the sheet`);
   }
   const none = ['tradition', 'skills', 'spells', 'bloodline spell', 'blood magic'].filter((k) => !found.has(k));

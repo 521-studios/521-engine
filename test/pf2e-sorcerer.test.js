@@ -15,7 +15,7 @@ const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/publis
 const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
 const SORCERER = read('classes/player_core_2/sorcerer');
 const LINES = Object.fromEntries('aberrant angelic demonic diabolic draconic elemental fey hag imperial undead'.split(' ').map((n) => [n, read(`subclasses/player_core_2/${n}`)]));
-const [AESIR, GENIE] = [read('subclasses/battlecry/aesir'), read('subclasses/advanced_players_guide/genie')];
+const [AESIR, GENIE, OLD_IMPERIAL] = ['battlecry/aesir', 'advanced_players_guide/genie', 'core_rulebook/imperial'].map((p) => read(`subclasses/${p}`));
 const FEATS = Object.fromEntries('arcane_evolution divine_evolution occult_evolution primal_evolution propelling_sorcery cantrip_expansion anoint_ally'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
 const [HEAL, FEAR, HASTE] = ['heal', 'fear', 'haste'].map((n) => read(`spells/player_core/${n}`));
 let aonid = 90000;
@@ -24,7 +24,7 @@ const made = (name, rank, tradition, traits = [], type = 'spell') => ({ name, ty
 const CANTRIPS = Array.from({ length: 7 }, (_, i) => made(`Cantrip ${i}`, 1, 'divine', ['Cantrip'], 'cantrip'));
 const SPELLS = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => [r, Array.from({ length: 3 }, (_, i) => made(`Rank ${r} Spell ${i}`, r, 'divine'))]));
 const [ARCANE, MENTAL, CALM] = [made('Arcane Learned', 1, 'arcane'), made('Mind Trick', 1, 'occult', ['Mental']), made('Occult Calm', 1, 'occult')];
-const published = new Map([SORCERER, read('weapons/player_core/fist'), ...Object.values(LINES), AESIR, GENIE, ...Object.values(FEATS), HEAL, FEAR, HASTE, ...CANTRIPS, ...Object.values(SPELLS).flat(), ARCANE, MENTAL, CALM].map((p) => [p['entry-id'], p]));
+const published = new Map([SORCERER, read('weapons/player_core/fist'), ...Object.values(LINES), AESIR, GENIE, OLD_IMPERIAL, ...Object.values(FEATS), HEAL, FEAR, HASTE, ...CANTRIPS, ...Object.values(SPELLS).flat(), ARCANE, MENTAL, CALM].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -172,6 +172,9 @@ test('an older bloodline is read too, and says what it can\'t', () => {
   assert.ok(rules.not_encoded.includes('Genie: its 2nd spell: "variable". Not on the sheet'));
   assert.ok(rules.not_encoded.some((l) => /from before the remaster/.test(l)));
   assert.match(abilities(sorcerer())['Blood Magic'], /you choose one blood magic effect you know/);
+  assert.ok(rules.not_encoded.includes('Genie: Genie Type: there is no choice for it on the sheet, only its text'));
+  const old = sorcerer({ line: OLD_IMPERIAL });
+  assert.deepEqual(['skills.stealth', 'skills.arcana', 'saves.will'].map((n) => old.n(n, 'with Imperial blood magic') - old.n(n)), [1, 1, 0]);
   const r = sorcerer({ line: GENIE });
   assert.deepEqual([gifts(r), r.held['spellcasting.sorcerer.tradition'][0].id], [['1 Illusory Disguise', 'c Detect Magic'], 'arcane']);
 });

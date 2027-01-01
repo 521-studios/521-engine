@@ -10,14 +10,15 @@ const TRADITION = 'spellcasting.sorcerer.tradition';
 const CANTRIP_PICKS = 'spellcasting.sorcerer.cantrip_picks';
 const ASK = ['uncommon', 'rare', 'unique'];
 // A spell of the bloodline's tradition, which the bloodline puts on that list.
-const OURS = { type: 'spell', any: spellList({ any_trait: { list: TRADITION, empty: 'choose a bloodline first' } }) };
+const OURS = { type: 'spell', any: spellList({ any_trait: { list: TRADITION, empty: 'choose a bloodline first, and its exemplar if it has one' } }) };
 const learn = (id, level, count, r) => ({ id, level, count, adds: { list: LEARNED, rank: r }, from: { ...OURS, not_traits: ['cantrip', 'focus'], level: { min: 1, max: r }, access: ASK } });
 
 export default [
   // An uncommon bloodline (Phoenix) is the GM's to allow.
   feature('bloodline', 'Bloodline', { nodes: { [TRADITION]: { list: true } },
     // P. 149, "Reading a Bloodline Entry"; the bloodline's own effect is beside it (bloodlineRules).
-    effects: [{ target: 'abilities.automatic', op: 'add', entry: { id: 'blood_magic', name: 'Blood Magic', text: 'Whenever you cast a bloodline spell using a Focus Point or a sorcerous gift spell using a spell slot, you choose one blood magic effect you know to benefit from. If the blood magic effect offers a choice, make it before resolving the spell. The blood magic effect occurs after resolving any checks for the spell’s initial effects and, against a foe, applies only if the spell is a successful attack or the foe fails its saving throw. If the spell has an area, you must designate yourself or one target in the area when you cast the spell to be the target of the blood magic effect. All references to spell rank refer to the rank of the spell you cast.' } }],
+    effects: [{ target: 'abilities.automatic', op: 'add', entry: { id: 'blood_magic', name: 'Blood Magic', text: 'Whenever you cast a bloodline spell using a Focus Point or a sorcerous gift spell using a spell slot, you choose one blood magic effect you know to benefit from. If the blood magic effect offers a choice, make it before resolving the spell. The blood magic effect occurs after resolving any checks for the spell’s initial effects and, against a foe, applies only if the spell is a successful attack or the foe fails its saving throw. If the spell has an area, you must designate yourself or one target in the area when you cast the spell to be the target of the blood magic effect. All references to spell rank refer to the rank of the spell you cast. You can typically only benefit from one blood magic effect at a time, though some feats and abilities may change this.' } },
+      { target: 'abilities.automatic', op: 'add', entry: { id: 'bloodline_refocus', name: 'Refocus (Bloodline)', text: 'Unlike other characters, you don’t need to do anything specific to Refocus, as the power flowing through your veins naturally replenishes your focus pool.' } }],
     choices: [{ id: 'bloodline', level: 1, from: { type: 'subclass', class: 'sorcerer', kind: 'bloodline', access: ASK } }] }),
   // The numbers and slots are print's (pf2e/records.js, spellRules).
   feature('sorcerer-spellcasting', 'Sorcerer Spellcasting'),
