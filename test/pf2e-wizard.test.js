@@ -200,7 +200,7 @@ test("a spell prepared in a crossed-out school's slot isn't prepared (fc82.96)",
   const rows = (steps) => blocks(wizard({ level: 3, school, more: steps }).doc().json).flatMap((b) => b.spells.spell_list ?? []).flatMap((l) => l.spells).filter((s) => s.name.startsWith('breathe fire'));
   const [both, gone, one] = [more, [...more, cross], more.slice(0, 2)].map(rows);
   assert.deepEqual([both.length, gone], [1, one]);
-  assert.notDeepEqual(both, gone);
+  assert.notEqual(JSON.stringify(both), JSON.stringify(gone));
 });
 
 test("a sin's spell that the school's own curriculum has too stays with that line crossed out (fc82.96)", () => {
