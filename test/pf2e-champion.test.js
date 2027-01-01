@@ -11,7 +11,7 @@ import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const CHAMPION = read('classes/player_core_2/champion');
-const DEITIES = Object.fromEntries(Object.entries({ sarenrae: 'sarenrae_the_dawnflower', urgathoa: 'urgathoa_the_pallid_princess', abadar: 'abadar_master_of_the_first_vault', gozreh: 'gozreh_the_wind_and_the_waves' }).map(([k, p]) => [k, read(`deities/player_core/${p}`)]));
+const DEITIES = Object.fromEntries(Object.entries({ sarenrae: 'sarenrae_the_dawnflower', urgathoa: 'urgathoa_the_pallid_princess', abadar: 'abadar_master_of_the_first_vault', gozreh: 'gozreh_the_wind_and_the_waves', irori: 'irori_master_of_masters', jezelda: '../divine_mysteries/jezelda_mistress_of_the_hungry_moon' }).map(([k, p]) => [k, read(`deities/player_core/${p}`)]));
 const CAUSES = Object.fromEntries('desecration_unholy grandeur_holy iniquity_unholy justice liberation obedience redemption_holy'.split(' ').map((n) => [n.split('_')[0], read(`subclasses/player_core_2/${n}`)]));
 const FEATS = Object.fromEntries('deitys_domain faithful_steed divine_grace divine_health aura_of_courage aura_of_despair cruelty mercy security brilliant_flash vicious_vengeance'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
 const [SUN, SHIELD_BLOCK, LONGSWORD, CROSSBOW, FIST] = ['domains/player_core/sun', 'feats/player_core/shield_block', 'weapons/player_core/longsword', 'weapons/player_core/crossbow', 'weapons/player_core/fist'].map(read);
@@ -26,10 +26,11 @@ const id = (n) => `01JG4ZH000000000000000${String(n).padStart(4, '0')}`;
 const CLASS = id(2);
 const DEITY = id(3);
 
-function champion(deity, { level = 1, cause, more = [], gear } = {}) {
+function champion(deity, { level = 1, cause, more = [], gear, give = [] } = {}) {
   const picks = [['root/level', { number: level }], ['root/class', CHAMPION], [`${CLASS}/deity/deity`, DEITIES[deity]], ...(cause ? [[`${CLASS}/cause/cause`, CAUSES[cause]]] : []), ...more];
   const steps = picks.map(([slot, p], i) => ({ kind: 'choice', id: id(i + 1), v: 1, params: { slot, pick: p.sources ? refOf(p) : p } }));
   if (gear) steps.push({ kind: 'equip', id: id(50), v: 1, params: { item: refOf(gear) } });
+  give.forEach((x, i) => steps.push(x.includes('attack') ? { kind: 'equip', id: id(60 + i), v: 1, params: { item: { id: x } } } : { kind: 'give', id: id(60 + i), v: 1, params: { record: { id: x } } }));
   const r = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS });
   return Object.assign(r, { n: (x) => r.graph.resolve(x), doc: () => characterDocument(r, { name: 'X' }).json });
 }
@@ -123,4 +124,15 @@ test('feats: each is read; a domain\'s spell is a devotion spell; saves; fear; a
 test('prerequisites: a cause\'s feat with that cause, and not with another', () => {
   const missing = (cause, name) => withPrerequisites(champion('abadar', { cause, more: [feat(name)] })).marks.filter((m) => /prereq/i.test(m.code ?? '') || /cause/.test(m.text ?? '')).length;
   assert.deepEqual([missing('grandeur', 'brilliant_flash'), missing('justice', 'brilliant_flash')], [0, 1]);
+});
+
+test('Deific Weapon: an unarmed attack only if it prints a d4, and never a step on top of Powerful Fist\'s', () => {
+  // Attacks and features of other records, put on without a slot.
+  const dice = (deity, ...given) => {
+    const r = champion(deity, { give: given });
+    return Object.fromEntries(r.doc().stat_block.offense.offensive_actions.filter((a) => a.attack).map(({ attack: a }) => [`${a.weapon} ${a.damage[0].damage_type}`, a.damage[0].formula.replace(/[+-]\d+$/, '')]));
+  };
+  assert.deepEqual([dice('sarenrae'), dice('irori'), dice('irori', 'pf2e:class-feature:monk:powerful-fist'), dice('sarenrae', 'pf2e:class-feature:monk:powerful-fist')].map((d) => d['fist bludgeoning']), ['1d4', '1d6', '1d6', '1d6']);
+  // Jezelda's claw: Hag Claws' d4 goes up, Slag May's d6 doesn't.
+  assert.deepEqual([dice('jezelda', 'pf2e:feat-attack:hag_claws'), dice('jezelda', 'pf2e:feat-attack:slag_may'), dice('sarenrae', 'pf2e:feat-attack:hag_claws')].map((d) => d['claw slashing']), ['1d6', '1d6', '1d4']);
 });
