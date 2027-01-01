@@ -158,6 +158,12 @@ export default [
   { entry_id: '91a8c973-50dc-47c0-90f6-070ccc3bcc69', name: 'Void Siphon' },
   { entry_id: '0d115434-a48a-4312-90c1-92bcb4b23828', name: 'Zealous Rush' },
   { entry_id: 'e0942c9d-93a3-48bb-b54f-4a454703f790', name: 'Shared Avoidance' },
+  // Druid feats, levels 6 to 10 (Player Core pp. 131-133, fc82.99), Overwhelming Energy the Sorcerer's and the Wizard's too: what one spell does, or a healing of its own.
+  { entry_id: 'a5fbc484-5fbe-415f-81b3-6ed8373ffc1e', name: 'Storm Retribution' },
+  { entry_id: 'dd67912b-e7f8-4ada-8d21-367f8d0f8324', name: 'Floral Restoration' },
+  { entry_id: '79f5405a-77aa-4452-9cfd-e450399b7757', name: 'Healing Transformation' },
+  { entry_id: '08be3ebc-fab7-4dc9-bdb8-3dc34a2e8235', name: 'Overwhelming Energy' },
+  { entry_id: '572f64dd-1a1b-4078-aed8-ad3edc6a4b18', name: 'Thunderclap Spell' },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
   // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41): inside an action, or a foe made off-guard,

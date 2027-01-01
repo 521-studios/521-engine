@@ -15,6 +15,9 @@ const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const list = (x) => (Array.isArray(x) ? x : []);
 const id = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 const SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
+// The abilities a feat prints beside its text (Primal Howl's): "Primal Howl (Two Actions, once per hour): Your animal companion ...".
+const printedAbilities = (feat) => (feat.abilities ?? []).filter((x) => typeof x?.name === 'string' && typeof x.effect === 'string')
+  .map((x) => { const when = [x.action_type?.name, x.frequency].filter((w) => typeof w === 'string').join(', '); return `${x.name}${when && ` (${when})`}: ${x.effect}`; });
 export const STAGES = [undefined, 'young', 'mature', 'nimble', 'savage', 'unseen', 'genie-touched', 'indomitable', 'specialized'];
 
 // Its type's words at its stage (521-Architect §2): of two values printed, the one that applies. The type's record has the full text.
@@ -187,7 +190,7 @@ function make(result) {
       .filter(([a], n, all) => all.findIndex(([b]) => sameAs(b) === sameAs(a)) === n).sort(([, m], [, n]) => m - n).map(([a]) => a);
     // says: the feat's own words are for the companion too, on its sheet.
     const abilities = parts.filter((a) => a.record.companion.says && typeof a.record.json?.feat?.text === 'string' && a.record.json.feat.text)
-      .map((a) => ({ app: a.path, name: a.record.json.feat.name ?? a.record.json.name, text: a.record.json.feat.text }));
+      .map((a) => ({ app: a.path, name: a.record.json.feat.name ?? a.record.json.name, text: [a.record.json.feat.text, ...printedAbilities(a.record.json.feat)].join(' ') }));
     const sizes = sizesOf(c, pickOf(result, `${(from ?? type).path}/size`)?.value, parts.flatMap((a) => a.record.companion.effects).filter((e) => e.target === 'companion.grows').reduce((n, e) => n + e.value, 0));
     // One with no aonid is a person's own, which only shares the name.
     for (const e of result.graph.lists().includes('spells.focus') ? result.graph.resolve('spells.focus') : []) {

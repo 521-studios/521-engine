@@ -1,4 +1,4 @@
-// Druid feats, levels 1 to 4 (Player Core pp. 127-131, fc82.61), and the older versions of them. Each was read in full; those that need nothing on the sheet are in review/no_rules.js, and Enhanced Familiar is in
+// Druid feats, levels 1 to 10 (Player Core pp. 127-133, fc82.61, fc82.99), and the older versions of them. Each was read in full; those that need nothing on the sheet are in review/no_rules.js, and Enhanced Familiar is in
 // feat/wizard.js.
 import { BY_RANK, HALF_LEVEL_MIN_1 } from '../../modules.js';
 import { FAMILIAR } from '../../rules.js';
@@ -26,6 +26,11 @@ const leshy = (entry_id, text) => ({ entry_id, grants: [{ id: 'familiar', level:
 const SAYS = { effects: [], says: true };
 const specialized = (entry_id, more) => ({ entry_id, grants: [{ id: 'specialized', level: 1, ref: { id: 'pf2e:companion:specialized' } }], ...more,
   choices: [{ id: 'specialization', level: 1, distinct: 'companion-specialization', from: { type: 'companion_advancement', kind: 'specialization', access: ['uncommon', 'rare'] }, text: 'Your animal companion gains one specialization of your choice.' }] });
+const says = (id, name, text, rest) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text }, ...rest });
+// Untamed Form, and Wild Shape, its older version.
+const UNTAMED_FORMS = ['06a340a8-5b01-44c8-aea4-7731089c81d1', 'c1b004f7-8236-4c4d-9770-6ec1fa3a1b52'];
+const SHAPED = 'polymorphed by untamed form';
+const learned = (name, level, aonid) => ({ target: 'spellcasting.druid.learned', op: 'add', entry: { id: `spell_${name.replace(' ', '_')}`, name, level, aonid } });
 
 export default [
   // Untamed Form, p. 128, and the Core Rulebook's Wild Shape, p. 134: a second order spell, so a second Focus Point.
@@ -94,4 +99,34 @@ export default [
   // Natural Swimmer, Secrets of Magic p. 199.
   { entry_id: '05335f06-17bc-46cb-a8e9-44f3680f1488', effects: [{ target: 'speed.swim', value: 15, bonus_type: 'speed' }],
     not_encoded: ['Natural Swimmer: "If you already have a permanent swim Speed, swimming up or down isn\'t difficult terrain." Not on the sheet'] },
+  // Levels 6 to 10 (fc82.99). Grown of Oak, p. 131: one rank below your highest, which goes up at each odd level.
+  { entry_id: '7f3ab833-618f-475b-815b-1637cb930455', nodes: { 'innate.grown_of_oak.rank': { base: 2 } },
+    effects: [...[7, 9, 11, 13, 15, 17, 19].map((level) => ({ target: 'innate.grown_of_oak.rank', value: 1, level })),
+      { target: 'spells.innate', op: 'add', entry: { id: 'primal:oaken_resilience', name: 'oaken resilience', tradition: 'primal', rank: 'innate.grown_of_oak.rank', aonid: 1617, ref: { game_id: '501a1203bbf02d08da50fbab84cf5a80', entry_id: 'a2f306e4-1897-47b4-8233-0a53ddd6d841', version: '1.0' } } },
+      says('grown_of_oak', 'Grown of Oak', 'You can cast oaken resilience at will as an innate primal spell. This spell targets you, as well as your leshy familiar if it’s within 30 feet of you.')] },
+  // Insect Shape, p. 131, Ferocious Shape, p. 131, Soaring Shape, p. 132, Elemental Shape and Plant Shape, p. 133.
+  // ponytail: these forms aren't in pf2e/forms.js yet; once they are, each feat adds its shapes to Untamed Form's.
+  line('6bf550c4-5295-4b27-9dc3-790526c690b1', 'Insect Shape: "Add the shapes in *insect form* to your untamed form list." Those forms aren\'t on the sheet',
+    'Insect Shape: "Whenever you use untamed form to polymorph into the non-flying insect shapes listed in pest form, the duration is 24 hours instead of 10 minutes." The sheet says 10 minutes'),
+  { entry_id: '365917cd-685a-419f-81ac-3241d9acf316', effects: [{ target: 'skills.athletics', value: 1, bonus_type: 'status', situation: `${SHAPED} into a shape with an Athletics modifier` }],
+    not_encoded: ['Ferocious Shape: "Add the shapes listed in *dinosaur form* to your untamed form list." Those forms aren\'t on the sheet'] },
+  { entry_id: '3df159a1-2fab-48f9-a9dd-01270d910e93', effects: [{ target: 'skills.acrobatics', value: 1, bonus_type: 'status', situation: `${SHAPED} into a shape with an Acrobatics modifier` }],
+    not_encoded: ['Soaring Shape: "Add the bat and bird shapes in *aerial form* to your untamed form list", and the wasp and pterosaur with Insect Shape and Ferocious Shape. Those forms aren\'t on the sheet'] },
+  { entry_id: '5dab0ab9-c766-48fb-9f85-deb653aa8fd9', effects: [{ target: 'resistances.fire', value: 5, bonus_type: 'resistance', situation: SHAPED }],
+    not_encoded: ['Elemental Shape: "Add the shapes in *elemental form* to your untamed form list." Those forms aren\'t on the sheet'] },
+  { entry_id: '19eeb6ee-0b9f-481e-a4c3-b2d50f9045f1', effects: [...UNTAMED_FORMS.map((form) => ({ target: 'resistances.poison', value: 5, bonus_type: 'resistance', situation: SHAPED, if_on: [form] })),
+    says('plant_shape', 'Plant Shape', 'You can cast plant form once per day, heightened to the same rank as your highest-rank druid spell slot.', { if_off: UNTAMED_FORMS })],
+    not_encoded: ['Plant Shape: with untamed form, "add the shapes listed in plant form to your untamed form list". Those forms aren\'t on the sheet'] },
+  // Deimatic Display, p. 131.
+  { entry_id: 'b12f73f6-4755-4ef4-ada5-4fca2d7ea24e', effects: [[2, 'animal, fungus, and plant creatures'], [-2, 'other creatures']].map(([value, whom]) => ({ target: 'skills.intimidation', value, bonus_type: 'circumstance', situation: `to Demoralize with Deimatic Display, against ${whom}` })) },
+  // Fey Caller, p. 131: on your spell list, as what you learn is.
+  { entry_id: '861394fb-e2de-4fb6-87b5-d17d5377cb0f', nodes: { 'spellcasting.druid.learned': { list: true } }, effects: [learned('illusory disguise', 1, 1568), learned('illusory object', 1, 1569), learned('illusory scene', 5, 1570)] },
+  // Raise Menhir, p. 132: "all creatures within 15 feet", you too.
+  { entry_id: '7333cda2-ba2c-4657-8e38-dd59765e1393', effects: SAVES.map((s) => ({ target: `saves.${s}`, value: 2, bonus_type: 'status', against: 'effects with the trait you chose for Raise Menhir, near the monument' })) },
+  // Wind Caller, p. 132.
+  { entry_id: '557292c7-01f7-4e44-a4a1-72559c7205f9', effects: [focus('stormwind flight', 1859)] },
+  // Primal Howl, p. 133: the companion's.
+  { entry_id: 'aaaa50a6-a24a-43c6-8325-6de5188b2205', companion: SAYS },
+  // Pristine Weapon, p. 133.
+  { entry_id: '5bd7fd12-1714-44a5-84f2-a4d512f7dcb9', effects: [says('pristine_weapon', 'Pristine Weapon', 'The weapon is treated as cold iron and silver. If you critically hit a creature that has a weakness to cold iron or silver, the target takes 1d6 persistent bleed damage as the primal energies within your weapon slow its natural healing.')] },
 ];
