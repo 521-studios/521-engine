@@ -1,0 +1,19 @@
+{
+  "source": {
+    "base": "monsters/monster_core/ogre_boss.json",
+    "template": "monster_templates/war_of_immortals/mythic_brute.json",
+    "published": "monsters/war_of_immortals/mythic_ogre_boss.json"
+  },
+  "known": {
+    "resistances: engine [] != published [mythic resistance]": "allowed (bd_521Studios-dvjq, Devon 2026-12-10: keep template text): template grants Mythic Resistance as an ability where published lists it under resistances",
+    "abilities: engine [bellowing command, darkvision, mythic ferocity, mythic resistance, reactive strike, sweeping hook, titanic might] != published [bellowing command, darkvision, mythic ferocity, reactive strike, sweeping hook, titanic might]": "allowed (bd_521Studios-dvjq, Devon 2026-12-10: keep template text): template grants Mythic Resistance as an ability where published lists it under resistances"
+  },
+  "trimmed": {
+    "abilities": [
+      "mythic weakness (weak-willed)"
+    ]
+  },
+  "notes": {
+    "trimmed": "Mythic Weakness: allowed (Devon 2026-12-10): the rules text lists it; published samples omit it"
+  }
+}

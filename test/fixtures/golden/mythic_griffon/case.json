@@ -1,0 +1,15 @@
+{
+  "source": {
+    "base": "monsters/monster_core/griffon.json",
+    "template": "monster_templates/war_of_immortals/mythic_striker.json",
+    "published": "monsters/war_of_immortals/mythic_griffon.json"
+  },
+  "trimmed": {
+    "abilities": [
+      "mythic weakness (infirmity)"
+    ]
+  },
+  "notes": {
+    "trimmed": "Mythic Weakness: allowed (Devon 2026-12-10): the rules text lists it; published samples omit it"
+  }
+}

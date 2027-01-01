@@ -1,0 +1,15 @@
+{
+  "source": {
+    "base": "monsters/monster_core/gogiteth.json",
+    "template": "monster_templates/war_of_immortals/mythic_ambusher.json",
+    "published": "monsters/war_of_immortals/mythic_gogiteth.json"
+  },
+  "trimmed": {
+    "abilities": [
+      "mythic weakness (frailty)"
+    ]
+  },
+  "notes": {
+    "trimmed": "Mythic Weakness: allowed (Devon 2026-12-10): the rules text lists it; published samples omit it"
+  }
+}
