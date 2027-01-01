@@ -2324,6 +2324,54 @@
                 },
                 "additionalProperties": false
               },
+              "extra_slots": {
+                "description": "Optional: slots a feat adds for the spells it names (fc82.107: Divine Evolution), by the feat's name. They aren't in slots. rank is the highest the class casts below 10th; spells is every spell they can cast.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "slots",
+                    "rank",
+                    "spells"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "slots": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "rank": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9
+                    },
+                    "spells": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "entry_id": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "learned": {
                 "description": "The spells the class has learned (a Wizard's spellbook, a Bard's repertoire), cantrips first, then by rank and name. rank is the spell's own, or the rank a repertoire learned it at; own_rank is then its own, when it differs (the lowest a signature spell can be cast at). signature: a signature spell. A spell no pick gave (a muse's) has its aonid and no ref; one a person's own effect adds may have neither. Absent when there are none.",
                 "type": "array",

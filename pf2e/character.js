@@ -256,12 +256,19 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // A divine font (fc82.54): its slots, at the highest rank the class has below 10th, and the spell they hold.
   const fontSpells = () => [...new Map([...(result.held?.['deity.font'] ?? []), ...(result.held?.['deity.font_versatile'] ?? [])]
     .filter((e) => typeof e.name === 'string' && Number.isInteger(e.aonid)).map((e) => [e.id, e])).values()];
+  const highest = (slots) => Math.max(0, ...Object.keys(slots).map(Number).filter((r) => r < 10));
   const fontOf = (node, slots) => {
     const spells = fontSpells();
     const n = has.has(`${node}.font_slots`) ? graph.resolve(`${node}.font_slots`) : 0;
-    const rank = Math.max(0, ...Object.keys(slots).map(Number).filter((r) => r < 10));
+    const rank = highest(slots);
     return n > 0 && rank > 0 && spells.length ? { font: { slots: n, rank, spells: spells.map((e) => e.name) } } : {};
   };
+  // Slots a feat adds at the highest rank for the spells it names (fc82.107: Divine Evolution), on the list <class>.extra_slots. Never
+  // 10th: print keeps those slots from abilities that give more.
+  const named = (x) => typeof x?.name === 'string' && x.name.trim() !== '';
+  const holdsSpells = (e) => named(e) && Number.isInteger(e.slots) && e.slots > 0 && Array.isArray(e.spells) && e.spells.length > 0 && e.spells.every(named);
+  const extraSlots = (node, slots) => (highest(slots) === 0 ? [] : (result.held?.[`${node}.extra_slots`] ?? []).filter(holdsSpells)
+    .sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id)).map((e) => ({ ...e, rank: highest(slots) })));
   // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a
   // class crossed out whole; one picked twice is listed once. A homemade record's own node can have no data.
   const casters = applications.filter((a) => a.record.type === 'class' && typeof a.record.name === 'string' && !crossedOut.has(a.path));
@@ -279,6 +286,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
       ...(has.has(`${node}.cantrips`) ? { cantrips: graph.resolve(`${node}.cantrips`), slots } : {}),
       ...(has.has(`${node}.collection`) && graph.resolve(`${node}.collection`) > 0 ? { collection: graph.resolve(`${node}.collection`) } : {}),
       ...fontOf(node, slots),
+      ...((x) => (x.length ? { extra_slots: x.map((e) => ({ name: e.name, slots: e.slots, rank: e.rank, spells: e.spells.map((s) => ({ name: s.name, ...(typeof s.entry_id === 'string' ? { entry_id: s.entry_id } : {}) })) })) } : {}))(extraSlots(node, slots)),
       ...((l) => (l.length ? { learned: l } : {}))(learnedOf(node).map((e) => ({ name: e.name, rank: e.level, ...(Number.isInteger(e.own_level) && e.own_level > 0 && e.own_level !== e.level ? { own_rank: e.own_level } : {}), ...(isCantrip(e) ? { cantrip: true } : {}), ...(signed.has(`${node}.learned\u0000${e.id}`) ? { signature: true } : {}), ...learnedRef(e, `${node}.learned`) }))) }];
   });
   const character = {
@@ -498,6 +506,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // A Cleric prepares from the whole list, so its picks are the spells themselves; the font's spell is listed with its slots.
   const pickedSpells = applications.filter((a) => a.via?.prepares && a.record.entry && !a.ended && !crossedOut.has(a.path)).sort((a, b) => cmp(a.path, b.path));
   for (const { node, tradition, type, attack, dc, learned, slots, font } of spellcasting) {
+    for (const e of (result.held?.[`${node}.extra_slots`] ?? []).filter((x) => !holdsSpells(x))) skipped.push({ list: `${node}.extra_slots`, id: e.id, why: 'no name, no number of slots, or no named spells' });
     for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
     const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));
     const ranks = new Map(); // rank, 0 for cantrips -> entry -> how many
@@ -536,9 +545,12 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
       if (!ranks.has(r)) ranks.set(r, new Map());
       ranks.get(r).set(e, 1);
     }
-    for (const [kind, at, counted] of [[type === 'spontaneous' ? 'Spontaneous Spells' : 'Prepared Spells', ranks, type === 'spontaneous'], ['Spell Collection', collection, true]]) {
+    // Extra slots are a block of their own, under the feat's name, so they aren't taken for the class's.
+    const own = type === 'spontaneous' ? 'Spontaneous Spells' : 'Prepared Spells';
+    for (const [kind, at, counts, label] of [[own, ranks, type === 'spontaneous' ? slots : undefined], ['Spell Collection', collection, slots],
+      ...extraSlots(node, slots ?? {}).map((e) => [own, new Map([[e.rank, new Map(e.spells.map((s) => [{ ...s, id: s.name }, 1]))]]), { [e.rank]: e.slots }, e.name])]) {
       if (!at.size) continue;
-      const name = `${tradition ? `${title(tradition)} ` : ''}${kind}`;
+      const name = label ?? `${tradition ? `${title(tradition)} ` : ''}${kind}`;
       const where = `/stat_block/offense/offensive_actions/${sb.offense.offensive_actions.length}/spells`;
       if (dc !== undefined) {
         place(`${where}/saving_throw/dc`, { node: `${node}.dc` });
@@ -548,7 +560,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
         name, ...(dc !== undefined ? { saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: attack } : {}), ...(tradition ? { spell_tradition: title(tradition) } : {}), spell_type: kind,
         spell_list: [...at].sort(([a], [b]) => b - a).map(([r, es]) => section('spell_list', { ...(r ? {} : { cantrips: true }), level: r || rank, level_text: r ? ordinal(r) : `(${ordinal(rank)})`,
           spells: [...es].sort(([a], [b]) => cmp(a.name, b.name) || cmp(a.id, b.id)).map(([e, count], i, all) => {
-            const n = counted && r && i === all.length - 1 ? slots?.[r] : undefined;
+            const n = r && i === all.length - 1 ? counts?.[r] : undefined;
             const spell = Number.isInteger(e.aonid) ? e.name.toLowerCase() : e.name; // print's are lower case
             return section('spell', { name: spell, ...(n ? { count_text: `${n} slot${n === 1 ? '' : 's'}` } : { count, ...(count > 1 ? { count_text: `×${count}` } : {}) }), ...(Number.isInteger(e.aonid) ? { links: [{ alt: spell, aonid: e.aonid, 'game-obj': 'Spells', name: spell, type: 'link' }] } : {}) });
           }) })),
@@ -711,6 +723,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   listed('/character/given', givenApps.map((a) => a.path));
   listed('/character/class_features', featureApps);
   spellcasting.forEach(({ node, slots, collection }, i) => {
+    extraSlots(node, slots ?? {}).forEach((e, j) => { const apps = [...new Set(e.sources.map((s) => s.slice(s.lastIndexOf('@') + 1)))].sort(); place(`/character/spellcasting/${i}/extra_slots/${j}`, { app: apps.length === 1 ? apps[0] : apps }); });
     for (const k of ['attack', 'dc', 'cantrips', ...(collection ? ['collection'] : [])]) if (has.has(`${node}.${k}`)) place(`/character/spellcasting/${i}/${k}`, { node: `${node}.${k}` });
     place(`/character/spellcasting/${i}/rank`, { node: `rank.${node}` });
     for (const r of Object.keys(slots ?? {})) place(`/character/spellcasting/${i}/slots/${r}`, { node: `${node}.slots.${r}` });
