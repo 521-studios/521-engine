@@ -1634,12 +1634,16 @@ test('bomb grades: none named of several is gear with no Strike and a line; an u
   assert.deepEqual(glow.strikes.map((a) => [a.weapon, a.bonus.bonuses, a.damage]), [['bioluminescence bomb', [6, 1, -4], []]]);
 });
 
-test('every bomb is thrown with an attack: Acid Flask persistent and splash only, no weapon specialization; Glue Bomb no damage; Bottled Sunlight two main parts; Star Grenade unread, attack only', () => {
+test('every bomb is thrown with an attack: Acid Flask with the 1 acid damage of its main text, and weapon specialization on it; Glue Bomb no damage; Bottled Sunlight two main parts; Star Grenade unread, attack only', () => {
   const acid = bombed([[BOMB('gm_core/acid_flask'), 'Acid Flask (Lesser)']]);
-  assert.deepEqual(acid.strikes.map(dmg), [[['1d6', 'acid', 'persistent'], ['1', 'acid', 'splash']]]);
-  assert.ok(acid.load(bombRef(BOMB('gm_core/acid_flask'))).not_encoded.length >= 1);
+  assert.deepEqual(acid.strikes.map(dmg), [[['1', 'acid'], ['1d6', 'acid', 'persistent'], ['1', 'acid', 'splash']]]);
   const flask = mergeOverlay(BOMB('gm_core/acid_flask'), null, { variant: 'Acid Flask (Lesser)' });
-  assert.deepEqual(flask.not_encoded, ["Weapon specialization: Acid Flask (Lesser) prints no main damage, so it isn't on the sheet"]);
+  assert.deepEqual(flask.not_encoded ?? [], []);
+  // The other two whose main text states damage their grades don't (fc82.109): Blood Bomb and Crystal Shards.
+  const texts = (text, grade) => bombMode({ stat_block: { text } }, { name: 'N', text: grade }).mode.damage.map((d) => `${d.formula} ${d.damage_type}${d.persistent ? ' persistent' : ''}${d.splash ? ' splash' : ''}`);
+  assert.deepEqual(texts('It deals 1 slashing damage, the listed persistent bleed damage, and the listed slashing splash damage.', 'It deals 1d6 persistent bleed damage and 1 slashing splash damage.'), ['1 slashing', '1d6 bleed persistent', '1 slashing splash']);
+  assert.deepEqual(texts('On a hit, the target takes 1 persistent bleed damage from the crystals embedded in its flesh.', 'The item bonus is +1. The bomb deals 2d4 piercing damage and 4 piercing splash damage.'), ['2d4 piercing', '4 piercing splash', '1 bleed persistent']);
+  assert.deepEqual(bombMode({ stat_block: { text: 'It deals 1 acid damage, the listed acid splash damage.' } }, { name: 'N', text: 'It deals 1 acid damage, the listed acid splash damage.' }).mode.damage, [], 'one text is read once');
   const glue = bombed([[BOMB('gm_core/glue_bomb'), 'Glue Bomb (Moderate)']]);
   assert.deepEqual(glue.strikes.map((a) => [a.bonus.bonuses, a.damage]), [[[7, 2, -3], []]]);
   const sun = BOMB('book_of_the_dead/bottled_sunlight');

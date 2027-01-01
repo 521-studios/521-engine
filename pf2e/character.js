@@ -687,13 +687,11 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // untrained one shows; a Lore when it's trained (a Lore's node exists only then: a line on another is a bad_reference).
   // By name; a Lore by its label (doc 14 §2), else its id in title case. character.proficiencies.skills stays trained-only.
   const listedSkills = [...new Set([...Object.keys(SKILL_ATTRIBUTES), ...Object.keys(proficiencies.skills)])];
-  // A Chirurgeon "can use" their Crafting modifier in place of Medicine's (Player Core 2 p. 61): the better one.
-  const instead = (s) => (s === 'medicine' && value('alchemy.crafting_for_medicine') > 0 && value('skills.crafting') > value('skills.medicine') ? 'crafting' : s);
   sb.statistics.skills = listedSkills.map((s) => {
     const label = graph.explain(`rank.skills.${s}`).data?.label;
     const lines = situations(`skills.${s}`);
-    return [s, section('skill', { name: label && label !== s ? label : title(s), value: value(`skills.${instead(s)}`), ...(lines.length ? { modifiers: lines.map((x) => note(x)) } : {}) })];
-  }).sort(([, a], [, b]) => cmp(a.name, b.name)).map(([s, skill], i) => (place(`/stat_block/statistics/skills/${i}/value`, { node: `skills.${instead(s)}` }), skill));
+    return [s, section('skill', { name: label && label !== s ? label : title(s), value: value(`skills.${s}`), ...(lines.length ? { modifiers: lines.map((x) => note(x)) } : {}) })];
+  }).sort(([, a], [, b]) => cmp(a.name, b.name)).map(([s, skill], i) => (place(`/stat_block/statistics/skills/${i}/value`, { node: `skills.${s}` }), skill));
 
   // paths: every number a node writes, by its pointer; the rest by the application it came from.
   for (const n of has) {

@@ -158,3 +158,34 @@ test('includes: a copy of another node does not count again what reached that no
   assert.equal(why('climb').feat, 'higher without the copy of land');
   for (const bad of [{ value: 1 }, { from: 'land', op: 'set' }]) assert.throws(() => g.addModifier({ source: 'x', target: 'climb', includes: 'land', ...bad }), /includes names the node/);
 });
+
+test('stands_in: another node\'s lines take this one\'s place, type for type, when that is higher (fc82.113)', () => {
+  const g = new DAG();
+  for (const type of ['item', 'status']) g.registerStackingRule(type, 'highest');
+  for (const n of ['craft', 'heal']) g.addNode(n, { base: 0 });
+  const add = (source, target, value, bonus_type, rest = {}) => g.addModifier({ source, target, value, bonus_type, ...rest });
+  add('rules', 'craft', 4, 'ability'); add('rules', 'craft', 3, 'trained');
+  add('rules', 'heal', 4, 'ability'); add('rules', 'heal', 0, 'trained'); add('feat', 'heal', 2, 'untrained');
+  g.addModifier({ source: 'field', target: 'heal', stands_in: 'craft', swaps: ['ability', 'trained', 'untrained'] });
+  assert.equal(g.resolve('heal'), 7, 'its own untrained line goes too');
+  add('gloves', 'heal', 1, 'item'); add('lens', 'craft', 2, 'item');
+  assert.equal(g.resolve('heal'), 9, 'two item bonuses: the higher');
+  for (const n of ['craft', 'heal']) add('fear', n, -1);
+  add('curse', 'craft', -1);
+  assert.equal(g.resolve('heal'), 7, "one that reaches both counts once, and the other's own penalty counts");
+  add('tools', 'craft', 5, undefined, { situation: 'to repair' }); add('kit', 'heal', 3, undefined, { situation: 'to treat' });
+  const on = (situation) => g.view([{ situation }]).resolve('heal');
+  assert.deepEqual([on('to repair'), on('to treat'), g.situational('heal').map((s) => s.against)], [7, 10, ['to treat']]);
+  const why = () => Object.fromEntries(g.explain('heal').modifiers.filter((m) => !m.kept).map((m) => [`${m.source}${m.stands_in ? '>' : ''} ${m.bonus_type}`, m.reason]));
+  assert.deepEqual(why(), { 'feat untrained': 'craft stands in (field)', 'rules ability': 'craft stands in (field)', 'rules trained': 'craft stands in (field)', 'gloves item': 'item bonus: lens (craft) is higher' });
+  const sum = ({ base, modifiers }) => modifiers.reduce((n, m) => (m.kept ? n + m.value : n), base);
+  assert.equal(sum(g.explain('heal')), 7, 'explain() adds up');
+  // Its own when that is as high.
+  add('training', 'heal', 3, 'trained');
+  add('blessing', 'heal', 10, 'ability');
+  assert.equal(why()['rules> ability'], 'higher without craft');
+  for (const bad of [{ value: 1, swaps: ['item'] }, {}, { swaps: [] }, { swaps: ['item'], bonus_type: 'item' }, { swaps: ['item'], op: 'set' }]) assert.throws(() => g.addModifier({ source: 'x', target: 'heal', stands_in: 'craft', ...bad }), /stands_in takes another node's name/);
+  assert.throws(() => g.addModifier({ source: 'x', target: 'heal', stands_in: 'heal', swaps: ['item'] }), /stands_in takes/);
+  g.addModifier({ source: 'y', target: 'craft', stands_in: 'heal', swaps: ['item'] });
+  assert.throws(() => g.resolve('heal'), /cycle/);
+});

@@ -331,13 +331,13 @@ test('Fighter feats on a Strike: extra dice at 1st, 10th and 18th, a die step, a
   };
   assert.deepEqual(bow('98ca', 'with Double Shot, a weapon with reload 0'), [-2, '1d6', [0, '1d8+4']]);
   assert.deepEqual(bow('82b8', 'in Point Blank Stance, within the first range increment, a weapon without volley'), [0, '1d6+2', [0, '1d8+4']]);
-  // An Acid Flask's first damage is persistent, so the stance's bonus isn't on it; a thrown dagger is a ranged weapon.
+  // A thrown dagger is a ranged weapon, and an Acid Flask's 1 acid damage is main damage, so the stance's bonus is on both (fc82.109); a Glue Bomb has none.
   const reached = (file, variant) => {
     byKey.set(file, mergeOverlay(JSON.parse(readFileSync(new URL(`./fixtures/character/published/${file}.json`, import.meta.url), 'utf8')), null, { variant }));
     const r = on('82b8', 1, {}, [{ kind: 'equip', id: G(30), v: 1, params: { item: { id: file } } }]);
     return r.graph.switches(r.graph.damages().filter((n) => n.startsWith(`strikes.${G(30)}.`))).length;
   };
-  assert.deepEqual([reached('weapons/player_core/dagger'), reached('equipment/gm_core/acid_flask', 'Acid Flask (Lesser)')], [1, 0]);
+  assert.deepEqual([reached('weapons/player_core/dagger'), reached('equipment/gm_core/acid_flask', 'Acid Flask (Lesser)'), reached('equipment/gm_core/glue_bomb', 'Glue Bomb (Moderate)')], [1, 1, 0]);
   assert.deepEqual([on('91d2', 1).when({ situation: 'with Dueling Parry' }, 'ac'), on('c79c', 1).when({ situation: 'with Twin Parry' }, 'ac'), on('c79c', 1).when({ situation: 'with Twin Parry, a weapon with parry' }, 'ac')], [2, 1, 2]);
   const both = on('c79c', 1).graph;
   assert.equal(both.view([{ situation: 'with Twin Parry' }, { situation: 'with Twin Parry, a weapon with parry' }]).resolve('ac') - both.resolve('ac'), 2, 'both on: the higher');

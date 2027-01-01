@@ -29,6 +29,11 @@ export function bombVariant(json, name) {
   return { variant: vs[0] ?? { name: json?.name, text: json?.stat_block?.text } };
 }
 
+// Damage only the bomb's main text states, the same for every grade (fc82.109): "deals 1 acid damage, the listed persistent acid damage", which comes
+// first as the main damage, and Crystal Shards' "On a hit, the target takes 1 persistent bleed damage". Each listed kind is in its grade's own text.
+const FIXED = /\bdeals (\d+(?:d\d+)? \w+ damage), the listed\b/i;
+const ON_HIT = /\bOn a hit, the target takes (\d+(?:d\d+)? persistent \w+ damage)\b/i;
+
 // The text's damage: { damage, unread }, every clause read or none (521-Architect: half a formula looks right and isn't).
 export function bombDamage(text) {
   const t = String(text ?? '');
@@ -52,7 +57,8 @@ export function bombDamage(text) {
 // off the damage (strikeRules reads it); data_traits puts thrown in the Strike's data without printing a Thrown trait.
 export function bombMode(json, variant) {
   const text = variant?.text ?? '';
-  const { damage, unread } = bombDamage(text);
+  const main = variant?.text === json?.stat_block?.text ? '' : json?.stat_block?.text ?? ''; // with no grades, its text is all there is
+  const { damage, unread } = bombDamage([FIXED.exec(main)?.[1], text, ON_HIT.exec(main)?.[1]].filter(Boolean).join('. '));
   const bonus = BONUS.exec(text);
   const n = bonus ? Number(bonus[1] ?? bonus[2]) : 0;
   const not_encoded = [
