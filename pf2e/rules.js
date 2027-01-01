@@ -184,7 +184,7 @@ export const DEFAULT_RANKS = {
 export const TRADITIONS = ['arcane', 'divine', 'occult', 'primal'];
 
 // What print calls each class's focus spells: the ones pfsrd2's creature schema has as a spell_type.
-export const FOCUS_BLOCKS = ['Bard Composition Spells', 'Champion Devotion Spells', 'Cleric Domain Spells', 'Druid Order Spells', 'Magus Conflux Spells', 'Monk Ki Spells',
+export const FOCUS_BLOCKS = ['Bard Composition Spells', 'Champion Devotion Spells', 'Cleric Domain Spells', 'Druid Order Spells', 'Magus Conflux Spells', 'Monk Ki Spells', 'Monk Qi Spells',
   'Oracle Revelation Spells', 'Ranger Warden Spells', 'Sorcerer Bloodline Spells', 'Summoner Conduit Spells', 'Witch Hexes', 'Wizard School Spells'];
 // The familiar's record (records/rules/familiar.js), and how many abilities it can have each day: two. Each record that
 // raises that has the node too, since its own can come first.
@@ -224,4 +224,9 @@ export const WARDEN = [[1, 1], [2, 9], [3, 17]].map(([value, level]) => ({ targe
 const WARDEN_BLOCK = { class: 'ranger', block: 'Ranger Warden Spells' };
 // The id is the one a pick of the same spell has, so a spell from two feats is one entry.
 export const wardenSpell = (name, aonid) => ({ target: 'spells.focus', op: 'add', entry: { id: `ranger:spell_${name.replaceAll("'", '').replaceAll(' ', '_')}`, name, aonid, ...WARDEN_BLOCK } });
+// A Monk's qi spells, the same way (Player Core 2 p. 119): "you become trained in spell attack modifiers and spell DCs", Monk Expertise and Graceful Legend after.
+export const QI = [[1, 1], [2, 9], [3, 17]].map(([value, level]) => ({ target: 'rank.spellcasting.monk', op: 'rank', value, level }));
+const QI_BLOCK = { class: 'monk', block: 'Monk Qi Spells' };
+export const qiSpell = (name, aonid) => ({ target: 'spells.focus', op: 'add', entry: { id: `monk:spell_${name.replaceAll(' ', '_')}`, name, aonid, ...QI_BLOCK } });
+export const PICKED_QI = { list: 'spells.focus', entry: { id: 'monk:{id}', ...QI_BLOCK } };
 export const PICKED_WARDEN = { list: 'spells.focus', entry: { id: 'ranger:{id}', ...WARDEN_BLOCK } };

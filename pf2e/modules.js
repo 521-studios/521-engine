@@ -140,6 +140,12 @@ const focusPoints = ({ graph }) => Math.min(3, new Set(graph.resolve('spells.foc
 // So much for each die of the damage component whose flat it's on, however many it has now: a horse's support (fc82.76).
 const perDie = ({ graph, target, args }) => args.by * graph.resolve(target.replace(/flat$/, 'count'));
 
+// A value that counts only while a node is 0 (fc82.98.2: Incredible Movement, "whenever you're not wearing armor").
+const unlessNode = ({ graph, args }) => (graph.resolve(args.node) > 0 ? 0 : args.value);
+// What a Dexterity cap of +0 takes off AC (Mountain Stance, Player Core 2 p. 119): the Dexterity that counts there now. Explorer's Clothing,
+// all you can wear in the stance, caps it at 5.
+const dexLost = ({ graph }) => -Math.max(0, Math.min(graph.resolve('attributes.dex'), graph.resolve('armor.worn') > 0 ? 5 : Infinity));
+
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:82c58646b5cb': strikeRank, 'cmp:d83fea3f596e': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
@@ -150,7 +156,9 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
   'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
-  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue };
+  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:f35739898e75': dexLost };
+export const UNLESS_NODE = 'cmp:1eeeddf87235';
+export const DEX_LOST = 'cmp:f35739898e75';
 export const LEVEL_VALUE = 'cmp:633e45e7d9dd';
 export const PER_DIE = 'cmp:a7c4ca998d78';
 export const HP_CON_SHARE = 'cmp:082031233884';

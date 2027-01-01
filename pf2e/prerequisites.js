@@ -67,6 +67,7 @@ export function readPrerequisite(feat) {
       const [, word, rest] = /^(?:(trained|expert|master|legendary) in )?(.*)$/i.exec(piece);
       if (word) rank = RANKS[word.toLowerCase()];
       if (!word && lower(rest) === 'warden spells') return { focus: 'ranger' };
+      if (!word && lower(rest) === 'qi spells') return { focus: 'monk' }; // Harmonize Self's has no link to the feat
       const starred = /^\u0001(\d+)\u0001(.*)$/.exec(rest);
       if (!starred) {
         const at = ATTRIBUTE.exec(rest);
@@ -189,7 +190,7 @@ export function withPrerequisites(result) {
       if (x.focus) {
         const paths = new Set(has.filter((y) => !gone.has(y.parent)).map((y) => y.path));
         return list(result.held?.['spells.focus']).some((e) => e.class === x.focus && list(e.sources).some((s) => { const at = s.slice(s.lastIndexOf('@') + 1); return paths.has(pickedOn.get(at) ?? at); }))
-          || (maybe(has, 'warden spell') ? undefined : false);
+          || (maybe(has, x.focus === 'monk' ? 'qi spell' : 'warden spell') ? undefined : false);
       }
       const { link, name } = x;
       const muse = link['game-obj'] === 'Muses';

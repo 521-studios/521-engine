@@ -80,6 +80,8 @@ export default {
     // feature must read something else.
     'armor.worn': { base: 0, data: { max: 1 } },
     'armor.unarmored_bonus': { base: 0 },
+    // Above 0 in light, medium or heavy armor.
+    'armor.suit': { base: 0 },
     // Your rank in what you wear, or in unarmored defense (Outwit, fc82.64).
     'armor.rank': { base: 0 },
     // Above 0 from 17th level: Flurry's lower penalties with a weapon you're a master in, and Outwit's +4 with a Lore you are.

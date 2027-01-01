@@ -294,4 +294,11 @@ export default [
   { entry_id: '4f37a9ed-e1b4-4069-ae2c-ff501233d6a9', name: 'Unimpeded Step' },
   { entry_id: '6c667d06-f5f2-4d59-a04e-7df1b2657dd4', name: 'Vicious Vengeance' },
   { entry_id: '084ce734-188d-4019-8620-cd81e218e495', name: 'Weight of Guilt' },
+  // Monk feats, levels 1 to 4 (Player Core 2 pp. 118-121): each changes what Grapple or Flurry of Blows does when you use it, or is an action of its own.
+  { entry_id: 'eeb39873-ca41-46f9-a801-cf20654359cd', name: 'Crushing Grab' },
+  { entry_id: '7773aec6-9a69-4c73-a67b-382e661f71bd', name: 'Deflect Projectile' },
+  { entry_id: 'fbf94d5b-a29c-4415-9aba-b364f4325faf', name: 'Flurry of Maneuvers' },
+  { entry_id: '6c67f71c-b4fa-42ff-9053-d302f5a63f80', name: 'Flying Kick' },
+  { entry_id: '4eefe9e6-193f-4b08-945b-6c27d7bfd5c3', name: 'Stand Still' },
+  { entry_id: 'd73c2bbd-a9b7-4ec8-8a14-f661ff8706ec', name: 'Stunning Blows' },
 ];

@@ -78,6 +78,8 @@ export function armorRules(published) {
     return out;
   }
   for (const s of ['fortitude', 'reflex', 'will']) if (resilient > 0) out.effects.push({ target: `saves.${s}`, value: resilient, bonus_type: 'item' });
+  // Explorer's Clothing isn't armor: "whenever you're not wearing armor" still holds in it.
+  if (category !== 'unarmored') out.effects.push({ target: 'armor.suit', value: 1 });
   out.effects.push({ target: 'armor.worn', value: 1 }, { target: 'armor.rank', from: `rank.armor.${category}`, bonus_type: 'armor_rank' });
   const item = (Number.isFinite(d.ac_bonus?.bonus_value) ? d.ac_bonus.bonus_value : 0) + potency;
   if (item !== 0) out.effects.push({ target: 'ac', value: item, bonus_type: 'item' });
