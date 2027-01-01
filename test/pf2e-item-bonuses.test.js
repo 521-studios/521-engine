@@ -51,9 +51,11 @@ test('an item with no version of its own name waits for one; a version with no r
 test('it says it must be invested, and quotes its activations, the version\'s own too; its innate cantrip is on the sheet', () => {
   const hat = wear([HAT, "Mage's Hat (Greater)"]);
   assert.equal(hat.lines.filter((l) => l.includes('invested, and you can invest 10 items a day')).length, 1);
-  assert.ok(hat.lines.some((l) => l.startsWith("Mage's Hat (Greater): Activate Hat Spell (once per day): \"You doff the hat")));
+  assert.ok(hat.lines.some((l) => l.startsWith("Mage's Hat (Greater): Activate Hat Spell (cast a spell; once per day): \"You doff the hat")));
   assert.ok(!wear([HAT]).lines.some((l) => l.includes('Hat Spell')));
-  assert.ok(wear([GOGGLES]).lines.some((l) => l.includes('Activate Darkvision (One Action; once per day)')));
+  assert.ok(wear([GOGGLES]).lines.some((l) => l.includes('Activate Darkvision (One Action; manipulate; once per day): "')));
+  assert.ok(wear([GOGGLES, 'Obsidian Goggles (Major)']).lines.some((l) => l.includes('Activate Darkvision (One Action; manipulate; once per day), as Obsidian Goggles has it; where this version says otherwise, it counts: "')));
+  assert.ok(wear([BRACELET]).lines.some((l) => l.includes('Activate Jangling Dash (One Action; concentrate; once per day)')), 'a switch says its cost too');
   assert.ok(!wear([TOOLKIT]).lines.some((l) => l.includes('invested')));
   const spells = characterDocument(hat.r, { name: 'X' }).json.stat_block.offense.offensive_actions.filter((a) => a.spells?.spell_type === 'Innate Spells').map((a) => [a.spells.spell_tradition, a.spells.spell_list[0].spells[0].name.toLowerCase()]);
   assert.deepEqual(spells, [['Arcane', 'prestidigitation']]);

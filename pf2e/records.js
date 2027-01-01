@@ -846,20 +846,29 @@ const repeatable = (text) => {
 };
 
 // The version of an item its overlay's versions gives (fc82.101, records/item/bonuses.js): the one named, or with none named the one with the
-// item's own name, or its only one. Its lines and its printed activations, the version's own too, are quoted; a version the overlay doesn't have is quoted whole.
+// item's own name, or its only one. Its lines and its printed activations, the version's own too, are quoted, with activations' { name: fields }
+// for what the book prints and the data lacks; a version the overlay doesn't have is quoted whole, and a name print doesn't have says so.
 function itemVersion(published, { versions, activations, ...overlay }, variant) {
   const sb = published?.stat_block;
   const printed = list(sb?.variants).filter((v) => typeof v?.name === 'string');
+  const names = printed.map((v) => v.name).join(', ');
   const name = variant ?? (!printed.length ? Object.keys(versions)[0] : printed.find((v) => v.name === published.name)?.name);
-  const say = (x) => `${variant ?? published.name}: ${x} Not on the sheet`;
-  if (name === undefined && printed.length) return { ...overlay, not_encoded: [...(overlay.not_encoded ?? []), `Choose a version (${printed.map((v) => v.name).join(', ')}): nothing of it is on the sheet until one is named`] };
   const mine = printed.find((v) => v.name === name);
-  const v = Object.hasOwn(versions, name ?? '') ? versions[name] : { effects: [], lines: [sb?.text, mine?.text].filter((t) => typeof t === 'string' && t.trim()).map((t) => t.replace(/\s+/g, ' ').trim()) };
-  const acts = activations === 'read' ? [] : [sb, mine].flatMap((x) => list(x?.statistics?.abilities)).filter((a) => a?.name === 'Activate' && typeof a.effect === 'string');
-  const how = (a) => [a.action_type?.name, a.frequency, a.trigger && `Trigger ${a.trigger}`, a.requirement && `Requirements ${a.requirement}`].filter(Boolean).join('; ');
+  const only = (line) => ({ ...overlay, not_encoded: [...(overlay.not_encoded ?? []), line] });
+  if (printed.length && !mine) return only(name === undefined ? `Choose a version (${names}): nothing of it is on the sheet until one is named` : `${published.name}: it prints no version "${name}" (${names}). Nothing of it is on the sheet`);
+  if (!printed.length && variant !== undefined && variant !== published.name) return only(`${published.name}: it prints no version "${variant}". Nothing of it is on the sheet`);
+  const print = (t) => t.replace(/(\w)- (?!(?:and|or) )(?=[a-z])/g, '$1-').replace(/\s+/g, ' ').trim(); // a hyphen the data splits at a line's end: "non- human"
+  const say = (x) => `${variant ?? published.name}: ${x} Not on the sheet`;
+  const v = Object.hasOwn(versions, name ?? '') ? versions[name] : { effects: [], lines: [sb?.text, mine?.text].filter((t) => typeof t === 'string' && t.trim()).map(print) };
+  const base = printed[0]?.name;
+  // A better version prints only what changes, so the base's activation has the base's numbers.
+  const acts = [sb, mine].flatMap((x) => list(x?.statistics?.abilities).filter((a) => a?.name === 'Activate' && typeof a.effect === 'string')
+    .map((a) => ({ ...a, ...activations?.[a.activation_name], of: x === sb && mine && name !== base ? base : undefined })));
+  const how = (a) => [a.action_type?.name ?? a.activation_time ?? (list(a.activation_types).map((t) => t?.value).filter(Boolean).join(', ') || undefined), list(a.traits).map((t) => t?.name?.toLowerCase()).filter(Boolean).join(', '),
+    a.frequency, a.cost && `Cost ${a.cost}`, a.trigger && `Trigger ${a.trigger}`, a.requirement && `Requirements ${a.requirement}`].filter(Boolean).join('; ');
   const invested = list(sb?.traits).some((t) => t?.name === 'Invested') ? [`${variant ?? published.name}: its magic works only while it's invested, and you can invest 10 items a day. The sheet doesn't check it`] : [];
   return { ...overlay, effects: [...(overlay.effects ?? []), ...v.effects], not_encoded: [...invested, ...(overlay.not_encoded ?? []), ...v.lines.map((l) => say(`"${l}"`)),
-    ...acts.map((a) => say(`Activate${a.activation_name ? ` ${a.activation_name}` : ''}${how(a) ? ` (${how(a)})` : ''}: "${a.effect}"`))] };
+    ...acts.map((a) => say(`Activate${a.activation_name ? ` ${a.activation_name}` : ''}${how(a) ? ` (${how(a)})` : ''}${a.of ? `, as ${a.of} has it; where this version says otherwise, it counts` : ''}: "${print(a.effect)}"`))] };
 }
 
 // AoN links the older Wild Empathy, a Ranger's, with Animal Empathy (Druid): two classes' feats, not one feat's versions.
@@ -880,7 +889,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   const traits = (Array.isArray(body?.traits) ? body.traits : []).map((t) => t?.name).filter((n) => typeof n === 'string' && n !== '').map(entryId);
   // A snare's entry on the formulas list (fc82.65), by name, so both editions are one formula; a grade is a formula of its own.
   const snare = published?.type === 'equipment' && traits.includes('snare');
-  const level = (snare ? (body.variants ?? []).find((v) => v?.name === variant)?.level : undefined) ?? body?.level;
+  const level = (published?.type === 'equipment' ? list(body?.variants).find((v) => v?.name === variant)?.level : undefined) ?? body?.level;
   const own = {
     ...((published?.['entry-id'] ?? published?.['game-id']) !== undefined ? { id: published['entry-id'] ?? published['game-id'] } : {}),
     ...(typeof published?.name === 'string' ? { name: published.name } : {}),
