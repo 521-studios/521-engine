@@ -28,7 +28,7 @@ export default {
   // multiple_attack is a lower multiple attack penalty (Flurry, fc82.64): two of them don't add, the lowest penalty counts.
   // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
   // #115). An increase ("+10 feet") is untyped and adds on top.
-  stacking: { status: 'highest', striking: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', familiar_abilities: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', armor_rank: 'highest', multiple_attack: 'highest', snares: 'highest', die_step: 'highest', ancestry_speed: 'highest', condition_value: 'highest', finesse_clumsy: 'highest', untrained: 'highest', cursebound_max: 'highest' },
+  stacking: { dex_cap: 'highest', status: 'highest', striking: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', familiar_abilities: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', armor_rank: 'highest', multiple_attack: 'highest', snares: 'highest', die_step: 'highest', ancestry_speed: 'highest', condition_value: 'highest', finesse_clumsy: 'highest', untrained: 'highest', cursebound_max: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
@@ -43,7 +43,7 @@ export default {
     // access to; dc_min the least save DC of a snare you set; survival above 0, Survival can stand for Crafting. The rest are switches a feat sets.
     formulas: { list: true }, 'snares.access': { list: true }, 'snares.crafting': { base: 0 }, 'snares.dc_min': { base: 0 }, 'snares.vicious': { base: 0 }, 'snares.survival': { base: 0 }, 'snares.ubiquitous': { base: 0 }, 'snares.plentiful': { base: 0 },
     // Alchemy (fc82.98.5): the day's items, the most vials and how many 10 minutes regain, your class DC once infused items can use it. The rest are a research field's.
-    ...Object.fromEntries(['items', 'vials', 'vials_regained', 'save_dc', 'mutagen_hp', 'crafting_for_medicine', 'splash', 'poison_vial', 'bomber_vials'].map((n) => [`alchemy.${n}`, { base: 0 }])), 'alchemy.acid_vial': { base: 1 },
+    ...Object.fromEntries(['items', 'vials', 'vials_regained', 'save_dc', 'mutagen_hp', 'two_mutagens', 'crafting_for_medicine', 'splash', 'poison_vial', 'bomber_vials'].map((n) => [`alchemy.${n}`, { base: 0 }])), 'alchemy.acid_vial': { base: 1 },
     // The Druid orders you're a member of: an animal companion's access reads it for anyone.
     'druid.orders': { list: true },
     // Above 0 for a Ranger, for a rule that only a Ranger uses.
@@ -86,6 +86,8 @@ export default {
     'armor.unarmored_bonus': { base: 0 },
     // Above 0 in light, medium or heavy armor.
     'armor.suit': { base: 0 },
+    'armor.cumulative': { base: 0 }, // Scaly Hide's or Mountain Stance's bonus to AC, for another item bonus to compare with
+    'armor.dex_cap': { base: 0 }, // what's worn caps Dexterity at, 99 if nothing; read only while armor.worn is above 0
     'armor.quiet': { base: 0 }, // Armored Stealth
     // Your rank in what you wear, or in unarmored defense (Outwit, fc82.64).
     'armor.rank': { base: 0 },

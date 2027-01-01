@@ -29,9 +29,9 @@ export default [
     not_encoded: ['Monastic Weaponry: "You gain access to uncommon weapons with the monk trait". Not checked',
       'Monastic Weaponry: "If you have familiarity with an agile or finesse weapon (such as from the Catfolk Weapon Familiarity feat), that weapon also gains the monk trait for you." Not on the sheet'] },
   // Mountain Stance. Its item bonus "is cumulative with armor potency runes on your explorer's clothing, mystic armor, and bands of force", so it's untyped here.
-  // ponytail: any other item bonus to AC you have unarmored would add up too; none is on the sheet.
+  // ponytail: any other item bonus to AC you have unarmored would add up too, unless it's AC_BEYOND, as Drakeheart Mutagen's is.
   stance('21c7c4cc-d859-4336-a93e-6157d4d6e975', MOUNTAIN, 'falling_stone', "You must be unarmored and touching the ground to enter this stance. The only Strikes you can make are falling stone unarmed attacks. The stance's +4 item bonus to AC is cumulative with armor potency runes on your explorer's clothing, mystic armor, and bands of force.",
-    [on(MOUNTAIN, 'ac', 4), { target: 'ac', compute: DEX_LOST, situation: `in ${MOUNTAIN}` }, ...['speed', ...SPEEDS.map((s) => `speed.${s}`)].map((s) => on(MOUNTAIN, s, -5)),
+    [on(MOUNTAIN, 'ac', 4), { target: 'armor.cumulative', value: 4, bonus_type: 'item', situation: `in ${MOUNTAIN}` }, { target: 'ac', compute: DEX_LOST, bonus_type: 'dex_cap', situation: `in ${MOUNTAIN}` }, ...['speed', ...SPEEDS.map((s) => `speed.${s}`)].map((s) => on(MOUNTAIN, s, -5)),
       ...['ac', 'saves.fortitude', 'saves.reflex', 'saves.will'].map((target) => ({ target, value: 2, bonus_type: 'circumstance', situation: MOVED }))]),
   // Qi Spells: "You can select this feat more than once, choosing a different spell each time" (Archives of Nethys, 2027-01-01; pfsrd2-data lacks it, bd_521Studios-rftx6).
   // The tradition is picked once, with the first qi spell: a copy asks while none has answered, and the one that did keeps its answer. Two answers

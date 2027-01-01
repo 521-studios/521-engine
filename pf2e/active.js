@@ -9,8 +9,8 @@ export const activeSource = (id) => `pf2e:active:${id}`;
 const RANK = (r) => Number.isInteger(r) && r >= 1 && r <= 10;
 function check(active, recordFor) {
   const ok = Array.isArray(active) && active.every((a) => isObject(a) && typeof a.id === 'string' && a.id !== '' && isObject(a.ref) && (a.variant === undefined || typeof a.variant === 'string')
-    && (a.rank === undefined || RANK(a.rank)) && (a.picks === undefined || isObject(a.picks)));
-  if (!ok) throw new Error('play takes active: [{ id, ref, variant?, rank? (1 to 10), picks? }]');
+    && (a.rank === undefined || RANK(a.rank)) && (a.picks === undefined || isObject(a.picks)) && ['benefit', 'together'].every((k) => a[k] === undefined || typeof a[k] === 'boolean'));
+  if (!ok) throw new Error('play takes active: [{ id, ref, variant?, rank? (1 to 10), picks?, benefit?, together? }]');
   const twice = active.find((a, i) => active.findIndex((b) => b.id === a.id) !== i);
   if (twice) throw new Error(`active has two entries with the id ${twice.id}`);
   if (active.length && typeof recordFor !== 'function') throw new Error('play takes recordFor with active: the function build() takes');
@@ -24,36 +24,87 @@ function blockOf({ rank, variant }, record) {
   const cast = Math.max(rank ?? 0, record.level ?? 0);
   const at = ranks ? Math.max(...Object.keys(ranks).map(Number).filter((r) => r <= cast)) : undefined;
   const own = grades ? grades[variant] : ranks?.[at] ?? {};
+  const parts = [base, own];
   const size = ranks ? cast : record.level ?? 0; // of two of one effect, the higher counts
-  return { size, block: { ...base, ...own, effects: [...list(base.effects), ...list(own.effects)], text: [...list(base.text), ...list(own.text)] } };
+  const all = (key) => parts.flatMap((p) => list(p[key]));
+  return { size, block: { duration: own.duration ?? base.duration, drawbacks: base.drawbacks ?? {}, once: own.once ?? base.once, ...Object.fromEntries(['effects', 'text', 'choices', 'strikes'].map((k) => [k, all(k)])) } };
+}
+
+// A choice's options on this character: 'skills' is every skill, 'int_skills' the Intelligence-based, 'trained_skills' those it's trained in.
+function optionsOf({ options }, graph) {
+  if (Array.isArray(options)) return options;
+  const skills = graph.names().filter((n) => n.startsWith('rank.skills.')).map((n) => n.slice('rank.skills.'.length)).filter((s) => graph.hasNode(`skills.${s}`));
+  return skills.filter((s) => (options === 'int_skills' ? graph.explain(`skills.${s}`).data?.attribute === 'int' : options === 'trained_skills' ? graph.resolve(`rank.skills.${s}`) > 0 : true));
+}
+
+const traitsOf = (record) => list(record.json?.stat_block?.traits ?? record.json?.spell?.traits ?? record.json?.traits).map((t) => String(t?.name).toLowerCase());
+
+// "A target can't be under the effect of more than one polymorph effect at a time": each in the order they started, the newest ends the one before. With the Mutagenist's
+// greater field discovery a second mutagen joins the first, a third takes away one's benefit, and another polymorph effect both's; their drawbacks stay. The same one
+// twice counts once, the higher. Sets lost (the reason it doesn't count) or benefit.
+function clash(polymorph, twoMutagens) {
+  let live = [];
+  const end = (which) => { for (const e of live.filter((x) => !x.together && which(x))) e.lost = 'polymorph'; live = live.filter((e) => !e.lost); };
+  for (const e of polymorph) {
+    const same = live.findIndex((x) => x.record === e.record);
+    if (same >= 0) {
+      const [loser, winner] = e.size > live[same].size ? [live[same], e] : [e, live[same]];
+      loser.lost = 'weaker';
+      live[same] = winner;
+      continue;
+    }
+    const mutagens = live.filter((x) => x.mutagen && !x.together);
+    if (!e.together) {
+      if (twoMutagens && e.mutagen) end((x) => !x.mutagen);
+      else if (twoMutagens && mutagens.length > 1) { end((x) => !x.mutagen); for (const x of mutagens) x.benefit = false; }
+      else end(() => true);
+    }
+    live.push(e);
+    for (const x of live.filter((y) => y.mutagen && !y.together && y.benefit).slice(0, -2)) x.benefit = false;
+  }
 }
 
 // { loaded: the objects to load, entries: switches.active, unused: [{ active: id, reason }] }.
-export function activeEffects(active, recordFor) {
+export function activeEffects(active, recordFor, graph) {
   check(active, recordFor);
   const unused = [];
+  const polymorphs = [];
   const counted = new Map(); // an effect, with what was picked for it -> its entry
   for (const a of active) {
     const record = recordFor({ ...a.ref, ...(a.variant !== undefined ? { variant: a.variant } : {}) });
     const { reason, size, block } = blockOf(a, record);
     if (reason) { unused.push({ active: a.id, reason }); continue; }
-    const picks = Object.fromEntries(list(block.choices).filter((c) => c.options.includes(a.picks?.[c.id])).map((c) => [c.id, a.picks[c.id]]));
-    const open = list(block.choices).filter((c) => !Object.hasOwn(picks, c.id));
-    const fill = (e) => ({ ...e, target: e.target.replace(/\{(\w+)\}/g, (all, id) => picks[id] ?? all) });
-    const one = { id: a.id, name: record.active.grades ? a.variant : record.name, size, open, block, effects: block.effects.map(fill).filter((e) => !e.target.includes('{')) };
-    const key = JSON.stringify([record.id, picks, open.length ? a.id : 0]); // not answered yet, so it may differ from another
+    const polymorph = traitsOf(record).includes('polymorph');
+    const choices = [...block.choices, ...list(block.drawbacks.choices)].map((c) => ({ ...c, options: optionsOf(c, graph) }));
+    const picks = Object.fromEntries(choices.filter((c) => c.options.includes(a.picks?.[c.id])).map((c) => [c.id, a.picks[c.id]]));
+    const one = { id: a.id, record: record.id, name: record.active.grades ? a.variant : record.name, size, block, choices, picks, polymorph, mutagen: traitsOf(record).includes('mutagen'), benefit: a.benefit !== false, together: a.together === true };
+    if (polymorph) { polymorphs.push(one); continue; }
+    const open = choices.some((c) => !Object.hasOwn(picks, c.id));
+    const key = JSON.stringify([record.id, picks, open ? a.id : 0]); // not answered yet, so it may differ from another
     const had = counted.get(key);
     if (had) unused.push({ active: (had.size >= size ? one : had).id, reason: 'weaker' });
     if (!had || size > had.size) counted.set(key, one);
   }
   const order = new Map(active.map((a, i) => [a.id, i]));
-  const kept = [...counted.values()].sort((a, b) => order.get(a.id) - order.get(b.id));
+  clash(polymorphs, graph.hasNode('alchemy.two_mutagens') && graph.resolve('alchemy.two_mutagens') > 0);
+  for (const { id, lost } of polymorphs) if (lost) unused.push({ active: id, reason: lost });
+  const kept = [...counted.values(), ...polymorphs.filter((e) => !e.lost)].sort((a, b) => order.get(a.id) - order.get(b.id)).map(({ id, name, block, choices, picks, benefit }) => {
+    const parts = [...(benefit ? [block] : []), block.drawbacks];
+    const fill = (e) => JSON.parse(JSON.stringify(e).replace(/\{(\w+)\}/g, (whole, c) => picks[c] ?? whole));
+    const own = new Set(parts.flatMap((p) => list(p.choices)).map((c) => c.id));
+    const once = Object.assign({}, ...parts.map((p) => p.once ?? {}));
+    if (once.damage?.times_level) once.damage = once.damage.times_level * graph.resolve('level');
+    return { id, name, duration: block.duration, effects: parts.flatMap((p) => list(p.effects)).map(fill).filter((e) => !/\{\w+\}/.test(e.target)), strikes: benefit ? block.strikes : [],
+      entry: { open: choices.filter((c) => own.has(c.id) && !Object.hasOwn(picks, c.id)), once, text: parts.flatMap((p) => list(p.text)), ...(benefit ? {} : { benefit: false }) } };
+  });
   return {
     loaded: kept.map(({ id, name, effects }) => ({ id: activeSource(id), name, type: 'active', effects })),
-    entries: kept.map(({ id, name, open, block: { duration, once, text } }) => ({ id, name, ...(duration ? { duration } : {}), ...(open.length ? { open } : {}), ...(once ? { once } : {}), ...(text.length ? { text } : {}) })),
+    // A Strike it gives is an application of its own, for this sheet alone.
+    strikes: kept.flatMap(({ id, strikes }) => strikes.map((s) => ({ path: `active/${id}/${s.id}`, active: id, record: { id: `${activeSource(id)}:${s.id}`, type: 'active', ...s.record } }))),
+    entries: kept.map(({ id, name, duration, entry: { open, once, text, ...rest } }) => ({ id, name, ...(duration ? { duration } : {}), ...rest, ...(open.length ? { open } : {}), ...(Object.keys(once).length ? { once } : {}), ...(text.length ? { text } : {}) })),
     unused,
   };
 }
 
 // Every published record with active rules, for a host to search: its entry_id, the grades to name, whether a rank matters, and what it asks.
-export const activeRecords = () => OVERLAYS.filter((o) => o.active).map(({ entry_id, active: { grades, ranks, choices } }) => ({ entry_id, ...(grades ? { grades: Object.keys(grades) } : {}), ...(ranks ? { ranks: Object.keys(ranks).map(Number) } : {}), ...(choices ? { choices } : {}) }));
+export const activeRecords = () => OVERLAYS.filter((o) => o.active).map(({ entry_id, active: { grades, ranks, choices = [], drawbacks } }) => ({ entry_id, ...(grades ? { grades: Object.keys(grades) } : {}), ...(ranks ? { ranks: Object.keys(ranks).map(Number) } : {}), ...(choices.length || drawbacks?.choices ? { choices: [...choices, ...list(drawbacks?.choices)] } : {}) }));

@@ -52,7 +52,7 @@ const whileUnarmored = ({ graph, args }) => (graph.resolve('armor.worn') > 0 ? 0
 
 // Weapon specialization (the Fighter, Player Core p. 139; 20 classes print it): extra damage by the Strike's rank,
 // 2/3/4 at expert/master/legendary, and 4/6/8 with greater weapon specialization; nothing below expert.
-const weaponSpecialization = ({ graph, args }) => [[0, 0, 0, 0, 0], [0, 0, 2, 3, 4], [0, 0, 4, 6, 8]][graph.resolve('weapon_specialization')]?.[graph.resolve(args.rank)] ?? 0;
+const weaponSpecialization = ({ graph, args }) => [[0, 0, 0, 0, 0], [0, 0, 2, 3, 4], [0, 0, 4, 6, 8]][Math.min(2, graph.resolve('weapon_specialization') + (args.more ?? 0))]?.[graph.resolve(args.rank)] ?? 0;
 
 // Armor's Dex cap (Armor Class, Player Core p. 271): Dex counts up to the cap.
 const dexCap = ({ graph, args }) => Math.min(graph.resolve('attributes.dex'), args.cap);
@@ -147,14 +147,20 @@ const perDie = ({ graph, target, args }) => args.by * graph.resolve(target.repla
 
 // A value that counts only while a node is 0 (fc82.98.2: Incredible Movement, "whenever you're not wearing armor").
 const unlessNode = ({ graph, args }) => (graph.resolve(args.node) > 0 ? 0 : args.value);
-// What a Dexterity cap of +0 takes off AC (Mountain Stance, Player Core 2 p. 119): the Dexterity that counts there now. Explorer's Clothing,
-// all you can wear in the stance, caps it at 5.
-// cap: another cap (Scaly Hide's +3); suit: false, and it's nothing in armor. back: gives it back, for a stance with its own cap.
+// What a Dexterity cap of +0 takes off AC (Mountain Stance, Player Core 2 p. 119): the Dexterity that counts there now,
+// which what you wear may cap already.
+// cap: another cap (Scaly Hide's +3); suit: false, and it's nothing in armor. Each line has bonus_type dex_cap, so of several the lowest cap counts.
 const dexLost = ({ graph, args }) => {
   if (args?.suit === false && graph.resolve('armor.suit') > 0) return 0;
-  const lost = Math.max(0, Math.min(graph.resolve('attributes.dex'), graph.resolve('armor.worn') > 0 ? 5 : Infinity) - (args?.cap ?? 0));
-  return args?.back === true ? lost : -lost;
+  return -Math.max(0, Math.min(graph.resolve('attributes.dex'), graph.resolve('armor.worn') > 0 ? graph.resolve('armor.dex_cap') : Infinity) - (args?.cap ?? 0));
 };
+// An item bonus to AC beside Scaly Hide's or Mountain Stance's (Drakeheart Mutagen's): those add up only with what they name, so the higher of the two counts.
+const acBeyond = ({ graph, args }) => Math.max(0, args.value - graph.resolve('armor.cumulative'));
+// Untrained in a skill you're trained in (Silvertongue Mutagen): its proficiency bonus, taken off.
+const untrainedNow = ({ graph, args }) => { const r = graph.resolve(args.rank); return r > 0 ? -(2 * r + graph.resolve('level')) : 0; };
+// Dexterity-based attack rolls (Quicksilver Mutagen), on a finesse attack: while it uses Dexterity.
+// ponytail: compares the modifiers alone; a bonus that would make the lower Dexterity the better choice isn't weighed.
+const finesseDexOnly = ({ graph, args }) => (graph.resolve('attributes.dex') >= graph.resolve('attributes.str') ? args.value : 0);
 // Half a node, rounded down (fc82.98.3: Rage's damage with an agile weapon).
 const half = ({ graph, args }) => Math.floor(graph.resolve(args.node) / 2);
 
@@ -175,21 +181,24 @@ const untrainedLevel = ({ graph, args }) => (graph.resolve(args.rank) > 0 ? 0 : 
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:82c58646b5cb': strikeRank, 'cmp:d83fea3f596e': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
-  'cmp:86ceefc8fb85': weaponSpecialization,
+  'cmp:b06d357768fe': weaponSpecialization,
   'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed,
   'cmp:3569ab09f1df': splashInstead, 'cmp:447aa816e94c': whenNode, 'cmp:e59d9f47ca56': whenRanked, 'cmp:ccb3cb8ff29f': armorCheck,
   'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
   'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
-  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:25972965278a': dexLost, 'cmp:eb6870c366c5': half,
-  'cmp:180217c2bb06': intInstead, 'cmp:f90c991262e7': untrainedLevel };
+  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:28c43d58157c': dexLost, 'cmp:eb6870c366c5': half,
+  'cmp:180217c2bb06': intInstead, 'cmp:f90c991262e7': untrainedLevel, 'cmp:8e6e00337df0': untrainedNow, 'cmp:c39a06e728f6': finesseDexOnly, 'cmp:6b76a0454eb7': acBeyond };
+export const AC_BEYOND = 'cmp:6b76a0454eb7';
+export const UNTRAINED_NOW = 'cmp:8e6e00337df0';
+export const FINESSE_DEX_ONLY = 'cmp:c39a06e728f6';
 export const INT_INSTEAD = 'cmp:180217c2bb06';
 export const UNTRAINED_LEVEL = 'cmp:f90c991262e7';
 export const SPLASH_INSTEAD = 'cmp:3569ab09f1df';
 export const HALF = 'cmp:eb6870c366c5';
 export const UNLESS_NODE = 'cmp:1eeeddf87235';
-export const DEX_LOST = 'cmp:25972965278a';
+export const DEX_LOST = 'cmp:28c43d58157c';
 export const LEVEL_VALUE = 'cmp:633e45e7d9dd';
 export const PER_DIE = 'cmp:a7c4ca998d78';
 export const HP_CON_SHARE = 'cmp:082031233884';
@@ -202,7 +211,7 @@ export const STRIKE_PROFICIENCY = 'cmp:d83fea3f596e';
 export const FINESSE = 'cmp:1f4dc005fb0e';
 export const CLASS_HP = 'cmp:63eecabb9533';
 export const WHILE_UNARMORED = 'cmp:71c41d23f5fe';
-export const WEAPON_SPECIALIZATION = 'cmp:86ceefc8fb85';
+export const WEAPON_SPECIALIZATION = 'cmp:b06d357768fe';
 export const DEX_CAP = 'cmp:74d8361084bb';
 export const ARMOR_SPEED = 'cmp:171ff5eba391';
 export const WHEN_NODE = 'cmp:447aa816e94c';

@@ -2,8 +2,9 @@
 // pp. 258-264, Player Core 2 pp. 285-303, Player Core pp. 318-370. play() applies a record's `active` while the host lists it (pf2e/active.js); nothing here counts
 // while the item is only carried or the spell only known.
 // active: { duration, effects, once, text, choices }, all optional, and grades: { printed name: the same fields } or ranks: { spell rank: the same }, added to
-// them. Of ranks, the highest at or below the one cast counts. {<choice id>} in a target is that choice's pick.
-import { DEX_LOST, HALF, UNLESS_NODE } from '../../modules.js';
+// them. drawbacks: the same fields for a mutagen's Drawback, which stays when its benefit is lost. strikes: unarmed attacks it gives. Of ranks, the highest at or below the one cast counts. {<choice id>} in a target is that choice's pick.
+import { AC_BEYOND, DEX_LOST, FINESSE_DEX_ONLY, HALF, PER_DIE, UNLESS_NODE, UNTRAINED_NOW } from '../../modules.js';
+import { strikeRules } from '../../strikes.js';
 
 const SAVES = ['saves.fortitude', 'saves.reflex', 'saves.will'];
 const ATTACKS = ['strikes.*.*.attack', 'spells.innate_attack', 'spellcasting.*.attack'];
@@ -20,7 +21,56 @@ const AT_ONCE = (what, done) => `When you drink it, you can immediately attempt 
 const protects = (name, against, done, text = []) => ({ text, duration: against === 'poisons' ? '6 hours' : '24 hours', ...graded(name, [['Lesser', 2], ['Moderate', 3], ['Greater', 4], ['Major', 4, AT_ONCE(against.slice(0, -1), done)]],
   (n, text) => ({ effects: [item('saves.fortitude', n, { against })], ...(text ? { text: [text] } : {}) })) });
 
+const penalty = (targets, value, on = {}) => targets.map((target) => ({ target, value, ...on }));
+const skills = (...names) => names.map((s) => `skills.${s}`);
+const MENTAL = 'mental effects';
+const upgrade = (id, save, from, to, text, more = {}) => ({ target: `degrees.saves.${save}`, op: 'add', entry: { id, from, to, ...more, text } });
+const LASTS = ['1 minute', '10 minutes', '1 hour', '1 hour'];
+const GRADES = ['Lesser', 'Moderate', 'Greater', 'Major'];
+// A mutagen: each grade's item bonus is +1 to +4, and its duration the one above, in all seven (Player Core 2 pp. 289-290).
+const mutagen = (name, fn, drawbacks, rest = {}) => ({ ...rest, drawbacks, grades: Object.fromEntries(GRADES.map((g, i) => [`${name} (${g})`, { duration: LASTS[i], ...fn(i + 1, i) }])) });
+// Its claw and jaws, built as any unarmed attack is. "Striking runes don't modify the damage": they have none of an item's runes. more: Major's weapon specialization, one step up.
+const BRAWLING = { name: 'Brawling', type: 'weapon_group', text: 'The target must succeed at a Fortitude save against your class DC or be slowed 1 until the end of your next turn.' };
+const beast = (name, count, die, type, traits, more) => {
+  const json = { name, type: 'weapon', stat_block: { traits: [...traits, 'Unarmed'].map((t) => ({ name: t })), statistics: { category: 'Unarmed' },
+    offense: { weapon_modes: [{ subtype: 'melee', weapon_group: BRAWLING, damage: [{ damage_type: type, dice_count: count, die_size: die, formula: `${count}d${die}` }] }] } } };
+  const { strikes, nodes, damage, effects } = strikeRules(json, { melee: { mode: 'melee' } });
+  return { id: name.toLowerCase(), record: { json, strikes, nodes, damage, effects: effects.map((e) => (more && e.args?.rank && e.target.endsWith('.damage.0.flat') ? { ...e, args: { ...e.args, more } } : e)) } };
+};
+
 export default [
+  // Mutagens, Player Core 2 pp. 289-290.
+  { entry_id: '43967205-6284-4d72-8308-f18a64f12b85', active: mutagen('Bestial Mutagen', (n, i) => ({ effects: [item('skills.athletics', n), item('strikes.*.*.attack', n, { where: { category: 'unarmed' } })],
+    strikes: [beast('Claw', i + 1, [4, 6, 8, 8][i], 'slashing', ['Agile'], i === 3 ? 1 : 0), beast('Jaws', i + 1, [6, 8, 10, 10][i], 'piercing', [], i === 3 ? 1 : 0)] }),
+  { effects: penalty(['saves.reflex', ...skills('acrobatics', 'stealth')], -2) }) },
+  { entry_id: '7dd04a32-77c7-46d8-a29a-1b50eb26aadf', active: mutagen('Cognitive Mutagen', (n, i) => ({
+    effects: [item('skills.*', n, { where: { attribute: 'int' } }), ...skills('medicine', 'nature', 'religion').map((s) => item(s, n, { situation: 'to Recall Knowledge' })), ...(i > 1 ? [{ target: 'rank.skills.{trained}', op: 'rank', value: 1 }] : [])],
+    ...(i > 1 ? { choices: [{ id: 'trained', options: i === 2 ? 'int_skills' : 'skills', text: `You become trained in one ${i === 2 ? 'Intelligence-based ' : ''}skill, chosen at creation.` }] } : {}) }),
+  { effects: [...penalty(['strikes.*.*.attack', ...skills('athletics', 'acrobatics')], -2)], text: ['You can carry 2 less Bulk than normal before becoming encumbered, and the maximum Bulk you can carry is reduced by 4.'] },
+  { text: ['Your critical failures on Recall Knowledge checks become failures instead.'] }) },
+  { entry_id: '6e5e1fd8-86c0-4b3c-96c8-12e2df2f8de3', active: mutagen('Drakeheart Mutagen', (n, i) => ({ duration: `${LASTS[i]} or until you use Final Surge, whichever comes first`, effects: [{ target: 'ac', compute: AC_BEYOND, args: { value: n + 3 }, bonus_type: 'item' }, item('perception', n)] }), { effects: [...penalty(['saves.will', 'saves.reflex'], -1), { target: 'skills.*', value: -1, situation: 'to Recall Knowledge' }] },
+    { effects: [{ target: 'ac', compute: DEX_LOST, args: { cap: 2 }, bonus_type: 'dex_cap' }], text: ['Final Surge [one-action]: You Stride twice. The drakeheart mutagen\'s duration ends.'] }) },
+  { entry_id: 'f5e1577c-9985-4ca9-a08b-7c4c271b9763', active: mutagen('Juggernaut Mutagen', (n, i) => ({ once: { temp_hp: [5, 10, 30, 45][i] }, effects: [item('saves.fortitude', n),
+    ...(i > 1 ? [upgrade('juggernaut-mutagen', 'fortitude', 'success', 'critical_success', 'When you roll a success on a Fortitude save, you get a critical success instead.')] : []),
+    ...(i > 2 ? [upgrade('juggernaut-mutagen-failure', 'fortitude', 'critical_failure', 'failure', 'Your critical failures on Fortitude saves become failures instead.')] : [])] }),
+  { effects: penalty(['saves.will', 'perception'], -2), text: ['You take a –2 penalty to initiative rolls. Perception has it already; take it off another skill you roll.'] },
+  { text: ["Whenever you're at maximum Hit Points for at least 1 minute, you regain the temporary Hit Points."] }) },
+  { entry_id: '4192a537-16ed-42ed-8dc6-c463930c749e', active: mutagen('Quicksilver Mutagen', (n) => ({ effects: [...skills('acrobatics', 'stealth', 'thievery').map((s) => item(s, n)), item('saves.reflex', n), item('strikes.*.*.attack', n, { where: { attribute: 'dex' } }),
+    { target: 'strikes.*.*.attack', compute: FINESSE_DEX_ONLY, args: { value: n }, bonus_type: 'item', where: { kind: 'melee', traits: 'finesse' } }, status('speed', 5 * n)] }),
+  { once: { damage: { times_level: 2 } }, effects: penalty(['saves.fortitude'], -2), text: ["You can't recover Hit Points lost in this way by any means while the mutagen lasts."] }) },
+  { entry_id: '1808c42b-09bb-4855-9387-efa4a9f1b3d9', active: mutagen('Serene Mutagen', (n, i) => ({ effects: [...['saves.will', 'perception', ...skills('medicine', 'nature', 'religion', 'survival')].map((t) => item(t, n)), ...(i < 3 ? [item('saves.will', n + 1, { against: MENTAL })] : []),
+    ...(i > 1 ? [upgrade('serene-mutagen', 'will', 'success', 'critical_success', 'When you roll a success on a Will save against a mental effect, you get a critical success instead.', { traits: ['mental'] })] : []),
+    ...(i > 2 ? [upgrade('serene-mutagen-failure', 'will', 'critical_failure', 'failure', 'Your critical failures on Will saves against mental effects become failures instead.', { traits: ['mental'] })] : [])] }),
+  { effects: [...penalty(ATTACKS, -1), ...penalty(['spellcasting.*.dc', 'spells.innate_dc'], -1, { situation: 'for offensive spells' }), { target: 'strikes.*.*.damage.*.flat', compute: PER_DIE, args: { by: -1 } }],
+    // Every attack roll, as Bendy-Arm Mutagen's same wording means (pm-521-studios, 2027-01-01); print doesn't settle it.
+    text: ['The –1 to attack rolls counts on every attack here. Print ("attack rolls and save DCs of offensive spells") can also be read as spell attacks only.', "The –1 penalty per damage die also applies to spell damage, which isn't on the sheet."] }) },
+  { entry_id: 'aee71925-e294-4ac2-8cee-af745a826e9f', active: mutagen('Silvertongue Mutagen', (n) => ({ effects: skills('deception', 'diplomacy', 'intimidation', 'performance').map((s) => item(s, n)) }),
+  { effects: [{ target: 'skills.*', value: -2, where: { attribute: 'int' } }, { target: 'skills.{untrained}', compute: UNTRAINED_NOW, args: { rank: 'rank.skills.{untrained}' } }],
+    choices: [{ id: 'untrained', options: 'trained_skills', text: "Choose one skill in which you're trained; for the duration, you become untrained in that skill." }] },
+  { text: ['Your critical failures with Deception, Diplomacy, Intimidation and Performance become failures instead.'] }) },
+  // A polymorph elixir, Player Core 2 p. 287.
+  { entry_id: '364cff07-11df-4a85-b473-8b10aeb5ebb7', active: { effects: [speed('swim', { value: 20 })], ...graded('Sea Touch Elixir', [['Lesser', '10 minutes'], ['Moderate', '1 hour', ['You can breathe underwater.']], ['Greater', '24 hours', ['You can breathe underwater.']]], (duration, text) => ({ duration, ...(text ? { text } : {}) })) } },
+
   // Elixirs, Player Core 2 pp. 286-288.
   { entry_id: '0cdb1ceb-4829-4a97-b3d4-80ef457aaee7', active: protects('Antidote', 'poisons', 'the poison is neutralized') },
   { entry_id: '9e87764b-fe3b-49d4-859b-2c638d7db18d', active: protects('Antiplague', 'diseases', 'you’re cured of the disease', ["This applies to your daily save against a disease's progression."]) },
@@ -49,6 +99,6 @@ export default [
   { entry_id: '2a570f2c-3933-4fa1-9a20-3882589c4a50', active: { duration: '1 round', effects: [...ATTACKS.map((t) => status(t, 1)), status('strikes.*.*.damage.0.flat', 1, { where: { main: true } }), ...SAVES.map((s) => status(s, 1, { against: FEAR }))],
     text: ['The bonus to damage rolls also counts on a spell\'s damage, which isn\'t on the sheet.'] } },
   // "a maximum Dexterity modifier of +5 ... you use your unarmored proficiency": with armor on, none of its AC counts here.
-  { entry_id: '31230271-6c02-483a-8d0d-aad31ccab5e3', active: { duration: 'until your next daily preparations', effects: [{ target: 'ac', compute: DEX_LOST, args: { cap: 5, suit: false } }], text: ['Its AC isn\'t counted while you wear armor: the spell uses your unarmored proficiency.'],
+  { entry_id: '31230271-6c02-483a-8d0d-aad31ccab5e3', active: { duration: 'until your next daily preparations', effects: [{ target: 'ac', compute: DEX_LOST, args: { cap: 5, suit: false }, bonus_type: 'dex_cap' }], text: ['Its AC isn\'t counted while you wear armor: the spell uses your unarmored proficiency.'],
     ranks: Object.fromEntries([[1, 1, 0], [4, 1, 1], [6, 2, 1], [8, 2, 2], [10, 3, 3]].map(([rank, ac, save]) => [rank, { effects: [{ target: 'ac', compute: UNLESS_NODE, args: { node: 'armor.suit', value: ac }, bonus_type: 'item' }, ...(save ? [item('saves.*', save)] : [])] }])) } },
 ];

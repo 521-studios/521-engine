@@ -262,9 +262,10 @@ export default [
   lineage('occult', 'occultism', { grants: [{ id: 'oddity-identification', level: 1, feat_kind: 'skill', ref: { name: 'Oddity Identification', entry_id: '64c5a043-0839-4b53-9d32-9af5af07ccc2', game_id: '716b99aecb69307498ed085ffd195bff', version: '1.0', book: 'Player Core', page: 259 } }] }),
   lineage('primal', 'nature', { effects: [says('primal_dragonblood', 'Primal Dragonblood', 'You can use Nature to Sense Direction and Subsist in the wilds.')] }),
   // Scaly Hide: "The item bonus to AC from these scales is cumulative with" the item bonuses you can have in no armor, so it has no type here.
-  { entry_id: '556ac79e-cd5f-446f-91d1-02ad83c1468e', effects: [...[1, 5].map((level) => ({ target: 'ac', compute: UNLESS_NODE, args: { node: 'armor.suit', value: 1 }, level })), { target: 'ac', compute: DEX_LOST, args: { cap: 3, suit: false } },
-    // Mountain Stance's +4 is an item bonus too, and the higher counts, with the stance's own cap: in it, all of this comes off.
-    ...[...[1, 5].map((level) => ({ compute: UNLESS_NODE, args: { node: 'armor.suit', value: -1 }, level })), { compute: DEX_LOST, args: { cap: 3, suit: false, back: true } }].map((e) => ({ target: 'ac', ...e, situation: 'in Mountain Stance', if_on: [MOUNTAIN_STANCE] })),
+  { entry_id: '556ac79e-cd5f-446f-91d1-02ad83c1468e', effects: [...[1, 5].map((level) => ({ target: 'ac', compute: UNLESS_NODE, args: { node: 'armor.suit', value: 1 }, level })), { target: 'ac', compute: DEX_LOST, args: { cap: 3, suit: false }, bonus_type: 'dex_cap' },
+    ...[1, 5].map((level, i) => ({ target: 'armor.cumulative', compute: UNLESS_NODE, args: { node: 'armor.suit', value: i + 1 }, bonus_type: 'item', level })),
+    // Mountain Stance's +4 is an item bonus too, and the higher counts: in it, the scales' comes off.
+    ...[1, 5].map((level) => ({ compute: UNLESS_NODE, args: { node: 'armor.suit', value: -1 }, level, target: 'ac', situation: 'in Mountain Stance', if_on: [MOUNTAIN_STANCE] })),
     says('scaly_hide', 'Scaly Hide', "The item bonus to AC from these scales is cumulative with armor potency runes on your explorer's clothing, the mystic armor spell, or bands of force.")],
     not_encoded: [`Scaly Hide: ${AT_FIRST}`] },
   // Traditional Resistances.

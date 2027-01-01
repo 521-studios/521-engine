@@ -14,7 +14,7 @@ export default [
     // bonus that would affect either your Crafting modifier or Medicine modifier to the check", and the same for penalties.
     { target: 'skills.medicine', stands_in: 'skills.crafting', swaps: ['ability', 'proficiency', 'untrained'] }] }),
   field('7bcf7f09-50f5-4c1c-870d-3ba42764b61c', 'Mutagenist', 'Two common 1st-level alchemical mutagens.', ['mutagen'], { nodes: { 'alchemy.int_floor': { base: 0, data: { min: 0 } } }, effects: [{ target: 'alchemy.int_floor', from: 'attributes.int' },
-    { target: 'alchemy.mutagen_hp', from: 'alchemy.int_floor' }, { target: 'alchemy.mutagen_hp', compute: HALF, args: { node: 'level' } }] }),
+    { target: 'alchemy.mutagen_hp', from: 'alchemy.int_floor' }, { target: 'alchemy.mutagen_hp', compute: HALF, args: { node: 'level' } }, { target: 'alchemy.two_mutagens', value: 1, level: 13 }] }),
   field('254c6063-036a-4275-aa60-6134004ea1fc', 'Toxicologist', 'Two common 1st-level alchemical poisons.', ['poison'], {
     grants: [{ id: 'versatile-vial', level: 1, shown_while: 'alchemy.poison_vial', ref: { id: 'pf2e:alchemy:versatile-vial-poison' } }],
     effects: [{ target: 'alchemy.acid_vial', value: -1 }, { target: 'alchemy.poison_vial', value: 1 }, { target: 'resistances.poison', compute: HALF, args: { node: 'level' }, bonus_type: 'resistance', level: 5 }] }),
