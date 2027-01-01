@@ -119,6 +119,8 @@ const alreadyTrained = ({ graph, args }) => args.skills.filter((s) => graph.reso
 // Sneak attack's dice on a Strike (Player Core p. 165): all of them if the Strike qualifies as printed, or, while any_weapon
 // is above 0 (Ruffian), if its die is within the limit; else none.
 const sneakAttack = ({ graph, args }) => (args.qualifies || (args.max !== undefined && graph.resolve('sneak_attack.any_weapon') > 0 && graph.resolve(args.die) <= args.max) ? graph.resolve('sneak_attack.dice') : 0);
+// Sly Striker's dice on a Strike (Player Core p. 174): while the Strike could deal sneak attack damage.
+const slyStriker = ({ graph, args }) => (graph.resolve(args.sneak) > 0 ? graph.resolve('sneak_attack.sly_striker') : 0);
 // Ruffian's critical specialization: a root node's value while the weapon's die is within the same limit.
 const smallDie = ({ graph, args }) => (graph.resolve(args.die) <= args.max ? graph.resolve(args.node) : 0);
 // A finesse melee Strike's damage: Strength, or the better of Strength and Dexterity while finesse_damage.dex is above 0
@@ -181,7 +183,7 @@ const intInstead = ({ graph, args }) => {
 // Keen Recollection (Player Core 2 p. 105): an untrained skill's proficiency bonus is your level.
 const untrainedLevel = ({ graph, args }) => (graph.resolve(args.rank) > 0 ? 0 : graph.resolve('level'));
 
-export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
+export const MODULES = { 'cmp:2df31b988d51': slyStriker, 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:82c58646b5cb': strikeRank, 'cmp:d83fea3f596e': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
   'cmp:b06d357768fe': weaponSpecialization,
@@ -230,6 +232,7 @@ export const SKILL_SLOTS = 'cmp:a83b6db429f6';
 export const BY_RANK = 'cmp:00bbace46ba6';
 export const UNTRAINED_IMPROVISATION = 'cmp:5fcac980cc19';
 export const ALREADY_TRAINED = 'cmp:b7796dca3a43';
+export const SLY_STRIKER = 'cmp:2df31b988d51';
 export const SNEAK_ATTACK = 'cmp:77dad2bcbd40';
 export const SMALL_DIE = 'cmp:fe09cd947d7c';
 export const FINESSE_DAMAGE = 'cmp:4df4d85ea58a';

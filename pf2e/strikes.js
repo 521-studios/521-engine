@@ -2,7 +2,7 @@
 // attack attribute (Player Core p. 282: Dexterity for a ranged Strike, a thrown one included; finesse's better of
 // Strength and Dexterity in melee), Strength to damage in melee, for thrown, and half for propulsive (p. 283), volley's
 // -2 as a switch, and proficiency in its category or its group, whichever is better. Each application is its own Strike: {app} in every node (doc 14 §1). The character document places it.
-import { FINESSE, FINESSE_DAMAGE, PROPULSIVE, SMALL_DIE, SNEAK_ATTACK, SPLASH_INSTEAD, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION, WHEN_RANKED } from './modules.js';
+import { FINESSE, FINESSE_DAMAGE, PROPULSIVE, SLY_STRIKER, SMALL_DIE, SNEAK_ATTACK, SPLASH_INSTEAD, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION, WHEN_RANKED } from './modules.js';
 import { RARITIES, baseRune, itemRunes, ownDamage, propertyRuneEntries, runeEntries, strikeKind } from './apply.js';
 import { CHARACTER_RUNE_DAMAGE } from './rules.js';
 
@@ -13,6 +13,7 @@ const lower = (x) => String(x ?? '').toLowerCase();
 const id = (x) => lower(x).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 // The switch sneak attack and the critical specializations that need it share.
 export const OFF_GUARD = 'off-guard creatures';
+export const NOT_OFF_GUARD = "creatures that aren't off-guard";
 // The switch for everything the Ranger's Hunt Prey turns on (fc82.64).
 export const HUNTED_PREY = 'your hunted prey';
 // A weapon's id: a Strike's data.weapon, and an id in the host's uncommon_weapons list (fc82.39).
@@ -158,6 +159,10 @@ export function strikeRules(json, strikes) {
       out.nodes[`${n}.sneak_attack`] = { base: 0, data: { ...data, sneaks: qualifies } };
       out.effects.push({ target: `${n}.damage.${components.length}.count`, from: `${n}.sneak_attack` }, { target: `${n}.sneak_attack`, compute: SNEAK_ATTACK, args: { qualifies, die: `${n}.damage.0.die`, ...(max ? { max } : {}) } });
       components.push({ count: 0, die: 6, flat: 0, type: 'precision', against: OFF_GUARD, needs: `${n}.sneak_attack`, ...data });
+      // Sly Striker's (fc82.99), on the same Strikes: "against a creature that isn't off-guard".
+      out.nodes[`${n}.sly_striker`] = { base: 0, data };
+      out.effects.push({ target: `${n}.damage.${components.length}.count`, from: `${n}.sly_striker` }, { target: `${n}.sly_striker`, compute: SLY_STRIKER, args: { sneak: `${n}.sneak_attack` } });
+      components.push({ count: 0, die: 6, flat: 0, type: 'precision', against: NOT_OFF_GUARD, needs: `${n}.sly_striker`, ...data });
     }
     // The bomb's bonus is to its damage once: its fire damage (Bottled Sunlight's is additional), persistent if that's all it has (a Tallow Bomb),
     // never the splash. Both bonuses are status, so on one component the higher counts.

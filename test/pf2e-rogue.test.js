@@ -8,15 +8,16 @@ import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, printedRules } from '../pf2e/records.js';
 import { characterDocument, play } from '../pf2e/character.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
-import { OFF_GUARD } from '../pf2e/strikes.js';
+import { NOT_OFF_GUARD, OFF_GUARD } from '../pf2e/strikes.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const PC = (kind, names) => Object.fromEntries(names.split(' ').map((n) => [n, read(`${kind}/player_core/${n}`)]));
 const [CLASSES, RACKETS] = [PC('classes', 'fighter rogue'), { ...PC('subclasses', 'mastermind ruffian scoundrel thief'), avenger: read('subclasses/war_of_immortals/avenger') }];
 const GEAR = { ...PC('weapons', 'club dagger elven_curve_blade flail longspear longsword sawtooth_saber shortbow'), acid_flask: read('equipment/gm_core/acid_flask') };
+const FEATS = PC('feats', 'analyze_weakness far_throw gang_up light_step sly_disarm bullseye improved_poison_weapon nimble_roll predictive_purchase_rogue sly_striker methodical_debilitations precise_debilitations tactical_debilitations vicious_debilitations sneak_adept nimble_dodge prescient_planner prescient_consumable');
 const HUMAN = read('ancestries/player_core/human');
 const GUARD = read('backgrounds/player_core/guard');
-const published = new Map([read('weapons/player_core/fist'), HUMAN, GUARD, ...[CLASSES, RACKETS, GEAR].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
+const published = new Map([read('weapons/player_core/fist'), HUMAN, GUARD, ...[CLASSES, RACKETS, GEAR, FEATS].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -204,4 +205,52 @@ test('skill increases: master before 7th level is marked (Player Core, Skill Inc
   const up = (...levels) => rogue('thief', { level: 7, more: levels.map((l, i) => choice(30 + i, `${CLASS}/skill-increase-${l}`, { value: 'stealth' })) });
   const over = (r) => [r.n('rank.skills.stealth'), ...r.marks.filter((m) => m.code === 'over_rank').map((m) => [m.step, m.rank, m.needs])];
   assert.deepEqual([up(2, 3), up(2, 7)].map(over), [[3, [id(31), 3, 7]], [3]]);
+});
+
+// Feats of levels 6 to 10 (Player Core pp. 172-175, fc82.99), each in its own level's slot, or given outright.
+const later = (name, { level = 10, racket = 'thief', gear = 'dagger', more = [], ...o } = {}) => rogue(racket, { level, gear, ...o, more: [choice(40, `${CLASS}/rogue-feat-${FEATS[name].feat.level}`, refOf(FEATS[name])), ...more] });
+const damage = (r, kind, ...on) => r.graph.view(on).explain(`${r.strike(kind)}.damage`).formula;
+const precise = (r, kind, ...on) => [...damage(r, kind, ...on).matchAll(/(\d+)d6 precision/g)].map((m) => Number(m[1])).reduce((a, b) => a + b, 0);
+
+test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
+  const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
+  for (const [k, f] of Object.entries(FEATS).filter(([, x]) => x.feat.level >= 6 && !x.name.startsWith('Prescient'))) {
+    const r = later(k);
+    assert.deepEqual([r.marks.filter((m) => m.slot?.startsWith(`${CLASS}/rogue-feat`)), r.not_encoded.flatMap((x) => x.rules).filter((l) => l.startsWith(f.name))], [[], []], k);
+    const said = (r.doc().json.stat_block.defense.automatic_abilities ?? []).find((a) => a.name.includes(f.name.replace(/ \(Rogue\)$/, '')))?.text;
+    assert.equal(said === undefined, ['analyze_weakness', 'bullseye', 'nimble_roll', 'sly_striker'].includes(k), k);
+    for (const s of (said ?? '').split(/(?<=\.) /).map((x) => x.replace(/^Or: /, '')).filter((x) => x && x !== 'Or:')) assert.ok(plain(f.feat.text).includes(plain(s)), `${k}: ${s}`);
+  }
+  const bought = later('predictive_purchase_rogue').doc().json.character.feats.map((x) => x.feat.name);
+  for (const n of ['Prescient Planner', 'Prescient Consumable']) assert.ok(bought.includes(n), n);
+});
+
+test('Analyze Weakness: 2d6 more sneak attack, 3d6 at 11th level and 4d6 at 17th, only when there is sneak attack', () => {
+  const W = { situation: 'with Analyze Weakness, the next time you deal sneak attack damage to that creature' };
+  const more = (level, o) => { const r = later('analyze_weakness', { level, ...o }); return precise(r, 'melee', on, W) - precise(r, 'melee', on); };
+  assert.deepEqual([6, 10, 11, 16, 17].map((l) => more(l)), [2, 2, 3, 3, 4]);
+  assert.equal(precise(later('analyze_weakness'), 'melee', W), 0, 'not off-guard');
+  assert.equal(more(10, { gear: 'longsword' }), 0);
+});
+
+test('Sly Striker: 1d6 if the target isn\'t off-guard, 2d6 at 14th level, on what sneak attack works with', () => {
+  const sly = (level, o, kind = 'melee') => { const r = later('sly_striker', { level, ...o }); return [precise(r, kind), precise(r, kind, { against: NOT_OFF_GUARD }), precise(r, kind, on)]; };
+  assert.deepEqual([8, 13, 14, 20].map((l) => sly(l)), [[0, 1, 2], [0, 1, 3], [0, 2, 3], [0, 2, 4]]);
+  assert.deepEqual([sly(10, { gear: 'longsword' }), sly(10, { gear: 'shortbow' }, 'ranged')], [[0, 0, 0], [0, 1, 2]]);
+  // The Ruffian's: a simple weapon up to d8, and a martial one up to d6.
+  assert.deepEqual(['longspear', 'longsword', 'flail'].map((gear) => sly(10, { racket: 'ruffian', gear })), [[0, 1, 2], [0, 0, 0], [0, 1, 2]]);
+  // Without the feat, no such switch.
+  assert.ok(!play(rogue('thief', { level: 10, gear: 'dagger' }), {}).switches.situations.some((s) => s.against === NOT_OFF_GUARD));
+});
+
+test('Precise Debilitations, Bullseye and Nimble Roll', () => {
+  const r = later('precise_debilitations', { gear: 'longsword' });
+  const target = { situation: 'against a target with the 2d6 debilitation of Precise Debilitations' };
+  assert.deepEqual([precise(r, 'melee'), precise(r, 'melee', target)], [0, 2], 'any attack of yours');
+  const B = { situation: 'with Bullseye, on your next Strike with a thrown weapon' };
+  const aim = (gear, kind) => { const x = later('bullseye', { gear }); return x.graph.view([B]).resolve(`${x.strike(kind)}.attack`) - x.graph.resolve(`${x.strike(kind)}.attack`); };
+  assert.deepEqual([aim('dagger', 'thrown'), aim('dagger', 'melee'), aim('shortbow', 'ranged')], [1, 0, 0]);
+  const n = later('nimble_roll', { more: [{ kind: 'give', id: id(41), v: 1, params: { record: refOf(FEATS.nimble_dodge) } }] });
+  const D = { situation: 'with Nimble Dodge, against the triggering effect' };
+  assert.deepEqual(['ac', 'saves.reflex', 'saves.will'].map((x) => n.graph.view([D]).resolve(x) - n.n(x)), [0, 2, 0]);
 });
