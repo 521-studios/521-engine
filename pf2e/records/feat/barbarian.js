@@ -51,6 +51,8 @@ export default [
   // Giant's Stature, p. 79.
   { entry_id: '8d31cd06-c223-4aab-9c3d-55279d72e971', effects: condition('clumsy', 1, {}, { nodes: 'character' }).effects.map((e) => ({ ...e, situation: "with Giant's Stature" })),
     not_encoded: ['Giant\'s Stature: "You become Large, increasing your reach by 5 feet". The sheet keeps your own size and reach'] },
+  // Inner Strength, p. 79.
+  { entry_id: '881a3030-6e79-428d-a398-41e28f668a7b', effects: [], not_encoded: ['Inner Strength: "You reduce your enfeebled condition\'s value by 1." Set your enfeebled value yourself'] },
   // Nocturnal Senses, p. 80.
   { entry_id: 'd0863450-e31a-4ef4-a08e-53dee0798b51', effects: [says('Nocturnal Senses', 'While raging, if you have low-light vision you gain darkvision, and if you have scent the range of your imprecise scent increases to 60 feet.')] },
   // Animalistic Brutality, p. 80.

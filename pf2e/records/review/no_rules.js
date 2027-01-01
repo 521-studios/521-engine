@@ -115,7 +115,6 @@ export default [
   { entry_id: '9bf886c5-13b8-4c2a-9748-5960ba583f69', name: 'Brutal Bully' },
   { entry_id: '4d5bf168-e8ee-45f3-9d72-d6bc674f9f0d', name: 'Cleave' },
   { entry_id: 'f2ab97be-5bf4-491c-ba83-45d03ff51b87', name: "Dragon's Rage Breath" },
-  { entry_id: '881a3030-6e79-428d-a398-41e28f668a7b', name: 'Inner Strength' },
   { entry_id: '81396126-c711-4e3d-8100-2e23d1be76b4', name: 'Mage Hunter' },
   { entry_id: '791641e7-2f83-4758-aba6-74255c0e9285', name: 'Scouring Rage' },
   { entry_id: '1e88cb29-6cd4-43d9-8cd7-0a92eb089d36', name: "Spirits' Interference" },
