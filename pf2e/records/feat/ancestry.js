@@ -5,18 +5,18 @@ import { UNBURDENED_IRON } from '../../armor.js';
 import { BURN_IT } from '../../strikes.js';
 import { FAMILIAR, familiarity, innateCantrip, WELLSPRING_TRADITION, WELLSPRING_GNOME } from '../../rules.js';
 
-const SAVES = ['fortitude', 'reflex', 'will'];
-const circumstance = (target, value, when) => ({ target, value, bonus_type: 'circumstance', ...when });
+export const SAVES = ['fortitude', 'reflex', 'will'];
+export const circumstance = (target, value, when) => ({ target, value, bonus_type: 'circumstance', ...when });
 // A benefit with no number, in print's words, among the sheet's abilities.
-const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
+export const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const trained = (skill) => ({ target: `rank.skills.${skill}`, op: 'rank', value: 1 });
 const instead = (skills, picks) => ({ target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills, ...(picks ? { picks } : {}) } });
 // Trained with no rule of its own for a skill you have already: before the class, if it's the 1st-level feat, so the class's rule counts it.
 const early = (skill) => [trained(skill), { target: `skills.before_class.${skill}`, op: 'rank', value: 1, taken_by: 1 }];
 const bonusFeat = (id, r, more = {}) => ({ id, level: 1, feat_kind: 'bonus', ...more, ref: r });
-const attack = (id, more = {}) => ({ id: id.replaceAll('_', '-'), level: 1, ...more, ref: { id: `pf2e:feat-attack:${id}` } });
+export const attack = (id, more = {}) => ({ id: id.replaceAll('_', '-'), level: 1, ...more, ref: { id: `pf2e:feat-attack:${id}` } });
 // "If you roll a success ..., you get a critical success instead", on each of these saves.
-const better = (saves, id, text, limit) => saves.map((s) => ({ target: `degrees.saves.${s}`, op: 'add', entry: { id, from: 'success', to: 'critical_success', ...limit, text } }));
+export const better = (saves, id, text, limit) => saves.map((s) => ({ target: `degrees.saves.${s}`, op: 'add', entry: { id, from: 'success', to: 'critical_success', ...limit, text } }));
 const DARKVISION = { target: 'senses', op: 'add', entry: { id: 'darkvision', name: 'Darkvision' } };
 const innate = (name, aonid, entry_id, game_id, tradition) => ({ target: 'spells.innate', op: 'add', entry: { id: `${tradition}:${name}`, name, tradition, rank: 1, aonid, ref: { game_id, entry_id, version: '1.0' } } });
 const ROOT_LESHY = '75485a69-139c-4a8c-912f-867170f8acd9';
@@ -36,14 +36,14 @@ const RIDE = ref('Ride', '86462661-9423-4541-aeda-34e37b8ce5b7', '0c411b2d906f94
 // "You gain the trained proficiency rank in … If you would automatically become trained in one of those skills …, you instead
 // become trained in a skill of your choice": Elven Lore's rule, which takes the place of the class's (Player Core p. 92).
 // already: "if you were already trained" counts the class's free picks too, as Ranger Dedication's does.
-const replaced = (skills, { already = false, text } = {}) => ({
+export const replaced = (skills, { already = false, text } = {}) => ({
   nodes: { 'feat.{app}.replaced': { base: 0 } },
   effects: [...skills.map(trained), instead(skills, already)],
   choices: [{ id: 'skill', level: 1, count: { node: 'feat.{app}.replaced' }, distinct: true, from: { list: 'skills' }, new: 'skill',
     text: text ?? `If you ${already ? 'were already' : 'would automatically become'} trained in ${skills.length > 1 ? 'one of those skills' : 'that skill'} (from your background or class, for example), you instead become trained in a skill of your choice.`,
     effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }],
 });
-const lore = (entry_id, skills, value, name) => ({ entry_id, ...replaced(skills),
+export const lore = (entry_id, skills, value, name) => ({ entry_id, ...replaced(skills),
   grants: [{ id: 'additional-lore', level: 1, feat_kind: 'bonus', answers: { lore: { value, name } }, ref: ADDITIONAL_LORE }] });
 
 const BESTIAL = [['claw', 'Claw'], ['hoof', 'Hoof'], ['jaws', 'Jaws'], ['tail', 'Tail']];

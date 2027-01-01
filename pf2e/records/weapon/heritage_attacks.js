@@ -48,6 +48,10 @@ export default [
   // Seedpod. Print gives it no group and no traits.
   feat('seedpod', 'Seedpod', 68, 4, 'bludgeoning', [], { mode: { subtype: 'ranged', weapon_type: 'Ranged', range: { range: 30, subtype: 'range', text: '30 ft.', type: 'stat_block_section', unit: 'feet' },
     weapon_group: { text: 'Seedpods do not add critical specialization effects.', type: 'weapon_group' } } }),
+  // Clawed Catfolk's, Strongjaw Kobold's and Saber Teeth's (Player Core 2).
+  unarmed('pf2e:heritage-attack:catfolk_claw', 'Claw', 9, 6, 'slashing', ['Agile', 'Finesse', 'Unarmed'], { book: 'Player Core 2' }),
+  unarmed('pf2e:heritage-attack:kobold_jaws', 'Jaws', 21, 6, 'piercing', ['Finesse', 'Unarmed'], { book: 'Player Core 2' }),
+  feat('saber_teeth', 'Jaws', 10, 6, 'piercing', ['Unarmed'], { book: 'Player Core 2' }),
   // Iron Fists: the Fist (p. 277) without nonlethal and with shove, in the Fist's place.
   feat('iron_fists', 'Fist', 72, 4, 'bludgeoning', ['Agile', 'Finesse', 'Shove', 'Unarmed'], { effects: [{ target: 'unarmed.fist', value: -1 }] }),
   feat('tusks', 'Tusks', 72, 6, 'piercing', ['Finesse', 'Unarmed']),

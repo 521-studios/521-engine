@@ -193,6 +193,19 @@ export default [
   { entry_id: '72097624-8016-4c35-bb00-27d430bc6432', name: 'Running Reload' },
   { entry_id: 'f8496028-a6d0-4c3b-ad2a-80ba988ad107', name: 'Relentless Stalker' },
   { entry_id: 'aabdbe6a-3504-4a6a-b0e6-e9c09d19274a', name: 'Natural Conduit' },
+  // Player Core 2's ancestry feats, levels 1 to 5 (fc82.114). Catfolk, p. 10, and Kobold, p. 22: all inside the action, the activity or the reaction
+  // (Lucky Break: more triggers for Cat's Luck).
+  { entry_id: 'efeb95df-e56c-49e0-a47b-d1ad2db5a3ba', name: 'Cat Nap' },
+  { entry_id: '2e7e6e2a-da9e-4221-be5a-48994cf74024', name: 'Catfolk Dance' },
+  { entry_id: '1ee1bab3-4e9a-43db-84e1-f7b29e0dfc6d', name: "Cat's Luck" },
+  { entry_id: 'd5704218-28f0-4736-baa9-b105459b63a7', name: 'Graceful Guidance' },
+  { entry_id: '9df1f34f-28a8-4a50-ae20-340780adc89c', name: 'Light Paws' },
+  { entry_id: '2ddc736c-7a39-4ca6-99da-e6419c68bc1a', name: 'Lucky Break' },
+  { entry_id: 'e3ddbaac-3099-4876-a47a-bdd013a97c88', name: 'Springing Leaper' },
+  { entry_id: '39955575-d752-40fd-a625-c554587f0c2a', name: "Ally's Shelter" },
+  { entry_id: 'fafb25e5-0514-48cc-882c-8d094d96ea76', name: 'Cringe' },
+  { entry_id: '7e19c642-1aae-48bf-b261-3ee7191502e3', name: 'Grovel' },
+  { entry_id: 'ed90bbe4-5b3f-4030-8453-967f0dd2e851', name: 'Scamper' },
   // Surprise Snare (Player Core 2 p. 216) and Snare Commando (Ancestry Guide p. 39): inside the action or reaction.
   { entry_id: '907f5ba2-0412-4651-8dea-715ef6b434ea', name: 'Surprise Snare' },
   { entry_id: 'ecaefc98-11b7-49e7-94e2-ec005270ae1d', name: 'Snare Commando' },
