@@ -1,10 +1,15 @@
-// Barbarian feats, levels 1 to 4 (Player Core 2 pp. 77-78). Each was read in full; those that are an action or reaction of their own are in
-// review/no_rules.js.
-import { BY_RANK } from '../../modules.js';
+// Barbarian feats, levels 1 to 10 (Player Core 2 pp. 77-82). Each was read in full; those that are an action or reaction of their own are in
+// review/no_rules.js, and Reactive Strike, Sudden Leap and Overpowering Charge, which other classes have too, are there as well.
+import { condition } from '../../conditions.js';
+import { BY_RANK, DEX_LOST, PER_DIE, UNLESS_NODE } from '../../modules.js';
 import { RAGE_NODES, RAGING } from '../../rules.js';
 
 const says = (name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id: name.toLowerCase().replaceAll(' ', '_'), name, text } });
 const INTIMIDATION = 'rank.skills.intimidation';
+const feature = (id) => `pf2e:class-feature:barbarian:${id}`;
+const SCALY_HIDE = '556ac79e-cd5f-446f-91d1-02ad83c1468e';
+const unarmored = (target, value, more) => ({ target, compute: UNLESS_NODE, args: { node: 'armor.suit', value }, situation: RAGING, ...more });
+const GREATER = { if_on: [feature('greater-juggernaut')] };
 const skillFeat = (id, name, entry_id, game_id, page, shown_while) => ({ id, level: 1, feat_kind: 'skill', shown_while, ref: { name, entry_id, game_id, version: '1.0', book: 'Player Core', page } });
 
 export default [
@@ -36,4 +41,32 @@ export default [
   // Raging Athlete
   { entry_id: '20b57c61-d16f-4f43-854a-258a5f511be5', effects: [...['climb', 'swim'].map((s) => ({ target: `speed.${s}`, from: 'speed', includes: 'speed', bonus_type: 'speed', situation: RAGING })),
     says('Raging Athlete', 'While you are raging, the DC of High Jumps and Long Jumps decreases by 10, and you increase your distance on a successful Long Jump by 10 feet. Your distance for a vertical Leap increases to 5 feet vertically, and your distance for a horizontal Leap increases to 15 feet if your Speed is at least 15 feet, and to 20 feet if your Speed is at least 30 feet.')] },
+  // Levels 6 to 10 (fc82.99). Animal Skin, p. 78: an item bonus "cumulative with" the ones you can have unarmored, so it has no type, as Scaly Hide's
+  // (feat/ancestry_player_core_2.js); Scaly Hide's own is an item bonus too, and the higher counts, so the scales' +2 comes off.
+  // ponytail: in Mountain Stance as well, both would count; take this one off there if a Monk's archetype ever gives it.
+  { entry_id: 'a8a6f11a-ddca-48d7-ba45-972cd097599b', effects: [{ target: 'rank.armor.unarmored', op: 'rank', value: 2 },
+    unarmored('ac', 2), unarmored('ac', 1, GREATER), unarmored('ac', -2, { if_on: [SCALY_HIDE] }),
+    unarmored('armor.cumulative', 2, { bonus_type: 'item' }), unarmored('armor.cumulative', 3, { bonus_type: 'item', ...GREATER }),
+    { target: 'ac', compute: DEX_LOST, args: { cap: 3, suit: false }, bonus_type: 'dex_cap', situation: RAGING }] },
+  // Giant's Stature, p. 79.
+  { entry_id: '8d31cd06-c223-4aab-9c3d-55279d72e971', effects: condition('clumsy', 1, {}, { nodes: 'character' }).effects.map((e) => ({ ...e, situation: "with Giant's Stature" })),
+    not_encoded: ['Giant\'s Stature: "You become Large, increasing your reach by 5 feet". The sheet keeps your own size and reach'] },
+  // Nocturnal Senses, p. 80.
+  { entry_id: 'd0863450-e31a-4ef4-a08e-53dee0798b51', effects: [says('Nocturnal Senses', 'While raging, if you have low-light vision you gain darkvision, and if you have scent the range of your imprecise scent increases to 60 feet.')] },
+  // Animalistic Brutality, p. 80.
+  { entry_id: '3f129369-2424-4ca0-b8b7-16a160463540', effects: [], not_encoded: ['Animalistic Brutality: "Your unarmed attack from bestial rage gains one of the following traits until you stop raging: backswing, forceful, parry, razing, or sweep". The trait isn\'t on the Strike'] },
+  // Follow-up Assault, p. 81: backswing after a Strike that missed, and forceful, whose damage goes by which attack of the turn this is (Player Core p. 282).
+  { entry_id: '4153790d-441e-4b0a-b216-45e81995de65', effects: [{ target: 'strikes.*.*.attack', where: { kind: 'melee' }, value: 1, bonus_type: 'circumstance', situation: 'with Follow-up Assault' },
+    ...[[1, 'your second attack this turn'], [2, 'your third or later attack this turn']].map(([by, which]) => ({ target: 'strikes.*.*.damage.0.flat', where: { kind: 'melee', main: true }, compute: PER_DIE, args: { by }, bonus_type: 'circumstance', situation: `with Follow-up Assault, ${which}` }))] },
+  // Furious Bully, p. 81.
+  { entry_id: 'a7eed92d-ae64-41d2-949a-da004a163dd3', effects: [{ target: 'skills.athletics', value: 2, bonus_type: 'circumstance', situation: 'for attack actions, while raging' }] },
+  // Invulnerable Rager, p. 81: heavy armor goes up with the class features that raise medium armor.
+  { entry_id: '178eb905-f127-4c79-a0b3-0b8db19fc2f6', effects: [{ target: 'rank.armor.heavy', op: 'rank', value: 1 },
+    ...[['medium-armor-expertise', 13, 2], ['armor-mastery', 19, 3]].map(([id, level, value]) => ({ target: 'rank.armor.heavy', op: 'rank', value, level, if_on: [feature(id)] })),
+    says('Invulnerable Rager', 'If you have the Quick-Tempered action, you can use it while wearing heavy armor.')] },
+  // Renewed Vigor, p. 81.
+  { entry_id: '1af3e841-a2c9-4d2e-8e42-28592512df19', effects: [], not_encoded: ['Renewed Vigor: "You gain temporary Hit Points equal to half your level plus your Constitution modifier", or your level plus it after an attack action this turn. Not on the sheet'] },
+  // Come and Get Me, p. 81: off-guard is -2 to AC (Player Core p. 445).
+  { entry_id: '2c9d9d2f-7171-4058-b968-18a316ee16d2', effects: [{ target: 'ac', value: -2, bonus_type: 'circumstance', situation: 'after Come and Get Me, until your rage ends' }],
+    not_encoded: ['Come and Get Me: "damage rolls against you gain a +2 circumstance bonus", and the temporary Hit Points you gain when you hit back. Not on the sheet'] },
 ];

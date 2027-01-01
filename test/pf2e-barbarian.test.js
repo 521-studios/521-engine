@@ -1,4 +1,4 @@
-// The Barbarian (Player Core 2 pp. 70-78, fc82.98.3), levels 1 to 5, as pf2e-monk.test.js. Its numbers come from print.
+// The Barbarian (Player Core 2 pp. 70-78, fc82.98.3), levels 1 to 10, as pf2e-monk.test.js. Its numbers come from print.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/publis
 const BARBARIAN = read('classes/player_core_2/barbarian');
 const INSTINCTS = Object.fromEntries('animal dragon fury giant spirit superstition'.split(' ').map((n) => [n, read(`subclasses/player_core_2/${n}_instinct`)]));
 INSTINCTS.bloodrager = read('subclasses/war_of_immortals/bloodrager_instinct');
-const FEATS = Object.fromEntries('acute_vision acute_scent supernatural_senses adrenaline_rush draconic_arrogance raging_intimidation raging_thrower second_wind oversized_throw raging_athlete scars_of_steel'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
+const FEATS = Object.fromEntries('acute_vision acute_scent supernatural_senses adrenaline_rush draconic_arrogance raging_intimidation raging_thrower second_wind oversized_throw raging_athlete scars_of_steel animal_skin giants_stature nocturnal_senses animalistic_brutality follow-up_assault furious_bully invulnerable_rager renewed_vigor come_and_get_me cleave scaly_hide'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
 const [GLARE, SCARE, FIST, LONGSWORD, DAGGER, LONGBOW, CHAIN, JAVELIN] = ['feats/player_core/intimidating_glare', 'feats/player_core/scare_to_death', 'weapons/player_core/fist', 'weapons/player_core/longsword', 'weapons/player_core/dagger', 'weapons/player_core/longbow', 'armor/player_core/chain_mail', 'weapons/player_core/javelin'].map(read);
 const published = new Map([BARBARIAN, GLARE, SCARE, FIST, LONGSWORD, DAGGER, LONGBOW, CHAIN, JAVELIN, ...Object.values(INSTINCTS), ...Object.values(FEATS)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
@@ -28,7 +28,7 @@ const INSTINCT = id(50);
 const on = (...labels) => labels.map((s) => (typeof s === 'string' ? { situation: s } : s));
 
 // instinct: [name, { choice: pick }]. feats: as the Monk's. more: [slot, pick] pairs.
-function barbarian({ level = 1, boosts = ['str', 'dex', 'con', 'wis'], instinct, feats = [], more = [], gear = [] } = {}) {
+function barbarian({ level = 1, boosts = ['str', 'dex', 'con', 'wis'], instinct, feats = [], give = [], more = [], gear = [] } = {}) {
   const pick = (p) => (p.sources ? refOf(p) : typeof p === 'string' ? { value: p } : p);
   const steps = [['root/level', { number: level }], ['root/class', BARBARIAN], ...boosts.map((b) => ['root/boosts-1', b]), ...more].map(([slot, p], i) => ({ kind: 'choice', id: id(i + 1), v: 1, params: { slot, pick: pick(p) } }));
   const add = (n, slot, p) => steps.push({ kind: 'choice', id: id(n), v: 1, params: { slot, pick: pick(p) } });
@@ -37,7 +37,8 @@ function barbarian({ level = 1, boosts = ['str', 'dex', 'con', 'wis'], instinct,
     add(50, `${CLASS}/instinct/instinct`, INSTINCTS[name]);
     Object.entries(own).forEach(([slot, p], j) => add(51 + j, `${INSTINCT}/${slot}`, p));
   }
-  feats.forEach((f, i) => add(100 + i, `${CLASS}/barbarian-feat-${[1, 2, 4][i]}`, FEATS[f]));
+  feats.forEach((f, i) => add(100 + i, `${CLASS}/barbarian-feat-${[1, 2, 4, 6, 8, 10][i]}`, FEATS[f]));
+  give.forEach((f, i) => steps.push({ kind: 'give', id: id(300 + i), v: 1, params: { record: refOf(FEATS[f]), level: 1 } }));
   gear.forEach((p, i) => steps.push({ kind: 'equip', id: id(200 + i), v: 1, params: { item: refOf(p) } }));
   const r = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS });
   return Object.assign(r, { n: (x, ...labels) => r.graph.view(on(...labels)).resolve(x), doc: () => characterDocument(r, { name: 'X' }).json });
@@ -186,4 +187,48 @@ test('Raging Intimidation gives each feat once its prerequisite is met', () => {
 test('prerequisites: a feat of an instinct', () => {
   const lacks = (instinct) => withPrerequisites(barbarian({ level: 4, instinct, feats: ['draconic_arrogance'] })).marks.filter((m) => m.code === 'prerequisite').length;
   assert.deepEqual([lacks('fury'), lacks(['dragon', { dragon: 'omen' }])], [1, 0]);
+});
+
+// Levels 6 to 10 (fc82.99), given at 1st level so each is read alone.
+test('Animal Skin: expert unarmored, and +2 to AC raging (+3 with greater juggernaut) with Dexterity capped at +3, not in armor', () => {
+  const at = (level, rest = {}) => barbarian({ level, give: ['animal_skin'], ...rest });
+  assert.deepEqual([at(6).n('rank.armor.unarmored'), barbarian({ level: 6 }).n('rank.armor.unarmored')], [2, 1]);
+  assert.deepEqual([6, 12, 13].map((level) => change(at(level), ['while raging'], 'ac')[0]), [2, 2, 3]);
+  assert.deepEqual(change(at(6, { gear: [CHAIN] }), ['while raging'], 'ac'), [0]);
+  const dex = at(6).graph.copy();
+  dex.addModifier({ source: 'x', target: 'attributes.dex', value: 5 - dex.resolve('attributes.dex') });
+  assert.equal(dex.view(on('while raging')).resolve('ac') - dex.resolve('ac'), 0, 'Dexterity +5 loses 2 to the cap');
+});
+
+test('Animal Skin with Scaly Hide: two item bonuses, so the higher counts', () => {
+  const ac = (level, ...give) => barbarian({ level, give }).n('ac', 'while raging');
+  for (const level of [6, 13]) assert.equal(ac(level, 'animal_skin', 'scaly_hide'), ac(level, 'animal_skin'), `level ${level}`);
+});
+
+test('Giant\'s Stature and Come and Get Me: clumsy 1 and off-guard, as switches', () => {
+  const r = barbarian({ level: 10, give: ['giants_stature', 'come_and_get_me'] });
+  assert.deepEqual(change(r, ["with Giant's Stature"], 'ac', 'saves.reflex', 'skills.stealth', 'skills.athletics'), [-1, -1, -1, 0]);
+  assert.deepEqual(change(r, ['after Come and Get Me, until your rage ends'], 'ac'), [-2]);
+  const lines = r.not_encoded.flatMap((x) => x.rules);
+  assert.ok(['become Large', 'damage rolls against you'].every((t) => lines.some((l) => l.includes(t))));
+});
+
+test('Follow-up Assault: +1 to hit, and a bonus for each weapon die, doubled from the third attack; melee only', () => {
+  const r = barbarian({ level: 8, give: ['follow-up_assault'], gear: [LONGSWORD, LONGBOW] });
+  const gain = (weapon, part, s) => { const n = r.graph.names().find((x) => x.startsWith('strikes.') && x.endsWith(`.${part}`) && r.graph.explain(x).data?.weapon === weapon); return r.n(n, s) - r.n(n); };
+  const S = 'with Follow-up Assault';
+  assert.deepEqual(['longsword', 'longbow'].map((w) => [gain(w, 'attack', S), gain(w, 'damage.0.flat', `${S}, your second attack this turn`), gain(w, 'damage.0.flat', `${S}, your third or later attack this turn`)]), [[1, 1, 2], [0, 0, 0]]);
+});
+
+test('Invulnerable Rager: trained in heavy armor, expert at 13th and master at 19th, with medium', () => {
+  const ranks = (level) => { const r = barbarian({ level, give: ['invulnerable_rager'] }); return ['heavy', 'medium'].map((a) => r.n(`rank.armor.${a}`)); };
+  assert.deepEqual([8, 12, 13, 18, 19].map(ranks), [[1, 1], [1, 1], [2, 2], [2, 2], [3, 3]]);
+});
+
+test('Furious Bully, Nocturnal Senses, and the feats with only a line', () => {
+  const r = barbarian({ level: 10, give: ['furious_bully', 'nocturnal_senses', 'animalistic_brutality', 'renewed_vigor', 'cleave'] });
+  assert.deepEqual(change(r, ['for attack actions, while raging'], 'skills.athletics'), [2]);
+  assert.match(autos(r)['Nocturnal Senses'], /darkvision/);
+  const lines = r.not_encoded.flatMap((x) => x.rules);
+  assert.deepEqual(['Animalistic Brutality', 'Renewed Vigor', 'Cleave'].map((n) => lines.filter((l) => l.startsWith(n)).length), [1, 1, 0]);
 });
