@@ -28,7 +28,7 @@ const STACKING = { condition_value: 'highest', finesse_clumsy: 'highest' };
 function characterLines(key, v) {
   const clumsy = key === 'encumbered' ? 'clumsy' : key;
   return [
-    ...(['clumsy', 'frightened', 'sickened'].includes(clumsy) ? [{ target: `condition_value.${clumsy}`, value: v, bonus_type: 'condition_value' }] : []),
+    ...(['clumsy', 'enfeebled', 'frightened', 'sickened', 'stupefied'].includes(clumsy) ? [{ target: `condition_value.${clumsy}`, value: v, bonus_type: 'condition_value' }] : []),
     ...(ON[key] ?? []).map((a) => ({ target: 'class_dc', compute: WHEN_NODE, args: { node: `key_attribute.${a}`, value: -v }, bonus_type: 'status' })),
     ...(clumsy === 'clumsy' ? [{ ...FINESSE_ATTACK, compute: FINESSE_CLUMSY, args: { value: v }, bonus_type: 'finesse_clumsy' }, { ...FINESSE_DAMAGE, compute: FINESSE_DAMAGE_CLUMSY, args: { value: v }, bonus_type: 'finesse_clumsy' }] : []),
     ...(key === 'enfeebled' ? [{ ...FINESSE_ATTACK, compute: FINESSE_ENFEEBLED, args: { value: v } }, { ...FINESSE_DAMAGE, compute: FINESSE_DAMAGE_ENFEEBLED, args: { value: v } }] : []),

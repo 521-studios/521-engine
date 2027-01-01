@@ -151,6 +151,17 @@ const half = ({ graph, args }) => Math.floor(graph.resolve(args.node) / 2);
 // A Bomber's splash damage (Player Core 2 p. 61): "equal to your Intelligence modifier (minimum 1) instead of the normal amount".
 const splashInstead = ({ graph, args }) => (graph.resolve('alchemy.splash') > 0 ? Math.max(1, graph.resolve('attributes.int')) - graph.resolve(args.normal) : 0);
 
+// Intelligence in place of Strength or Dexterity (fc82.98.6, Player Core 2 p. 103: an attack stratagem), even when it's lower. of: the attributes the
+// number may use now, the better of them. As finesse's lines above, each is counted after its own condition's penalty: clumsy and enfeebled go, stupefied comes.
+const intInstead = ({ graph, args }) => {
+  const v = (c) => graph.resolve(`condition_value.${c}`);
+  const s = Math.max(v('frightened'), v('sickened'));
+  const now = Math.max(...args.of.map((a) => graph.resolve(`attributes.${a}`) - Math.max(s, v(a === 'str' ? 'enfeebled' : 'clumsy'))));
+  return graph.resolve('attributes.int') - Math.max(s, v('stupefied')) - now;
+};
+// Keen Recollection (Player Core 2 p. 105): an untrained skill's proficiency bonus is your level.
+const untrainedLevel = ({ graph, args }) => (graph.resolve(args.rank) > 0 ? 0 : graph.resolve('level'));
+
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:82c58646b5cb': strikeRank, 'cmp:d83fea3f596e': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
@@ -161,7 +172,10 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
   'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
-  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:f35739898e75': dexLost, 'cmp:eb6870c366c5': half };
+  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:f35739898e75': dexLost, 'cmp:eb6870c366c5': half,
+  'cmp:180217c2bb06': intInstead, 'cmp:f90c991262e7': untrainedLevel };
+export const INT_INSTEAD = 'cmp:180217c2bb06';
+export const UNTRAINED_LEVEL = 'cmp:f90c991262e7';
 export const SPLASH_INSTEAD = 'cmp:3569ab09f1df';
 export const HALF = 'cmp:eb6870c366c5';
 export const UNLESS_NODE = 'cmp:1eeeddf87235';

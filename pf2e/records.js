@@ -509,6 +509,21 @@ function fieldRules(published) {
   }
   return { nodes: {}, effects, choices: [], not_encoded: [FIELD_TEXT_ONLY(published.name), ...(published.edition === 'legacy' ? [`${published.name}: it's from before the remaster`] : [])] };
 }
+// An Investigator's methodology (fc82.98.6, Player Core 2 pp. 103-104): its text, and each action it gives. Its training, feats and formulas are its
+// overlay's (subclass/investigator.js); one with none says so.
+function methodologyRules(published) {
+  const s = published?.subclass;
+  if (s?.class !== 'Investigator' || s.kind !== 'Methodology' || typeof published.name !== 'string') return undefined;
+  const clean = (x) => (typeof x === 'string' ? x.replace(/\*+([^*]+)\*+/g, '$1').replace(/\s+/g, ' ').trim() : '');
+  const say = (name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id: `methodology_${entryId(name)}`, name, text } });
+  const effects = clean(s.text) ? [say(`${published.name} (methodology)`, clean(s.text))] : [];
+  for (const a of list(s.abilities)) {
+    const parts = [['Frequency', a?.frequency], ['Cost', a?.cost], ['Requirements', a?.requirement], ['Trigger', a?.trigger], ['', a?.text], ['Critical Success', a?.critical_success], ['Success', a?.success], ['Failure', a?.failure], ['Critical Failure', a?.critical_failure]];
+    const text = parts.filter(([, t]) => clean(t)).map(([n, t]) => `${n ? `${n}: ` : ''}${clean(t).replace(/([^.!?])$/, '$1.')}`).join(' ');
+    if (typeof a?.name === 'string' && text) effects.push(say(`${a.name}${a.action_type?.name ? ` [${a.action_type.name.toLowerCase().replace(' ', '-')}]` : ''}`, text));
+  }
+  return { nodes: {}, effects, choices: [], not_encoded: [FIELD_TEXT_ONLY(published.name), ...(published.edition === 'legacy' ? [`${published.name}: it's from before the remaster`] : [])] };
+}
 // A subclass whose rules are read from print.
 // A Sorcerer's bloodline from print (fc82.98.4; Player Core 2 pp. 149-152): its tradition (a list, as a patron's), its skills, its sorcerous
 // gifts (a spell of each rank, as you get it), its initial bloodline spell and its blood magic. Draconic and elemental print a table of what
@@ -585,7 +600,7 @@ function bloodlineRules(published) {
   if (published.edition === 'legacy') say("it's from before the remaster; ask your GM if you can use it");
   return { nodes: {}, effects, choices, not_encoded };
 }
-const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published) ?? bloodlineRules(published) ?? fieldRules(published);
+const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published) ?? bloodlineRules(published) ?? fieldRules(published) ?? methodologyRules(published);
 
 // A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
 // anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored), and its granted spells,
@@ -767,6 +782,7 @@ const PROFICIENCY_TARGETS = {
   'all armor': ['armor.light', 'armor.medium', 'armor.heavy'], 'light armor': ['armor.light'], 'medium armor': ['armor.medium'],
   'heavy armor': ['armor.heavy'], 'unarmored defense': ['armor.unarmored'],
   'simple weapons': ['weapons.simple'], 'martial weapons': ['weapons.martial'], 'advanced weapons': ['weapons.advanced'], 'unarmed attacks': ['weapons.unarmed'],
+  'simple and martial weapons': ['weapons.simple', 'weapons.martial'], 'unarmed attack': ['weapons.unarmed'], // as the Investigator's data has them
   // Bombs are martial weapons (GM Core p. 244), so the rank is their group's.
   'alchemical bombs': ['weapon_groups.bomb'],
 };
@@ -1050,6 +1066,8 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(published?.type === 'equipment' && traits.includes('alchemical') ? ((name) => ({ entry: { id: `item_${entryId(name)}`, name, level, traits, aonid: published.aonid } }))(OWN_FORMULAS.has(published['entry-id']) ? variant ?? ungraded : ungraded) : {}),
     ...(published?.type === 'equipment' && traits.includes('alchemical') && !OWN_FORMULAS.has(published['entry-id']) && list(body?.variants).length
       ? { grades: body.variants.filter((v) => typeof v?.name === 'string' && Number.isInteger(v.level)).map(({ name, level: l }) => ({ name, level: l })).sort((a, b) => a.level - b.level) } : {}),
+    // "These must be elixirs or tools" (fc82.98.6): a tool has no trait that says so.
+    ...(published?.type === 'equipment' && traits.includes('alchemical') && typeof body?.item_subcategory === 'string' ? { kind: entryId(body.item_subcategory) } : {}),
     ...(traits.length ? { traits } : {}),
     // A heritage's ancestry, by name (fc82.6): the remastered and legacy Elf are different records.
     ...(typeof published?.heritage?.ancestry?.name === 'string' ? { ancestry: entryId(published.heritage.ancestry.name) } : {}),

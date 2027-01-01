@@ -1,6 +1,6 @@
 // The Alchemist's class features (in its class record, Player Core 2 pp. 58-60), as the Barbarian's (class_feature/barbarian.js). Its formulas
 // are on the list snares use, formulas; an item for the day is a pick of the item itself at a grade, so a bomb brings its Strike.
-import { FORMULAS, LATER_FORMULAS, PREPARED } from '../../alchemy.js';
+import { ALCHEMICAL_CRAFTING, FORMULAS, LATER_FORMULAS, LEARNED_FORMULAS, PREPARED, VIAL } from '../../alchemy.js';
 
 const ALCHEMIST = { name: 'Alchemist', entry_id: '8728b6a5-9dd3-4fa2-ba51-c47fa49bc23c', game_id: '85a4dfb2b6fb93e917c501e8bf24910d', version: '1.0', book: 'Player Core 2', page: 58 };
 const feature = (id, name, rest = {}) => ({ id: `pf2e:class-feature:alchemist:${id}`, name, type: 'class_feature', class: ALCHEMIST, feature: name, ...rest });
@@ -9,9 +9,6 @@ const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', en
 const better = (save, id, text) => ({ target: `degrees.saves.${save}`, op: 'add', entry: { id, from: 'success', to: 'critical_success', text } });
 const WEAPONS = ['weapons.simple', 'weapon_groups.bomb', 'weapons.unarmed'];
 const ARMOR = ['armor.light', 'armor.medium', 'armor.unarmored'];
-const ALCHEMICAL_CRAFTING = { id: 'alchemical-crafting', level: 1, feat_kind: 'bonus', ref: { name: 'Alchemical Crafting', entry_id: '29922731-ff7e-4c83-9d7d-b728b0930133', game_id: '0f312a1121612b3eedb3421d5edb942f', version: '1.0', book: 'Player Core', page: 252 } };
-// The vial as a bomb. The Toxicologist's deals poison instead, so its field grants its own and turns this one off.
-const VIAL = { id: 'versatile-vial', level: 1, shown_while: 'alchemy.acid_vial', ref: { id: 'pf2e:alchemy:versatile-vial' } };
 
 export default [
   feature('alchemy', 'Alchemy', {
@@ -29,7 +26,7 @@ export default [
     choices: [
       FORMULAS('formulas', 2, 'Two common 1st-level alchemical items.'),
       LATER_FORMULAS,
-      { id: 'learned', level: 1, count: null, optional: true, adds: 'formulas', entry_only: true, text: 'Alchemical formulas you bought, found or invented.', from: { type: 'equipment', traits: ['alchemical'], access: ['uncommon', 'rare', 'unique'] } },
+      LEARNED_FORMULAS,
       PREPARED,
     ],
   }),

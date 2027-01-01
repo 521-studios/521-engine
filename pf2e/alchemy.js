@@ -8,9 +8,15 @@ export const FORMULAS = (id, count, text, more = []) => ({ id, level: 1, count, 
 // "Each time you gain a level ... two common alchemical items ... any level of item you can create."
 export const LATER_FORMULAS = { id: 'later-formulas', level: 2, count: { node: 'feat.{app}.formulas' }, optional: true, adds: 'formulas', entry_only: true, text: 'Two common alchemical items for each level after 1st, of any level you can create.',
   from: { ...ALCHEMICAL, not_traits: RARITY, level: { max: { node: 'level' } } } };
+export const LEARNED_FORMULAS = { id: 'learned', level: 1, count: null, optional: true, adds: 'formulas', entry_only: true, text: 'Alchemical formulas you bought, found or invented.', from: { type: 'equipment', traits: ['alchemical'], access: ['uncommon', 'rare', 'unique'] } };
 // The day's items, each the item itself at a grade: "in your formula book, have an item level equal to or lower than your level, and have the consumable trait".
 export const PREPARED = { id: 'prepared', level: 1, daily: true, optional: true, default_variant: 'highest', count: { node: 'alchemy.items' }, prepares: { alchemy: true }, text: 'The alchemical items you create today with advanced alchemy, from your formula book.',
   from: { type: 'equipment', traits: ['alchemical', 'consumable'], level: { max: { node: 'level' } }, on_list: { list: 'formulas', off: 'not in your formula book', only: true } } };
+
+// What an Alchemist and the Alchemical Sciences methodology both have: the feat, and the vial.
+export const ALCHEMICAL_CRAFTING = { id: 'alchemical-crafting', level: 1, feat_kind: 'bonus', ref: { name: 'Alchemical Crafting', entry_id: '29922731-ff7e-4c83-9d7d-b728b0930133', game_id: '0f312a1121612b3eedb3421d5edb942f', version: '1.0', book: 'Player Core', page: 252 } };
+// The vial as a bomb. The Toxicologist's deals poison instead, so its field grants its own and turns this one off.
+export const VIAL = { id: 'versatile-vial', level: 1, shown_while: 'alchemy.acid_vial', ref: { id: 'pf2e:alchemy:versatile-vial' } };
 
 // The character document's character.alchemy. How many vials are left, and which items are used, is the host's to keep.
 export function alchemySection({ result, value, applications, crossed, learnedRef, refOf, skipped, place, cmp }) {

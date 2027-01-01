@@ -68,3 +68,5 @@ Also (fc82.98.4), from pfsrd2-data at c2eb25020a: the Sorcerer in classes/player
 Also (fc82.98.5), from pfsrd2-data at c2eb25020a: the Alchemist in classes/player_core_2/, its four research fields in subclasses/player_core_2/, Alchemical Crafting in feats/player_core/, and five alchemical items in equipment/ (Arsenic, Elixir of Life, Cognitive Mutagen, Acid Flask, Colorful Coating).
 
 Also (fc82.98.5 PR 2), from pfsrd2-data at c2eb25020a: six of the Alchemist's feats up to 4th level in feats/player_core_2/, and Burn It! in feats/player_core/.
+
+Also (fc82.98.6), from pfsrd2-data at c2eb25020a: the Investigator in classes/player_core_2/, its four methodologies, Divine Mysteries' Esoterica and the Advanced Player's Guide's Empiricism in subclasses/, nineteen of its feats up to 4th level and Forensic Acumen in feats/player_core_2/, Battle Medicine, No Cause for Alarm, Cat Fall, Assurance and Untrained Improvisation in feats/player_core/, five weapons in weapons/player_core/ (sap, rapier, mace, greatclub, staff), and Smoke Ball in equipment/player_core_2/.

@@ -625,7 +625,7 @@ test('armor specialization: from Armor Expertise (11th), Full Plate gives slashi
 // damage component, for where. Fire Poi (Pathfinder #151) prints two damage components.
 const FIRE_POI_JSON = read('./fixtures/character/published/weapons/pathfinder_151_the_show_must_go_on/fire_poi.json');
 const FIRE_POI = { ...mergeOverlay(FIRE_POI_JSON, { id: 'pf2e:weapon:fire-poi', type: 'weapon', strikes: { melee: { mode: 'melee' } } }), source: { game_id: FIRE_POI_JSON['game-id'] } };
-const POI_DATA = { group: 'flail', weapon: 'fire_poi', category: 'advanced', traits: ['agile', 'backswing', 'finesse', 'twin'], agile: true, kind: 'melee' };
+const POI_DATA = { group: 'flail', weapon: 'fire_poi', category: 'advanced', traits: ['agile', 'backswing', 'finesse', 'twin'], agile: true, stratagem: 'usual', kind: 'melee' };
 // pfsrd2's attack_damage (creature.schema.json, additionalProperties false; PFSRD2-Parser bf16497).
 const ATTACK_DAMAGE = ['damage_type', 'damage_word', 'effect', 'formula', 'joiner', 'level_scaling', 'links', 'notes', 'persistent', 'splash', 'subtype', 'type'];
 

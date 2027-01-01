@@ -23,7 +23,7 @@ const traitId = (name) => id(String(name ?? '').replace(/\s+(\d|d\d).*$/i, ''));
 // The keys of a Strike's data (fc82.19), on its attack, map2 and map3 nodes and its damage components, for where:
 // { target: 'strikes.*.*.attack', where: { group: 'sword' } }; a trait matches when traits includes it, and agile is true or false, since where can't say "not agile". main: true is on the main damage component only (never persistent or splash), and printed_die its die before any rule changes it; rage is on Rage's own damage of another type (subclass/barbarian.js). The character
 // document leaves them out of attack_damage.
-export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'agile', 'kind', 'attribute', 'main', 'printed_die', 'rage'];
+export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'agile', 'kind', 'attribute', 'main', 'printed_die', 'rage', 'stratagem', 'strategic'];
 
 // A printed damage entry as a component's dice: '1d6' is { count: 1, die: 6 }; a flat '1' (Blowgun, Dart Umbrella) is
 // { count: 0, die: 0, flat: 1 }. One with no formula or type ('varies', the Alchemical Bomb) is none.
@@ -85,6 +85,11 @@ export function strikeRules(json, strikes) {
     if (!text) out.not_encoded.push(`Critical specialization (${lower(group.name) || 'no group'}): its effect isn't printed on this weapon`);
     // Rarity is about access, not the weapon (a printed Strike never lists it).
     const data = { group: id(group.name), weapon: id(mode.weapon ?? json.name), category, traits: [...new Set([...traits.filter((t) => !RARITIES.includes(t)).map(traitId), ...(mode.data_traits ?? [])])], agile, kind: strikeKind(mode, s) };
+    // An attack stratagem (fc82.98.6, Player Core 2 p. 103): "an agile or finesse melee weapon, an agile or finesse unarmed attack, a ranged weapon (which must be
+    // agile or finesse if it's a melee weapon with the thrown trait), or a sap"; 'club', more with Takedown Expert: "a weapon of the club group in one hand", thrown too.
+    const stratagem = agile || traits.includes('finesse') || (data.kind === 'ranged' && mode.subtype === 'ranged' && category !== 'unarmed') || data.weapon === 'sap' ? 'usual'
+      : data.group === 'club' && category !== 'unarmed' && /^1/.test(String(mode.hands ?? sb.statistics?.hands ?? '')) ? 'club' : undefined;
+    if (stratagem) data.stratagem = stratagem;
     Object.assign(out.nodes, { [`${n}.familiar`]: { base: 0, data }, [rank]: { base: 0, data }, [`${n}.critical_specialization`]: { base: 0, data: { ...data, ...(text ? { text } : {}) } } });
     // data.attribute (fc82.29): the attack's, Dexterity if ranged (kind before finesse: a thrown finesse dagger is Dex),
     // else Strength, unless finesse picks the better (conditions.js's own lines then); the main damage component's,

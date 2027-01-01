@@ -328,4 +328,7 @@ export default [
   { entry_id: 'df7e954a-7e1f-40a8-9f11-1b6bf6be08e3', name: 'Healing Bomb' },
   // The older Efficient Alchemy (Core Rulebook p. 77): only downtime's batches, and it "does not change" advanced alchemy.
   { entry_id: '9d07d14b-b365-42a3-a9e2-ebcc8177fbfd', name: 'Efficient Alchemy (Alchemist)' },
+  // Investigator feats, levels 1 to 4 (Player Core 2 p. 107): each is an action or reaction of its own.
+  { entry_id: '809fe3ca-b627-42e2-84bf-fce2f00bd588', name: 'Exploit Blunder' },
+  { entry_id: '0c1832ad-b904-4c45-957b-b13d6654a150', name: 'Person of Interest' },
 ];
