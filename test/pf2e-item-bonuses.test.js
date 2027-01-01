@@ -13,8 +13,10 @@ import { RECORDS } from './fixtures/character/pf2e-records.js';
 
 const fighter = JSON.parse(readFileSync(new URL('../schemas/examples/pf2e-fighter-1.json', import.meta.url), 'utf8'));
 const gearOf = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/equipment/${p}.json`, import.meta.url), 'utf8'));
+const HANDWRAPS = gearOf('gm_core/handwraps_of_mighty_blows');
+const LONGSWORD = JSON.parse(readFileSync(new URL('./fixtures/character/published/weapons/player_core/longsword.json', import.meta.url), 'utf8'));
 const [GOGGLES, INSTRUMENT, HAT, BRACELET, BOOTS, AEON, TOOLKIT] = ['gm_core/obsidian_goggles', 'gm_core/maestros_instrument', 'gm_core/mages_hat', 'gm_core/bracelet_of_dashing', 'gm_core/arboreal_boots', 'gm_core/aeon_stone', 'player_core/artisans_toolkit'].map(gearOf);
-const items = new Map([GOGGLES, INSTRUMENT, HAT, BRACELET, BOOTS, AEON, TOOLKIT].map((p) => [p['entry-id'], p]));
+const items = new Map([HANDWRAPS, LONGSWORD, GOGGLES, INSTRUMENT, HAT, BRACELET, BOOTS, AEON, TOOLKIT].map((p) => [p['entry-id'], p]));
 const byId = new Map(RECORDS.map((r) => [r.source?.game_id ?? r.id, r]));
 const registry = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) registry.addModule(hash, fn);
@@ -64,6 +66,20 @@ test('it says it must be invested, and quotes its activations, the version\'s ow
 test('every bonus in the table is an item bonus of 1 to 3, except the ones print gives another type', () => {
   const lines = bonuses.flatMap((o) => Object.values(o.versions)).flatMap((v) => v.effects).filter((e) => 'value' in e);
   assert.ok(lines.length > 60);
-  assert.deepEqual([...new Set(lines.filter((e) => e.bonus_type !== 'item').map((e) => `${e.target} ${e.bonus_type} ${e.value}`))].sort(), ['saves.fortitude circumstance 1', 'saves.reflex circumstance 1', 'saves.will circumstance 1', 'speed status 10']);
+  assert.deepEqual([...new Set(lines.filter((e) => e.bonus_type !== 'item').map((e) => `${e.target} ${e.bonus_type} ${e.value}`))].sort(), ['saves.fortitude circumstance 1', 'saves.reflex circumstance 1', 'saves.will circumstance 1', 'speed status 10', 'strikes.*.*.damage.0.count striking 1', 'strikes.*.*.damage.0.count striking 2', 'strikes.*.*.damage.0.count striking 3']);
   assert.ok(lines.every((e) => e.bonus_type !== 'item' || [1, 2, 3].includes(e.value)));
+});
+
+test('Handwraps of Mighty Blows (fc82.103): potency and striking on every unarmed attack, not on a weapon, and two pairs don\'t add up', () => {
+  const wraps = (v) => [HANDWRAPS, `Handwraps of Mighty Blows (${v})`];
+  // Each Strike's first attack bonus and main damage, by weapon.
+  const strikes = (...w) => Object.fromEntries(characterDocument(wear(...w).r, { name: 'X' }).json.stat_block.offense.offensive_actions.filter((a) => a.attack).map(({ attack: a }) => [`${a.weapon} ${a.attack_type}`, [a.bonus.bonuses[0], a.damage[0].formula]]));
+  const before = strikes([LONGSWORD]);
+  const [hit, damage] = before['fist melee'];
+  const change = (...w) => { const [h, d] = strikes(...w)['fist melee']; return [h - hit, d]; };
+  const dice = (n) => damage.replace(/^1d/, `${n}d`);
+  assert.deepEqual(['+1', '+1 striking', '+2 striking', '+2 greater striking', '+3 greater striking', '+3 major striking'].map((v) => change(wraps(v))), [[1, dice(1)], [1, dice(2)], [2, dice(2)], [2, dice(3)], [3, dice(3)], [3, dice(4)]]);
+  assert.deepEqual(change(wraps('+1 striking'), wraps('+2 greater striking')), [2, dice(3)]);
+  assert.deepEqual(strikes([LONGSWORD], wraps('+3 major striking'))['longsword melee'], before['longsword melee']);
+  assert.deepEqual(change([HANDWRAPS]), [0, damage], 'no version named');
 });
