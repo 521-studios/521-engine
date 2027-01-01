@@ -849,7 +849,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       const by = settled.get(slot);
       const must = by && !crossed.get(by.by)?.whole && !dropped(by.by);
       const same = must && !('value' in s.params.pick) && entryOf(s.params.pick) === entryOf(by.ref);
-      const why = same ? undefined : offList(c, s.params.pick, slot) ?? (must ? { reason: `${apps.get(by.by).record.name} gives ${by.ref.name}` } : undefined)
+      const why = same ? undefined : offList(c, s.params.pick, slot, s.id) ?? (must ? { reason: `${apps.get(by.by).record.name} gives ${by.ref.name}` } : undefined)
         ?? (closed.has(slot) ? { reason: closed.get(slot).reason } : undefined);
       if (why) mark('off_list', { step: s.id, slot, ...why });
     }
@@ -968,10 +968,12 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     left.set(pool, size - ordered.length);
   }
 
-  // The number a when tests: a temporary rank can't be a prerequisite, except for a pick that is daily too.
-  function lasting(c, node, slot) {
+  // The number a when tests: a temporary rank can't be a prerequisite, except for a pick that is daily too, and then not the one it gives itself (me, its step).
+  function lasting(c, node, slot, me) {
     const at = read({ slot }, node);
-    return at === undefined || c.daily ? at : graph.explain(node).lasting ?? at;
+    if (at === undefined) return at;
+    const { lasting: rank, modifiers } = graph.explain(node);
+    return rank === undefined ? at : Math.max(rank, ...(c.daily ? modifiers.filter((m) => m.temporary && !String(m.source).endsWith(`@${me}`)).map((m) => m.value) : []));
   }
   // A list a filter names: the host's, or a list node's entries (the spells a class has learned), by id.
   function entryOn(l, id) {
@@ -979,7 +981,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     if (!nodeLists.has(l)) nodeLists.set(l, new Map(graph.lists().includes(l) ? graph.explain(l).resolved.map((e) => [e.id, e]) : []));
     return nodeLists.get(l).get(id);
   }
-  function offList(c, pick, slot) {
+  function offList(c, pick, slot, me) {
     if ('value' in pick) {
       // new (beside a list) and made (fc82.45) let a value the build made as that kind stand beside the list or options:
       // a Lore in a choice of skills. new makes one; made only takes one something else made.
@@ -1008,7 +1010,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         // An option { id, when: { node, min?, max? } } is on the list while the node is within the inclusive range
         // (fc82.6.1); the choice's access doesn't reach it. A missing node is bad_reference, and the when isn't checked.
         const w = typeof opt === 'object' ? opt.when : undefined;
-        const at = w ? lasting(c, w.node, slot) : undefined;
+        const at = w ? lasting(c, w.node, slot, me) : undefined;
         if (at !== undefined && ((w.min !== undefined && at < w.min) || (w.max !== undefined && at > w.max))) return { reason: typeof w.off === 'string' ? w.off : 'not in options' }; // off: the mark's words for a person
         // An option's own access (fc82.59): an uncommon one is on the list and the GM's to allow, as a filter's access is.
         if (opt.access) return { reason: `${ASK}: ${[opt.access].flat().join(', ')}`, ask: true };
@@ -1017,7 +1019,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (c.when) {
         const { min, max } = c.when;
         const node = fill(c.when.node, '{pick}', pick.value);
-        const at = lasting(c, node, slot);
+        const at = lasting(c, node, slot, me);
         if (at !== undefined && min !== undefined && at < min) return { reason: `needs ${node} at ${min} or more` };
         if (at !== undefined && max !== undefined && at > max) return { reason: `needs ${node} at ${max} or less` };
       }

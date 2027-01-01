@@ -1,4 +1,4 @@
-// Fighter feats, levels 1 to 10, and human and elf feats, levels 1 to 5 (Player Core pp. 48, 63-64, 140-148, fc82.39 PR 3, fc82.99). Each was read in
+// Fighter, human and elf feats, levels 1 to 10 (Player Core pp. 48, 63-64, 140-148, fc82.39 PR 3, fc82.99). Each was read in
 // full; those that need nothing on the sheet are in review/no_rules.js.
 import { ALREADY_TRAINED, BY_RANK, PER_DIE } from '../../modules.js';
 import { familiarity, innateCantrip, RECALL_KNOWLEDGE, TRADITIONS, WEAPON_GROUPS } from '../../rules.js';
@@ -171,4 +171,21 @@ export default [
     effects: [1, 2, 3, 4].map((v) => ({ target: 'strikes.*.*.damage.0.flat', where: { main: true }, compute: BY_RANK, args: { rank: 'rank.skills.intimidation', by: [2, 2, 2, 3, 3].map((n) => n * v) }, bonus_type: 'circumstance', situation: `against a creature that's frightened ${v}` })) },
   // Mirror Shield, p. 148.
   { entry_id: '970e2e8e-4796-4a6a-b36a-341453939579', effects: [], not_encoded: ['Mirror Shield: "Make a ranged attack against the attacker using your highest proficiency with a ranged weapon", or a spell attack roll. That ranged attack\'s bonus isn\'t on the sheet'] },
+
+  // Level 9 (fc82.99). Human, pp. 64-65.
+  { entry_id: 'be03a58e-e7ff-4da8-908b-9812ea5b658f', effects: [says('cooperative_soul', "Cooperative Soul", "If you are at least an expert in the skill you are Aiding, when you roll a failure or critical failure to Aid a skill check, you get a success instead.")] },
+  { entry_id: 'abbfbb87-8db2-4961-8a53-222c6ba2e12c', effects: [circumstance('speed', 10, 'during overland travel')],
+    not_encoded: ['Hardy Traveler: "Increase your maximum and encumbered Bulk limits by 1." No Bulk limits on the sheet'] },
+  { entry_id: '772baf8a-7aeb-4854-90eb-d2647808b348', effects: [circumstance('skills.*', 4, "with Incredible Improvisation, a skill you're untrained in")] },
+  // Multitalented.
+  { entry_id: '9973dd8c-b337-4483-956a-f937ef92cba8', choices: [{ id: 'dedication', level: 1, from: { type: 'feat', traits: ['multiclass', 'dedication'], level: { max: 2 } }, text: "You gain a 2nd-level multiclass dedication feat, even if you normally couldn’t take another dedication feat until you take more feats from your current archetype. If you have the aiuvarin versatile heritage, you don’t need to meet the feat’s attribute modifier prerequisites." }] },
+  // Elf, p. 49. Expert Longevity: with Ancestral Longevity's daily pick.
+  { entry_id: '99af6cce-90af-4d58-85a6-fc7be842d8f7', choices: [{ id: 'skill', level: 1, daily: true, from: { list: 'skills' }, made: 'skill', when: { node: 'rank.skills.{pick}', min: 1 }, text: "When you choose a skill in which to become trained with Ancestral Longevity, you can also choose a skill in which you are already trained and become an expert in that skill. This lasts until your Ancestral Longevity expires.",
+    effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 2, temporary: true }] }],
+    not_encoded: ["Expert Longevity: \"When the effects of Ancestral Longevity and Expert Longevity expire, you can retrain one of your skill increases.\" Change that increase's pick yourself"] },
+  // Otherworldly Acumen: Otherworldly Magic is the only elf feat here with an innate spell, so the list is arcane.
+  { entry_id: 'e7137494-414d-4d03-a3d5-82ed2254b7d7', choices: [{ id: 'spell', level: 1, adds: { list: 'spells.innate', entry: { id: 'acumen:{id}', tradition: 'arcane', rank: 2 } },
+    from: { type: 'spell', traits: ['arcane'], not_traits: ['focus', 'cantrip', 'uncommon', 'rare', 'unique'], level: { min: 2, max: 2 } }, text: "Choose one common 2nd-rank spell from the same tradition as an innate spell you previously gained from another elf ancestry feat (from the arcane list if you have Otherworldly Magic, for example). You can cast that spell as an innate spell once per day, using the same tradition as the list you chose the spell from. Your magic is adaptable. By spending 1 day of downtime, you can change the spell you chose to a different common 2nd-rank spell from the same tradition." }],
+    not_encoded: ["Otherworldly Acumen: the spell is from the arcane list, as with Otherworldly Magic. If another elf feat gave you an innate spell of a different tradition, that tradition isn't offered"] },
+  { entry_id: '556de610-b412-4414-97c5-420c676834d0', effects: [{ target: 'speed.climb', value: 10, bonus_type: 'speed' }] },
 ];

@@ -1,14 +1,15 @@
-// General and skill feats, levels 1 to 5 (Player Core pp. 252-265, fc82.39; Player Core 2 pp. 226-235), and the legacy Assurance that legacy
+// General and skill feats, levels 1 to 10 (Player Core pp. 252-265, fc82.39 and fc82.99; Player Core 2 pp. 226-235), and the legacy Assurance that legacy
 // backgrounds give. Each was read in full; those that need nothing on the sheet are in review/no_rules.js.
 // A passive bonus in some situation is a switch, off until play() turns it on. Rules that grow go to 20th level.
 import { FORMULAS } from '../../alchemy.js';
-import { BY_RANK, UNTRAINED_IMPROVISATION } from '../../modules.js';
-import { COMMON_LANGUAGES, SKILL_ATTRIBUTES, UNCOMMON_LANGUAGES } from '../../rules.js';
+import { BY_RANK, UNTRAINED_IMPROVISATION, WHEN_RANKED } from '../../modules.js';
+import { COMMON_LANGUAGES, RECALL_KNOWLEDGE, SKILL_ATTRIBUTES, UNCOMMON_LANGUAGES } from '../../rules.js';
 
 const rank = (n, value, level) => ({ target: `rank.${n}`, op: 'rank', value, ...(level ? { level } : {}) });
 const circumstance = (target, value, situation) => ({ target, value, bonus_type: 'circumstance', situation });
 // "+1 circumstance ... If you are a master in <skill>, this bonus increases to +2."
 const byRank = (skill, by, situation, more = {}) => ({ target: `skills.${skill}`, compute: BY_RANK, args: { rank: `rank.skills.${skill}`, by, ...more }, bonus_type: 'circumstance', situation });
+const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const ONE_TWO = [1, 1, 1, 2, 2];
 const SAVES = ['fortitude', 'reflex', 'will'];
 // "Choose a skill you're trained in": the pick has no number of its own on the sheet. "Each time, choose a different
@@ -226,4 +227,26 @@ export default [
   { entry_id: '68b8efd9-2df1-47d9-b0bd-bd6d309d9c09',
     effects: [circumstance('skills.*', 1, 'to Recall Knowledge about a subject you consulted your network on')],
     not_encoded: ["Underground Network: the bonus is +2 if you're using Underworld Lore"] },
+
+  // Level 7 (fc82.99), Player Core. Bizarre Magic, p. 253; Foil Senses, Impeccable Crafting, p. 256.
+  { entry_id: 'e87fec01-1c5d-4bf4-af2f-ffa0429c275d', effects: [says('bizarre_magic', "Bizarre Magic", "The DCs to Recognize Spells you cast and Identify Magic you use increase by 5.")] },
+  { entry_id: 'b1ef05bb-4da7-400f-b4f0-64983176fc3a', effects: [says('foil_senses', "Foil Senses", "Whenever you use the Avoid Notice, Hide, or Sneak actions, you are always considered to be taking precautions against special senses (see the Detecting with Other Senses sidebar on page 433).")] },
+  { entry_id: 'fd30fda7-4f53-4fd7-af80-831d0d637f21', effects: [says('impeccable_crafting', "Impeccable Crafting", "Whenever you roll a success at a Crafting check to make an item of the type you chose with Specialty Crafting, you get a critical success instead.")] },
+  // Quick Climb, Quick Swim, p. 260: a Speed if you're legendary in Athletics.
+  { entry_id: '2acb8a21-d153-4fe5-9950-911f66845485', effects: [{ target: 'speed.climb', compute: WHEN_RANKED, args: { node: 'speed', rank: 'rank.skills.athletics', min: 4, value: 'speed' }, includes: 'speed', bonus_type: 'speed' }, says('quick_climb', 'Quick Climb', "When Climbing, you move 5 more feet on a success and 10 more feet on a critical success, up to your Speed.")] },
+  { entry_id: 'bd7e6678-d859-4868-8585-e69cecc016d1', effects: [{ target: 'speed.swim', compute: WHEN_RANKED, args: { node: 'speed', rank: 'rank.skills.athletics', min: 4, value: 'speed' }, includes: 'speed', bonus_type: 'speed' }, says('quick_swim', 'Quick Swim', "You Swim 5 feet farther on a success and 10 feet farther on a critical success, to a maximum of your Speed.")] },
+  // Slippery Secrets, p. 262.
+  { entry_id: '6ee7323b-b67c-4706-a282-14d314184655', effects: [says('slippery_secrets', "Slippery Secrets", "When a spell or magical effect tries to read your mind, detect whether you are lying, or reveal your identity, you can attempt a Deception check against the spell or effect’s DC. If you succeed, the effect reveals nothing.")] },
+  // Player Core 2. Aerobatics Mastery, p. 226; Biographical Eye, p. 227.
+  { entry_id: '9fe27d43-9976-4ab8-8faa-068ab660a127', effects: [circumstance('skills.acrobatics', 2, 'to Maneuver in Flight'), says('aerobatics_mastery', 'Aerobatics Mastery', "You can combine two maneuvers into a single action, such as reversing direction while making a steep ascent or descent or hovering in gale-force winds. The DC of the Acrobatics check is equal to the DC of the most difficult maneuver + 5. If you're legendary in Acrobatics, you can combine three such maneuvers into a single action; the DC of the Acrobatics check is equal to the DC of the most difficult maneuver + 10. Regardless of the combination, these maneuvers rarely allow you to move farther than your fly Speed.")] },
+  { entry_id: 'f1a7339d-07e2-4da3-999f-3817be5271b4', effects: [circumstance('skills.society', 1, 'for Biographical Eye, if you engaged the person in conversation')] },
+  // Consult the Spirits, p. 228: the skill is chosen with the feat.
+  { entry_id: '6138a491-26ed-4e6c-8e91-2cdcc7b31ca9', choices: [{ id: 'skill', level: 1, options: ['nature', 'occultism', 'religion'], made: 'skill', when: { node: 'rank.skills.{pick}', min: 3 }, text: 'Choose Nature, Occultism, or Religion when you select this feat.' }] },
+  // Environmental Guide, p. 230; Numb to Death, p. 232.
+  { entry_id: '78201aab-6249-490a-8bfc-a1c1583aa7db', effects: [says('environmental_guide', "Environmental Guide", "After an hour in an environment , you and up to five allies can treat the natural temperature effects of an environment as one step less severe (treat extreme cold as severe cold or extreme heat as severe heat, for instance). This reduction in severity is cumulative with any equipment (such as cold-weather gear) or spells (such as environmental endurance). If you're legendary in Survival, you may protect yourself and up to five allies, and you treat temperature effects as two steps less severe.")] },
+  { entry_id: '5fde57da-6811-4e6a-90cc-6515fb7b6647', effects: [says('numb_to_death', "Numb to Death", "The first time each day that you regain Hit Points while you are dying, you gain a circumstance bonus to the number of Hit Points you regain equal to your level, and you neither gain the wounded condition nor increase the value of this condition.")] },
+  // Supertaster, p. 234; Tumbling Theft, p. 235.
+  { entry_id: 'd84012f2-db96-49c1-b9ff-8bba1a89b8d7', effects: [circumstance('perception', 2, 'to identify something you lick or taste'), ...RECALL_KNOWLEDGE.map(({ target, ...more }) => ({ ...circumstance(target, 2, 'to Recall Knowledge to identify something you lick or taste'), ...more })),
+    says('supertaster', 'Supertaster', "When eating food or drinking a beverage, you automatically attempt to identify the ingredients, which might alert you to the presence of alterations or additives, such as poisons. The GM rolls a secret Perception check against a DC determined by the poison's level; if the food or drink is poisoned, on a success, you learn that the food or drink was poisoned, but not the specific poison used. If you successfully detect that the food or drink was poisoned, you can spit out the food or drink in time to not be exposed to that instance of the poison (unless you resume eating or drinking the poisoned food or beverage).")] },
+  { entry_id: 'f0b315de-457e-4178-a957-79575b1fc6a3', effects: [circumstance('skills.thievery', 1, 'to Steal with Tumbling Theft')] },
 ];

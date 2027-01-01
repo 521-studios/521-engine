@@ -1,18 +1,23 @@
-// The ancestry feats of the Dwarf, Gnome, Goblin, Halfling, Leshy, Orc, Aiuvarin, Changeling, Dromaar and Nephilim, levels 1 to 5 (Player Core
-// pp. 43-83, fc82.97). The elf's and human's are in fighter_human_elf.js. Each was read in full; those that need nothing on the sheet are in review/no_rules.js.
+// The ancestry feats of the Dwarf, Gnome, Goblin, Halfling, Leshy, Orc, Aiuvarin, Changeling, Dromaar and Nephilim, levels 1 to 10 (Player Core
+// pp. 43-83, fc82.97, fc82.99). The elf's and human's are in fighter_human_elf.js. Each was read in full; those that need nothing on the sheet are in review/no_rules.js.
 import { ANCESTRY_RULES } from '../../ancestries.js';
 import { ALREADY_TRAINED, PER_DIE } from '../../modules.js';
 import { UNBURDENED_IRON } from '../../armor.js';
 import { BURN_IT } from '../../strikes.js';
 import { FAMILIAR, familiarity, innateCantrip, WELLSPRING_TRADITION, WELLSPRING_GNOME } from '../../rules.js';
 
-const { SAVES, circumstance, says, trained, instead, better, ADDITIONAL_LORE, replaced, lore } = ANCESTRY_RULES;
+const { SAVES, circumstance, says, trained, instead, better, ADDITIONAL_LORE, replaced, lore, innateSpell } = ANCESTRY_RULES;
 // Trained with no rule of its own for a skill you have already: before the class, if it's the 1st-level feat, so the class's rule counts it.
 const early = (skill) => [trained(skill), { target: `skills.before_class.${skill}`, op: 'rank', value: 1, taken_by: 1 }];
 const bonusFeat = (id, r, more = {}) => ({ id, level: 1, feat_kind: 'bonus', ...more, ref: r });
 const attack = (id, more = {}) => ({ id: id.replaceAll('_', '-'), level: 1, ...more, ref: { id: `pf2e:feat-attack:${id}` } });
 const DARKVISION = { target: 'senses', op: 'add', entry: { id: 'darkvision', name: 'Darkvision' } };
 const innate = (name, aonid, entry_id, game_id, tradition) => ({ target: 'spells.innate', op: 'add', entry: { id: `${tradition}:${name}`, name, tradition, rank: 1, aonid, ref: { game_id, entry_id, version: '1.0' } } });
+// A spell from a gnome feat: primal, or a Wellspring Gnome's chosen tradition.
+const PRIMAL_UNLESS_CHOSEN = { target: WELLSPRING_TRADITION, op: 'add', entry: { id: 'primal' }, if_off: [WELLSPRING_GNOME] };
+const gnomeSpell = (name, aonid, entry_id, game_id) => ({ target: 'spells.innate', op: 'add', entry: { id: `gnome:${name.replaceAll(' ', '_')}`, name, tradition: { list: WELLSPRING_TRADITION }, rank: 2, aonid, ref: { game_id, entry_id, version: '1.0' } } });
+const STONEMASONS_EYE = 'c971ce3e-ceb9-49b5-bd6e-417d82720e75';
+const GUTSY = '23ee24be-b683-4c07-bdfb-d8088f867ac3';
 const ROOT_LESHY = '75485a69-139c-4a8c-912f-867170f8acd9';
 const ref = (name, entry_id, game_id, page) => ({ name, entry_id, game_id, version: '1.0', book: 'Player Core', page });
 const ASSURANCE = ref('Assurance', 'a0d9e06f-9aa6-48e8-8c1e-304503884162', 'ef8c7da1f588b0d76d0816f299434f1a', 252);
@@ -89,7 +94,7 @@ export default [
     says('fey_fellowship', 'Fey Fellowship', 'Whenever you meet a fey creature in a social situation, you can immediately attempt a Diplomacy check to Make an Impression on that creature rather than needing to converse for 1 minute. You take a –5 penalty to the check. If you fail, you can engage in 1 minute of conversation and attempt a new check at the end of that time rather than accepting the failure or critical failure result.')] },
   // First World Magic: primal, or a Wellspring Gnome's chosen tradition.
   { entry_id: '28c2187d-dbe7-4d2a-8447-e386d19050af', nodes: { [WELLSPRING_TRADITION]: { list: true } },
-    effects: [{ target: WELLSPRING_TRADITION, op: 'add', entry: { id: 'primal' }, if_off: [WELLSPRING_GNOME] }],
+    effects: [PRIMAL_UNLESS_CHOSEN],
     choices: [innateCantrip('primal', 'Choose one cantrip from the primal spell list. You can cast this spell as a primal innate spell at will.', { list: WELLSPRING_TRADITION })] },
   // Gnome Obsession.
   { entry_id: 'a8f350c1-c35e-4973-98a6-a4a62b5c6bfc', choices: [{ id: 'lore', level: 1, new: 'skill', text: 'Choose the Lore of your obsession. You can retrain Gnome Obsession to a different Lore subcategory in 1 day of downtime.', effects: [] }],
@@ -282,4 +287,50 @@ export default [
   { entry_id: 'caa18179-3b10-4006-a086-949ca5175c90', effects: [['skills.diplomacy', ''], ['perception', 'to Sense the Motives of ']]
     .map(([n, to]) => circumstance(n, 1, { situation: `${to}${to ? '' : 'with '}a non-humanoid intelligent creature, or a humanoid marginalized in human society` })),
     not_encoded: ['Monstrous Peacemaker: which humanoids count is "at the GM\'s discretion, but typically at least including giants, goblins, kobolds, and orcs"'] },
+
+  // Level 9 (fc82.99). Dwarf, p. 45: Mountain's Stoutness, whose recovery DC takes in Toughness; Stonewalker.
+  { entry_id: '5ba38573-5138-4b4a-a0df-2d049b408ba9', effects: [{ target: 'hp_max', from: 'level' }, says('mountains_stoutness', "Mountain's Stoutness", "When you have the dying condition, the DC of your recovery checks is equal to 9 + your dying value (instead of 10 + your dying value). If you also have the Toughness feat, the Hit Points gained from it and this feat are cumulative, and the DC of your recovery checks is equal to 6 + your dying value.")] },
+  { entry_id: '81db32ee-f149-404a-b0b1-ed11239e0fe3', effects: [innateSpell('one with stone', 'divine', 1619, '76b1fb16-9398-4163-90a0-31386930efd5', '4e15a1244601e3dc405992252be4d5f2', { rank: 3 }),
+    { ...says('stonewalker', "Stonewalker", "If you have the Stonemason's Eye feat, you can attempt to find unusual stonework and stonework traps that require legendary proficiency in Perception. If you have both Stonemason's Eye and legendary proficiency in Perception, when the GM rolls a secret check for you to notice unusual stonework, you keep your bonus from Stonemason's Eye."), if_on: [STONEMASONS_EYE] }] },
+  // Gnome, p. 53. Each spell has the tradition of First World Magic's: primal, or a Wellspring Gnome's. Vivacious Conduit's Hit Points are in its words.
+  { entry_id: '7f2308ce-a6f1-4c89-b280-d499ff180d96', nodes: { [WELLSPRING_TRADITION]: { list: true } }, effects: [PRIMAL_UNLESS_CHOSEN, gnomeSpell('disguise magic', 1491, '034f4bed-a5dc-403c-81e8-31af96c5d456', '5de81cba6a867d1bc85e7cff0fe2e53a'), gnomeSpell('silence', 1674, 'c6dda576-17e8-4831-a2fa-fad040d2e643', '5b40af466465b8ad4bd220ef3acbda3c'),
+    says('cautious_curiosity', 'Cautious Curiosity', "You can cast disguise magic and silence once per day each, and can target only yourself.")] },
+  { entry_id: 'efed3be9-fe6e-4bab-aea3-5edc8ffff6b0', nodes: { [WELLSPRING_TRADITION]: { list: true } }, effects: [PRIMAL_UNLESS_CHOSEN, gnomeSpell('invisibility', 1577, 'aecd4210-e528-4e92-b450-d8fba2fcc66f', 'ce5a0658014845c9c1167b725f8de2dd'), gnomeSpell('revealing light', 1653, 'dd38f346-89d1-4a34-9e3c-3271e3700347', 'f86466e86510e93c40bfd253b536b286')] },
+  { entry_id: 'ad92fae5-2dba-4a3a-938a-22cd13ee7631', effects: [says('vivacious_conduit', "Vivacious Conduit", "If you rest for 10 minutes, you regain Hit Points equal to your Constitution modifier × half your level. This is a healing vitality effect and is cumulative with any healing you receive from Treat Wounds.")] },
+  // Goblin, p. 57: Cave Climber.
+  { entry_id: 'ec1541ee-b1ed-461a-ab71-7ff51982c74f', effects: [{ target: 'speed.climb', value: 10, bonus_type: 'speed' }] },
+  // Halfling, p. 61: Irrepressible, with a second line for a Gutsy Halfling; Unhampered Passage.
+  { entry_id: '0387c40d-06ff-4046-a57f-cf904097a360', effects: [...better(SAVES, 'irrepressible', 'When you roll a success on a saving throw against an emotion effect, you get a critical success instead.', { traits: ['emotion'] }),
+    ...SAVES.map((s) => ({ target: `degrees.saves.${s}`, op: 'add', if_on: [GUTSY], entry: { id: 'irrepressible-gutsy', from: 'critical_failure', to: 'failure', traits: ['emotion'], text: 'When you roll a critical failure on a saving throw against an emotion effect, you get a failure instead.' } }))] },
+  { entry_id: 'bf299201-8cf8-46d9-a372-6f8b78788639', effects: [innateSpell('unfettered movement', 'primal', 1732, 'c3b0a4d5-f003-4cbc-8040-ec49e07f99d9', 'ea9a065723821177dc8d3833ded9c4d1', { rank: 4 }), says('unhampered_passage', 'Unhampered Passage', 'You can cast unfettered movement on yourself once per day.')] },
+  // Leshy, p. 69.
+  { entry_id: '0afec943-9995-43c7-994b-b463ef520e1b', effects: [innateSpell('entangling flora', 'primal', 1515, 'f0162729-40ff-48ab-857f-1ca6c0b43df5', 'db8186e57041efcc49cdde5edd1d146c', { rank: 2 }), innateSpell('oaken resilience', 'primal', 1617, 'a2f306e4-1897-47b4-8233-0a53ddd6d841', '501a1203bbf02d08da50fbab84cf5a80', { rank: 2 })] },
+  { entry_id: '401a52b6-107f-4751-b798-53eb7b4da0df', effects: [...SAVES.map((s) => circumstance(`saves.${s}`, 1, { against: 'spells and magical effects' })), says('lucky_keepsake', "Lucky Keepsake", "If you lose the keepsake, you lose the bonus until you designate a new keepsake, typically over the course of a week.")] },
+  { entry_id: 'f47eeb20-793e-4748-a3f2-66769decb18f', effects: [says('solar_rejuvenation', "Solar Rejuvenation", "If you rest outdoors for 10 minutes during the day, you regain Hit Points equal to your Constitution modifier × half your level. You gain this benefit in addition to any healing from Treat Wounds. Leshies whose plant nourishment does not rely on photosynthesis require a similarly suitable environment. For example, fungus leshies need dark, damp environments and a pile of decaying plant matter.")] },
+  { entry_id: '139aa358-d16b-452b-b47e-84d57a239940', effects: [says('thorned_seedpod', "Thorned Seedpod", "When you critically succeed at a seedpod Strike, vines twist and stab your foe, dealing 1d4 persistent piercing damage.")] },
+  // Orc, p. 73.
+  { entry_id: '409cb531-e172-4bf3-9368-080ef1783e5d', effects: SAVES.map((s) => circumstance(`saves.${s}`, 1, { against: 'spells and magical effects' })) },
+  { entry_id: '60829613-bcd6-4ce5-9ea6-fc8f21e48665', effects: [], not_encoded: ["Undying Ferocity: \"When you use Orc Ferocity, you gain temporary Hit Points equal to your level.\" Not on the sheet"] },
+  // Changeling, p. 77: Accursed Claws; Occult Resistance.
+  { entry_id: '3388cb1b-8195-4188-bc6e-d9c9b1dd93c0', effects: [says('accursed_claws', "Accursed Claws", "When you critically hit with a claw Strike, the target takes an additional 1d4 persistent mental damage.")] },
+  { entry_id: 'caad157f-5376-40c9-af7b-f4c3719afa1f', effects: SAVES.map((s) => circumstance(`saves.${s}`, 1, { against: 'occult effects' })) },
+  // Nephilim, pp. 80-81. Celestial Magic and Fiendish Magic: two of six.
+  { entry_id: 'd8ef1ba2-1d79-4d0f-918f-7cfd6b955e9f', choices: [{ id: 'spell', level: 1, count: 2, distinct: true, text: "Choose two of the following spells: clear mind, everlight, humanoid form, revealing light, share life, or sure footing. You can use each of the chosen spells once per day as 2nd-rank divine innate spells. Angelkin typically take clear mind and humanoid form, lawbringers typically have everlight and share life, and musetouched typically have revealing light and sure footing.", options: [
+    { id: 'clear_mind', name: 'Clear Mind', effects: [innateSpell('clear mind', 'divine', 1469, '03ee9172-ced2-4fb9-b6f6-78acca3dd90c', '94fdb5fb1e94dfe0008f2a51e7796876', { rank: 2 })] },
+    { id: 'everlight', name: 'Everlight', effects: [innateSpell('everlight', 'divine', 1518, '4670cc27-1d4b-46f2-8c57-169b3f38f51c', 'ec578734ee77a0491ff5b5ab9bb3602d', { rank: 2 })] },
+    { id: 'humanoid_form', name: 'Humanoid Form', effects: [innateSpell('humanoid form', 'divine', 1560, '34945f89-9076-49ee-9427-749ea86a7d9f', '32bd58aaaa420154bf4f072d3b79087d', { rank: 2 })] },
+    { id: 'revealing_light', name: 'Revealing Light', effects: [innateSpell('revealing light', 'divine', 1653, 'dd38f346-89d1-4a34-9e3c-3271e3700347', 'f86466e86510e93c40bfd253b536b286', { rank: 2 })] },
+    { id: 'share_life', name: 'Share Life', effects: [innateSpell('share life', 'divine', 1669, '0b74f589-aaf0-408e-ac40-f3583821abee', '4deecbc832b7a35744f2156bb8d07206', { rank: 2 })] },
+    { id: 'sure_footing', name: 'Sure Footing', effects: [innateSpell('sure footing', 'divine', 1708, 'ed54f3b2-9ff6-44f8-a318-856236c87c2c', '534c26d40bae37bab6eb1247e4006e15', { rank: 2 })] },
+  ] }] },
+  { entry_id: '544db49c-f509-4648-b82a-6ff0041db51a', choices: [{ id: 'spell', level: 1, count: 2, distinct: true, text: "Choose two of the following spells: disguise magic, false vitality, invisibility, see the unseen, shatter, or paranoia. You can use each of the chosen spells once per day as 2nd-rank divine innate spells. Grimspawn typically take false vitality and see the unseen, pitborn typically take paranoia and shatter, and hellspawn typically take invisibility and disguise.", options: [
+    { id: 'disguise_magic', name: 'Disguise Magic', effects: [innateSpell('disguise magic', 'divine', 1491, '034f4bed-a5dc-403c-81e8-31af96c5d456', '5de81cba6a867d1bc85e7cff0fe2e53a', { rank: 2 })] },
+    { id: 'false_vitality', name: 'False Vitality', effects: [innateSpell('false vitality', 'divine', 1523, 'e079f97d-02da-4dbc-835e-58bc90c44ef3', '10c923579dc42776ccf9703d694d765b', { rank: 2 })] },
+    { id: 'invisibility', name: 'Invisibility', effects: [innateSpell('invisibility', 'divine', 1577, 'aecd4210-e528-4e92-b450-d8fba2fcc66f', 'ce5a0658014845c9c1167b725f8de2dd', { rank: 2 })] },
+    { id: 'see_the_unseen', name: 'See the Unseen', effects: [innateSpell('see the unseen', 'divine', 1663, '8ad9a156-9305-4041-9089-3dac6ecf85c0', '1337ece7e99683e8c19200cdc580026a', { rank: 2 })] },
+    { id: 'shatter', name: 'Shatter', effects: [innateSpell('shatter', 'divine', 1670, '28f85ab8-c111-402d-b9e0-ca7405afb02b', 'a2fc0da5e368c21f13f019ecefefa049', { rank: 2 })] },
+    { id: 'paranoia', name: 'Paranoia', effects: [innateSpell('paranoia', 'divine', 1623, '9242f343-2791-463f-abab-413ace79d01e', 'd770e0eb938cd73c317c6365c76569d6', { rank: 2 })] },
+  ] }] },
+  { entry_id: 'd403406a-e966-4a86-aed4-5597979f0f3a', effects: SAVES.map((s) => circumstance(`saves.${s}`, 1, { against: 'divine effects' })) },
+  { entry_id: 'de710b7c-eb6e-445d-ba9d-b5fcdd9a1276', effects: [{ target: 'speed.fly', from: 'speed', includes: 'speed', bonus_type: 'speed', situation: 'with Divine Wings' }] },
 ].map(limited);

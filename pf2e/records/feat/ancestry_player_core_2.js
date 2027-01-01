@@ -1,5 +1,5 @@
-// The ancestry feats of Player Core 2's ancestries, levels 1 to 5: the Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk, Ratfolk, Tengu and
-// Tripkee, and the versatile Dhampir, Dragonblood and Duskwalker (pp. 10-49, fc82.114). Each was read in full, and
+// The ancestry feats of Player Core 2's ancestries, levels 1 to 10: the Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk, Ratfolk, Tengu and
+// Tripkee, and the versatile Dhampir, Dragonblood and Duskwalker (pp. 10-49, fc82.114, fc82.99). Each was read in full, and
 // compared with Archives of Nethys on 2027-01-01; those that need nothing on the sheet are in review/no_rules.js, and the Kobold's snare feats in snares.js.
 import { ANCESTRY_RULES } from '../../ancestries.js';
 import { ALCHEMICAL_CRAFTING, FORMULAS } from '../../alchemy.js';
@@ -11,6 +11,7 @@ const { SAVES, afflictions, better, betterAfflictions, DARKVISION, DRAGONBLOOD, 
 const HOBNOBBER = { name: 'Hobnobber', entry_id: '1463f1a7-56f2-4ff0-bb67-4d16919bd477', game_id: 'cf6ef4e11e7cbf966a9a73bc6654ad63', version: '1.0', book: 'Player Core', page: 256 };
 const ADOPTED_ANCESTRY = { name: 'Adopted Ancestry', entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d', game_id: 'c3a3b9c3f73a60b0dc7cab4bc10a55f1', version: '1.0', book: 'Player Core', page: 252 };
 const STEADY_BALANCE = { name: 'Steady Balance', entry_id: '74efa557-c617-4b86-b36c-fc2fb1d97122', game_id: '8c89b32e0d30bc63004fb74e2f95d521', version: '1.0', book: 'Player Core', page: 263 };
+const PC = (name, entry_id, game_id, page) => ({ name, entry_id, game_id, version: '1.0', book: 'Player Core', page });
 const ARMAMENTS = [['claws', 'Claws'], ['fangs', 'Fangs'], ['tail', 'Tail']];
 const CLIFFSCALE = 'aab8cf5f-61a3-4aef-b9bb-3502803690ea';
 const WETLANDER = '2eb21a6e-19d2-4ebc-84ee-2ebed38668a9';
@@ -286,4 +287,43 @@ export default [
     says('spirit_soother', 'Spirit Soother', "Even if you aren't Searching, you can attempt a check to find haunts that normally require you to be Searching. You still need to meet any other requirements to find the haunt.")] },
   // Ward Against Corruption.
   { entry_id: '872670e4-13a8-4c60-833c-f09ffbaf82d2', effects: [[1, 'death effects'], [1, 'diseases'], [1, 'effects from undead or sahkils'], [2, "an undead or sahkil's death effect or disease"]].flatMap(([value, against]) => SAVES.map((s) => circumstance(`saves.${s}`, value, { against }))) },
+
+  // Level 9 (fc82.99). Catfolk, p. 11, and the Dhampir's Bloodletting Fangs and Night Magic, p. 43.
+  { entry_id: '39c7d743-af81-4839-8476-18f338ae8620', effects: [says('aggravating_scratch', "Aggravating Scratch", "Your claw Strikes deal an additional 1d4 persistent poison damage on a critical hit.")] },
+  { entry_id: '0b1666d8-6e9c-410b-9b12-6d7df086798a', effects: [says('evade_doom', "Evade Doom", "When you would gain the doomed condition, you can attempt a DC 17 flat check. On a success, you don't gain the doomed condition.")] },
+  { entry_id: '6e63bae6-8108-4efe-85b6-039f110329d3', effects: [says('bloodletting_fangs', "Bloodletting Fangs", "Your fangs Strikes deal an additional 1d4 persistent bleed damage on a critical hit.")] },
+  { entry_id: '3f09cbe7-77b4-41e3-9230-2ddca69710b4', effects: [innateSpell('animal form', 'divine', 1440, '4f3a406e-2861-4f5a-9108-325b1a9a01e0', '50751aecf7833c6f7a93b7e8ce51fde3', { rank: 2 }), innateSpell('mist', 'divine', 1606, '8952a542-12b2-47d0-b84c-2b2de6dec976', '66de72999b2f8e9f2e7ed4f62a197685', { rank: 2 }), says('night_magic', 'Night Magic', 'Your animal form is wolf only, using the statistics for a canine.')] },
+  // Hobgoblin, p. 15.
+  { entry_id: '461a33f2-9565-4b48-a399-bd0aaaae01fd', companion: { effects: [{ target: 'rank.skills.intimidation', op: 'rank', value: 1 }] }, effects: [says('fell_rider', "Fell Rider", "If your animal companion uses Support while serving as your mount, it grants you the effects of the Aid reaction on your first Intimidation check to Demoralize on the same turn, even though it can't take reactions.")] },
+  { entry_id: '39fbc20a-3a17-440d-a660-89e6f61dffe0', effects: [says('squad_tactics', "Squad Tactics", "If an enemy is within reach of you and at least two of your allies, that enemy is off-guard to you.")] },
+  // Kholo, p. 19. Breath Like Honey's bonus takes the place of Sweetbreath Kholo's.
+  { entry_id: 'd9162365-e7b6-4d9d-ab94-0727c63e0ceb', effects: [circumstance('skills.diplomacy', 2, { situation: 'to Make an Impression if the target can smell your breath' }), innateSpell('enthrall', 'occult', 1516, '6d382a39-588a-4ace-9006-bd290154eed2', '7e6f47caabd13cf8245b8775e57b6365', { rank: 3 }),
+    says('breath_like_honey', 'Breath Like Honey', "Your enthrall has a range of 30 feet and the olfactory trait instead of the auditory trait. Targets don't gain any circumstance bonus for disagreeing with you.")] },
+  { entry_id: '71153d93-a430-4152-8626-1bc4d51ccf86', effects: [innateSpell('augury', 'occult', 1445, '2d7cb3da-ace3-40c9-80c6-da631c2db3ef', '4797eb73fc3547246643790d631448a2', { rank: 2, uses: 2 })] },
+  { entry_id: '39c83a6e-a535-4bcb-bf7c-e1d09049a540', grants: [{ id: 'battle-cry', level: 1, feat_kind: 'bonus', ref: PC('Battle Cry', '9317fea5-432a-433f-a1d4-a63d417779c3', 'ea9a8b57705db3b8d60460c19260913c', 252) }], effects: [says('laughing_kholo', "Laughing Kholo", "You don't take a penalty when you attempt to Demoralize a creature that doesn't understand your language.")] },
+  // Kobold, p. 23. Between the Scales: the backstabber trait's damage (p. 282). Evolved Spellhorn: one spell of each rank.
+  { entry_id: '99c7bee0-7fe8-4a9a-89e7-e22dccf4c330', effects: [says('between_the_scales', "Between the Scales", "When you Strike an off-guard creature using a melee weapon or unarmed attack that has the agile and finesse traits, it gains the backstabber trait.")] },
+  { entry_id: '2c04b104-246e-46c6-abae-8d3c2b84f168', choices: [1, 2].map((rank) => ({ id: `spell-${rank}`, level: 1, adds: { list: 'spells.innate', entry: { id: 'spellhorn:{id}', tradition: 'arcane', rank } },
+    from: { type: 'spell', traits: ['arcane'], not_traits: ['focus', 'cantrip', 'uncommon', 'rare', 'unique'], level: { min: rank, max: rank } }, text: `Choose one common ${rank === 1 ? '1st' : '2nd'}-rank arcane spell. You can cast it once per day as an arcane innate spell.` })) },
+  // Lizardfolk, p. 27.
+  { entry_id: '6027de5a-d5c3-48ec-a8d0-d2058d215cd1', effects: [{ target: 'strikes.*.*.damage', op: 'append', value: { count: 1, die: 6, type: 'bleed' }, where: { weapon: 'claw' }, situation: 'with Hone Claws, the next claws Strike that hits' }] },
+  { entry_id: '7dcf3878-f891-4ff3-9f79-a7e16221bce6', effects: [says('terrain_advantage', "Terrain Advantage", "Non-lizardfolk creatures in difficult terrain are off-guard to you. If you have a swim Speed, non-lizardfolk creatures that are in water and lack a swim Speed are also off-guard to you.")] },
+  // Ratfolk, p. 31.
+  { entry_id: '83c9ecef-48cd-4d70-b8f8-83b9488eb82c', effects: [says('big_mouth', "Big Mouth", "Instead of storing up to four items of Light Bulk in your cheek pouches, you can store up to 1 Bulk worth of items. The maximum size of a given item is unchanged.")] },
+  { entry_id: '1f98375a-2bcf-4b8d-a094-55199941bdd9', grants: [['prescient-consumable', PC('Prescient Consumable', 'bfe652fa-9e90-48ef-afc0-0309261473bb', '113c1985985446813e466e18d234ee16', 260)], ['prescient-planner', PC('Prescient Planner', '6d12c44c-cec8-4b42-964c-9a9e23422527', '7addaabc49d0b68b6a4573139f28f3af', 260)]].map(([id, ref]) => ({ id, level: 1, feat_kind: 'bonus', ref })),
+    effects: [says('uncanny_cheeks', 'Uncanny Cheeks', "You always withdraw the objects from your cheek pouches. This means the object you retrieve must fit in your cheek pouches; this is generally an item of negligible Bulk unless you also have the Cheek Pouches feat.")] },
+  // Tengu, p. 35.
+  { entry_id: 'a259b9d0-c8fb-474a-b672-0161e4843229', effects: [{ target: 'speed.fly', value: 20, bonus_type: 'speed' }] },
+  { entry_id: '3aef1617-5d8a-44b8-b9c7-cec4601389a8', effects: [says('wind_gods_fan', "Wind God's Fan", "You can use the Wave Fan activation one additional time per day. Add a 3rd-rank wall of wind spell to the spells contained within your fan.")] },
+  // Tripkee, p. 39. Moisture Bath's resistances are a switch.
+  { entry_id: '17fd4d80-380e-46a8-b074-14686e544467', effects: ['fire', 'cold'].map((type) => ({ ...resistance(type), situation: 'for 1 minute after Moisture Bath' })) },
+  { entry_id: '58ca7c33-0f64-4861-aa10-fb4b2fa90993', effects: [says('tongue_tether', "Tongue Tether", "Your tongue can momentarily latch on as readily as your hands. So long as you can freely open your mouth, you do not need free hands in order to Disarm, Grab an Edge, Reposition, or Trip. If you have the Long Tongue feat, you can Disarm, Grab an Edge, Reposition, and Trip with your tongue at a distance that is 5 feet beyond your normal reach.")] },
+  // Dragonblood, p. 47. Formidable Breath changes the shape the exemplar's line gives (heritage/player_core_2.js).
+  { entry_id: DRAGONBLOOD.FORMIDABLE, effects: [says('formidable_breath', 'Formidable Breath', 'The area of your Breath of the Dragon increases to 30 feet for a cone or 60 feet for a line, and the damage dice are d6s instead of d4s.')] },
+  { entry_id: 'b18e0f0b-164a-47b4-94db-5ceccb9f3e7b', effects: [{ target: 'speed.fly', value: 20, bonus_type: 'speed' }] },
+  // Duskwalker, p. 49.
+  { entry_id: 'cc59db0b-3711-41ff-ad30-846aa3dfe913', effects: [innateSpell('augury', 'divine', 1445, '2d7cb3da-ace3-40c9-80c6-da631c2db3ef', '4797eb73fc3547246643790d631448a2', { rank: 2 }), innateSpell('peaceful rest', 'divine', 1625, '52ef6218-7245-4e5d-bc9f-13191e36ed7c', '371349b31233ad3bf519606c983973f9', { rank: 2 })] },
+  { entry_id: '7411b461-d3ce-4177-92df-0734def977b4', effects: [...[['void', 'living creatures'], ['vitality', 'undead']].map(([type, against]) => ({ target: 'strikes.*.*.damage', op: 'append', id: `quietus_${type}`, value: { count: 0, die: 0, flat: 1, type }, against })),
+    says('quietus_strikes', 'Quietus Strikes', 'All your weapon and unarmed Strikes are magical.')],
+    not_encoded: ['Quietus Strikes: "The extra damage increases to 2 if the Strike has a +3 potency rune." The sheet shows 1'] },
 ];

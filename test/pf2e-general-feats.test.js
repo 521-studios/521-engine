@@ -494,3 +494,17 @@ test("Player Core 2's general and skill feats: each number on its switch", () =>
   is('0ef5241b', 'to Seek, when Searching at half the usual pace', 'perception', 2);
   is('68b8efd9', 'to Recall Knowledge about a subject you consulted your network on', 'skills.society', 1);
 });
+
+test('skill and general feats of level 7 (fc82.99): their switches, a Speed once legendary in Athletics, and the spirits\' skill', () => {
+  const s = (label) => ({ situation: label });
+  assert.deepEqual([on('9fe2', 7).when(s('to Maneuver in Flight'), 'skills.acrobatics'), on('f1a7', 7).when(s('for Biographical Eye, if you engaged the person in conversation'), 'skills.society'),
+    on('f0b3', 7).when(s('to Steal with Tumbling Theft'), 'skills.thievery')], [2, 1, 1]);
+  const taste = on('d840', 7);
+  assert.deepEqual(['perception', 'skills.nature', 'skills.athletics'].map((n) => taste.when(s(n === 'perception' ? 'to identify something you lick or taste' : 'to Recall Knowledge to identify something you lick or taste'), n)), [2, 2, 0]);
+  for (const [start, speed] of [['2acb', 'climb'], ['bd7e', 'swim']]) {
+    const at = (value) => on(start, 20, {}, [{ kind: 'give', id: G(40), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'rank.skills.athletics', op: 'rank', value }] } } } }]);
+    assert.deepEqual([at(3).n(`speed.${speed}`), at(4).n(`speed.${speed}`) === at(4).n('speed'), at(4).n('speed') > 0], [0, true, true], speed);
+  }
+  const master = [{ kind: 'give', id: G(40), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'rank.skills.nature', op: 'rank', value: 3 }] } } } }];
+  assert.deepEqual(['nature', 'religion', 'arcana'].map((skill) => on('6138', 7, { skill }, master).own.map((m) => m[0]).filter((c) => c !== 'homemade')), [[], ['off_list'], ['off_list']]);
+});
