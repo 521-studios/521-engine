@@ -221,6 +221,8 @@ export default [
   { entry_id: 'db5ebe53-be46-4fc3-ac43-07b5b27cc55d', name: 'Stumbling Finisher' },
   { entry_id: 'a6f06891-e4c4-4801-9e5c-7f031edcce66', name: 'Switcheroo' },
   { entry_id: 'a16f86a8-a168-4ab0-b042-2d3820192e9b', name: 'Targeting Finisher' },
+  // Witch feat, level 8 (Player Core p. 189, fc82.99): ten minutes' brewing, for what one hex does.
+  { entry_id: '926da5f5-96d1-4cc0-90bd-01dcefec64da', name: 'Witch’s Bottle' },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
   // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41): inside an action, or a foe made off-guard,

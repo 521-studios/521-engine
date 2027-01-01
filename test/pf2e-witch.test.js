@@ -406,3 +406,46 @@ test('a Seneschal\'s spell is common and of 1st rank; manifest will is a cantrip
   const off = seneschal([[`${ARCH}/familiar-spell`, SPELL.bane]], [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }]);
   assert.deepEqual(taught(off), [['witch:shroud_of_night'], ['spell_fear']]);
 });
+
+// Levels 6 to 10 (Player Core pp. 188-189, fc82.99).
+const UPPER = Object.fromEntries('ceremonial_knife greater_lesson incredible_familiar murksight spirit_familiar_witch stitched_familiar witchs_bottle double_double major_lesson witchs_communion enhanced_familiar'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
+for (const p of Object.values(UPPER)) published.set(p['entry-id'], p);
+
+test('Greater and Major Lesson: each lesson of its tier or lower, with its hex, its spell at its rank, and a Focus Point', () => {
+  const options = (f) => overlayFor(refOf(f)).choices[0].options.map((o) => o.id);
+  const [basic, greater, major] = [FEAT.basic_lesson, UPPER.greater_lesson, UPPER.major_lesson].map(options);
+  assert.deepEqual([basic.length, greater.slice(-6), major.slice(-15)], [6, basic, greater]);
+  const fresh = (lesson, r, before) => [r.held['spells.focus'], held(r, 'learned')].map((l, i) => l.filter((e) => !before[i].includes(e.id)).map((e) => [e.name, e.level ?? 0])).concat([lesson]);
+  const GIVES = { mischief: ["deceiver's cloak", 'Mad Monkeys', 3], shadow: ['malicious shadow', 'Chilling Darkness', 3], snow: ['personal blizzard', 'Wall of Wind', 3], decay: ['mycological malady', 'Insect Form', 3], flock: ['sheltering wings', 'Levitate', 3],
+    shark: ['blood in the water', 'Feet to Fins', 3], memory: ['unravel knowledge', 'Hypercognition', 3], vows: ['censure falsehoods', 'Ring of Truth', 3], favors: ['return the favor', 'Mind of Menace', 3],
+    death: ['curse of death', 'Raise Dead', 6], renewal: ['restorative moment', 'Field of Life', 6], bargains: ['over the coals', 'Subconscious Suggestion', 5], frozen_queen: ['glacial heart', 'Wall of Ice', 5] };
+  const plain = witch(SHADOW, { level: 10 });
+  const before = [plain.held['spells.focus'].map((e) => e.id), held(plain, 'learned').map((e) => e.id)];
+  for (const lesson of major.filter((x) => !basic.includes(x))) {
+    const r = feat(10, UPPER.major_lesson, { lesson });
+    const [hex, spell, rank] = GIVES[lesson];
+    assert.deepEqual(fresh(lesson, r, before), [[[hex, 0]], [[spell, rank]], lesson]);
+    assert.deepEqual([codes(r), r.n('focus_points') - plain.n('focus_points')], [lesson === 'frozen_queen' ? [['off_list', 'needs access, ask your GM: rare']] : [], 1], lesson);
+    assert.ok(r.doc().json, lesson);
+  }
+  assert.deepEqual(codes(feat(6, UPPER.greater_lesson, { lesson: 'death' })).map(([c]) => c), ['off_list'], 'a major one waits for Major Lesson');
+  const both = (second) => witch(SHADOW, { level: 6, more: [[`${CLASS}/witch-feat-2`, FEAT.basic_lesson], [`${id(4)}/lesson`, { value: 'life' }], [`${CLASS}/witch-feat-6`, UPPER.greater_lesson], [`${id(6)}/lesson`, { value: second }]] });
+  assert.deepEqual([codes(both('dreams')), codes(both('life')).map(([c]) => c)], [[], ['not_distinct']]);
+});
+
+test('the other Witch feats of levels 6 to 10: two more familiar abilities, what the familiar does, and text', () => {
+  const plain = witch(SHADOW, { level: 8 });
+  const both = witch(SHADOW, { level: 8, more: [[`${CLASS}/witch-feat-2`, UPPER.enhanced_familiar], [`${CLASS}/witch-feat-8`, UPPER.incredible_familiar]] });
+  assert.equal(both.n('familiar.abilities') - plain.n('familiar.abilities'), 4, 'a base of six, from two');
+  const does = (r) => r.doc().json.character.familiar.abilities;
+  for (const [f, name, patron] of [[UPPER.spirit_familiar_witch, 'Shed Spirit [two-actions] (spirit)', SHADOW], [UPPER.stitched_familiar, 'Stitching Strike [two-actions]', STEWARD]]) {
+    const own = does(feat(8, f, {}, [], patron)).find((a) => a.name === name);
+    assert.ok(own.text.endsWith(f.feat.abilities[0].effect), name);
+  }
+  for (const [n, level] of [['ceremonial_knife', 6], ['murksight', 8], ['double_double', 10], ['witchs_communion', 10]]) {
+    const r = feat(level, UPPER[n]);
+    const text = autos(r)[UPPER[n].name];
+    for (const s of text.split('. ')) assert.ok(UPPER[n].feat.text.replace(/\s+/g, ' ').includes(s.replace(/\.$/, '')), `${n}: ${s}`);
+  }
+  assert.deepEqual(lines(feat(8, UPPER.witchs_bottle)), lines(plain), 'nothing on the sheet');
+});
