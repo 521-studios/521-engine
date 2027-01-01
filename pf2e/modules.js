@@ -142,8 +142,9 @@ const finesseDamageEnfeebled = ({ graph, args }) => {
 // name or aonid isn't on the sheet, so it counts for nothing.
 const focusPoints = ({ graph }) => Math.min(3, new Set(graph.resolve('spells.focus').filter((e) => e.cantrip !== true && Number.isInteger(e.aonid) && typeof e.name === 'string' && e.name.trim() !== '').map((e) => e.aonid)).size);
 
-// So much for each die of the damage component whose flat it's on, however many it has now: a horse's support (fc82.76).
-const perDie = ({ graph, target, args }) => args.by * graph.resolve(target.replace(/flat$/, 'count'));
+// So much for each die of the damage component whose flat it's on, however many it has now: a horse's support (fc82.76). plus: a number
+// more (Advantageous Assault, Player Core p. 144: "that number + 2 if you're wielding the weapon in two hands").
+const perDie = ({ graph, target, args }) => args.by * graph.resolve(target.replace(/flat$/, 'count')) + (args.plus ?? 0);
 
 // A value that counts only while a node is 0 (fc82.98.2: Incredible Movement, "whenever you're not wearing armor").
 const unlessNode = ({ graph, args }) => (graph.resolve(args.node) > 0 ? 0 : args.value);
@@ -188,7 +189,7 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
   'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
-  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:28c43d58157c': dexLost, 'cmp:eb6870c366c5': half,
+  'cmp:3aaf6e0c0773': focusPoints, 'cmp:c5db5baa5915': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:28c43d58157c': dexLost, 'cmp:eb6870c366c5': half,
   'cmp:180217c2bb06': intInstead, 'cmp:f90c991262e7': untrainedLevel, 'cmp:8e6e00337df0': untrainedNow, 'cmp:c39a06e728f6': finesseDexOnly, 'cmp:6b76a0454eb7': acBeyond };
 export const AC_BEYOND = 'cmp:6b76a0454eb7';
 export const UNTRAINED_NOW = 'cmp:8e6e00337df0';
@@ -200,7 +201,7 @@ export const HALF = 'cmp:eb6870c366c5';
 export const UNLESS_NODE = 'cmp:1eeeddf87235';
 export const DEX_LOST = 'cmp:28c43d58157c';
 export const LEVEL_VALUE = 'cmp:633e45e7d9dd';
-export const PER_DIE = 'cmp:a7c4ca998d78';
+export const PER_DIE = 'cmp:c5db5baa5915';
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';
 export const PROFICIENCY = 'cmp:19c6dca4defd';

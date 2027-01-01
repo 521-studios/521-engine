@@ -183,7 +183,10 @@ function backgroundRules(published) {
 }
 
 function shieldRules(published) {
-  return { nodes: {}, effects: [], choices: [], not_encoded: [], grants: [{ id: 'bash', ref: { ...SHIELD_BASH[published.edition === 'legacy' ? 'legacy' : 'remastered'] } }] };
+  // shields.bonus (Reflexive Shield): its bonus to AC while raised, and Elegant Buckler's on a buckler. ponytail: a second buckler counts Elegant Buckler's twice.
+  const value = published.stat_block.defense?.ac_bonus?.bonus_value;
+  const effects = Number.isFinite(value) ? [{ target: 'shields.bonus', value, bonus_type: 'item' }, ...(/buckler/i.test(published.name ?? '') ? [{ target: 'shields.bonus', from: 'shields.buckler' }] : [])] : [];
+  return { nodes: {}, effects, choices: [], not_encoded: [], grants: [{ id: 'bash', ref: { ...SHIELD_BASH[published.edition === 'legacy' ? 'legacy' : 'remastered'] } }] };
 }
 
 // Treasure Vault's shield traits that attack (fc82.36, 521-Architect): weapon modes on the shield's own record, each with

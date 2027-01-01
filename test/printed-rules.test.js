@@ -712,7 +712,7 @@ test('armor runes: potency raises the armor\'s own item bonus; resilient is an i
   const medium = read('composed/full_plate_potency_resilient');
   medium.stat_block.statistics = { ...medium.stat_block.statistics, category: 'Medium' };
   assert.equal(mergeOverlay(medium, null).effects.find((e) => e.compute === WHEN_NODE).args.value, 2, 'plate, medium: 1 + potency 1');
-  assert.deepEqual(mergeOverlay(read('composed/steel_shield_reinforcing_minor'), null).effects ?? [], [], 'a runed shield adds no AC or save lines');
+  assert.deepEqual(mergeOverlay(read('composed/steel_shield_reinforcing_minor'), null).effects.map((e) => [e.target, e.value]), [['shields.bonus', 2]], 'a runed shield adds no AC or save lines, only what raising it gives');
   // Explorer's Clothing has no AC item bonus of its own and still takes the rune: unarmored defense, +1 item.
   const clothes = mergeOverlay(read('composed/explorers_clothing_potency'), null);
   assert.deepEqual(clothes.effects.filter((e) => e.target === 'ac').map((e) => e.value ?? e.args), [1, { cap: 5 }, { rank: 'rank.armor.unarmored' }]);

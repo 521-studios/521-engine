@@ -73,6 +73,8 @@ export default {
     'critical_specialization.master': RANK, 'critical_specialization.expert_weapons': { base: 0 },
     // Elegant Buckler: what a raised buckler gives on top of its own bonus (pf2e/character.js).
     'shields.buckler': { base: 0 },
+    // What Raise a Shield gives with the shield you have, for a feat that puts it on another number (Reflexive Shield).
+    'shields.bonus': { base: 0 },
     // Whether armor specialization applies to medium and heavy armor (0 or 1): a class feature sets it, and each armor
     // reads its own category's (pf2e/armor.js).
     'armor_specialization.medium': RANK, 'armor_specialization.heavy': RANK,
