@@ -61,20 +61,20 @@ Basic weapons, armor and shields have records of their own, which are read from 
 
 |  | Read |
 |---|---|
-| Total | 55 of 868 (+2) |
-| Worn Items | 2 of 263 |
+| Total | 84 of 868 (+19) |
+| Worn Items | 21 of 263 (+2) |
 | Alchemical Items | 53 of 163 |
-| Held Items | 0 of 88 |
-| Adventuring Gear | 0 of 70 |
+| Held Items | 3 of 88 |
+| Adventuring Gear | 5 of 70 (+12) |
 | Artifacts | 0 of 67 (+2) |
 | Consumables | 0 of 49 |
-| Armor | 0 of 28 |
-| Weapons | 0 of 28 |
+| Armor | 1 of 28 (+1) |
+| Weapons | 0 of 28 (+1) |
 | Tattoos | 0 of 21 |
-| Staves | 0 of 18 |
+| Staves | 0 of 18 (+1) |
 | Spellhearts | 0 of 11 |
 | Apex Items | 0 of 8 |
-| Shields | 0 of 8 |
+| Shields | 1 of 8 |
 | Assistive Items | 0 of 6 |
 | Cursed Items | 0 of 6 |
 | Other | 0 of 5 |

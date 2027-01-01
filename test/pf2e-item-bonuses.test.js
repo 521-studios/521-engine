@@ -1,0 +1,67 @@
+// Permanent items that print an item bonus (fc82.101, pf2e/records/item/bonuses.js), on the example Fighter: each version's numbers, what it says, and that
+// item bonuses don't add up. The table is checked against all of pfsrd2-data when it's written; these are copies of seven of its items.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Registry, build } from '../src/index.js';
+import { characterDocument } from '../pf2e/character.js';
+import { MODULES } from '../pf2e/modules.js';
+import { mergeOverlay, overlayFor } from '../pf2e/records.js';
+import bonuses from '../pf2e/records/item/bonuses.js';
+import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
+import { RECORDS } from './fixtures/character/pf2e-records.js';
+
+const fighter = JSON.parse(readFileSync(new URL('../schemas/examples/pf2e-fighter-1.json', import.meta.url), 'utf8'));
+const gearOf = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/equipment/${p}.json`, import.meta.url), 'utf8'));
+const [GOGGLES, INSTRUMENT, HAT, BRACELET, BOOTS, AEON, TOOLKIT] = ['gm_core/obsidian_goggles', 'gm_core/maestros_instrument', 'gm_core/mages_hat', 'gm_core/bracelet_of_dashing', 'gm_core/arboreal_boots', 'gm_core/aeon_stone', 'player_core/artisans_toolkit'].map(gearOf);
+const items = new Map([GOGGLES, INSTRUMENT, HAT, BRACELET, BOOTS, AEON, TOOLKIT].map((p) => [p['entry-id'], p]));
+const byId = new Map(RECORDS.map((r) => [r.source?.game_id ?? r.id, r]));
+const registry = new Registry();
+for (const [hash, fn] of Object.entries(MODULES)) registry.addModule(hash, fn);
+// worn: [item, version] each.
+const wear = (...worn) => {
+  const steps = worn.map(([p, variant], i) => ({ kind: 'equip', id: `01JG4ZT00000000000000000${String(10 + i)}`, v: 1, params: { item: { name: p.name, entry_id: p['entry-id'] }, ...(variant ? { variant } : {}) } }));
+  const r = build(byId.get('pf2e:rules:character'), [...fighter.steps, ...steps], (ref) => (items.has(ref.entry_id) ? mergeOverlay(items.get(ref.entry_id), overlayFor(ref), { variant: ref.variant }) : byId.get(ref.game_id) ?? byId.get(ref.id)),
+    { registry, lists: { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES } });
+  assert.deepEqual(r.marks.filter((m) => m.kind !== 'info'), []);
+  return { r, n: (x) => r.graph.resolve(x), when: (situation, x) => r.graph.view([{ situation }]).resolve(x) - r.graph.resolve(x), lines: r.not_encoded.flatMap((x) => x.rules).filter((l) => worn.some(([p]) => l.startsWith(p.name.split(' ')[0]) || l.startsWith('Choose'))) };
+};
+const bare = wear();
+
+test('each version has its own bonus, a switch where print limits it, and item bonuses don\'t add up', () => {
+  const sight = (v) => wear([GOGGLES, v]).when('involving sight', 'perception');
+  assert.deepEqual([undefined, 'Obsidian Goggles', 'Obsidian Goggles (Greater)', 'Obsidian Goggles (Major)'].map(sight), [1, 1, 2, 3], 'no version named is the item\'s own name');
+  assert.equal(wear([GOGGLES]).n('perception'), bare.n('perception'), 'only with the switch on');
+  const acrobatics = (...w) => wear(...w).n('skills.acrobatics') - bare.n('skills.acrobatics');
+  assert.deepEqual([acrobatics([BRACELET]), acrobatics([BOOTS, 'Arboreal Boots (Greater)']), acrobatics([BRACELET], [BOOTS, 'Arboreal Boots (Greater)']), acrobatics([BRACELET], [BOOTS])], [1, 2, 2, 1]);
+  assert.equal(wear([BRACELET]).when("for 1 minute after the Bracelet of Dashing's Jangling Dash, once per day", 'speed'), 10);
+  const craft = "to Craft with the sterling artisan's toolkit";
+  assert.deepEqual([wear([TOOLKIT, "Artisan's Toolkit (Sterling)"]).when(craft, 'skills.crafting'), wear([TOOLKIT]).when(craft, 'skills.crafting')], [1, 0]);
+});
+
+test('an item with no version of its own name waits for one; a version with no row is quoted whole', () => {
+  const none = wear([INSTRUMENT]);
+  assert.deepEqual([none.when('while playing music with this instrument', 'skills.performance'), none.lines.length], [0, 1]);
+  assert.match(none.lines[0], /^Choose a version \(Maestro's Instrument \(Lesser\), .*\(Greater\)\)/);
+  assert.equal(wear([INSTRUMENT, "Maestro's Instrument (Greater)"]).when('while playing music with this instrument', 'skills.performance'), 3);
+  assert.ok(wear([AEON, 'Aeon Stone (Smoothing)']).lines.some((l) => l.startsWith('Aeon Stone (Smoothing): "This spherical piece of silvery stone')));
+  assert.equal(wear([AEON, 'Aeon Stone (Repairing)']).when('to Craft', 'skills.crafting'), 1);
+});
+
+test('it says it must be invested, and quotes its activations, the version\'s own too; its innate cantrip is on the sheet', () => {
+  const hat = wear([HAT, "Mage's Hat (Greater)"]);
+  assert.equal(hat.lines.filter((l) => l.includes('invested, and you can invest 10 items a day')).length, 1);
+  assert.ok(hat.lines.some((l) => l.startsWith("Mage's Hat (Greater): Activate Hat Spell (once per day): \"You doff the hat")));
+  assert.ok(!wear([HAT]).lines.some((l) => l.includes('Hat Spell')));
+  assert.ok(wear([GOGGLES]).lines.some((l) => l.includes('Activate Darkvision (One Action; once per day)')));
+  assert.ok(!wear([TOOLKIT]).lines.some((l) => l.includes('invested')));
+  const spells = characterDocument(hat.r, { name: 'X' }).json.stat_block.offense.offensive_actions.filter((a) => a.spells?.spell_type === 'Innate Spells').map((a) => [a.spells.spell_tradition, a.spells.spell_list[0].spells[0].name.toLowerCase()]);
+  assert.deepEqual(spells, [['Arcane', 'prestidigitation']]);
+});
+
+test('every bonus in the table is an item bonus of 1 to 3, except the ones print gives another type', () => {
+  const lines = bonuses.flatMap((o) => Object.values(o.versions)).flatMap((v) => v.effects).filter((e) => 'value' in e);
+  assert.ok(lines.length > 60);
+  assert.deepEqual([...new Set(lines.filter((e) => e.bonus_type !== 'item').map((e) => `${e.target} ${e.bonus_type} ${e.value}`))].sort(), ['saves.fortitude circumstance 1', 'saves.reflex circumstance 1', 'saves.will circumstance 1', 'speed status 10']);
+  assert.ok(lines.every((e) => e.bonus_type !== 'item' || [1, 2, 3].includes(e.value)));
+});
