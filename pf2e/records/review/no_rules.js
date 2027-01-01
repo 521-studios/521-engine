@@ -249,4 +249,8 @@ export default [
   { entry_id: 'd4778396-5b13-40a8-85f3-7504d5e8163b', name: 'Wind-Tossed Spell' },
   { entry_id: '3b7d68c0-dbed-4201-a593-17c08a5ac09f', name: 'Water Step' },
   { entry_id: 'c2093e2e-77eb-48a9-8f1f-52d5ae701ff2', name: 'Water Step' },
+  // The Seneschal's later feats (War of Immortals pp. 62-63; fc82.93): inside the spell you cast, the action, or what a charge can cast that day.
+  { entry_id: '78e289fd-8597-4cfc-b7d0-ee8f4e0148a9', name: 'Spiritual Secret' },
+  { entry_id: 'b22f2aa1-1dcf-404f-b377-7d30fb537024', name: 'Watcher on the Wall' },
+  { entry_id: '92411b3f-197b-4a53-b26f-f12c055a6613', name: 'Unstable Patronage' },
 ];
