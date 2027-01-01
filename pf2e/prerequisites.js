@@ -104,7 +104,7 @@ export function withPrerequisites(result) {
     const rules = list(lines.get(a.path));
     if (!rules.length) continue;
     const { json } = a.record;
-    const texts = [...rules, ...(rules.some((l) => /its rules aren't read yet$/.test(l)) ? strings(json?.[json?.type]) : [])];
+    const texts = [...rules, ...(rules.some((l) => /its rules aren't read yet$/.test(l)) ? strings(json?.[json?.type] ?? json?.stat_block) : [])];
     const said = texts.flatMap((t) => ranked(t, 0));
     // A class with no rules yet has only its features' names: "juggernaut (level 7)".
     for (const l of rules) {
