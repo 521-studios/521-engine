@@ -1,9 +1,9 @@
-// The heritages of Player Core 2's ancestries: Catfolk, Hobgoblin, Kobold and Tengu (pp. 9, 13, 21, 33, fc82.114). Each was read in full, and compared with
+// The heritages of Player Core 2's ancestries: Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk and Tengu (pp. 9-33, fc82.114). Each was read in full, and compared with
 // Archives of Nethys on 2027-01-01.
 import { ANCESTRY_RULES } from '../../ancestries.js';
 import { innateCantrip } from '../../rules.js';
 
-const { SAVES, better, circumstance, innateSpell, resistance, saves, says, COLD } = ANCESTRY_RULES;
+const { SAVES, better, circumstance, innateSpell, replaced, resistance, saves, says, COLD, COMBAT_CLIMBER, TERRAIN_STALKER } = ANCESTRY_RULES;
 const attack = (id) => ({ id, ref: { id: `pf2e:heritage-attack:${id}` } });
 const DIEHARD = { name: 'Diehard', entry_id: '3885f116-af47-4f6b-b236-50ad6e8860f4', game_id: '7997399761c0c033bf148403c9380631', version: '1.0', book: 'Player Core', page: 254 };
 const GROUP_COERCION = { name: 'Group Coercion', entry_id: '1fb06cb4-0abd-4f3b-954f-98212d49969a', game_id: '2476b3636cba0229a9ea1ddbf74baa0d', version: '1.0', book: 'Player Core', page: 256 };
@@ -53,6 +53,28 @@ export default [
   // Warrenbred.
   { entry_id: 'eaeea86d-d9d6-4bbf-8f56-744f47eb8512', effects: [says('warrenbred_hobgoblin', 'Warrenbred Hobgoblin', "While you're underground, when you target an opponent that is concealed from you or hidden from you, reduce the DC of the flat check to 3 for a concealed target or 9 for a hidden one. In addition, if you roll a success on an Acrobatics check to Squeeze, you get a critical success instead.")] },
 
+  // Kholo, p. 17.
+  // Ant.
+  ((r) => ({ entry_id: '82604abe-3a63-4f8c-a328-0ed0c83bdcf2', ...r, nodes: { ...r.nodes, 'size.small': { base: 0 } },
+    effects: [...r.effects, { target: 'size.small', value: 1 },
+      circumstance('skills.deception', 1, { situation: 'to Lie when specifically claiming innocence, and for your DC against Sense Motive checks to uncover such lies' }),
+      circumstance('skills.deception', 1, { situation: 'for initiative' })] }))(replaced(['deception'], { already: true, text: 'You are trained in Deception (or another skill if you were already trained in Deception).' })),
+  // Cave.
+  { entry_id: 'e9d927b0-64af-45af-8072-c7f37642349a', effects: [{ target: 'senses', op: 'add', entry: { id: 'darkvision', name: 'Darkvision' } }] },
+  // Dog: "you can increase your Speed to 30 feet", from the Kholo's 25.
+  { entry_id: '25e86c44-c5c4-47c6-9d76-6304b7c73ae3', effects: [{ target: 'speed', value: 5, situation: 'with both hands free, running on all fours' }],
+    not_encoded: ['Dog Kholo: "you can increase your Speed to 30 feet" is +5 feet here, so with another increase, such as Fleet\'s, the sheet goes past 30'] },
+  // Great: "10 Hit Points from your ancestry instead of 8".
+  { entry_id: 'd18dcc79-b5bf-4d59-b85a-db61a5c1341f', effects: [{ target: 'hp_max', value: 2 }, circumstance('skills.athletics', 1, { situation: 'to Reposition, Shove, or Trip' })] },
+  // Sweetbreath.
+  ((r) => ({ entry_id: 'c15f986f-7085-4156-80db-13246534607b', ...r, effects: [...r.effects, circumstance('skills.diplomacy', 1, { situation: 'to Make an Impression if the target can smell your breath' })] }))(
+    replaced(['diplomacy'], { already: true, text: 'You are trained in Diplomacy (or another skill if you were already trained in Diplomacy).' })),
+  // Winter.
+  { entry_id: '10977d6e-f7f1-418f-bc73-6c3ef44d095e', effects: [resistance('cold')], not_encoded: [COLD] },
+  // Witch.
+  { entry_id: '4ce7f098-d256-4106-b375-97465d5d78a9', effects: [innateSpell('figment', 'occult', 1528, '6fe45909-7ba4-477a-b91e-7e6633b0f502', '1722a348037ea3f27f8d37bcf46ca3c0'),
+    circumstance('skills.deception', 1, { situation: 'to Create a Diversion and Impersonate when using only your voice' })] },
+
   // Kobold, p. 21.
   // Cavernstalker.
   { entry_id: '39c11854-380e-4064-bc49-a8b890c8966a',
@@ -74,6 +96,28 @@ export default [
   { entry_id: 'f18c3a42-6d5e-43b4-99b1-b5a7e4886d6e',
     effects: [says('tail_toxin', 'Tail Toxin', "One action (manipulate), once per day. Requirements: You are wielding a piercing or slashing weapon. You apply your tail's venom to a piercing or slashing weapon. If your next Strike with that weapon before the end of your next turn hits and deals damage, you deal persistent poison damage equal to your level to the target.")],
     not_encoded: ["Venomtail Kobold: Tail Toxin's persistent poison damage isn't on your Strikes"] },
+
+  // Lizardfolk, p. 25.
+  // Cliffscale.
+  { entry_id: 'aab8cf5f-61a3-4aef-b9bb-3502803690ea', grants: [COMBAT_CLIMBER],
+    effects: [says('cliffscale_lizardfolk', 'Cliffscale Lizardfolk', "As long as you aren't wearing footwear, you can use the sticky pads on your feet to climb, leaving your hands free. Additionally, if you roll a success on an Athletics check to climb, you get a critical success instead.")] },
+  // Cloudleaper.
+  { entry_id: 'bfd4e8b5-eae1-4b68-acac-01c856050dc7', effects: [says('cloudleaper_lizardfolk', 'Cloudleaper Lizardfolk', "As long as you can act and have enough room, you can open the flaps to slow any fall just enough to avoid taking damage (whether you have the room to do so depends on the GM's discretion).")] },
+  // Frilled: its action too, in full.
+  { entry_id: 'dc9fff82-8263-423a-925e-7254b6c441c3',
+    effects: [says('frilled_lizardfolk', 'Frilled Lizardfolk', "You can flare your neck frill and flex your dorsal spines, Demoralizing your foes. When you do, Demoralize loses the auditory trait and gains the visual trait, and you don't take a penalty when you attempt to Demoralize a creature that doesn't understand your language."),
+      says('threatening_approach', 'Threatening Approach', 'Two actions. You Stride to be adjacent to a foe and Demoralize that foe. If you succeed, the foe is frightened 2 instead of frightened 1.')] },
+  // Sandstrider.
+  { entry_id: '4b09e7b8-efe6-4c7a-a7ce-8771cce8ead8', effects: [resistance('fire'), says('sandstrider_lizardfolk', 'Sandstrider Lizardfolk', 'You can go 10 times as long as normal before you are affected by starvation or thirst.')],
+    not_encoded: ['Sandstrider Lizardfolk: "Environmental heat effects are one step less extreme for you"', 'Sandstrider Lizardfolk: "unless you wear protective gear or take shelter, environmental cold effects are one step more extreme for you"'] },
+  // Unseen.
+  { entry_id: '4d3c4c58-db9a-440b-be83-51768c15b75b', effects: [circumstance('skills.stealth', 2, { situation: 'after changing your skin color to blend into your surroundings' }),
+    says('unseen_lizardfolk', 'Unseen Lizardfolk', "You can change your skin color to blend in with your surroundings, making minor shifts with a single action and dramatic changes over the course of an hour. When you're in an area where your coloration is roughly similar to the environment (for instance, forest green in a forest), you can use the minor, single-action application of this ability to make localized changes that help you blend into your surroundings, gaining a +2 circumstance bonus to Stealth checks until your surroundings change in coloration or pattern.")] },
+  // Wetlander. Swift Swimmer raises it.
+  { entry_id: '2eb21a6e-19d2-4ebc-84ee-2ebed38668a9', effects: [{ target: 'speed.swim', value: 15, bonus_type: 'speed' }] },
+  // Woodstalker.
+  { entry_id: '33582d50-78b3-4b79-9ad5-f2b51b7d4dab', grants: [{ ...TERRAIN_STALKER, answers: { terrain: { value: 'underbrush', name: 'Underbrush' } } }],
+    effects: [says('woodstalker_lizardfolk', 'Woodstalker Lizardfolk', "You can always use the Take Cover action when in forest or jungle terrain to gain cover, even if you're not next to an obstacle you would normally be able to Take Cover behind.")] },
 
   // Tengu, p. 33.
   // Dogtooth: "Your beak unarmed attack gains the deadly d8 trait."

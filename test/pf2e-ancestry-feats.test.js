@@ -80,6 +80,7 @@ test('weapon familiarity: a martial weapon with the trait, and each named one, c
   };
   for (const [start, trait, names] of [['4e95', 'Dwarf', ['Battle Axe', 'Pick', 'Warhammer']], ['6789', 'Gnome', ['Glaive', 'Kukri']], ['19bd', 'Goblin', []], ['2043', 'Halfling', ['Sling', 'Shortsword']], ['c51d', 'Orc', ['Falchion', 'Greataxe']],
     ['7059', 'Catfolk', ['Kama', 'Kukri', 'Scimitar', 'Sickle']], ['31ff', 'Kobold', ['Greatpick', 'Light Pick', 'Pick']],
+    ['c7fd759e', 'Kholo', ['Flail', 'Khopesh', 'Mambele', 'War Flail']],
     ['a735acba', 'Hobgoblin', ['Composite Longbow', 'Composite Shortbow', 'Glaive', 'Longbow', 'Longsword', 'Shortbow']], ['f12027d8', 'Tengu', ['Katana', 'Khakkara', 'Temple Sword', 'Wakizashi']]]) {
     assert.deepEqual([1, 4, 5].map((l) => strike(start, 'Thing', trait, l)), [[true, false], [true, false], [true, true]], trait);
     for (const n of names) assert.deepEqual(strike(start, n, undefined, 5), [true, true], n);
