@@ -100,6 +100,46 @@ export function moveKnowledgeDcs(statBlock, from, to) {
   for (const k of Array.isArray(knowledge) ? knowledge : []) if (Number.isFinite(k?.dc)) k.dc += b - a;
 }
 
+// The skills that Recall Knowledge about each creature type, as print has them: all 3,660 published creatures with a line match it.
+const KNOWLEDGE_SKILLS = Object.fromEntries(Object.entries({
+  Arcana: 'Dragon', 'Arcana,Crafting': 'Construct', 'Arcana,Nature': 'Beast Elemental', Nature: 'Animal Fey Fungus Plant', Occultism: 'Aberration Astral Dream Ethereal Ooze Spirit Time',
+  Religion: 'Celestial Fiend Monitor Petitioner Shade Undead', Society: 'Humanoid',
+}).flatMap(([skills, types]) => types.split(' ').map((t) => [t, skills.split(',')])));
+// Each skill's AoN id in the Core Rulebook; Player Core's is 33 more.
+const SKILL_AONIDS = { Arcana: 2, Crafting: 4, Nature: 10, Occultism: 11, Religion: 13, Society: 14 };
+const RARITY_DC = { uncommon: 2, rare: 5, unique: 10 };
+const lowerName = (x) => (typeof x?.name === 'string' ? x.name.toLowerCase() : '');
+const traitNames = (statBlock) => new Set((Array.isArray(statBlock?.creature_type?.traits) ? statBlock.creature_type.traits : []).map(lowerName));
+const knowledgeEntry = (type, dc, edition) => {
+  const link = (name, aonid, obj) => ({ type: 'link', name, alt: name, 'game-obj': obj, aonid });
+  return { type: 'stat_block_section', subtype: 'knowledge', name: type, link: link(`Recall Knowledge - ${type}`, 2638, 'Rules'), dc,
+    skills: KNOWLEDGE_SKILLS[type].map((s) => ({ type: 'stat_block_section', subtype: 'knowledge_skill', name: s, link: link(s, SKILL_AONIDS[s] + (edition === 'legacy' ? 0 : 33), 'Skills') })) };
+};
+
+// The Recall Knowledge line follows the creature's types (b7db9): between base and result, a type that went takes its entry with
+// it, and one that came gets one, by name, unless it's there. Any other entry stays as it is. The DC is the entries' own, as they were; with none left,
+// the level's, adjusted for rarity. A creature with no line gets none; one whose last type went keeps an empty list, for the next. made: what to put
+// on each new entry.
+export function moveKnowledgeTypes(base, result, edition, made = (x) => x) {
+  const ct = result?.creature_type;
+  if (!Array.isArray(ct?.knowledge)) return;
+  const [had, has] = [traitNames(base), traitNames(result)];
+  const types = Object.keys(KNOWLEDGE_SKILLS);
+  const went = types.map((t) => t.toLowerCase()).filter((t) => had.has(t) && !has.has(t));
+  const came = types.filter((t) => has.has(t.toLowerCase()) && !had.has(t.toLowerCase()));
+  const own = ct.knowledge.find((k) => Number.isFinite(k?.dc))?.dc;
+  if (went.length) ct.knowledge = ct.knowledge.filter((k) => !went.includes(lowerName(k)));
+  const byLevel = Number.isInteger(ct.level) ? LEVEL_DCS[ct.level + 1] : undefined;
+  const dc = own ?? (byLevel === undefined ? undefined : byLevel + (Object.entries(RARITY_DC).find(([r]) => has.has(r))?.[1] ?? 0));
+  if (dc === undefined) return;
+  for (const type of came) {
+    const name = type.toLowerCase();
+    if (ct.knowledge.some((k) => lowerName(k) === name)) continue;
+    const at = ct.knowledge.findIndex((k) => lowerName(k) > name);
+    ct.knowledge.splice(at < 0 ? ct.knowledge.length : at, 0, made(knowledgeEntry(type, dc, edition)));
+  }
+}
+
 // ---- numbers print makes equal to the creature's level (6vuhg) ----
 // level_value: { times: 0.5 | 1 | 2, minimum? } beside an item's value: it is times x level rounded down, never below
 // minimum (0 when absent), and follows every later level change by the difference, so a GM's own bonus on it stays.
