@@ -148,9 +148,21 @@ test('the feats', () => {
 });
 
 test("a crossed-out prepared bomb's Strike stays, crossed, unless another copy is live (fc82.110)", () => {
-  const [A, B] = [5, 6].map(id); // the day's two picks
-  const cross = (...apps) => alchemist({ book: [FIRE], day: [FIRE, FIRE], steps: apps.map((app, i) => ({ kind: 'cross', id: id(91 + i), v: 1, params: { on: { app } } })) });
-  const fire = (r) => { const { json, paths } = r.doc(); return json.stat_block.offense.offensive_actions.flatMap((a, i) => (a.attack?.weapon.startsWith('alch') ? [[paths[`/stat_block/offense/offensive_actions/${i}`].app, paths[`/stat_block/offense/offensive_actions/${i}`].crossed]] : [])); };
-  assert.deepEqual([fire(cross()), fire(cross(A)), fire(cross(A, B))], [[[A, undefined]], [[B, undefined]], [[A, id(91)]]]);
-  assert.deepEqual([cross(), cross(A), cross(A, B)].map((r) => alchemy(r).prepared?.[0].count), [2, 1, undefined]);
+  const [A, B, BOUGHT] = [5, 6, 93].map(id); // the day's two picks, and a bought one
+  const cross = (apps, more = []) => alchemist({ book: [FIRE], day: [FIRE, FIRE], steps: [...more, ...apps.map((app, i) => ({ kind: 'cross', id: id(91 + i), v: 1, params: { on: { app } } }))] });
+  // Each bomb's Strike: its application, and the step that crosses it out, in paths and, the same, in the file.
+  const fire = (r) => {
+    const { json, paths } = r.doc();
+    assert.deepEqual(validate(schema.$defs.pf2e_character_section, json.character, schema), []);
+    return json.stat_block.offense.offensive_actions.flatMap((a, i) => {
+      const at = `/stat_block/offense/offensive_actions/${i}`;
+      assert.equal((json.character.crossed ?? []).find((c) => c.strikes?.includes(at))?.step, paths[at].crossed, at);
+      return a.attack?.weapon.startsWith('alch') ? [[paths[at].app, paths[at].crossed]] : [];
+    });
+  };
+  assert.deepEqual([fire(cross([])), fire(cross([A])), fire(cross([A, B]))], [[[A, undefined]], [[B, undefined]], [[A, id(91)]]]);
+  assert.deepEqual([[], [A], [A, B]].map((apps) => alchemy(cross(apps)).prepared?.[0].count), [2, 1, undefined]);
+  assert.deepEqual(cross([A, B]).doc().json.character.crossed.map((c) => c.strikes?.length), [1, undefined], 'only the step that paths names');
+  const equip = { kind: 'equip', id: BOUGHT, v: 1, params: { item: refOf(FIRE, "Alchemist's Fire (Lesser)") } };
+  assert.deepEqual(fire(cross([A, B], [equip])), [[A, id(91)], [BOUGHT, undefined]], 'a bought one of the same name is live');
 });

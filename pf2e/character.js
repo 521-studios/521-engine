@@ -781,6 +781,11 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // A part of an application crossed out whole (a feat, a class feature, a Strike and its numbers) says so: crossed, the step.
   const whole = new Map((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => [c.app, c.step]));
   for (const p of Object.values(paths)) if (typeof p.app === 'string' && whole.has(p.app)) p.crossed = whole.get(p.app);
+  // paths isn't in the exported file, so a cross step's own entry names its Strikes there (521-Architect, fc82.110).
+  for (const c of doc.character?.crossed ?? []) {
+    const strikes = doc.stat_block.offense.offensive_actions.map((_, i) => `/stat_block/offense/offensive_actions/${i}`).filter((at) => paths[at]?.crossed === c.step);
+    if (strikes.length) c.strikes = strikes;
+  }
   return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))), components, skipped };
 }
 
