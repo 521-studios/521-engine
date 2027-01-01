@@ -233,4 +233,20 @@ export default [
   { entry_id: 'dbbcd868-d66c-4ff8-af76-966227015b96', name: 'Aura Expertise' },
   { entry_id: '6bfb9540-a9dd-49b4-893a-50b97ddfc964', name: 'Live the Creed' },
   { entry_id: '6df83bad-6c36-49ec-a323-f62cdcc8b996', name: 'Wither Away' },
+  // The Elementalist's later feats (Rage of Elements p. 59, and the older ones, Secrets of Magic p. 207; fc82.93): all inside the spell you cast or the
+  // reaction. Water Step, the Monk's too: inside the Stride.
+  { entry_id: 'bcfb6d1f-ca4e-4fa3-a15b-2f99f1401fe0', name: 'Burning Spell' },
+  { entry_id: 'd5fb9925-2390-4d49-9566-f45d08b616f4', name: 'Burning Spell' },
+  { entry_id: '24b43c80-9c0f-4e78-a590-9e52cac8aeaf', name: 'Growth Spell' },
+  { entry_id: '9ba0a819-61a2-4978-af76-63cd533e60b9', name: 'Metabolize Element' },
+  { entry_id: 'db2f8575-a75f-4b90-8309-ad52b40a22f2', name: 'Metabolize Element' },
+  { entry_id: '883c1145-def3-47dc-abf9-147e864ffb2f', name: 'Redirect Elements' },
+  { entry_id: 'bd20a53d-a5a7-46a7-ac44-6228afa6070c', name: 'Redirect Elements' },
+  { entry_id: 'a1fc9aef-a28b-4cb9-a083-b241b5528dd1', name: 'Reverberating Spell' },
+  { entry_id: 'f6b65005-5739-42d9-9d3e-1e6c15f137b7', name: 'Rockslide Spell' },
+  { entry_id: '0caa7840-9619-4c26-bc2a-83e4d2c220cd', name: 'Rockslide Spell' },
+  { entry_id: 'b1a486d6-71fa-461a-99ff-7edc92132233', name: 'Wind-Tossed Spell' },
+  { entry_id: 'd4778396-5b13-40a8-85f3-7504d5e8163b', name: 'Wind-Tossed Spell' },
+  { entry_id: '3b7d68c0-dbed-4201-a593-17c08a5ac09f', name: 'Water Step' },
+  { entry_id: 'c2093e2e-77eb-48a9-8f1f-52d5ae701ff2', name: 'Water Step' },
 ];
