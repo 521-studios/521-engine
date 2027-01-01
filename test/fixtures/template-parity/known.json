@@ -39,36 +39,6 @@
       "creature": "monsters/bestiary/grizzly_bear.json",
       "path": "/stat_block/creature_type/traits",
       "reason": "as above"
-    },
-    {
-      "creature": "monsters/bestiary/aasimar_redeemer.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/bestiary/adult_red_dragon.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/bestiary/arbiter.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/bestiary/goblin_warrior.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/bestiary/grizzly_bear.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/bestiary/soulbound_doll.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
     }
   ],
   "monster_families/book_of_the_dead/vampire_jiang-shi.json": [
@@ -81,11 +51,6 @@
       "creature": "monsters/bestiary/cloaker.json",
       "path": "/stat_block/creature_type/traits",
       "reason": "as above"
-    },
-    {
-      "creature": "monsters/bestiary/cloaker.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
     }
   ],
   "monster_families/bestiary/vampire.json": [
@@ -98,11 +63,6 @@
       "creature": "monsters/monster_core/iron_hag.json",
       "path": "/stat_block/creature_type/traits",
       "reason": "as above"
-    },
-    {
-      "creature": "monsters/monster_core/iron_hag.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
     }
   ],
   "monster_families/bestiary_2/worm_that_walks.json": [
@@ -120,142 +80,6 @@
       "creature": "monsters/claws_of_the_tyrant/garrholdion.json",
       "path": "/stat_block/defense/ac/modifiers/0/name",
       "reason": "gsyso: '48 with shield raised' moves with AC here; Go leaves it"
-    },
-    {
-      "creature": "monsters/claws_of_the_tyrant/garrholdion.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/monster_core/iron_hag.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    }
-  ],
-  "monster_templates/book_of_the_dead/zombie.json": [
-    {
-      "creature": "monsters/bestiary/cyclops.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/monster_core/ofalth.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/bestiary/chuul.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/monster_core/mammoth.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/bestiary/owlbear.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    }
-  ],
-  "monster_templates/book_of_the_dead/ghost.json": [
-    {
-      "creature": "npcs/npc_core/commoner.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "npcs/npc_core/guard.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    }
-  ],
-  "monster_templates/book_of_the_dead/ghoul.json": [
-    {
-      "creature": "npcs/gamemastery_guide/antipaladin.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/monster_core/crocodile.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    }
-  ],
-  "monster_templates/book_of_the_dead/skeleton.json": [
-    {
-      "creature": "monsters/monster_core/harpy.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "npcs/npc_core/knight.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/monster_core/rat_swarm.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/kingmaker_adventure_path/tiger_lord.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/monster_core/woolly_rhinoceros.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "npcs/npc_core/guard.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/monster_core/tyrannosaurus.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "monsters/monster_core/wolf.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    }
-  ],
-  "monster_templates/book_of_the_dead/wight.json": [
-    {
-      "creature": "npcs/npc_core/hunter.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    }
-  ],
-  "monster_templates/book_of_the_dead/mummy.json": [
-    {
-      "creature": "monsters/bestiary_2/quoppopak.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    }
-  ],
-  "monster_templates/book_of_the_dead/vampire.json": [
-    {
-      "creature": "npcs/npc_core/mastermind.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    },
-    {
-      "creature": "npcs/npc_core/servant.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
-    }
-  ],
-  "monster_families/bestiary_2/vampire_vrykolakas.json": [
-    {
-      "creature": "monsters/pathfinder_198_no_breath_to_cry/shrine_maiden.json",
-      "path": "/stat_block/creature_type/knowledge",
-      "reason": "b7db9: Recall Knowledge follows the creature's types here; Go leaves it until pfsrd2-data-api does the same"
     }
   ]
 }

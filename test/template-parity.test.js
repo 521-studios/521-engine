@@ -82,10 +82,7 @@ test('check runs every recorded pair, and each matches Go', async () => {
   const verdicts = await check();
   assert.equal(verdicts.length, index.pairs.length);
   // Where the engine is right and Go isn't, known.json says why: an AC note moves with AC (gsyso).
-  // Recall Knowledge follows the creature's types (b7db9) until Go does the same: then its entries go, and these pairs are recorded again.
-  const known = readJSON(join(FIXTURES, 'known.json'));
-  const knowledge = index.pairs.filter((p) => known[p.template]?.some((k) => k.creature === p.creature && k.path === '/stat_block/creature_type/knowledge')).map((p) => p.id);
-  const ahead = new Set(['monster_families/bestiary_2/worm_that_walks@monsters/claws_of_the_tyrant/garrholdion', ...knowledge]);
+  const ahead = new Set(['monster_families/bestiary_2/worm_that_walks@monsters/claws_of_the_tyrant/garrholdion']);
   for (const v of verdicts) assert.equal(v.status, ahead.has(v.id) ? 'known-only' : 'match', `${v.id}: ${JSON.stringify(v.ops ?? v.engine)}`);
   const [one] = await check({ pair: index.pairs[0].id });
   assert.equal(one.id, index.pairs[0].id);
