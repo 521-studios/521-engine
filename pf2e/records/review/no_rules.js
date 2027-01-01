@@ -315,4 +315,17 @@ export default [
   { entry_id: '4385ae45-34fa-42e9-b18d-a257b8d17695', name: 'Blood Rising' },
   { entry_id: '5406bb02-6823-40f7-97e2-f999169333fa', name: 'Split Shot' },
   { entry_id: '65276899-188a-463e-9f03-86606ad7b625', name: 'Tap Into Blood' },
+  // Alchemist feats, levels 1 to 4 (Player Core 2 pp. 63-65; older: Core Rulebook pp. 76-77, where Smoke Bomb is a free action, and Advanced Player's Guide p. 107, where Healing Bomb is): each is an action of its own, or Identify Alchemy's time.
+  // Regurgitate Mutagen's class DC is on the sheet.
+  { entry_id: '92e7d0a4-456f-4df7-b361-926d0ffcc8a6', name: 'Alchemical Assessment' },
+  { entry_id: '0f320690-8ad3-41f6-b2f7-e295bc2fafc5', name: 'Quick Bomber' },
+  { entry_id: '3ac038d8-24c2-4804-8722-c9bc437be0d3', name: 'Quick Bomber' },
+  { entry_id: 'e16bf000-2b58-402f-a099-fcb1c559671e', name: 'Improvise Admixture' },
+  { entry_id: '7a17abc8-f6d6-4279-90c3-962f55e658c0', name: 'Revivifying Mutagen' },
+  { entry_id: '6b746578-4f1f-487c-9fe3-958705206373', name: 'Revivifying Mutagen' },
+  { entry_id: 'df682f29-70d3-40e2-8345-b3fd6672556a', name: 'Regurgitate Mutagen' },
+  { entry_id: 'f1a6b447-4160-4a6c-8eb0-b6e09ea9586f', name: 'Smoke Bomb' },
+  { entry_id: 'df7e954a-7e1f-40a8-9f11-1b6bf6be08e3', name: 'Healing Bomb' },
+  // The older Efficient Alchemy (Core Rulebook p. 77): only downtime's batches, and it "does not change" advanced alchemy.
+  { entry_id: '9d07d14b-b365-42a3-a9e2-ebcc8177fbfd', name: 'Efficient Alchemy (Alchemist)' },
 ];

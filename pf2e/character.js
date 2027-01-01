@@ -3,6 +3,7 @@
 // sources) come from the published records the applications carry (record.json); the numbers come from the graph.
 // Every list is in a fixed order, whatever order the steps were stored in.
 import { gearEntry, gearKind, raisedNote, shieldStats, strikeKind, strikeLabel, strikeTraits } from './apply.js';
+import { isBomb } from './bombs.js';
 import { HUNTED_PREY, STRIKE_DATA, strikeMode } from './strikes.js';
 import { appendSegment, damageFormula, switchKey } from '../src/index.js';
 import { RARITY, entryId } from './records.js';
@@ -434,7 +435,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
               ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k) && k !== 'rune')), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });
           }),
           // Reload from 1 (fc82.32, yf4yg): strikeTraits writes it, with its unit.
-          traits: [...strikeTraits(item, mode, at, { far: far(item, mode) }), ...(a.via?.prepares?.alchemy ? [{ name: 'Infused' }] : [])],
+          traits: [...strikeTraits(item, mode, at, { far: far(item, mode), ...(value('weapons.far_lobber') > 0 && isBomb(item) ? { range: 30 } : {}) }), ...(a.via?.prepares?.alchemy ? [{ name: 'Infused' }] : [])],
         }),
       }));
       place(where, { app: a.path });
