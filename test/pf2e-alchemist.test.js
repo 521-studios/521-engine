@@ -146,3 +146,11 @@ test('the feats', () => {
   assert.deepEqual([wrong(two), ['Additive', 'Smoke Bomb', 'Healing Bomb'].map((n) => abilities(two).filter((x) => x === n).length)], [[], [1, 1, 1]]);
   assert.deepEqual(['chirurgeon', 'bomber'].map((field) => wrong(take('soothing_vials', { field })).length), [0, 1], 'needs the chirurgeon research field');
 });
+
+test("a crossed-out prepared bomb's Strike stays, crossed, unless another copy is live (fc82.110)", () => {
+  const [A, B] = [5, 6].map(id); // the day's two picks
+  const cross = (...apps) => alchemist({ book: [FIRE], day: [FIRE, FIRE], steps: apps.map((app, i) => ({ kind: 'cross', id: id(91 + i), v: 1, params: { on: { app } } })) });
+  const fire = (r) => { const { json, paths } = r.doc(); return json.stat_block.offense.offensive_actions.flatMap((a, i) => (a.attack?.weapon.startsWith('alch') ? [[paths[`/stat_block/offense/offensive_actions/${i}`].app, paths[`/stat_block/offense/offensive_actions/${i}`].crossed]] : [])); };
+  assert.deepEqual([fire(cross()), fire(cross(A)), fire(cross(A, B))], [[[A, undefined]], [[B, undefined]], [[A, id(91)]]]);
+  assert.deepEqual([cross(), cross(A), cross(A, B)].map((r) => alchemy(r).prepared?.[0].count), [2, 1, undefined]);
+});
