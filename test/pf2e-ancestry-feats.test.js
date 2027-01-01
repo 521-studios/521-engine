@@ -16,8 +16,8 @@ const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/publis
 const F1 = JSON.parse(readFileSync(new URL('../schemas/examples/pf2e-fighter-1.json', import.meta.url), 'utf8'));
 const known = new Map(RECORDS.map((r) => [r.source?.game_id ?? r.id, r]));
 const SPELLS = ['detect_magic', 'shield', 'fear'].map((n) => read(`spells/player_core/${n}`));
-const WEAPONS = ['dagger', 'shortbow'].map((n) => read(`weapons/player_core/${n}`));
-const published = new Map([...SPELLS, ...WEAPONS].map((p) => [p['entry-id'], p]));
+const ARMS = ['dagger', 'shortbow'].map((n) => read(`weapons/player_core/${n}`));
+const published = new Map([...SPELLS, ...ARMS].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -67,7 +67,7 @@ test('the Lore feats: two skills and the Lore, and another skill for one already
 
 test('weapon familiarity: a martial weapon with the trait, and each named one, counts as simple, with critical specialization at 5th; no other does', () => {
   const strike = (start, name, trait, level) => {
-    const p = JSON.parse(JSON.stringify(WEAPONS[0]));
+    const p = JSON.parse(JSON.stringify(ARMS[0]));
     Object.assign(p, { name, 'entry-id': `made-${name}`, 'game-id': `made-${name}` });
     if (trait) p.stat_block.traits = [...p.stat_block.traits, { name: trait, type: 'trait' }];
     published.set(p['entry-id'], p);
@@ -97,18 +97,24 @@ test('innate cantrips picked: First World Magic, Fey-touched and Wellspring Gnom
   assert.deepEqual(innate(on('17ec', 1, [['cantrip', detect]])), [['Primal', [[true, 1, [['detect magic', 1485]]]]]]);
   assert.deepEqual(innate(on('6b46', 1, [['cantrip', shield]])), [['Arcane', [[true, 1, [['shield', shield.aonid]]]]]]);
   for (const t of ['arcane', 'divine', 'occult']) assert.deepEqual(innate(on('978d', 1, [['tradition', t], ['cantrip', shield]])).map(([x]) => x.toLowerCase()), [t]);
+  // First World Magic on a Wellspring Gnome is the chosen tradition's, and waits for it.
+  const both = (...more) => innate(on(['28c2', '978d'], 1, [['cantrip', detect]], more));
+  assert.deepEqual([both(), both({ kind: 'choice', id: id(30), v: 1, params: { slot: `${id(2)}/tradition`, pick: { value: 'occult' } } }).map(([x]) => x)], [[], ['Occult']]);
   assert.deepEqual(innate(on('978d', 1, [['cantrip', shield]])), [], 'no tradition chosen yet');
 });
 
 test('numbers: Mountain Strategy by the weapon\'s dice, Fey Fellowship, Illusion Sense, City Scavenger with Irongut', () => {
   const giants = { against: 'creatures with the giant, goblin, hryngar, or orc trait' };
-  const hill = on('f46e', 1, [], [equip(WEAPONS[0])]);
+  const hill = on('f46e', 1, [], [equip(ARMS[0])]);
   const flat = hill.graph.names().filter((n) => n.startsWith(`strikes.${id(40)}.`) && n.endsWith('.damage.0.flat'));
   assert.ok(flat.length > 0);
   assert.deepEqual(flat.map((n) => hill.when(giants, n)), flat.map(() => 1));
   const two = hill.graph.copy();
   two.addModifier({ source: 'x', target: flat[0].replace(/flat$/, 'count'), op: 'add', value: 1 });
   assert.equal(two.view([giants]).resolve(flat[0]) - two.resolve(flat[0]), 2, 'one for each die');
+  const none = hill.graph.copy();
+  none.addModifier({ source: 'x', target: flat[0].replace(/flat$/, 'count'), op: 'add', value: -1 });
+  assert.equal(none.view([giants]).resolve(flat[0]) - none.resolve(flat[0]), 1, 'a weapon with no die');
   assert.deepEqual(['perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'ac'].map((n) => on('e4e6').when({ against: 'fey' }, n)), [2, 2, 2, 2, 0]);
   assert.deepEqual(['perception', 'saves.will', 'saves.reflex'].map((n) => on('b46e').when({ against: 'illusions' }, n)), [1, 1, 0]);
   const scavenging = { situation: 'to Subsist, and to Earn Income while you Subsist in a city' };
@@ -117,10 +123,11 @@ test('numbers: Mountain Strategy by the weapon\'s dice, Fey Fellowship, Illusion
 });
 
 test('Unburdened Iron takes off armor\'s Speed penalty, and only that', () => {
-  const plate = (strength) => mergeOverlay({ name: 'Plate', type: 'armor', 'entry-id': 'plate', stat_block: { subtype: 'armor', statistics: { category: 'Heavy', strength_requirement: { remastered_value: strength } },
+  const plate = (strength, traits = []) => mergeOverlay({ name: 'Plate', type: 'armor', 'entry-id': 'plate', stat_block: { subtype: 'armor', traits: traits.map((name) => ({ name })), statistics: { category: 'Heavy', strength_requirement: { remastered_value: strength } },
     defense: { ac_bonus: { bonus_value: 6 }, dex_cap: { bonus_cap: 0 }, speed_penalty: { bonus_value: -10 } } } }, null);
-  const speed = (start, strength) => { known.set('plate', plate(strength)); return on(start, 1, [], [{ kind: 'equip', id: id(40), v: 1, params: { item: { id: 'plate' } } }]).n('speed'); };
+  const speed = (start, strength, traits) => { known.set('plate', plate(strength, traits)); return on(start, 1, [], [{ kind: 'equip', id: id(40), v: 1, params: { item: { id: 'plate' } } }]).n('speed'); };
   assert.deepEqual([speed('6c2d', 9) - speed('671f', 9), speed('6c2d', 1) - speed('671f', 1)], [-10, -5]);
+  assert.equal(speed('6c2d', 9, ['Hindering']) - speed('671f', 9, ['Hindering']), -15, 'hindering armor too');
 });
 
 test('senses, familiars and rules with no number', () => {

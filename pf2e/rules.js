@@ -189,10 +189,14 @@ export const FOCUS_BLOCKS = ['Bard Composition Spells', 'Champion Devotion Spell
 // The familiar's record (records/rules/familiar.js), and how many abilities it can have each day: two. Each record that
 // raises that has the node too, since its own can come first.
 // A cantrip a player picks as an innate spell (Player Core p. 298; fc82.97): from a tradition's list, or from the one tradition on a list node.
-export const innateCantrip = (tradition, text, more = {}) => ({ id: 'cantrip', level: 1, ...more,
-  adds: { list: 'spells.innate', entry: { id: `${typeof tradition === 'string' ? tradition : 'chosen'}:{id}`, tradition, cantrip: true } },
+// as: the tradition it's cast as, if not the list's own.
+export const innateCantrip = (tradition, text, as = tradition) => ({ id: 'cantrip', level: 1,
+  adds: { list: 'spells.innate', entry: { id: `${typeof tradition === 'string' ? tradition : 'chosen'}:{id}`, tradition: as, cantrip: true } },
   from: { type: 'spell', traits: ['cantrip', ...(typeof tradition === 'string' ? [tradition] : [])], not_traits: ['focus'],
     ...(typeof tradition === 'string' ? {} : { any_trait: { ...tradition, empty: 'choose a tradition first' } }), access: ['uncommon', 'rare', 'unique'] }, text });
+// The tradition a Wellspring Gnome chose, which a gnome feat's primal innate spells change to (Player Core p. 51).
+export const WELLSPRING_TRADITION = 'heritage.wellspring_gnome.tradition';
+export const WELLSPRING_GNOME = '978d0095-81ab-4641-bec1-ea6ccbf470f8';
 export const FAMILIAR = { id: 'pf2e:familiar' };
 // The Pet feat's, whose nodes are the familiar's under pet. (records/rules/familiar.js); asPet renames them in a rule.
 export const PET = { id: 'pf2e:pet' };

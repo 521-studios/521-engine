@@ -2,7 +2,7 @@
 // fighter_human_elf.js. Each was read in full; those that need nothing on the sheet are in review/no_rules.js. Access to uncommon
 // weapons is the GM's and the shop's, not a number.
 import { ALREADY_TRAINED, PER_DIE } from '../../modules.js';
-import { FAMILIAR, innateCantrip } from '../../rules.js';
+import { FAMILIAR, innateCantrip, WELLSPRING_TRADITION, WELLSPRING_GNOME } from '../../rules.js';
 
 const SAVES = ['fortitude', 'reflex', 'will'];
 const circumstance = (target, value, when) => ({ target, value, bonus_type: 'circumstance', ...when });
@@ -35,10 +35,10 @@ export default [
   { entry_id: '6c2de867-1a24-431c-b410-3917b0bb5d96', effects: [says('dwarven_doughtiness', 'Dwarven Doughtiness', 'At the end of your turn, reduce your frightened condition by 2 instead of 1.')] },
   lore('59c2614c-f5a1-4089-a06c-dcb2c029c19d', ['crafting', 'religion'], 'dwarf_lore', 'Dwarf Lore'),
   familiarity('4e9577af-9ec4-4f68-b7b8-c5b16b6ce74d', 'dwarf', ['battle_axe', 'pick', 'warhammer']),
-  // Mountain Strategy: +1, or "equal to the number of weapon dice", so one for each die.
+  // Mountain Strategy: +1, or "equal to the number of weapon dice" if more. Both are circumstance bonuses, so the higher counts; a blowgun has no die.
   { entry_id: 'f46e9d63-db71-461f-9baf-45b4d8298694',
     effects: [{ against: 'creatures with the giant, goblin, hryngar, or orc trait' }, { situation: 'against a creature that critically hit and damaged you in the last minute' }]
-      .map((when) => ({ target: 'strikes.*.*.damage.0.flat', where: { main: true }, compute: PER_DIE, args: { by: 1 }, bonus_type: 'circumstance', ...when })),
+      .flatMap((when) => [{ value: 1 }, { compute: PER_DIE, args: { by: 1 } }].map((by) => ({ target: 'strikes.*.*.damage.0.flat', where: { main: true }, ...by, bonus_type: 'circumstance', ...when }))),
     not_encoded: ['Mountain Strategy: "Your GM can add appropriate creature traits to the ancestral foes list if your character is from a community that commonly fights other types of enemies." The switch names the printed ones'] },
   // Rock Runner.
   { entry_id: '1b06d434-7ad3-465e-a89c-e069e3021493', effects: [says('rock_runner', 'Rock Runner', "You can ignore difficult terrain caused by stone (such as rubble or gravel) and uneven ground made of stone and earth. In addition, when you use the Acrobatics skill to Balance on narrow surfaces or uneven ground made of stone or earth, you aren't off-guard, and when you roll a success at one of these Acrobatics checks, you get a critical success instead.")] },
@@ -67,10 +67,12 @@ export default [
   { entry_id: 'e4e66d7d-3f75-4c4d-9b99-a1f45eebc7cd', effects: [...['perception', ...SAVES.map((s) => `saves.${s}`)].map((n) => circumstance(n, 2, { against: 'fey' })),
     { target: 'skills.diplomacy', value: -5, situation: 'to Make an Impression on a fey immediately' },
     says('fey_fellowship', 'Fey Fellowship', 'Whenever you meet a fey creature in a social situation, you can immediately attempt a Diplomacy check to Make an Impression on that creature rather than needing to converse for 1 minute. You take a –5 penalty to the check. If you fail, you can engage in 1 minute of conversation and attempt a new check at the end of that time rather than accepting the failure or critical failure result.')] },
-  // First World Magic.
-  { entry_id: '28c2187d-dbe7-4d2a-8447-e386d19050af', choices: [innateCantrip('primal', 'Choose one cantrip from the primal spell list. You can cast this spell as a primal innate spell at will.')] },
+  // First World Magic: primal, or a Wellspring Gnome's chosen tradition.
+  { entry_id: '28c2187d-dbe7-4d2a-8447-e386d19050af', nodes: { [WELLSPRING_TRADITION]: { list: true } },
+    effects: [{ target: WELLSPRING_TRADITION, op: 'add', entry: { id: 'primal' }, if_off: [WELLSPRING_GNOME] }],
+    choices: [innateCantrip('primal', 'Choose one cantrip from the primal spell list. You can cast this spell as a primal innate spell at will.', { list: WELLSPRING_TRADITION })] },
   // Gnome Obsession.
-  { entry_id: 'a8f350c1-c35e-4973-98a6-a4a62b5c6bfc', choices: [{ id: 'lore', level: 1, new: 'skill', text: 'Choose the Lore of your obsession.', effects: [] }],
+  { entry_id: 'a8f350c1-c35e-4973-98a6-a4a62b5c6bfc', choices: [{ id: 'lore', level: 1, new: 'skill', text: 'Choose the Lore of your obsession. You can retrain Gnome Obsession to a different Lore subcategory in 1 day of downtime.', effects: [] }],
     grants: [{ id: 'additional-lore', level: 1, feat_kind: 'bonus', answers: { lore: { pick: '{app}/lore' } }, ref: ADDITIONAL_LORE },
       { id: 'assurance', level: 1, feat_kind: 'bonus', answers: { skill: { pick: '{app}/lore' } }, ref: ASSURANCE }] },
   familiarity('678984c8-9759-4727-9b05-b10fa5f5070f', 'gnome', ['glaive', 'kukri']),
