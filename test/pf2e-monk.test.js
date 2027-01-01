@@ -214,5 +214,7 @@ test('levels 6 to 10: qi spells, each with a Focus Point, and advanced monk weap
   assert.equal(wrong(blast(INNER_UPHEAVAL)).length, 1, 'a 1st-rank one');
   const rank = (level, weapon, more) => { const r = monk({ level, feats: ['monastic_weaponry'], more, gear: [weapon] }); return r.n(r.graph.names().find((n) => n.startsWith('strikes.') && n.endsWith('.rank') && r.graph.explain(n).data.weapon === weapon.name.toLowerCase().replace(' ', '_'))); };
   const ADVANCED = [[`${CLASS}/monk-feat-6`, LATER.advanced_monastic_weaponry]];
+  const alone = monk({ level: 6, more: ADVANCED, gear: [HOOK] });
+  assert.equal(alone.n(alone.graph.names().find((n) => n.endsWith('.rank') && alone.graph.explain(n).data?.weapon === 'hook_sword')), 0, 'no martial ones to count as');
   for (const w of [BUTTERFLY, HOOK]) assert.deepEqual([6, 13].flatMap((l) => [rank(l, w, []), rank(l, w, ADVANCED)]), [0, 2, 0, 3], w.name);
 });

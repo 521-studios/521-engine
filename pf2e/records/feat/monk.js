@@ -13,6 +13,7 @@ const MOVED = 'in Mountain Stance, against Reposition, Shove, Trip, and other fo
 const NODES = { 'monk.critical': { base: 0 }, 'monk.strikes': { base: 0, data: { fold: 'rank' } } };
 const trained = (rank, where) => ({ target: 'strikes.*.*.rank', compute: BY_RANK, args: { rank, by: [1, 1, 2, 3, 3] }, bonus_type: 'strike_rank', where });
 const KINDS = ['simple', 'martial'];
+const MONASTIC_WEAPONRY = '75c6adb5-031d-481e-956a-c644528e0271';
 const [MOUNTAIN_STANCE, COBRA_STANCE, STRONGHOLD] = ['21c7c4cc-d859-4336-a93e-6157d4d6e975', 'a67befc6-3d1e-4cfc-969b-d3d6e2ce7d51', 'c2b8f24f-dd71-499c-9fd0-3a5618f933c7'];
 const sized = (value, whom) => ({ target: 'skills.athletics', value, bonus_type: 'circumstance', situation: `with Whirling Throw, on a target ${whom}` });
 
@@ -62,7 +63,7 @@ export default [
   // Harmonize Self
   { entry_id: 'edd4b8cc-b9e4-4d24-ad28-9527d53dafe1', effects: [...QI, qiSpell('harmonize self', 2064)] },
   // Levels 6 to 10 (fc82.99). Advanced Monastic Weaponry, p. 121: "as if they were martial monk weapons", which go by your unarmed rank with Monastic Weaponry.
-  { entry_id: '060c2f66-0b53-4d4c-b787-f2247df2f68c', effects: [trained('rank.weapons.unarmed', { traits: 'monk', category: 'advanced' })] },
+  { entry_id: '060c2f66-0b53-4d4c-b787-f2247df2f68c', effects: [{ ...trained('rank.weapons.unarmed', { traits: 'monk', category: 'advanced' }), if_on: [MONASTIC_WEAPONRY] }] },
   // Advanced Qi Spells, p. 121.
   { entry_id: '256bcebb-1a0b-483f-86a2-738d9d5ad8f9', effects: QI, choices: [{ id: 'spell', level: 1, distinct: 'qi-spell', adds: PICKED_QI, text: 'You gain qi blast, shrink the span, or another 3rd-rank qi spell you have access to.', from: { type: 'spell', traits: ['monk', 'focus'], level: { min: 3, max: 3 } } }] },
   // Crane Flutter, p. 121: Crane Stance's +1 goes up to +3.
@@ -78,7 +79,8 @@ export default [
   { entry_id: 'a3fafacb-1bef-473c-ad13-5de51f5b326e', grants: [{ id: 'shadow-grasp', level: 1, ref: { id: 'pf2e:stance-attack:shadow_grasp' } }],
     effects: [...QI, qiSpell('clinging shadows stance', 2061), { target: 'skills.athletics', value: 2, bonus_type: 'circumstance', situation: 'to Grapple, and for the DC to Escape from you, in Clinging Shadows Stance' }] },
   { entry_id: 'f6057b13-160f-4fb1-bc6c-afadb39dc5e1', grants: [{ id: 'wind-crash', level: 1, ref: { id: 'pf2e:stance-attack:wind_crash' } }],
-    effects: [...QI, qiSpell('wild winds stance', 2062), { target: 'ac', value: 2, bonus_type: 'circumstance', situation: 'against ranged attacks, in Wild Winds Stance' }] },
+    effects: [...QI, qiSpell('wild winds stance', 2062), { target: 'ac', value: 2, bonus_type: 'circumstance', situation: 'against ranged attacks, in Wild Winds Stance' },
+      { target: 'abilities.automatic', op: 'add', entry: { id: 'wind_crash', name: 'Wild Winds Stance', text: 'Wind crash Strikes ignore concealment and all cover.' } }] },
   // Ironblood Stance and Tangled Forest Stance, p. 123.
   stance('6ec7ea0d-2c65-4bd7-90d2-e0281d5e629d', 'Ironblood Stance', 'iron_sweep', `${UNARMORED} You can make iron sweep unarmed attacks.`,
     [[2, 8], [3, 12], [4, 16], [5, 20]].map(([value, level]) => ({ target: 'resistances.all', value, level, bonus_type: 'resistance', situation: 'in Ironblood Stance' }))),
