@@ -193,7 +193,35 @@ test('one polymorph effect at a time, and the Mutagenist\'s two', () => {
   assert.deepEqual([state([b, j]), state([b, sea]), state([use('heroism'), b])], [['j', 'b polymorph'], ['s', 'b polymorph'], ['h b', '']]);
   assert.deepEqual(state([{ ...b, together: true }, j]), ['b j', '']);
   assert.deepEqual([state([b, j], two), state([b, j, q], two), state([b, { ...j, benefit: false }, q], two), state([b, j, sea], two), state([b, sea], two)], [['b j', ''], ['b- j q', ''], ['b j- q', ''], ['b- j- s', ''], ['s', 'b polymorph']]);
+  assert.deepEqual(state([b, sea, j], two), ['j', 'b polymorph,s polymorph'], 'each ends the one before it');
+  const [major, lesser] = [3, 0].map((i) => ({ ...grades('quicksilver_mutagen')[i], id: `${i}q` }));
+  assert.deepEqual([state([major, b, lesser]), state([major, lesser]), state([lesser, major])], [['0', '3 polymorph,b polymorph'], ['3', '0 weaker'], ['3', '0 weaker']]);
   const lost = playing([{ ...b, benefit: false }]);
   assert.equal(strikesOf(lost).length, strikesOf(playing([])).length);
   assert.deepEqual([change([{ ...b, benefit: false }], 'saves.reflex'), change([{ ...b, benefit: false }], 'skills.athletics')], [-2, 0], 'only the drawback');
+});
+
+test('two Dexterity caps: the lowest counts', () => {
+  const feat = (book, n) => { const p = read(`feats/${book}/${n}`); published.set(p['entry-id'], p); return refOf(p); };
+  const gives = (...refs) => refs.map((ref, i) => ({ kind: 'give', id: id(20 + i), v: 1, params: { record: ref, level: 5 } }));
+  const [drake, mystic] = [grades('drakeheart_mutagen')[0], use('mystic_armor', 1)];
+  const sheet = (refs, active, on = []) => number(playing(active, { result: at(5, [{ target: 'attributes.dex', value: 7 }], gives(...refs)), on }), 'ac');
+  const bare = sheet([], []);
+  // +4 and a cap of +2; +1 and +5; both, +4 and +2.
+  assert.deepEqual([[drake], [mystic], [drake, mystic]].map((a) => sheet([], a) - bare), [4 - 5, 1 - 2, 4 - 5]);
+  const [scales, stance] = [feat('player_core_2', 'scaly_hide'), feat('player_core_2', 'mountain_stance')];
+  const inStance = [{ situation: 'in Mountain Stance' }];
+  // Scaly Hide at 5th: +2 and a cap of +3, cumulative with mystic armor; Mountain Stance: +4 and +0. Drakeheart's +4 is an item bonus beside either, so the higher counts.
+  assert.deepEqual([[[scales], []], [[scales], [mystic]], [[scales], [drake]]].map(([f, a]) => sheet(f, a) - bare), [2 - 4, 3 - 4, 4 - 5]);
+  assert.deepEqual([[[stance], []], [[stance], [mystic]], [[stance], [drake]], [[scales, stance], []], [[scales, stance], [mystic]]].map(([f, a]) => sheet(f, a, inStance) - bare), [4 - 7, 5 - 7, 4 - 7, 4 - 7, 5 - 7]);
+});
+
+test('Serene takes 1 off for each die of every damage a Strike deals', () => {
+  const now = playing([grades('serene_mutagen')[0], grades('bestial_mutagen')[3]].map((x) => ({ ...x, together: true })));
+  assert.deepEqual(strikesOf(now).filter(([w]) => w !== 'fist').map(([, , d]) => d), ['4d8-4 slashing', '4d10-4 piercing']);
+  const poi = read('weapons/pathfinder_151_the_show_must_go_on/fire_poi');
+  published.set(poi['entry-id'], poi);
+  const armed = at(5, [], [{ kind: 'equip', id: id(9), v: 1, params: { item: refOf(poi) } }]);
+  const damage = (active) => strikesOf(playing(active, { result: armed })).find(([w]) => w.includes('poi'))[2];
+  assert.deepEqual([damage([]), damage([grades('serene_mutagen')[0]])], ['1d4 bludgeoning,1d4 fire', '1d4-1 bludgeoning,1d4-1 fire']);
 });

@@ -825,7 +825,7 @@ const isShared = (k) => typeof k?.against === 'string' && k.against.trim().toLow
 // companions (fc82.73): each companion's own { on, off, conditions, active }, in character.companions' order, and switches.companions is
 // each one's switches. "your hunted prey" is shared: the owner's on counts on both, and it's offered here if either reads it; in a
 // companion's own on it's ignored.
-// active (fc82.102): [{ id, ref, variant?, rank?, picks? }], the effects active now, in the order they started, with recordFor, the function build()
+// active (fc82.102): [{ id, ref, variant?, rank?, picks?, benefit?, together? }], the effects active now, in the order they started, with recordFor, the function build()
 // takes. A part one changes says active: its id. switches.active has what each asks and does; one that doesn't count is in unused, with the reason.
 export function play(result, { on: given = [], off = [], conditions = [], active = [], recordFor, companions = [], name, license } = {}) {
   if (!Array.isArray(given) || !Array.isArray(off) || !off.every((t) => typeof t === 'string')) throw new Error('play takes on: [switches] and off: [damage types]');

@@ -3,7 +3,7 @@
 // while the item is only carried or the spell only known.
 // active: { duration, effects, once, text, choices }, all optional, and grades: { printed name: the same fields } or ranks: { spell rank: the same }, added to
 // them. drawbacks: the same fields for a mutagen's Drawback, which stays when its benefit is lost. strikes: unarmed attacks it gives. Of ranks, the highest at or below the one cast counts. {<choice id>} in a target is that choice's pick.
-import { DEX_LOST, FINESSE_DEX_ONLY, HALF, PER_DIE, UNLESS_NODE, UNTRAINED_NOW } from '../../modules.js';
+import { AC_BEYOND, DEX_LOST, FINESSE_DEX_ONLY, HALF, PER_DIE, UNLESS_NODE, UNTRAINED_NOW } from '../../modules.js';
 import { strikeRules } from '../../strikes.js';
 
 const SAVES = ['saves.fortitude', 'saves.reflex', 'saves.will'];
@@ -48,8 +48,8 @@ export default [
     ...(i > 1 ? { choices: [{ id: 'trained', options: i === 2 ? 'int_skills' : 'skills', text: `You become trained in one ${i === 2 ? 'Intelligence-based ' : ''}skill, chosen at creation.` }] } : {}) }),
   { effects: [...penalty(['strikes.*.*.attack', ...skills('athletics', 'acrobatics')], -2)], text: ['You can carry 2 less Bulk than normal before becoming encumbered, and the maximum Bulk you can carry is reduced by 4.'] },
   { text: ['Your critical failures on Recall Knowledge checks become failures instead.'] }) },
-  { entry_id: '6e5e1fd8-86c0-4b3c-96c8-12e2df2f8de3', active: mutagen('Drakeheart Mutagen', (n) => ({ effects: [item('ac', n + 3), item('perception', n)] }), { effects: [...penalty(['saves.will', 'saves.reflex'], -1), { target: 'skills.*', value: -1, situation: 'to Recall Knowledge' }] },
-    { effects: [{ target: 'ac', compute: DEX_LOST, args: { cap: 2 } }], text: ['Final Surge [one-action]: You Stride twice. The drakeheart mutagen\'s duration ends.'] }) },
+  { entry_id: '6e5e1fd8-86c0-4b3c-96c8-12e2df2f8de3', active: mutagen('Drakeheart Mutagen', (n, i) => ({ duration: `${LASTS[i]} or until you use Final Surge, whichever comes first`, effects: [{ target: 'ac', compute: AC_BEYOND, args: { value: n + 3 }, bonus_type: 'item' }, item('perception', n)] }), { effects: [...penalty(['saves.will', 'saves.reflex'], -1), { target: 'skills.*', value: -1, situation: 'to Recall Knowledge' }] },
+    { effects: [{ target: 'ac', compute: DEX_LOST, args: { cap: 2 }, bonus_type: 'dex_cap' }], text: ['Final Surge [one-action]: You Stride twice. The drakeheart mutagen\'s duration ends.'] }) },
   { entry_id: 'f5e1577c-9985-4ca9-a08b-7c4c271b9763', active: mutagen('Juggernaut Mutagen', (n, i) => ({ once: { temp_hp: [5, 10, 30, 45][i] }, effects: [item('saves.fortitude', n),
     ...(i > 1 ? [upgrade('juggernaut-mutagen', 'fortitude', 'success', 'critical_success', 'When you roll a success on a Fortitude save, you get a critical success instead.')] : []),
     ...(i > 2 ? [upgrade('juggernaut-mutagen-failure', 'fortitude', 'critical_failure', 'failure', 'Your critical failures on Fortitude saves become failures instead.')] : [])] }),
@@ -61,7 +61,7 @@ export default [
   { entry_id: '1808c42b-09bb-4855-9387-efa4a9f1b3d9', active: mutagen('Serene Mutagen', (n, i) => ({ effects: [...['saves.will', 'perception', ...skills('medicine', 'nature', 'religion', 'survival')].map((t) => item(t, n)), ...(i < 3 ? [item('saves.will', n + 1, { against: MENTAL })] : []),
     ...(i > 1 ? [upgrade('serene-mutagen', 'will', 'success', 'critical_success', 'When you roll a success on a Will save against a mental effect, you get a critical success instead.', { traits: ['mental'] })] : []),
     ...(i > 2 ? [upgrade('serene-mutagen-failure', 'will', 'critical_failure', 'failure', 'Your critical failures on Will saves against mental effects become failures instead.', { traits: ['mental'] })] : [])] }),
-  { effects: [...penalty(ATTACKS, -1), ...penalty(['spellcasting.*.dc', 'spells.innate_dc'], -1, { situation: 'for offensive spells' }), { target: 'strikes.*.*.damage.0.flat', compute: PER_DIE, args: { by: -1 }, where: { main: true } }],
+  { effects: [...penalty(ATTACKS, -1), ...penalty(['spellcasting.*.dc', 'spells.innate_dc'], -1, { situation: 'for offensive spells' }), { target: 'strikes.*.*.damage.*.flat', compute: PER_DIE, args: { by: -1 } }],
     text: ["The –1 penalty per damage die also applies to spell damage, which isn't on the sheet."] }) },
   { entry_id: 'aee71925-e294-4ac2-8cee-af745a826e9f', active: mutagen('Silvertongue Mutagen', (n) => ({ effects: skills('deception', 'diplomacy', 'intimidation', 'performance').map((s) => item(s, n)) }),
   { effects: [{ target: 'skills.*', value: -2, where: { attribute: 'int' } }, { target: 'skills.{untrained}', compute: UNTRAINED_NOW, args: { rank: 'rank.skills.{untrained}' } }],
@@ -98,6 +98,6 @@ export default [
   { entry_id: '2a570f2c-3933-4fa1-9a20-3882589c4a50', active: { duration: '1 round', effects: [...ATTACKS.map((t) => status(t, 1)), status('strikes.*.*.damage.0.flat', 1, { where: { main: true } }), ...SAVES.map((s) => status(s, 1, { against: FEAR }))],
     text: ['The bonus to damage rolls also counts on a spell\'s damage, which isn\'t on the sheet.'] } },
   // "a maximum Dexterity modifier of +5 ... you use your unarmored proficiency": with armor on, none of its AC counts here.
-  { entry_id: '31230271-6c02-483a-8d0d-aad31ccab5e3', active: { duration: 'until your next daily preparations', effects: [{ target: 'ac', compute: DEX_LOST, args: { cap: 5, suit: false } }], text: ['Its AC isn\'t counted while you wear armor: the spell uses your unarmored proficiency.'],
+  { entry_id: '31230271-6c02-483a-8d0d-aad31ccab5e3', active: { duration: 'until your next daily preparations', effects: [{ target: 'ac', compute: DEX_LOST, args: { cap: 5, suit: false }, bonus_type: 'dex_cap' }], text: ['Its AC isn\'t counted while you wear armor: the spell uses your unarmored proficiency.'],
     ranks: Object.fromEntries([[1, 1, 0], [4, 1, 1], [6, 2, 1], [8, 2, 2], [10, 3, 3]].map(([rank, ac, save]) => [rank, { effects: [{ target: 'ac', compute: UNLESS_NODE, args: { node: 'armor.suit', value: ac }, bonus_type: 'item' }, ...(save ? [item('saves.*', save)] : [])] }])) } },
 ];
