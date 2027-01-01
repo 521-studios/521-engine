@@ -1,7 +1,7 @@
 // Fighter, human and elf feats, levels 1 to 5 (Player Core pp. 48, 63-64, 140-144, fc82.39 PR 3). Each was read in
 // full; those that need nothing on the sheet are in review/no_rules.js.
 import { ALREADY_TRAINED } from '../../modules.js';
-import { RECALL_KNOWLEDGE } from '../../rules.js';
+import { familiarity, innateCantrip, RECALL_KNOWLEDGE } from '../../rules.js';
 
 const INNATE_WAIT = 'waits for class spellcasting, so the spell you choose isn\'t on the sheet';
 const SAVES = ['fortitude', 'reflex', 'will'];
@@ -93,7 +93,7 @@ export default [
   // Nimble Elf, p. 48.
   { entry_id: 'b0466059-56f3-4448-9179-c495c729585b', effects: [{ target: 'speed', value: 5 }] },
   // Otherworldly Magic, p. 48, Adapted Cantrip, p. 63, and Adaptive Adept, p. 64.
-  { entry_id: '6b462f1f-b874-49f2-bfa3-c66fc95356bb', not_encoded: [`Otherworldly Magic: an arcane cantrip of your choice as an innate spell ${INNATE_WAIT}`] },
+  { entry_id: '6b462f1f-b874-49f2-bfa3-c66fc95356bb', choices: [innateCantrip('arcane', 'Choose one cantrip from the arcane spell list. You can cast this cantrip as an arcane innate spell at will.')] },
   { entry_id: '53c928c0-045d-443d-968e-a68d6c63aa10', not_encoded: [`Adapted Cantrip: a cantrip from another tradition ${INNATE_WAIT}`] },
   { entry_id: 'f7c7acc5-c141-4cf5-a979-d310a2634fa8', not_encoded: [`Adaptive Adept: a cantrip or 1st-rank spell from another tradition ${INNATE_WAIT}`] },
   // Point Blank Stance, p. 140.
@@ -111,10 +111,8 @@ export default [
   // Ancestral Longevity, p. 48. Its age prerequisite is the player's to meet.
   { entry_id: 'b4fd3376-c223-41ba-9921-e3dbf34e5aec',
     choices: [{ id: 'skill', level: 1, daily: true, from: { list: 'skills' }, new: 'skill', effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1, temporary: true }] }] },
-  // Elven Weapon Familiarity, p. 48. Access is the GM's and the shop's, not a number.
-  { entry_id: '05205d84-1e86-434e-b203-87e29bdedb8b',
-    effects: [{ traits: 'elf' }, ...['longbow', 'composite_longbow', 'rapier', 'shortbow', 'composite_shortbow'].map((weapon) => ({ weapon }))]
-      .flatMap((where) => [{ target: 'strikes.*.*.familiar', value: 1, where }, { target: 'strikes.*.*.critical_specialization', value: 1, level: 5, where }]) },
+  // Elven Weapon Familiarity, p. 48.
+  familiarity('05205d84-1e86-434e-b203-87e29bdedb8b', 'Elven Weapon Familiarity', 'elf', ['longbow', 'composite_longbow', 'rapier', 'shortbow', 'composite_shortbow']),
   // Martial Experience, p. 64.
   { entry_id: 'bc7bb768-d3b0-447f-ac33-395a73fb3fce',
     effects: [{ target: 'weapons.untrained_level', value: 1 }, ...['simple', 'martial', 'advanced'].map((c) => ({ target: `rank.weapons.${c}`, op: 'rank', value: 1, level: 11 }))] },
