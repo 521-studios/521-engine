@@ -485,7 +485,7 @@ test('levels 6 to 10: each is read and in its slot with no mark, and what it say
   const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
   for (const [k, f] of Object.entries(HIGHER)) {
     const r = higher(k);
-    assert.deepEqual([marks(r), lines(r).filter((l) => l.startsWith(f.name)).length], [[], ['emblazon_energy', 'castigating_weapon'].includes(k) ? 1 : 0], k);
+    assert.deepEqual([marks(r), lines(r).filter((l) => l.startsWith(f.name)).length], [[], { emblazon_energy: 1, divine_weapon: 1, sanctify_armament: 1, castigating_weapon: 2, heroic_recovery: 1 }[k] ?? 0], k);
     const said = autos(r)[f.name];
     assert.equal(said !== undefined, ['restorative_channel', 'replenishment_of_war'].includes(k), k);
     if (said) assert.ok(plain(f.feat.text).includes(plain(said)), k);
@@ -499,12 +499,14 @@ test('extra damage: Divine Weapon, Sanctify Armament and Emblazon Energy, on a w
     assert.deepEqual([marks(r), formula(r.graph)], [[], []], k);
     return formula(r.graph.view([{ situation }]));
   };
-  const ENERGY = 'with the weapon you emblazoned with Emblazon Energy';
-  for (const [k, situation, value, want] of [['divine_weapon', 'with Divine Weapon', , '1d4 spirit'], ['divine_weapon', 'with Divine Weapon, against the trait opposing yours', , '2d4 spirit'],
+  const ENERGY = "with the weapon you emblazoned with Emblazon Energy, in place of Emblazon Armament's +1";
+  for (const [k, situation, value, want] of [['divine_weapon', 'with Divine Weapon', , '1d4 spirit'], ['divine_weapon', 'with Divine Weapon, 1d4 more against the trait opposing yours', , '1d4 spirit'],
     ['sanctify_armament', 'with Sanctify Armament, against the trait opposing yours', , '2d6 spirit'], ['emblazon_energy', ENERGY, 'cold', '1d4 cold'], ['emblazon_energy', ENERGY, 'fire_domain', '1d6 fire']]) {
     assert.deepEqual([dice(k, LONGSWORD, situation, value), dice(k, FIST, situation, value)], [[want], []], situation);
   }
   assert.deepEqual(marks(higher('emblazon_energy')), []);
+  const both = higher('divine_weapon', { gear: LONGSWORD }).graph.view([{ situation: 'with Divine Weapon' }, { situation: 'with Divine Weapon, 1d4 more against the trait opposing yours' }]);
+  assert.equal(both.explain(`strikes.${id(50)}.melee.damage`).formula.match(/1d4 spirit/g).length, 2, '2d4 against the opposing trait');
 });
 
 test('Advanced Domain: the advanced spell of a domain you have, once, and not another domain\'s', () => {
