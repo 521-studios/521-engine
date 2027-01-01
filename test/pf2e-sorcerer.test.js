@@ -266,4 +266,7 @@ test('Signature Spell Expansion: two more signature spells, of 3rd rank or lower
   assert.deepEqual([wrong(r), signed(r), signed(later(null))], [[], [2, 3], []]);
   const high = later('signature_spell_expansion', { more: [[`${id(4)}/signature`, { value: learned(later(null)).find((e) => e.level === 5).id }]] });
   assert.equal(wrong(high).length, 1);
+  const second = learned(later(null)).find((e) => e.level === 2).id;
+  const own = later('signature_spell_expansion', { more: [[`${id(4)}/signature`, { value: second }], [`${id(2)}/signature-spells/signature-2`, { value: second }]] });
+  assert.deepEqual(own.marks.filter((m) => m.code === 'not_distinct').length, 1, "one the class's own pick has");
 });

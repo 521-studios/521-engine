@@ -35,7 +35,7 @@ export default [
   feature('sorcerous-potency', 'Sorcerous Potency', { effects: [printed('sorcerous_potency', 'Sorcerous Potency')] }),
   // One for each rank you have, a gift included; a 10th-rank one can only go lower.
   feature('signature-spells', 'Signature Spells', {
-    choices: Array.from({ length: 10 }, (_, i) => i + 1).map((r) => ({ id: `signature-${r}`, level: Math.max(3, 2 * r - 1), signature: true, from: { list: LEARNED, level: { min: r, max: r }, not_traits: ['cantrip'] } })),
+    choices: Array.from({ length: 10 }, (_, i) => i + 1).map((r) => ({ id: `signature-${r}`, level: Math.max(3, 2 * r - 1), signature: true, distinct: 'sorcerer-signature', from: { list: LEARNED, level: { min: r, max: r }, not_traits: ['cantrip'] } })),
   }),
   feature('magical-fortitude', 'Magical Fortitude', { effects: [rank('saves.fortitude', 2)] }),
   feature('expert-spellcaster', 'Expert Spellcaster', { effects: [rank('spellcasting.sorcerer', 2)] }),

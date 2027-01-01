@@ -67,6 +67,6 @@ export default [
     not_encoded: ["Crossblooded Evolution: bloodlines from before the remaster aren't among its choices"] },
   // Explosion of Power, p. 154.
   { entry_id: 'f0a9ac07-f187-4849-8bc0-753ba3ff1da1', effects: [says('blood_magic_explosion_of_power', 'Blood Magic (Explosion of Power)', 'Raw power explodes outward from you. Each creature within a 5-foot emanation takes 1d6 damage per rank of the spell you just cast (basic Reflex save). The type of damage depends on the tradition of your bloodline. If you cast arcane spells, you deal force damage. If you cast divine spells, you deal spirit damage. If you cast occult spells, you deal mental damage. If you cast primal spells, you deal fire damage.')] },
-  // Signature Spell Expansion, p. 154.
-  { entry_id: '445e4bef-4ab7-4df8-a1f7-9818c4956601', choices: [{ id: 'signature', level: 1, count: 2, distinct: true, signature: true, from: { list: LEARNED, level: { min: 1, max: 3 }, not_traits: ['cantrip'] }, text: 'You gain two additional signature spells, each of which must have a base rank of 3rd or lower.' }] },
+  // Signature Spell Expansion, p. 154: "two additional", so none the class's own picks have.
+  { entry_id: '445e4bef-4ab7-4df8-a1f7-9818c4956601', choices: [{ id: 'signature', level: 1, count: 2, distinct: 'sorcerer-signature', signature: true, from: { list: LEARNED, level: { min: 1, max: 3 }, not_traits: ['cantrip'] }, text: 'You gain two additional signature spells, each of which must have a base rank of 3rd or lower.' }] },
 ];
