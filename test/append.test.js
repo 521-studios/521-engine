@@ -119,7 +119,7 @@ test('removing the source removes its component; removing the damage removes app
   assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing plus 1d8 electricity', 'like modifiers: the append aimed at the removed name went, the wildcard one stays, and so did the +2 aimed at a removed number');
 });
 
-test('append refuses a value that is not one component, and from, compute, bonus_type or where', () => {
+test('append refuses a value that is not one component, and from, compute or bonus_type', () => {
   const dag = new DAG();
   const bad = (value, extra = {}) => () => dag.addModifier({ ...fire, value, ...extra });
   const msg = /modifier fire-aura on jaws.damage: append needs a value \{ count, die, flat\?, type, \.\.\.data \}/;
@@ -128,7 +128,7 @@ test('append refuses a value that is not one component, and from, compute, bonus
   assert.throws(bad({ count: 1, die: 'd6', type: 'fire' }), msg);
   assert.throws(bad({ count: 1, die: 6, flat: NaN, type: 'fire' }), msg);
   assert.throws(bad({ passthrough: true, count: 1, die: 6, type: 'fire' }), msg);
-  for (const extra of [{ bonus_type: 'status' }, { where: { type: 'fire' } }]) {
+  for (const extra of [{ bonus_type: 'status' }, { from: 'level' }]) {
     assert.throws(bad(fire.value, extra), /modifier fire-aura on jaws.damage: append takes only a value/);
   }
   assert.throws(() => dag.addModifier({ ...fire, value: undefined, from: 'x' }), /append needs a value/);
@@ -167,4 +167,19 @@ test('fc82.26: an append added on its own gives what rebuilding every append giv
   assert.equal(dag.names().length, names);
   dag.addModifier({ source: 'x', target: 's.k0.damage', op: 'append', value: { count: 1, die: 8, type: 'f' } });
   assert.equal(dag.explain('s.k0.damage').components.length, 4);
+});
+
+test('an append\'s where is read against the first printed component, and its needs is a node, whichever comes first (fc82.98.3)', () => {
+  const append = { ...fire, target: '*.damage', where: { type: 'piercing', tags: 'agile' }, value: { ...fire.value, needs: 'hot' } };
+  const load = [(dag) => dag.addDamage('jaws.damage', { components: [{ count: 2, die: 8, flat: 4, type: 'piercing', tags: ['agile'] }] }),
+    (dag) => dag.addDamage('tail.damage', { components: [{ count: 1, die: 6, flat: 0, type: 'bludgeoning', tags: ['agile'] }] }), (dag) => dag.addNode('hot', { base: 0 }), (dag) => dag.addModifier(append)];
+  for (const order of [load, [...load].reverse()]) {
+    const dag = new DAG();
+    order.forEach((f) => f(dag));
+    assert.deepEqual(['jaws', 'tail'].map((x) => dag.explain(`${x}.damage`).components.length), [2, 1]);
+    assert.equal(dag.explain('jaws.damage').components[1].absent, true);
+    dag.addModifier({ source: 'x', target: 'hot', value: 1 });
+    assert.equal(dag.explain('jaws.damage').formula, '2d8+4 piercing plus 1d6 fire');
+  }
+  assert.throws(() => new DAG().addModifier({ ...append, value: { ...fire.value, needs: 1 } }), /needs is a node/);
 });

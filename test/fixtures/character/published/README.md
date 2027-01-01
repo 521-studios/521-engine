@@ -60,3 +60,5 @@ Also (fc82.103), from pfsrd2-data at 8dd4865ea9: Handwraps of Mighty Blows in eq
 Also (fc82.98.1), from pfsrd2-data at 8dd4865ea9: the Champion in classes/player_core_2/, its seven causes in subclasses/player_core_2/ and eleven of its feats in feats/player_core_2/.
 
 Also (fc82.98.2), from pfsrd2-data at 8dd4865ea9: Irori in deities/player_core/, seventeen of the Monk's feats in feats/player_core_2/, two qi spells in spells/player_core_2/ and the Kama in weapons/player_core/.
+
+Also (fc82.98.3), from pfsrd2-data at c2eb25020a: Player Core 2's six instincts and War of Immortals' Bloodrager Instinct in subclasses/, ten Barbarian feats in feats/player_core_2/, and Scare to Death and Intimidating Glare in feats/player_core/.

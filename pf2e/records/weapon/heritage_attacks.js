@@ -4,7 +4,7 @@
 import { BY_RANK } from '../../modules.js';
 
 const BRAWLING = { name: 'Brawling', type: 'weapon_group', text: 'The target must succeed at a Fortitude save against your class DC or be slowed 1 until the end of your next turn.' };
-const unarmed = (id, name, page, die, type, traits, { mode = {}, effects, book = 'Player Core' } = {}) => ({
+export const unarmed = (id, name, page, die, type, traits, { mode = {}, effects, book = 'Player Core' } = {}) => ({
   id, repeatable: true,
   strikes: { [mode.subtype ?? 'melee']: { mode: mode.subtype ?? 'melee' } },
   ...(effects ? { effects } : {}),

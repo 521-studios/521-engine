@@ -230,3 +230,10 @@ const QI_BLOCK = { class: 'monk', block: 'Monk Qi Spells' };
 export const qiSpell = (name, aonid) => ({ target: 'spells.focus', op: 'add', entry: { id: `monk:spell_${name.replaceAll(' ', '_')}`, name, aonid, ...QI_BLOCK } });
 export const PICKED_QI = { list: 'spells.focus', entry: { id: 'monk:{id}', ...QI_BLOCK } };
 export const PICKED_WARDEN = { list: 'spells.focus', entry: { id: 'ranger:{id}', ...WARDEN_BLOCK } };
+
+// Rage (Player Core 2 p. 72, fc82.98.3): the switch for everything that lasts while you rage, and the nodes a Barbarian's records share, which each that
+// uses them declares: the extra damage, half of it for an agile attack, and above 0, thrown weapons get it too (Raging Thrower).
+export const RAGING = 'while raging';
+export const RAGE_NODES = { 'rage.damage': { base: 0 }, 'rage.damage_agile': { base: 0 }, 'rage.thrown': { base: 0 } };
+// The line an instinct has until an overlay gives its numbers (subclass/barbarian.js), which encodes it.
+export const INSTINCT_TEXT_ONLY = (name) => `${name.replace(/ Instinct$/, '')}: only its text is on the sheet, its rules aren't read yet`;

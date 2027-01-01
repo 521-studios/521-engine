@@ -281,7 +281,7 @@ test('animal heritages give their Speeds; Swimming Animal is aquatic or water-dw
 // A granted Speed or resistance is typed, so two don't add (#115). An increase is listed here by record and target.
 // Fleet, Nimble Elf and Nimble Hooves (the last two share ancestry_speed, so they don't add): "Your Speed increases by 5 feet". Seaweed Leshy: "your land Speed is reduced by 5 feet". Favored Terrain: "a
 // +10-foot status bonus to your land Speed". Incredible Movement: "a +10-foot status bonus to your Speed". A reduction (Mountain Stance's) isn't one.
-const INCREASES = ['pf2e:class-feature:monk:incredible-movement speed', 'pf2e:class-feature:champion:blessing-of-the-devoted speed', '04e8fef4-c41e-4125-9450-db077cdb78e4 speed', '594b65bb-8031-4046-9e03-6a1fde6f7a57 speed', 'b0466059-56f3-4448-9179-c495c729585b speed', '01218679-75cd-40c6-98b7-21ffb6d787cd speed', '0eb15731-7d01-4dca-9135-f2dd5eb4a4c1 speed', '819131b6-e376-4c36-a909-8f90b1eaa670 speed'];
+const INCREASES = ['pf2e:class-feature:barbarian:furious-footfalls speed', 'pf2e:class-feature:monk:incredible-movement speed', 'pf2e:class-feature:champion:blessing-of-the-devoted speed', '04e8fef4-c41e-4125-9450-db077cdb78e4 speed', '594b65bb-8031-4046-9e03-6a1fde6f7a57 speed', 'b0466059-56f3-4448-9179-c495c729585b speed', '01218679-75cd-40c6-98b7-21ffb6d787cd speed', '0eb15731-7d01-4dca-9135-f2dd5eb4a4c1 speed', '819131b6-e376-4c36-a909-8f90b1eaa670 speed'];
 test('every shipped overlay types its Speeds and resistances, unless listed as an increase', () => {
   const effects = (o) => [...(o.effects ?? []), ...(o.choices ?? []).flatMap((c) => [...(c.effects ?? []), ...(c.options ?? []).flatMap((x) => x?.effects ?? [])])];
   for (const o of OVERLAYS) {
@@ -382,7 +382,7 @@ test('shippedRecords lists our own records with the fields a host filters on, th
     assert.deepEqual(validate(schema.$defs.choice_params, { slot: 'root/x', pick: r.ref }, schema), [], r.id);
   }
   assert.deepEqual(all.find((r) => r.id === 'pf2e:animal-attack:claw'), { ref: { id: 'pf2e:animal-attack:claw', name: 'Claw', book: 'Howl of the Wild', page: 23 }, id: 'pf2e:animal-attack:claw', name: 'Claw', type: 'weapon', traits: ['agile', 'finesse', 'unarmed'], book: 'Howl of the Wild', page: 23 });
-  assert.equal(all.filter((r) => r.type === 'class_feature').length, 165);
+  assert.equal(all.filter((r) => r.type === 'class_feature').length, 184);
 });
 
 test('weapon specialization reads the Strike\'s own ranks: nothing when trained, an advanced weapon\'s group rank its own', () => {
@@ -506,7 +506,7 @@ test('critical specialization from print (fc82.17): each weapon\'s Strike carrie
   const printed = strikeRules(read('weapons/player_core/longsword'), STRIKE);
   // No printed effect: no text in data, and a line naming the group.
   const bare = strikeRules({ name: 'W', stat_block: { offense: { weapon_modes: [{ subtype: 'melee', weapon_group: { name: 'Pick' }, damage: [{ damage_type: 'piercing', dice_count: 1, die_size: 4, formula: '1d4' }] }] } } }, STRIKE);
-  assert.deepEqual([node(bare)[1].data, bare.not_encoded], [{ group: 'pick', weapon: 'w', category: '', traits: [], kind: 'melee' }, ['Critical specialization (pick): its effect isn\'t printed on this weapon']]);
+  assert.deepEqual([node(bare)[1].data, bare.not_encoded], [{ group: 'pick', weapon: 'w', category: '', traits: [], agile: false, kind: 'melee' }, ['Critical specialization (pick): its effect isn\'t printed on this weapon']]);
   const mastery = OVERLAYS.find((o) => o.id === 'pf2e:class-feature:fighter:weapon-mastery');
   assert.deepEqual([mastery.effects, mastery.not_encoded], [[{ target: 'critical_specialization.master', op: 'rank', value: 1 }], undefined]);
   const crit = printed.effects.find((e) => e.target.endsWith('.critical_specialization'));

@@ -38,6 +38,8 @@ export const switchKey = (k) => {
 // A keyed line's or component's switch as parts() and switches() give it: { against } or { situation }, as written.
 const keyFields = (m) => (m.against === undefined ? {} : m.situation ? { situation: m.against } : { against: m.against });
 // Whether a line or appended component counts: it has no key, or its key is on.
+// An append's where, against the damage's first printed component's data.
+const appendsTo = (where, { components: [first] }) => !where || Object.entries(where).every(([k, v]) => first?.[k] === v || (Array.isArray(first?.[k]) && first[k].includes(v)));
 const counts = (m, memo) => m.against === undefined || !!memo.on?.has(keyOf(m));
 const RANK_OPS = ['rank', 'increase'];
 const LEGENDARY = 4;
@@ -198,16 +200,16 @@ export class DAG {
   #syncAppends() {
     const plan = [...this.#damage].map(([name, rec]) => {
       const appended = [];
-      for (const { source, id, value, against, situation } of this.#appends.filter((a) => matches(a.target, name))) {
+      for (const { source, id, value, against, situation } of this.#appends.filter((a) => matches(a.target, name) && appendsTo(a.where, rec))) {
         const seg = appendSegment(source, id);
         if (appended.some((a) => a.seg === seg)) throw new Error(`damage ${name}: ${seg} appends to it twice`);
-        const { count, die, flat = 0, ...data } = value;
+        const { count, die, flat = 0, needs, ...data } = value;
         const bases = { count, die, flat };
         for (const k of Object.keys(bases)) {
           const n = `${name}.${seg}.${k}`;
           if (this.#nodes.has(n) && !rec.appendedNodes.includes(n)) throw new Error(`damage ${name}: node ${n} already exists`);
         }
-        appended.push({ source, id, seg, data, bases, key: { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) } });
+        appended.push({ source, id, seg, data, bases, key: { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}), ...(needs !== undefined ? { needs } : {}) } });
       }
       return [name, rec, appended];
     });
@@ -338,16 +340,18 @@ export class DAG {
     this.#push({ source, target, op, entry: frozen(copy(entry)), ...(instead ? { instead: frozen(copy(instead)) } : {}), effect });
   }
 
-  // against or situation (fc82.21): the component counts only while its switch is on; its numbers always exist.
+  // against or situation (fc82.21): the component counts only while its switch is on; its numbers always exist. where (fc82.98.3) is read
+  // against the damage's first printed component, and value.needs is a node, as a printed component's.
   #addAppend({ source, target, value, from, compute, bonus_type, where, against, situation, id }) {
     const ok = isObject(value) && !value.passthrough && typeof value.type === 'string'
       && Number.isFinite(value.count) && Number.isFinite(value.die) && (value.flat === undefined || Number.isFinite(value.flat));
     if (!ok) throw new Error(`modifier ${source} on ${target}: append needs a value { count, die, flat?, type, ...data }`);
-    if ([from, compute, bonus_type, where].some((v) => v !== undefined)) throw new Error(`modifier ${source} on ${target}: append takes only a value, and against or situation`);
+    if ([from, compute, bonus_type].some((v) => v !== undefined)) throw new Error(`modifier ${source} on ${target}: append takes only a value, where, and against or situation`);
+    if (value.needs !== undefined && typeof value.needs !== 'string') throw new Error(`modifier ${source} on ${target}: an append's needs is a node`);
     if (against !== undefined && (typeof against !== 'string' || against.trim() === '')) throw new Error(`modifier ${source} on ${target}: against must be a non-empty string`);
     if (source === '' || source.includes('.')) throw new Error(`modifier ${source} on ${target}: an append's source names its numbers, so it must be one name segment, without dots`);
     if (id !== undefined && !(typeof id === 'string' && /^[a-z][a-z0-9_]*$/.test(id))) throw new Error(`modifier ${source} on ${target}: an append's id is a plain name, got ${JSON.stringify(id)}`);
-    const a = { source, target, value: copy(value), ...(id !== undefined ? { id } : {}), ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
+    const a = { source, target, value: copy(value), ...(where !== undefined ? { where: copy(where) } : {}), ...(id !== undefined ? { id } : {}), ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
     this.#appendTo(a);
     this.#appends.push(a);
   }
@@ -355,16 +359,16 @@ export class DAG {
   // One new append, last in order, on the damage nodes it reaches: the same result as #syncAppends, without rebuilding
   // every other append (fc82.26: a full rebuild per append made 100 user appends cost about 250 ms in goja). Checks
   // everything before changing anything; each damage record is replaced, not changed, so load()'s undo copy stands.
-  #appendTo({ source, id, target, value, against, situation }) {
-    const hits = [...this.#damage].filter(([name]) => matches(target, name));
+  #appendTo({ source, id, target, value, where, against, situation }) {
+    const hits = [...this.#damage].filter(([name, rec]) => matches(target, name) && appendsTo(where, rec));
     const seg = appendSegment(source, id);
-    const { count, die, flat = 0, ...data } = value;
+    const { count, die, flat = 0, needs, ...data } = value;
     const bases = { count, die, flat };
     for (const [name, rec] of hits) {
       if (rec.appended.some((a) => a.seg === seg)) throw new Error(`damage ${name}: ${seg} appends to it twice`);
       for (const k of Object.keys(bases)) if (this.#nodes.has(`${name}.${seg}.${k}`)) throw new Error(`damage ${name}: node ${name}.${seg}.${k} already exists`);
     }
-    const key = { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}) };
+    const key = { ...(against !== undefined ? { against } : {}), ...(situation ? { situation } : {}), ...(needs !== undefined ? { needs } : {}) };
     // #setNode can still refuse the data (a fold that isn't a rank's base): undo the nodes set so far, so nothing changes.
     const set = [];
     const records = [];
