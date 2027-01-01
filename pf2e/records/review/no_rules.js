@@ -228,6 +228,8 @@ export default [
   { entry_id: '1d24fcfe-4018-4d6c-ba31-a1aae74d4f99', name: 'Explosive Arrival' },
   { entry_id: '82966b9d-5f5f-408d-855f-827e6d688c68', name: 'Bond Conservation' },
   { entry_id: 'ab73af86-cbef-4085-81fb-f3519fbc1301', name: 'Knowledge is Power' },
+  // Alchemist feat, level 8 (Player Core 2 p. 66, fc82.99): ten minutes to change one item you made into another.
+  { entry_id: '28f5d2f4-23c9-42f5-9ebb-0b1d40d70f33', name: 'Alter Admixture' },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
   // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41): inside an action, or a foe made off-guard,

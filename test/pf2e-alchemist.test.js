@@ -203,3 +203,68 @@ test("a crossed-out prepared bomb's Strike stays, crossed, unless another copy i
   const equip = { kind: 'equip', id: BOUGHT, v: 1, params: { item: refOf(FIRE, "Alchemist's Fire (Lesser)") } };
   assert.deepEqual(fire(cross([A, B], [equip])), [[A, id(91)], [BOUGHT, undefined]], 'a bought one of the same name is live');
 });
+
+// Levels 6 to 10 (Player Core 2 pp. 65-67, fc82.99).
+const UPPER = Object.fromEntries('combine_elixirs debilitating_bomb directional_bombs fortified_elixirs sticky_poison alter_admixture improved_invigorating_elixir mutant_physique pinpoint_poisoner sticky_bomb advanced_efficient_alchemy expanded_splash greater_debilitating_bomb unstable_concoction'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
+const MUTAGENS = Object.fromEntries(['bestial', 'juggernaut', 'quicksilver'].map((n) => [n, read(`equipment/player_core_2/${n}_mutagen`)]));
+for (const p of [...Object.values(UPPER), ...Object.values(MUTAGENS)]) published.set(p['entry-id'], p);
+const upper = (n, { level = 10, more = [], ...rest } = {}) => alchemist({ level, ...rest, more: [[at(`alchemist-feat-${UPPER[n].feat.level}`), refOf(UPPER[n])], ...more] });
+
+test('levels 6 to 10: each is read and in its slot, and its text is print\'s', () => {
+  const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
+  const silent = [];
+  for (const [k, f] of Object.entries(UPPER)) {
+    const r = upper(k);
+    assert.deepEqual([wrong(r).filter((m) => !m.startsWith('prerequisite')), r.not_encoded.flatMap((x) => x.rules)], [[], []], k);
+    const said = r.doc().json.stat_block.defense.automatic_abilities.find((a) => a.name === f.name)?.text;
+    if (!said) silent.push(k);
+    for (const s of said ? plain(said).split(/(?<=\.) /) : []) assert.ok(plain(`${f.feat.text} ${f.feat.special}`).includes(s), `${k}: ${s}`);
+  }
+  assert.deepEqual(silent, ['alter_admixture', 'improved_invigorating_elixir', 'mutant_physique', 'advanced_efficient_alchemy', 'expanded_splash']);
+});
+
+test('Improved Invigorating Elixir: the conditions of the type picked, print\'s, and the other the second time', () => {
+  const two = (second) => upper('improved_invigorating_elixir', { more: [[`${id(4)}/invigoration`, { value: 'physical' }], [at('alchemist-feat-10'), refOf(UPPER.improved_invigorating_elixir)], [`${id(6)}/invigoration`, { value: second }]] });
+  const r = two('mental');
+  const said = r.doc().json.stat_block.defense.automatic_abilities.filter((a) => a.name.endsWith(' Invigoration')).map((a) => `**${a.name}** ${a.text.split(': ')[1].replace(/\.$/, '')}`);
+  assert.equal(said.length, 2);
+  for (const s of said) assert.ok(UPPER.improved_invigorating_elixir.feat.text.includes(s), s);
+  assert.ok(wrong(two('physical')).some((m) => m.startsWith('not_distinct')));
+});
+
+test('Advanced Efficient Alchemy: 8 and Intelligence, 10 from 16th; Expanded Splash: Intelligence more on a bomb\'s splash, twice it for a Bomber', () => {
+  const items = (level) => { const r = upper('advanced_efficient_alchemy', { level, more: [[at('alchemist-feat-4'), refOf(FEATS.efficient_alchemy)]] }); return alchemy(r).items_per_day - r.n('attributes.int'); };
+  assert.deepEqual([10, 15, 16].map(items), [8, 8, 10]);
+  const wide = 'with Expanded Splash, to all creatures within 10 feet of the target';
+  const own = 'splash damage equal to your Intelligence modifier';
+  const bright = (value) => [{ kind: 'give', id: id(90), v: 1, params: { record: { json: { name: 'Bright', type: 'feat', effects: [{ target: 'attributes.int', value, bonus_type: 'untyped' }] } } } }];
+  for (const [field, both] of [['bomber', 8], ['mutagenist', undefined]]) {
+    const r = upper('expanded_splash', { field, book: [FIRE], day: [FIRE], steps: bright(3) });
+    const fire = r.graph.names().find((n) => n.startsWith(`strikes.${id(6)}.`) && n.endsWith('.damage.2.flat'));
+    assert.equal(r.n('attributes.int'), 4);
+    assert.deepEqual([r.n(fire, wide) - r.n(fire), r.n(fire.replace('.2.', '.0.'), wide) - r.n(fire.replace('.2.', '.0.')), r.n(fire.replace('.2.', '.1.'), wide) - r.n(fire.replace('.2.', '.1.'))], [4, 0, 0], field);
+    if (both) assert.equal(r.n(fire, own, wide), both, 'double your Intelligence modifier');
+  }
+  const dull = upper('expanded_splash', { book: [FIRE], day: [FIRE], steps: bright(-3) });
+  const fire = dull.graph.names().find((n) => n.startsWith(`strikes.${id(6)}.`) && n.endsWith('.damage.2.flat'));
+  assert.equal(dull.n(fire, wide) - dull.n(fire), 0, 'a negative modifier is no bonus');
+});
+
+test('Mutant Physique: more from three mutagens, only while you\'re affected by one', () => {
+  const GRADES = ['Lesser', 'Moderate', 'Greater', 'Major'];
+  const drinks = (r, name, grade = 'Lesser', more = {}) => play(r, { recordFor, active: [{ id: name, ref: refOf(MUTAGENS[name]), variant: `${MUTAGENS[name].name} (${grade})`, ...more }] });
+  const [has, lacks] = [upper('mutant_physique', { level: 9 }), alchemist({ level: 9 })];
+  const skill = (s, name) => s.drawn.stat_block.statistics.skills.find((x) => x.name === name).value;
+  const attacks = (s) => s.drawn.stat_block.offense.offensive_actions.filter((a) => ['claw', 'jaws'].includes(a.attack?.weapon)).map(({ attack: a }) => [a.weapon, a.damage[0].formula.split('+')[0], a.traits.filter((t) => t.name === 'Deadly').map((t) => t.value).join()]);
+  const rest = skill(play(has, {}), 'Intimidation');
+  assert.deepEqual(GRADES.map((g) => skill(drinks(has, 'bestial', g), 'Intimidation') - rest), [1, 2, 3, 4]);
+  assert.equal(skill(drinks(lacks, 'bestial'), 'Intimidation'), rest);
+  assert.deepEqual(GRADES.map((g) => attacks(drinks(has, 'bestial', g))), [['1d6', '1d8'], ['2d8', '2d10'], ['3d10', '3d12'], ['4d10', '4d12']].map(([c, j]) => [['claw', c, 'd10'], ['jaws', j, 'd10']]));
+  assert.deepEqual(attacks(drinks(lacks, 'bestial')), [['claw', '1d4', ''], ['jaws', '1d6', '']]);
+  const resists = (s) => s.drawn.stat_block.defense.hitpoints[0].resistances?.map((x) => [x.name, x.value]);
+  assert.deepEqual([resists(drinks(has, 'juggernaut')), resists(drinks(lacks, 'juggernaut')), resists(play(has, {}))], [[['physical', 4]], undefined, undefined]);
+  const text = (r) => drinks(r, 'quicksilver').switches.active[0].text.filter((x) => UPPER.mutant_physique.feat.text.includes(x)).length;
+  assert.deepEqual([text(has), text(lacks)], [1, 0]);
+  const lost = drinks(has, 'bestial', 'Lesser', { benefit: false });
+  assert.deepEqual([skill(lost, 'Intimidation') - rest, attacks(lost)], [0, []], 'a benefit lost takes this with it');
+});

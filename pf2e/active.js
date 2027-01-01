@@ -18,17 +18,19 @@ function check(active, recordFor) {
 }
 
 // One entry's block: its own fields with its grade's or rank's added, or why it doesn't count.
-function blockOf({ rank, variant }, record) {
+function blockOf({ rank, variant }, record, graph) {
   const { grades, ranks, ...base } = record?.active ?? {};
   if (!record?.active) return { reason: 'no rules yet' };
   if (grades && !Object.hasOwn(grades, variant ?? '')) return { reason: 'grade needed' };
   const cast = Math.max(rank ?? 0, record.level ?? 0);
   const at = ranks ? Math.max(...Object.keys(ranks).map(Number).filter((r) => r <= cast)) : undefined;
   const own = grades ? grades[variant] : ranks?.[at] ?? {};
-  const parts = [base, own];
+  // What a feat adds to it (Mutant Physique).
+  const more = own.with && graph.hasNode(own.with.node) && graph.resolve(own.with.node) > 0 ? own.with : {};
+  const parts = [base, own, more];
   const size = ranks || base.form ? cast : record.level ?? 0; // of two of one effect, the higher counts
   const all = (key) => parts.flatMap((p) => list(p[key]));
-  return { size, block: { form: base.form, duration: own.duration ?? base.duration, drawbacks: base.drawbacks ?? {}, once: own.once ?? base.once, ...Object.fromEntries(['effects', 'text', 'choices', 'strikes'].map((k) => [k, all(k)])) } };
+  return { size, block: { form: base.form, duration: own.duration ?? base.duration, drawbacks: base.drawbacks ?? {}, once: own.once ?? base.once, ...Object.fromEntries(['effects', 'text', 'choices', 'strikes'].map((k) => [k, all(k)])), ...(more.strikes ? { strikes: more.strikes } : {}) } };
 }
 
 // A choice's options on this character: 'skills' is every skill, 'int_skills' the Intelligence-based, 'trained_skills' those it's trained in.
@@ -74,7 +76,7 @@ export function activeEffects(active, recordFor, graph, { conditions = [], strik
   const counted = new Map(); // an effect, with what was picked for it -> its entry
   for (const a of active) {
     const record = recordFor({ ...a.ref, ...(a.variant !== undefined ? { variant: a.variant } : {}) });
-    const { reason, size, block } = blockOf(a, record);
+    const { reason, size, block } = blockOf(a, record, graph);
     if (reason) { unused.push({ active: a.id, reason }); continue; }
     const polymorph = traitsOf(record).includes('polymorph');
     const choices = [...block.choices, ...list(block.drawbacks.choices)].map((c) => ({ ...c, options: optionsOf(c, graph) }));

@@ -31,17 +31,22 @@ const GRADES = ['Lesser', 'Moderate', 'Greater', 'Major'];
 const mutagen = (name, fn, drawbacks, rest = {}) => ({ ...rest, drawbacks, grades: Object.fromEntries(GRADES.map((g, i) => [`${name} (${g})`, { duration: LASTS[i], ...fn(i + 1, i) }])) });
 // Its claw and jaws, built as any unarmed attack is. "Striking runes don't modify the damage": they have none of an item's runes. more: Major's weapon specialization, one step up.
 const BRAWLING = { name: 'Brawling', type: 'weapon_group', text: 'The target must succeed at a Fortitude save against your class DC or be slowed 1 until the end of your next turn.' };
+// Mutant Physique's (Player Core 2 p. 67): with: { node, and the same fields }, added while that node is above 0; its strikes take the place of the others.
+const physique = (fields) => ({ with: { node: 'alchemy.mutant_physique', ...fields } });
 const beast = (name, count, die, type, traits, more) => {
-  const json = { name, type: 'weapon', stat_block: { traits: [...traits, 'Unarmed'].map((t) => ({ name: t })), statistics: { category: 'Unarmed' },
+  const json = { name, type: 'weapon', stat_block: { traits: [...traits, 'Unarmed'].map((t) => (typeof t === 'string' ? { name: t } : t)), statistics: { category: 'Unarmed' },
     offense: { weapon_modes: [{ subtype: 'melee', weapon_group: BRAWLING, damage: [{ damage_type: type, dice_count: count, die_size: die, formula: `${count}d${die}` }] }] } } };
   const { strikes, nodes, damage, effects } = strikeRules(json, { melee: { mode: 'melee' } });
   return { id: name.toLowerCase(), record: { json, strikes, nodes, damage, effects: effects.map((e) => (more && e.args?.rank && e.target.endsWith('.damage.0.flat') ? { ...e, args: { ...e.args, more } } : e)) } };
 };
+// Bestial Mutagen's two at a grade. step: added to each die.
+const DEADLY = { name: 'Deadly', value: 'd10' };
+const beasts = (i, step, ...traits) => [beast('Claw', i + 1, [4, 6, 8, 8][i] + step, 'slashing', ['Agile', ...traits], i === 3 ? 1 : 0), beast('Jaws', i + 1, [6, 8, 10, 10][i] + step, 'piercing', traits, i === 3 ? 1 : 0)];
 
 export default [
   // Mutagens, Player Core 2 pp. 289-290.
   { entry_id: '43967205-6284-4d72-8308-f18a64f12b85', active: mutagen('Bestial Mutagen', (n, i) => ({ effects: [item('skills.athletics', n), item('strikes.*.*.attack', n, { where: { category: 'unarmed' } })],
-    strikes: [beast('Claw', i + 1, [4, 6, 8, 8][i], 'slashing', ['Agile'], i === 3 ? 1 : 0), beast('Jaws', i + 1, [6, 8, 10, 10][i], 'piercing', [], i === 3 ? 1 : 0)] }),
+    strikes: beasts(i, 0), ...physique({ effects: [item('skills.intimidation', n)], strikes: beasts(i, 2, DEADLY) }) }),
   { effects: penalty(['saves.reflex', ...skills('acrobatics', 'stealth')], -2) }) },
   { entry_id: '7dd04a32-77c7-46d8-a29a-1b50eb26aadf', active: mutagen('Cognitive Mutagen', (n, i) => ({
     effects: [item('skills.*', n, { where: { attribute: 'int' } }), ...skills('medicine', 'nature', 'religion').map((s) => item(s, n, { situation: 'to Recall Knowledge' })), ...(i > 1 ? [{ target: 'rank.skills.{trained}', op: 'rank', value: 1 }] : [])],
@@ -52,11 +57,13 @@ export default [
     { effects: [{ target: 'ac', compute: DEX_LOST, args: { cap: 2 }, bonus_type: 'dex_cap' }], text: ['Final Surge [one-action]: You Stride twice. The drakeheart mutagen\'s duration ends.'] }) },
   { entry_id: 'f5e1577c-9985-4ca9-a08b-7c4c271b9763', active: mutagen('Juggernaut Mutagen', (n, i) => ({ once: { temp_hp: [5, 10, 30, 45][i] }, effects: [item('saves.fortitude', n),
     ...(i > 1 ? [upgrade('juggernaut-mutagen', 'fortitude', 'success', 'critical_success', 'When you roll a success on a Fortitude save, you get a critical success instead.')] : []),
-    ...(i > 2 ? [upgrade('juggernaut-mutagen-failure', 'fortitude', 'critical_failure', 'failure', 'Your critical failures on Fortitude saves become failures instead.')] : [])] }),
+    ...(i > 2 ? [upgrade('juggernaut-mutagen-failure', 'fortitude', 'critical_failure', 'failure', 'Your critical failures on Fortitude saves become failures instead.')] : [])],
+    ...physique({ effects: [{ target: 'resistances.physical', compute: HALF, args: { node: 'level' }, bonus_type: 'resistance' }] }) }),
   { effects: penalty(['saves.will', 'perception'], -2), text: ['You take a –2 penalty to initiative rolls. Perception has it already; take it off another skill you roll.'] },
   { text: ["Whenever you're at maximum Hit Points for at least 1 minute, you regain the temporary Hit Points."] }) },
   { entry_id: '4192a537-16ed-42ed-8dc6-c463930c749e', active: mutagen('Quicksilver Mutagen', (n) => ({ effects: [...skills('acrobatics', 'stealth', 'thievery').map((s) => item(s, n)), item('saves.reflex', n), item('strikes.*.*.attack', n, { where: { attribute: 'dex' } }),
-    { target: 'strikes.*.*.attack', compute: FINESSE_DEX_ONLY, args: { value: n }, bonus_type: 'item', where: { kind: 'melee', traits: 'finesse' } }, status('speed', 5 * n)] }),
+    { target: 'strikes.*.*.attack', compute: FINESSE_DEX_ONLY, args: { value: n }, bonus_type: 'item', where: { kind: 'melee', traits: 'finesse' } }, status('speed', 5 * n)],
+    ...physique({ text: ['You can stretch your legs and Step up to 10 feet, and you can squish and compress your body, allowing you to make it through tight spaces as if you were one size smaller, in addition to any effect from Squeezing.'] }) }),
   { once: { damage: { times_level: 2 } }, effects: penalty(['saves.fortitude'], -2), text: ["With a finesse attack, its bonus counts only while your Dexterity is at least your Strength. If Dexterity plus the bonus would be the better choice, work it out yourself.", "You can't recover Hit Points lost in this way by any means while the mutagen lasts."] }) },
   { entry_id: '1808c42b-09bb-4855-9387-efa4a9f1b3d9', active: mutagen('Serene Mutagen', (n, i) => ({ effects: [...['saves.will', 'perception', ...skills('medicine', 'nature', 'religion', 'survival')].map((t) => item(t, n)), ...(i < 3 ? [item('saves.will', n + 1, { against: MENTAL })] : []),
     ...(i > 1 ? [upgrade('serene-mutagen', 'will', 'success', 'critical_success', 'When you roll a success on a Will save against a mental effect, you get a critical success instead.', { traits: ['mental'] })] : []),
