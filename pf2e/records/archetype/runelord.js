@@ -1,9 +1,11 @@
 // The runelord, a Wizard's class archetype (Rival Academies p. 114, fc82.66), as the Vindicator (vindicator.js). Its sin is a choice of its school's,
 // read from print (schoolRules in pf2e/records.js).
+import { CURRICULUM_SLOTS } from '../../rules.js';
+
 const ref = (name, entry_id, game_id, page, book) => ({ name, entry_id, game_id, version: '1.0', book, page });
 const ability = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 
-export default {
+export default [{
   entry_id: '71407019-ed65-43e5-8615-f21e7dc8325f', ends_with_parent: true,
   drops: [{ name: 'Arcane Thesis', grant: 'arcane-thesis' }],
   // "You must select the School of Thassilonian Rune Magic", and "you must select Runelord Dedication as your 2nd-level class feat".
@@ -21,4 +23,16 @@ export default {
     ability('rune_casting', 'Rune Casting', 'When you cast any curriculum spell or school spell from the School of Thassilonian Rune Magic, you do so simply by tracing runes of power in the air. This removes the need to speak incantations aloud. When you Refocus, you do so by contemplating or indulging in your sin.'),
     ability('sin_anathema', 'Sin Anathema', "If you violate your sin's anathema, you lose the benefits of your personal rune, and whenever you attempt to cast a curriculum spell or school spell, you must succeed at a DC 15 flat check or the spell is lost. This disruption lasts until you complete an atone ritual; unlike a normal atone ritual, Arcana can be used for both the primary and secondary checks. Your curriculum spells (including spells of your own sin) never violate this anathema."),
   ],
-};
+},
+  // Its later feats (fc82.93); those not here are in review/no_rules.js. Rod of Rule, p. 116: "You gain the critical specialization effects of your arcane
+  // bonded weapon", a polearm or spear; the sheet doesn't say which one is bonded, so it's a switch.
+  { entry_id: 'd1591b57-b3ed-48c9-8f3d-937ced82a394', effects: ['polearm', 'spear'].map((group) => ({ target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', where: { group }, situation: 'with your arcane bonded weapon' })),
+    not_encoded: ['Rod of Rule: "whenever you critically hit a creature with your arcane bonded weapon, they begin to feel the pull of your sin, imposing a –2 circumstance penalty to saves against any of your curriculum or sin spells until the end of your next turn." Not on the sheet'] },
+  // Sin Reservoir, p. 117: "you gain one additional spell slot of any spell level up to two levels below the highest-level wizard spell you can cast. You can
+  // prepare only one of your curriculum spells in this slot."
+  { entry_id: '3e0d35fc-7863-4b39-b0e4-85c492590a0c', choices: [{ id: 'slot', level: 1, daily: true, optional: true, text: 'You gain one additional spell slot of any spell level up to two levels below the highest-level wizard spell you can cast.',
+    options: [1, 2, 3, 4, 5, 6, 7, 8].map((r) => ({ id: `rank_${r}`, name: `Rank ${r}`, when: { node: 'level', min: 2 * r + 3, off: 'more than two ranks below your highest' }, effects: [{ target: CURRICULUM_SLOTS(r), value: 1 }] })) }],
+    not_encoded: ['Sin Reservoir: "During your daily preparations, you can indulge in your associated sin or meditate on its values (and risks)." It requires: "You are holding a weapon in the polearm or spear group." Not on the sheet: pick the slot only on a day you do'] },
+  // Orichalcum Bond, p. 117.
+  { entry_id: '2fe86405-a8c5-47f8-bc51-3f7584a5464d', not_encoded: ['Orichalcum Bond: "When your personal rune is placed on a weapon during your daily preparations, choose a weapon property rune of up to your level that is common or you otherwise have access to. That rune is also added to the weapon until your next daily preparations. This rune counts against your weapon’s limit as normal." Not on the sheet: put the rune on the weapon yourself'] },
+];

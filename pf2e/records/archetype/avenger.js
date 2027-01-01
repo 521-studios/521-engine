@@ -3,7 +3,7 @@
 const ref = (name, entry_id, game_id, page) => ({ name, entry_id, game_id, version: '1.0', book: 'War of Immortals', page });
 const TRAINS = ['intimidation', 'religion']; // with Stealth, which the Rogue has
 
-export default {
+export default [{
   entry_id: 'f0294fd5-d3cd-47ea-8fad-16078c02feaa', ends_with_parent: true,
   drops: [{ name: 'Surprise Attack', grant: 'surprise-attack' }],
   // "You must choose the avenger racket", and "You must select Avenger Dedication as your 2nd-level class feat".
@@ -22,4 +22,7 @@ export default {
     { target: 'rogue.avenger', op: 'add', entry: { id: 'avenger', name: 'Avenger' } },
   ],
   grants: [{ id: 'hunt-prey', level: 1, ref: { id: 'pf2e:class-feature:ranger:hunt-prey' } }],
-};
+},
+  // Shadow of Death, p. 59 (fc82.93); its other later feats are in review/no_rules.js.
+  { entry_id: '58b18b4d-d574-4d4f-94df-13f2221ff96c', not_encoded: ['Shadow of Death: "Strikes you make with your deity’s favored weapon against a creature with the doomed condition have the death trait, causing the target to be instantly killed when reduced to 0 Hit Points. When killed in this way, attempts to communicate with it, return it to life, turn it into an undead, or otherwise disturb its afterlife fail unless the effect’s counteract rank is higher than half your level when you killed the creature (rounded up), or originates from an artifact or a deity." Not on the sheet'] },
+];
