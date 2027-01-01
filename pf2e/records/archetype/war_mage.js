@@ -30,4 +30,17 @@ export default [
     'Siege Ritualist: "When you attempt a Warfare Lore check as one of the casters of a ritual, you gain a +2 circumstance bonus to the check." Not on the sheet',
     'Siege Ritualist: "You learn a siege ritual of 2nd rank or lower. You must meet all prerequisites to be the primary caster of a ritual to select it." Not on the sheet',
     'Siege Ritualist: "At 8th level and every 4 levels thereafter, you learn another siege ritual with the same restriction and with a maximum rank of half that level." Not on the sheet'] },
+  // Its later feats (fc82.93); those not here are in review/no_rules.js. Arcana of Iron, p. 68: "If you gain the weapon expertise class feature, your
+  // proficiency in martial and advanced weapons increases to expert." Its 1d8 is on Bespell Strikes (feat/wizard.js).
+  { entry_id: '5737079c-bfc1-4f8e-bc8d-f5e3f11c5021', effects: [...each(['weapons.advanced'], 1), ...each(['weapons.martial', 'weapons.advanced'], 2).map((e) => ({ ...e, if_on: ['pf2e:class-feature:wizard:weapon-expertise'] }))] },
+  // Shielding Formation, p. 69: a focus spell, not a school's, so a block of its own.
+  { entry_id: '3ecd7afb-b84e-49fa-9231-13f5339963cb', effects: [{ target: 'spells.focus', op: 'add', entry: { id: 'wizard:shielding_formation', name: 'shielding formation', aonid: 2489, class: 'wizard', block: 'War Mage Focus Spells' } }] },
+  // Spellshield, p. 69: "You gain the arcane bond class feature and the Drain Bonded Item action."
+  { entry_id: '2d36e985-52b3-4927-a37a-9d60d03c2445', grants: [{ id: 'arcane-bond', level: 1, ref: { id: 'pf2e:class-feature:wizard:arcane-bond' } }],
+    not_encoded: ['Spellshield: "You must select a shield as your bonded item." Not on the sheet',
+      'Spellshield: "When you make your daily preparations, you can prepare one fewer wizard spell to infuse that magic into your bonded item. This spell must be at least 1 rank lower than the highest-rank wizard spell slot you have." Not on the sheet: leave that slot empty',
+      'Spellshield: "When you Drain your Bonded Item to Cast a Spell, that spell is automatically heightened to the rank of spell you infused into your shield, no matter what rank you originally prepared it at." Not on the sheet'] },
+  // Secrets of Steel, p. 69.
+  { entry_id: 'fd699e82-e215-45a9-b725-229c9dec4de5', effects: [{ target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', situation: 'with Bespell Strikes' }],
+    not_encoded: ['Secrets of Steel: "If you critically hit with an attack modified by Bespell Strikes, you deal an additional 1d8 damage of the same type as the extra damage from Bespell Strikes; this damage is added after all other calculations and is not multiplied as part of the critical hit." Not on the sheet'] },
 ];

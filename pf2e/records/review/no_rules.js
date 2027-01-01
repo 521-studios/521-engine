@@ -253,4 +253,7 @@ export default [
   { entry_id: '78e289fd-8597-4cfc-b7d0-ee8f4e0148a9', name: 'Spiritual Secret' },
   { entry_id: 'b22f2aa1-1dcf-404f-b377-7d30fb537024', name: 'Watcher on the Wall' },
   { entry_id: '92411b3f-197b-4a53-b26f-f12c055a6613', name: 'Unstable Patronage' },
+  // The War Mage's later feats (Battlecry! pp. 68-69; fc82.93): inside the spell you cast next.
+  { entry_id: 'd1eb360c-8524-49a5-b752-3068cffa5098', name: 'Intimidating Spell' },
+  { entry_id: '60146bbe-270f-4486-b6f3-918ff27f9606', name: 'Battlefield Arcana' },
 ];
