@@ -188,6 +188,21 @@ test('a school crossed out asks for nothing, and the spells picked on it go with
   }
 });
 
+test("a spell prepared in a crossed-out school's slot isn't prepared (fc82.96)", () => {
+  const school = SCHOOLS.school_of_battle_magic;
+  const taught = recordFor(refOf(school)).effects.find((e) => e.entry?.name === 'breathe fire').entry;
+  const spell = { name: 'breathe fire', type: 'spell', 'entry-id': 'spell:breathe_fire', aonid: taught.aonid, spell: { rank: 1, traits: [], spell_access: [{ access_type: 'tradition', name: 'arcane' }] } };
+  published.set(spell['entry-id'], spell);
+  const BOOK = `${CLASS}/wizard-spellcasting`;
+  const ref = { name: spell.name, entry_id: spell['entry-id'], game_id: '1'.repeat(32), version: '1.0', book: 'Player Core', page: 1 };
+  const more = [choice(41, `${BOOK}/book-1`, ref), choice(42, `${BOOK}/prepare-1`, { value: taught.id }), choice(43, `${SCHOOL}/prepare-curriculum-1`, { value: taught.id })];
+  const cross = { kind: 'cross', id: id(40), v: 1, params: { on: { app: SCHOOL } } };
+  const rows = (steps) => blocks(wizard({ level: 3, school, more: steps }).doc().json).flatMap((b) => b.spells.spell_list ?? []).flatMap((l) => l.spells).filter((s) => s.name.startsWith('breathe fire'));
+  const [both, gone, one] = [more, [...more, cross], more.slice(0, 2)].map(rows);
+  assert.deepEqual([both.length, gone], [1, one]);
+  assert.notDeepEqual(both, gone);
+});
+
 test("a sin's spell that the school's own curriculum has too stays with that line crossed out (fc82.96)", () => {
   const school = SCHOOLS.school_of_thassilonian_rune_magic;
   const line = recordFor(refOf(school)).effects.find((e) => e.entry?.name === 'mind probe');
