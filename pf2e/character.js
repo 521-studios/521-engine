@@ -453,7 +453,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
       : !TRADITIONS.includes(e.tradition) ? 'no tradition' : !Number.isInteger(e.aonid) ? 'no aonid' : !(Number.isInteger(e.rank) && e.rank >= 1 && e.rank <= 10) ? 'no rank from 1 to 10' : undefined;
     if (why) { skipped.push({ list: 'spells.innate', id: e.id, why }); continue; }
     const m = (innate[e.tradition] ??= new Map());
-    const key = e.cantrip === true ? e.name.toLowerCase() : `${e.rank} ${e.name.toLowerCase()}`;
+    const key = `${e.cantrip === true ? 'cantrip' : e.rank} ${e.name.toLowerCase()}`;
     const had = m.get(key);
     m.set(key, !had ? { ...e, count: 1 } : e.cantrip === true ? { ...had, rank: Math.max(had.rank, e.rank) } : { ...had, count: had.count + 1 });
   }

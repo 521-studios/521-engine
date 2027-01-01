@@ -22,10 +22,10 @@ export default [
     'Seneschal Witch Dedication: "When you cast or Sustain manifest will, as long as your charge is within 30 feet, you can choose to center the spell’s emanation on your charge instead of yourself." Not on the sheet'] },
   // Patron's Glamour, p. 62. A witch's cantrips are at half their level rounded up. Print gives no number of uses, and innate
   // spells are "usually once per day" (Player Core p. 298).
-  { entry_id: '79aeebe2-d474-4be0-854e-1443ad7e0c82', nodes: { [GLAMOUR]: { base: 0 } },
+  { entry_id: '79aeebe2-d474-4be0-854e-1443ad7e0c82', nodes: { [GLAMOUR]: { base: 1 } },
     effects: [{ target: 'spells.innate', op: 'add', entry: { id: 'witch:illusory_disguise', name: 'illusory disguise', tradition: { list: TRADITION }, rank: GLAMOUR, aonid: 1568,
       ref: { game_id: '0c3b5406b49762677fd83b61369d327b', entry_id: '70cf6e08-0ca0-4103-ad46-ed8433e12f9f', version: '1.0' } } },
-    ...Array.from({ length: 10 }, (_, i) => ({ target: GLAMOUR, value: i + 1, level: 2 * i + 1, bonus_type: 'spell_rank' }))],
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ target: GLAMOUR, value: n, level: 2 * n + 1, bonus_type: 'spell_rank' }))],
     not_encoded: ['Patron\'s Glamour: "you can use it only to disguise yourself as the humanoid representation of your patron. Detection spells of lower rank than this illusory disguise give your patron’s information rather than your own." Not on the sheet'] },
   // Its later feats (fc82.93); those not here are in review/no_rules.js. Multifaceted Will, p. 62: "you and allies in its area gain a +1 status bonus to saves against spells with that tradition trait".
   { entry_id: 'd5c9db2c-007f-4a0b-ae7a-26219d3bdf5b', effects: ['fortitude', 'reflex', 'will'].map((s) => ({ target: `saves.${s}`, value: 1, bonus_type: 'status', situation: "in manifest will's area, against spells with the tradition trait you chose" })),

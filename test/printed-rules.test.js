@@ -822,6 +822,8 @@ test('innate spells above cantrips (fc82.94): by rank, highest first, then cantr
   assert.equal(doc.skipped, undefined);
   const bad = write([{}, { rank: 0 }, { rank: 11 }, { rank: 1.5 }, { rank: 'no.such.node' }, { rank: 'spells.innate' }].map((more, i) => add(`bad${i}`, 'charm', more)));
   assert.deepEqual([lists(bad), bad.skipped], [[[true, 1, '(1st)', [detect]]], [0, 1, 2, 3, 4, 5].map((i) => ({ list: 'spells.innate', id: `bad${i}`, why: 'no rank from 1 to 10' }))]);
+  // A cantrip whose name reads like another spell's rank and name is still its own.
+  assert.deepEqual(lists(write([add('a', 'charm', { rank: 1 }), add('b', '1 charm', { cantrip: true })])), [[undefined, 1, '1st', [['charm', 1]]], [true, 1, '(1st)', [detect, ['1 charm', 1]]]]);
   // One cantrip twice: once, at the higher rank, whichever comes first.
   for (const [r, want] of [[3, 3], [1, 1]]) assert.deepEqual(lists(write([add('x', 'Detect Magic', { cantrip: true, rank: r })])).map((l) => [l[1], l[3].length]), [[want, 1]]);
 });
