@@ -26,7 +26,7 @@ const typed = (type, numbers, situation) => [
   }),
 ];
 
-// The Animal Instincts table: each animal and its attacks (weapon/barbarian_attacks.js).
+// The Animal Instincts table: each animal and its attacks (weapon/heritage_attacks.js).
 const ANIMALS = [['ape', 'Ape', 'fist'], ['bear', 'Bear', 'jaws', 'claw'], ['bull', 'Bull', 'horn'], ['cat', 'Cat', 'jaws', 'claw'], ['deer', 'Deer', 'antler'], ['frog', 'Frog', 'frog_jaws', 'tongue'],
   ['shark', 'Shark', 'shark_jaws'], ['snake', 'Snake', 'fangs'], ['wolf', 'Wolf', 'wolf_jaws']];
 const ATTACKS = [...new Set(ANIMALS.flatMap(([, , ...a]) => a))];
