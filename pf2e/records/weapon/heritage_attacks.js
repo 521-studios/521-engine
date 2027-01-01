@@ -67,6 +67,10 @@ export default [
   // The Ratfolk's jaws (p. 29), and Vicious Incisors' (p. 30).
   unarmed('pf2e:ancestry-attack:ratfolk_jaws', 'Jaws', 29, 4, 'piercing', ['Agile', 'Finesse', 'Unarmed'], { book: 'Player Core 2' }),
   feat('vicious_incisors', 'Jaws', 30, 6, 'piercing', ['Agile', 'Backstabber', 'Finesse', 'Unarmed'], { book: 'Player Core 2', ...ANCESTRY_RULES.inPlaceOf('ancestry.jaws') }),
+  // Fangs (p. 43). Draconic Aspect's three (p. 46), each with Deadly Aspect's too.
+  feat('dhampir_fangs', 'Fangs', 43, 6, 'piercing', ['Grapple', 'Unarmed'], { book: 'Player Core 2' }),
+  ...[['claw', 'Claw', 4, 'slashing', ['Agile', 'Finesse', 'Unarmed']], ['jaws', 'Jaws', 6, 'piercing', ['Forceful', 'Unarmed']], ['tail', 'Tail', 6, 'bludgeoning', ['Sweep', 'Trip', 'Unarmed']]]
+    .flatMap(([id, name, die, type, traits]) => [[`draconic_${id}`, traits], [`deadly_${id}`, [{ name: 'Deadly', value: 'd8' }, ...traits]]].map(([x, all]) => feat(x, name, 46, die, type, all, { book: 'Player Core 2' }))),
   feat('saber_teeth', 'Jaws', 10, 6, 'piercing', ['Unarmed'], { book: 'Player Core 2' }),
   // Iron Fists: the Fist (p. 277) without nonlethal and with shove, in the Fist's place.
   feat('iron_fists', 'Fist', 72, 4, 'bludgeoning', ['Agile', 'Finesse', 'Shove', 'Unarmed'], { effects: [{ target: 'unarmed.fist', value: -1 }] }),

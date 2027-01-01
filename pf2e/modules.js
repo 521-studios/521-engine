@@ -144,7 +144,8 @@ const perDie = ({ graph, target, args }) => args.by * graph.resolve(target.repla
 const unlessNode = ({ graph, args }) => (graph.resolve(args.node) > 0 ? 0 : args.value);
 // What a Dexterity cap of +0 takes off AC (Mountain Stance, Player Core 2 p. 119): the Dexterity that counts there now. Explorer's Clothing,
 // all you can wear in the stance, caps it at 5.
-const dexLost = ({ graph }) => -Math.max(0, Math.min(graph.resolve('attributes.dex'), graph.resolve('armor.worn') > 0 ? 5 : Infinity));
+// cap: another cap (Scaly Hide's +3); suit: false, and it's nothing in armor.
+const dexLost = ({ graph, args }) => (args?.suit === false && graph.resolve('armor.suit') > 0 ? 0 : -Math.max(0, Math.min(graph.resolve('attributes.dex'), graph.resolve('armor.worn') > 0 ? 5 : Infinity) - (args?.cap ?? 0)));
 // Half a node, rounded down (fc82.98.3: Rage's damage with an agile weapon).
 const half = ({ graph, args }) => Math.floor(graph.resolve(args.node) / 2);
 
@@ -172,14 +173,14 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
   'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
-  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:f35739898e75': dexLost, 'cmp:eb6870c366c5': half,
+  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:0723bade0ea5': dexLost, 'cmp:eb6870c366c5': half,
   'cmp:180217c2bb06': intInstead, 'cmp:f90c991262e7': untrainedLevel };
 export const INT_INSTEAD = 'cmp:180217c2bb06';
 export const UNTRAINED_LEVEL = 'cmp:f90c991262e7';
 export const SPLASH_INSTEAD = 'cmp:3569ab09f1df';
 export const HALF = 'cmp:eb6870c366c5';
 export const UNLESS_NODE = 'cmp:1eeeddf87235';
-export const DEX_LOST = 'cmp:f35739898e75';
+export const DEX_LOST = 'cmp:0723bade0ea5';
 export const LEVEL_VALUE = 'cmp:633e45e7d9dd';
 export const PER_DIE = 'cmp:a7c4ca998d78';
 export const HP_CON_SHARE = 'cmp:082031233884';

@@ -226,6 +226,8 @@ export default [
   { entry_id: '3685fcfa-c397-46b5-9170-eec96ae543dc', name: 'Tripkee Glide' },
   { entry_id: 'bfe899b1-3733-4205-9dae-21a935ad4311', name: 'Vomit Stomach' },
   { entry_id: '78e67362-1fa5-406f-9150-b99f203332bd', name: 'Poisonhide Tripkee' },
+  // Dragonblood, p. 46: the fly Speed is for that movement only.
+  { entry_id: '3e4cb7de-2454-4047-89e1-079df65f72ad', name: "Dragon's Flight" },
   // Surprise Snare (Player Core 2 p. 216) and Snare Commando (Ancestry Guide p. 39): inside the action or reaction.
   { entry_id: '907f5ba2-0412-4651-8dea-715ef6b434ea', name: 'Surprise Snare' },
   { entry_id: 'ecaefc98-11b7-49e7-94e2-ec005270ae1d', name: 'Snare Commando' },

@@ -196,9 +196,9 @@ export const innateCantrip = (tradition, text, as = tradition) => ({ id: 'cantri
     ...(typeof tradition === 'string' ? {} : { any_trait: { ...tradition, empty: 'choose a tradition first' } }), access: ['uncommon', 'rare', 'unique'] }, text });
 // An ancestry's weapon familiarity feat: "for the purposes of proficiency, you treat any of these that are martial weapons as simple weapons …", and
 // critical specialization at 5th. Access has no number: it's in print's words. named: what it's to besides the trait's uncommon weapons.
-export const familiarity = (entry_id, name, trait, weapons = [], named = '') => ({ entry_id, effects: [...[{ traits: trait }, ...weapons.map((weapon) => ({ weapon }))]
+export const familiarity = (entry_id, name, trait, weapons = [], named = '') => ({ entry_id, effects: [...[...(trait ? [{ traits: trait }] : []), ...weapons.map((weapon) => ({ weapon }))]
   .flatMap((where) => [{ target: 'strikes.*.*.familiar', value: 1, where }, { target: 'strikes.*.*.critical_specialization', value: 1, level: 5, where }]),
-{ target: 'abilities.automatic', op: 'add', entry: { id: `${trait}_weapon_access`, name, text: `You gain access to ${named}all uncommon weapons with the ${trait} trait.` } }] });
+...(trait ? [{ target: 'abilities.automatic', op: 'add', entry: { id: `${trait}_weapon_access`, name, text: `You gain access to ${named}all uncommon weapons with the ${trait} trait.` } }] : [])] });
 // The tradition a Wellspring Gnome chose, which a gnome feat's primal innate spells change to (Player Core p. 51).
 export const WELLSPRING_TRADITION = 'heritage.wellspring_gnome.tradition';
 export const WELLSPRING_GNOME = '978d0095-81ab-4641-bec1-ea6ccbf470f8';

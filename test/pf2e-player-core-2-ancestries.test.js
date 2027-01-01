@@ -30,10 +30,15 @@ const feats = `d6fad003 7059767e cd0e4b8f 87f67c8f 734776f0 d5704218 41f87345 dc
   0c5015d3 2859ffaf 0eb6be87 d62b35f6 0ed89f26 5a3f3560 bef23abd b2b52ddb b3a645c2 3d42ef91 bb9dafbc
   e6c11cbf 7b00b849 c11110b5 7fa6eca6 1a217ea2 18b4dcfe ff946ba2 b6b21d2e 32899a6f e77310ce fc4f5e77
   c47377ff a2bc1924 8f552a40 7e94226e a1dcb274 2a003a67 0de60ce1 e9c54601 5df7e171
+  0df5100a 0d881ec9 e4269d0c 23e66f4e 68bdc810 25b5c184 64e8c871 1d9db11f f916aa53
+  7bb23d1d 4b1e4ecf 7820e4b6 6533ec77 a6c64551 e9ed0ee9 4f7be117 bb64ca9c 38928cce f9af50b7 22296a57 556ac79e 1578024c
+  be0dcd40 dd9f067f 0550e5e2 29fcd3e3 78dfac19 d189c1ce bb4bdb52 8ddf92df 872670e4
   ae65e398 95c0688e c3917812 a735acba 2971b737 21048913 33a69f34 3acc99f5 acf673a9 73c8e60b 08322d86
   e63f7f57 a0c13218 ab5dd646 10d19384 f12027d8 2f890780 a8188819`.split(/\s+/).map((x) => OVERLAYS.find((o) => o.entry_id?.startsWith(x)));
+// The versatile heritages, each on an ancestry without low-light vision and one with it.
+const VERSATILE = { dhampir: 'hobgoblin', dragonblood: 'lizardfolk', duskwalker: 'catfolk' };
 const ANCESTRIES = Object.fromEntries(Object.keys(HERITAGES).map((a) => [a, read(`ancestries/player_core_2/${a}`)]));
-const OWN = Object.fromEntries(Object.entries(HERITAGES).flatMap(([a, names]) => names.split(' ').map((n) => [n === 'winter' ? `${n}_${a}` : n, [a, read(`heritages/player_core_2/${n}_${a === 'ratfolk' ? 'rat' : a}`)]])));
+const OWN = Object.fromEntries(Object.entries(HERITAGES).flatMap(([a, names]) => names.split(' ').map((n) => [n === 'winter' ? `${n}_${a}` : n, [a, read(`heritages/player_core_2/${n}_${a === 'ratfolk' ? 'rat' : a}`)]])).concat(Object.entries(VERSATILE).map(([h, a]) => [h, [a, read(`heritages/player_core_2/${h}`)]])));
 const published = new Map([read('weapons/player_core/fist'), read('spells/player_core/detect_magic'), read('spells/player_core/shield'), ...Object.values(ANCESTRIES), ...Object.values(OWN).map(([, p]) => p)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
@@ -287,4 +292,53 @@ test('Ratfolk and Tripkee feats', () => {
   const climb = (h) => on(h, 5, { feat: '0de60ce1' }).n('speed.climb');
   assert.deepEqual([climb('windweb'), climb('stickytoe')], [10, 20]);
   assert.ok(on('tripkee', 1, { feat: '2a003a67' }).ids('senses').includes('darkvision'));
+});
+
+const exemplar = (name) => choice('04', `${HER}/exemplar`, { value: name });
+test('Dragonblood: its exemplar gives Draconic Resistance its type and the breath its shape, and a lineage limits which one fits', () => {
+  const plain = on('dragonblood');
+  assert.deepEqual([plain.open.includes(`${HER}/exemplar`), plain.held.traits.some((x) => x.id === 'dragonblood'), plain.ids('ancestry.feat_traits').includes('dragonblood')], [false, true, true]);
+  assert.equal(degreeOf({ total: 12, dc: 10, die: 10, adjustments: plain.held['degrees.saves.will'], traits: ['fear'] }), 'critical_success');
+  const resist = (name, level, more = []) => on('dragonblood', level, { feat: 'e9ed0ee9', more: [exemplar(name), ...more] });
+  for (const [name, type] of [['conspirator', 'poison'], ['diabolic', 'fire'], ['empyreal', 'spirit'], ['fortune', 'force'], ['mirage', 'mental']]) assert.deepEqual([1, 5, 20].map((l) => resist(name, l).n(`resistances.${type}`)), [1, 2, 10], name);
+  const open = (r) => r.open.includes(`${FEAT}/damage`);
+  assert.deepEqual([open(resist('adamantine', 1)), open(resist('diabolic', 1))], [true, false]);
+  const sonic = resist('adamantine', 6, [choice('11', `${FEAT}/damage`, { value: 'sonic' })]);
+  assert.deepEqual([sonic.n('resistances.sonic'), sonic.wrong], [3, []]);
+  assert.ok(!autos(on('dragonblood', 1, { more: [exemplar('omen')] })).includes('Breath of the Dragon'));
+  const breath = on('dragonblood', 1, { feat: '4b1e4ecf', more: [exemplar('omen')] }).held['abilities.automatic'].find((x) => x.id === 'breath_of_the_dragon');
+  assert.match(breath.text, /15-foot cone of mental damage with a basic Will save/);
+  const LINEAGES = { arcane: ['7bb23d1d', 'arcana', 'fortune'], divine: ['6533ec77', 'religion', 'diabolic'], occult: ['f9af50b7', 'occultism', 'omen'], primal: ['22296a57', 'nature', 'horned'] };
+  for (const [tradition, [feat, skill, dragon]] of Object.entries(LINEAGES)) for (const [other, [, , theirs]] of Object.entries(LINEAGES)) {
+    const r = on('dragonblood', 1, { feat, more: [exemplar(theirs)] });
+    assert.deepEqual([r.n(`rank.skills.${skill}`), r.wrong], [1, tradition === other ? [] : ['off_list']], `${tradition} ${theirs} ${dragon}`);
+  }
+});
+
+test('Dragonblood feats: Draconic and Deadly Aspect, Scaly Hide, Traditional Resistances', () => {
+  const give = (n, name) => ({ kind: 'give', id: id(n), v: 1, params: { record: { entry_id: feats.find((o) => o.entry_id.startsWith(name)).entry_id }, level: 1 } });
+  const aspect = (pick, more = []) => attacks(on('dragonblood', 5, { feat: 'a6c64551', more: [choice('11', `${FEAT}/attack`, { value: pick }), ...more] })).filter(([, , , t]) => /Forceful|Sweep|Agile.*Finesse/.test(t));
+  const CLAW = ['claw', '1d4+1', 'slashing', 'Agile,Finesse,Unarmed']; // the Lizardfolk's own
+  const deadly = give('12', '7820e4b6');
+  assert.deepEqual([aspect('jaws'), aspect('jaws', [deadly])], [['Forceful,Unarmed'], ['Deadly,Forceful,Unarmed']].map(([t]) => [CLAW, ['jaws', '1d6+1', 'piercing', t]]));
+  assert.deepEqual(aspect('tail', [deadly]).at(-1), ['tail', '1d6+1', 'bludgeoning', 'Deadly,Sweep,Trip,Unarmed']);
+  const ac = (level) => on('dragonblood', level, { feat: '556ac79e' }).n('ac') - on('dragonblood', level).n('ac');
+  assert.deepEqual([1, 4, 5, 20].map(ac), [1, 1, 2, 2]);
+  const both = on('dragonblood', 5, { feat: '7bb23d1d', more: [give('12', '1578024c')] });
+  assert.deepEqual(['arcane spells and other arcane magical effects', 'arcane sleep and paralysis effects', 'divine spells and other divine magical effects'].map((against) => [both.when({ against }, 'ac'), both.when({ against }, 'saves.will')]), [[1, 1], [2, 2], [0, 0]]);
+});
+
+test('Dhampir and Duskwalker', () => {
+  assert.deepEqual([on('duskwalker').ids('senses').includes('darkvision'), on('dragonblood', 1, { feat: 'bb64ca9c' }).ids('senses')], [true, ['low_light_vision']]);
+  assert.deepEqual([1, 5, 6, 20].map((l) => innate(on('dhampir', l, { feat: '0df5100a' }))), [1, 3, 3, 10].map((r) => [['Divine', [['charm', undefined, r]]]]));
+  assert.deepEqual(attacks(on('dhampir', 1, { feat: 'e4269d0c' })), [['fangs', '1d6', 'piercing', 'Grapple,Unarmed']]);
+  const bones = on('dhampir', 5, { feat: '23e66f4e' });
+  assert.deepEqual([bones.when({ against: 'diseases' }, 'saves.fortitude'), degreeOf({ total: 12, dc: 10, die: 10, adjustments: bones.held['degrees.saves.fortitude'], traits: ['disease'] })], [2, 'critical_success']);
+  const slayer = on('dhampir', 5, { feat: '64e8c871' });
+  const flat = slayer.graph.names().find((x) => /^strikes\..*\.damage\.0\.flat$/.test(x));
+  assert.deepEqual(['undead creatures', 'undead creatures with the vampire trait'].map((against) => slayer.when({ against }, flat)), [1, 2]);
+  const ward = on('duskwalker', 5, { feat: '872670e4' });
+  assert.deepEqual(['death effects', 'diseases', 'effects from undead or sahkils', "an undead or sahkil's death effect or disease"].map((against) => ward.when({ against }, 'saves.will')), [1, 1, 1, 2]);
+  const life = on('duskwalker', 5, { feat: 'bb4bdb52' }).held.senses.find((s) => s.id === 'lifesense');
+  assert.deepEqual([life.acuity, life.range], ['imprecise', 10]);
 });
