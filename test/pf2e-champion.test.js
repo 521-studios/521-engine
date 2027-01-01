@@ -14,8 +14,10 @@ const CHAMPION = read('classes/player_core_2/champion');
 const DEITIES = Object.fromEntries(Object.entries({ sarenrae: 'sarenrae_the_dawnflower', urgathoa: 'urgathoa_the_pallid_princess', abadar: 'abadar_master_of_the_first_vault', gozreh: 'gozreh_the_wind_and_the_waves', irori: 'irori_master_of_masters', jezelda: '../divine_mysteries/jezelda_mistress_of_the_hungry_moon' }).map(([k, p]) => [k, read(`deities/player_core/${p}`)]));
 const CAUSES = Object.fromEntries('desecration_unholy grandeur_holy iniquity_unholy justice liberation obedience redemption_holy'.split(' ').map((n) => [n.split('_')[0], read(`subclasses/player_core_2/${n}`)]));
 const FEATS = Object.fromEntries('deitys_domain faithful_steed divine_grace divine_health aura_of_courage aura_of_despair cruelty mercy security brilliant_flash vicious_vengeance'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
+const LATER = Object.fromEntries('smite advanced_deitys_domain greater_cruelty greater_mercy greater_security heal_mount second_blessing radiant_armament spectral_advance loyal_warhorse imposing_destrier'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
+const [NIMBLE, HORSE] = [read('companion_advancements/player_core/nimble'), read('animal_companions/player_core/horse')];
 const [SUN, SHIELD_BLOCK, LONGSWORD, CROSSBOW, FIST] = ['domains/player_core/sun', 'feats/player_core/shield_block', 'weapons/player_core/longsword', 'weapons/player_core/crossbow', 'weapons/player_core/fist'].map(read);
-const published = new Map([CHAMPION, SUN, SHIELD_BLOCK, LONGSWORD, CROSSBOW, FIST, ...Object.values(DEITIES), ...Object.values(CAUSES), ...Object.values(FEATS)].map((p) => [p['entry-id'], p]));
+const published = new Map([CHAMPION, SUN, SHIELD_BLOCK, LONGSWORD, CROSSBOW, FIST, ...Object.values(DEITIES), ...Object.values(CAUSES), ...Object.values(FEATS), ...Object.values(LATER), NIMBLE, HORSE].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES, weapons: [['longsword', 'Martial'], ['crossbow', 'Simple'], ['scimitar', 'Martial'], ['scythe', 'Martial'], ['trident', 'Martial']].map(([w, category]) => ({ id: w, name: w, category })) };
@@ -135,4 +137,48 @@ test('Deific Weapon: an unarmed attack only if it prints a d4, and never a step 
   assert.deepEqual([dice('sarenrae'), dice('irori'), dice('irori', 'pf2e:class-feature:monk:powerful-fist'), dice('sarenrae', 'pf2e:class-feature:monk:powerful-fist')].map((d) => d['fist bludgeoning']), ['1d4', '1d6', '1d6', '1d6']);
   // Jezelda's claw: Hag Claws' d4 goes up, Slag May's d6 doesn't.
   assert.deepEqual([dice('jezelda', 'pf2e:feat-attack:hag_claws'), dice('jezelda', 'pf2e:feat-attack:slag_may'), dice('sarenrae', 'pf2e:feat-attack:hag_claws')].map((d) => d['claw slashing']), ['1d6', '1d6', '1d4']);
+});
+
+// Levels 6 to 10 (fc82.99), each in its own level's slot.
+const later = (name, level = 10, { more = [], ...rest } = {}) => champion('sarenrae', { level, ...rest, more: [...(name ? [[`${CLASS}/champion-feat-${LATER[name].feat.level}`, LATER[name]]] : []), ...more] });
+
+test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
+  const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
+  for (const [k, f] of Object.entries(LATER)) {
+    const r = later(k);
+    assert.deepEqual([wrong(r), lines(r).filter((l) => l.startsWith(f.name))], [[], []], k);
+    for (const s of (autos(r)[f.name] ?? '').split(/(?<=\.) /).filter(Boolean)) assert.ok(plain(f.feat.text).includes(plain(s)), `${k}: ${s}`);
+  }
+});
+
+test('Smite: +3, +4 as a master with the Strike; +4 and +6 for holy against unholy; the higher, never both', () => {
+  const [S, H] = [{ situation: 'with Smite, against its target' }, { situation: 'with Smite, you and its target holy and unholy' }];
+  const at = (level, gear, mode) => {
+    const r = later('smite', level, { gear });
+    const n = `strikes.${id(50)}.${mode}.damage.0.flat`;
+    return [[S], [H], [S, H]].map((on) => r.graph.view(on).resolve(n) - r.n(n));
+  };
+  assert.deepEqual([at(6, LONGSWORD, 'melee'), at(13, LONGSWORD, 'melee'), at(12, CROSSBOW, 'ranged')], [[3, 4, 4], [4, 6, 6], [3, 4, 4]]);
+});
+
+test('devotion spells: the domain\'s advanced spell only with Advanced Deity\'s Domain, and Spectral Advance', () => {
+  const domain = [spell('lay_on_hands'), feat('deitys_domain'), [`${id(5)}/domain`, SUN]];
+  const advanced = `champion: ${SUN.domain.advanced_domain_spell.name.toLowerCase()}`;
+  const [without, with_, spectral] = [later(null, 10, { more: domain }), champion('sarenrae', { level: 10, more: [...domain, [`${CLASS}/champion-feat-8`, LATER.advanced_deitys_domain]] }), later('spectral_advance')];
+  assert.deepEqual([foci(without).includes(advanced), foci(with_).filter((x) => x === advanced).length, without.n('focus_points'), with_.n('focus_points'), foci(spectral)], [false, 1, 2, 3, ['champion: spectral advance']]);
+});
+
+test('Second Blessing: a second, different blessing, where one alone is over the count without it', () => {
+  const B = `${CLASS}/blessing-of-the-devoted/blessing`;
+  const both = (name, second) => later(name, 10, { more: [[B, { value: 'shield' }], [B, { value: second }]] });
+  const r = both('second_blessing', 'swiftness');
+  assert.deepEqual([wrong(r), r.n('speed') - later(null).n('speed'), ['Blessed Shield', 'Blessed Swiftness'].filter((n) => autos(r)[n])], [[], 5, ['Blessed Shield', 'Blessed Swiftness']]);
+  assert.deepEqual([wrong(both(null, 'swiftness')).length, wrong(both('second_blessing', 'shield')).length], [1, 1]);
+});
+
+test('the steed: mature with Loyal Warhorse, then nimble with Imposing Destrier', () => {
+  const steed = [feat('faithful_steed'), [`${id(4)}/companion/type`, HORSE]];
+  const stage = (...more) => champion('sarenrae', { level: 10, more: [...steed, ...more] }).doc().character.companions[0].stage;
+  const [warhorse, destrier] = [[`${CLASS}/champion-feat-6`, LATER.loyal_warhorse], [`${CLASS}/champion-feat-10`, LATER.imposing_destrier]];
+  assert.deepEqual([stage(), stage(warhorse), stage(warhorse, destrier, [`${id(7)}/advancement`, NIMBLE])], ['young', 'mature', 'nimble']);
 });

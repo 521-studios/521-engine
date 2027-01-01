@@ -761,6 +761,7 @@ function deityRules(published) {
 // A domain (fc82.54), picked by Domain Initiate: its initial spell is a focus spell. The advanced one is a feat's.
 // The Cleric's, unless the character is a Champion, whose Deity's Domain makes it a devotion spell.
 // ponytail: by the character's class, so a Champion with the Cleric archetype's Domain Initiate has it as a devotion spell too.
+const ADVANCED_DEITYS_DOMAIN = '91d00f58-58ed-44c6-9893-1a01a50dc0e9';
 function domainRules(published) {
   const x = published.domain.domain_spell;
   const ok = typeof x?.name === 'string' && Number.isInteger(x.aonid);
@@ -769,6 +770,10 @@ function domainRules(published) {
   const theirs = (cls, block, entry_id) => (ok ? [{ target: 'spells.focus', op: 'remove', entry: { id: `cleric:${entryId(x.name)}` } },
     { target: 'spells.focus', op: 'add', entry: { id: `${cls}:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: cls, block } }].map((e) => ({ ...e, if_on: [entry_id] })) : []);
   const champion = [...theirs('champion', 'Champion Devotion Spells', CHAMPION_ID), ...theirs('oracle', 'Oracle Revelation Spells', ORACLE_ID)];
+  // Advanced Deity's Domain (Player Core 2 p. 96): "an advanced domain spell from the domain you chose with Deity's Domain".
+  // ponytail: every domain the character has, so a Champion with Domain Initiate from an archetype would get that one's too.
+  const y = published.domain.advanced_domain_spell;
+  if (typeof y?.name === 'string' && Number.isInteger(y.aonid)) champion.push({ target: 'spells.focus', op: 'add', if_on: [ADVANCED_DEITYS_DOMAIN], entry: { id: `champion:${entryId(y.name)}`, name: y.name.toLowerCase(), aonid: y.aonid, class: 'champion', block: 'Champion Devotion Spells' } });
   return { nodes: {}, choices: [], effects: ok ? [{ target: 'spells.focus', op: 'add', entry: { id: `cleric:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'cleric', block: 'Cleric Domain Spells' } }, ...champion, ...vindicator] : [],
     not_encoded: ok ? [] : [`${published.name}: it prints no domain spell with a link. Not on the sheet`] };
 }
