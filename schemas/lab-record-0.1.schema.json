@@ -2040,6 +2040,28 @@
                     "description": "The item, with the variant it is at, also when the pick named none.",
                     "$ref": "#/$defs/record_ref"
                   },
+                  "save": {
+                    "description": "The item's own saving throw, where its record has one: an affliction's (a poison, a drug). Any other item that allows a save has its DC only in its text. alchemy.save_dc, when present, can be used in place of dc: the player's choice.",
+                    "type": "object",
+                    "required": [
+                      "dc",
+                      "type"
+                    ],
+                    "properties": {
+                      "dc": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "type": {
+                        "enum": [
+                          "Fort",
+                          "Ref",
+                          "Will"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
                   "count": {
                     "description": "How many there are to use. Not the number of picks: some feats make a batch with each, so the counts need not add up to items_per_day.",
                     "type": "integer",

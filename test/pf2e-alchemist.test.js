@@ -15,11 +15,11 @@ const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/publis
 const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema.json', import.meta.url), 'utf8'));
 const ALCHEMIST = read('classes/player_core_2/alchemist');
 const FIELDS = Object.fromEntries(['bomber', 'chirurgeon', 'mutagenist', 'toxicologist'].map((n) => [n, read(`subclasses/player_core_2/${n}`)]));
-const [FIRE, ELIXIR, MUTAGEN, ACID, ARSENIC, COATING] = ['gm_core/alchemists_fire', 'player_core_2/elixir_of_life', 'player_core_2/cognitive_mutagen', 'player_core_2/acid_flask', 'gm_core/arsenic', 'treasure_vault_remastered/colorful_coating'].map((p) => read(`equipment/${p}`));
+const [FIRE, ELIXIR, MUTAGEN, ACID, ARSENIC, COATING, MILK] = ['gm_core/alchemists_fire', 'player_core_2/elixir_of_life', 'player_core_2/cognitive_mutagen', 'player_core_2/acid_flask', 'gm_core/arsenic', 'treasure_vault_remastered/colorful_coating', 'pathfinder_200_seven_dooms_for_sandpoint/midnight_milk'].map((p) => read(`equipment/${p}`));
 const FEATS = Object.fromEntries('alchemical_familiar efficient_alchemy far_lobber healing_bomb smoke_bomb soothing_vials'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
 const [IMPROVISE, BATTLE] = ['untrained_improvisation', 'battle_medicine'].map((n) => read(`feats/player_core/${n}`));
 const BURN = read('feats/player_core/burn_it'); // a goblin's, picked here in an alchemist slot, which only marks it
-const published = new Map([ALCHEMIST, IMPROVISE, BATTLE, BURN, ...Object.values(FEATS), read('weapons/player_core/fist'), read('feats/player_core/alchemical_crafting'), ...Object.values(FIELDS), FIRE, ELIXIR, MUTAGEN, ACID, ARSENIC, COATING].map((p) => [p['entry-id'], p]));
+const published = new Map([ALCHEMIST, IMPROVISE, BATTLE, BURN, ...Object.values(FEATS), read('weapons/player_core/fist'), read('feats/player_core/alchemical_crafting'), ...Object.values(FIELDS), FIRE, ELIXIR, MUTAGEN, ACID, ARSENIC, COATING, MILK].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -56,6 +56,16 @@ test('an empty book still has a working sheet: the day\'s items, the vials and t
   assert.deepEqual([wrong(r), alchemy(r)], [[], { formulas: [], items_per_day: 5, vials: { max: 3, regained: 2 } }]);
   assert.deepEqual([1, 4, 12, 18].map((level) => strikes(alchemist({ level, field: 'mutagenist' }))), [['versatile vial 3 1d6 acid, 1 acid'], ['versatile vial 7 2d6 acid, 2 acid'], ['versatile vial 18 3d6 acid, 3 acid'], ['versatile vial 27 4d6+3 acid, 4 acid']]);
   assert.deepEqual([alchemy(alchemist({ level: 9 })).vials.regained, alchemy(alchemist({ level: 4 })).save_dc, alchemy(alchemist({ level: 5 })).save_dc], [3, undefined, 18]);
+});
+
+test("a day's item has its own save, its grade's where grades print it, with your class DC beside it", () => {
+  const day = (level, ...items) => { const r = alchemist({ level, book: [ARSENIC, MILK, ELIXIR], day: items }); assert.deepEqual(validate(schema.$defs.pf2e_character_section, r.doc().json.character, schema), []); return alchemy(r); };
+  const five = day(5, ARSENIC, ELIXIR);
+  assert.deepEqual([five.prepared.map((p) => [p.name, p.save]).sort(), five.save_dc], [[['Arsenic', { dc: 18, type: 'Fort' }], ['Elixir of Life (Lesser)', undefined]], 18]);
+  assert.deepEqual(MILK.stat_block.variants.map((v) => day(20, [MILK, v.name]).prepared[0].save), [19, 29, 43].map((dc) => ({ dc, type: 'Fort' })));
+  const homemade = { ...ARSENIC, name: 'Odd', 'entry-id': '00000000-0000-4000-8000-000000000002', stat_block: { ...ARSENIC.stat_block, affliction: { saving_throw: { dc: 'high', save_type: 'Fort' } } } };
+  published.set(homemade['entry-id'], homemade);
+  assert.equal(alchemy(alchemist({ book: [homemade], day: [homemade] })).prepared[0].save, undefined);
 });
 
 test('the formula book: a formula is only the entry, one covers every grade, and the slots open by level', () => {
