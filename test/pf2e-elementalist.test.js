@@ -18,6 +18,8 @@ const P = Object.fromEntries(Object.entries({
   familiar: 'feats/player_core/familiar', advanced: 'feats/player_core/advanced_school_spell', battle: 'subclasses/player_core/school_of_battle_magic', unified: 'subclasses/player_core/school_of_unified_magical_theory',
   universalist: 'subclasses/core_rulebook/universalist', storm: 'subclasses/player_core/storm', older: 'subclasses/core_rulebook/storm', leaf: 'subclasses/player_core/leaf', resentment: 'subclasses/player_core/the_resentment', inscribed: 'subclasses/player_core/the_inscribed_one',
 }).map(([k, p]) => [k, read(p)]));
+const LATER = 'burning_spell current_spell expanded_elemental_magic growth_spell metabolize_element redirect_elements reverberating_spell rockslide_spell water_step wind-tossed_spell'.split(' ');
+for (const n of LATER) P[n] = read(`feats/rage_of_elements/${n}`);
 const S = Object.fromEntries('detect_magic mystic_armor breathe_fire gust_of_wind pummeling_rubble hydraulic_push sleep heal force_barrage'.split(' ').map((n) => [n, read(`spells/player_core/${n}`)]));
 let aonid = 91000;
 const made = (name, traits, { rank = 1, traditions = ['divine'], type = 'spell' } = {}) => ({ name, type: 'spell', 'entry-id': `00000000-0000-4000-8000-0000000${aonid}`, 'game-id': '0'.repeat(32), aonid: aonid++, sources: [{ name: 'Player Core', page: 1 }],
@@ -126,4 +128,25 @@ test('its feats to 4th level: Elemental Familiar\'s own abilities, in print\'s w
   const see = (r) => [r.doc.character.feats, r.doc.character.proficiencies, r.doc.character.spellcasting, r.focus, r.graph.resolve('spells.elements'), r.open, r.said.filter(([c]) => c !== 'crossed_out')];
   for (const cls of [P.wizard, P.druid]) assert.deepEqual(see(make(cls, { level: 9, more: [cross] })), see(make(cls, { level: 9, archetype: false })), cls.name);
   assert.deepEqual(make(P.fighter).said, [['off_list', 'ask', 'needs access, ask your GM: its prerequisite']]);
+});
+
+test("its later feats are read, and Expanded Elemental Magic puts every element in the philosophy (fc82.93)", () => {
+  const give = (n, p) => ({ kind: 'give', id: id(n), v: 1, params: { record: refOf(p) } });
+  for (const n of LATER) assert.ok(!lines(make(P.wizard, { level: 20, more: [give(50, P[n])] })).some((l) => /aren't read yet/.test(l)), n);
+  const has = (philosophy, more = [], cls = P.wizard) => make(cls, { level: 6, philosophy, more: [give(50, P.expanded_elemental_magic), ...more] });
+  const given = (r) => r.said.filter(([c]) => c !== 'given');
+  for (const philosophy of ['inner_sea_elementalism', 'elemental_cycle']) {
+    const r = has(philosophy);
+    assert.deepEqual([r.held['spells.elements'].map((e) => e.id).sort(), r.held['spells.other_elements'] ?? [], given(r)], [['air', 'earth', 'fire', 'metal', 'water', 'wood'], [], []], philosophy);
+    for (const s of ['smoke', 'slag', 'iron', 'gust_of_wind']) assert.deepEqual(given(has(philosophy, [choice(9, `${CLASS}/wizard-spellcasting/book-1`, S[s])])), [], `${philosophy} ${s}`);
+    assert.deepEqual(given(has(philosophy, [choice(9, `${CLASS}/wizard-spellcasting/book-1`, S.sleep)])), [OFF]);
+  }
+  // Air is in the Elemental Cycle then, so a storm druid may take updraft; another druid still can't.
+  const swap = (philosophy, order) => given(has(philosophy, [choice(8, `${CLASS}/druidic-order/order`, order), choice(9, `${ARCH}/order-spell`, { value: 'updraft' })], P.druid)).length;
+  assert.deepEqual([swap('elemental_cycle', P.storm), swap('inner_sea_elementalism', P.storm), swap('elemental_cycle', P.leaf), swap('inner_sea_elementalism', P.leaf)], [0, 0, 1, 1]);
+  // Current Spell: +1 to AC, or +2 against ranged attacks, and +1 to saves against the element.
+  const r = make(P.druid, { level: 6, more: [give(50, P.current_spell)] });
+  const up = (n, ...on) => r.graph.view(on.map((x) => ({ situation: `with Current Spell${x}` }))).resolve(n) - r.n(n);
+  const [ranged, element] = [', against ranged attacks', ', against effects with the air or water trait of the spell you cast'];
+  assert.deepEqual([up('ac', ''), up('ac', '', ranged), up('ac'), ...['fortitude', 'reflex', 'will'].map((s) => up(`saves.${s}`, element)), up('saves.will', '')], [1, 2, 0, 1, 1, 1, 0]);
 });
