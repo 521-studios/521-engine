@@ -1,5 +1,5 @@
-// Ancestry feats of level 9 (Player Core pp. 45-81, Player Core 2 pp. 11-49; fc82.99), from copies of the published records, on the level 1 example
-// Fighter raised to 9th: Str +4, Con +2, trained in Intimidation and Athletics, in heavy armor.
+// Ancestry feats of level 9 (Player Core pp. 45-81, Player Core 2 pp. 11-49; fc82.99), from copies of the published records, on a human with no
+// class, at 9th level unless said.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,14 +9,14 @@ import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
 import { NO_RULES, OVERLAYS } from '../pf2e/records/index.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
-import { RECORDS } from './fixtures/character/pf2e-records.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
-const F1 = JSON.parse(readFileSync(new URL('../schemas/examples/pf2e-fighter-1.json', import.meta.url), 'utf8'));
+const [HUMAN, FIST] = ['ancestries/player_core/human', 'weapons/player_core/fist'].map(read);
+const ROOT = overlayFor({ id: 'pf2e:rules:character' });
 const PC = `accursed_claws bark_and_tendril cautious_curiosity cave_climber celestial_magic cooperative_soul divine_countermeasures divine_wings expert_longevity fiendish_magic first_world_adept hardy_traveler
   incredible_improvisation irrepressible lucky_keepsake mountains_stoutness multitalented occult_resistance otherworldly_acumen pervasive_superstition solar_rejuvenation stonewalker thorned_seedpod tree_climber undying_ferocity unhampered_passage
   vivacious_conduit battle_cry toughness stonemasons_eye first_world_magic ancestral_longevity prescient_consumable prescient_planner fighter_dedication`.split(/\s+/);
-const PC2 = `aggravating_scratch between_the_scales big_mouth bloodletting_fangs breath_like_honey duskwalker_magic evade_doom evolved_spellhorn fell_rider formidable_breath grandmothers_wisdom hone_claws laughing_kholo moisture_bath
+const PC2 = `close_quarters dangle overcrowd aggravating_scratch between_the_scales big_mouth bloodletting_fangs breath_like_honey duskwalker_magic evade_doom evolved_spellhorn fell_rider formidable_breath grandmothers_wisdom hone_claws laughing_kholo moisture_bath
   night_magic quietus_strikes soaring_form squad_tactics terrain_advantage tongue_tether true_dragons_flight uncanny_cheeks wind_gods_fan breath_of_the_dragon`.split(/\s+/);
 const GUTSY = '23ee24be-b683-4c07-bdfb-d8088f867ac3';
 const WELLSPRING = OVERLAYS.find((o) => o.choices?.some((c) => c.id === 'tradition' && String(c.options) === 'arcane,divine,occult')).entry_id;
@@ -24,24 +24,23 @@ const SPELLS = [...['blur', 'invisibility', 'acid_grip'].map((n) => `spells/play
 const tryRead = (p) => { try { return read(p); } catch { return undefined; } };
 const FEATS = Object.fromEntries([...PC.map((n) => [n, `feats/player_core/${n}`]), ...PC2.map((n) => [n, `feats/player_core_2/${n}`])].map(([n, p]) => [n, tryRead(p)]));
 const SPELL = Object.fromEntries(SPELLS.map((p) => [p.split('/').pop(), tryRead(p)]));
-const known = new Map(RECORDS.map((r) => [r.source?.game_id ?? r.id, r]));
-const published = new Map([...Object.values(FEATS), ...Object.values(SPELL)].filter(Boolean).map((p) => [p['entry-id'], p]));
+const published = new Map([HUMAN, FIST, ...Object.values(FEATS), ...Object.values(SPELL)].filter(Boolean).map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
 const id = (n) => `01JG4ZN00000000000000000${String(n).padStart(2, '0')}`;
 const refOf = (p) => ({ name: p.name, entry_id: p['entry-id'], game_id: p['game-id'] });
 const stand = (entry_id) => mergeOverlay({ name: 'F', type: 'feat', 'entry-id': entry_id, feat: { level: 1, text: '', traits: [] } }, overlayFor({ entry_id }));
-const recordFor = (ref) => (published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref)) : known.get(ref.game_id) ?? known.get(ref.id) ?? (ref.entry_id ? stand(ref.entry_id) : ownRecord(ref)));
+const recordFor = (ref) => (ref.id === ROOT.id ? ROOT : published.has(ref.entry_id) ? mergeOverlay(published.get(ref.entry_id), overlayFor(ref)) : (ref.entry_id ? stand(ref.entry_id) : ownRecord(ref)));
 // gives: feats by name, or an entry id; picks: [which give, slot, value or published record]; raise: { node: rank }.
 const on = (gives, { level = 9, picks = [], raise = {} } = {}) => {
-  const steps = [...F1.steps.map((s) => (s.params.slot === 'root/level' ? { ...s, params: { ...s.params, pick: { number: level } } } : s)),
+  const steps = [{ kind: 'choice', id: id(90), v: 1, params: { slot: 'root/level', pick: { number: level } } }, { kind: 'choice', id: id(91), v: 1, params: { slot: 'root/ancestry', pick: refOf(HUMAN) } },
     ...[gives].flat().map((g, i) => ({ kind: 'give', id: id(1 + i), v: 1, params: { record: FEATS[g] ? refOf(FEATS[g]) : { entry_id: g }, level: 1 } })),
     ...picks.map(([at, slot, pick], i) => ({ kind: 'choice', id: id(20 + i), v: 1, params: { slot: `${id(1 + at)}/${slot}`, pick: typeof pick === 'string' ? { value: pick } : refOf(pick) } })),
     ...(Object.keys(raise).length ? [{ kind: 'give', id: id(50), v: 1, params: { record: { json: { name: 'Mine', effects: Object.entries(raise).map(([target, value]) => ({ target, op: 'rank', value })) } } } }] : [])];
-  const r = build(known.get('pf2e:rules:character'), steps, recordFor, { registry: REGISTRY, lists: LISTS });
+  const r = build(ROOT, steps, recordFor, { registry: REGISTRY, lists: LISTS });
   return Object.assign(r, { n: (x) => r.graph.resolve(x), when: (s, x) => r.graph.view([s]).resolve(x) - r.graph.resolve(x), doc: characterDocument(r, { name: 'X' }),
-    wrong: r.marks.filter((m) => m.code !== 'given' && m.kind !== 'info').map((m) => m.code) });
+    wrong: r.marks.filter((m) => m.code !== 'given' && m.kind !== 'info' && m.code !== 'homemade').map((m) => m.code) });
 };
 const text = (r, name) => r.doc.json.stat_block.defense.automatic_abilities?.filter((a) => a.name === name).map((a) => a.text);
 const innate = (r) => r.doc.json.stat_block.offense.offensive_actions.filter((a) => a.spells?.spell_type === 'Innate Spells')
@@ -73,7 +72,7 @@ test('a gnome feat\'s spells: primal, or a Wellspring Gnome\'s tradition, also n
 test('Celestial and Fiendish Magic: two different spells of the six', () => {
   const r = on('celestial_magic', { picks: [[0, 'spell', 'clear_mind'], [0, 'spell', 'share_life']] });
   assert.deepEqual([innate(r).map(([t, l]) => [t.toLowerCase(), l.map((x) => x[0]).sort()]), r.wrong], [[['divine', ['clear mind', 'share life']]], []]);
-  assert.notDeepEqual(on('fiendish_magic', { picks: [[0, 'spell', 'shatter'], [0, 'spell', 'shatter']] }).wrong, []);
+  assert.ok(on('fiendish_magic', { picks: [[0, 'spell', 'shatter'], [0, 'spell', 'shatter']] }).wrong.length);
   assert.deepEqual(on('fiendish_magic', { picks: [[0, 'spell', 'share_life']] }).wrong, ['off_list']);
 });
 
@@ -119,7 +118,7 @@ test('feats given and picked: Laughing Kholo, Uncanny Cheeks, Multitalented, Exp
   assert.ok(names(on('laughing_kholo')).includes('Battle Cry'));
   assert.ok(['Prescient Consumable', 'Prescient Planner'].every((n) => names(on('uncanny_cheeks')).includes(n)));
   assert.deepEqual(on('multitalented', { picks: [[0, 'dedication', FEATS.fighter_dedication]] }).wrong, []);
-  const both = on(['ancestral_longevity', 'expert_longevity'], { picks: [[0, 'skill', 'arcana'], [1, 'skill', 'athletics']] });
+  const both = on(['ancestral_longevity', 'expert_longevity'], { picks: [[0, 'skill', 'arcana'], [1, 'skill', 'athletics']], raise: { 'rank.skills.athletics': 1 } });
   assert.deepEqual([both.n('rank.skills.arcana'), both.n('rank.skills.athletics'), both.wrong], [1, 2, []]);
   // "a skill in which you are already trained": its own expert rank doesn't count, and Ancestral Longevity's trained one does.
   assert.deepEqual([on('expert_longevity', { picks: [[0, 'skill', 'arcana']] }).wrong, on(['ancestral_longevity', 'expert_longevity'], { picks: [[0, 'skill', 'arcana'], [1, 'skill', 'arcana']] }).wrong], [['off_list'], []]);
@@ -127,6 +126,6 @@ test('feats given and picked: Laughing Kholo, Uncanny Cheeks, Multitalented, Exp
 
 test('words: Stonewalker with Stonemason\'s Eye, and every feat with only its words', () => {
   assert.deepEqual([text(on('stonewalker'), 'Stonewalker')?.length ?? 0, text(on(['stonewalker', 'stonemasons_eye']), 'Stonewalker').length], [0, 1]);
-  for (const n of ['accursed_claws', 'cooperative_soul', 'solar_rejuvenation', 'thorned_seedpod', 'vivacious_conduit', 'aggravating_scratch', 'between_the_scales', 'big_mouth', 'bloodletting_fangs', 'evade_doom', 'formidable_breath', 'squad_tactics', 'terrain_advantage', 'tongue_tether', 'wind_gods_fan'])
+  for (const n of ['accursed_claws', 'cooperative_soul', 'solar_rejuvenation', 'thorned_seedpod', 'vivacious_conduit', 'aggravating_scratch', 'between_the_scales', 'big_mouth', 'close_quarters', 'dangle', 'overcrowd', 'bloodletting_fangs', 'evade_doom', 'formidable_breath', 'squad_tactics', 'terrain_advantage', 'tongue_tether', 'wind_gods_fan'])
     assert.equal(text(on(n), FEATS[n].name)?.length, 1, n);
 });

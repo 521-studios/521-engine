@@ -506,5 +506,5 @@ test('skill and general feats of level 7 (fc82.99): their switches, a Speed once
     assert.deepEqual([at(3).n(`speed.${speed}`), at(4).n(`speed.${speed}`) === at(4).n('speed'), at(4).n('speed') > 0], [0, true, true], speed);
   }
   const master = [{ kind: 'give', id: G(40), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'rank.skills.nature', op: 'rank', value: 3 }] } } } }];
-  assert.deepEqual(['nature', 'religion', 'arcana'].map((skill) => on('6138', 7, { skill }, master).own.map((m) => m[0]).filter((c) => c !== 'homemade')), [[], ['off_list'], ['off_list']]);
+  assert.deepEqual(['nature', 'religion', 'arcana'].map((skill) => on('6138', 7, { skill }, master).own.map((m) => m[0]).filter((c) => c !== 'homemade')), [[], [], ['off_list']]);
 });

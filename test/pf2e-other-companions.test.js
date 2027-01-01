@@ -21,10 +21,11 @@ const NAMES = 'nimble savage ambusher bully daredevil racer tracker wrecker'.spl
 const [LEGACY, REMASTERED] = ['core_rulebook', 'player_core'].map((b) => named('companion_advancements', NAMES.map((n) => `${b}/${n}`).join(' ')));
 const [COMPANION, MATURE, INCREDIBLE, SPECIALIZED] = ['animal_companion', 'mature_animal_companion_druid', 'incredible_companion_druid', 'specialized_companion_druid'].map((n) => read(`feats/player_core/${n}`));
 const TRAINER = read('feats/pathfinder_152_legacy_of_the_lost_god/specialized_companion');
+const FELL = read('feats/player_core_2/fell_rider');
 const HUMAN = read('ancestries/player_core/human');
 const LONGSWORD = read('weapons/player_core/longsword');
 const BARE = { ...TYPES.fiery_leopard, 'entry-id': 'bare', animal_companion: { ...TYPES.fiery_leopard.animal_companion, base_companion: undefined } };
-const published = new Map([...[TYPES, GROWN, LEGACY, REMASTERED].flatMap(Object.values), COMPANION, MATURE, INCREDIBLE, SPECIALIZED, TRAINER, HUMAN, LONGSWORD, BARE, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
+const published = new Map([...[TYPES, GROWN, LEGACY, REMASTERED].flatMap(Object.values), COMPANION, MATURE, INCREDIBLE, SPECIALIZED, FELL, TRAINER, HUMAN, LONGSWORD, BARE, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const ROOT = overlayFor({ id: 'pf2e:rules:character' });
@@ -35,9 +36,9 @@ const choice = (n, slot, pick) => ({ kind: 'choice', id: id(n), v: 1, params: { 
 const give = (n, p) => ({ kind: 'give', id: id(n), v: 1, params: { record: refOf(p) } });
 const SCHEMA = json('../schemas/lab-record-0.1.schema.json');
 // A companion of a type, mature from 4th level, with an advancement, a specialization and picks: megafauna, genie, speed.
-const of = (type, level, { grown, special, feat = SPECIALIZED, genie, speed, megafauna, more = [] } = {}) => {
+const of = (type, level, { grown, special, feat = SPECIALIZED, genie, speed, megafauna, mature = level >= 4, more = [] } = {}) => {
   const steps = [choice(1, 'root/level', { number: level }), choice(2, 'root/ancestry', refOf(HUMAN)), give(10, COMPANION), choice(11, `${id(10)}/companion/type`, refOf(type)),
-    ...(megafauna ? [choice(12, `${id(10)}/companion/megafauna`, { value: 'megafauna' })] : []), ...(level >= 4 ? [give(20, MATURE)] : []),
+    ...(megafauna ? [choice(12, `${id(10)}/companion/megafauna`, { value: 'megafauna' })] : []), ...(mature ? [give(20, MATURE)] : []),
     ...(grown ? [give(21, INCREDIBLE), choice(22, `${id(21)}/advancement`, refOf(grown))] : []), ...(genie ? [choice(23, `${id(22)}/genie`, { value: genie })] : []),
     ...(special ? [give(24, feat), choice(25, `${id(24)}/specialization`, refOf(special))] : []), ...(speed ? [choice(26, `${id(25)}/speed`, { value: speed })] : []), ...more];
   const r = withPrerequisites(build(ROOT, steps, recordFor, { registry: REGISTRY, lists: { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES } }));
@@ -203,4 +204,9 @@ test('a resistance and a weakness by level_value: half, twice, and by steps (a2s
 test('words with a number for each of three stages', () => {
   const text = 'takes 1d8 slashing damage (2d8 for a mature shark or 3d8 for a specialized companion).';
   assert.deepEqual([{}, { mature: true }, { mature: true, specialized: true }].map((o) => atStage(text, o)), ['takes 1d8 slashing damage.', 'takes 2d8 slashing damage.', 'takes 3d8 slashing damage.']);
+});
+
+test('Fell Rider (Player Core 2 p. 15): trained in Intimidation, and a mature companion that was trained already stays trained', () => {
+  const at = (mature, more) => skill(of(TYPES.horse, 9, { mature, more }).c, 'Intimidation')?.value;
+  assert.deepEqual([at(true, [give(60, FELL)]) === at(true, []), at(false, []), at(false, [give(60, FELL)]) > 0], [true, 0, true]);
 });
