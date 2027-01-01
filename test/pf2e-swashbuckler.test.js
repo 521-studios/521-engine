@@ -1,4 +1,4 @@
-// The Swashbuckler: its features, panache and finishers, styles, and feats of levels 1 to 4 (Player Core 2 pp. 158-166, fc82.98.8), on the real root from
+// The Swashbuckler: its features, panache and finishers, styles, and feats of levels 1 to 10 (Player Core 2 pp. 158-167, fc82.98.8, fc82.99), on the real root from
 // copies of the published records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,10 +16,11 @@ const all = (dir, names) => Object.fromEntries(names.split(' ').map((n) => [n, r
 const CLASS = read('classes/player_core_2/swashbuckler');
 const STYLES = { ...all('subclasses/player_core_2', 'battledancer braggart fencer gymnast rascal wit'), old: read('subclasses/advanced_players_guide/wit') };
 const FEATS = all('feats/player_core_2', 'disarming_flair elegant_buckler extravagant_parry flashy_dodge flying_blade focused_fascination goading_feint one_for_all plummeting_roll youre_next after_you antagonize brandishing_draw charmed_life enjoy_the_show finishing_follow-through retreating_finisher tumble_behind_swashbuckler unbalancing_finisher dastardly_dash even_the_odds flamboyant_athlete guardians_deflection impaling_finisher leading_dance swaggering_initiative twirling_throw');
+const LATER = all('feats/player_core_2', 'agile_maneuvers combination_finisher precise_finisher dual_finisher flashy_roll vivacious_bravado buckler_dance derring-do');
 const SKILL_FEATS = { ...all('feats/player_core', 'fascinating_performance cat_fall kip_up quick_jump'), ...all('feats/player_core_2', 'dirty_trick bon_mot') };
 const ATHLETE = read('feats/player_core_2/raging_athlete');
-const ITEMS = { ...all('weapons/player_core', 'fist dagger longsword dart shortbow'), buckler: read('shields/player_core/buckler') };
-const published = new Map([CLASS, ATHLETE, ...[STYLES, FEATS, SKILL_FEATS, ITEMS].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
+const ITEMS = { ...all('weapons/player_core', 'fist dagger longsword dart shortbow rapier'), buckler: read('shields/player_core/buckler') };
+const published = new Map([CLASS, ATHLETE, ...[STYLES, FEATS, LATER, SKILL_FEATS, ITEMS].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -143,4 +144,35 @@ test('the feats: what each changes', () => {
   const reactions = swash({ level: 3 }).doc().json.stat_block.defense.reactive_abilities.map((a) => a.name);
   assert.ok(reactions.includes('Opportune Riposte'));
   assert.ok(swash({ feats: [FEATS.plummeting_roll] }).doc().json.stat_block.defense.reactive_abilities.some((a) => a.name === 'Plummeting Roll'));
+});
+
+// Levels 6 to 10 (fc82.99), each in its own level's slot.
+const later = (name, o = {}) => swash({ level: 10, ...o, more: [[at(`swashbuckler-feat-${LATER[name].feat.level}`), refOf(LATER[name])]] });
+
+test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
+  const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
+  for (const [k, f] of Object.entries(LATER)) {
+    const r = later(k);
+    assert.deepEqual([wrong(r).filter((m) => !m.startsWith('prerequisite')), unread(r).length], [[], k === 'vivacious_bravado' ? 1 : 0], k);
+    const said = texts(r)[f.name];
+    assert.equal(said !== undefined, ['agile_maneuvers', 'precise_finisher', 'buckler_dance', 'derring-do'].includes(k), k);
+    for (const s of (said ?? '').split(/(?<=\.) /).map((x) => x.replace(/^While you're in this stance, y/, 'Y')).filter(Boolean)) assert.ok(plain(f.feat.text).includes(plain(s)), `${k}: ${s}`);
+  }
+});
+
+test('Combination Finisher: -4 and -8 on a finisher, -3 and -6 if agile; Dual Finisher: -2 if not agile', () => {
+  const equip = [ITEMS.dagger, ITEMS.longsword];
+  const maps = (r, strike, ...s) => ['map2', 'map3'].map((m) => r.n(`${strike}.${m}`, ...s) - r.n(`${strike}.attack`, ...s));
+  const r = later('combination_finisher', { equip, feats: [FEATS.flying_blade] });
+  const [dagger, sword] = ['dagger', 'longsword'].map((w) => r.graph.names().find((n) => n.endsWith('.melee.attack') && r.graph.explain(n).data.weapon === w).replace(/\.attack$/, ''));
+  assert.deepEqual([maps(r, dagger), maps(r, dagger, FINISHER), maps(r, dagger.replace('melee', 'thrown'), FINISHER)], [[-4, -8], [-3, -6], [-3, -6]]);
+  assert.deepEqual(maps(r, sword, FINISHER), [-5, -10], 'not one a finisher can use');
+  // A finesse weapon that isn't agile.
+  const made = swash({ level: 10, equip: [ITEMS.rapier], feats: [LATER.combination_finisher] });
+  const rapier = made.graph.names().find((n) => n.endsWith('.melee.attack') && made.graph.explain(n).data.weapon === 'rapier').replace(/\.attack$/, '');
+  assert.deepEqual([maps(made, rapier), maps(made, rapier, FINISHER)], [[-5, -10], [-4, -8]]);
+  const d = later('dual_finisher', { equip });
+  assert.deepEqual([dagger, sword].map((n) => d.n(`${n}.attack`, 'for the second Strike of Dual Finisher') - d.n(`${n}.attack`)), [0, -2]);
+  const roll = later('flashy_roll');
+  assert.deepEqual(['saves.reflex', 'ac'].map((n) => roll.n(n, 'with Flashy Dodge, against the triggering effect') - roll.n(n)), [2, 0]);
 });
