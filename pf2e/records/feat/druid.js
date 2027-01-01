@@ -27,7 +27,8 @@ const SAYS = { effects: [], says: true };
 const specialized = (entry_id, more) => ({ entry_id, grants: [{ id: 'specialized', level: 1, ref: { id: 'pf2e:companion:specialized' } }], ...more,
   choices: [{ id: 'specialization', level: 1, distinct: 'companion-specialization', from: { type: 'companion_advancement', kind: 'specialization', access: ['uncommon', 'rare'] }, text: 'Your animal companion gains one specialization of your choice.' }] });
 const says = (id, name, text, rest) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text }, ...rest });
-const UNTAMED_FORM = '06a340a8-5b01-44c8-aea4-7731089c81d1';
+// Untamed Form, and Wild Shape, its older version.
+const UNTAMED_FORMS = ['06a340a8-5b01-44c8-aea4-7731089c81d1', 'c1b004f7-8236-4c4d-9770-6ec1fa3a1b52'];
 const SHAPED = 'polymorphed by untamed form';
 const learned = (name, level, aonid) => ({ target: 'spellcasting.druid.learned', op: 'add', entry: { id: `spell_${name.replace(' ', '_')}`, name, level, aonid } });
 
@@ -113,8 +114,8 @@ export default [
     not_encoded: ['Soaring Shape: "Add the bat and bird shapes in *aerial form* to your untamed form list", and the wasp and pterosaur with Insect Shape and Ferocious Shape. Those forms aren\'t on the sheet'] },
   { entry_id: '5dab0ab9-c766-48fb-9f85-deb653aa8fd9', effects: [{ target: 'resistances.fire', value: 5, bonus_type: 'resistance', situation: SHAPED }],
     not_encoded: ['Elemental Shape: "Add the shapes in *elemental form* to your untamed form list." Those forms aren\'t on the sheet'] },
-  { entry_id: '19eeb6ee-0b9f-481e-a4c3-b2d50f9045f1', effects: [{ target: 'resistances.poison', value: 5, bonus_type: 'resistance', situation: SHAPED, if_on: [UNTAMED_FORM] },
-    says('plant_shape', 'Plant Shape', 'You can cast plant form once per day, heightened to the same rank as your highest-rank druid spell slot.', { if_off: [UNTAMED_FORM] })],
+  { entry_id: '19eeb6ee-0b9f-481e-a4c3-b2d50f9045f1', effects: [...UNTAMED_FORMS.map((form) => ({ target: 'resistances.poison', value: 5, bonus_type: 'resistance', situation: SHAPED, if_on: [form] })),
+    says('plant_shape', 'Plant Shape', 'You can cast plant form once per day, heightened to the same rank as your highest-rank druid spell slot.', { if_off: UNTAMED_FORMS })],
     not_encoded: ['Plant Shape: with untamed form, "add the shapes listed in plant form to your untamed form list". Those forms aren\'t on the sheet'] },
   // Deimatic Display, p. 131.
   { entry_id: 'b12f73f6-4755-4ef4-ada5-4fca2d7ea24e', effects: [[2, 'animal, fungus, and plant creatures'], [-2, 'other creatures']].map(([value, whom]) => ({ target: 'skills.intimidation', value, bonus_type: 'circumstance', situation: `to Demoralize with Deimatic Display, against ${whom}` })) },

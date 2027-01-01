@@ -393,7 +393,7 @@ test('the shape feats: what they add in any shape, and Plant Shape with and with
   assert.equal(plus(later('soaring_shape'), 'skills.acrobatics', { situation: `${SHAPED} into a shape with an Acrobatics modifier` }), 1);
   assert.equal(plus(later('elemental_shape'), 'resistances.fire', { situation: SHAPED }), 5);
   const plant = (...more) => { const r = later('plant_shape', { more }); return [plus(r, 'resistances.poison', { situation: SHAPED }), r.held['abilities.automatic'].some((e) => e.id === 'plant_shape')]; };
-  assert.deepEqual([plant(), plant([ORDER, UNTAMED])], [[0, true], [5, false]]);
+  assert.deepEqual([plant(), plant([ORDER, UNTAMED]), plant([ORDER, WILD])], [[0, true], [5, false], [5, false]]);
 });
 
 test('Deimatic Display, Raise Menhir, Wind Caller, and Fey Caller\'s spells prepared with no mark', () => {
