@@ -440,8 +440,10 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // Innate spells (fc82.10, 521-Architect's design on the bead): the spells.innate list, one '<Tradition> Innate Spells'
   // action per tradition, as pfsrd2-data writes a creature's. Only cantrips so far: "A cantrip is heightened to a spell rank
   // equal to half your level rounded up" (Seer Elf, Player Core p. 47), worked out here. An entry without a usable name, tradition or aonid is skipped and reported.
+  // tradition: { list } (fc82.93) is the one tradition on that list, a Witch's patron's; none or two name none, as for its own spells.
   const innate = {};
-  for (const e of result.held?.['spells.innate'] ?? []) {
+  const given = (t) => { const on = result.held?.[t?.list] ?? []; return t?.list === undefined ? t : on.length === 1 ? on[0].id : undefined; };
+  for (const e of (result.held?.['spells.innate'] ?? []).map((x) => ({ ...x, tradition: given(x.tradition) }))) {
     const why = typeof e.name !== 'string' || e.name.trim() === '' ? 'no name'
       : !TRADITIONS.includes(e.tradition) ? 'no tradition' : e.cantrip !== true ? 'only cantrips so far' : !Number.isInteger(e.aonid) ? 'no aonid' : undefined;
     if (why) { skipped.push({ list: 'spells.innate', id: e.id, why }); continue; }

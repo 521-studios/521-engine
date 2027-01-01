@@ -21,4 +21,16 @@ export default [
     'Seneschal Witch Dedication: "When you cast or Sustain manifest will, as long as your charge is within 30 feet, you can choose to center the spell’s emanation on your charge instead of yourself." Not on the sheet'] },
   // Patron's Glamour, p. 62.
   { entry_id: '79aeebe2-d474-4be0-854e-1443ad7e0c82', not_encoded: ['Patron\'s Glamour: "You gain illusory disguise as an innate spell of your patron’s tradition, automatically heightened to the rank of your witch cantrips". Not on the sheet'] },
+  // Its later feats (fc82.93); those not here are in review/no_rules.js. Multifaceted Will, p. 62: "you and allies in its area gain a +1 status bonus to saves against spells with that tradition trait".
+  { entry_id: 'd5c9db2c-007f-4a0b-ae7a-26219d3bdf5b', effects: ['fortitude', 'reflex', 'will'].map((s) => ({ target: `saves.${s}`, value: 1, bonus_type: 'status', situation: "in manifest will's area, against spells with the tradition trait you chose" })),
+    not_encoded: ['Multifaceted Will: "When you cast or Sustain manifest will, you can choose any tradition’s manifestation." Not on the sheet'] },
+  // Patron's Whisper, p. 63: "You gain message as an innate cantrip of your former patron's tradition."
+  { entry_id: '3425cfde-03ac-4989-8fc9-3f26ca677a3d', effects: [{ target: 'spells.innate', op: 'add', entry: { id: 'witch:message', name: 'message', tradition: { list: TRADITION }, cantrip: true, aonid: 1598,
+    ref: { game_id: '8ff1d3f5da6c2e6002829bd623e5f9d1', entry_id: '8589a3a1-4b95-4bc4-9e02-9db2510dc6eb', version: '1.0' } } }],
+    not_encoded: ['Patron\'s Whisper: "You can send a message to a creature regardless of range if they have ever been your charge. If you Lie as part of the message, the target receives a –2 circumstance penalty to their Perception DC and to Sense Motive checks to reveal the lie." Not on the sheet'] },
+  // Patron Reborn, p. 63. Its constant truesight is an innate spell above a cantrip (fc82.94).
+  { entry_id: '15323be3-1827-420c-aabd-d007f8d89d59', effects: [{ target: 'senses', op: 'add', entry: { id: 'darkvision', name: 'Darkvision' } }],
+    not_encoded: ['Patron Reborn: "You gain darkvision, constant truesight, and the ability to see into all other transitive planes that overlap the one you are in." Only the darkvision is on the sheet',
+      'Patron Reborn: "An allied witch you can observe who has that patron counts as and gains the benefits of your Witch’s Charge feat, even if you did not select them as your charge during your daily preparations." Nor is the patron you choose. Not on the sheet',
+      'Patron Reborn: "You learn the wish ritual and can impart that knowledge to your charges. Once per month, when one of your charges performs the wish ritual, you can roll the skill check in their place." Not on the sheet'] },
 ];

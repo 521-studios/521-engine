@@ -24,10 +24,11 @@ const SPELL = Object.fromEntries('bane fear heal shield detect_magic mist soothe
 const FEAT = Object.fromEntries('basic_lesson cackle cauldron witchs_armaments familiars_language rites_of_convocation sympathetic_strike'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
 const SENESCHAL = read('archetypes/war_of_immortals/seneschal');
 const CHARGE = ['feats/war_of_immortals/seneschal_witch_dedication', 'feats/player_core/witchs_charge', 'feats/war_of_immortals/seneschal_spell', 'feats/war_of_immortals/patrons_glamour'].map(read);
+const LATER = Object.fromEntries('multifaceted_will spiritual_secret watcher_on_the_wall patrons_whisper unstable_patronage patron_reborn'.split(' ').map((n) => [n, read(`feats/war_of_immortals/${n}`)]));
 const HOWL = ['portents_of_the_haruspex', 'scatter_swarm'].map((n) => read(`feats/howl_of_the_wild/${n}`));
 const OLDER = Object.fromEntries('basic_lesson cackle cauldron eldritch_nails familiars_language improved_familiar_witch living_hair rites_of_convocation wortwitch cantrip_expansion enhanced_familiar counterspell conceal_spell reach_spell widen_spell'.split(' ').map((n) => [n, read(`feats/advanced_players_guide/${n}`)]));
 OLDER.tresses = read('feats/pathfinder_166_despair_on_danger_island/syu_tak-nwas_skillful_tresses');
-const published = new Map([WITCH, SENESCHAL, ...CHARGE, ...Object.values(FEAT), ...Object.values(OLDER), ...HOWL, read('weapons/player_core/fist'), ...Object.values(PATRONS), ...Object.values(SPELL)].map((p) => [p['entry-id'], p]));
+const published = new Map([WITCH, SENESCHAL, ...CHARGE, ...Object.values(LATER), ...Object.values(FEAT), ...Object.values(OLDER), ...HOWL, read('weapons/player_core/fist'), ...Object.values(PATRONS), ...Object.values(SPELL)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -346,6 +347,27 @@ test('a Seneschal (War of Immortals p. 62): manifest will and a spell of its cho
   // Nor does its dedication, or the feat that gave, stay.
   const gone = witch(SHADOW, { level: 2, more: [[`${CLASS}/class-archetype`, SENESCHAL]], steps: [{ kind: 'cross', id: id(60), v: 1, params: { on: { app: ARCH } } }] });
   assert.deepEqual(gone.applications.filter((a) => a.record.type === 'feat').map((a) => [a.record.name, a.ended]), [['Seneschal Witch Dedication', true], ["Witch's Charge", true]]);
+});
+
+test('a Seneschal\'s later feats (War of Immortals pp. 62-63): saves in manifest will, message in the patron\'s tradition, and darkvision (fc82.93)', () => {
+  const make = (patron, feats, more = []) => witch(patron, { level: 20, more: [[`${CLASS}/class-archetype`, SENESCHAL], ...more],
+    steps: feats.map((n, i) => ({ kind: 'give', id: id(50 + i), v: 1, params: { record: refOf(LATER[n]) } })) });
+  const r = make(SHADOW, Object.keys(LATER));
+  assert.deepEqual(lines(r).filter((l) => /aren't read yet/.test(l)), []);
+  const on = r.graph.view([{ situation: "in manifest will's area, against spells with the tradition trait you chose" }]);
+  assert.deepEqual(['saves.fortitude', 'saves.reflex', 'saves.will', 'ac'].map((n) => on.resolve(n) - r.n(n)), [1, 1, 1, 0]);
+  assert.ok(r.doc().json.stat_block.senses.special_senses.some((s) => s.name === 'Darkvision'));
+  assert.ok(['fortitude', 'reflex', 'will'].every((s) => on.explain(`saves.${s}`).modifiers.some((c) => c.bonus_type === 'status' && c.value === 1)), 'a status bonus');
+  // message: one innate cantrip, of 10th rank at 20th level, in whichever tradition the patron has.
+  const innate = (x) => blocks(x).filter((b) => b.spells.spell_type === 'Innate Spells').map(({ spells: s }) => [s.name, s.spell_tradition, s.spell_list.map((l) => [l.cantrips, l.level, l.spells.map((e) => [e.name, e.links[0].aonid])])]);
+  for (const [name, patron] of Object.entries(PATRONS)) {
+    const [{ name: t }] = witch(patron).held['spellcasting.witch.tradition'];
+    assert.deepEqual(innate(make(patron, ['patrons_whisper'])), [[`${t} Innate Spells`, t, [[true, 10, [['message', 1598]]]]]], name);
+  }
+  // No patron yet, or two of two traditions: it can't say which, and the document reports it.
+  for (const x of [make(undefined, ['patrons_whisper']), make(SHADOW, ['patrons_whisper'], [[`${CLASS}/patron/patron`, SNOW]])]) {
+    assert.deepEqual([innate(x), x.doc().skipped.filter((s) => s.list === 'spells.innate')], [[], [{ list: 'spells.innate', id: 'witch:message', why: 'no tradition' }]]);
+  }
 });
 
 test('a Seneschal\'s spell is common and of 1st rank; manifest will is a cantrip; a patron given, or a second one, has no lesson either', () => {
