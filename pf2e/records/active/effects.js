@@ -62,7 +62,8 @@ export default [
     ...(i > 1 ? [upgrade('serene-mutagen', 'will', 'success', 'critical_success', 'When you roll a success on a Will save against a mental effect, you get a critical success instead.', { traits: ['mental'] })] : []),
     ...(i > 2 ? [upgrade('serene-mutagen-failure', 'will', 'critical_failure', 'failure', 'Your critical failures on Will saves against mental effects become failures instead.', { traits: ['mental'] })] : [])] }),
   { effects: [...penalty(ATTACKS, -1), ...penalty(['spellcasting.*.dc', 'spells.innate_dc'], -1, { situation: 'for offensive spells' }), { target: 'strikes.*.*.damage.*.flat', compute: PER_DIE, args: { by: -1 } }],
-    text: ["The –1 penalty per damage die also applies to spell damage, which isn't on the sheet."] }) },
+    // Every attack roll, as Bendy-Arm Mutagen's same wording means (pm-521-studios, 2027-01-01); print doesn't settle it.
+    text: ['The –1 to attack rolls counts on every attack here. Print ("attack rolls and save DCs of offensive spells") can also be read as spell attacks only.', "The –1 penalty per damage die also applies to spell damage, which isn't on the sheet."] }) },
   { entry_id: 'aee71925-e294-4ac2-8cee-af745a826e9f', active: mutagen('Silvertongue Mutagen', (n) => ({ effects: skills('deception', 'diplomacy', 'intimidation', 'performance').map((s) => item(s, n)) }),
   { effects: [{ target: 'skills.*', value: -2, where: { attribute: 'int' } }, { target: 'skills.{untrained}', compute: UNTRAINED_NOW, args: { rank: 'rank.skills.{untrained}' } }],
     choices: [{ id: 'untrained', options: 'trained_skills', text: "Choose one skill in which you're trained; for the duration, you become untrained in that skill." }] },

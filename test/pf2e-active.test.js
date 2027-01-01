@@ -171,6 +171,8 @@ test('attack drawbacks, Dexterity attacks, and a skill you lose or gain', () => 
   assert.deepEqual([fist(grades('cognitive_mutagen')[0])[1][0], fist(grades('quicksilver_mutagen')[1])[1][0]].map((n) => n - plain), [-2, 2], 'the fist is finesse, and Dexterity is the higher');
   const strong = at(5, [{ target: 'attributes.str', value: 3 }]);
   assert.deepEqual(strikesOf(playing([grades('quicksilver_mutagen')[1]], { result: strong })), strikesOf(playing([], { result: strong })), 'not with Strength');
+  assert.equal(fist(grades('serene_mutagen')[0])[1][0] - plain, -1, 'every attack roll, not only a spell\'s');
+  assert.match(playing([grades('serene_mutagen')[0]]).switches.active[0].text.join(), /can also be read as spell attacks only/);
   assert.deepEqual([plainDamage, fist(grades('serene_mutagen')[0])[2]], ['1d4 bludgeoning', '1d4-1 bludgeoning']);
   const tongue = (picks) => ({ ...grades('silvertongue_mutagen')[0], ...(picks ? { picks } : {}) });
   const open = playing([tongue()], { result: EVERYTHING }).switches.active[0].open[0];
