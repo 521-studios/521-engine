@@ -368,11 +368,14 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   }
   // "Double your weapons' range increments": an unarmed attack isn't a weapon.
   const far = (item, mode) => value('weapons.far_shot') > 0 && String(mode.category ?? item.stat_block?.statistics?.category).toLowerCase() !== 'unarmed';
-  const prepared = new Set(); // two of one bomb for the day are one Strike; character.alchemy has the count
+  // Two of one bomb for the day are one Strike; character.alchemy has the count. A crossed-out one's stays (fc82.110), as any Strike's does, unless another is live.
+  const sameItem = (a) => JSON.stringify([a.record.id, a.record.json?.name]);
+  const prepared = new Set();
+  const livePrepared = new Set(applications.filter((a) => a.via?.prepares?.alchemy && !a.ended && !crossedOut.has(a.path)).map(sameItem));
   for (const a of applications.filter((x) => x.record.strikes).sort(byPath)) {
     if (a.via?.prepares?.alchemy) {
-      const key = JSON.stringify([a.record.id, a.record.json?.name]);
-      if (a.ended || crossedOut.has(a.path) || prepared.has(key)) continue;
+      const key = sameItem(a);
+      if (a.ended || prepared.has(key) || (crossedOut.has(a.path) && livePrepared.has(key))) continue;
       prepared.add(key);
     }
     // A grant shown only while a node is above 0 and nothing else applies its record (the root's Fist, which an
@@ -778,6 +781,11 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // A part of an application crossed out whole (a feat, a class feature, a Strike and its numbers) says so: crossed, the step.
   const whole = new Map((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => [c.app, c.step]));
   for (const p of Object.values(paths)) if (typeof p.app === 'string' && whole.has(p.app)) p.crossed = whole.get(p.app);
+  // paths isn't in the exported file, so a cross step's own entry names its Strikes there (521-Architect, fc82.110).
+  for (const c of doc.character?.crossed ?? []) {
+    const strikes = doc.stat_block.offense.offensive_actions.map((_, i) => `/stat_block/offense/offensive_actions/${i}`).filter((at) => paths[at]?.crossed === c.step);
+    if (strikes.length) c.strikes = strikes;
+  }
   return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))), components, skipped };
 }
 

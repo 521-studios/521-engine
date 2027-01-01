@@ -525,6 +525,7 @@ test('cross (fc82.20): a crossed-out Fist keeps the lines on its own nodes; its 
   const { json, paths } = characterDocument(r, { name: 'X' });
   assert.deepEqual(json.stat_block.offense.offensive_actions, plain.json.stat_block.offense.offensive_actions, 'not a +0 attack');
   assert.equal(paths['/stat_block/offense/offensive_actions/0'].crossed, G(1));
+  assert.deepEqual([json.character.crossed[0].strikes, plain.json.character.crossed], [['/stat_block/offense/offensive_actions/0'], undefined], 'the file says so too');
   assert.deepEqual([play(run()).switches.damage_types, play(r).switches.damage_types], [[{ type: 'bludgeoning', on: true }], []]);
   assert.deepEqual(play(run(brawler)).switches.situations.map((x) => x.against), ['undead']);
   assert.deepEqual(play(run(brawler, cross)).switches.situations, []);

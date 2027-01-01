@@ -2420,7 +2420,7 @@
           }
         },
         "crossed": {
-          "description": "Each cross step that counts, by step id (fc82.20): what's crossed out, which stays on the sheet struck through and doesn't count. Left out when there are none.",
+          "description": "Each cross step that counts, by step id (fc82.20): what's crossed out, which stays on the sheet struck through and doesn't count. A crossed-out Strike stays in offensive_actions with its numbers: strikes names it. Left out when there are none.",
           "type": "array",
           "items": {
             "type": "object",
@@ -2444,6 +2444,15 @@
               },
               "line": {
                 "type": "object"
+              },
+              "strikes": {
+                "description": "JSON pointers to this step's Strikes, which stay in offensive_actions with their numbers. A Strike named here doesn't count: draw it struck through, and don't offer it to roll or let it use up an item. Left out when there are none.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^/stat_block/offense/offensive_actions/[0-9]+$"
+                }
               }
             },
             "additionalProperties": false
