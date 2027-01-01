@@ -178,6 +178,12 @@ export function withPrerequisites(result) {
     // The Snarecrafter archetype, Player Core 2 p. 216: "If you are a ranger, you can use Survival instead of Crafting for all prerequisites".
     const survival = isClass('ranger') && list(a.record.json.feat.archetype).some((x) => x?.link?.['game-obj'] === 'Archetypes' && x.link.aonid === 265);
     // true, false, or undefined: not known.
+    const focused = (test) => {
+      const paths = new Set(has.filter((y) => !gone.has(y.parent)).map((y) => y.path));
+      return list(result.held?.['spells.focus']).some((e) => test(e) && list(e.sources).some((s) => { const at = s.slice(s.lastIndexOf('@') + 1); return paths.has(pickedOn.get(at) ?? at); }));
+    };
+    // A prerequisite that is only the name of a class feature or focus spell you have ("flurry of blows", "**Inner Upheaval**"). One you don't have stays unread.
+    const named = (text) => { const n = lower(plain(text)); return has.some((y) => y.record.type === 'class_feature' && nameOf(y) === n) || focused((e) => lower(e.name) === n); };
     const holds = (x) => {
       if (!x) return undefined;
       if (x.attribute) return attributeAt(x.attribute) >= x.min;
@@ -188,8 +194,7 @@ export function withPrerequisites(result) {
       // Warden spells: a focus spell the character has as a Ranger, whatever its traits (vindicator's mark has none). One picked on
       // a feat that's crossed out isn't on the sheet, so it doesn't count.
       if (x.focus) {
-        const paths = new Set(has.filter((y) => !gone.has(y.parent)).map((y) => y.path));
-        return list(result.held?.['spells.focus']).some((e) => e.class === x.focus && list(e.sources).some((s) => { const at = s.slice(s.lastIndexOf('@') + 1); return paths.has(pickedOn.get(at) ?? at); }))
+        return focused((e) => e.class === x.focus)
           || (maybe(has, x.focus === 'monk' ? 'qi spell' : 'warden spell') ? undefined : false);
       }
       const { link, name } = x;
@@ -215,7 +220,7 @@ export function withPrerequisites(result) {
       const got = atoms?.map(holds) ?? [undefined];
       const met = any ? got.includes(true) || (got.includes(undefined) ? undefined : false) : !got.includes(false) && (got.includes(undefined) ? undefined : true);
       if (met === false) lacks.push(plain(text));
-      else if (met === undefined) unread.push(plain(text));
+      else if (met === undefined && !named(text)) unread.push(plain(text));
     }
     if (lacks.length) marks.push({ code: 'prerequisite', app: a.path, text: lacks.join('; '), kind: 'rule', ...(a.why !== undefined ? { why: a.why } : {}) });
     if (unread.length) prerequisites.push({ app: a.path, unread });

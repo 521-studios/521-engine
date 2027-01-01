@@ -11,7 +11,7 @@ import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const MONK = read('classes/player_core_2/monk');
-const FEATS = Object.fromEntries('crane_stance dragon_stance monastic_archer_stance monastic_weaponry mountain_stance qi_spells stumbling_stance tiger_stance wolf_stance dancing_leaf elemental_fist shooting_stars_stance cobra_stance guarded_movement harmonize_self flying_kick'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
+const FEATS = Object.fromEntries('crane_stance dragon_stance monastic_archer_stance monastic_weaponry mountain_stance qi_spells stumbling_stance tiger_stance wolf_stance dancing_leaf elemental_fist shooting_stars_stance cobra_stance guarded_movement harmonize_self flying_kick stunning_blows'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
 const [INNER_UPHEAVAL, QI_RUSH, FIST, KAMA, LONGBOW, SHORTBOW, CLUB, LONGSWORD, CLOTHES, CHAIN, WRAPS] = ['spells/player_core_2/inner_upheaval', 'spells/player_core_2/qi_rush', 'weapons/player_core/fist', 'weapons/player_core/kama', 'weapons/player_core/longbow', 'weapons/player_core/shortbow', 'weapons/player_core/club', 'weapons/player_core/longsword', 'armor/player_core/explorers_clothing', 'armor/player_core/chain_mail', 'equipment/gm_core/handwraps_of_mighty_blows'].map(read);
 const published = new Map([MONK, INNER_UPHEAVAL, QI_RUSH, FIST, KAMA, LONGBOW, SHORTBOW, CLUB, LONGSWORD, CLOTHES, CHAIN, WRAPS, ...Object.values(FEATS)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
@@ -130,12 +130,12 @@ test('qi spells: a tradition, a spell, Wisdom, and the ranks of Monk Expertise a
   assert.deepEqual([monk({ level: 9 }).doc().character.spellcasting, block(monk({ level: 9 }))], [undefined, undefined], 'no qi spells, no numbers');
 });
 
-test('prerequisites: Shooting Stars Stance needs Monastic Weaponry, Harmonize Self Qi Spells; a spell one (Elemental Fist) is asked, not checked', () => {
+test('prerequisites: Shooting Stars Stance needs Monastic Weaponry, Harmonize Self Qi Spells; a focus spell or class feature you have is met, one you lack is asked', () => {
   const checks = (...feats) => { const r = withPrerequisites(monk({ level: 4, feats })); return [r.marks.filter((m) => /prereq/i.test(m.code ?? '')).length, r.prerequisites.flatMap((p) => p.unread).length]; };
   const qi = (spell) => ['qi_spells', { tradition: 'divine', spell }];
   assert.deepEqual([checks('crane_stance', 'shooting_stars_stance'), checks('monastic_weaponry', 'shooting_stars_stance')], [[1, 0], [0, 0]]);
   assert.deepEqual([checks('crane_stance', 'dancing_leaf', 'harmonize_self'), checks(qi(QI_RUSH), 'dancing_leaf', 'harmonize_self')], [[1, 0], [0, 0]]);
-  assert.deepEqual([checks(qi(QI_RUSH), 'elemental_fist'), checks(qi(INNER_UPHEAVAL), 'elemental_fist')], [[0, 1], [0, 1]]);
+  assert.deepEqual([checks(qi(QI_RUSH), 'elemental_fist'), checks(qi(INNER_UPHEAVAL), 'elemental_fist'), checks('crane_stance', 'stunning_blows')], [[0, 1], [0, 0], [0, 0]]);
 });
 
 test('what has no number is said, and a reviewed feat leaves no line', () => {

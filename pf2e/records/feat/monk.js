@@ -17,7 +17,7 @@ const KINDS = ['simple', 'martial'];
 export default [
   stance('31ce4890-e3f0-40eb-a49f-f8aa02d64075', 'Crane Stance', 'crane_wing', `${UNARMORED} The only Strikes you can make are crane wing attacks. While in Crane Stance, reduce the DC for High Jump and Long Jump by 5, and when you Leap, you can move an additional 5 feet horizontally or 2 feet vertically.`,
     [on('Crane Stance', 'ac', 1, 'circumstance')]),
-  stance('9002a3d4-6c86-48a1-897d-a48e5997428a', 'Dragon Stance', 'dragon_tail', `${UNARMORED} You can make dragon tail attacks only in this stance. While in Dragon Stance, you can ignore the first square of difficult terrain while Striding.`),
+  stance('9002a3d4-6c86-48a1-897d-a48e5997428a', 'Dragon Stance', 'dragon_tail', `${UNARMORED} While in Dragon Stance, you can make dragon tail attacks, and you can ignore the first square of difficult terrain while Striding.`),
   // Monastic Archer Stance: the longbow, the shortbow and any simple and martial bow with the monk trait.
   { ...stance('8d6d9d89-9103-449b-a455-de799e87fb8b', 'Monastic Archer Stance', undefined, 'You must be unarmored and wielding a longbow, a shortbow, or a bow with the monk trait to enter this stance. While in this stance, the only Strikes you can make are those using longbows, shortbows, or bows with the monk trait. You can use Flurry of Blows with these bows. You can use your other monk feats or monk abilities that normally require unarmed attacks with these bows when attacking within half the first range increment (normally 50 feet for a longbow and 30 feet for a shortbow), so long as the feat or ability doesn\'t require a single, specific Strike.',
     [{ weapon: 'longbow' }, { weapon: 'shortbow' }, ...KINDS.map((category) => ({ group: 'bow', traits: 'monk', category }))].map((where) => trained('monk.strikes', where))), nodes: NODES },
@@ -34,7 +34,7 @@ export default [
     [on(MOUNTAIN, 'ac', 4), { target: 'ac', compute: DEX_LOST, situation: `in ${MOUNTAIN}` }, ...['speed', ...SPEEDS.map((s) => `speed.${s}`)].map((s) => on(MOUNTAIN, s, -5)),
       ...['ac', 'saves.fortitude', 'saves.reflex', 'saves.will'].map((target) => ({ target, value: 2, bonus_type: 'circumstance', situation: MOVED }))]),
   // Qi Spells: the first one, so the tradition is picked here.
-  { entry_id: '5d88a0c9-544a-48b8-ad2c-7b6b3f0452be', nodes: { 'monk.first_qi': { list: true }, 'spellcasting.monk.tradition': { list: true } }, effects: QI,
+  { entry_id: '5d88a0c9-544a-48b8-ad2c-7b6b3f0452be', nodes: { 'spellcasting.monk.tradition': { list: true } }, effects: QI,
     choices: [
       { id: 'tradition', level: 1, text: 'When you gain your first qi spell, you decide whether your qi spells are divine or occult spells.', options: [['divine', 'Divine'], ['occult', 'Occult']].map(([id, name]) => ({ id, name,
         effects: [{ target: 'spellcasting.monk.tradition', op: 'add', entry: { id, name } }, { target: `tradition.${id}`, value: 1 }] })) },
@@ -42,8 +42,8 @@ export default [
     ] },
   stance('50fac5c9-95fd-487e-a646-abdcd9965eff', 'Stumbling Stance', 'stumbling_swing', 'The only Strikes you can make are stumbling swing unarmed attacks. If an enemy hits you with a melee Strike while in this stance, it becomes off-guard against the next stumbling swing Strike you make against it before the end of your next turn.',
     [{ target: 'skills.deception', value: 1, bonus_type: 'circumstance', situation: 'to Feint, in Stumbling Stance' }]),
-  stance('8cb1c805-0ba4-484d-ac0a-a5d25d352044', 'Tiger Stance', 'tiger_claw', `${UNARMORED} You can make tiger claw attacks only in this stance. On a critical success with your tiger claws, if you deal damage, the target takes 1d4 persistent bleed damage. As long as your Speed is at least 20 feet while in Tiger Stance, you can Step 10 feet.`),
-  stance('177b1dd7-64c9-4063-bbb0-f5211a13663c', 'Wolf Stance', 'wolf_jaw', `${UNARMORED} You can make wolf jaw unarmed attacks only in this stance. If you're flanking a target while in Wolf Stance, your wolf jaw unarmed attacks also gain the trip trait.`),
+  stance('8cb1c805-0ba4-484d-ac0a-a5d25d352044', 'Tiger Stance', 'tiger_claw', `${UNARMORED} While in Tiger Stance, you can make tiger claw attacks. On a critical success with your tiger claws, if you deal damage, the target takes 1d4 persistent bleed damage. As long as your Speed is at least 20 feet while in this stance, you can Step 10 feet.`),
+  stance('177b1dd7-64c9-4063-bbb0-f5211a13663c', 'Wolf Stance', 'wolf_jaw', `${UNARMORED} While in Wolf Stance, you can make wolf jaw unarmed attacks. If you're flanking a target while in Wolf Stance, your wolf jaw unarmed attacks also gain the trip trait.`),
   // Dancing Leaf
   { entry_id: 'b6b25569-4615-4a7c-832b-ecc448cda404', effects: [says('Dancing Leaf', "When you Leap or succeed at a High Jump or Long Jump, increase the distance you jump by 5 feet. When calculating the damage you take from falling, don't count any distance fallen while you are adjacent to a wall.")] },
   // Elemental Fist

@@ -49,7 +49,7 @@ export default [
   stance('wolf_jaw', 'Wolf Jaw', 119, 8, 'piercing', ['Agile', 'Backstabber', 'Finesse', 'Nonlethal']),
   // Venomous (p. 119): "an additional 1 persistent poison damage. This increases to 2 persistent poison damage if the weapon has a greater striking rune",
   // which is 3 weapon dice. ponytail: a feature that gives always-on weapon dice would read as the rune; none does.
-  stance('cobra_fang', 'Cobra Fang', 120, 4, 'piercing', ['Agile', { name: 'Deadly', value: 'd10' }, 'Finesse', 'Venomous'], {
+  stance('cobra_fang', 'Cobra Fang', 121, 4, 'piercing', ['Agile', { name: 'Deadly', value: 'd10' }, 'Finesse', 'Venomous'], {
     mode: { damage: [{ damage_type: 'piercing', dice_count: 1, die_size: 4, formula: '1d4', subtype: 'attack_damage', type: 'stat_block_section' }, { damage_type: 'poison', formula: '1', persistent: true, subtype: 'attack_damage', type: 'stat_block_section' }] },
     effects: [{ target: 'strikes.{app}.melee.damage.1.flat', compute: BY_RANK, args: { rank: 'strikes.{app}.melee.damage.0.count', by: [0, 0, 0, 1, 1] } }] }),
 ];
