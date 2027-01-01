@@ -199,7 +199,8 @@ export default [
   // Hag Claws.
   { entry_id: 'e89f889f-bd9d-47e4-ad0f-736c5a2c5c69', grants: [attack('hag_claws')] },
   // Hag's Sight; the Dromaar's Orc Sight, p. 83; the Nephilim's Nephilim Eyes, p. 80.
-  ...['47430d3a-aae1-4112-a30a-bc25a20230ed', '48c34bb3-61b6-487b-9f7c-867727d00a74', '27c118ca-f16f-42ce-9f7e-00e9526f498a'].map((entry_id) => ({ entry_id, effects: [DARKVISION] })),
+  ...['47430d3a-aae1-4112-a30a-bc25a20230ed', '27c118ca-f16f-42ce-9f7e-00e9526f498a'].map((entry_id) => ({ entry_id, effects: [DARKVISION] })),
+  { entry_id: '48c34bb3-61b6-487b-9f7c-867727d00a74', effects: [DARKVISION, says('orc_sight', 'Orc Sight', 'In darkness, you see in black and white only.')] },
   // Called.
   { entry_id: 'dd2c04fc-7af3-45db-8b79-f6238a220b09', effects: [circumstance('saves.will', 1, { against: 'mental effects' }),
     ...better(['will'], 'called', 'If you roll a success on your saving throw against a mental effect that would make you controlled, you get a critical success instead.', { traits: ['mental'], against: 'effects that would control you' })] },

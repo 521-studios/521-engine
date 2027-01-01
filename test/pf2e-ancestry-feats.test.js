@@ -10,6 +10,7 @@ import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
 import { OVERLAYS } from '../pf2e/records/index.js';
 import { checkUserRecord } from '../src/user.js';
 import { applyStep } from '../pf2e/apply.js';
+import { degreeOf } from '../pf2e/degrees.js';
 import ancestryFeats from '../pf2e/records/feat/ancestry.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { RECORDS } from './fixtures/character/pf2e-records.js';
@@ -77,7 +78,7 @@ test('weapon familiarity: a martial weapon with the trait, and each named one, c
     const node = r.graph.names().find((n) => n.startsWith(`strikes.${id(40)}.`) && n.endsWith('.familiar'));
     return [r.n(node), r.n(node.replace(/familiar$/, 'critical_specialization'))].map((x) => x > 0);
   };
-  for (const [start, trait, names] of [['4e95', 'Dwarf', ['Battle Axe', 'Pick', 'Warhammer']], ['6789', 'Gnome', ['Glaive', 'Kukri']], ['19bd', 'Goblin', []]]) {
+  for (const [start, trait, names] of [['4e95', 'Dwarf', ['Battle Axe', 'Pick', 'Warhammer']], ['6789', 'Gnome', ['Glaive', 'Kukri']], ['19bd', 'Goblin', []], ['2043', 'Halfling', ['Sling', 'Shortsword']], ['c51d', 'Orc', ['Falchion', 'Greataxe']]]) {
     assert.deepEqual([1, 4, 5].map((l) => strike(start, 'Thing', trait, l)), [[true, false], [true, false], [true, true]], trait);
     for (const n of names) assert.deepEqual(strike(start, n, undefined, 5), [true, true], n);
     assert.deepEqual([strike(start, 'Other', undefined, 5), strike(start, 'Other', 'Elf', 5)], [[false, false], [false, false]], trait);
@@ -179,7 +180,7 @@ test('the other Lore feats, and skills that give another only when already train
   for (const [start, skills, lore] of [['511f', ['acrobatics', 'stealth'], 'halfling_lore'], ['f988', ['nature', 'stealth'], 'leshy_lore'], ['73e0', ['athletics', 'survival'], 'orc_lore'], ['d565', ['deception', 'occultism'], 'hag_lore'],
     ['2e57', ['nature'], 'nature'], ['ace3', ['society'], 'society'], ['7db3', ['deception'], 'legal_lore'], ['152a', ['athletics'], 'athletics'], ['1bf1', ['performance'], 'performance']]) {
     const r = on(start);
-    assert.deepEqual([...skills, lore].map((s) => r.n(`rank.skills.${s}`) > 0), [...skills, lore].map(() => true), start);
+    assert.deepEqual([...skills, lore].map((s) => r.n(`rank.skills.${s}`)), [...skills, lore].map(() => 1), start);
     // The Fighter's own: Stealth from its heritage and Athletics from its class, never the class's free picks (Acrobatics, Survival).
     const had = skills.filter((x) => ['stealth', 'athletics'].includes(x)).length;
     assert.deepEqual([r.n(`feat.${id(1)}.replaced`), r.open.includes(`${id(1)}/skill`)], [had, had > 0], start);
@@ -255,10 +256,20 @@ test('saves, skills and Speed of the second batch', () => {
   for (const t of ['acid', 'cold', 'electricity', 'fire', 'sonic']) assert.equal(on('7439', 5, [['damage', t]]).n(`resistances.${t}`), 5, t);
 });
 
+test('a success becomes a critical success on the printed saves only, against the printed effects only', () => {
+  const up = (start, more, degree = 15) => ['fortitude', 'reflex', 'will'].map((s) => degreeOf({ total: degree, dc: 15, die: 10, adjustments: on(start).held[`degrees.saves.${s}`], ...more }));
+  const [yes, no] = ['critical_success', 'success'];
+  for (const start of ['5d52', 'eae9']) assert.deepEqual([up(start, { traits: ['emotion'] }), up(start, {}), up(start, { traits: ['emotion'] }, 14)], [[yes, yes, yes], [no, no, no], ['failure', 'failure', 'failure']], start);
+  const control = ['effects that would control you'];
+  assert.deepEqual([up('dd2c', { traits: ['mental'], against: control }), up('dd2c', { traits: ['mental'] }), up('dd2c', { against: control })], [[no, no, yes], [no, no, no], [no, no, no]], 'Called');
+  assert.deepEqual([up('6f75', { against: ['effects that would make you grabbed, immobilized, or restrained'] }), up('6f75', {})], [[yes, yes, yes], [no, no, no]], 'Unfettered Halfling');
+});
+
 test('innate spells once a day, darkvision, languages and the feats given', () => {
   assert.deepEqual(innate(on('22ff', 5)), [['Arcane', [[undefined, 1, [['charm', 1463]]]]]]);
   for (const [name, aonid] of [['bless', 1451], ['bane', 1447]]) assert.deepEqual(innate(on('16ff', 5, [['spell', name]])), [['Divine', [[undefined, 1, [[name, aonid]]]]]]);
   for (const start of ['4743', '48c3', '27c1']) assert.ok(on(start).held.senses.some((e) => e.id === 'darkvision'), start);
+  assert.match(says(on('48c3'), 'Orc Sight'), /black and white/);
   assert.ok(on('ace3').held.languages.some((e) => e.id === 'empyrean') && on('ace3').open.includes(`${id(1)}/multilingual/languages`), 'Angelkin');
   for (const [start, grant] of [['71a6', 'shameless-request'], ['d6ed', 'steady-balance'], ['28d8', 'charming-liar'], ['19d4', 'diehard'], ['7db3', 'lie-to-me'], ['1bf1', 'impressive-performance'], ['c758', 'additional-lore'], ['9fb4', 'adopted-ancestry']])
     assert.ok(on(start).applications.some((a) => a.path === `${id(1)}/${grant}`), start);
