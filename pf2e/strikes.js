@@ -23,7 +23,7 @@ const traitId = (name) => id(String(name ?? '').replace(/\s+(\d|d\d).*$/i, ''));
 // The keys of a Strike's data (fc82.19), on its attack, map2 and map3 nodes and its damage components, for where:
 // { target: 'strikes.*.*.attack', where: { group: 'sword' } }; a trait matches when traits includes it, and agile is true or false, since where can't say "not agile". main: true is on the main damage component only (never persistent or splash), and printed_die its die before any rule changes it; rage is on Rage's own damage of another type (subclass/barbarian.js). The character
 // document leaves them out of attack_damage.
-export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'agile', 'kind', 'attribute', 'main', 'printed_die', 'rage', 'stratagem', 'strategic', 'precise', 'precise_strike'];
+export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'agile', 'kind', 'attribute', 'main', 'printed_die', 'rage', 'stratagem', 'strategic', 'ongoing', 'precise', 'precise_strike'];
 
 // A printed damage entry as a component's dice: '1d6' is { count: 1, die: 6 }; a flat '1' (Blowgun, Dart Umbrella) is
 // { count: 0, die: 0, flat: 1 }. One with no formula or type ('varies', the Alchemical Bomb) is none.
