@@ -3,7 +3,7 @@
 // (fc82.2), so an overlay never repeats a printed field.
 import { NO_RULES, OVERLAYS } from './records/index.js';
 import { FIELD_TEXT_ONLY, INCREASE_LEVELS, MYSTERY_FEAT, STYLE_FEAT, INSTINCT_TEXT_ONLY, ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
-import { BY_RANK, CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
+import { BY_RANK, CLASS_HP, SKILL_SLOTS, PROFICIENCY, WHEN_RANKED } from './modules.js';
 import { HUNTED_PREY, OFF_GUARD, defaultStrikes, strikeRules } from './strikes.js';
 import { itemRunes } from './apply.js';
 import { bombMode, bombVariant, isBomb } from './bombs.js';
@@ -753,7 +753,7 @@ function deityRules(published) {
     // The Avenger racket's: a critical hit's specialization while the target is off-guard, and sneak attack against your prey with one that
     // sneak attack doesn't already reach.
     effects.push(...ids.flatMap((weapon) => [{ target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', where: { weapon }, against: OFF_GUARD },
-      ...['dice', 'more'].map((n) => ({ target: 'strikes.*.*.sneak_attack', from: `sneak_attack.${n}`, where: { weapon, sneaks: false }, against: HUNTED_PREY }))].map((e) => ({ ...e, if_on: [AVENGER_RACKET] }))));
+      ...[{ from: 'sneak_attack.dice' }, { compute: WHEN_RANKED, args: { node: 'sneak_attack.dice', rank: 'sneak_attack.dice', min: 1, value: 'sneak_attack.more' } }].map((e) => ({ target: 'strikes.*.*.sneak_attack', ...e, where: { weapon, sneaks: false }, against: HUNTED_PREY }))].map((e) => ({ ...e, if_on: [AVENGER_RACKET] }))));
     // Whether one is simple or unarmed: the deity prints no category, so the host's weapons list gives it.
     effects.push({ target: 'favored.simple', value: 1, ...(unarmed ? {} : { if_listed: { list: 'weapons', id: ids[0], category: ['simple', 'unarmed'] } }) });
   }

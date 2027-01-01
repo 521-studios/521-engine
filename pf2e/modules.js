@@ -75,7 +75,7 @@ const armorCheck = ({ graph, args }) => {
 
 // A grant that counts with a rank (fc82.17): value (1) while its node is set and the rank is at least min. Critical specialization
 // for the Fighter's Weapon Mastery (critical_specialization.master, min 3), and Flurry's 17th-level penalties (fc82.64).
-const whenRanked = ({ graph, args }) => (graph.resolve(args.node) > 0 && graph.resolve(args.rank) >= args.min ? args.value ?? 1 : 0);
+const whenRanked = ({ graph, args }) => (graph.resolve(args.node) > 0 && graph.resolve(args.rank) >= args.min ? (typeof args.value === 'string' ? graph.resolve(args.value) : args.value ?? 1) : 0);
 
 // A finesse Strike under conditions (fc82.29 part 2, 521-Architect): the attack uses Strength or Dexterity, whichever is
 // better after every penalty, and status penalties don't stack, so which is better depends on frightened and sickened too.
@@ -189,7 +189,7 @@ export const MODULES = { 'cmp:2df31b988d51': slyStriker, 'cmp:082031233884': con
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
   'cmp:b06d357768fe': weaponSpecialization,
   'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed,
-  'cmp:3569ab09f1df': splashInstead, 'cmp:447aa816e94c': whenNode, 'cmp:e59d9f47ca56': whenRanked, 'cmp:ccb3cb8ff29f': armorCheck,
+  'cmp:3569ab09f1df': splashInstead, 'cmp:447aa816e94c': whenNode, 'cmp:5812672af5ba': whenRanked, 'cmp:ccb3cb8ff29f': armorCheck,
   'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
@@ -222,7 +222,7 @@ export const WEAPON_SPECIALIZATION = 'cmp:b06d357768fe';
 export const DEX_CAP = 'cmp:74d8361084bb';
 export const ARMOR_SPEED = 'cmp:171ff5eba391';
 export const WHEN_NODE = 'cmp:447aa816e94c';
-export const WHEN_RANKED = 'cmp:e59d9f47ca56';
+export const WHEN_RANKED = 'cmp:5812672af5ba';
 export const ARMOR_CHECK = 'cmp:ccb3cb8ff29f';
 export const FINESSE_CLUMSY = 'cmp:d52e2cb5e2b4';
 export const FINESSE_ENFEEBLED = 'cmp:2cc420320f42';

@@ -301,6 +301,10 @@ test('its favored weapon: sneak attack only against off-guard prey, and critical
   const flail = favoring('flail', 1);
   assert.deepEqual(all(rogue({ deity: flail, wields: FLAIL, level: 5 })), ['0 0', '0 1', '0 0', '2 1']);
   assert.deepEqual(all(rogue({ wields: FLAIL, level: 5 })), ['0 0', '0 0', '0 0', '0 0'], 'not the deity\'s weapon');
+  // Analyze Weakness's dice (fc82.99) come only with sneak attack's own.
+  const lines = (effects) => [{ kind: 'give', id: id(60), v: 1, params: { record: { json: { name: 'Mine', effects } } } }];
+  const more = { target: 'sneak_attack.more', value: 2 };
+  assert.deepEqual([[more], [more, { target: 'sneak_attack.dice', value: -2 }]].map((e) => dice(rogue({ deity: flail, wields: FLAIL, level: 5, more: lines(e) }), [guard, prey])), ['4', '0']);
   // One it reaches anyway doesn't get the dice twice.
   assert.deepEqual(all(rogue({ deity: favoring('dagger', 2), wields: DAGGER, level: 1 })), ['0 0', '1 1', '0 0', '1 1']);
   const offered = (r) => play(r, {}).switches.situations.map((s) => s.against).filter(Boolean);
