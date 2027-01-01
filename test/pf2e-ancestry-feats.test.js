@@ -154,21 +154,21 @@ test('Adapted Cantrip and Adaptive Adept: another tradition\'s spell among each 
     spell: { name, rank: 1, spell_type: type, traits: type === 'cantrip' ? [{ name: 'Cantrip' }] : [], spell_access: traditions.map((t) => ({ access_type: 'tradition', name: t })) } }; published.set(p['entry-id'], p); return p; };
   const TWO = { arcane: 'occult', divine: 'arcane', occult: 'primal', primal: 'divine' };
   const both = (cls, tradition, { other = TWO[tradition], cantrip, adept, patron, more = [] } = {}) => {
-    const c = read(`classes/player_core/${cls}`);
+    const c = read(`classes/${cls === 'sorcerer' ? 'player_core_2' : 'player_core'}/${cls}`);
     published.set(c['entry-id'], c);
     if (patron) published.set(patron['entry-id'], patron);
     const own = [spell('New Cantrip', 'cantrip', other), spell('New Spell', 'spell', other)];
     const pick = (n, slot, p) => ({ kind: 'choice', id: id(n), v: 1, params: { slot, pick: p['entry-id'] ? refOf(p) : p } });
     const give = (n, start) => ({ kind: 'give', id: id(n), v: 1, params: { record: { entry_id: entry(start) }, level: 1 } });
-    const r = build(known.get('pf2e:rules:character'), [pick(1, 'root/level', { number: 5 }), pick(2, 'root/class', c), ...(patron ? [pick(3, `${id(2)}/patron/patron`, patron)] : []), give(4, '53c9'), give(5, 'f7c7'),
+    const r = build(known.get('pf2e:rules:character'), [pick(1, 'root/level', { number: 5 }), pick(2, 'root/class', c), ...(patron ? [pick(3, `${id(2)}/${cls === 'sorcerer' ? 'bloodline/bloodline' : 'patron/patron'}`, patron)] : []), give(4, '53c9'), give(5, 'f7c7'),
       pick(6, `${id(4)}/tradition`, { value: other }), pick(7, `${id(4)}/cantrip-${cls}`, cantrip ?? own[0]), pick(8, `${id(5)}/spell-${cls}`, adept ?? own[1]), ...more.map(([slot, p], i) => pick(9 + i, slot, p))], recordFor, { registry: REGISTRY, lists: LISTS });
     return Object.assign(r, { codes: r.marks.filter((m) => m.code !== 'given').map((m) => [m.code, m.reason]), learned: (r.held[`spellcasting.${cls}.learned`] ?? []).map((e) => e.id) });
   };
   const SHADOW = read('subclasses/player_core/starless_shadow');
-  for (const [cls, tradition, rest] of [['bard', 'occult'], ['cleric', 'divine'], ['druid', 'primal'], ['wizard', 'arcane'], ['witch', 'occult', { patron: SHADOW }]]) {
+  for (const [cls, tradition, rest] of [['bard', 'occult'], ['cleric', 'divine'], ['druid', 'primal'], ['wizard', 'arcane'], ['witch', 'occult', { patron: SHADOW }], ['sorcerer', 'occult', { patron: read('subclasses/player_core_2/hag') }]]) {
     const r = both(cls, tradition, rest);
     assert.deepEqual(r.codes, [], cls);
-    assert.deepEqual(r.learned.filter((x) => /^spell_new_/.test(x)).sort(), ['spell_new_cantrip', cls === 'bard' ? 'spell_new_spell_1' : 'spell_new_spell'], cls);
+    assert.deepEqual(r.learned.filter((x) => /^spell_new_/.test(x)).sort(), ['spell_new_cantrip', ['bard', 'sorcerer'].includes(cls) ? 'spell_new_spell_1' : 'spell_new_spell'], cls);
     // Only your class's choices are there.
     assert.deepEqual(r.open.filter((x) => x.startsWith(`${id(4)}/`) || x.startsWith(`${id(5)}/`)), [], cls);
     assert.deepEqual(both(cls, tradition, { ...rest, other: tradition }).codes, [['off_list', "your class's own tradition"]], cls);
@@ -178,7 +178,7 @@ test('Adapted Cantrip and Adaptive Adept: another tradition\'s spell among each 
     high.spell.rank = 2;
     assert.deepEqual(both(cls, tradition, { ...rest, adept: high }).codes.map(([c]) => c), ['off_list'], `${cls}: a 2nd-rank spell`);
     // It's prepared as any other.
-    if (cls !== 'bard') {
+    if (!['bard', 'sorcerer'].includes(cls)) {
       const from = r.applications.map((a) => a.record).flatMap((x) => x.choices ?? []).find((x) => x.id === 'prepare-cantrips');
       const slot = r.applications.find((a) => a.record.choices?.includes(from));
       const day = from.from.list ? { value: 'spell_new_cantrip' } : published.get('made-New Cantrip');
@@ -187,6 +187,7 @@ test('Adapted Cantrip and Adaptive Adept: another tradition\'s spell among each 
   }
   const bard = both('bard', 'occult');
   assert.deepEqual([bard.graph.resolve('spellcasting.bard.cantrips'), bard.graph.resolve('spellcasting.bard.cantrip_picks')], [5, 4], 'five known, one of them this');
+  assert.equal(both('sorcerer', 'occult', { patron: read('subclasses/player_core_2/hag') }).graph.resolve('spellcasting.sorcerer.cantrip_picks'), 3, "five known, one the bloodline's and one this");
   // A Fighter has no spells of a class: nothing to choose but the tradition.
   const none = on(['53c9', 'f7c7']);
   for (const n of ['Adapted Cantrip', 'Adaptive Adept']) assert.ok(none.not_encoded.some((x) => x.rules.some((l) => l.startsWith(`${n}: only a Bard, Cleric`))), n);
@@ -216,7 +217,7 @@ test('Burn It!: a bomb\'s fire damage by its level, and any persistent fire dama
 
 test('a feat you can take only at 1st level, or not retrain, has a line with print\'s words; a lineage feat has its trait\'s', () => {
   const line = (start, name) => on(start).not_encoded.flatMap((x) => x.rules).filter((l) => l.startsWith(`${name}: "You can`) && l.includes('retrain'));
-  for (const [start, name] of [['1e2c', 'Tusks'], ['e89f', 'Hag Claws'], ['48c3', 'Orc Sight'], ['8c77', 'Elf Atavism'], ['c76e', 'Bestial Manifestation']]) assert.equal(line(start, name).length, 1, name);
+  for (const [start, name] of [['1e2c', 'Tusks'], ['e89f', 'Hag Claws'], ['48c3', 'Orc Sight'], ['8c77', 'Elf Atavism'], ['c76e4b', 'Bestial Manifestation']]) assert.equal(line(start, name).length, 1, name);
   assert.equal(ancestryFeats.filter((o) => o.not_encoded?.some((l) => l.includes(': "You can have only one lineage feat. You can select a lineage feat only at 1st level, and you can’t retrain into or out of these feats."'))).length, 10, 'every Player Core lineage feat');
   assert.match(says(on('d6ed'), 'Anchoring Roots'), /solid surface.*until you move.*only half the normal distance/);
   assert.match(made(entry('53c9')).choices.find((c) => c.id === 'cantrip-bard').text, /If you swap or retrain this cantrip later, you can choose its replacement from the same alternate tradition or a different one\.$/);
@@ -292,8 +293,8 @@ test('unarmed attacks: dice, type, traits, and the Fist that Iron Fists changes'
   assert.deepEqual(pod.slice(0, 4), ['seedpod', 'ranged', '1d4', 'bludgeoning'], 'no Strength on a ranged attack');
   assert.ok(pod[4].some((t) => /30/.test(t)), 'its range increment');
   for (const [pick, die, type, traits] of [['claw', 4, 'slashing', ['agile', 'finesse', 'unarmed', 'versatile p']], ['hoof', 6, 'bludgeoning', ['finesse', 'unarmed']], ['jaws', 6, 'piercing', ['finesse', 'unarmed']], ['tail', 4, 'bludgeoning', ['agile', 'finesse', 'unarmed']]])
-    assert.deepEqual(extra('c76e', [['attack', pick]]), [[pick, 'melee', `1d${die}+4`, type, traits]], pick);
-  assert.deepEqual(extra('c76e'), [], 'none until one is chosen');
+    assert.deepEqual(extra('c76e4b', [['attack', pick]]), [[pick, 'melee', `1d${die}+4`, type, traits]], pick);
+  assert.deepEqual(extra('c76e4b'), [], 'none until one is chosen');
   const fists = (start) => strikesOf(on(start)).filter((a) => a.weapon === 'fist').map((a) => a.traits.map((t) => t.name.toLowerCase()).sort());
   assert.deepEqual(fists('2f42'), [['agile', 'finesse', 'shove', 'unarmed']]);
   assert.ok(fists('6c2d')[0].includes('nonlethal') && !fists('6c2d')[0].includes('shove'));

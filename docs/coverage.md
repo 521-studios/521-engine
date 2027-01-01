@@ -8,18 +8,18 @@ Written by `tools/coverage.mjs` from pfsrd2-data 8dd4865ea9; don't edit it by ha
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All remastered books | 11 of 23 | 70 of 137 (+1) | 8 of 12 | 52 of 198 (+2) | 432 of 1512 (+22) | 43 of 1195 (+1) | 21 of 1226 (+1) |
-| All legacy books | 0 of 20 | 26 of 123 | 2 of 4 | 0 of 223 | 74 of 1609 (+7) | 12 of 1186 | 11 of 987 |
+| All remastered books | 12 of 23 | 81 of 137 (+1) | 8 of 12 | 52 of 198 (+2) | 442 of 1512 (+22) | 43 of 1195 (+1) | 21 of 1226 (+1) |
+| All legacy books | 0 of 20 | 43 of 123 | 2 of 4 | 0 of 223 | 74 of 1609 (+7) | 12 of 1186 | 11 of 987 |
 
 What that hides, in the remastered books:
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All on the sheet | 11 | 62 | 8 | 44 | 189 | 14 | 6 |
-| Partly, with lines for the rest | 0 | 8 | 0 | 8 | 57 | 8 | 2 |
-| Needs nothing on the sheet | 0 | 0 | 0 | 0 | 186 | 21 | 13 |
+| All on the sheet | 12 | 73 | 8 | 44 | 190 | 14 | 6 |
+| Partly, with lines for the rest | 0 | 8 | 0 | 8 | 61 | 8 | 2 |
+| Needs nothing on the sheet | 0 | 0 | 0 | 0 | 191 | 21 | 13 |
 | Only lines | 0 | 1 | 0 | 2 | 22 | 1 | 1 |
-| Not read yet | 12 | 66 | 4 | 144 | 1058 | 1151 | 1204 |
+| Not read yet | 11 | 55 | 4 | 144 | 1048 | 1151 | 1204 |
 
 ## Player Core and Player Core 2 feats
 
@@ -29,14 +29,14 @@ A feat of two classes counts in both.
 |---|---|---|---|
 | Player Core 2: Alchemist | 0 of 15 | 0 of 10 | 0 of 15 |
 | Player Core 2: Ancestry, heritage and lineage | 2 of 133 | 0 of 40 | 1 of 44 |
-| Player Core 2: Archetype | 13 of 136 | 3 of 136 | 2 of 49 |
+| Player Core 2: Archetype | 14 of 136 | 3 of 136 | 2 of 49 |
 | Player Core 2: Barbarian | 17 of 17 | 0 of 29 | 0 of 26 |
 | Player Core 2: Champion | 17 of 17 | 0 of 12 | 0 of 19 |
 | Player Core 2: General and skill | 1 of 40 | 0 of 14 | 0 of 5 |
 | Player Core 2: Investigator | 0 of 17 | 0 of 8 | 0 of 14 |
 | Player Core 2: Monk | 12 of 12 | 0 of 17 | 0 of 26 |
 | Player Core 2: Oracle | 0 of 10 | 0 of 8 | 0 of 15 |
-| Player Core 2: Sorcerer | 0 of 9 | 0 of 9 | 0 of 15 |
+| Player Core 2: Sorcerer | 9 of 9 | 0 of 9 | 0 of 15 |
 | Player Core 2: Swashbuckler | 0 of 23 | 0 of 16 | 0 of 16 |
 | Player Core: Ancestry, heritage and lineage | 118 of 118 | 0 of 36 | 0 of 32 |
 | Player Core: Archetype | 45 of 72 (+1) | 6 of 55 | 1 of 43 |
@@ -93,7 +93,7 @@ Basic weapons, armor and shields have records of their own, which are read from 
 
 | Book | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| Battlecry! | 0 of 2 | 0 of 3 | 1 of 2 | 0 of 5 | 4 of 84 (+1) | 5 of 81 | 1 of 72 |
+| Battlecry! | 0 of 2 | 1 of 3 | 1 of 2 | 0 of 5 | 4 of 84 (+1) | 5 of 81 | 1 of 72 |
 | Claws of the Tyrant |  |  |  |  |  |  | 0 of 19 |
 | Divine Mysteries |  | 6 of 10 | 1 of 2 |  | 3 of 19 | 4 of 20 | 5 of 52 |
 | Draconic Codex |  |  |  | 0 of 5 | 0 of 32 | 0 of 20 | 0 of 14 |
@@ -115,7 +115,7 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Pathfinder #218: Titanbane |  |  |  |  | 0 of 1 | 3 of 6 | 0 of 3 |
 | Pathfinder Adventure Path #219: Lord of the Trinity Star |  |  |  |  |  |  | 0 of 51 |
 | Player Core | 8 of 8 | 35 of 36 (+1) |  | 47 of 49 (+2) | 340 of 385 (+19) | 8 of 232 | 3 of 236 |
-| Player Core 2 | 3 of 8 | 13 of 45 |  | 1 of 57 | 62 of 429 | 3 of 299 | 3 of 244 |
+| Player Core 2 | 4 of 8 | 23 of 45 |  | 1 of 57 | 72 of 429 | 3 of 299 | 3 of 244 |
 | Prey for Death |  | 1 of 1 |  |  | 0 of 2 | 0 of 5 | 0 of 4 |
 | Rage of Elements | 0 of 1 | 0 of 8 | 1 of 1 | 0 of 2 | 3 of 70 | 8 of 57 | 2 of 45 |
 | Rival Academies |  | 4 of 5 | 1 of 1 |  | 2 of 23 (+1) | 4 of 29 | 0 of 14 (+1) |
@@ -130,11 +130,11 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Book | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
 | Absalom, City of Lost Omens |  |  |  | 0 of 5 | 1 of 9 | 0 of 3 | 0 of 1 |
-| Advanced Player's Guide | 0 of 4 | 10 of 37 |  | 0 of 30 | 23 of 389 (+4) | 2 of 286 | 2 of 216 |
+| Advanced Player's Guide | 0 of 4 | 14 of 37 |  | 0 of 30 | 23 of 389 (+4) | 2 of 286 | 2 of 216 |
 | Ancestry Guide |  |  |  | 0 of 63 | 0 of 203 | 1 of 76 | 1 of 95 |
 | Book of the Dead |  | 0 of 1 |  | 0 of 4 | 0 of 39 | 0 of 48 | 0 of 27 |
 | Character Guide |  |  |  | 0 of 24 | 0 of 101 | 0 of 72 | 0 of 31 |
-| Core Rulebook | 0 of 12 | 10 of 49 |  | 0 of 29 | 32 of 340 (+1) | 5 of 209 | 4 of 245 |
+| Core Rulebook | 0 of 12 | 20 of 49 |  | 0 of 29 | 32 of 340 (+1) | 5 of 209 | 4 of 245 |
 | Dark Archive | 0 of 2 | 1 of 12 |  | 0 of 1 | 4 of 76 | 0 of 79 | 0 of 65 |
 | Firebrands |  |  |  |  | 0 of 14 | 0 of 14 | 0 of 4 |
 | Fists of the Ruby Phoenix Hardcover |  |  |  |  |  | 0 of 2 | 0 of 4 |
@@ -166,7 +166,7 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Pathfinder #165: Eyes of Empty Death |  |  |  |  | 0 of 2 | 0 of 2 |  |
 | Pathfinder #166: Despair on Danger Island |  |  |  |  | 1 of 4 | 0 of 9 | 0 of 2 |
 | Pathfinder #167: Ready? Fight! |  |  |  |  |  | 0 of 5 | 0 of 4 |
-| Pathfinder #168: King of the Mountain |  | 0 of 1 |  |  |  |  | 0 of 16 |
+| Pathfinder #168: King of the Mountain |  | 1 of 1 |  |  |  |  | 0 of 16 |
 | Pathfinder #170: Spoken on the Song Wind |  |  |  |  | 0 of 4 | 0 of 4 | 0 of 2 |
 | Pathfinder #171: Hurricane's Howl |  |  |  |  |  | 0 of 1 | 0 of 3 |
 | Pathfinder #172: Secrets of the Temple City |  |  |  |  | 0 of 3 | 0 of 1 | 0 of 1 |
@@ -188,9 +188,9 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Pathfinder #197: Let the Leaves Fall |  |  |  |  |  | 0 of 3 |  |
 | Pathfinder #199: To Bloom Below the Web |  |  |  |  | 0 of 9 | 0 of 4 | 0 of 11 |
 | Secrets of Magic | 0 of 2 | 3 of 18 | 2 of 4 |  | 7 of 74 (+2) | 4 of 61 | 3 of 54 |
-| Stolen Fate Player's Guide |  | 0 of 1 |  |  | 0 of 4 | 0 of 4 |  |
+| Stolen Fate Player's Guide |  | 1 of 1 |  |  | 0 of 4 | 0 of 4 |  |
 | The Fall of Plaguestone |  |  |  |  | 1 of 2 |  |  |
-| The Mwangi Expanse |  | 0 of 1 |  | 0 of 28 | 0 of 51 | 0 of 19 | 0 of 16 |
+| The Mwangi Expanse |  | 1 of 1 |  | 0 of 28 | 0 of 51 | 0 of 19 | 0 of 16 |
 | The Slithering |  |  |  |  | 0 of 3 | 0 of 3 | 0 of 2 |
 | Wake the Dead #2 |  |  |  |  |  | 0 of 1 |  |
 | Wake the Dead #3 |  |  |  |  |  | 0 of 1 |  |

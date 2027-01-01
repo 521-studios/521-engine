@@ -5,12 +5,13 @@ import { familiarity, innateCantrip, RECALL_KNOWLEDGE, TRADITIONS } from '../../
 
 // Adapted Cantrip's and Adaptive Adept's spell goes with the class's own: one choice for each class that casts, there only for yours.
 const ADAPTED = 'feat.adapted_cantrip.tradition';
-const CASTERS = { bard: 'a31a72bd-2bec-4dde-bfff-349c08543f3e', cleric: '4edaa52d-92a0-45d9-8ad2-095324a2b43f', druid: '823fe315-d9ee-4184-9705-e940a65cbe7c', witch: '83e0336b-a7d3-4454-849c-053f085db34e', wizard: '94e5a738-8fdf-490d-9fa2-b5b381132730' };
-const ONLY_THESE = 'only a Bard, Cleric, Druid, Witch or Wizard picks the spell here. For any other class it isn\'t on the sheet';
+const CASTERS = { bard: 'a31a72bd-2bec-4dde-bfff-349c08543f3e', cleric: '4edaa52d-92a0-45d9-8ad2-095324a2b43f', druid: '823fe315-d9ee-4184-9705-e940a65cbe7c', sorcerer: '86c6b11b-b63c-4795-bac1-477a220d8b29', witch: '83e0336b-a7d3-4454-849c-053f085db34e', wizard: '94e5a738-8fdf-490d-9fa2-b5b381132730' };
+const SPONTANEOUS = ['bard', 'sorcerer'];
+const ONLY_THESE = 'only a Bard, Cleric, Druid, Sorcerer, Witch or Wizard picks the spell here. For any other class it isn\'t on the sheet';
 const CASTING = { nodes: Object.fromEntries(Object.keys(CASTERS).map((c) => [`feat.{app}.${c}`, { base: 0 }])),
   effects: Object.entries(CASTERS).map(([c, entry_id]) => ({ target: `feat.{app}.${c}`, value: 1, if_on: [entry_id] })) };
 const adapted = (id, from, text) => Object.keys(CASTERS).map((c) => ({ id: `${id}-${c}`, level: 1, count: { node: `feat.{app}.${c}` },
-  adds: c === 'bard' ? { list: 'spellcasting.bard.learned', rank: 'own', unranked: 'cantrip' } : `spellcasting.${c}.learned`,
+  adds: SPONTANEOUS.includes(c) ? { list: `spellcasting.${c}.learned`, rank: 'own', unranked: 'cantrip' } : `spellcasting.${c}.learned`,
   from: { type: 'spell', not_traits: ['focus'], ...from, any_trait: { list: ADAPTED, empty: "choose Adapted Cantrip's tradition first" }, access: ['uncommon', 'rare', 'unique'] }, text }));
 const SAVES = ['fortitude', 'reflex', 'will'];
 const circumstance = (target, value, situation, more = {}) => ({ target, value, bonus_type: 'circumstance', situation, ...more });
@@ -103,7 +104,7 @@ export default [
   // Otherworldly Magic, p. 48, Adapted Cantrip, p. 63, and Adaptive Adept, p. 64.
   { entry_id: '6b462f1f-b874-49f2-bfa3-c66fc95356bb', choices: [innateCantrip('arcane', 'Choose one cantrip from the arcane spell list. You can cast this cantrip as an arcane innate spell at will.')] },
   { entry_id: '53c928c0-045d-443d-968e-a68d6c63aa10', nodes: { [ADAPTED]: { list: true }, ...CASTING.nodes },
-    effects: [...CASTING.effects, { target: 'spellcasting.bard.cantrip_picks', value: -1, if_on: [CASTERS.bard] }],
+    effects: [...CASTING.effects, ...SPONTANEOUS.map((c) => ({ target: `spellcasting.${c}.cantrip_picks`, value: -1, if_on: [CASTERS[c]] }))],
     choices: [{ id: 'tradition', level: 1, options: TRADITIONS.map((t) => ({ id: t, when: { node: `tradition.${t}`, max: 0, off: "your class's own tradition" } })),
       text: 'Choose one cantrip from a magical tradition other than your own.', effects: [{ target: ADAPTED, op: 'add', entry: { id: '{pick}' } }] },
     ...adapted('cantrip', { traits: ['cantrip'] }, 'If you prepare spells, you can choose this spell when you prepare your cantrips, in addition to your other options. If you have a spell repertoire, replace one of your cantrips known with the chosen spell. You can cast this cantrip as a spell of your class’s tradition. If you swap or retrain this cantrip later, you can choose its replacement from the same alternate tradition or a different one.')],
