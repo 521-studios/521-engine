@@ -56,3 +56,5 @@ Also (fc82.66), from pfsrd2-data at b68f585c0d: the Wellspring Mage in archetype
 Also (fc82.101), from pfsrd2-data at 8dd4865ea9: seven items with item bonuses (Obsidian Goggles, Maestro's Instrument, Mage's Hat, Bracelet of Dashing, Arboreal Boots, Aeon Stone, Artisan's Toolkit) in equipment/.
 
 Also (fc82.103), from pfsrd2-data at 8dd4865ea9: Handwraps of Mighty Blows in equipment/gm_core/.
+
+Also (fc82.98.1), from pfsrd2-data at 8dd4865ea9: the Champion in classes/player_core_2/, its seven causes in subclasses/player_core_2/ and eleven of its feats in feats/player_core_2/.

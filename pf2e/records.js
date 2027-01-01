@@ -455,8 +455,30 @@ function orderRules(published) {
   effects.push({ target: `druid.own_order.${id}`, value: 1 });
   return { nodes: { 'druid.orders': { list: true }, [`druid.own_order.${id}`]: { base: 0 } }, effects, choices: [], grants, not_encoded };
 }
+const RELENTLESS = 'Damage dealt by your relentless reaction gains any holy or unholy trait you have.'; // p. 91, said once for every cause
+// A Champion's cause from print (fc82.98.1, Player Core 2 p. 91): its edicts and anathema, its champion's reaction (a link, whose record has the
+// trigger and the numbers), and the two parts that reaction gains at later levels.
+function causeRules(published) {
+  const s = published?.subclass;
+  if (s?.class !== 'Champion' || s.kind !== 'Cause') return undefined;
+  const [effects, not_encoded] = [[], []];
+  const legacy = published.edition === 'legacy';
+  if (legacy) not_encoded.push(`${published.name}: it's from before the remaster, for champions of that alignment. Not checked`);
+  const say = (id, name, text, level) => effects.push({ target: 'abilities.automatic', op: 'add', ...(level > 1 ? { level } : {}), entry: { id, name, text } });
+  for (const x of list(s.sections)) {
+    const text = typeof x?.text === 'string' ? x.text.replace(/\s+/g, ' ').trim() : '';
+    const acts = list(x?.abilities);
+    for (const a of acts) {
+      if (typeof a?.name === 'string' && a.action_type?.name === 'Reaction' && Number.isInteger(a.link?.aonid)) effects.push({ target: 'abilities.reactive', op: 'add', entry: { id: entryId(a.name), name: a.name, aonid: a.link.aonid, game_obj: a.link['game-obj'] } });
+      else not_encoded.push(`${published.name}: ${a?.name ?? 'an ability'}. Not on the sheet`);
+    }
+    if (text && typeof x.name === 'string') say(`cause_${entryId(x.name)}`, x.level ? x.name : `${x.name} (cause)`, x.name === 'Relentless Reaction' && !legacy ? `${text} ${RELENTLESS}` : text, x.level);
+    else if (!acts.length) not_encoded.push(`${published.name}: ${x?.name ?? 'a part'} prints no text. Not on the sheet`);
+  }
+  return { nodes: {}, effects, choices: [], not_encoded };
+}
 // A subclass whose rules are read from print.
-const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published);
+const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published);
 
 // A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
 // anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored), and its granted spells,
@@ -470,6 +492,13 @@ const SMALL_DIE = new Set(['bladed_gauntlet', 'dagger', 'dart', 'fighting_fan', 
 const FISTS = [1, 356]; // the Fist's AoN ids, Core Rulebook and Player Core
 const ATONE = 'If you gain the opposing trait in some way, you lose the previous trait until you complete an atone ritual.';
 const BENEFITS = { cleric_spells: 'granted spells', divine_font: 'divine font', divine_skill: 'divine skill', domains: 'domains', favored_weapon: 'favored weapon', divine_sanctification: 'divine sanctification' };
+const CHAMPION_ID = 'c404899a-8b83-4177-9ba8-3fa413e809d0';
+// What being holy or unholy is for a Champion, Player Core 2 p. 89.
+const SANCTIFIED_CAUSES = { holy: ['Grandeur', 'Redemption'], unholy: ['Desecration', 'Iniquity'] };
+const SANCTIFIED = {
+  holy: 'You gain the holy trait and add that trait to any Strikes you make. You gain the edict, “Do not knowingly harm innocents or fail to prevent harm to an innocent if your direct intervention could save them” and the anathema “Commit murder.” Even if your game includes behavior outside the Pathfinder baseline (Player Core 397), the acts listed there are anathema to you.',
+  unholy: 'You gain the unholy trait and add that trait to any Strikes you make. You gain the edict, “Do not put another\'s needs before your own or those of your deity” and the anathema “Commit an entirely altruistic act, such as giving something away in charity” and “Put anyone\'s needs before those of your deity.” None of these prevents you from performing acts others might consider helpful, but these acts must be done with the expectation that they ultimately further your own goals or those of your deity. Unholy sanctification and causes are uncommon options.',
+};
 function deityRules(published) {
   const d = published.deity;
   const b = d.devotee_benefits ?? {};
@@ -483,7 +512,9 @@ function deityRules(published) {
 
   const holy = b.divine_sanctification;
   const allowed = list(holy?.options).filter((o) => o === 'holy' || o === 'unholy');
-  const sanctify = (o) => [add('traits', o === 'holy' ? 'Holy' : 'Unholy'), { target: 'abilities.automatic', op: 'add', entry: { id: 'sanctification', name: 'Sanctification', text: ATONE } }];
+  const sanctify = (o) => [add('traits', o === 'holy' ? 'Holy' : 'Unholy'), { target: 'abilities.automatic', op: 'add', entry: { id: 'sanctification', name: 'Sanctification', text: ATONE } },
+    { target: 'abilities.automatic', op: 'add', if_on: [CHAMPION_ID], entry: { id: `${o}_champion`, name: o === 'holy' ? 'Holy' : 'Unholy', text: SANCTIFIED[o] } },
+    ...SANCTIFIED_CAUSES[o].map((name) => ({ target: 'champion.causes', op: 'add', if_on: [CHAMPION_ID], entry: { id: entryId(`${name} (${o})`), name } }))];
   if (holy?.choice === 'must' && allowed.length === 1) effects.push(...sanctify(allowed[0]));
   else if (allowed.length) choices.push({ id: 'sanctification', level: 1, ...(holy.choice === 'must' ? {} : { optional: true }), options: allowed.map((o) => ({ id: o, effects: sanctify(o) })) });
   if (typeof holy?.note === 'string') not_encoded.push(`${published.name}: its divine sanctification: "${holy.note}"`); // a legacy deity prints none
@@ -504,6 +535,7 @@ function deityRules(published) {
   for (const x of named('domains')) onto('deity.domains', x, entryId(x.name));
   for (const x of named('alternate_domains')) onto('deity.alternate_domains', x, entryId(x.name));
   const fonts = [...new Set(named('divine_font').map((x) => entryId(x.name)))].filter((x) => Object.hasOwn(FONTS, x));
+  for (const f of fonts) effects.push({ target: `deity.allows.${f}`, value: 1 }); // a Champion's devotion spell
   if (fonts.length === 1) effects.push(FONTS[fonts[0]]);
   else if (fonts.length) effects.push({ target: 'deity.font_choices', value: 1 });
 
@@ -535,13 +567,16 @@ function deityRules(published) {
 }
 
 // A domain (fc82.54), picked by Domain Initiate: its initial spell is a focus spell. The advanced one is a feat's.
-// ponytail: always the cleric's; give the choice's class once a Champion can pick one.
+// The Cleric's, unless the character is a Champion, whose Deity's Domain makes it a devotion spell.
+// ponytail: by the character's class, so a Champion with the Cleric archetype's Domain Initiate has it as a devotion spell too.
 function domainRules(published) {
   const x = published.domain.domain_spell;
   const ok = typeof x?.name === 'string' && Number.isInteger(x.aonid);
   // A Vindicator's are warden spells (War of Immortals p. 64).
   const vindicator = ok ? [{ target: 'spells.focus', op: 'remove', entry: { id: `cleric:${entryId(x.name)}` } }, wardenSpell(x.name.toLowerCase(), x.aonid), ...WARDEN].map((e) => ({ ...e, if_on: [VINDICATOR_ID, RANGER_ID] })) : [];
-  return { nodes: {}, choices: [], effects: ok ? [{ target: 'spells.focus', op: 'add', entry: { id: `cleric:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'cleric', block: 'Cleric Domain Spells' } }, ...vindicator] : [],
+  const champion = ok ? [{ target: 'spells.focus', op: 'remove', entry: { id: `cleric:${entryId(x.name)}` } },
+    { target: 'spells.focus', op: 'add', entry: { id: `champion:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'champion', block: 'Champion Devotion Spells' } }].map((e) => ({ ...e, if_on: [CHAMPION_ID] })) : [];
+  return { nodes: {}, choices: [], effects: ok ? [{ target: 'spells.focus', op: 'add', entry: { id: `cleric:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'cleric', block: 'Cleric Domain Spells' } }, ...champion, ...vindicator] : [],
     not_encoded: ok ? [] : [`${published.name}: it prints no domain spell with a link. Not on the sheet`] };
 }
 
@@ -903,6 +938,8 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(published?.type === 'domain' && typeof published.name === 'string' ? { entry: { id: entryId(published.name), name: published.name } } : {}),
     // A subclass's class and kind, for a choice's filter (fc82.41): rogue, racket.
     ...(published?.type === 'subclass' ? Object.fromEntries(['class', 'kind'].filter((k) => typeof body?.[k] === 'string').map((k) => [k, entryId(body[k])])) : {}),
+    // A Champion's cause that only a holy or an unholy one can have, "Grandeur (Holy)" (fc82.98.1).
+    ...((t) => (t && body?.kind === 'Cause' ? { traits: [t.toLowerCase()], entry: { id: entryId(published.name), name: published.name } } : {}))(/\((Holy|Unholy)\)$/.exec(published?.name ?? '')?.[1]),
     ...(published?.type === 'archetype' ? (classOf(published.archetype) ? { class: classOf(published.archetype) } : { traits: [UNREAD_PREREQUISITE] }) : {}),
     // nimble and savage are advanced, Ambusher and the rest specialization (fc82.74).
     ...(published?.type === 'companion_advancement' && typeof published.companion_advancement?.kind === 'string' ? { kind: published.companion_advancement.kind } : {}),

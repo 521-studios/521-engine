@@ -284,4 +284,14 @@ export default [
   { entry_id: '5f932c84-41de-469d-8a46-38b85c43643e', name: 'Leshy Glide' },
   { entry_id: '4d9092a9-3892-4a83-919e-13cf63170764', name: 'Ritual Reversion' },
   { entry_id: 'b0e9e854-f158-4b6e-a484-62210c08e855', name: 'Orc Ferocity' },
+  // Champion feats, levels 1 to 4 (Player Core 2 pp. 93-95): each changes what a champion's reaction does when you use it, or is an action of its own.
+  { entry_id: '36275a59-15b4-4787-a0f6-8139b19f5900', name: 'Brilliant Flash' },
+  { entry_id: '48f4c206-a2f7-4372-bc13-4ae0898e50c6', name: 'Defensive Advance' },
+  { entry_id: 'dfeca33b-84d5-49ff-b7ac-91aaf7893c77', name: 'Desperate Prayer' },
+  { entry_id: '966bd380-8bf6-461f-a6c5-5a6d298bef53', name: 'Iron Repercussions' },
+  { entry_id: '9a64516c-75b5-49fb-b174-6bb89123d02c', name: 'Nimble Reprisal' },
+  { entry_id: 'eb79b059-b13f-4fa5-9c5a-cd215b6b381d', name: 'Ongoing Selfishness' },
+  { entry_id: '4f37a9ed-e1b4-4069-ae2c-ff501233d6a9', name: 'Unimpeded Step' },
+  { entry_id: '6c667d06-f5f2-4d59-a04e-7df1b2657dd4', name: 'Vicious Vengeance' },
+  { entry_id: '084ce734-188d-4019-8620-cd81e218e495', name: 'Weight of Guilt' },
 ];

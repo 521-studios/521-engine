@@ -55,7 +55,7 @@ export default {
     ...Object.fromEntries(SKILLS.map((s) => [`deity.trains.${s}`, { base: 0 }])),
     // Its granted spells and domains, for a class's choices to read, and the font: the spells you can put in its slots. Two
     // fonts are a choice, so deity.font_choices is 1 (the count of the class's font choice).
-    'deity.spells': { list: true }, 'deity.domains': { list: true }, 'deity.alternate_domains': { list: true }, 'deity.font': { list: true }, 'deity.font_choices': { base: 0 },
+    'deity.spells': { list: true }, 'deity.domains': { list: true }, 'deity.alternate_domains': { list: true }, 'deity.font': { list: true }, 'deity.font_choices': { base: 0 }, 'deity.allows.heal': { base: 0 }, 'champion.causes': { list: true }, 'deity.allows.harm': { base: 0 },
     // What a doctrine or feat gives Strikes with the favored weapon, and above 0 in simple if one is simple or unarmed.
     'favored.critical': { base: 0 }, 'favored.die_step': { base: 0 }, 'favored.simple': { base: 0 },
     // 1 for each Multilingual feat, which gives a Nomadic Halfling another language (fc82.40).
