@@ -5,6 +5,9 @@ const ref = (name, entry_id, game_id, page, book) => ({ name, entry_id, game_id,
 const feature = (id) => `pf2e:class-feature:fighter:${id}`;
 const TRAINS = ['acrobatics', 'athletics'];
 const TYPES = ['bludgeoning', 'piercing', 'slashing'];
+// Its feats that change its weakness, or the other types' resistance (feat/fighter_human_elf.js has the rest).
+const SPEAR_OF_DOOM = '71654fe1-79ca-45b9-a9fc-e82de70507fc';
+const ONLY_MY_DOOM = 'd61ad7ca-ed08-4f6b-b773-7d3516a6ac99';
 const HEAVY = { name: 'Heavy armor', effects: ['rank.armor.heavy'] };
 const group = (id, level, value) => ['spear', 'polearm'].flatMap((g) => [['weapon_groups', value], ['weapon_groups_advanced', value - 1]].map(([n, v]) => ({ target: `rank.${n}.${g}`, op: 'rank', value: v, level, if_on: [feature(id)] })));
 
@@ -22,8 +25,10 @@ export default {
   fixes: [{ id: 'dedication', slot: 'fighter-feat-2', ref: ref('Warrior Of Legend Dedication', '02822996-4c02-4659-9a10-98191d2428ec', 'b708f0ef21ed0fc9b67d6947f0ec227c', 66, 'War of Immortals') }],
   // The class's own, declared again for one someone puts on another class; and the weaknesses.
   nodes: Object.fromEntries([...TRAINS.map((s) => `class.fighter.trains.${s}`), ...TYPES.map((t) => `weaknesses.${t}`)].map((n) => [n, { base: 0 }])),
-  choices: [{ id: 'cursed-weakness', level: 1, text: 'Choose one physical damage type, which becomes your cursed weakness.', effects: [{ target: 'weaknesses.{pick}', compute: HALF_LEVEL_MIN_1 }],
-    options: TYPES.map((id) => ({ id, effects: [{ target: 'abilities.automatic', op: 'add', entry: { id: 'cursed_weakness', name: 'Cursed Weakness', text: `You become doomed 2 whenever you take damage from your cursed weakness, ${id} (unless your doomed value is already higher).` } }] })) }],
+  choices: [{ id: 'cursed-weakness', level: 1, text: 'Choose one physical damage type, which becomes your cursed weakness.', effects: [{ target: 'weaknesses.{pick}', compute: HALF_LEVEL_MIN_1, bonus_type: 'resistance' },
+    // "While in spear of doom stance, your cursed weakness is equal to your level instead of half your level": the higher counts.
+    { target: 'weaknesses.{pick}', from: 'level', bonus_type: 'resistance', situation: 'in Spear of Doom stance', if_on: [SPEAR_OF_DOOM] }],
+    options: TYPES.map((id) => ({ id, effects: [...TYPES.filter((t) => t !== id).map((t) => ({ target: `resistances.${t}`, compute: HALF_LEVEL_MIN_1, bonus_type: 'resistance', situation: 'against weapon and unarmed attacks', if_on: [ONLY_MY_DOOM] })), { target: 'abilities.automatic', op: 'add', entry: { id: 'cursed_weakness', name: 'Cursed Weakness', text: `You become doomed 2 whenever you take damage from your cursed weakness, ${id} (unless your doomed value is already higher).` } }] })) }],
   effects: [
     ...TRAINS.flatMap((s) => [{ target: `rank.skills.${s}`, op: 'rank', value: 1 }, { target: `skills.class_trains.${s}`, value: 1 }, { target: `class.fighter.trains.${s}`, value: 1 }]),
     ...group('weapon-mastery', 5, 3), ...group('weapon-legend', 13, 4),

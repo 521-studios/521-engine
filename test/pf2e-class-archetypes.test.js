@@ -31,13 +31,15 @@ const SUN = read('domains/player_core/sun');
 const SABER = read('weapons/player_core/sawtooth_saber');
 const WARRIOR = read('archetypes/war_of_immortals/warrior_of_legend');
 const [WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE] = ['feats/war_of_immortals/warrior_of_legend_dedication', 'feats/player_core/diehard', 'weapons/player_core/glaive', 'feats/war_of_immortals/heroic_defiance'].map(read);
+const LATER = Object.fromEntries(['pathfinder_218_titanbane/griefs_fury', 'pathfinder_218_titanbane/hero-gods_bond', 'pathfinder_218_titanbane/martyrs_parry', 'player_core_2/clear_the_way', 'player_core_2/unbalancing_sweep',
+  ...['know_thy_doom', 'only_my_doom_may_claim_me', 'piercing_doom', 'razors_edge', 'spear_of_doom'].map((n) => `war_of_immortals/${n}`)].map((p) => [p.split('/')[1], read(`feats/${p}`)]));
 const [SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW] = ['archetypes/war_of_immortals/seneschal', 'classes/player_core/witch', 'feats/war_of_immortals/seneschal_witch_dedication', 'subclasses/player_core/starless_shadow'].map(read);
 const [HARBINGER, CLERIC, CREED, HARBINGER_FEAT] = ['archetypes/divine_mysteries/battle_harbinger', 'classes/player_core/cleric', 'subclasses/divine_mysteries/battle_creed', 'feats/divine_mysteries/battle_harbinger_dedication'].map(read);
 const [WAR_MAGE, WIZARD, BATTLE_MAGIC, WAR_MAGE_FEAT] = ['archetypes/battlecry/war_mage', 'classes/player_core/wizard', 'subclasses/player_core/school_of_battle_magic', 'feats/battlecry/war_mage_dedication'].map(read);
 const [RUNELORD, RUNE_MAGIC, RUNE_FEAT, SCHOOL_FEAT] = ['archetypes/rival_academies/runelord', 'subclasses/rival_academies/school_of_thassilonian_rune_magic', 'feats/rival_academies/runelord_dedication', 'feats/player_core/advanced_school_spell'].map(read);
 const FLEXIBLE = read('archetypes/secrets_of_magic/flexible_spellcaster');
 const [WELLSPRING, BARD] = ['archetypes/secrets_of_magic/wellspring_mage', 'classes/player_core/bard'].map(read);
-const published = new Map([WELLSPRING, BARD, read('feats/secrets_of_magic/wellspring_mage_dedication'), FLEXIBLE, read('feats/secrets_of_magic/flexible_spellcaster_dedication'), read('feats/rage_of_elements/elementalist_dedication'), RUNELORD, RUNE_MAGIC, RUNE_FEAT, SCHOOL_FEAT, WAR_MAGE, WIZARD, BATTLE_MAGIC, WAR_MAGE_FEAT, HARBINGER, CLERIC, CREED, HARBINGER_FEAT, SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW, WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
+const published = new Map([...Object.values(LATER), WELLSPRING, BARD, read('feats/secrets_of_magic/wellspring_mage_dedication'), FLEXIBLE, read('feats/secrets_of_magic/flexible_spellcaster_dedication'), read('feats/rage_of_elements/elementalist_dedication'), RUNELORD, RUNE_MAGIC, RUNE_FEAT, SCHOOL_FEAT, WAR_MAGE, WIZARD, BATTLE_MAGIC, WAR_MAGE_FEAT, HARBINGER, CLERIC, CREED, HARBINGER_FEAT, SENESCHAL, WITCH, SENESCHAL_FEAT, SHADOW, WARRIOR, WARRIOR_FEAT, DIEHARD, GLAIVE, DEFIANCE, RANGER_FEAT, ROGUE, RACKET, RUFFIAN, AVENGER_FEAT, FLAIL, DAGGER, read('weapons/player_core/fist'), RANGER, FIGHTER, SHIELD_BLOCK, VINDICATOR, AVENGER, ELEMENTALIST, DEDICATION, SIMPLICITY, INITIATE, INITIATE_WARDEN, INTERROGATE, SUN, SABER, ...Object.values(EDGE), ...Object.values(DEITY)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES, weapons: [['scimitar', 'Martial'], ['scythe', 'Martial'], ['glaive', 'Martial'], ['crossbow', 'Simple'], ['sickle', 'Simple'], ['sawtooth_saber', 'Advanced']].map(([w, category]) => ({ id: w, name: w, category })) };
@@ -376,6 +378,33 @@ test('its dedication: damage equal to its doomed value, the highest on, and parr
   const four = warrior({ level: 4, more: [choice(30, `${CLASS}/fighter-feat-4`, DEFIANCE)] });
   const saves = (on) => ['fortitude', 'reflex', 'will'].map((s) => four.graph.view(on).resolve(`saves.${s}`) - four.n(`saves.${s}`));
   assert.deepEqual(saves([{ situation: 'with Heroic Defiance' }]), [1, 1, 1]);
+});
+
+test("the Warrior of Legend's later feats: read, and Spear of Doom, Only My Doom and Grief's Fury on the sheet (fc82.93)", () => {
+  const give = (n, p) => ({ kind: 'give', id: id(n), v: 1, params: { record: refOf(p) } });
+  const has = (level, names, o = {}) => warrior({ level, more: [...names.map((k, i) => give(40 + i, LATER[k])), ...(o.more ?? [])], ...o.as });
+  for (const [k, p] of Object.entries(LATER)) assert.ok(!has(20, [k]).not_encoded.some((x) => x.rules.some((l) => /aren't read yet/.test(l))), p.name);
+  const at = (r, node, ...situations) => r.graph.view(situations.map((situation) => ({ situation }))).resolve(node);
+  const stance = 'in Spear of Doom stance';
+  const spear = has(13, ['spear_of_doom']);
+  assert.deepEqual([spear.weak, at(spear, 'weaknesses.slashing'), at(spear, 'weaknesses.slashing', stance), at(spear, 'weaknesses.piercing', stance)], [[['slashing', 6]], 6, 13, 0]);
+  assert.ok(play(spear, {}).switches.situations.some((s) => s.situation === stance), 'its switch is offered');
+  assert.ok(!play(has(13, []), {}).switches.situations.some((s) => s.situation === stance), 'only with the feat');
+  // Half your level to physical types but the cursed one, and to nothing until the attack is a weapon's or unarmed.
+  const doom = has(15, ['only_my_doom_may_claim_me']);
+  const types = ['bludgeoning', 'piercing', 'slashing'];
+  const against = 'against weapon and unarmed attacks';
+  assert.deepEqual([types.map((t) => at(doom, `resistances.${t}`, against)), types.map((t) => at(doom, `resistances.${t}`)), doom.doc.stat_block.defense.hitpoints[0].resistances], [[7, 7, 0], [0, 0, 0], undefined]);
+  assert.deepEqual(types.map((t) => at(has(15, ['only_my_doom_may_claim_me'], { as: { weakness: 'piercing' } }), `resistances.${t}`, against)), [7, 0, 7]);
+  assert.equal(at(has(15, []), 'resistances.piercing', against), 0);
+  const fury = has(10, ['griefs_fury', 'hero-gods_bond']);
+  const attack = `strikes.${id(20)}.melee.attack`;
+  assert.equal(at(fury, attack, "with Grief's Fury, against a creature that attacked or dealt damage to your partner in the last minute") - fury.n(attack), 2);
+  // Print's own words, the apostrophes aside.
+  const flat = (t) => t.replaceAll('’', "'").replace(/\s+/g, ' ');
+  assert.ok(flat(LATER['hero-gods_bond'].feat.text).includes(flat(fury.abilities.find((a) => a.name === "Hero-God's Bond").text).split('bonded partner. ')[1].split(' You can change')[0]));
+  assert.ok(fury.not_encoded.some((x) => x.rules.some((l) => /to a maximum of doomed 3/.test(l))));
+  assert.deepEqual([[fury, "Hero-God's Bond"], [doom, 'Only My Doom May Claim Me']].map(([r, name]) => r.abilities.some((a) => a.name === name)), [true, true]);
 });
 
 test('crossed out, the Fighter is as before; on another class nothing is a fault', () => {
