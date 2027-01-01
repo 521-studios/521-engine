@@ -414,3 +414,63 @@ test('a Battle Harbinger has its low ranks for what asks to cast them, with no s
   const lacks = (level, o = harbinger) => withPrerequisites(o('sarenrae', { level, steps: [{ kind: 'give', id: id(90), v: 1, params: { record: { id: battery.id }, level: 1 } }] })).marks.filter((m) => m.code === 'prerequisite').length;
   assert.deepEqual([lacks(6), lacks(7), lacks(20), lacks(6, cleric)], [1, 0, 0, 1]);
 });
+
+// Its later feats (fc82.93).
+const LATER = Object.fromEntries(['aura_expertise', 'creed_magic', 'empowered_onslaught', 'exigent_aura', 'greater_armament', 'harbingers_armament', 'harbingers_protection', 'live_the_creed', 'tandem_auras'].map((n) => [n, read(`feats/divine_mysteries/${n}`)]));
+LATER.wither_away = read('feats/war_of_immortals/wither_away');
+const CREED_SPELL = Object.fromEntries(['resist_energy', 'see_the_unseen', 'sure_strike', 'water_breathing', 'haste', 'heroism', 'fly', 'unfettered_movement', 'fear'].map((n) => [n.replaceAll('_', ' '), read(`spells/player_core/${n}`)]));
+for (const p of [...Object.values(LATER), ...Object.values(CREED_SPELL)]) published.set(p['entry-id'], p);
+const gift = (n, p) => ({ kind: 'give', id: id(n), v: 1, params: { record: refOf(p) } });
+const later = (level, names, steps = [], o = {}) => harbinger('sarenrae', { level, gear: LONGSWORD, ...o, steps: [...names.map((k, i) => gift(60 + i, LATER[k])), ...steps] });
+
+test("the Battle Harbinger's later feats are all read, and Harbinger's Protection follows its armor", () => {
+  for (const [k, p] of Object.entries(LATER)) assert.ok(!lines(later(20, [k])).some((l) => /aren't read yet/.test(l)), p.name);
+  const armor = (level, names = ['harbingers_protection']) => ranksOf(later(level, names), ['armor.heavy', 'armor.medium']).join('');
+  assert.deepEqual([6, 12, 13, 18, 19].map((l) => armor(l)), ['11', '11', '22', '22', '33']);
+  assert.equal(armor(19, []), '03');
+  // Without the creed, only trained.
+  assert.equal(cleric('sarenrae', { level: 19, steps: [gift(60, LATER.harbingers_protection)] }).n('rank.armor.heavy'), 1);
+});
+
+test('Creed Magic: two slots, of 2nd rank, then 3rd from 10th level and 4th from 14th, for its spells alone', () => {
+  const text = LATER.creed_magic.feat.text;
+  const slots = (level) => { const r = later(level, ['creed_magic']); return [2, 3, 4].flatMap((n) => (r.open.includes(`${id(60)}/prepare-creed-${n}`) ? [[n, r.n(`feat.${id(60)}.creed_slots.${n}`)]] : [])); };
+  assert.deepEqual([8, 9, 10, 13, 14, 20].map(slots), [[[2, 2]], [[2, 2]], [[3, 2]], [[3, 2]], [[4, 2]], [[4, 2]]]);
+  const prep = (level, rank, ...names) => later(level, ['creed_magic'], names.map((n, i) => ({ kind: 'choice', id: id(70 + i), v: 1, params: { slot: `${id(60)}/prepare-creed-${rank}`, pick: refOf(CREED_SPELL[n]) } })));
+  const off = (level, rank, n) => prep(level, rank, n).marks.some((m) => m.code === 'off_list');
+  for (const [name, { spell }] of Object.entries(CREED_SPELL)) {
+    assert.equal(text.includes(`*${name}*`), name !== 'fear', name);
+    assert.deepEqual([[8, 2], [10, 3], [14, 4]].map(([l, r]) => off(l, r, name)), [2, 3, 4].map((r) => name === 'fear' || (spell.rank > r)), name);
+  }
+  assert.ok(prep(8, 2, 'sure strike', 'sure strike', 'see the unseen').marks.some((m) => m.code === 'over_count'), 'two slots');
+  const shown = (r) => (r.doc().stat_block.offense.offensive_actions ?? []).filter((x) => x.spells?.name === 'Divine Prepared Spells').flatMap((x) => x.spells.spell_list).flatMap((l) => l.spells.map((x) => [l.level, x.name]));
+  assert.deepEqual(shown(prep(10, 3, 'haste', 'sure strike')).filter(([, n]) => /haste|sure strike/i.test(n)).sort(), [[3, 'haste'], [3, 'sure strike']]);
+});
+
+test("Harbinger's Armament: a rune for the day, its damage a switch, and eight more with Greater Armament", () => {
+  const rune = (value, names = ['harbingers_armament', 'greater_armament'], o) => later(16, names, [{ kind: 'choice', id: id(70), v: 1, params: { slot: `${id(60)}/rune`, pick: { value } } }], o);
+  const armed = "with the weapon you chose for Harbinger's Armament";
+  const damage = (r, ...on) => r.graph.view(on.map((situation) => ({ situation }))).explain(`strikes.${id(50)}.melee.damage`).formula;
+  const [plain] = [damage(rune('fearsome'), armed)];
+  const more = (value, ...against) => damage(rune(value), armed, ...against.map((a) => `${armed}, against ${a}`)).replace(plain, '').replace(/^ (plus|\+) /, '');
+  assert.equal(damage(rune('flaming')), plain, 'only with the switch on');
+  assert.deepEqual(['flaming', 'frost', 'shock', 'corrosive', 'thundering', 'vitalizing'].map((v) => more(v)), ['1d6 fire', '1d6 cold', '1d6 electricity', '1d6 acid', '1d6 sonic', '']);
+  assert.deepEqual([more('vitalizing', 'undead'), more('brilliant'), more('brilliant', 'fiends'), more('brilliant', 'undead'), more('holy'), more('holy', 'unholy targets'), more('unholy', 'holy targets')],
+    ['1d6 vitality', '1d4 fire', '1d4 fire plus 1d4 spirit', '1d4 fire plus 1d4 vitality', '1d4 spirit', '1d4 spirit plus 1d4 spirit', '1d4 spirit plus 1d4 spirit']);
+  const vital = rune('vitalizing').graph.view([{ situation: `${armed}, against undead` }]).explain(`strikes.${id(50)}.melee.damage`).components;
+  assert.equal(vital.find((c) => c.type === 'vitality').persistent, true);
+  for (const { id: value } of recordFor(refOf(LATER.harbingers_armament)).choices[0].options) assert.ok(!rune(value).marks.some((m) => m.kind === 'fault'), value);
+  const off = (r) => r.marks.filter((m) => m.code === 'off_list').map((m) => m.reason);
+  assert.deepEqual([off(rune('flaming', ['harbingers_armament'])), off(rune('flaming')), off(rune('ghost_touch', ['harbingers_armament']))], [['only with Greater Armament'], [], []]);
+  assert.match(autos(rune('ghost_touch'))["Harbinger's Armament"], /the effect of the ghost touch rune/);
+  // Crossed out, the rune goes with it, and so do the spells in Creed Magic's slots.
+  const gone = later(16, ['harbingers_armament', 'greater_armament'], [{ kind: 'choice', id: id(70), v: 1, params: { slot: `${id(60)}/rune`, pick: { value: 'flaming' } } }, cut(id(60))]);
+  assert.deepEqual([damage(gone, armed), autos(gone)["Harbinger's Armament"]], [plain, undefined]);
+  const haste = (...steps) => JSON.stringify(later(10, ['creed_magic'], [{ kind: 'choice', id: id(70), v: 1, params: { slot: `${id(60)}/prepare-creed-3`, pick: refOf(CREED_SPELL.haste) } }, ...steps]).doc().stat_block.offense).includes('haste');
+  assert.deepEqual([haste(), haste(cut(id(60)))], [true, false]);
+  for (const r of [rune('holy'), rune('brilliant')]) assert.deepEqual(validate(schema.$defs.pf2e_character_section, r.doc().character, schema), []);
+  // Every rune print names is offered, and no other.
+  const named = [LATER.harbingers_armament, LATER.greater_armament].flatMap((p) => [...p.feat.text.matchAll(/\*([a-z ]+)\*/g)].map((m) => m[1])).filter((n) => !/handwraps/.test(n)).map((n) => n.replace(' ', '_'));
+  const choices = recordFor(refOf(LATER.harbingers_armament)).choices[0].options.map((o) => o.id);
+  assert.deepEqual([...choices].sort(), named.sort());
+});

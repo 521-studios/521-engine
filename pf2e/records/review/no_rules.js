@@ -225,4 +225,12 @@ export default [
   { entry_id: '77f07667-51a1-4922-89e1-82be0081b93f', name: 'Piercing Doom' },
   { entry_id: '7d062808-b426-479a-a565-cd7c9e66d065', name: 'Know thy Doom' },
   { entry_id: 'af9508ce-fe28-44b8-b2a5-f20b39aa3301', name: "Razor's Edge" },
+  // The Battle Harbinger's later feats (Divine Mysteries pp. 274-275, War of Immortals p. 108; fc82.93): whom an aura reaches and how it's Sustained
+  // or cast, a bonus inside the aura's spell, and an action on a foe.
+  { entry_id: 'ef2b29d1-f7e1-4e89-8c6f-a866849b3ee9', name: 'Exigent Aura' },
+  { entry_id: '659fa033-f839-4473-a11a-64642dee0811', name: 'Empowered Onslaught' },
+  { entry_id: '7c8fb06c-aab8-48e8-bda7-35a90b48987c', name: 'Tandem Auras' },
+  { entry_id: 'dbbcd868-d66c-4ff8-af76-966227015b96', name: 'Aura Expertise' },
+  { entry_id: '6bfb9540-a9dd-49b4-893a-50b97ddfc964', name: 'Live the Creed' },
+  { entry_id: '6df83bad-6c36-49ec-a323-f62cdcc8b996', name: 'Wither Away' },
 ];
