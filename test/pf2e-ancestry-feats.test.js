@@ -217,8 +217,9 @@ test('Burn It!: a bomb\'s fire damage by its level, and any persistent fire dama
 test('a feat you can take only at 1st level, or not retrain, has a line with print\'s words; a lineage feat has its trait\'s', () => {
   const line = (start, name) => on(start).not_encoded.flatMap((x) => x.rules).filter((l) => l.startsWith(`${name}: "You can`) && l.includes('retrain'));
   for (const [start, name] of [['1e2c', 'Tusks'], ['e89f', 'Hag Claws'], ['48c3', 'Orc Sight'], ['8c77', 'Elf Atavism'], ['c76e', 'Bestial Manifestation']]) assert.equal(line(start, name).length, 1, name);
-  assert.equal(ancestryFeats.filter((o) => o.not_encoded?.some((l) => l.includes('only one lineage feat'))).length, 10, 'every Player Core lineage feat');
-  assert.match(says(on('d6ed'), 'Anchoring Roots'), /only half the normal distance/);
+  assert.equal(ancestryFeats.filter((o) => o.not_encoded?.some((l) => l.includes(': "You can have only one lineage feat. You can select a lineage feat only at 1st level, and you can’t retrain into or out of these feats."'))).length, 10, 'every Player Core lineage feat');
+  assert.match(says(on('d6ed'), 'Anchoring Roots'), /solid surface.*until you move.*only half the normal distance/);
+  assert.match(made(entry('53c9')).choices.find((c) => c.id === 'cantrip-bard').text, /If you swap or retrain this cantrip later, you can choose its replacement from the same alternate tradition or a different one\.$/);
 });
 
 // Our own text has a source with no page and no errata, "Masterwork Tools", and no book record (i7w5e).

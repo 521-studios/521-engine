@@ -189,7 +189,7 @@ export default [
     effects: [[2, 'if_off'], [4, 'if_on']].flatMap(([value, when]) => [
       ...['fortitude', 'reflex'].map((s) => circumstance(`saves.${s}`, value, { situation: 'while anchored, for your DC against Reposition, Shove, or Trip', [when]: [ROOT_LESHY] })),
       ...SAVES.map((s) => circumstance(`saves.${s}`, value, { situation: 'while anchored, against effects that would move you or knock you prone', [when]: [ROOT_LESHY] }))]).concat(
-      says('anchoring_roots', 'Anchoring Roots', 'You can use the Anchor action on a solid surface. Its bonuses last until you move. If an effect forces you to move, you move only half the normal distance, as some of the effort goes to tearing loose the roots.')) },
+      says('anchoring_roots', 'Anchoring Roots', 'You can use the Anchor action, a single action, if you’re on a solid surface: you send your roots into or across the ground, making it harder for you to stumble, until you move. If an effect forces you to move, you move only half the normal distance, as some of the effort goes to tearing loose the roots.')) },
   // Speak with Kindred.
   { entry_id: 'dfde9409-dfe9-4979-ba7d-b5f42d8bbf8f', effects: [circumstance('skills.diplomacy', 2, { situation: 'with plants or fungi of your kind' }),
     says('speak_with_kindred', 'Speak with Kindred', 'You can ask questions of, receive answers from, and use the Diplomacy skill with plants and fungi. Generally, fungus leshies get the bonus with mushrooms and fungi; gourd leshies with gourds, melons, and similar fruiting plants; leaf leshies with deciduous trees; and vine leshies with vines and climbing plants.')] },
