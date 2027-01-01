@@ -94,7 +94,7 @@ export const proficiency = (rank, level) => (rank === 'untrained' ? 0 : level + 
 // Moves each Recall Knowledge DC in a stat block from one level to another by the level-DC difference, so a
 // rarity adjustment stays (bd rmj3). Outside -1 to 25, or a DC that isn't a number, nothing moves.
 export function moveKnowledgeDcs(statBlock, from, to) {
-  const [a, b] = [from, to].map((l) => LEVEL_DCS[l + 1]);
+  const [a, b] = [from, to].map((l) => (Number.isInteger(l) ? LEVEL_DCS[l + 1] : undefined)); // no level (null) isn't level 0
   if (!Number.isInteger(a) || !Number.isInteger(b) || a === b) return;
   const knowledge = statBlock?.creature_type?.knowledge;
   for (const k of Array.isArray(knowledge) ? knowledge : []) if (Number.isFinite(k?.dc)) k.dc += b - a;
