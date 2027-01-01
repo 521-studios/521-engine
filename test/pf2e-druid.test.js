@@ -30,7 +30,9 @@ const OLDER = Object.fromEntries(Object.entries({
   advanced_players_guide: 'elemental_summons enhanced_familiar leshy_familiar_secrets reach_spell verdant_weapon widen_spell',
 }).flatMap(([book, names]) => names.split(' ').map((n) => [n, read(`feats/${book}/${n}`)])));
 const ROCK_DWARF = read('heritages/player_core/rock_dwarf');
-const published = new Map([DRUID, ROCK_DWARF, ...Object.values(OLDER), ...Object.values(MORE), ...Object.values(FEAT), ...Object.values(ORDERS), ...FIRST, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
+const LATER = Object.fromEntries('grown_of_oak insect_shape ferocious_shape soaring_shape elemental_shape plant_shape deimatic_display fey_caller raise_menhir wind_caller primal_howl pristine_weapon'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
+const ILLUSION = Object.fromEntries(['illusory_disguise', 'illusory_scene'].map((n) => [n, read(`spells/player_core/${n}`)]));
+const published = new Map([DRUID, ROCK_DWARF, ...Object.values(LATER), ...Object.values(ILLUSION), ...Object.values(OLDER), ...Object.values(MORE), ...Object.values(FEAT), ...Object.values(ORDERS), ...FIRST, read('weapons/player_core/fist')].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -357,4 +359,51 @@ test('Poison and Fire Resistance, Natural Swimmer and Steadying Stone change num
   const firm = (r) => [on(r, 'saves.reflex', { situation: 'for your DC against Shove or Trip, on the ground' }), on(r, 'saves.will', { against: 'effects that would knock you prone, on the ground' })];
   const dwarf = { kind: 'give', id: id(40), v: 1, params: { record: refOf(ROCK_DWARF) } };
   assert.deepEqual([firm(stone([])), firm(stone([dwarf]))], [[2, 2], [3, 3]]);
+});
+
+// Levels 6 to 10 (fc82.99), each in its own level's slot.
+const later = (name, { level = 10, more = [] } = {}) => druid({ level, more: [...(name ? [[`${CLASS}/druid-feat-${LATER[name].feat.level}`, LATER[name]]] : []), ...more] });
+const plus = (r, node, ...on) => r.graph.view(on).resolve(node) - r.n(node);
+const SHAPED = 'polymorphed by untamed form';
+
+test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
+  const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
+  const SAYS = ['grown_of_oak', 'plant_shape', 'pristine_weapon'];
+  for (const [k, f] of Object.entries(LATER)) {
+    const r = later(k);
+    assert.deepEqual([r.marks, r.not_encoded.flatMap((x) => x.rules).filter((l) => l.startsWith(`${f.name}: `)).length], [[], { insect_shape: 2, ferocious_shape: 1, soaring_shape: 1, elemental_shape: 1, plant_shape: 1 }[k] ?? 0], k);
+    const said = (r.doc().json.stat_block.defense.automatic_abilities ?? []).find((a) => a.name === f.name)?.text;
+    assert.equal(said !== undefined, SAYS.includes(k), k);
+    // Grown of Oak's leaves out the rank, which is on the spell.
+    if (said) for (const x of said.split(/(?<=\.) /)) assert.ok(plain(f.feat.text).toLowerCase().includes(plain(x).toLowerCase().replace(/\.$/, '')), `${k}: ${x}`);
+  }
+});
+
+test('Grown of Oak: an innate spell one rank below the highest the Druid casts', () => {
+  for (const level of [6, 7, 8, 9, 12, 13, 19, 20]) {
+    const r = later('grown_of_oak', { level });
+    const highest = Math.max(...Object.keys(r.doc().json.character.spellcasting[0].slots).map(Number));
+    assert.equal(r.n('innate.grown_of_oak.rank'), highest - 1, String(level));
+  }
+  assert.match(JSON.stringify(later('grown_of_oak').doc().json.stat_block.offense), /oaken resilience/);
+});
+
+test('the shape feats: what they add in any shape, and Plant Shape with and without Untamed Form', () => {
+  assert.equal(plus(later('ferocious_shape'), 'skills.athletics', { situation: `${SHAPED} into a shape with an Athletics modifier` }), 1);
+  assert.equal(plus(later('soaring_shape'), 'skills.acrobatics', { situation: `${SHAPED} into a shape with an Acrobatics modifier` }), 1);
+  assert.equal(plus(later('elemental_shape'), 'resistances.fire', { situation: SHAPED }), 5);
+  const plant = (...more) => { const r = later('plant_shape', { more }); return [plus(r, 'resistances.poison', { situation: SHAPED }), r.held['abilities.automatic'].some((e) => e.id === 'plant_shape')]; };
+  assert.deepEqual([plant(), plant([ORDER, UNTAMED])], [[0, true], [5, false]]);
+});
+
+test('Deimatic Display, Raise Menhir, Wind Caller, and Fey Caller\'s spells prepared with no mark', () => {
+  const d = later('deimatic_display');
+  const at = (whom) => ({ situation: `to Demoralize with Deimatic Display, against ${whom}` });
+  assert.deepEqual([plus(d, 'skills.intimidation', at('animal, fungus, and plant creatures')), plus(d, 'skills.intimidation', at('other creatures'))], [2, -2]);
+  assert.equal(plus(later('raise_menhir'), 'saves.will', { against: 'effects with the trait you chose for Raise Menhir, near the monument' }), 2);
+  const wind = later('wind_caller');
+  assert.deepEqual([wind.held['spells.focus'].map((e) => [e.name, e.aonid, e.block]), wind.n('focus_points')], [[['stormwind flight', 1859, 'Druid Order Spells']], 1]);
+  const S = `${CLASS}/druid-spellcasting`;
+  const spells = [[`${S}/prepare-1`, ILLUSION.illusory_disguise], [`${S}/prepare-5`, ILLUSION.illusory_scene]];
+  assert.deepEqual([later('fey_caller', { more: spells }).marks.length, later(null, { more: spells }).marks.length], [0, 2]);
 });

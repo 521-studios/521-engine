@@ -27,7 +27,7 @@ const EDGES = Object.fromEntries([...['flurry', 'precision', 'outwit'].flatMap((
 const ITEMS = Object.fromEntries(['player_core/barding', 'core_rulebook/barding', 'gm_core/barding_of_the_zephyr', 'core_rulebook/barding_of_the_zephyr', 'grand_bazaar/waverider_barding', 'draconic_codex/anti-dragon_barding', 'battlecry/barding_saddle', 'knights_of_lastwall/barding_saddle'].map((n) => [n, read(`equipment/${n}`)]));
 const GROWN = Object.fromEntries('nimble savage ambusher bully daredevil racer tracker wrecker'.split(' ').map((n) => [n, read(`companion_advancements/player_core/${n}`)]));
 const FEATS = Object.fromEntries(['player_core', 'core_rulebook'].flatMap((b) => ['incredible', 'specialized'].flatMap((n) => ['druid', 'ranger'].map((c) => [`${b} ${n} ${c}`, read(`feats/${b}/${n}_companion_${c}`)]))));
-const HELP = Object.fromEntries([...['mature_animal_companion_ranger', 'companions_cry', 'side_by_side_druid', 'side_by_side_ranger', 'instinctive_support', 'initiate_warden', 'advanced_warden'].map((n) => [n, `player_core/${n}`]),
+const HELP = Object.fromEntries([...['mature_animal_companion_ranger', 'companions_cry', 'side_by_side_druid', 'side_by_side_ranger', 'instinctive_support', 'initiate_warden', 'advanced_warden', 'primal_howl'].map((n) => [n, `player_core/${n}`]),
   ...['companions_cry', 'side_by_side_druid', 'side_by_side_ranger'].map((n) => [`${n}_legacy`, `core_rulebook/${n}`]), ['magic_hide', 'advanced_players_guide/magic_hide']].map(([n, p]) => [n, read(`feats/${p}`)]));
 const SPELLS = Object.fromEntries(['heal_companion', 'magic_hide', 'enlarge_companion'].map((n) => [n, read(`spells/player_core/${n}`)]));
 const LEGACY_ENLARGE = read('spells/advanced_players_guide/enlarge_companion');
@@ -640,4 +640,10 @@ test('a companion in a battle form (fc82.62): its size, its numbers and what the
   assert.deepEqual([c.form.name, c.stat_block.creature_type.size, c.stat_block.defense.ac.value], ['Pest', 'Tiny', 16]);
   assert.deepEqual({ ...sheet.drawn, character: { ...sheet.drawn.character, companions: [] } }, { ...play(r).drawn, character: { ...play(r).drawn.character, companions: [] } });
   assert.ok(!('form' in play(r).drawn.character.companions[0]));
+});
+
+test('Primal Howl is on the companion with the maneuver it prints, its actions and how often (fc82.99)', () => {
+  const r = hero(10, horse, give(20, HELP.primal_howl));
+  const { text, abilities: [howl] } = HELP.primal_howl.feat;
+  assert.deepEqual([companions(r)[0].abilities, r.not_encoded.filter((x) => x.app === id(20))], [[{ name: 'Primal Howl', text: `${text} Primal Howl (Two Actions, once per hour): ${howl.effect}` }], []]);
 });
