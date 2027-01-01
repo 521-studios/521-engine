@@ -13,6 +13,7 @@ import { companionSection } from './companion.js';
 import { snaresSection } from './snares.js';
 import { alchemySection } from './alchemy.js';
 import { CURSEBOUND, condition, conditionInfo, curse } from './conditions.js';
+import { activeEffects, activeSource } from './active.js';
 import { MODULES } from './modules.js';
 import { Registry } from '../src/registry.js';
 
@@ -821,15 +822,18 @@ const isShared = (k) => typeof k?.against === 'string' && k.against.trim().toLow
 // as passed (gaining() is for the moment one is gained) to a copy of the graph, never build()'s. A condition's line in
 // parts says condition: <key>; it is neither a switch nor a rule break. Off-guard { against } is a switch like any other.
 // An unknown name throws.
-// companions (fc82.73): each companion's own { on, off, conditions }, in character.companions' order, and switches.companions is
+// companions (fc82.73): each companion's own { on, off, conditions, active }, in character.companions' order, and switches.companions is
 // each one's switches. "your hunted prey" is shared: the owner's on counts on both, and it's offered here if either reads it; in a
 // companion's own on it's ignored.
-export function play(result, { on: given = [], off = [], conditions = [], companions = [], name, license } = {}) {
+// active (fc82.102): [{ id, ref, variant?, rank?, picks? }], the effects active now, in the order they started, with recordFor, the function build()
+// takes. A part one changes says active: its id. switches.active has what each asks and does; one that doesn't count is in unused, with the reason.
+export function play(result, { on: given = [], off = [], conditions = [], active = [], recordFor, companions = [], name, license } = {}) {
   if (!Array.isArray(given) || !Array.isArray(off) || !off.every((t) => typeof t === 'string')) throw new Error('play takes on: [switches] and off: [damage types]');
   if (!Array.isArray(conditions) || !conditions.every((c) => c !== null && typeof c === 'object' && typeof c.name === 'string')) {
     throw new Error('play takes conditions: [{ name, value?, ...options }]');
   }
-  if (!Array.isArray(companions) || !companions.every((c) => c !== null && typeof c === 'object' && !Array.isArray(c) && ['on', 'off', 'conditions'].every((k) => c[k] === undefined || Array.isArray(c[k])))) throw new Error('play takes companions: [{ on, off, conditions }]');
+  if (!Array.isArray(companions) || !companions.every((c) => c !== null && typeof c === 'object' && !Array.isArray(c) && ['on', 'off', 'conditions', 'active'].every((k) => c[k] === undefined || Array.isArray(c[k])))) throw new Error('play takes companions: [{ on, off, conditions, active }]');
+  const effects = activeEffects(active, recordFor);
   const loaded = [];
   let bound;
   const listed = new Set();
@@ -854,13 +858,15 @@ export function play(result, { on: given = [], off = [], conditions = [], compan
   if (lines && bound) loaded.push(...curse(lines, bound.value, base.view(on))); // last, so on a tie the host's own clumsy is the one that counts
   // A condition's source -> { condition: its key }, with as: the one the curse comes through.
   const bySource = new Map(loaded.map((o) => { const [key, as] = o.id.split(':').slice(2); return [o.id, { condition: key, ...(as ? { as } : {}) }]; }));
+  for (const { id } of effects.entries) bySource.set(activeSource(id), { active: id });
+  loaded.push(...effects.loaded);
   const now = loaded.length ? base.copy() : base;
   for (const o of loaded) now.load(o, CONDITION_MODULES());
   const view = now.view(on);
   const theirs = []; // each companion's switches
   const { json: drawn, paths, components } = write(result, { name, license }, view, true, (own, opts, i) => {
     const mine = companions[i] ?? {};
-    const sheet = play(own, { ...opts, off: mine.off, conditions: mine.conditions, on: [...(mine.on ?? []).filter((k) => !isShared(k)), ...on.filter(isShared)] });
+    const sheet = play(own, { ...opts, off: mine.off, conditions: mine.conditions, active: mine.active, recordFor, on: [...(mine.on ?? []).filter((k) => !isShared(k)), ...on.filter(isShared)] });
     theirs[i] = sheet.switches;
     return { json: sheet.drawn, paths: sheet.paths };
   });
@@ -904,9 +910,9 @@ export function play(result, { on: given = [], off = [], conditions = [], compan
   // Each once: by switch, then by type.
   const unusedKeys = new Map();
   for (const k of on) if (!offered.has(switchKey(k)) && !unusedKeys.has(switchKey(k))) unusedKeys.set(switchKey(k), k);
-  const unused = [...unusedKeys.values(), ...(bound && !lines ? [{ condition: CURSEBOUND }] : []), ...new Set(off.filter((t) => !types.includes(t)))].map((x) => (typeof x === 'string' ? { type: x } : { ...x }))
+  const unused = [...unusedKeys.values(), ...(bound && !lines ? [{ condition: CURSEBOUND }] : []), ...effects.unused, ...new Set(off.filter((t) => !types.includes(t)))].map((x) => (typeof x === 'string' ? { type: x } : { ...x }))
     .sort((a, b) => cmp(JSON.stringify(a), JSON.stringify(b)));
-  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused, ...(lines ? { cursebound: { max, value: bound?.value ?? 0 } } : {}),
+  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused, ...(lines ? { cursebound: { max, value: bound?.value ?? 0 } } : {}), ...(active.length ? { active: effects.entries } : {}),
     ...(theirs.length ? { companions: theirs.map((s) => ({ ...s, situations: s.situations.filter((k) => !isShared(k)), unused: s.unused.filter((k) => !isShared(k)) })) } : {}) } };
 }
 
