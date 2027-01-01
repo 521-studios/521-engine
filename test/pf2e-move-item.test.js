@@ -217,7 +217,7 @@ test("level_scaling (srfy3): damage that grows with level follows it, by each ab
   // Corrupting Gaze (the Ghost, Monster Core p. 160): "1d6 void damage plus 1d6 for every 2 levels the ghost has".
   const gaze = by(2, 2, '1d6', true);
   for (const mode of ['keep', 'move']) assert.deepEqual([1, 4, 6, 7, 9].map((l) => at(5, '3d6', gaze)(l, mode)), ['1d6', '3d6', '4d6', '4d6', '5d6'], mode);
-  // What was added stays (Elite's +2), and other dice are the GM's own.
+  // A GM's bonus stays, and other dice are the GM's own.
   assert.deepEqual([at(5, '3d6+2', gaze)(6), at(5, '3d6-1', gaze)(9), at(5, '5d6', gaze)(6), at(5, '3d8', gaze)(6), at(5, 'see text', gaze)(6)], ['4d6+2', '5d6-1', '5d6', '3d8', 'see text']);
   // Explosive Death (the Skeleton, Bestiary p. 298): "1d6 slashing damage per 2 levels (minimum 1d6)". Mindburning Gaze (the Blackfrost Dead, Gatewalkers p. 248): 1d4 per level, minimum 2d4.
   assert.deepEqual([-1, 1, 3, 8].map((l) => at(5, '2d6', by(2, 2, '1d6', false, { minimum: '1d6' }))(l)), ['1d6', '1d6', '1d6', '4d6']);
@@ -231,11 +231,18 @@ test("level_scaling (srfy3): damage that grows with level follows it, by each ab
   // no formula, so it stays, unless below_start says.
   const steps = { steps: [{ min_level: 5, formula: '2d4' }, { min_level: 10, formula: '3d4' }] };
   assert.deepEqual([at(3, '1d4', steps)(5), at(3, '1d4', steps)(4), at(6, '2d4', steps)(12), at(12, '3d4', steps)(6), at(6, '2d4', steps)(3), at(6, '2d4', { ...steps, below_start: '1d4' })(3)], ['2d4', '1d4', '3d4', '2d4', '2d4', '1d4']);
+  // Nor does a GM's number in a stepped one go: a bonus, a minus, or other dice.
+  assert.deepEqual([at(7, '2d4-2', steps)(8), at(12, '3d4-4', steps)(13), at(7, '2d4+1', steps)(10), at(7, '1d4', steps)(12), at(12, '1d3', steps)(13), at(3, '1d4+1', steps)(12), at(3, '4d8', steps)(12)], ['2d4-2', '3d4-4', '3d4+1', '1d4', '1d3', '3d4+1', '4d8']);
+  assert.equal(at(3, '2d4', steps)(12), '3d4', 'left behind on the way down, it catches up');
+  const odd = doc(5, ['3d6'], gaze); // not a formula at all
+  assert.deepEqual(applyStep(odd, { kind: 'level', id: 'l', on: true, v: 1, params: { by: 4, mode: 'keep' } }).doc.stat_block.offense, odd.stat_block.offense);
   // A rule it can't read moves nothing, and a borrowed item follows too.
   for (const bad of [null, 5, {}, { steps: [] }, by(2, 0, '1d6', true), by(2, 2, 'x', true)]) assert.equal(at(5, '3d6', bad)(9), '3d6');
   const r = moveItem(OFF, doc(5, '3d6', gaze).stat_block.offense.offensive_actions[0], 5, 9);
-  assert.deepEqual([r.item.ability.damage[0].formula, r.moved], ['5d6', [{ path: '/ability/damage/0/formula', from: '3d6', to: '5d6' }]]);
+  assert.deepEqual([r.item.ability.damage[0].formula, r.moved, r.left.map((l) => l.path)], ['5d6', [{ path: '/ability/damage/0/formula', from: '3d6', to: '5d6' }], ['/ability/text', '/ability/text']]);
   // On a Strike it goes by its rule, not by the table as well.
   const strike = { stat_block: { creature_type: { level: 5 }, offense: { offensive_actions: [{ attack: { damage: [{ formula: '3d6', level_scaling: gaze }] } }] } } };
+  const beside = (from, by, main, ...rest) => applyStep({ stat_block: { creature_type: { level: from }, offense: { offensive_actions: [{ attack: { damage: [{ formula: main }, ...rest] } }] } } }, { kind: 'level', id: 'l', on: true, v: 1, params: { by, mode: 'move' } }).doc.stat_block.offense.offensive_actions[0].attack.damage.map((d) => d.formula);
+  for (const main of ['1d4', '1d6+2', '2d6+4']) for (const from of [1, 3, 5, 9]) for (const by of [2, 4, -2]) assert.equal(beside(from, by, main, { formula: '1d6', level_scaling: gaze })[0], beside(from, by, main)[0], `${main} from ${from} by ${by}: the main damage goes by the table as if alone`);
   assert.equal(applyStep(strike, { kind: 'level', id: 'l', on: true, v: 1, params: { by: 4, mode: 'move' } }).doc.stat_block.offense.offensive_actions[0].attack.damage[0].formula, '5d6');
 });

@@ -168,7 +168,7 @@ export const levelValueAt = (mark, level) => Math.max(mark.minimum ?? 0, mark.st
 // Undefined: a rule it can't read, or a level below the first step, whose damage the data has only where it says below_start.
 export const isScaled = (item) => isObject(item) && Object.hasOwn(item, 'level_scaling');
 const DICE = /^(\d+)d(\d+)([+-]\d+)?$/;
-const diceOf = (f) => { const m = DICE.exec(f ?? ''); return m ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)] : undefined; };
+const diceOf = (f) => { const m = typeof f === 'string' && DICE.exec(f); return m ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)] : undefined; };
 const formulaOf = ([n, die, flat]) => `${n}d${die}${flat ? (flat > 0 ? '+' : '') + flat : ''}`;
 export function scaledDamageAt(mark, level) {
   if (Array.isArray(mark?.steps)) return mark.steps.findLast((s) => s?.min_level <= level)?.formula ?? mark.below_start;
@@ -179,14 +179,15 @@ export function scaledDamageAt(mark, level) {
   const times = Math.max(mark.additive ? k + 1 : k, 1);
   return formulaOf([Math.max(times * each[0], diceOf(mark.minimum)?.[0] ?? 0), each[1], times * each[2]]);
 }
-// A scaled entry's formula moved from one level to another. Only one with the dice its rule gives at the old level moves, keeping what was added to it
-// (Elite's +2, a GM's bonus); other dice are the GM's own and stay. One under the first step is taken to be the base, which the data doesn't give.
+// A scaled entry's formula moved from one level to another. Only one with the dice its rule gives at the old level moves, keeping a bonus a GM added to
+// it; other dice are the GM's own and stay. From below the first step, where the data gives no formula, dice no better than that step's are taken as the base.
 function rescale({ formula, level_scaling: mark }, from, to) {
   const [now, was, next] = [formula, scaledDamageAt(mark, from), scaledDamageAt(mark, to)].map(diceOf);
   if (!now || !next) return formula;
-  const unfed = Array.isArray(mark.steps) && averageDamage(formula) < averageDamage(mark.steps[0]?.formula);
-  if (!unfed && (!was || was[0] !== now[0] || was[1] !== now[1])) return formula;
-  return formulaOf([next[0], next[1], next[2] + (unfed ? 0 : now[2] - was[2])]);
+  const dice = ([n, die]) => n * (die + 1);
+  const first = was ? undefined : diceOf(mark.steps?.[0]?.formula);
+  if (was ? was[0] !== now[0] || was[1] !== now[1] : !first || dice(now) > dice(first)) return formula;
+  return formulaOf([next[0], next[1], next[2] + now[2] - (was?.[2] ?? 0)]);
 }
 
 // Each item in v a level change moves, marked level_value or level_scaling, with its path: [[item, path], …]. The options in an embedded family aren't on the creature, so they are left out.
@@ -214,7 +215,7 @@ export function moveLevelValues(statBlock, from, to, warn = () => {}) {
       const was = item.formula;
       const now = rescale(item, from, to);
       if (now !== was) moved.push({ path: [...path, 'formula'], from: was, to: item.formula = now });
-      else if (typeof was === 'string' && scaledDamageAt(item.level_scaling, to) === undefined) warn(`level_scaling: no damage for level ${to}; ${was} left alone`);
+      else if (scaledDamageAt(item.level_scaling, from) && !scaledDamageAt(item.level_scaling, to)) warn(`level_scaling: no damage for level ${to}; ${was} left alone`);
     }
     if (!isMarked(item)) continue;
     const bad = badMark(item) ?? (Number.isFinite(item.value) ? undefined : `level_value on "${item.name ?? ''}": it has no value`);
