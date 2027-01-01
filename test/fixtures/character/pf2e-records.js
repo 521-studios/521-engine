@@ -138,7 +138,7 @@ const LONGSWORD = {
     'strikes.{app}.melee.sneak_attack': { base: 0, data: { ...SWORD_DATA, sneaks: false } },
     'strikes.{app}.melee.critical_specialization': { base: 0, data: { ...SWORD_DATA, text: 'The target is made off-balance by your attack, becoming off-guard until the start of your next turn.' } },
   },
-  damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing', ...SWORD_DATA, main: true, attribute: 'str' },
+  damage: { 'strikes.{app}.melee.damage': { components: [{ count: 1, die: 8, flat: 0, type: 'slashing', ...SWORD_DATA, main: true, printed_die: 8, attribute: 'str' },
     { count: 0, die: 6, flat: 0, type: 'precision', against: 'off-guard creatures', needs: 'strikes.{app}.melee.sneak_attack', ...SWORD_DATA }] } },
   effects: [
     { target: 'strikes.{app}.melee.attack', from: 'attributes.str', bonus_type: 'ability' },
