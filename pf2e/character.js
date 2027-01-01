@@ -129,7 +129,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // The application answering root/<slot>: the smallest step id if a slot was answered twice (marked by build()).
   const top = Object.fromEntries(TOP.map((t) => [t, applications.filter((a) => a.slot === `root/${t}`).sort((a, b) => cmp(a.path, b.path))[0]]));
   const ancestry = top.ancestry?.record.json?.ancestry ?? {};
-  const size = graph.names().includes('size.small') && graph.resolve('size.small') > 0 ? 'Small' : sizeOf(top.ancestry, ancestry, picks); // Ant Kholo
+  const size = result.form ? result.form.size : graph.names().includes('size.small') && graph.resolve('size.small') > 0 ? 'Small' : sizeOf(top.ancestry, ancestry, picks); // Ant Kholo
 
   const sources = [];
   for (const t of TOP) {
@@ -385,7 +385,9 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   const sameItem = (a) => JSON.stringify([a.record.id, a.record.json?.name]);
   const prepared = new Set();
   const livePrepared = new Set(applications.filter((a) => a.via?.prepares?.alchemy && !a.ended && !crossedOut.has(a.path)).map(sameItem));
-  for (const a of applications.filter((x) => x.record.strikes).sort(byPath)) {
+  // Yours first, then a battle form's, so a pointer to one of yours still holds.
+  const ofForm = (a) => result.form !== undefined && a.active === result.form.active;
+  for (const a of applications.filter((x) => x.record.strikes).sort((x, y) => ofForm(x) - ofForm(y) || byPath(x, y))) {
     if (a.via?.prepares?.alchemy) {
       const key = sameItem(a);
       if (a.ended || prepared.has(key) || (crossedOut.has(a.path) && livePrepared.has(key))) continue;
@@ -406,7 +408,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
       // The printed components first, then appended ones; a printed one's situational lines go in its notes. A component
       // with a switch ("+1d6 persistent vitality vs. undead") is a note on the first one, never in the list a reader adds
       // up; the document is always the default state, every switch off (fc82.21).
-      const all = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough && !c.absent) : [];
+      const all = has.has(`${n}.damage.0.count`) ? graph.explain(`${n}.damage`).components.map((c, i) => [c, i]).filter(([c]) => !c.passthrough && !c.absent && !(ofForm(a) && c.source !== undefined)) : []; // nothing of yours adds damage to a form's Strike
       const damage = drawn ? all : all.filter(([c]) => c.against === undefined);
       // Its words keep persistent, splash and its own notes; a line on it with another switch is a note of both.
       // Read in one view with its own switch on, only its three numbers: their situational entries are then "its switch
@@ -682,7 +684,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // A shield adds AC only while raised: an AC note, as on a creature (the first shield equipped).
   const shield = equipped.find((a) => gearKind(a.record.json) === 'shield');
   const bonus = shield?.record.json.stat_block.defense?.ac_bonus?.bonus_value;
-  const ac = [...situations('ac').map((x) => note(x)), ...(Number.isFinite(bonus) ? [raisedNote(sb.defense.ac.value + bonus + (/buckler/i.test(shield.record.json.name ?? '') ? value('shields.buckler') : 0))] : [])];
+  const ac = [...situations('ac').map((x) => note(x)), ...(Number.isFinite(bonus) && !result.form ? [raisedNote(sb.defense.ac.value + bonus + (/buckler/i.test(shield.record.json.name ?? '') ? value('shields.buckler') : 0))] : [])];
   if (ac.length) sb.defense.ac.modifiers = ac;
   const perception = situations('perception');
   if (perception.length) sb.senses.perception.modifiers = perception.map((x) => note(x));
@@ -805,6 +807,14 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   return { json: doc, paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => cmp(a, b))), components, skipped };
 }
 
+// The build's traits and senses with a battle form's: one you have keeps your entry, unless the form's reaches further.
+function inForm(held = {}, form) {
+  const source = activeSource(form.active);
+  const add = (have = [], more) => [...have.filter((e) => !more.some((m) => m.id === e.id && (m.range ?? 0) > (e.range ?? 0) && e.range !== undefined)),
+    ...more.filter((m) => !have.some((e) => e.id === m.id && !(e.range !== undefined && (m.range ?? 0) > e.range))).map((m) => ({ ...m, sources: [source] }))];
+  return { ...held, traits: add(held.traits, form.traits), senses: add(held.senses, form.senses) };
+}
+
 // An entry of switches.situations as a key; and whether it's the one switch an owner and its companion share, since it's the same prey.
 const entryKey = (k) => switchKey(k.against !== undefined ? { against: k.against } : { situation: k.situation });
 const isShared = (k) => typeof k?.against === 'string' && k.against.trim().toLowerCase() === HUNTED_PREY;
@@ -833,7 +843,6 @@ export function play(result, { on: given = [], off = [], conditions = [], active
     throw new Error('play takes conditions: [{ name, value?, ...options }]');
   }
   if (!Array.isArray(companions) || !companions.every((c) => c !== null && typeof c === 'object' && !Array.isArray(c) && ['on', 'off', 'conditions', 'active'].every((k) => c[k] === undefined || Array.isArray(c[k])))) throw new Error('play takes companions: [{ on, off, conditions, active }]');
-  const effects = activeEffects(active, recordFor, result.graph);
   const loaded = [];
   let bound;
   const listed = new Set();
@@ -858,6 +867,8 @@ export function play(result, { on: given = [], off = [], conditions = [], active
   if (lines && bound) loaded.push(...curse(lines, bound.value, base.view(on))); // last, so on a tie the host's own clumsy is the one that counts
   // A condition's source -> { condition: its key }, with as: the one the curse comes through.
   const bySource = new Map(loaded.map((o) => { const [key, as] = o.id.split(':').slice(2); return [o.id, { condition: key, ...(as ? { as } : {}) }]; }));
+  const effects = activeEffects(active, recordFor, base, [...bySource.keys()]);
+  const { form } = effects;
   for (const { id } of effects.entries) bySource.set(activeSource(id), { active: id });
   loaded.push(...effects.loaded);
   const now = loaded.length || effects.strikes.length ? base.copy() : base;
@@ -865,12 +876,20 @@ export function play(result, { on: given = [], off = [], conditions = [], active
   for (const o of loaded) now.load(o, CONDITION_MODULES());
   const view = now.view(on);
   const theirs = []; // each companion's switches
-  const { json: drawn, paths, components } = write(effects.strikes.length ? { ...result, applications: [...result.applications, ...effects.strikes] } : result, { name, license }, view, true, (own, opts, i) => {
+  const { json: drawn, paths, components } = write(effects.strikes.length || form ? { ...result, applications: [...result.applications, ...effects.strikes], ...(form ? { form, held: inForm(result.held, form) } : {}) } : result, { name, license }, view, true, (own, opts, i) => {
     const mine = companions[i] ?? {};
     const sheet = play(own, { ...opts, off: mine.off, conditions: mine.conditions, active: mine.active, recordFor, on: [...(mine.on ?? []).filter((k) => !isShared(k)), ...on.filter(isShared)] });
     theirs[i] = sheet.switches;
     return { json: sheet.drawn, paths: sheet.paths };
   });
+  // A battle form: the Strikes on the sheet are the form's, and yours stay, switched off. Casting, speaking and hands as the polymorph trait has them.
+  if (form) {
+    drawn.character.form = { active: form.active, name: form.name, reach: form.reach, cast: false, speak: false, hands: false, activate: false };
+    drawn.stat_block.offense.offensive_actions.forEach((a, i) => {
+      const at = `/stat_block/offense/offensive_actions/${i}`;
+      if (a.offensive_action_type === 'attack' && !String(paths[at]?.app).startsWith(`active/${form.active}/`)) paths[at].off = { active: form.active };
+    });
+  }
   const offTypes = new Set(off);
   // A condition's line worth 0 (a finesse attack's that the other attribute escapes) isn't a reason.
   const keyed = (x) => x.against !== undefined || x.situation !== undefined || (bySource.has(x.source) && x.value !== 0);

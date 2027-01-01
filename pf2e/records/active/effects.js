@@ -57,7 +57,7 @@ export default [
   { text: ["Whenever you're at maximum Hit Points for at least 1 minute, you regain the temporary Hit Points."] }) },
   { entry_id: '4192a537-16ed-42ed-8dc6-c463930c749e', active: mutagen('Quicksilver Mutagen', (n) => ({ effects: [...skills('acrobatics', 'stealth', 'thievery').map((s) => item(s, n)), item('saves.reflex', n), item('strikes.*.*.attack', n, { where: { attribute: 'dex' } }),
     { target: 'strikes.*.*.attack', compute: FINESSE_DEX_ONLY, args: { value: n }, bonus_type: 'item', where: { kind: 'melee', traits: 'finesse' } }, status('speed', 5 * n)] }),
-  { once: { damage: { times_level: 2 } }, effects: penalty(['saves.fortitude'], -2), text: ["You can't recover Hit Points lost in this way by any means while the mutagen lasts."] }) },
+  { once: { damage: { times_level: 2 } }, effects: penalty(['saves.fortitude'], -2), text: ["With a finesse attack, its bonus counts only while your Dexterity is at least your Strength. If Dexterity plus the bonus would be the better choice, work it out yourself.", "You can't recover Hit Points lost in this way by any means while the mutagen lasts."] }) },
   { entry_id: '1808c42b-09bb-4855-9387-efa4a9f1b3d9', active: mutagen('Serene Mutagen', (n, i) => ({ effects: [...['saves.will', 'perception', ...skills('medicine', 'nature', 'religion', 'survival')].map((t) => item(t, n)), ...(i < 3 ? [item('saves.will', n + 1, { against: MENTAL })] : []),
     ...(i > 1 ? [upgrade('serene-mutagen', 'will', 'success', 'critical_success', 'When you roll a success on a Will save against a mental effect, you get a critical success instead.', { traits: ['mental'] })] : []),
     ...(i > 2 ? [upgrade('serene-mutagen-failure', 'will', 'critical_failure', 'failure', 'Your critical failures on Will saves against mental effects become failures instead.', { traits: ['mental'] })] : [])] }),
@@ -92,6 +92,10 @@ export default [
   { entry_id: '17ce910f-daaa-4a09-8b1b-98c527d80e3d', active: { duration: '1 minute', text: ['Requirements You\'re trained in Athletics. The sheet doesn\'t check it.'], ...graded('Dragon Turtle Scale', [['', { compute: HALF, args: { node: 'speed' }, includes: 'speed' }], ['Greater', LIKE_LAND]], (line) => ({ effects: [speed('swim', line)] })) } },
   { entry_id: '64474e7a-9f55-4385-a66d-cec176b16608', active: { duration: '1 round', effects: [circumstance('ac', 1)], text: ['The first time a physical attack or a force barrage hits the target during that round, the oil prevents 5 damage from that attack or spell, and then the oil\'s effect ends.'] } },
   { entry_id: '10ef00e8-38c9-42d0-bb31-b88f93e7b206', active: { duration: '8 hours', effects: [item('skills.acrobatics', 2, { situation: 'to Escape' }), item('skills.acrobatics', 2, { situation: 'to Squeeze' })] } },
+
+  // Battle forms (pf2e/forms.js). focus: cast at half your level, rounded up, with +2 to your own attack when you use it; legacy: without later books' shapes.
+  ...[['5441437c-53c1-47c4-b614-c715deb68a9a', ['pest']], ['d1eab1af-0750-41b5-9706-dae7974e2b61', ['pest']], ['4f3a406e-2861-4f5a-9108-325b1a9a01e0', ['animal']], ['5569cd55-6c6d-4a25-a96d-1fe1cd21b9ee', ['animal'], { legacy: true }],
+    ['eea2b4ad-3801-4b47-b54a-d1db233fd90e', ['pest', 'animal'], { focus: true }], ['15f81a59-0af3-4aa0-9ccd-13178ef2e5fd', ['pest', 'animal'], { focus: true, legacy: true }]].map(([entry_id, from, more]) => ({ entry_id, active: { form: { from, ...more } } })),
 
   // Spells, Player Core. Heroism, Bless, Courageous Anthem, Mystic Armor.
   { entry_id: '9577ad86-5647-440b-b0f9-45957260744b', active: { duration: '10 minutes', ranks: Object.fromEntries([[3, 1], [6, 2], [9, 3]].map(([rank, n]) => [rank, { effects: [...ATTACKS, 'perception', 'saves.*', 'skills.*'].map((t) => status(t, n)) }])) } },

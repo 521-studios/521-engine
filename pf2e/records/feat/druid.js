@@ -5,7 +5,7 @@ import { FAMILIAR } from '../../rules.js';
 
 const SAVES = ['fortitude', 'reflex', 'will'];
 const focus = (name, aonid) => ({ target: 'spells.focus', op: 'add', entry: { id: `druid:${name.replaceAll(' ', '_')}`, name, aonid, class: 'druid', block: 'Druid Order Spells' } });
-const form = (entry_id, feat, name, aonid) => ({ entry_id, effects: [focus(name, aonid)], not_encoded: [`${feat}: the forms' own numbers aren't on the sheet`] });
+const form = (entry_id, feat, name, aonid) => ({ entry_id, effects: [focus(name, aonid)], not_encoded: [`${feat}: a form's numbers show only while the spell is active (an active effect)`] });
 const line = (entry_id, ...not_encoded) => ({ entry_id, not_encoded });
 const resists = (entry_id, type, bonus_type, against) => ({ entry_id,
   effects: [{ target: `resistances.${type}`, compute: HALF_LEVEL_MIN_1, bonus_type: 'resistance' }, ...SAVES.map((s) => ({ target: `saves.${s}`, value: 1, bonus_type, against }))] });
