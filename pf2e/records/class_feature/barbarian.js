@@ -20,7 +20,9 @@ export default [
   feature('instinct', 'Instinct', { choices: [{ id: 'instinct', level: 1, from: { type: 'subclass', class: 'barbarian', kind: 'instinct' } }] }),
   feature('furious-footfalls', 'Furious Footfalls', { effects: [{ target: 'speed', value: 5, bonus_type: 'status' }, { target: 'speed', value: 10, bonus_type: 'status', situation: RAGING }] }),
   feature('brutality', 'Brutality', { effects: [...ranks(2, ...WEAPONS),
-    ...[{ kind: 'melee' }, { category: 'unarmed' }].map((where) => ({ target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', situation: RAGING, where }))] }),
+    ...[{ kind: 'melee' }, { category: 'unarmed' }].map((where) => ({ target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', situation: RAGING, where })),
+    // A melee weapon you throw is still one; a javelin isn't.
+    { target: 'strikes.*.thrown.critical_specialization', value: 1, bonus_type: 'critical_specialization', situation: RAGING }] }),
   feature('juggernaut', 'Juggernaut', { effects: [...ranks(3, 'saves.fortitude'), better('fortitude', 'juggernaut', 'success', 'critical_success', 'When you roll a success on a Fortitude save, you get a critical success instead.')] }),
   feature('weapon-specialization', 'Weapon Specialization', { effects: [{ target: 'weapon_specialization', op: 'rank', value: 1 }] }),
   // The types are the instinct's.

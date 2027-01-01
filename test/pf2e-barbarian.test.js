@@ -14,8 +14,8 @@ const BARBARIAN = read('classes/player_core_2/barbarian');
 const INSTINCTS = Object.fromEntries('animal dragon fury giant spirit superstition'.split(' ').map((n) => [n, read(`subclasses/player_core_2/${n}_instinct`)]));
 INSTINCTS.bloodrager = read('subclasses/war_of_immortals/bloodrager_instinct');
 const FEATS = Object.fromEntries('acute_vision acute_scent supernatural_senses adrenaline_rush draconic_arrogance raging_intimidation raging_thrower second_wind oversized_throw raging_athlete scars_of_steel'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
-const [GLARE, SCARE, FIST, LONGSWORD, DAGGER, LONGBOW, CHAIN] = ['feats/player_core/intimidating_glare', 'feats/player_core/scare_to_death', 'weapons/player_core/fist', 'weapons/player_core/longsword', 'weapons/player_core/dagger', 'weapons/player_core/longbow', 'armor/player_core/chain_mail'].map(read);
-const published = new Map([BARBARIAN, GLARE, SCARE, FIST, LONGSWORD, DAGGER, LONGBOW, CHAIN, ...Object.values(INSTINCTS), ...Object.values(FEATS)].map((p) => [p['entry-id'], p]));
+const [GLARE, SCARE, FIST, LONGSWORD, DAGGER, LONGBOW, CHAIN, JAVELIN] = ['feats/player_core/intimidating_glare', 'feats/player_core/scare_to_death', 'weapons/player_core/fist', 'weapons/player_core/longsword', 'weapons/player_core/dagger', 'weapons/player_core/longbow', 'armor/player_core/chain_mail', 'weapons/player_core/javelin'].map(read);
+const published = new Map([BARBARIAN, GLARE, SCARE, FIST, LONGSWORD, DAGGER, LONGBOW, CHAIN, JAVELIN, ...Object.values(INSTINCTS), ...Object.values(FEATS)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -81,6 +81,8 @@ test('Furious Footfalls and Brutality', () => {
   assert.deepEqual([r.n('speed') - barbarian({ level: 2 }).n('speed'), change(r, ['while raging'], 'speed')], [5, [5]]);
   const crit = (...s) => Object.fromEntries(r.graph.names().filter((n) => n.startsWith('strikes.') && n.endsWith('.critical_specialization')).map((n) => [r.graph.explain(n).data.weapon, r.n(n, ...s)]));
   assert.deepEqual([crit(), crit('while raging')], [{ fist: 0, longsword: 0, longbow: 0 }, { fist: 1, longsword: 1, longbow: 0 }]);
+  const t = barbarian({ level: 5, gear: [DAGGER, JAVELIN] });
+  assert.deepEqual(t.graph.names().filter((n) => /^strikes\..*critical_specialization$/.test(n) && t.n(n, 'while raging') > 0).map((n) => `${t.graph.explain(n).data.weapon} ${t.graph.explain(n).data.kind}`).sort(), ['dagger melee', 'dagger ranged', 'fist melee'], 'a thrown dagger is a melee weapon, a javelin is not');
 });
 
 // Extra damage of a longsword and a dagger at 1st, 7th and 15th level: what the switches add.
@@ -101,16 +103,16 @@ test('instincts: their extra damage, by level', () => {
   assert.deepEqual(extra('giant', ['while raging']), [['2', '1', '0'], ['2', '1', '0'], ['2', '1', '0']]);
   assert.deepEqual(extra('giant', ['while raging', 'wielding a larger weapon']), [['6', '3', '0'], ['10', '5', '0'], ['18', '9', '0']]);
   assert.deepEqual(extra('spirit', ['while raging']), [['2', '1', '0'], ['2', '1', '0'], ['2', '1', '0']]);
-  assert.deepEqual(extra('spirit', ['while raging', 'with spirit rage instead']), [['0 3 spirit', '0 1 spirit', '0'], ['0 7 spirit', '0 3 spirit', '0'], ['0 13 spirit', '0 6 spirit', '0']]);
+  assert.deepEqual(extra('spirit', ['while raging', 'while raging, with spirit rage instead']), [['0 3 spirit', '0 1 spirit', '0'], ['0 7 spirit', '0 3 spirit', '0'], ['0 13 spirit', '0 6 spirit', '0']]);
   const red = ['dragon', { dragon: 'diabolic' }];
-  assert.deepEqual(extra(red, ['while raging', 'with draconic rage instead']), [['0 4 fire', '0 2 fire', '0'], ['0 8 fire', '0 4 fire', '0'], ['0 16 fire', '0 8 fire', '0']]);
-  assert.deepEqual(extra(red, ['with draconic rage instead']), [['0 4 fire', '0 2 fire', '0'], ['0 8 fire', '0 4 fire', '0'], ['0 16 fire', '0 8 fire', '0']], 'on alone, it is still Rage\'s damage once');
+  assert.deepEqual(extra(red, ['while raging', 'while raging, with draconic rage instead']), [['0 4 fire', '0 2 fire', '0'], ['0 8 fire', '0 4 fire', '0'], ['0 16 fire', '0 8 fire', '0']]);
+  assert.deepEqual(extra(red, ['while raging, with draconic rage instead']), [['0 4 fire', '0 2 fire', '0'], ['0 8 fire', '0 4 fire', '0'], ['0 16 fire', '0 8 fire', '0']], 'on alone, it is still Rage\'s damage once');
   assert.deepEqual(extra(red, ['while raging']), [['2', '1', '0'], ['2', '1', '0'], ['2', '1', '0']]);
 });
 
 test('Raging Thrower: thrown weapons get it too, of whatever type', () => {
   assert.deepEqual(extra('fury', ['while raging'], ['raging_thrower']).map((x) => x[2]), ['1', '3', '6']);
-  assert.deepEqual(extra(['dragon', { dragon: 'omen' }], ['while raging', 'with draconic rage instead'], ['raging_thrower']).map((x) => x[2]), ['0 2 mental', '0 4 mental', '0 8 mental']);
+  assert.deepEqual(extra(['dragon', { dragon: 'omen' }], ['while raging', 'while raging, with draconic rage instead'], ['raging_thrower']).map((x) => x[2]), ['0 2 mental', '0 4 mental', '0 8 mental']);
   const r = barbarian({ feats: ['raging_thrower'], gear: [LONGBOW] });
   assert.equal(damage(r, 'while raging')['longbow (ranged)'], '1d8 piercing');
 });

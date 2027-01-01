@@ -46,7 +46,7 @@ export default [
   }),
   instinct('0b35d22c-f56a-490b-865c-a392552738dc', 'Dragon Instinct', {
     nodes: { ...RAGE_NODES, ...resistNodes('piercing', ...new Set(DRAGONS.map(([, , type]) => type))) },
-    choices: [{ id: 'dragon', level: 1, options: DRAGONS.map(([name, tradition, type]) => ({ id: name.toLowerCase(), name, effects: [...typed(type, [4, 8, 16], 'with draconic rage instead'), ...resist(type),
+    choices: [{ id: 'dragon', level: 1, options: DRAGONS.map(([name, tradition, type]) => ({ id: name.toLowerCase(), name, effects: [...typed(type, [4, 8, 16], 'while raging, with draconic rage instead'), ...resist(type),
       says('dragon_instinct_dragon', `${name} Dragon`, `Your instinct's dragon: its tradition is ${tradition}, and its dragon breath deals ${type} damage.`)] })) }],
     effects: resist('piercing'),
     not_encoded: ['Dragon: "your GM might allow you to choose dragons from other sources and determine their tradition and dragon breath type". Only the table\'s eight are offered'],
@@ -63,7 +63,7 @@ export default [
     not_encoded: ['Giant: the larger weapon you start with isn\'t added to your gear'],
   }),
   instinct('baa03794-6101-402c-9995-d30236213e07', 'Spirit Instinct', {
-    nodes: { ...RAGE_NODES, ...resistNodes('void') }, effects: [...typed('spirit', [3, 7, 13], 'with spirit rage instead'), ...resist('void')],
+    nodes: { ...RAGE_NODES, ...resistNodes('void') }, effects: [...typed('spirit', [3, 7, 13], 'while raging, with spirit rage instead'), ...resist('void')],
     not_encoded: ['Spirit: its resistance to damage from undead creatures isn\'t a number on the sheet'],
   }),
   instinct('c84c3f35-8e1a-4a81-854b-e1cfbd6de890', 'Superstition Instinct', {
