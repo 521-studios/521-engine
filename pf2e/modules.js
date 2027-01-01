@@ -21,6 +21,11 @@ const boosted = ({ graph, args }) => {
   return r > 4 ? 4 + Math.floor((r - 4) / 2) : r;
 };
 
+// A level_value mark's number at the level (levelValueAt in level.js, which a test compares it with): a companion's resistance.
+const levelValue = ({ graph, args }) => {
+  const l = graph.resolve('level');
+  return Math.max(args.minimum ?? 0, args.steps ? (args.steps.findLast(([from]) => from <= l) ?? args.steps[0])[1] : Math.floor(args.times * l));
+};
 // Arctic Elf (Player Core p. 47): cold resistance equal to half your level (minimum 1).
 const halfLevelMin1 = ({ graph }) => Math.max(1, Math.floor(graph.resolve('level') / 2));
 
@@ -145,7 +150,8 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
   'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
-  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie };
+  'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue };
+export const LEVEL_VALUE = 'cmp:633e45e7d9dd';
 export const PER_DIE = 'cmp:a7c4ca998d78';
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';

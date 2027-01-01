@@ -1262,6 +1262,42 @@ test('level_value: worked out when added, follows each later level change once, 
   assert.deepEqual(lvRun(lvDoc(7, {}, { family }), [lvUp(1)]).creature_type.family, family, "an embedded family's options stay");
 });
 
+// a2s8d: a ghost's 'all damage' resistance, 5, then 10 from 9th level and 15 from 16th (Monster Core p. 160).
+test('level_value steps: the number of the last step reached, through each level change, and merged with a same-name item', () => {
+  const [pairs, last] = [[[-1, 5], [9, 10], [16, 15]], [16, 15]];
+  const ghost = (minimum) => ({ level_value: { steps: pairs, ...(minimum === undefined ? {} : { minimum }) } });
+  const cases = {
+    'added at each side of a step': [8, [], [lvAdd(ghost())], [lvRes({ value: 5, ...ghost() })]],
+    'on the step': [9, [], [lvAdd(ghost())], [lvRes({ value: 10, ...ghost() })]],
+    'past the last': [24, [], [lvAdd(ghost())], [lvRes({ value: 15, ...ghost() })]],
+    'Noble + Ghost, +1 level stays 5': [5, [], [lvAdd(ghost()), lvUp(1)], [lvRes({ value: 5, ...ghost() })]],
+    '+4 levels, to 9th': [5, [], [lvAdd(ghost()), lvUp(4)], [lvRes({ value: 10, ...ghost() })]],
+    'over two steps, then back': [8, [], [lvAdd(ghost()), lvUp(8), lvUp(-1)], [lvRes({ value: 10, ...ghost() })]],
+    'below the first level, the first value': [1, [], [lvAdd({ level_value: { steps: [[5, 3], last] } })], [lvRes({ value: 3, level_value: { steps: [[5, 3], last] } })]],
+    'one step never moves': [1, [], [lvAdd({ level_value: { steps: [[1, 5]] } }), lvUp(9)], [lvRes({ value: 5, level_value: { steps: [[1, 5]] } })]],
+    'minimum holds, then passes': [5, [], [lvAdd(ghost(7)), lvUp(4)], [lvRes({ value: 10, ...ghost(7) })]],
+    'never below 0': [1, [], [lvAdd({ level_value: { steps: [[1, -5]] } })], [lvRes({ value: 0, level_value: { steps: [[1, -5]] } })]],
+    "a GM's bonus stays": [8, [lvRes({ value: 7, ...ghost() })], [lvUp(1)], [lvRes({ value: 12, ...ghost() })]],
+    'its own text follows': [8, [{ ...lvRes({ value: 5, ...ghost() }), text: 'all damage 5, within 5 feet' }], [lvUp(1)], [{ ...lvRes({ value: 10, ...ghost() }), text: 'all damage 10, within 5 feet' }]],
+    'printed higher waits for the step': [5, [lvRes({ value: 7 })], [lvAdd(ghost()), lvUp(1)], [lvRes({ value: 7, ...ghost(7) })]],
+    'then passes it': [5, [lvRes({ value: 7 })], [lvAdd(ghost()), lvUp(4)], [lvRes({ value: 10, ...ghost(7) })]],
+    'marked, then an unmarked higher': [5, [lvRes({ value: 5, ...ghost() })], [lvAdd({ value: 12 })], [lvRes({ value: 12, ...ghost(12) })]],
+    "steps and times, the higher's stays": [12, [lvRes({ value: 10, ...ghost() })], [lvAdd(lvMark(1))], [lvRes({ value: 12, ...lvMark(1) })]],
+    'the first is higher': [6, [lvRes({ value: 6, ...lvMark(1) })], [lvAdd({ level_value: { steps: [[1, 2]] } })], [lvRes({ value: 6, ...lvMark(1) })]],
+    'no level: the minimum': [null, [], [lvAdd(ghost(3))], [lvRes({ value: 3, ...ghost(3) })]],
+    'a bad one on the creature stays': [8, [lvRes({ value: 5, level_value: { steps: [[9, 10], [1, 5]] } })], [lvUp(1)], [lvRes({ value: 5, level_value: { steps: [[9, 10], [1, 5]] } })]],
+  };
+  for (const [name, [level, resistances, changes, want]] of Object.entries(cases)) {
+    assert.deepEqual(lvRun(lvDoc(level, resistances.length ? { resistances } : {}), changes).defense.hitpoints[0].resistances, want, name);
+  }
+  assert.deepEqual(lvRun(lvDoc(null, {}), [lvAdd(ghost())]).defense.hitpoints, [{}], 'no level, no minimum: nothing');
+  // The merged mark is a copy: the item's own steps aren't shared with the creature.
+  const item = lvAdd(ghost());
+  const out = lvRun(lvDoc(5, { resistances: [lvRes({ value: 7 })] }), [item]);
+  out.defense.hitpoints[0].resistances[0].level_value.steps[0][1] = 99;
+  assert.equal(item.item.level_value.steps[0][1], 5);
+});
+
 test('level_value: only the marked number moves in its text, not an equal distance, duration, die, DC, level or part of another number', () => {
   const text = (from, by, was) => lvRun(lvDoc(from, { resistances: [{ ...lvRes({ value: from, ...lvMark(1) }), text: was }] }), [lvUp(by)]).defense.hitpoints[0].resistances[0].text;
   const stays = ['within 6 feet', 'a 6-foot aura', 'a 6-foot-wide line', '6 ft.', '6 miles', 'for 6 rounds', '6 minutes', '6 hours', '6-hour rest', '6 days', '6 squares', '6 or 12 feet', '6 to 9 rounds', '6d6 fire', '1d6 fire', '2d6+6d8', 'the 6th round', 'level 6',
@@ -1277,6 +1313,8 @@ test('level_value: a bad mark in what a change adds fails the apply, even where 
   const add_items = (item) => ({ operation: 'add_items', target: '$.defense.hitpoints[*].automatic_abilities', item });
   for (const [effect, why] of [
     [lvAdd(lvMark(3)), /times/], [lvAdd({ level_value: {} }), /times/], [lvAdd({ level_value: 1 }), /times/], [lvAdd(lvMark(1, '3')), /minimum/],
+    ...[[], 5, null, undefined, [5], [[1]], [[1, 5, 6]], [['1', 5]], [[1.5, 5]], [[1, '5']], [[1, null]], [[5, 1], [5, 2]], [[5, 1], [1, 2]], [[1, 5], null]].map((steps) => [lvAdd({ level_value: { steps } }), /steps must be/]),
+    [lvAdd({ level_value: { steps: [[1, 5]], times: 1 } }), /not both/], [lvAdd({ level_value: { steps: [[1, 5]], minimum: '3' } }), /minimum/],
     [lvAdd({ value: 5, ...lvMark(1) }), /not with/], [{ ...lvAdd(lvMark(1)), value_from: '$.creature_type.level' }, /not with/],
     [add_items({ name: 'x', ...lvMark(1) }), /no value/], [lvHeal({ ability: lvRes(lvMark(1)) }), /no value/],
     [{ ...lvAdd(lvMark(3)), conditional: '$.creature_type.level > 20' }, /times/], [{ ...lvAdd(lvMark(3)), target: '$.nowhere[*].list' }, /times/],

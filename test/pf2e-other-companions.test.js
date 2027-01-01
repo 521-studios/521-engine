@@ -7,6 +7,7 @@ import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
 import { characterDocument } from '../pf2e/character.js';
 import { atStage } from '../pf2e/companion.js';
+import { levelValueAt } from '../pf2e/level.js';
 import { withPrerequisites } from '../pf2e/prerequisites.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { validate } from './helpers/json-schema.js';
@@ -183,6 +184,20 @@ test('a record with entries that can\'t be read leaves them out, and never throw
   published.set(odd['entry-id'], odd);
   const { c, hp } = of(odd, 1);
   assert.deepEqual([names(hp.immunities), hp.weaknesses, hp.resistances, c.special, hp.hp, skill(c, 'Survival').value], [['fire'], undefined, undefined, undefined, 16, 4]);
+});
+
+test('a resistance and a weakness by level_value: half, twice, and by steps (a2s8d)', () => {
+  const marks = [{ times: 1 }, { times: 0.5 }, { times: 2 }, { times: 0.5, minimum: 3 }, { steps: [[1, 5], [9, 10]] }, { steps: [[9, 10], [16, 15]], minimum: 12 }];
+  const at = (mark, level) => {
+    const type = JSON.parse(JSON.stringify(TYPES.horse));
+    Object.assign(type, { 'entry-id': `00000000-0000-4000-8000-0000000001${marks.indexOf(mark)}0` });
+    Object.assign(type.animal_companion, { resistances: [{ name: 'fire', level_value: mark }], weaknesses: [{ name: 'cold', level_value: mark }] });
+    published.set(type['entry-id'], type);
+    const { hp } = of(type, level);
+    return [hp.resistances?.[0].value, hp.weaknesses[0].value, levelValueAt(mark, level)];
+  };
+  for (const mark of marks) for (const level of [2, 5, 8, 9, 16, 20]) { const [r, w, want] = at(mark, level); assert.deepEqual([r, w], [want, want], `${JSON.stringify(mark)} at ${level}`); }
+  assert.deepEqual([at(marks[1], 5)[0], at(marks[2], 5)[0], at(marks[4], 8)[0], at(marks[4], 9)[0]], [2, 10, 5, 10]);
 });
 
 test('words with a number for each of three stages', () => {

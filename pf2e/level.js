@@ -143,6 +143,8 @@ export function moveKnowledgeTypes(base, result, edition, made = (x) => x) {
 // ---- numbers print makes equal to the creature's level (6vuhg) ----
 // level_value: { times: 0.5 | 1 | 2, minimum? } beside an item's value: it is times x level rounded down, never below
 // minimum (0 when absent), and follows every later level change by the difference, so a GM's own bonus on it stays.
+// In place of times, steps: [[level, value], …] (a2s8d), levels rising: the value of the last one the level has reached, or below the first, the first's
+// (a ghost's resistance: 5, 10 from 9th level, 15 from 16th).
 // As Go's level_value.go.
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 export const isMarked = (item) => isObject(item) && Object.hasOwn(item, 'level_value');
@@ -150,10 +152,15 @@ export const isMarked = (item) => isObject(item) && Object.hasOwn(item, 'level_v
 // What is wrong with an item's mark, or undefined.
 export function badMark(item) {
   const m = item.level_value;
-  if (!isObject(m) || ![0.5, 1, 2].includes(m.times)) return `level_value on "${item.name ?? ''}": times must be 0.5, 1 or 2`;
-  return m.minimum === undefined || Number.isFinite(m.minimum) ? undefined : `level_value on "${item.name ?? ''}": minimum is not a number`;
+  const bad = (why) => `level_value on "${item.name ?? ''}": ${why}`;
+  if (isObject(m) && Object.hasOwn(m, 'steps')) {
+    if (Object.hasOwn(m, 'times')) return bad('times and steps, not both');
+    const ok = Array.isArray(m.steps) && m.steps.length > 0 && m.steps.every((s, i) => Array.isArray(s) && s.length === 2 && Number.isInteger(s[0]) && Number.isFinite(s[1]) && (i === 0 || s[0] > m.steps[i - 1][0]));
+    if (!ok) return bad('steps must be [level, value] pairs, levels rising');
+  } else if (!isObject(m) || ![0.5, 1, 2].includes(m.times)) return bad('times must be 0.5, 1 or 2');
+  return m.minimum === undefined || Number.isFinite(m.minimum) ? undefined : bad('minimum is not a number');
 }
-export const levelValueAt = (mark, level) => Math.max(mark.minimum ?? 0, Math.floor(mark.times * level));
+export const levelValueAt = (mark, level) => Math.max(mark.minimum ?? 0, mark.steps ? (mark.steps.findLast(([from]) => from <= level) ?? mark.steps[0])[1] : Math.floor(mark.times * level));
 
 // Each marked item in v, with its path: [[item, path], …]. The options in an embedded family aren't on the creature, so they are left out.
 export function markedItems(v, path = []) {

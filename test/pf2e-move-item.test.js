@@ -199,4 +199,9 @@ test("level_value (6vuhg): both modes of a level step move a marked number by th
   assert.deepEqual(['keep', 'move'].map((mode) => applyStep(skilled, { kind: 'level', id: 'l', on: true, v: 1, params: { by: 3, mode } }).doc.stat_block.statistics.skills[0].value), [18, 18], 'never by the table too');
   const r = moveItem('/stat_block/defense/hitpoints/0/weaknesses', weak, 6, 2);
   assert.deepEqual([r.item, r.moved, r.left], [{ ...weak, value: 8 }, [{ path: '/value', from: 14, to: 8 }], []]);
+  // A ghost's resistance goes by steps (a2s8d): 5 at 5th, 6th and 8th level, 10 at 9th, and not by the table.
+  const ghost = { name: 'all damage', subtype: 'resistance', value: 5, level_value: { steps: [[-1, 5], [9, 10], [16, 15]] } };
+  const noble = { stat_block: { creature_type: { level: 5 }, defense: { hitpoints: [{ hp: 100, resistances: [ghost] }] } } };
+  for (const mode of ['keep', 'move']) assert.deepEqual([1, 3, 4, 11].map((by) => applyStep(noble, { kind: 'level', id: 'l', on: true, v: 1, params: { by, mode } }).doc.stat_block.defense.hitpoints[0].resistances[0].value), [5, 5, 10, 15], mode);
+  assert.deepEqual(moveItem('/stat_block/defense/hitpoints/0/resistances', { ...ghost, value: 15 }, 20, 3).item.value, 5);
 });
