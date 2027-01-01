@@ -38,8 +38,8 @@ export default [
   // Spellshield, p. 69: "You gain the arcane bond class feature and the Drain Bonded Item action."
   { entry_id: '2d36e985-52b3-4927-a37a-9d60d03c2445', grants: [{ id: 'arcane-bond', level: 1, ref: { id: 'pf2e:class-feature:wizard:arcane-bond' } }],
     not_encoded: ['Spellshield: "You must select a shield as your bonded item." Not on the sheet',
-      'Spellshield: "When you make your daily preparations, you can prepare one fewer wizard spell to infuse that magic into your bonded item." Not on the sheet: leave that slot empty',
-      'Spellshield: "When you Drain your Bonded Item to Cast a Spell, that spell is automatically heightened to the rank of spell you infused into your shield". Not on the sheet'] },
+      'Spellshield: "When you make your daily preparations, you can prepare one fewer wizard spell to infuse that magic into your bonded item. This spell must be at least 1 rank lower than the highest-rank wizard spell slot you have." Not on the sheet: leave that slot empty',
+      'Spellshield: "When you Drain your Bonded Item to Cast a Spell, that spell is automatically heightened to the rank of spell you infused into your shield, no matter what rank you originally prepared it at." Not on the sheet'] },
   // Secrets of Steel, p. 69.
   { entry_id: 'fd699e82-e215-45a9-b725-229c9dec4de5', effects: [{ target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', situation: 'with Bespell Strikes' }],
     not_encoded: ['Secrets of Steel: "If you critically hit with an attack modified by Bespell Strikes, you deal an additional 1d8 damage of the same type as the extra damage from Bespell Strikes; this damage is added after all other calculations and is not multiplied as part of the critical hit." Not on the sheet'] },
