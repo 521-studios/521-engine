@@ -1,0 +1,41 @@
+{
+  "source": {
+    "base": "monsters/kingmaker_adventure_path/tiger_lord.json",
+    "template": "monster_templates/book_of_the_dead/skeleton.json",
+    "published": "monsters/kingmaker_adventure_path/skeletal_tiger_lord.json"
+  },
+  "selections": [
+    {
+      "id": "c0/e4",
+      "option_indices": [
+        0
+      ]
+    }
+  ],
+  "trimmed": {
+    "abilities": [
+      "closing volley",
+      "no escape",
+      "vengeful rage",
+      "darkvision"
+    ],
+    "senses": [
+      "darkvision"
+    ],
+    "traits": [
+      "human",
+      "humanoid"
+    ]
+  },
+  "variant_authored": {
+    "abilities": [
+      "attack of opportunity",
+      "fast healing",
+      "rejuvenation"
+    ]
+  },
+  "notes": {
+    "trimmed": "kdmm (Devon): keep what the rules keep; human, the tactical abilities and darkvision are published space cuts",
+    "creature type": "kgnp (Devon): an undead template keeps the creature's own type"
+  }
+}

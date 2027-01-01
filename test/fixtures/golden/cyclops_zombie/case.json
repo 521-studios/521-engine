@@ -1,0 +1,30 @@
+{
+  "source": {
+    "base": "monsters/bestiary/cyclops.json",
+    "template": "monster_templates/book_of_the_dead/zombie.json",
+    "published": "monsters/kingmaker_adventure_path/cyclops_zombie.json"
+  },
+  "known": {
+    "level: engine [5] != published [7]": "oracle mismatch: published Cyclops Zombie uses Bestiary 1 zombie hulk stats, not the Book of the Dead zombie template",
+    "resistances: engine [] != published [all damage]": "oracle mismatch: published Cyclops Zombie uses Bestiary 1 zombie hulk stats, not the Book of the Dead zombie template",
+    "weaknesses: engine [positive, slashing] != published [critical hits, positive]": "oracle mismatch: published Cyclops Zombie uses Bestiary 1 zombie hulk stats, not the Book of the Dead zombie template"
+  },
+  "trimmed": {
+    "abilities": [
+      "ferocity",
+      "flash of insight",
+      "low-light vision",
+      "swipe"
+    ],
+    "senses": [
+      "low-light vision"
+    ],
+    "traits": [
+      "giant",
+      "humanoid"
+    ]
+  },
+  "notes": {
+    "creature type": "kgnp (Devon): an undead template keeps the creature's own type"
+  }
+}
