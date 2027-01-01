@@ -414,3 +414,9 @@ test('crossed out, the Fighter is as before; on another class nothing is a fault
   const other = warrior({ level: 13, cls: RANGER });
   assert.deepEqual([other.marks.filter((m) => m.kind === 'fault').map((m) => m.code), groups(other)], [[], ['0/0', '0/0', '0/0']]);
 });
+
+test("the Avenger's and the Wellspring Mage's later feats are read (War of Immortals p. 59, Secrets of Magic p. 249; fc82.93)", () => {
+  const said = (path) => { const p = read(`feats/${path}`); return mergeOverlay(p, overlayFor({ entry_id: p['entry-id'] })).not_encoded ?? []; };
+  for (const n of ['war_of_immortals/zealous_inevitability', 'war_of_immortals/silence_the_profane_avenger', 'war_of_immortals/slay', 'secrets_of_magic/urgent_upwelling', 'secrets_of_magic/interfering_surge']) assert.deepEqual(said(n), [], n);
+  assert.deepEqual(said('war_of_immortals/shadow_of_death').map((l) => l.slice(0, 16)), ['Shadow of Death:']);
+});

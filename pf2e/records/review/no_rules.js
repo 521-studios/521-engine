@@ -256,4 +256,14 @@ export default [
   // The War Mage's later feats (Battlecry! pp. 68-69; fc82.93): inside the spell you cast next.
   { entry_id: 'd1eb360c-8524-49a5-b752-3068cffa5098', name: 'Intimidating Spell' },
   { entry_id: '60146bbe-270f-4486-b6f3-918ff27f9606', name: 'Battlefield Arcana' },
+  // The last class archetypes' later feats (fc82.93), all inside the action, the reaction or the spell. The Avenger's (War of Immortals p. 59):
+  { entry_id: 'c8fffe9e-9e43-4f70-a188-003a4a8f62da', name: 'Zealous Inevitability' },
+  { entry_id: '3c1f35f2-7f9f-40eb-9e36-b554f0510130', name: 'Silence the Profane (Avenger)' },
+  { entry_id: 'b1f915d5-6f58-489f-ad42-1a6df0f282a0', name: 'Slay' },
+  // The remastered Runelord's (Rival Academies pp. 116-117):
+  { entry_id: '37b83355-d83f-476f-beff-799df0816fab', name: 'Sinbladed Spell' },
+  { entry_id: '87ae40b4-1c91-487d-bff9-57d5964f4da2', name: 'Sin Counterspell' },
+  // The Wellspring Mage's (Secrets of Magic p. 249):
+  { entry_id: '5a6662d6-3ac3-4263-a3b4-a97b14d2235f', name: 'Urgent Upwelling' },
+  { entry_id: 'adc696b3-bd3c-4004-b567-31e4c0c6571e', name: 'Interfering Surge' },
 ];

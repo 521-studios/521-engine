@@ -430,3 +430,18 @@ test('a runelord\'s martial polearms and spears count as simple weapons; its fea
   const see = (r) => [r.doc().json.character.feats, r.doc().json.character.proficiencies, r.doc().json.character.spellcasting, r.graph.resolve('spells.focus'), r.graph.resolve('languages'), autos(r), r.n(`strikes.${id(40)}.melee.rank`), r.open];
   assert.deepEqual(see(runelord({ level: 13, more: [equip(RUNE.glaive), cross] })), see(wizard({ level: 13, more: [equip(RUNE.glaive)] })));
 });
+
+test('a runelord\'s later feats (Rival Academies pp. 116-117): the bonded weapon\'s critical specialization, and a slot for a curriculum spell (fc82.93)', () => {
+  const feats = Object.fromEntries('rod_of_rule sinbladed_spell sin_reservoir sin_counterspell orichalcum_bond'.split(' ').map((n) => [n, read(`feats/rival_academies/${n}`)]));
+  for (const p of Object.values(feats)) published.set(p['entry-id'], p);
+  const gives = (level, list, more = []) => runelord({ level, more: [...list.map((f, i) => ({ kind: 'give', id: id(20 + i), v: 1, params: { record: refOf(f) } })), ...more] });
+  assert.deepEqual(lines(gives(20, Object.values(feats))).filter((l) => /aren't read/.test(l)), []);
+  // Rod of Rule: a polearm or a spear, under its switch.
+  const crit = (w) => { const r = gives(6, [feats.rod_of_rule], [{ kind: 'equip', id: id(40), v: 1, params: { item: refOf(w) } }]); const n = `strikes.${id(40)}.melee.critical_specialization`; return [r.n(n), r.graph.view([{ situation: 'with your arcane bonded weapon' }]).resolve(n)]; };
+  assert.deepEqual([RUNE.glaive, RUNE.trident, MAGE.longsword].map(crit), [[0, 1], [0, 1], [0, 0]]);
+  // Sin Reservoir: up to two ranks below your highest, and the slot takes a curriculum spell. At 8th level (4th-rank spells), 2nd at most.
+  const slot = (level, rank) => gives(level, [feats.sin_reservoir], [choice(21, `${id(20)}/slot`, { value: `rank_${rank}` })]);
+  const slots = (r, rank) => r.n(`spellcasting.wizard.curriculum_slots.${rank}`);
+  assert.deepEqual([slots(gives(8, [feats.sin_reservoir]), 2), slots(slot(8, 2), 2), slots(slot(8, 2), 1)], [1, 2, 1]);
+  assert.deepEqual([[8, 2], [8, 3], [9, 3], [18, 7], [18, 8], [19, 8]].map(([l, k]) => codes(slot(l, k)).filter(([c]) => c !== 'given').length), [0, 1, 0, 0, 1, 0]);
+});
