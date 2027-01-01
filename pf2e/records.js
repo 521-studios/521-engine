@@ -2,7 +2,7 @@
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
 import { NO_RULES, OVERLAYS } from './records/index.js';
-import { FIELD_TEXT_ONLY, MYSTERY_FEAT, INSTINCT_TEXT_ONLY, ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
+import { FIELD_TEXT_ONLY, INCREASE_LEVELS, MYSTERY_FEAT, STYLE_FEAT, INSTINCT_TEXT_ONLY, ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
 import { CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
 import { HUNTED_PREY, OFF_GUARD, defaultStrikes, strikeRules } from './strikes.js';
 import { itemRunes } from './apply.js';
@@ -524,6 +524,26 @@ function methodologyRules(published) {
   }
   return { nodes: {}, effects, choices: [], not_encoded: [FIELD_TEXT_ONLY(published.name), ...(published.edition === 'legacy' ? [`${published.name}: it's from before the remaster`] : [])] };
 }
+// A Swashbuckler's style from print (fc82.98.8; Player Core 2 pp. 160-162): its skill, its words, and what it adds to a finisher from 9th level. The feat some give is
+// its overlay's (subclass/swashbuckler.js).
+function styleRules(published) {
+  const s = published?.subclass;
+  if (published?.type !== 'subclass' || s?.class !== 'Swashbuckler' || s.kind !== "Swashbuckler's Style" || typeof published.name !== 'string') return undefined;
+  const { name } = published;
+  const not_encoded = [];
+  const words = String(s.text ?? '').replace(/\s+/g, ' ').trim();
+  const text = (id, title, t, rest) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name: title, text: t }, ...rest });
+  const effects = words ? [text('style', `${name} (style)`, words)] : [];
+  const skill = entryId(/trained in (\w+)/.exec(words)?.[1] ?? '');
+  if (Object.hasOwn(SKILL_ATTRIBUTES, skill)) effects.push(rankUp(`skills.${skill}`, 1), { target: `skills.class_trains.${skill}`, value: 1 }, { target: `class.swashbuckler.trains.${skill}`, value: 1 },
+    { target: 'swashbuckler.skills', op: 'add', entry: { id: skill, name: spellName(skill) } });
+  else not_encoded.push(`${name}: its skill isn't on the sheet`);
+  const feat = /gain the (.+?) (?:skill|general) feat/.exec(words)?.[1];
+  if (feat) not_encoded.push(STYLE_FEAT(name, feat));
+  for (const x of list(s.sections)) if (x?.name === 'Exemplary Finisher' && typeof x.text === 'string') effects.push(text('exemplary_finisher', `Exemplary Finisher (${name})`, `If a Strike you make as part of a finisher hits a foe, you add this effect. ${x.text.trim()}`, { level: 9, if_on: ['pf2e:class-feature:swashbuckler:exemplary-finisher'] }));
+  if (published.edition === 'legacy') not_encoded.push(`${name}: it's from before the remaster`);
+  return { nodes: {}, effects, choices: [], not_encoded };
+}
 // An Oracle's mystery from print (fc82.98.7; Player Core 2 pp. 134-137): its granted spells, initial revelation spell, domains, skill and curse. What the curse
 // does to a number is its overlay's (`cursebound`, subclass/oracle.js), and so is its oracle feat. The older ones print a benefit and a curse with stages.
 const MYSTERY_PARTS = { 'Granted Cantrip': 'Granted Spells', 'Trained Skill': 'Mystery Skill' };
@@ -644,7 +664,7 @@ function bloodlineRules(published) {
   if (published.edition === 'legacy') say("it's from before the remaster; ask your GM if you can use it");
   return { nodes: {}, effects, choices, not_encoded };
 }
-const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published) ?? bloodlineRules(published) ?? fieldRules(published) ?? methodologyRules(published) ?? mysteryRules(published);
+const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published) ?? bloodlineRules(published) ?? fieldRules(published) ?? methodologyRules(published) ?? mysteryRules(published) ?? styleRules(published);
 
 // A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
 // anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored), and its granted spells,
@@ -833,7 +853,6 @@ const PROFICIENCY_TARGETS = {
   'alchemical bombs': ['weapon_groups.bomb'],
 };
 // Every class prints it under Skill Increases: a master in a skill from 7th level, legendary from 15th (fc82.48).
-const INCREASE_LEVELS = { 3: 7, 4: 15 };
 // Features every class lists that the root or the class's slots already give.
 const GIVEN = new Set(['ancestry and background', 'attribute boosts', 'initial proficiencies', 'ancestry feat', 'skill feat', 'general feat', 'skill increase']);
 const feat = (id, level, traits, kind) => ({ id, level, feat_kind: kind, from: { type: 'feat', traits, level: { max: level }, ...(kind === 'class' ? { not_on_list: { list: 'feats.disallowed', off: 'not available with your class archetype' } } : {}) } });
@@ -1154,9 +1173,9 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   // A DC that's "your class DC or spell DC, whichever is higher", or "the higher of", or "class DC or your spell DC"
   // (about 200 records in pfsrd2-data), has no node yet (fc82.32).
   if (/class DC or (?:your )?spell DC/i.test(JSON.stringify(published ?? null))) rules.not_encoded.push('A DC of your class DC or spell DC, whichever is higher: not on the sheet');
-  // A named class feature print lists ("sneak attack 2d6" is sneak attack's) and the overlay doesn't grant is not_encoded, so nothing goes missing silently.
+  // A named class feature print lists ("sneak attack 2d6" is sneak attack's, "precise strike 3 (3d6)" precise strike's) and the overlay doesn't grant is not_encoded, so nothing goes missing silently.
   const granted = new Set((overlay.grants ?? []).map((g) => g?.feature));
-  for (const f of rules.features ?? []) if (!granted.has(f.name.toLowerCase().replace(/ \d+d\d+$/, ''))) rules.not_encoded.push(`${f.name} (level ${f.level})`);
+  for (const f of rules.features ?? []) if (!granted.has(f.name.toLowerCase().replace(/ \d+d\d+$| \d+ \(\d+d\d+\)$/, ''))) rules.not_encoded.push(`${f.name} (level ${f.level})`);
   // encodes: lines print leaves unread that the overlay's own rules cover (fc82.41: the Rogue's racket gives its key attribute
   // and skills).
   if (overlay.encodes) rules.not_encoded = rules.not_encoded.filter((line) => !overlay.encodes.includes(line));

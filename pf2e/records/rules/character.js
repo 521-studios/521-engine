@@ -70,7 +70,9 @@ export default {
     'critical_specialization.small_die': { base: 0 },
     // A grant of critical specialization for Strikes at master or better (0 or 1): the Fighter's Weapon Mastery. Each
     // Strike reads it with its own ranks (pf2e/strikes.js, fc82.17).
-    'critical_specialization.master': RANK,
+    'critical_specialization.master': RANK, 'critical_specialization.expert_weapons': { base: 0 },
+    // Elegant Buckler: what a raised buckler gives on top of its own bonus (pf2e/character.js).
+    'shields.buckler': { base: 0 },
     // Whether armor specialization applies to medium and heavy armor (0 or 1): a class feature sets it, and each armor
     // reads its own category's (pf2e/armor.js).
     'armor_specialization.medium': RANK, 'armor_specialization.heavy': RANK,

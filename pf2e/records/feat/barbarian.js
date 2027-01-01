@@ -34,6 +34,6 @@ export default [
     effects: [says('Oversized Throw', 'You must have one or more hands free. You seize a piece of your surroundings, such as a boulder, log, table, wagon, or chunk of earth, and hurl it at your foes. The object must be your size or one size smaller than you, and it must not have too much Bulk for you to lift it in the first place. Make a ranged Strike with the object; regardless of the result, the object takes the same amount of damage it would deal on a success.')],
     grants: [{ id: 'oversized-throw', level: 1, ref: { id: 'pf2e:feat-attack:oversized_throw' } }] },
   // Raging Athlete
-  { entry_id: '20b57c61-d16f-4f43-854a-258a5f511be5', effects: [...['climb', 'swim'].map((s) => ({ target: `speed.${s}`, from: 'speed', bonus_type: 'speed', situation: RAGING })),
+  { entry_id: '20b57c61-d16f-4f43-854a-258a5f511be5', effects: [...['climb', 'swim'].map((s) => ({ target: `speed.${s}`, from: 'speed', includes: 'speed', bonus_type: 'speed', situation: RAGING })),
     says('Raging Athlete', 'While you are raging, the DC of High Jumps and Long Jumps decreases by 10, and you increase your distance on a successful Long Jump by 10 feet. Your distance for a vertical Leap increases to 5 feet vertically, and your distance for a horizontal Leap increases to 15 feet if your Speed is at least 15 feet, and to 20 feet if your Speed is at least 30 feet.')] },
 ];
