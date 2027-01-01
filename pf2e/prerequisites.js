@@ -150,9 +150,22 @@ export function withPrerequisites(result) {
     const lacks = a.user || a.how === 'granted' || !['familiar_ability', 'specific_familiar', 'companion_advancement'].includes(a.record.type) ? [] : list(a.record.needs).filter((x) => !has(x, a.path)).map((x) => x.text);
     if (lacks.length) marks.push({ code: 'prerequisite', app: a.path, text: lacks.join('; '), kind: 'rule', ...(a.why !== undefined ? { why: a.why } : {}) });
   }
+  // A slot for a feat of certain skills (fc82.98.6, Skillful Lessons: via.skill_attributes), told by the skill picked on the feat or those its prerequisites name. One that names none isn't marked: it says it wasn't checked.
+  const lesson = (a, parts) => {
+    const attributes = a.via?.skill_attributes;
+    if (!Array.isArray(attributes)) return;
+    // The skill picked on the feat itself first (Assurance, Additional Lore).
+    const own = list(result.picks).filter((p) => p.slot.startsWith(`${a.path}/`) && graph.hasNode(`rank.skills.${p.value}`)).map((p) => p.value);
+    const skills = own.length ? own : parts.flatMap((p) => p.atoms ?? []).map((x) => x?.skill).filter(Boolean);
+    if (!skills.length && parts.some((p) => /\bLore\b/.test(p.text))) skills.push('_lore');
+    if (!skills.length) prerequisites.push({ app: a.path, unread: [`which skill it's for: ${a.via.text}`] });
+    else if (!skills.some((s) => attributes.includes(SKILL_ATTRIBUTES[s] ?? 'int'))) marks.push({ code: 'off_list', app: a.path, slot: a.slot, reason: a.via.text, kind: 'rule', ...(a.why !== undefined ? { why: a.why } : {}) });
+  };
   for (const a of live) {
     const feat = a.record.type === 'feat' ? a.record.json?.feat : undefined;
-    if (a.how !== 'picked' || a.user || typeof feat?.prerequisite !== 'string') continue;
+    if (a.how !== 'picked' || a.user) continue;
+    if (feat && typeof feat.prerequisite !== 'string') lesson(a, []);
+    if (typeof feat?.prerequisite !== 'string') continue;
     const today = daily.has(a);
     const at = today ? result.level : a.level;
     // Not itself or what it gives; and a feat for the day counts only for another day's one, of its own slot's level or higher.
@@ -220,6 +233,7 @@ export function withPrerequisites(result) {
     const lacks = [];
     const unread = [];
     const parts = readPrerequisite(feat);
+    lesson(a, parts);
     const ours = parts.some((p) => p.only && isClass(p.only)); // then another class's parts aren't this character's
     for (const { text, any, atoms, only } of parts) {
       if (only && !isClass(only)) { if (!ours) unread.push(plain(text)); continue; }

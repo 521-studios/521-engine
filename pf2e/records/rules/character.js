@@ -28,7 +28,7 @@ export default {
   // multiple_attack is a lower multiple attack penalty (Flurry, fc82.64): two of them don't add, the lowest penalty counts.
   // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
   // #115). An increase ("+10 feet") is untyped and adds on top.
-  stacking: { status: 'highest', striking: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', familiar_abilities: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', armor_rank: 'highest', multiple_attack: 'highest', snares: 'highest', die_step: 'highest', ancestry_speed: 'highest', condition_value: 'highest', finesse_clumsy: 'highest' },
+  stacking: { status: 'highest', striking: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', familiar_abilities: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', armor_rank: 'highest', multiple_attack: 'highest', snares: 'highest', die_step: 'highest', ancestry_speed: 'highest', condition_value: 'highest', finesse_clumsy: 'highest', untrained: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
@@ -108,7 +108,7 @@ export default {
     ...Object.fromEntries(VALUED_CONDITIONS.map((k) => [`condition_gained.${k}`, { base: 0 }])),
     // A condition's value while one is on (fc82.29 part 2): only play() loads them. A finesse Strike's condition lines
     // read these, since its better attribute depends on every status penalty.
-    ...Object.fromEntries(['clumsy', 'frightened', 'sickened'].map((k) => [`condition_value.${k}`, { base: 0 }])),
+    ...Object.fromEntries(['clumsy', 'enfeebled', 'frightened', 'sickened', 'stupefied'].map((k) => [`condition_value.${k}`, { base: 0 }])),
     // 1 for the class's key attribute (records.js keyEffects): a condition on that attribute reaches the class DC.
     ...Object.fromEntries(ATTRIBUTES.map((a) => [`key_attribute.${a}`, { base: 0 }])),
     languages: { list: true }, traits: { list: true }, senses: { list: true }, 'ancestry.senses': { list: true }, 'ancestry.feat_traits': { list: true },

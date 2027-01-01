@@ -156,7 +156,7 @@ export default [
     choices: [{ id: 'terrain', level: 1, distinct: 'terrain_stalker', options: ['rubble', 'snow', 'underbrush'], text: 'Select one type of difficult terrain.' }] },
   // Untrained Improvisation, p. 264. "This doesn't allow you to use the skill's trained actions."
   { entry_id: '396a828d-5038-41d9-80d6-a74f68aa9428',
-    effects: Object.keys(SKILL_ATTRIBUTES).map((s) => ({ target: `skills.${s}`, compute: UNTRAINED_IMPROVISATION, args: { rank: `rank.skills.${s}` } })) },
+    effects: Object.keys(SKILL_ATTRIBUTES).map((s) => ({ target: `skills.${s}`, compute: UNTRAINED_IMPROVISATION, args: { rank: `rank.skills.${s}` }, bonus_type: 'untrained' })) },
   // Virtuosic Performer, p. 264.
   { entry_id: '7aa057cf-d698-42a4-9c89-bfba9f0dcc85',
     choices: [{ id: 'specialty', level: 1, text: "Select one specialty. If it's unclear whether the specialty applies, the GM decides.",
