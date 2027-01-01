@@ -1,12 +1,16 @@
-// Bard feats, levels 1 to 5 (Player Core pp. 100-103; Howl of the Wild p. 65, fc82.42). Each was read in full; those that need
+// Bard feats, levels 1 to 10 (Player Core pp. 100-105; Howl of the Wild p. 65, fc82.42, fc82.99). Each was read in full; those that need
 // nothing on the sheet are in review/no_rules.js, and Cantrip Expansion is in feat/wizard.js.
-import { BY_RANK } from '../../modules.js';
+import { BY_RANK, UNTRAINED_LEVEL } from '../../modules.js';
+import { SKILL_ATTRIBUTES } from '../../rules.js';
 
 const LEARNED = 'spellcasting.bard.learned';
 const BOOK = 'spellcasting.bard.book';
 // As class_feature/bard.js's compositions.
 const gives = (entry_id, id, name, aonid, rest) => ({ entry_id, effects: [{ target: 'spells.focus', op: 'add', entry: { id: `bard:${id}`, name, aonid, class: 'bard', block: 'Bard Composition Spells', ...rest } }] });
 const cantrip = { cantrip: true };
+const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
+// Well-Versed's, which Educate Allies raises.
+const VERSED = 'auditory, illusion, linguistic, sonic, or visual effects';
 
 export default [
   gives('34d7ed68-10f8-4540-97e5-56fc8e07c4f4', 'hymn_of_healing', 'hymn of healing', 1768),
@@ -42,5 +46,23 @@ export default [
   { entry_id: '4d6d3b97-6c3b-479a-b37a-423ab7e7ec7d', not_encoded: ['Ritual Researcher: "You gain a +2 circumstance bonus to all primary and secondary checks you attempt as part of casting a ritual." Not on the sheet'] },
   // Well-Versed, p. 101.
   { entry_id: '536fdad1-bd59-4c2c-b052-13b3e5101947',
-    effects: ['fortitude', 'reflex', 'will'].map((s) => ({ target: `saves.${s}`, value: 1, bonus_type: 'circumstance', against: 'auditory, illusion, linguistic, sonic, or visual effects' })) },
+    effects: ['fortitude', 'reflex', 'will'].map((s) => ({ target: `saves.${s}`, value: 1, bonus_type: 'circumstance', against: VERSED })) },
+  // Levels 6 to 10 (fc82.99): the composition spells first.
+  gives('b2091520-c0a1-434e-9ba2-41cb033d2c49', 'dirge_of_doom', 'dirge of doom', 1764, cantrip),
+  gives('2bbb1074-bd16-44b5-b01a-950084b6ac9a', 'song_of_marching', 'song of marching', 1774, cantrip),
+  gives('cbc397bd-d2f0-470b-8169-ae960d372284', 'fortissimo_composition', 'fortissimo composition', 1766),
+  gives('f69f5be5-783c-45b4-83f8-1b9a70640ac7', 'house_of_imaginary_walls', 'house of imaginary walls', 1767, cantrip),
+  gives('864740e5-b385-46a1-be5e-a4dee5e4ab62', 'ode_to_ouroboros', 'ode to ouroboros', 1771),
+  gives('62fdee85-bf5d-48e3-999b-dc54ee78a246', 'symphony_of_the_unfettered_heart', 'symphony of the unfettered heart', 1777),
+  // Assured Knowledge, p. 103.
+  { entry_id: '4d9bcd88-4db8-4cf4-9378-6c741c651465', effects: [says('assured_knowledge', 'Assured Knowledge', 'Whenever you Recall Knowledge using any skill (including Bardic Lore), you can forgo rolling your check to instead receive a result of 10 + your proficiency bonus (don’t apply any other bonuses, penalties, or modifiers).')] },
+  // Educate Allies, p. 103: "your personal circumstance bonus from Well-Versed also increases to +2".
+  { entry_id: '219f43e4-a8d2-4684-8923-bc47f69dcda2',
+    effects: ['fortitude', 'reflex', 'will'].map((s) => ({ target: `saves.${s}`, value: 2, bonus_type: 'circumstance', situation: `against ${VERSED}, after Educate Allies` })) },
+  // Eclectic Skill, p. 104.
+  { entry_id: '608b7d26-d17c-42ce-b04f-7e905f551751',
+    effects: [...Object.keys(SKILL_ATTRIBUTES).map((s) => ({ target: `skills.${s}`, compute: UNTRAINED_LEVEL, args: { rank: `rank.skills.${s}` }, bonus_type: 'untrained' })),
+      says('eclectic_skill', 'Eclectic Skill', 'You can attempt any skill check that normally requires you to be trained, even if you are untrained. If you have legendary proficiency in Occultism, you can attempt any skill check that normally requires you to have expert proficiency, even if untrained or trained.')] },
+  // Soulsight, p. 105, the Sorcerer's too.
+  { entry_id: 'dcbc13d0-8df7-4b1e-b013-9fe62a72908e', effects: [{ target: 'senses', op: 'add', entry: { id: 'spiritsense', name: 'Spiritsense', acuity: 'imprecise', range: 60 } }] },
 ];

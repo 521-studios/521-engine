@@ -1,4 +1,4 @@
-// The Bard's feats up to 5th level (Player Core pp. 100-103, Howl of the Wild p. 65, fc82.42 PR 6), as pf2e-bard.test.js.
+// The Bard's feats up to 10th level (Player Core pp. 100-105, Howl of the Wild p. 65, fc82.42 PR 6), as pf2e-bard.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -49,6 +49,8 @@ const block = (r, name = 'Occult Spontaneous Spells') => r.doc().json.stat_block
 const sign = (rank, p, at = rank) => [`${SIG}/signature-${rank}`, { value: `${spellId(p.name)}_${at}` }];
 const slotFor = (l) => (l === 19 ? `${OPUS}/repertoire-level-19` : `${REP}/repertoire-level-${l}`);
 
+const LATER = Object.fromEntries('dirge_of_doom song_of_marching fortissimo_composition house_of_imaginary_walls ode_to_ouroboros symphony_of_the_unfettered_heart assured_knowledge educate_allies eclectic_skill soulsight harmonize'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
+for (const f of Object.values(LATER)) published.set(f['entry-id'], f);
 const F2 = `${id(2)}/bard-feat-2`;
 const F4 = `${id(2)}/bard-feat-4`;
 const slotOf = (f) => (f.feat.level > 2 ? F4 : F2);
@@ -136,4 +138,43 @@ test('Well-Versed: +1 to each save, only against those effects', () => {
   const r = bard({ level: 5, more: [[F2, FEATS['well-versed']]] });
   const on = r.graph.view([{ against: 'auditory, illusion, linguistic, sonic, or visual effects' }]);
   assert.deepEqual(['fortitude', 'reflex', 'will'].map((s) => on.resolve(`saves.${s}`) - r.n(`saves.${s}`)), [1, 1, 1]);
+});
+
+// Levels 6 to 10 (fc82.99), each in its own level's slot.
+const later = (...names) => bard({ level: 10, more: names.map((n) => [`${id(2)}/bard-feat-${LATER[n].feat.level}`, LATER[n]]) });
+
+test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
+  for (const [k, f] of Object.entries(LATER)) {
+    const r = later(k);
+    assert.deepEqual([marks(r), lines(r).filter((l) => l.startsWith(f.name))], [[], []], k);
+    const said = (r.doc().json.stat_block.defense.automatic_abilities ?? []).find((a) => a.name === f.name)?.text;
+    if (said) assert.ok(f.feat.text.includes(said), k);
+  }
+});
+
+test('levels 6 to 10: the composition spells, print\'s own, and a Focus Point only for one that costs one', () => {
+  const points = { dirge_of_doom: 1, song_of_marching: 1, house_of_imaginary_walls: 1, fortissimo_composition: 2, ode_to_ouroboros: 2, symphony_of_the_unfettered_heart: 2 };
+  for (const [k, n] of Object.entries(points)) {
+    const b = blockOf(later(k));
+    const link = LATER[k].feat.links.find((l) => l['game-obj'] === 'Spells' && l.name.toLowerCase() === LATER[k].name.toLowerCase());
+    const spell = b.spell_list.flatMap((l) => l.spells.map((s) => [s, l.cantrips === true])).find(([s]) => s.name === LATER[k].name.toLowerCase());
+    assert.deepEqual([b.focus_points, spell[1], spell[0].link?.aonid ?? spell[0].links?.[0]?.aonid], [n, n === 1, link.aonid], k);
+  }
+});
+
+test('Eclectic Skill: your level in an untrained skill, and nothing more in a trained one', () => {
+  const [with_, without] = [later('eclectic_skill'), later()];
+  const gain = (s) => with_.n(`skills.${s}`) - without.n(`skills.${s}`);
+  const untrained = Object.keys(SKILL_ATTRIBUTES).filter((s) => without.n(`rank.skills.${s}`) === 0);
+  assert.ok(untrained.length > 5 && untrained.length < 16);
+  for (const s of Object.keys(SKILL_ATTRIBUTES)) assert.equal(gain(s), untrained.includes(s) ? 10 : 0, s);
+});
+
+test('Educate Allies raises Well-Versed to +2, and Soulsight is an imprecise sense of 60 feet', () => {
+  const r = bard({ level: 10, more: [[F2, read('feats/player_core/well-versed')], [`${id(2)}/bard-feat-6`, LATER.educate_allies]].map(([slot, f]) => (published.set(f['entry-id'], f), [slot, f])) });
+  const V = 'auditory, illusion, linguistic, sonic, or visual effects';
+  const gain = (...on) => r.graph.view(on).resolve('saves.will') - r.n('saves.will');
+  const [versed, taught] = [{ against: V }, { situation: `against ${V}, after Educate Allies` }];
+  assert.deepEqual([gain(versed), gain(taught), gain(versed, taught)], [1, 2, 2]);
+  assert.match(JSON.stringify(later('soulsight').doc().json.stat_block.senses), /Spiritsense.*60/i);
 });
