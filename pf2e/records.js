@@ -455,12 +455,15 @@ function orderRules(published) {
   effects.push({ target: `druid.own_order.${id}`, value: 1 });
   return { nodes: { 'druid.orders': { list: true }, [`druid.own_order.${id}`]: { base: 0 } }, effects, choices: [], grants, not_encoded };
 }
+const RELENTLESS = 'Damage dealt by your relentless reaction gains any holy or unholy trait you have.'; // p. 91, said once for every cause
 // A Champion's cause from print (fc82.98.1, Player Core 2 p. 91): its edicts and anathema, its champion's reaction (a link, whose record has the
 // trigger and the numbers), and the two parts that reaction gains at later levels.
 function causeRules(published) {
   const s = published?.subclass;
   if (s?.class !== 'Champion' || s.kind !== 'Cause') return undefined;
   const [effects, not_encoded] = [[], []];
+  const legacy = published.edition === 'legacy';
+  if (legacy) not_encoded.push(`${published.name}: it's from before the remaster, for champions of that alignment. Not checked`);
   const say = (id, name, text, level) => effects.push({ target: 'abilities.automatic', op: 'add', ...(level > 1 ? { level } : {}), entry: { id, name, text } });
   for (const x of list(s.sections)) {
     const text = typeof x?.text === 'string' ? x.text.replace(/\s+/g, ' ').trim() : '';
@@ -469,7 +472,7 @@ function causeRules(published) {
       if (typeof a?.name === 'string' && a.action_type?.name === 'Reaction' && Number.isInteger(a.link?.aonid)) effects.push({ target: 'abilities.reactive', op: 'add', entry: { id: entryId(a.name), name: a.name, aonid: a.link.aonid, game_obj: a.link['game-obj'] } });
       else not_encoded.push(`${published.name}: ${a?.name ?? 'an ability'}. Not on the sheet`);
     }
-    if (text && typeof x.name === 'string') say(`cause_${entryId(x.name)}`, x.level ? x.name : `${x.name} (cause)`, text, x.level);
+    if (text && typeof x.name === 'string') say(`cause_${entryId(x.name)}`, x.level ? x.name : `${x.name} (cause)`, x.name === 'Relentless Reaction' && !legacy ? `${text} ${RELENTLESS}` : text, x.level);
     else if (!acts.length) not_encoded.push(`${published.name}: ${x?.name ?? 'a part'} prints no text. Not on the sheet`);
   }
   return { nodes: {}, effects, choices: [], not_encoded };
@@ -493,8 +496,8 @@ const CHAMPION_ID = 'c404899a-8b83-4177-9ba8-3fa413e809d0';
 // What being holy or unholy is for a Champion, Player Core 2 p. 89.
 const SANCTIFIED_CAUSES = { holy: ['Grandeur', 'Redemption'], unholy: ['Desecration', 'Iniquity'] };
 const SANCTIFIED = {
-  holy: 'You gain the holy trait and add that trait to any Strikes you make. You gain the edict, “Do not knowingly harm innocents or fail to prevent harm to an innocent if your direct intervention could save them” and the anathema “Commit murder.”',
-  unholy: 'You gain the unholy trait and add that trait to any Strikes you make. You gain the edict, “Do not put another\'s needs before your own or those of your deity” and the anathema “Commit an entirely altruistic act, such as giving something away in charity” and “Put anyone\'s needs before those of your deity.”',
+  holy: 'You gain the holy trait and add that trait to any Strikes you make. You gain the edict, “Do not knowingly harm innocents or fail to prevent harm to an innocent if your direct intervention could save them” and the anathema “Commit murder.” Even if your game includes behavior outside the Pathfinder baseline, the acts listed there are anathema to you.',
+  unholy: 'You gain the unholy trait and add that trait to any Strikes you make. You gain the edict, “Do not put another\'s needs before your own or those of your deity” and the anathema “Commit an entirely altruistic act, such as giving something away in charity” and “Put anyone\'s needs before those of your deity.” None of these prevents you from performing acts others might consider helpful, but these acts must be done with the expectation that they ultimately further your own goals or those of your deity. Unholy sanctification and causes are uncommon options.',
 };
 function deityRules(published) {
   const d = published.deity;

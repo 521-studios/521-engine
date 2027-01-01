@@ -78,6 +78,9 @@ test('a cause: its reaction with its link, its edicts and anathema, and the late
   assert.deepEqual(reactions, { desecration: ['Selfish Shield'], grandeur: ['Flash of Grandeur'], iniquity: ['Destructive Vengeance'], justice: ['Retributive Strike'], liberation: ['Liberating Step'], obedience: ['Iron Command'], redemption: ['Glimpse of Redemption'] });
   const names = (level) => Object.keys(autos(champion('abadar', { cause: 'justice', level }))).filter((n) => /cause|Reaction/.test(n)).sort();
   assert.deepEqual([names(8), names(9), names(11)], [['Anathema (cause)', 'Edicts (cause)'], ['Anathema (cause)', 'Edicts (cause)', 'Relentless Reaction'], ['Anathema (cause)', 'Edicts (cause)', 'Exalted Reaction', 'Relentless Reaction']]);
+  assert.match(autos(champion('abadar', { cause: 'justice', level: 9 }))['Relentless Reaction'], /Charisma modifier\. Damage dealt by your relentless reaction gains any holy or unholy trait you have\.$/);
+  const old = { ...CAUSES.justice, name: 'Paladin (Lawful Good)', edition: 'legacy' };
+  assert.deepEqual(mergeOverlay(old, null).not_encoded, ["Paladin (Lawful Good): it's from before the remaster, for champions of that alignment. Not checked"]);
   // Grandeur and Redemption need holy, Desecration and Iniquity unholy. Abadar allows both, so it's picked.
   const fits = (sanctification) => Object.keys(CAUSES).filter((c) => !wrong(champion('abadar', { cause: c, more: sanctification ? [[`${DEITY}/sanctification`, { value: sanctification }]] : [] })).length);
   assert.deepEqual([fits('holy'), fits('unholy'), fits()], [['grandeur', 'justice', 'liberation', 'obedience', 'redemption'], ['desecration', 'iniquity', 'justice', 'liberation', 'obedience'], ['justice', 'liberation', 'obedience']]);

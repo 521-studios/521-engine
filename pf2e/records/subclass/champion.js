@@ -1,4 +1,4 @@
-// The Champion's causes (Player Core 2 pp. 92-93) whose reaction adds spirit damage to your later Strikes against that creature. The rest of every
+// The Champion's causes (Player Core 2 pp. 91-93) whose reaction adds spirit damage to your later Strikes against that creature. The rest of every
 // cause is read from print (causeRules in pf2e/records.js).
 const strikes = (entry_id, reaction, flat) => ({ entry_id, effects: [
   { target: 'strikes.*.*.damage', op: 'append', id: 'cause', value: { count: 0, die: 0, flat, type: 'spirit' }, situation: `against the creature that triggered your ${reaction}, until the end of your next turn` },

@@ -17,12 +17,14 @@ const BLESSED = 'with your blessed armament';
 export default [
   // The deity's own record gives the skill, the weapon, its anathema and the holy or unholy trait (deityRules). Deific Weapon's bigger die is
   // the same step as Deadly Simplicity's, which a simple weapon or an unarmed attack gets; the highest counts, so they don't add up.
+  // ponytail: print says an unarmed attack with a d4; every favored one is. Read its die once something makes a favored fist bigger.
   feature('deity', 'Deity', {
     choices: [{ id: 'deity', level: 1, from: { type: 'deity' } }],
     effects: [...Object.keys(SKILL_ATTRIBUTES).flatMap((s) => ['skills.class_trains', 'class.champion.trains'].map((n) => ({ target: `${n}.${s}`, from: `deity.trains.${s}` }))),
       { target: 'favored.die_step', value: 2, bonus_type: 'die_step' },
       says('champions_aura', "Champion's Aura", "You're surrounded by an aura in a 15-foot emanation. It has the aura and divine traits. Any follower of your deity within the aura immediately knows you're a champion of your deity. This aura is used as the range for your champion's reaction and for various other effects. You can suppress or resume the aura as a single action, which has the concentrate trait, and it ends if you fall unconscious.")],
-    not_encoded: ['Deity: "If the weapon is uncommon, you gain access to it". Not checked',
+    not_encoded: ["Deity: if you're holy or unholy, that trait isn't added to your Strikes' traits on the sheet, nor to your sanctified actions and spells",
+      'Deity: "If the weapon is uncommon, you gain access to it". Not checked',
       'Deity: "If you perform enough acts that are anathema to your deity, you lose the magical abilities that come from your connection to your deity." Not on the sheet'],
   }),
   feature('cause', 'Cause', {
