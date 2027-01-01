@@ -496,7 +496,7 @@ const CHAMPION_ID = 'c404899a-8b83-4177-9ba8-3fa413e809d0';
 // What being holy or unholy is for a Champion, Player Core 2 p. 89.
 const SANCTIFIED_CAUSES = { holy: ['Grandeur', 'Redemption'], unholy: ['Desecration', 'Iniquity'] };
 const SANCTIFIED = {
-  holy: 'You gain the holy trait and add that trait to any Strikes you make. You gain the edict, “Do not knowingly harm innocents or fail to prevent harm to an innocent if your direct intervention could save them” and the anathema “Commit murder.” Even if your game includes behavior outside the Pathfinder baseline, the acts listed there are anathema to you.',
+  holy: 'You gain the holy trait and add that trait to any Strikes you make. You gain the edict, “Do not knowingly harm innocents or fail to prevent harm to an innocent if your direct intervention could save them” and the anathema “Commit murder.” Even if your game includes behavior outside the Pathfinder baseline (Player Core 397), the acts listed there are anathema to you.',
   unholy: 'You gain the unholy trait and add that trait to any Strikes you make. You gain the edict, “Do not put another\'s needs before your own or those of your deity” and the anathema “Commit an entirely altruistic act, such as giving something away in charity” and “Put anyone\'s needs before those of your deity.” None of these prevents you from performing acts others might consider helpful, but these acts must be done with the expectation that they ultimately further your own goals or those of your deity. Unholy sanctification and causes are uncommon options.',
 };
 function deityRules(published) {
