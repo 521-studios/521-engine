@@ -468,7 +468,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // with a repeat counted, as pfsrd2-data writes a creature's "Arcane Prepared Spells".
   // A spontaneous caster's (the Bard's) has the whole repertoire, with each rank's slots on its last spell, as a creature's has.
   // A Cleric prepares from the whole list, so its picks are the spells themselves; the font's spell is listed with its slots.
-  const pickedSpells = applications.filter((a) => a.via?.prepares && a.record.entry && !crossedOut.has(a.path)).sort((a, b) => cmp(a.path, b.path));
+  const pickedSpells = applications.filter((a) => a.via?.prepares && a.record.entry && !a.ended && !crossedOut.has(a.path)).sort((a, b) => cmp(a.path, b.path));
   for (const { node, tradition, type, attack, dc, learned, slots, font } of spellcasting) {
     for (const e of (result.held?.[`${node}.learned`] ?? []).filter((x) => !readable(x))) skipped.push({ list: `${node}.learned`, id: e.id, why: 'no name, or no rank from 1 to 10' });
     const book = new Map((learned ? learnedOf(node) : []).map((e) => [e.id, e]));

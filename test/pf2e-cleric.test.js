@@ -463,6 +463,12 @@ test("Harbinger's Armament: a rune for the day, its damage a switch, and eight m
   const off = (r) => r.marks.filter((m) => m.code === 'off_list').map((m) => m.reason);
   assert.deepEqual([off(rune('flaming', ['harbingers_armament'])), off(rune('flaming')), off(rune('ghost_touch', ['harbingers_armament']))], [['only with Greater Armament'], [], []]);
   assert.match(autos(rune('ghost_touch'))["Harbinger's Armament"], /the effect of the ghost touch rune/);
+  // Crossed out, the rune goes with it, and so do the spells in Creed Magic's slots.
+  const gone = later(16, ['harbingers_armament', 'greater_armament'], [{ kind: 'choice', id: id(70), v: 1, params: { slot: `${id(60)}/rune`, pick: { value: 'flaming' } } }, cut(id(60))]);
+  assert.deepEqual([damage(gone, armed), autos(gone)["Harbinger's Armament"]], [plain, undefined]);
+  const haste = (...steps) => JSON.stringify(later(10, ['creed_magic'], [{ kind: 'choice', id: id(70), v: 1, params: { slot: `${id(60)}/prepare-creed-3`, pick: refOf(CREED_SPELL.haste) } }, ...steps]).doc().stat_block.offense).includes('haste');
+  assert.deepEqual([haste(), haste(cut(id(60)))], [true, false]);
+  for (const r of [rune('holy'), rune('brilliant')]) assert.deepEqual(validate(schema.$defs.pf2e_character_section, r.doc().character, schema), []);
   // Every rune print names is offered, and no other.
   const named = [LATER.harbingers_armament, LATER.greater_armament].flatMap((p) => [...p.feat.text.matchAll(/\*([a-z ]+)\*/g)].map((m) => m[1])).filter((n) => !/handwraps/.test(n)).map((n) => n.replace(' ', '_'));
   const choices = recordFor(refOf(LATER.harbingers_armament)).choices[0].options.map((o) => o.id);

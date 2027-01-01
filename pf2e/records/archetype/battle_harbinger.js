@@ -73,14 +73,15 @@ export default [
   // ponytail: by level, as Warpriest's Armor is (feat/cleric.js); read the rank once an effect can follow one.
   { entry_id: '945d2707-4c99-4fbc-aa27-5a052e1f8a20',
     effects: [[1], [2, 13], [3, 19]].map(([value, level]) => ({ target: 'rank.armor.heavy', op: 'rank', value, ...(level ? { level, if_on: [CREED] } : {}) })) },
-  // Creed Magic, p. 274.
-  { entry_id: 'a5410825-aa77-4183-a44e-66bd0cb0edaf', nodes: Object.fromEntries(CREED_SLOTS.map(([r]) => [creedNode(r), { base: 0 }])),
+  // Creed Magic, p. 274. All of one thing, as the Armament is: crossed out, what's prepared in its slots goes with it.
+  { entry_id: 'a5410825-aa77-4183-a44e-66bd0cb0edaf', ends_with_parent: true, nodes: Object.fromEntries(CREED_SLOTS.map(([r]) => [creedNode(r), { base: 0 }])),
     effects: CREED_SLOTS.flatMap(([r, from, until]) => [{ target: creedNode(r), value: 2, ...(from > 8 ? { level: from } : {}) }, ...(until ? [{ target: creedNode(r), value: -2, level: until }] : [])]),
     choices: CREED_SLOTS.map(([r, from]) => ({ id: `prepare-creed-${r}`, level: from, daily: true, count: { node: creedNode(r) }, prepares: { class: 'cleric', rank: r },
       text: 'You gain two special creed spell slots, which can be used to prepare these as divine spells.',
       from: { type: 'spell', names: Object.entries(CREED_SPELLS).flatMap(([at, names]) => (at <= r ? names : [])) } })) },
   // Harbinger's Armament and Greater Armament, p. 275.
-  { entry_id: 'e8cdc5bf-9248-41f3-99bd-cb4d145c1b17', nodes: { [GREATER]: { base: 0 } },
+  { entry_id: 'e8cdc5bf-9248-41f3-99bd-cb4d145c1b17', ends_with_parent: true,
+    not_encoded: ["Harbinger's Armament: only the rune's extra damage is on the sheet", "Harbinger's Armament: if the weapon already has the rune you chose, its damage counts once. Leave the switch off"], nodes: { [GREATER]: { base: 0 } },
     choices: [{ id: 'rune', level: 1, daily: true, text: 'Choose the property rune your chosen weapon gains until your next daily preparations.',
       options: [...runes(['fearsome', 'ghost_touch', 'returning', 'shifting', 'vitalizing']), ...runes(['brilliant', 'corrosive', 'flaming', 'frost', 'holy', 'shock', 'thundering', 'unholy'], { when: { node: GREATER, min: 1, off: 'only with Greater Armament' } })] }] },
   { entry_id: '3c40455b-e0d5-403c-bb71-d261e0ff0d07', nodes: { [GREATER]: { base: 0 } }, effects: [{ target: GREATER, value: 1 }] },
