@@ -336,7 +336,6 @@ export default [
   { entry_id: 'a0ef350e-d793-41ec-a966-ab30ac47a45e', name: 'Focused Fascination' },
   { entry_id: 'eddd7fdf-6de6-4020-9359-9bb34bc4eebe', name: 'Goading Feint' },
   { entry_id: '1dd55ac6-fc8b-4cd4-a6e8-a92c02997d7d', name: 'One For All' },
-  { entry_id: 'e4edaa8a-722e-486c-8fd7-e040f6258553', name: "You're Next" },
   { entry_id: 'd0f17087-1d79-4d56-a0a3-69bb65336a92', name: 'After You' },
   { entry_id: 'f2b49518-54ef-4662-9d33-a273bc5e665a', name: 'Antagonize' },
   { entry_id: 'f10967e8-54db-4005-813d-803528f6e1ff', name: 'Brandishing Draw' },

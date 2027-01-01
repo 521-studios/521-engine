@@ -117,6 +117,11 @@ test('Flamboyant Athlete: half the land Speed with its bonus, which does not cou
   assert.deepEqual(view.explain('speed.climb').modifiers.filter((m) => !m.kept).map((m) => m.reason), ['already in speed', 'already in speed'], 'Stylish Combatant\'s and Vivacious Speed\'s');
 });
 
+test('encumbered with panache draws only the land Speed (521-Architect)', () => {
+  const at = (level, n) => moves(swash({ level, effects: [{ target: 'speed', value: 25 }, ...(n ? [{ target: 'speed.fly', value: n, bonus_type: 'speed' }] : [])] }), { ...on(PANACHE), conditions: [{ name: 'encumbered' }] });
+  assert.deepEqual([at(1), at(4), at(4, 5)], [{ walk: 20 }, { walk: 25 }, { walk: 25, fly: 5 }]);
+});
+
 test('Raging Athlete encumbered: the penalty once (bd_521Studios-7kjay)', () => {
   const r = swash({ feats: [ATHLETE] });
   const RAGING = play(r).switches.situations.map((s) => s.situation).find((s) => /rag/i.test(s));
