@@ -478,7 +478,7 @@ test("Player Core 2's general and skill feats: each number on its switch", () =>
   assert.deepEqual([2, 3, 4].map((stealth) => ranked('2c75bdd8', { stealth }).n('armor.quiet')), [1, 2, 3]);
   const is = (start, situation, node, value) => assert.equal(on(start, 5).when({ situation }, node), value, `${start} ${node}`);
   is('268d0fcc', 'to Request something of or Coerce members of your own faith', 'skills.religion', 2);
-  for (const k of ['deception', 'society']) is('6f77c9ca', 'to Feint or Create a Diversion, using your count of what the target has', `skills.${k}`, 1);
+  for (const k of ['deception', 'society']) is('6f77c9ca', 'to Feint or Create a Diversion, the next time within 1 minute of counting what the target has', `skills.${k}`, 1);
   is('6f77c9ca', 'to Decipher Writing that is primarily numerical or mathematical', 'skills.society', 2);
   is('ff6ee386', 'to Decipher Writing that is partially glimpsed, upside down, or reversed', 'skills.society', 1);
   is('40c5adce', 'to Follow the Expert, when your ally is an expert', 'skills.stealth', 3);

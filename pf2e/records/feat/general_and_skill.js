@@ -183,10 +183,10 @@ export default [
   // Exhort the Faithful, p. 230.
   { entry_id: '268d0fcc-afbf-4a64-9917-425360726a08',
     effects: [circumstance('skills.religion', 2, 'to Request something of or Coerce members of your own faith')],
-    not_encoded: ["Exhort the Faithful: \"On a critically failed attempt to make a Request, the target's attitude toward you doesn't worsen.\" Not on the sheet"] },
+    not_encoded: ['Exhort the Faithful: "When you Request something of or Coerce members of your own faith, you can attempt a Religion check instead of Diplomacy or Intimidation". The +2 is on Religion', "Exhort the Faithful: \"On a critically failed attempt to make a Request, the target's attitude toward you doesn't worsen.\" Not on the sheet"] },
   // Eye for Numbers, p. 230. The +1 is on both skills: you "can use Society instead of Deception for the check".
   { entry_id: '6f77c9ca-060d-450c-9ca4-e1c0ca51a51e',
-    effects: [...['deception', 'society'].map((s) => circumstance(`skills.${s}`, 1, 'to Feint or Create a Diversion, using your count of what the target has')), circumstance('skills.society', 2, 'to Decipher Writing that is primarily numerical or mathematical')] },
+    effects: [...['deception', 'society'].map((s) => circumstance(`skills.${s}`, 1, 'to Feint or Create a Diversion, the next time within 1 minute of counting what the target has')), circumstance('skills.society', 2, 'to Decipher Writing that is primarily numerical or mathematical')] },
   // Glean Contents, p. 231.
   { entry_id: 'ff6ee386-8b0f-4da9-a16c-a1f88facc243',
     effects: [circumstance('skills.society', 1, 'to Decipher Writing that is partially glimpsed, upside down, or reversed')] },
@@ -196,7 +196,8 @@ export default [
     not_encoded: ["Keen Follower: \"If the ally you are following has Quiet Allies or another skill feat that allows the group to roll a single skill check for an exploration activity and use the lowest modifier, they can instead use your modifier, even if it's not the lowest.\" Not on the sheet"] },
   // Leverage Connections, p. 232.
   { entry_id: '56f6a8c9-510e-44ff-8d1d-7728cf84de47',
-    effects: [circumstance('skills.*', 2, "on the first skill check to act on your connection's favor, after a critical success")] },
+    effects: [circumstance('skills.*', 2, "on the first skill check to act on your connection's favor, after a critical success")],
+    not_encoded: ['Leverage Connections: once per week, "you can use Society to Request a favor or aid from those people as if they were friendly to you." Not on the sheet'] },
   // Pilgrim's Token, p. 232.
   { entry_id: '1e69787f-4b65-43a1-a4fc-f71ed33c295e',
     not_encoded: ["Pilgrim's Token: the wooden religious symbol isn't added to your gear", "Pilgrim's Token: \"when you tie an adversary's initiative roll, you go first.\" Not on the sheet"] },
