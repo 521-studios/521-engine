@@ -18,7 +18,8 @@ export default [
     choices: [narrowed(FORMULAS('formulas', 2), 'Two common 1st-level alchemical items, which must be elixirs or tools.'),
       narrowed(LATER_FORMULAS, 'One common alchemical elixir or alchemical tool for each level after 1st, of any level you can create.'), LEARNED_FORMULAS] }),
   methodology('87febfc6-1906-4f5b-8ff1-21264099523c', 'Empiricism', {
-    choices: [{ id: 'skill', level: 1, options: ['arcana', 'crafting', 'occultism', 'society'], effects: trains('{pick}'), text: 'You are trained in one Intelligence-based skill of your choice.' }],
+    // Every Lore is an Intelligence-based skill too.
+    choices: [{ id: 'skill', level: 1, options: ['arcana', 'crafting', 'occultism', 'society'].map((s) => ({ id: s, effects: trains(s).slice(1) })), new: 'skill', made: 'skill', effects: trains('{pick}').slice(0, 1), text: 'You are trained in one Intelligence-based skill of your choice.' }],
     grants: [feat('thats-odd', 'class', "That's Odd", '59c9220a-e47c-4dfe-8eea-ddc3178d9ff1', '30e35053315daa6eb5cc938973ac2adf', 'Player Core 2', 107)] }),
   methodology('e16917fd-e0ff-442d-aea4-70c3aaf2023c', 'Forensic Medicine', { effects: trains('medicine'),
     grants: [feat('forensic-acumen', 'skill', 'Forensic Acumen', 'a48fc61d-d6e1-4a4a-bfee-26b0c754bb91', '32af8612c51415a0be6d4b947f285ca6', 'Player Core 2', 230),

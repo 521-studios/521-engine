@@ -17,9 +17,9 @@ const all = (dir, names) => Object.fromEntries(names.split(' ').map((n) => [n, r
 const METHODS = { ...all('subclasses/player_core_2', 'alchemical_sciences empiricism forensic_medicine interrogation'), esoterica: read('subclasses/divine_mysteries/esoterica'), old: read('subclasses/advanced_players_guide/empiricism') };
 const FEATS = all('feats/player_core_2', 'alchemical_discoveries athletic_strategist certain_strategem detectives_readiness eliminate_red_herrings exploit_blunder flexible_studies forensic_acumen known_weaknesses lie_detector ongoing_investigation person_of_interest scalpels_point shared_stratagem solid_lead strategic_assessment takedown_expert thats_odd trap_finder underworld_investigator');
 const SKILL = all('feats/player_core', 'battle_medicine no_cause_for_alarm cat_fall assurance additional_lore intimidating_glare untrained_improvisation alchemical_crafting');
-const WEAPONS = all('weapons/player_core', 'fist sap rapier mace greatclub staff dagger longsword shortbow javelin');
+const ARMS = all('weapons/player_core', 'fist sap rapier mace greatclub staff dagger longsword shortbow javelin');
 const ITEMS = { ball: read('equipment/player_core_2/smoke_ball'), elixir: read('equipment/player_core_2/elixir_of_life'), fire: read('equipment/gm_core/alchemists_fire') };
-const published = new Map([INVESTIGATOR, ...[METHODS, FEATS, SKILL, WEAPONS, ITEMS].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
+const published = new Map([INVESTIGATOR, ...[METHODS, FEATS, SKILL, ARMS, ITEMS].flatMap(Object.values), read('weapons/player_core/club')].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -58,12 +58,13 @@ test('the class: every named feature at its printed level, its ranks, and nothin
   assert.deepEqual(own.grants.map((g) => `${ownRecord(g.ref).name} ${g.level}`.toLowerCase()).sort(), INVESTIGATOR.class.features.filter((f) => !SHARED.includes(f.name.toLowerCase())).map((f) => `${f.name} ${f.level}`.toLowerCase()).sort());
   const ranks = (level) => { const r = investigator({ level }); return ['perception', 'saves.fortitude', 'saves.reflex', 'saves.will', 'weapons.simple', 'weapons.martial', 'weapons.unarmed', 'armor.light', 'armor.unarmored', 'class_dc'].map((n) => r.n(`rank.${n}`)).join(''); };
   assert.deepEqual([1, 5, 7, 9, 11, 13, 15, 17, 19].map(ranks), ['2122111111', '2122222111', '3122222111', '3222222112', '3223222112', '4223333222', '4233333222', '4234333222', '4234333333']);
+  assert.deepEqual(investigator().doc().json.stat_block.defense.reactive_abilities.map((a) => a.name), ['Clue In'], 'a printed reaction, linked');
   for (const method of Object.keys(METHODS).slice(0, 4)) { const r = investigator({ level: 20, method }); assert.deepEqual([wrong(r), unread(r)], [[], []], method); }
   assert.ok(unread(investigator({ method: null })).length === 0);
 });
 
 test('an attack stratagem: Intelligence on the Strikes print names, even when lower, with strategic strike', () => {
-  const equip = ['sap', 'rapier', 'mace', 'greatclub', 'longsword', 'shortbow', 'javelin', 'dagger'].map((n) => WEAPONS[n]);
+  const equip = ['sap', 'rapier', 'mace', 'greatclub', 'longsword', 'shortbow', 'javelin', 'dagger'].map((n) => ARMS[n]);
   const r = investigator({ equip, attrs: { str: 1, dex: 2, int: 3 } }); // Int is +4 with the class's boost
   assert.deepEqual(strikes(r), { 'fist melee': '5 1d4+1 bludgeoning', 'sap melee': '4 1d6+1 bludgeoning', 'rapier melee': '5 1d6+1 piercing', 'mace melee': '4 1d6+1 bludgeoning', 'greatclub melee': '4 1d10+1 bludgeoning',
     'longsword melee': '4 1d8+1 slashing', 'shortbow ranged': '5 1d6 piercing', 'javelin ranged': '5 1d6+1 piercing', 'dagger melee': '5 1d4+1 piercing', 'dagger ranged': '5 1d4+1 piercing' });
@@ -72,13 +73,14 @@ test('an attack stratagem: Intelligence on the Strikes print names, even when lo
   for (const n of ['mace melee', 'greatclub melee', 'longsword melee']) assert.match(S[n], /^4 [^,]*$/, n);
   const expert = strikes(investigator({ equip, attrs: { str: 1, dex: 2, int: 3 }, feats: [FEATS.takedown_expert] }), on);
   assert.match(expert['mace melee'], /^7 .*1d6 precision$/, 'Takedown Expert: a club in one hand');
+  assert.match(strikes(investigator({ equip: [read('weapons/player_core/club')], feats: [FEATS.takedown_expert] }), on)['club ranged'] ?? '', /1d6 precision$/, 'thrown too');
   for (const n of ['greatclub melee', 'longsword melee']) assert.match(expert[n], /^4 [^,]*$/, n);
-  assert.match(strikes(investigator({ equip: [WEAPONS.rapier], attrs: { dex: 4 } }), on)['rapier melee'], /^4 /, 'lower, and still used');
+  assert.match(strikes(investigator({ equip: [ARMS.rapier], attrs: { dex: 4 } }), on)['rapier melee'], /^4 /, 'lower, and still used');
   assert.deepEqual([1, 5, 9, 13, 17].map((level) => /(\d+)d6 precision/.exec(strikes(investigator({ level }), on)['fist melee'])[1]), ['1', '2', '3', '4', '5']);
 });
 
 test("an attack stratagem under conditions: Intelligence's penalty, not Strength's or Dexterity's", () => {
-  const r = investigator({ equip: [WEAPONS.rapier, WEAPONS.sap, WEAPONS.shortbow], attrs: { str: 1, dex: 2, int: 3 } });
+  const r = investigator({ equip: [ARMS.rapier, ARMS.sap, ARMS.shortbow], attrs: { str: 1, dex: 2, int: 3 } });
   const attack = (conditions) => Object.values(strikes(r, { ...on, conditions: conditions.map(([name, value]) => ({ name, value })) })).map((s) => Number(s.split(' ')[0]));
   const all4 = (v) => [v, v, v, v];
   assert.deepEqual([attack([]), attack([['clumsy', 2]]), attack([['enfeebled', 2]]), attack([['stupefied', 2]]), attack([['clumsy', 3], ['frightened', 1]]), attack([['stupefied', 1], ['clumsy', 2], ['sickened', 2]])], [7, 7, 7, 5, 6, 5].map(all4));
@@ -117,6 +119,9 @@ test('the methodologies: their training, feats, text and actions', () => {
   const rank = (r, s) => r.n(`rank.skills.${s}`);
   const e = investigator({ more: [[`${id(3)}/skill`, { value: 'arcana' }]] });
   assert.deepEqual([rank(e, 'arcana'), rank(e, 'society')], [1, 1]);
+  const lore = investigator({ more: [[`${id(3)}/skill`, { value: 'poison_lore' }]] });
+  assert.deepEqual([wrong(lore), rank(lore, 'poison_lore')], [[], 1]);
+  assert.match(wrong(investigator({ more: [[`${id(3)}/skill`, { value: 'stealth' }]] })).join(), /^off_list/);
   assert.match(texts(e)['Expeditious Inspection [free-action]'], /^Frequency: once per 10 minutes\. You observe/);
   assert.ok(texts(e)['That’s Odd']);
   const f = investigator({ method: 'forensic_medicine' });
@@ -139,8 +144,11 @@ test('Alchemical Sciences: vials from Intelligence, two formulas and one each le
   assert.match(wrong(make(1, [FORMULAS, refOf(ITEMS.fire)])).join(), /^off_list/);
   const later = (r) => r.n(`feat.${id(3)}.formulas`);
   assert.deepEqual([1, 2, 20].map((level) => later(make(level))), [0, 1, 19]);
-  const found = (level, ...skill) => investigator({ level, method: 'alchemical_sciences', attrs: { int: 2 }, feats: [FEATS.alchemical_discoveries, ...skill] });
-  assert.deepEqual([[4, 5, 20].map((level) => later(found(level))), alchemy(found(4)).vials.max], [[3, 5, 35], 3]);
+  // One more at each level after the one it was taken at; and a vial for each rank of Crafting past trained.
+  const found = (level, taken, ...more) => make(level, [at(`investigator-feat-${taken}`), refOf(FEATS.alchemical_discoveries)], ...more);
+  assert.deepEqual([[4, 4], [5, 4], [20, 4], [8, 8], [9, 8]].map(([l, t]) => later(found(l, t))), [3, 5, 35, 7, 9]);
+  const crafting = [3, 7, 15].map((l) => [at(`skill-increase-${l}`), { value: 'crafting' }]);
+  assert.deepEqual([0, 1, 2, 3].map((n) => alchemy(found(15, 4, ...crafting.slice(0, n))).vials.max), [3, 4, 5, 6]);
 });
 
 test('the feats: what each changes, and the rest as text', () => {
@@ -150,12 +158,15 @@ test('the feats: what each changes, and the rest as text', () => {
   assert.equal(gains(FEATS.lie_detector, 'skills.deception', 'against a creature you caught lying', `against a creature you caught lying, ${CASE}`, CASE), 2);
   assert.equal(gains(FEATS.detectives_readiness, 'saves.will', 'against creatures or effects related to an open investigation'), 1);
   const strong = investigator({ feats: [FEATS.athletic_strategist], attrs: { str: 1, int: 3 } });
-  assert.equal(strong.n('skills.athletics', STRATAGEM) - strong.n('skills.athletics'), 3);
+  assert.equal(strong.n('skills.athletics', 'to Disarm, Grapple, Reposition, Shove or Trip with an attack stratagem, with the d20 you already rolled') - strong.n('skills.athletics'), 3);
+  assert.equal(gains(FEATS.lie_detector, 'perception', 'to Sense Motive, or against attempts to Lie to you'), 1);
   const under = investigator({ feats: [FEATS.underworld_investigator] });
   assert.equal(under.n('rank.skills.underworld_lore'), 1);
-  // Flexible Studies: a rank for the day, which no prerequisite counts.
+  // Flexible Studies: a rank for the day, which a feat's prerequisite doesn't count.
   const day = investigator({ more: [[CLASS_FEAT, refOf(FEATS.flexible_studies)], [`${id(4)}/skill`, { value: 'nature' }]] });
   assert.deepEqual([wrong(day), day.n('rank.skills.nature')], [[], 1]);
+  const cat = investigator({ level: 2, more: [[CLASS_FEAT, refOf(FEATS.flexible_studies)], [`${id(4)}/skill`, { value: 'acrobatics' }], [at('skill-feat-2'), refOf(SKILL.cat_fall)]] });
+  assert.match(wrong(cat).join(), /^prerequisite: trained in Acrobatics/);
   for (const f of Object.values(FEATS)) assert.deepEqual(unread(investigator({ level: 4, feats: [f] })), [], f.name);
 });
 

@@ -86,9 +86,9 @@ export function strikeRules(json, strikes) {
     // Rarity is about access, not the weapon (a printed Strike never lists it).
     const data = { group: id(group.name), weapon: id(mode.weapon ?? json.name), category, traits: [...new Set([...traits.filter((t) => !RARITIES.includes(t)).map(traitId), ...(mode.data_traits ?? [])])], agile, kind: strikeKind(mode, s) };
     // An attack stratagem (fc82.98.6, Player Core 2 p. 103): "an agile or finesse melee weapon, an agile or finesse unarmed attack, a ranged weapon (which must be
-    // agile or finesse if it's a melee weapon with the thrown trait), or a sap"; 'club', a one-handed club more with Takedown Expert.
+    // agile or finesse if it's a melee weapon with the thrown trait), or a sap"; 'club', more with Takedown Expert: "a weapon of the club group in one hand", thrown too.
     const stratagem = agile || traits.includes('finesse') || (data.kind === 'ranged' && mode.subtype === 'ranged' && category !== 'unarmed') || data.weapon === 'sap' ? 'usual'
-      : data.kind !== 'ranged' && data.group === 'club' && category !== 'unarmed' && /^1/.test(String(mode.hands ?? sb.statistics?.hands ?? '')) ? 'club' : undefined;
+      : data.group === 'club' && category !== 'unarmed' && /^1/.test(String(mode.hands ?? sb.statistics?.hands ?? '')) ? 'club' : undefined;
     if (stratagem) data.stratagem = stratagem;
     Object.assign(out.nodes, { [`${n}.familiar`]: { base: 0, data }, [rank]: { base: 0, data }, [`${n}.critical_specialization`]: { base: 0, data: { ...data, ...(text ? { text } : {}) } } });
     // data.attribute (fc82.29): the attack's, Dexterity if ranged (kind before finesse: a thrown finesse dagger is Dex),

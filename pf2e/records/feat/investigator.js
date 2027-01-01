@@ -1,10 +1,11 @@
 // Investigator feats, levels 1 to 4 (Player Core 2 pp. 106-109). Each was read in full; Exploit Blunder and Person of Interest, a reaction and an action of
 // their own, are in review/no_rules.js, and Trap Finder, the Rogue's too, is in feat/rogue.js.
-import { STRATAGEM, investigation, orCase } from '../../investigator.js';
+import { investigation, orCase } from '../../investigator.js';
 import { BY_RANK, INT_INSTEAD } from '../../modules.js';
 
 const says = (name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id: name.toLowerCase().replace(/[’']/g, '').replaceAll(' ', '_'), name, text } });
 const text = (entry_id, name, words) => ({ entry_id, effects: [says(name, words)] });
+const MANEUVER = 'to Disarm, Grapple, Reposition, Shove or Trip with an attack stratagem, with the d20 you already rolled';
 const CAUGHT = 'against a creature you caught lying';
 
 export default [
@@ -21,14 +22,13 @@ export default [
   { entry_id: 'fd70743c-f091-4336-86f2-0cb25a3b2925', effects: [{ target: 'rank.skills.underworld_lore', op: 'rank', value: 1, new: 'skill' },
     says('Underworld Investigator', 'You gain your Pursue a Lead investigation bonus to Thievery checks to investigate a case (such as checks to Steal a clue from a suspect or Pick a Lock to open a safe with damning documents).')] },
   // Athletic Strategist
-  { entry_id: '9e4629db-0021-483f-b7d2-b4a890090fc2', effects: [{ target: 'skills.athletics', compute: INT_INSTEAD, args: { of: ['str'] }, situation: STRATAGEM },
-    says('Athletic Strategist', 'In addition to using an attack stratagem’s roll substitution for a Strike, you can use it to modify a Disarm, Grapple, Reposition, Shove, or Trip attempt, substituting your Devise a Stratagem roll for the Athletics check. You must apply the substitution to the first eligible attack you make, whether it’s a Strike or one of the Athletics actions. You can also use your Intelligence modifier instead of Strength for the Athletics check when you substitute your Devise a Stratagem roll, unless you’re using a weapon for the maneuver and the weapon doesn’t fit the restrictions for using Intelligence with a stratagem. The attack stratagem’s switch changes your Athletics too.')] },
+  { entry_id: '9e4629db-0021-483f-b7d2-b4a890090fc2', effects: [{ target: 'skills.athletics', compute: INT_INSTEAD, args: { of: ['str'] }, situation: MANEUVER },
+    says('Athletic Strategist', 'In addition to using an attack stratagem’s roll substitution for a Strike, you can use it to modify a Disarm, Grapple, Reposition, Shove, or Trip attempt, substituting your Devise a Stratagem roll for the Athletics check. You must apply the substitution to the first eligible attack you make, whether it’s a Strike or one of the Athletics actions. You can also use your Intelligence modifier instead of Strength for the Athletics check when you substitute your Devise a Stratagem roll, unless you’re using a weapon for the maneuver and the weapon doesn’t fit the restrictions for using Intelligence with a stratagem.')] },
   text('3b2c4411-689d-47e2-8b01-c174a3b79eb2', 'Certain Stratagem', 'When you make a Strike that you’re adding your Intelligence modifier to due to Devising a Stratagem and miss, you deal half of your strategic strike damage to the target. This damage type is that of the weapon or unarmed attack you used for the Strike.'),
   text('25250500-599f-4946-8631-b44464942392', 'Shared Stratagem', 'When you hit a creature with an attack on which you substituted your attack roll due to Devising a Stratagem, designate one ally. The creature you hit is off-guard to that ally on the next attack that ally makes against that creature before the start of your next turn.'),
   text('29fc1840-ed76-4012-9155-9ee2c13ca18a', 'Solid Lead', 'Once per day when you give up on the subject of a lead due to using Pursue a Lead again, you can designate the lead you stopped pursuing as your solid lead for the day. Even though you stopped following the solid lead, you can change back to your solid lead any number of times by using a single action, which has the concentrate trait. Doing so ends one of your current leads as normal. During your next daily preparations, you can maintain your solid lead or you can remove it; removing it allows you to designate a new solid lead later that day.'),
-  // Alchemical Discoveries: from the level after 4th.
-  // ponytail: taken later than 4th, it still counts from 5th; give effects the level their record was taken at if that matters.
-  { entry_id: 'cc5b3abe-d28f-4512-9a0c-b03cdc411095', nodes: { 'investigator.more_formulas': { base: 0 } }, effects: [...Array.from({ length: 16 }, (_, i) => ({ target: 'investigator.more_formulas', value: 1, level: i + 5 })),
+  // Alchemical Discoveries: one more at each level after the one it was taken at.
+  { entry_id: 'cc5b3abe-d28f-4512-9a0c-b03cdc411095', nodes: { 'investigator.more_formulas': { base: 0 } }, effects: [...Array.from({ length: 16 }, (_, i) => ({ target: 'investigator.more_formulas', value: 1, level: i + 5, taken_by: i + 4 })),
     { target: 'alchemy.vials', compute: BY_RANK, args: { rank: 'rank.skills.crafting', by: [0, 0, 1, 2, 3] } }] },
   // Detective's Readiness
   { entry_id: '81328b26-6261-4cea-aec1-3f19bba41f5d', effects: [...['fortitude', 'reflex', 'will'].flatMap((s) => investigation(`saves.${s}`, 'against creatures or effects related to an open investigation')),
