@@ -24,7 +24,9 @@ const load = (...dirs) => {
 const none = new Set(NO_RULES.map((o) => o.entry_id));
 const state = (type, json) => {
   if (none.has(json['entry-id'])) return 'none';
-  const r = mergeOverlay(json, overlayFor({ entry_id: json['entry-id'] }));
+  // A bomb is read at a grade, so an item is looked at in its first version.
+  const variant = type === 'equipment' ? json.stat_block?.variants?.[0]?.name : undefined;
+  const r = mergeOverlay(json, overlayFor({ entry_id: json['entry-id'] }), { variant });
   const lines = r.not_encoded ?? [];
   const gives = Boolean(r.effects?.length || r.choices?.length || r.grants?.length || r.damage || r.companion || Object.keys(r.nodes ?? {}).length);
   if (lines.some((l) => /its rules aren't read yet$/.test(l) || (type === 'classes' && / \(level \d+\)$/.test(l))) || (type === 'equipment' && !gives && !lines.length)) return 'unread';
@@ -62,7 +64,7 @@ for (const [type, json] of once(load(...Object.keys(column), 'feats'))) {
   for (const k of kind) add(kinds, `${book}: ${k}`, col, ok);
 }
 const gear = new Map();
-const HANDLED = ['Runes', 'Materials']; // on the item they're part of
+const HANDLED = ['Runes', 'Materials']; // they go on another item
 for (const [, json] of once(load('equipment'))) {
   const category = json.stat_block?.item_category ?? 'Other';
   if (HANDLED.includes(category) || !/item bonus/i.test(JSON.stringify(json.stat_block))) continue;
@@ -98,7 +100,7 @@ ${table('Feats', feats, byName(kinds))}
 
 ## Equipment that prints an item bonus, every book
 
-The books' basic weapons, armor and shields are read, and runes and materials with the item they're on, so none of those are counted here; specific ones, such as Victory Plate, are. An item that isn't read says **nothing** today: put on Boots of Bounding, and Speed doesn't change and no line says why (bd_521Studios-fc82.100).
+Basic weapons, armor and shields have records of their own, which are read from print, and runes and materials go on another item, so none of those are counted here. Magic items, specific armor and weapons (Victory Plate) and the general entries (Magic Armor) are. A bomb is counted with its first grade chosen. An item that isn't read says **nothing** today: put on Boots of Bounding, and Speed doesn't change and no line says why (bd_521Studios-fc82.100).
 
 ${table('', ['Read'], [...gear].sort(([a, x], [b, y]) => (b === 'Total') - (a === 'Total') || y.Read.all - x.Read.all || (a < b ? -1 : 1)))}
 

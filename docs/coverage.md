@@ -57,13 +57,13 @@ A feat of two classes counts in both.
 
 ## Equipment that prints an item bonus, every book
 
-The books' basic weapons, armor and shields are read, and runes and materials with the item they're on, so none of those are counted here; specific ones, such as Victory Plate, are. An item that isn't read says **nothing** today: put on Boots of Bounding, and Speed doesn't change and no line says why (bd_521Studios-fc82.100).
+Basic weapons, armor and shields have records of their own, which are read from print, and runes and materials go on another item, so none of those are counted here. Magic items, specific armor and weapons (Victory Plate) and the general entries (Magic Armor) are. A bomb is counted with its first grade chosen. An item that isn't read says **nothing** today: put on Boots of Bounding, and Speed doesn't change and no line says why (bd_521Studios-fc82.100).
 
 |  | Read |
 |---|---|
-| Total | 3 of 868 (+54) |
+| Total | 55 of 868 (+2) |
 | Worn Items | 2 of 263 |
-| Alchemical Items | 1 of 163 (+52) |
+| Alchemical Items | 53 of 163 |
 | Held Items | 0 of 88 |
 | Adventuring Gear | 0 of 70 |
 | Artifacts | 0 of 67 (+2) |
