@@ -1105,7 +1105,7 @@ function itemVersion(published, { versions, activations, ...overlay }, variant) 
 const TWO_FEATS = [499, 4709];
 const MAGIC = ['magical', 'alchemical', 'arcane', 'divine', 'occult', 'primal'];
 export function mergeOverlay(published, overlay, { variant } = {}) {
-  if (overlay == null && published?.type === 'spell' && published.spell) return spellRecord(published);
+  if (published?.type === 'spell' && published.spell && Object.keys(overlay ?? {}).every((k) => ['entry_id', 'active'].includes(k))) return { ...spellRecord(published), ...(overlay?.active ? { active: overlay.active } : {}) };
   // A published feat or heritage with no overlay and not reviewed as needing nothing says so (fc82.39), so a sheet
   // never looks complete when it isn't.
   const unread = overlay == null && !subclassRules(published) && ['feat', 'heritage', 'subclass', 'archetype'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
@@ -1206,7 +1206,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   if (published?.type === 'equipment' && !['Runes', 'Materials'].includes(body?.item_category) && !NO_RULES.some((n) => n.entry_id === published['entry-id'])
     && (level > 0 || traits.some((t) => MAGIC.includes(t)) || /(?:item|circumstance|status) bonus/i.test(JSON.stringify(body)))
     && ![overlay, rules].some((o) => o.effects?.length || o.not_encoded?.length || o.choices?.length || o.grants?.length || o.strikes || o.companion) && !built) {
-    rules.not_encoded.push(`${published.name}: its rules aren't read yet`);
+    rules.not_encoded.push(overlay.active ? `${published.name}: what it does isn't counted until it's used (an active effect)` : `${published.name}: its rules aren't read yet`);
   }
   return {
     ...rest, json: published,
