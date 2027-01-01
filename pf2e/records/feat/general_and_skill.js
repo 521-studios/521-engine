@@ -26,10 +26,11 @@ export default [
       ...[3, 7, 15].map((level) => ({ target: 'rank.skills.{pick}', op: 'increase', level }))] }] })),
   // Adopted Ancestry, p. 252.
   { entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d',
+    nodes: { 'ancestry.adopted': { list: true } }, // Cultural Adaptability's feat comes from it
     choices: [{ id: 'ancestry', level: 1, access: true,
       options: ['Dwarf', 'Elf', 'Gnome', 'Goblin', 'Halfling', 'Human', 'Leshy', 'Orc'].map((name) => ({ id: name.toLowerCase(), name })),
       text: "Choose a common ancestry or another ancestry to which you have access. You can select its ancestry feats, as long as they don't require any physiological feature that you lack, as determined by the GM.",
-      effects: [{ target: 'ancestry.feat_traits', op: 'add', entry: { id: '{pick}' } }] }],
+      effects: ['ancestry.feat_traits', 'ancestry.adopted'].map((target) => ({ target, op: 'add', entry: { id: '{pick}' } })) }],
     not_encoded: ["Adopted Ancestry: a feat that needs a physical feature you lack isn't checked; the GM decides"] },
   // Alchemical Crafting, p. 252.
   { entry_id: '29922731-ff7e-4c83-9d7d-b728b0930133',

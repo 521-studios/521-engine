@@ -4,7 +4,7 @@ import { ARMOR_RESISTANCE_RUNES, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from '.
 import { baseRune, itemRunes, propertyRuneEntries } from './apply.js';
 
 // Unburdened Iron (Player Core p. 44): "Ignore the reduction to your Speed from any armor you wear."
-const UNBURDENED_IRON = '671f060c-db67-4c54-822f-06bcd0581302';
+export const UNBURDENED_IRON = '671f060c-db67-4c54-822f-06bcd0581302';
 
 const CATEGORIES = ['unarmored', 'light', 'medium', 'heavy', 'barding']; // barding: a companion's (pf2e/barding.js)
 const SPEED_NODES = () => ['speed', ...SPEEDS.map((t) => `speed.${t}`)];

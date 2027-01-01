@@ -6,6 +6,9 @@ import { FINESSE, FINESSE_DAMAGE, PROPULSIVE, SMALL_DIE, SNEAK_ATTACK, STRIKE_PR
 import { RARITIES, baseRune, itemRunes, ownDamage, propertyRuneEntries, runeEntries, strikeKind } from './apply.js';
 import { CHARACTER_RUNE_DAMAGE } from './rules.js';
 
+// Burn It! (Player Core p. 56): a status bonus to a bomb's fire damage of a quarter of its level, at least 1, and 1 to any persistent fire damage.
+export const BURN_IT = '5cfaff08-2757-4d16-ba46-787c130dfe99';
+
 const lower = (x) => String(x ?? '').toLowerCase();
 const id = (x) => lower(x).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 // The switch sneak attack and the critical specializations that need it share.
@@ -69,7 +72,8 @@ export function strikeRules(json, strikes) {
     const n = `strikes.{app}.${name}`;
     // A group's rank covers its simple and martial weapons and unarmed attacks; its advanced weapons have their own
     // (fighter weapon mastery: "to expert with the advanced weapons in that group", Player Core p. 139).
-    const ranksAs = (c) => [`rank.weapons.${c}`, `rank.${c === 'advanced' ? 'weapon_groups_advanced' : 'weapon_groups'}.${id(mode.weapon_group?.name)}`];
+    // One with no group (a leshy's seedpod) has its category's alone.
+    const ranksAs = (c) => [`rank.weapons.${c}`, ...(mode.weapon_group?.name ? [`rank.${c === 'advanced' ? 'weapon_groups_advanced' : 'weapon_groups'}.${id(mode.weapon_group.name)}`] : [])];
     // .rank is the Strike's rank; .familiar, above 0, makes it count as the next simpler category (fc82.39).
     const simpler = { martial: 'simple', advanced: 'martial' }[category];
     const rank = `${n}.rank`;
@@ -146,6 +150,12 @@ export function strikeRules(json, strikes) {
       out.effects.push({ target: `${n}.damage.${components.length}.count`, from: `${n}.sneak_attack` }, { target: `${n}.sneak_attack`, compute: SNEAK_ATTACK, args: { qualifies, die: `${n}.damage.0.die`, ...(max ? { max } : {}) } });
       components.push({ count: 0, die: 6, flat: 0, type: 'precision', against: OFF_GUARD, needs: `${n}.sneak_attack`, ...data });
     }
+    // The bomb's bonus is to its damage once: its fire damage (Bottled Sunlight's is additional), persistent if that's all it has (a Tallow Bomb),
+    // never the splash. Both bonuses are status, so on one component the higher counts.
+    const burn = (i, value) => out.effects.push({ target: `${n}.damage.${i}.flat`, value, bonus_type: 'status', if_on: [BURN_IT] });
+    const fire = [...components.entries()].filter(([, c]) => c.type === 'fire' && !c.splash);
+    for (const [i, c] of fire) if (c.persistent) burn(i, 1);
+    if (mode.attack_only && fire.length) burn((fire.find(([, c]) => !c.persistent) ?? fire[0])[0], Math.max(1, Math.floor((mode.item_level ?? 0) / 4)));
     out.damage[`${n}.damage`] = { components };
     out.effects.push(
       finesse ? { target: `${n}.attack`, compute: FINESSE, bonus_type: 'ability' } : { target: `${n}.attack`, from: `attributes.${attackAttr}`, bonus_type: 'ability' },

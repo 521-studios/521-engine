@@ -2,7 +2,7 @@
 // proficiency each ranked number takes, and the slots every character has (doc 14 §1, §2). Ancestries, heritages,
 // backgrounds and classes fill it in through their overlays.
 import { BOOSTED, FOCUS_POINTS, FROM_LEVEL, PROFICIENCY, WHEN_RANKED, WHILE_UNARMORED } from '../../modules.js';
-import { RECALL_PREY, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, WEAPON_GROUPS } from '../../rules.js';
+import { RECALL_PREY, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, TRADITIONS, WEAPON_GROUPS } from '../../rules.js';
 import { VALUED_CONDITIONS } from '../../conditions.js';
 
 const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -28,7 +28,7 @@ export default {
   // multiple_attack is a lower multiple attack penalty (Flurry, fc82.64): two of them don't add, the lowest penalty counts.
   // A granted Speed is bonus_type speed: a second climb Speed is another way to climb, so the faster counts (521-Architect,
   // #115). An increase ("+10 feet") is untyped and adds on top.
-  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', familiar_abilities: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', armor_rank: 'highest', multiple_attack: 'highest', snares: 'highest', die_step: 'highest' },
+  stacking: { status: 'highest', circumstance: 'highest', item: 'highest', resistance: 'highest', speed: 'highest', familiar_abilities: 'highest', armor_specialization: 'highest', critical_specialization: 'highest', spell_rank: 'highest', strike_rank: 'highest', armor_rank: 'highest', multiple_attack: 'highest', snares: 'highest', die_step: 'highest', ancestry_speed: 'highest' },
   nodes: {
     // What the character holds (fc82.2): published fields and overlays add entries; ancestry.senses is only the
     // ancestry's, for a heritage's 'or darkvision if your ancestry already has low-light vision'.
@@ -46,6 +46,8 @@ export default {
     'druid.orders': { list: true },
     // Above 0 for a Ranger, for a rule that only a Ranger uses.
     'class.ranger': { base: 0 },
+    // Above 0 for a tradition a class of yours casts (Adapted Cantrip's "other than your own").
+    ...Object.fromEntries(TRADITIONS.map((t) => [`tradition.${t}`, { base: 0 }])),
     'stance.haft_striker': { base: 0 }, 'weapons.far_shot': { base: 0 },
     // The rank in your deity's favored weapon, which the deity's own line gives its Strikes (records.js deityRules, fc82.54), and
     // 1 for the skill your deity trains, which each class with a deity counts as its own.

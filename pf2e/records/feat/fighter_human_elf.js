@@ -1,9 +1,17 @@
 // Fighter, human and elf feats, levels 1 to 5 (Player Core pp. 48, 63-64, 140-144, fc82.39 PR 3). Each was read in
 // full; those that need nothing on the sheet are in review/no_rules.js.
 import { ALREADY_TRAINED } from '../../modules.js';
-import { familiarity, innateCantrip, RECALL_KNOWLEDGE } from '../../rules.js';
+import { familiarity, innateCantrip, RECALL_KNOWLEDGE, TRADITIONS } from '../../rules.js';
 
-const INNATE_WAIT = 'waits for class spellcasting, so the spell you choose isn\'t on the sheet';
+// Adapted Cantrip's and Adaptive Adept's spell goes with the class's own: one choice for each class that casts, there only for yours.
+const ADAPTED = 'feat.adapted_cantrip.tradition';
+const CASTERS = { bard: 'a31a72bd-2bec-4dde-bfff-349c08543f3e', cleric: '4edaa52d-92a0-45d9-8ad2-095324a2b43f', druid: '823fe315-d9ee-4184-9705-e940a65cbe7c', witch: '83e0336b-a7d3-4454-849c-053f085db34e', wizard: '94e5a738-8fdf-490d-9fa2-b5b381132730' };
+const ONLY_THESE = 'only a Bard, Cleric, Druid, Witch or Wizard picks the spell here. For any other class it isn\'t on the sheet';
+const CASTING = { nodes: Object.fromEntries(Object.keys(CASTERS).map((c) => [`feat.{app}.${c}`, { base: 0 }])),
+  effects: Object.entries(CASTERS).map(([c, entry_id]) => ({ target: `feat.{app}.${c}`, value: 1, if_on: [entry_id] })) };
+const adapted = (id, from, text) => Object.keys(CASTERS).map((c) => ({ id: `${id}-${c}`, level: 1, count: { node: `feat.{app}.${c}` },
+  adds: c === 'bard' ? { list: 'spellcasting.bard.learned', rank: 'own', unranked: 'cantrip' } : `spellcasting.${c}.learned`,
+  from: { type: 'spell', not_traits: ['focus'], ...from, any_trait: { list: ADAPTED, empty: "choose Adapted Cantrip's tradition first" }, access: ['uncommon', 'rare', 'unique'] }, text }));
 const SAVES = ['fortitude', 'reflex', 'will'];
 const circumstance = (target, value, situation, more = {}) => ({ target, value, bonus_type: 'circumstance', situation, ...more });
 const better = (id, from, to, more) => SAVES.map((s) => ({ target: `degrees.saves.${s}`, op: 'add', entry: { id, from, to, ...more } }));
@@ -90,12 +98,20 @@ export default [
   { entry_id: '2dbd708b-72e7-44d7-9b3b-42761fde7a77',
     choices: [{ id: 'skills', level: 1, count: 2, distinct: true, from: { list: 'skills' }, new: 'skill', text: 'You gain the trained proficiency rank in two skills of your choice.',
       effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }, { target: 'skills.before_class.{pick}', op: 'rank', value: 1, taken_by: 1 }] }] },
-  // Nimble Elf, p. 48.
-  { entry_id: 'b0466059-56f3-4448-9179-c495c729585b', effects: [{ target: 'speed', value: 5 }] },
+  // Nimble Elf, p. 48. Nimble Hooves' isn't cumulative with it (feat/ancestry.js), so they share a type.
+  { entry_id: 'b0466059-56f3-4448-9179-c495c729585b', effects: [{ target: 'speed', value: 5, bonus_type: 'ancestry_speed' }] },
   // Otherworldly Magic, p. 48, Adapted Cantrip, p. 63, and Adaptive Adept, p. 64.
   { entry_id: '6b462f1f-b874-49f2-bfa3-c66fc95356bb', choices: [innateCantrip('arcane', 'Choose one cantrip from the arcane spell list. You can cast this cantrip as an arcane innate spell at will.')] },
-  { entry_id: '53c928c0-045d-443d-968e-a68d6c63aa10', not_encoded: [`Adapted Cantrip: a cantrip from another tradition ${INNATE_WAIT}`] },
-  { entry_id: 'f7c7acc5-c141-4cf5-a979-d310a2634fa8', not_encoded: [`Adaptive Adept: a cantrip or 1st-rank spell from another tradition ${INNATE_WAIT}`] },
+  { entry_id: '53c928c0-045d-443d-968e-a68d6c63aa10', nodes: { [ADAPTED]: { list: true }, ...CASTING.nodes },
+    effects: [...CASTING.effects, { target: 'spellcasting.bard.cantrip_picks', value: -1, if_on: [CASTERS.bard] }],
+    choices: [{ id: 'tradition', level: 1, options: TRADITIONS.map((t) => ({ id: t, when: { node: `tradition.${t}`, max: 0, off: "your class's own tradition" } })),
+      text: 'Choose one cantrip from a magical tradition other than your own.', effects: [{ target: ADAPTED, op: 'add', entry: { id: '{pick}' } }] },
+    ...adapted('cantrip', { traits: ['cantrip'] }, 'If you prepare spells, you can choose this spell when you prepare your cantrips, in addition to your other options. If you have a spell repertoire, replace one of your cantrips known with the chosen spell. You can cast this cantrip as a spell of your class’s tradition. If you swap or retrain this cantrip later, you can choose its replacement from the same alternate tradition or a different one.')],
+    not_encoded: [`Adapted Cantrip: ${ONLY_THESE}`] },
+  { entry_id: 'f7c7acc5-c141-4cf5-a979-d310a2634fa8', nodes: { [ADAPTED]: { list: true }, ...CASTING.nodes }, effects: CASTING.effects,
+    choices: adapted('spell', { level: { max: 1 } }, 'Choose a cantrip or 1st-rank spell from the same magical tradition as your cantrip from Adapted Cantrip. You can cast this spell as a spell of your class’s magical tradition.'),
+    not_encoded: [`Adaptive Adept: ${ONLY_THESE}`, 'Adaptive Adept: "If you choose a 1st-rank spell, you don’t gain access to the heightened versions of that spell". The sheet doesn\'t stop you preparing it in a higher slot or making it a signature spell',
+      'Adaptive Adept: a repertoire gains the spell, "just like the cantrip from Adapted Cantrip", which replaces one. Print doesn\'t say if this one does too. The sheet adds it; ask your GM'] },
   // Point Blank Stance, p. 140.
   { entry_id: '82b886b1-9232-48e8-bf5e-84b7ff8b553d',
     effects: weapons('damage.0.flat', 'ranged', { value: 2, bonus_type: 'circumstance', situation: 'in Point Blank Stance, within the first range increment, a weapon without volley' }),

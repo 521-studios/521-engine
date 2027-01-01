@@ -373,7 +373,7 @@ function patronRules(published) {
     const id = entryId(text);
     const starred = /^\*([^*]+)\*$/.exec(text)?.[1];
     const lesson = /^Lesson of /.test(x.name) ? LESSON.exec(text) : null;
-    if (x.name === 'Spell List' && TRADITIONS.includes(id)) { found.add('spell list'); effects.push({ target: 'spellcasting.witch.tradition', op: 'add', entry: { id, name: spellName(id) } }); }
+    if (x.name === 'Spell List' && TRADITIONS.includes(id)) { found.add('spell list'); effects.push({ target: 'spellcasting.witch.tradition', op: 'add', entry: { id, name: spellName(id) } }, { target: `tradition.${id}`, value: 1 }); }
     else if (x.name === 'Patron Skill' && Object.hasOwn(SKILL_ATTRIBUTES, id)) { found.add('skill'); effects.push(rankUp(`skills.${id}`, 1), { target: `skills.class_trains.${id}`, value: 1 }, { target: `class.witch.trains.${id}`, value: 1 }); }
     else if (lesson) { found.add('hex cantrip').add('spell for your familiar'); before(text.slice(0, lesson.index)); hex(x, lesson[1]); learns(x, lesson[2].trim()); }
     else if (x.name === 'Hex Cantrip' && starred) { found.add('hex cantrip'); hex(x, starred); }
@@ -658,6 +658,7 @@ function spellRules(c, cls) {
     const type = !rows.length || odd.length ? undefined : list(c.features).some((f) => f?.name === 'Spell Repertoire') ? 'spontaneous' : 'prepared';
     nodes[`rank.${n}`] = { base: 0, data: { fold: 'rank', ...(tradition.length === 1 ? { tradition: tradition[0] } : {}), ...(type ? { type } : {}) } };
     effects.push(rankUp(n, RANK[ranks[0]]), { target: 'spells.innate_rank', from: `rank.${n}`, bonus_type: 'spell_rank' });
+    if (tradition.length === 1) effects.push({ target: `tradition.${tradition[0]}`, value: 1 });
     // "your spell attack modifier and spell DC use your Intelligence modifier", or a Champion's "Your spellcasting attribute is Charisma".
     const said = /spell attack (?:rolls?|modifiers?) and (?:your )?spell DCs? use your (\w+) modifier/i.exec(text) ?? /spellcasting (?:ability|attribute) is (\w+)/i.exec(text);
     const by = attribute(said?.[1]);

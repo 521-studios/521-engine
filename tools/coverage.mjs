@@ -6,6 +6,8 @@
 import { execFileSync } from 'node:child_process';
 import { mergeOverlay, overlayFor } from '../pf2e/records.js';
 import { NO_RULES } from '../pf2e/records/index.js';
+import { UNBURDENED_IRON } from '../pf2e/armor.js';
+import { BURN_IT } from '../pf2e/strikes.js';
 
 const [data, ref = 'origin/main'] = process.argv.slice(2);
 if (!data) { console.error('usage: node tools/coverage.mjs <pfsrd2-data> [git ref]'); process.exit(1); }
@@ -21,6 +23,7 @@ const load = (...dirs) => {
     return [f.split('/')[0], JSON.parse(out.subarray(end + 1, end + 1 + size))];
   });
 };
+const ELSEWHERE = [UNBURDENED_IRON, BURN_IT]; // what they give is in the armor's or the Strike's rules
 const none = new Set(NO_RULES.map((o) => o.entry_id));
 const state = (type, json) => {
   if (none.has(json['entry-id'])) return 'none';
@@ -28,7 +31,7 @@ const state = (type, json) => {
   const variant = type === 'equipment' ? json.stat_block?.variants?.[0]?.name : undefined;
   const r = mergeOverlay(json, overlayFor({ entry_id: json['entry-id'] }), { variant });
   const lines = r.not_encoded ?? [];
-  const gives = Boolean(r.effects?.length || r.choices?.length || r.grants?.length || r.damage || r.companion || Object.keys(r.nodes ?? {}).length);
+  const gives = ELSEWHERE.includes(json['entry-id']) || Boolean(r.effects?.length || r.choices?.length || r.grants?.length || r.damage || r.companion || Object.keys(r.nodes ?? {}).length);
   if (lines.some((l) => /its rules aren't read yet$/.test(l) || (type === 'classes' && / \(level \d+\)$/.test(l))) || (type === 'equipment' && !gives && !lines.length)) return 'unread';
   return !lines.length ? 'whole' : gives ? 'part' : 'lines';
 };

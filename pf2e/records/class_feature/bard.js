@@ -6,6 +6,7 @@ const each = (names, value) => names.map((n) => rank(n, value));
 const degree = (id, from, to, text) => ({ target: 'degrees.saves.will', op: 'add', entry: { id, from, to, text } });
 const composition = (id, name, aonid, rest) => ({ target: 'spells.focus', op: 'add', entry: { id: `bard:${id}`, name, aonid, class: 'bard', block: 'Bard Composition Spells', ...rest } });
 const LEARNED = 'spellcasting.bard.learned';
+const CANTRIP_PICKS = 'spellcasting.bard.cantrip_picks';
 const WEAPONS = ['simple', 'martial', 'unarmed'];
 const ASK = ['uncommon', 'rare', 'unique'];
 // Spells learned at a rank: any spell of that rank or lower, heightened to it.
@@ -18,9 +19,11 @@ export default [
   // rank": the table's, which a test checks, never the slot nodes, since a feat's slot adds no spell. Cantrip Expansion adds
   // cantrips to both, so those are the node's. Swapping one is changing its pick.
   feature('spell-repertoire', 'Spell Repertoire', {
-    nodes: { [LEARNED]: { list: true } },
+    // The cantrips to pick: as many as you know, less one Adapted Cantrip replaces.
+    nodes: { [LEARNED]: { list: true }, [CANTRIP_PICKS]: { base: 0 } },
+    effects: [{ target: CANTRIP_PICKS, from: 'spellcasting.bard.cantrips' }],
     choices: [
-      { id: 'repertoire-cantrips', level: 1, count: { node: 'spellcasting.bard.cantrips' }, adds: LEARNED, from: { type: 'spell', traits: ['occult', 'cantrip'], not_traits: ['focus'], access: ASK } },
+      { id: 'repertoire-cantrips', level: 1, count: { node: CANTRIP_PICKS }, adds: LEARNED, from: { type: 'spell', traits: ['occult', 'cantrip'], not_traits: ['focus'], access: ASK } },
       ...Array.from({ length: 18 }, (_, i) => i + 1).map((l) => learn(`repertoire-level-${l}`, l, l % 2 ? 2 : 1, Math.ceil(l / 2))),
     ],
   }),

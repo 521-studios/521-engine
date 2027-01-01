@@ -277,4 +277,11 @@ export default [
   { entry_id: '3285dcf2-ef7e-4b0a-88b4-b9a096bb3ab9', name: 'Goblin Song' },
   { entry_id: '42e042c4-666e-4fc0-95b4-b2894ce77359', name: 'Kneecap' },
   { entry_id: '2edc0142-bbc0-4cdc-8733-cd94c3f740ff', name: 'Loud Singer' },
+  // Halfling, leshy and orc feats, levels 1 to 5 (Player Core pp. 60-73, fc82.97): a reroll, a Step, a glide, another form, or staying
+  // at 1 Hit Point, each inside its own action or reaction.
+  { entry_id: '3f4174d8-df51-46c2-8a20-797e1ab40fb6', name: 'Halfling Luck' },
+  { entry_id: '5fb36545-f7ea-43db-bb6d-8e3c1ee66dc1', name: 'Step Lively' },
+  { entry_id: '5f932c84-41de-469d-8a46-38b85c43643e', name: 'Leshy Glide' },
+  { entry_id: '4d9092a9-3892-4a83-919e-13cf63170764', name: 'Ritual Reversion' },
+  { entry_id: 'b0e9e854-f158-4b6e-a484-62210c08e855', name: 'Orc Ferocity' },
 ];
