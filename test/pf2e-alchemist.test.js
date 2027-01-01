@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
-import { characterDocument } from '../pf2e/character.js';
+import { characterDocument, play } from '../pf2e/character.js';
 import { withPrerequisites } from '../pf2e/prerequisites.js';
 import { validate } from './helpers/json-schema.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
@@ -17,8 +17,9 @@ const ALCHEMIST = read('classes/player_core_2/alchemist');
 const FIELDS = Object.fromEntries(['bomber', 'chirurgeon', 'mutagenist', 'toxicologist'].map((n) => [n, read(`subclasses/player_core_2/${n}`)]));
 const [FIRE, ELIXIR, MUTAGEN, ACID, ARSENIC, COATING] = ['gm_core/alchemists_fire', 'player_core_2/elixir_of_life', 'player_core_2/cognitive_mutagen', 'player_core_2/acid_flask', 'gm_core/arsenic', 'treasure_vault_remastered/colorful_coating'].map((p) => read(`equipment/${p}`));
 const FEATS = Object.fromEntries('alchemical_familiar efficient_alchemy far_lobber healing_bomb smoke_bomb soothing_vials'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
+const [IMPROVISE, BATTLE] = ['untrained_improvisation', 'battle_medicine'].map((n) => read(`feats/player_core/${n}`));
 const BURN = read('feats/player_core/burn_it'); // a goblin's, picked here in an alchemist slot, which only marks it
-const published = new Map([ALCHEMIST, BURN, ...Object.values(FEATS), read('weapons/player_core/fist'), read('feats/player_core/alchemical_crafting'), ...Object.values(FIELDS), FIRE, ELIXIR, MUTAGEN, ACID, ARSENIC, COATING].map((p) => [p['entry-id'], p]));
+const published = new Map([ALCHEMIST, IMPROVISE, BATTLE, BURN, ...Object.values(FEATS), read('weapons/player_core/fist'), read('feats/player_core/alchemical_crafting'), ...Object.values(FIELDS), FIRE, ELIXIR, MUTAGEN, ACID, ARSENIC, COATING].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -102,6 +103,25 @@ test('the research fields', () => {
   const skill = (r, name) => r.doc().json.stat_block.statistics.skills.find((s) => s.name === name).value;
   const surgeon = alchemist({ field: 'chirurgeon' });
   assert.deepEqual([skill(surgeon, 'Medicine'), skill(alchemist(), 'Medicine')], [4, 0], 'Crafting in place of Medicine');
+  // "any bonus that would affect either your Crafting modifier or Medicine modifier" (Paizo's clarification, fc82.113).
+  const given = (...effects) => ({ kind: 'give', id: id(80), v: 1, params: { record: { json: { name: 'Given', type: 'feat', effects } } } });
+  const medicine = (effects, rest = {}, ...on) => alchemist({ field: 'chirurgeon', steps: [given(...effects)], ...rest }).n('skills.medicine', ...on);
+  const item = (target, value, more = {}) => ({ target, value, bonus_type: 'item', ...more });
+  assert.deepEqual([medicine([item('skills.medicine', 1)]), medicine([item('skills.crafting', 1)]), medicine([item('skills.medicine', 1), item('skills.crafting', 2)])], [5, 5, 6], 'two item bonuses: the higher');
+  assert.deepEqual([medicine([{ target: 'skills.crafting', value: -1, bonus_type: 'status' }]), medicine([{ target: 'skills.*', value: -1, bonus_type: 'untyped' }])], [3, 3], "a penalty to either counts, one to both once");
+  assert.deepEqual([medicine([item('skills.medicine', 1, { situation: 'to treat wounds' })], {}, 'to treat wounds'), medicine([item('skills.crafting', 1, { situation: 'to repair' })], {}, 'to repair')], [5, 4]);
+  // Better at Medicine itself: a check with your own modifier isn't one "that uses your Crafting modifier", so Crafting's bonuses aren't on it.
+  assert.deepEqual([medicine([{ target: 'attributes.wis', value: 6 }]), medicine([{ target: 'attributes.wis', value: 6 }, item('skills.crafting', 1)])], [6, 6]);
+  // Untrained Improvisation on Medicine goes with Medicine's own rank, so level counts once: 7 + 2 and Intelligence.
+  const improviser = (...fields) => alchemist({ level: 7, field: 'chirurgeon', steps: [{ kind: 'give', id: id(81), v: 1, params: { record: refOf(IMPROVISE) } }, ...fields] });
+  assert.deepEqual([improviser().n('skills.medicine'), improviser({ kind: 'cross', id: id(91), v: 1, params: { on: { app: id(3) } } }).n('skills.medicine')], [improviser().n('skills.crafting'), 7]);
+  const scared = play(alchemist({ field: 'chirurgeon' }), { conditions: [{ name: 'frightened', value: 2 }] }).drawn.stat_block.statistics.skills.find((s) => s.name === 'Medicine').value;
+  assert.equal(scared, 2, 'frightened 2, once');
+  const healer = (field) => wrong(alchemist({ level: 2, field, more: [[at('skill-feat-2'), refOf(BATTLE)]] }));
+  assert.deepEqual([healer('chirurgeon'), healer('bomber').length], [[], 1], "a prerequisite of trained in Medicine reads Crafting's rank");
+  assert.equal(alchemist({ field: 'chirurgeon', steps: [{ kind: 'cross', id: id(91), v: 1, params: { on: { app: id(3) } } }] }).n('skills.medicine'), 0, 'the field crossed out');
+  const healing = alchemist({ level: 4, field: 'chirurgeon', more: [[at('alchemist-feat-4'), refOf(FEATS.healing_bomb)]] }).doc().json.stat_block.defense.automatic_abilities.find((a) => a.name === 'Healing Bomb').text;
+  assert.match(healing, /within 20 feet as an Interact action/);
   assert.equal(alchemy(alchemist({ level: 6, field: 'mutagenist', book: [MUTAGEN] })).mutagen_temp_hp, 4);
   const toxic = alchemist({ level: 5, field: 'toxicologist' });
   assert.deepEqual([strikes(toxic), toxic.n('resistances.poison')], [['versatile vial 8 2d6 poison, 2 poison'], 2]);
