@@ -10,9 +10,9 @@ export default [
   // ponytail: one with two casting classes gets it on both; give it a choice of class when a build can have two.
   // The older one says the same (fc82.59).
   ...['7366f2e8-f2a5-4b53-bb8e-9d0b426a0004', 'cce60adc-e873-475c-9505-91e31ce54fbe'].map((entry_id) => ({ entry_id, effects: [{ target: 'spellcasting.*.cantrips', value: 2 }] })),
-  // Bespell Strikes, p. 202.
+  // Bespell Strikes, p. 202. Arcana of Iron (Battlecry! p. 68; archetype/war_mage.js): "The extra damage you deal with Bespell Strikes increases to 1d8."
   { entry_id: '2c15ba47-cca3-4200-9a99-60a0adbdf9af',
-    effects: [{ target: 'strikes.*.*.damage', op: 'append', value: { count: 1, die: 6, type: 'force' }, situation: 'with Bespell Strikes' }],
+    effects: [[6, 'if_off'], [8, 'if_on']].map(([die, when]) => ({ target: 'strikes.*.*.damage', op: 'append', value: { count: 1, die, type: 'force' }, situation: 'with Bespell Strikes', [when]: ['5737079c-bfc1-4f8e-bc8d-f5e3f11c5021'] })),
     not_encoded: ['Bespell Strikes: it "gains the associated trait (see below) if it didn’t have it already", and "If the spell dealt a different type of damage, the Strike deals this type of damage instead". The sheet shows force damage, and not the trait. It goes on "one weapon you’re wielding" or "one of your unarmed attacks", so turn the switch on only for that one'] },
   // Runelord Dedication, Rival Academies p. 116 (fc82.66).
   { entry_id: '82d069b2-7ca4-466d-8d3c-1e209931f7ab', effects: [{ target: 'abilities.automatic', op: 'add', entry: { id: 'runelord_dedication', name: 'Runelord Dedication', text: 'When you contemplate or indulge in your sin to Refocus, you can also exchange one spell you have prepared for one of your curriculum or sin spells of the same rank.' } }] },

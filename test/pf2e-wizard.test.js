@@ -370,6 +370,30 @@ test('a War Mage\'s own answers are marked, its feats are read, and crossed out,
   assert.deepEqual(see(off), see(plain));
 });
 
+const LATER = Object.fromEntries('arcana_of_iron intimidating_spell shielding_formation spellshield secrets_of_steel battlefield_arcana'.split(' ').map((n) => [n, read(`feats/battlecry/${n}`)]));
+for (const p of Object.values(LATER)) published.set(p['entry-id'], p);
+
+test('a War Mage\'s later feats (Battlecry! pp. 68-69): weapon ranks, a bigger Bespell Strikes, a focus spell and the bond back (fc82.93)', () => {
+  const gives = (make, level, ...feats) => make({ level, more: [sword, ...feats.map((f, i) => ({ kind: 'give', id: id(20 + i), v: 1, params: { record: refOf(f) } }))] });
+  const all = gives(mage, 20, ...Object.values(LATER));
+  assert.deepEqual(lines(all).filter((l) => /aren't read/.test(l)), []);
+  // Arcana of Iron: trained in advanced weapons; with weapon expertise (11th), expert in martial and advanced.
+  const ranks = (level, ...feats) => ['simple', 'martial', 'advanced'].map((w) => gives(mage, level, ...feats).n(`rank.weapons.${w}`)).join('');
+  assert.deepEqual([ranks(10), ranks(11), ranks(10, LATER.arcana_of_iron), ranks(11, LATER.arcana_of_iron)], ['100', '200', '101', '222']);
+  // Its 1d8 takes the place of Bespell Strikes' 1d6, and is nothing without it.
+  const force = (...feats) => { const { graph } = gives(mage, 10, ...feats); return graph.view([{ situation: 'with Bespell Strikes' }]).explain(`strikes.${id(40)}.melee.damage`).formula.match(/\d+d\d+ force/g); };
+  assert.deepEqual([force(FEATS.bespell_strikes), force(FEATS.bespell_strikes, LATER.arcana_of_iron), force(LATER.arcana_of_iron)], [['1d6 force'], ['1d8 force'], null]);
+  const steel = gives(mage, 10, FEATS.bespell_strikes, LATER.secrets_of_steel);
+  const crit = `strikes.${id(40)}.melee.critical_specialization`;
+  assert.deepEqual([steel.n(crit), steel.graph.view([{ situation: 'with Bespell Strikes' }]).resolve(crit)], [0, 1]);
+  // Shielding Formation: one more Focus Point, in a block beside the school's.
+  const focus = (r) => r.doc().json.stat_block.offense.offensive_actions.filter((a) => a.spells?.focus_points).map(({ spells: x }) => [x.name, x.focus_points, x.spell_list.flatMap((l) => l.spells.map((e) => [e.name, e.links[0].aonid]))]);
+  const school = focus(gives(mage, 8));
+  assert.deepEqual(focus(gives(mage, 8, LATER.shielding_formation)), [['War Mage Focus Spells', school[0][1] + 1, [['shielding formation', 2489]]], [school[0][0], school[0][1] + 1, school[0][2]]]);
+  // Spellshield gives back the bond the archetype took.
+  assert.deepEqual([gives(mage, 8), gives(mage, 8, LATER.spellshield)].map((r) => autos(r).filter((n) => n === 'Drain Bonded Item').length), [0, 1]);
+});
+
 // The remastered runelord (Rival Academies p. 114, fc82.66), a Wizard's class archetype.
 const RUNE = Object.fromEntries(Object.entries({ archetype: 'archetypes/rival_academies/runelord', dedication: 'feats/rival_academies/runelord_dedication', embed: 'feats/rival_academies/embed_aeon_stone', resonance: 'feats/rival_academies/aeon_resonance',
   glaive: 'weapons/player_core/glaive', trident: 'weapons/player_core/trident' }).map(([k, p]) => [k, read(p)]));
