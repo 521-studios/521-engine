@@ -294,6 +294,7 @@ test('Ratfolk and Tripkee feats', () => {
   assert.ok(on('tripkee', 1, { feat: '2a003a67' }).ids('senses').includes('darkvision'));
 });
 
+const MOUNTAIN_STANCE = '21c7c4cc-d859-4336-a93e-6157d4d6e975';
 const exemplar = (name) => choice('04', `${HER}/exemplar`, { value: name });
 test('Dragonblood: its exemplar gives Draconic Resistance its type and the breath its shape, and a lineage limits which one fits', () => {
   const plain = on('dragonblood');
@@ -324,6 +325,13 @@ test('Dragonblood feats: Draconic and Deadly Aspect, Scaly Hide, Traditional Res
   assert.deepEqual(aspect('tail', [deadly]).at(-1), ['tail', '1d6+1', 'bludgeoning', 'Deadly,Sweep,Trip,Unarmed']);
   const ac = (level) => on('dragonblood', level, { feat: '556ac79e' }).n('ac') - on('dragonblood', level).n('ac');
   assert.deepEqual([1, 4, 5, 20].map(ac), [1, 1, 2, 2]);
+  // In Mountain Stance the higher item bonus counts, with the stance's own cap: the scales change nothing.
+  const stance = (level, scales, dex) => {
+    const r = on('dragonblood', level, { ...(scales ? { feat: '556ac79e' } : {}), more: [{ kind: 'give', id: id('13'), v: 1, params: { record: { entry_id: MOUNTAIN_STANCE }, level: 1 } },
+      { kind: 'give', id: id('14'), v: 1, params: { record: { json: { name: 'Quick', effects: [{ target: 'attributes.dex', value: dex }] } }, level: 1 } }] });
+    return r.graph.view([{ situation: 'in Mountain Stance' }]).resolve('ac');
+  };
+  for (const [level, dex] of [[1, 2], [5, 3], [10, 4], [20, 6]]) assert.equal(stance(level, true, dex), stance(level, false, dex), `${level} ${dex}`);
   const both = on('dragonblood', 5, { feat: '7bb23d1d', more: [give('12', '1578024c')] });
   assert.deepEqual(['arcane spells and other arcane magical effects', 'arcane sleep and paralysis effects', 'divine spells and other divine magical effects'].map((against) => [both.when({ against }, 'ac'), both.when({ against }, 'saves.will')]), [[1, 1], [2, 2], [0, 0]]);
 });

@@ -15,9 +15,11 @@ const ARMAMENTS = [['claws', 'Claws'], ['fangs', 'Fangs'], ['tail', 'Tail']];
 const CLIFFSCALE = 'aab8cf5f-61a3-4aef-b9bb-3502803690ea';
 const WETLANDER = '2eb21a6e-19d2-4ebc-84ee-2ebed38668a9';
 const AT_FIRST = "\"You can select this feat only at 1st level, and you can't retrain into or out of this feat.\" The sheet doesn't check it";
+const MOUNTAIN_STANCE = '21c7c4cc-d859-4336-a93e-6157d4d6e975';
+const LINEAGE = '"You can have only one lineage feat. You can select a lineage feat only at 1st level, and you can’t retrain into or out of these feats." The sheet doesn\'t check it';
 const ASPECTS = [['claw', 'Claw'], ['jaws', 'Jaws'], ['tail', 'Tail']];
 // A Dragonblood's lineage: trained in its skill, and an exemplar of another tradition no longer fits.
-const lineage = (tradition, skill, { effects = [], grants = [] }) => ((r) => ({ entry_id: DRAGONBLOOD.LINEAGES[tradition], ...r, nodes: { ...r.nodes, ...DRAGONBLOOD.NODES }, grants,
+const lineage = (tradition, skill, { effects = [], grants = [], lines = [] }) => ((r) => ({ entry_id: DRAGONBLOOD.LINEAGES[tradition], ...r, nodes: { ...r.nodes, ...DRAGONBLOOD.NODES }, grants, not_encoded: [`${tradition[0].toUpperCase()}${tradition.slice(1)} Dragonblood: ${LINEAGE}`, ...lines],
   effects: [...r.effects, ...Object.keys(DRAGONBLOOD.LINEAGES).filter((t) => t !== tradition).map((t) => ({ target: `dragonblood.fits.${t}`, value: -1 })), ...effects] }))(
   replaced([skill], { text: `If you would automatically become trained in ${skill[0].toUpperCase()}${skill.slice(1)} (from your background or class, for example), you instead become trained in a skill of your choice.` }));
 const STICKYTOE = '82678dab-baf1-4a90-b395-8b93e868383e';
@@ -223,9 +225,9 @@ export default [
     ...better(SAVES, 'necromantic-physiology', 'If you roll a success on a saving throw against a disease, you get a critical success instead.', { traits: ['disease'] })],
     not_encoded: ["Necromantic Physiology: \"if you roll a critical failure on the save you get a failure instead\" isn't applied when you have another such ability"] },
   // Straveika.
-  { entry_id: '68bdc810-165a-4ed9-87a9-f580e5576065', effects: [circumstance('perception', 1, { situation: 'to Sense Motive, and for your DC against attempts to Lie to you' })] },
+  { entry_id: '68bdc810-165a-4ed9-87a9-f580e5576065', effects: [circumstance('perception', 1, { situation: 'to Sense Motive, and for your DC against attempts to Lie to you' })], not_encoded: [`Straveika: ${LINEAGE}`] },
   // Svetocher.
-  ((r) => ({ entry_id: '25b5c184-2512-43ac-b99e-82f739c6ad12', ...r, not_encoded: ['Svetocher: "When you have the drained condition, calculate the penalty to your Fortitude saves and your Hit Point reduction as though the condition value were 1 lower." Drained takes its whole value on the sheet'] }))(
+  ((r) => ({ entry_id: '25b5c184-2512-43ac-b99e-82f739c6ad12', ...r, not_encoded: ['Svetocher: "When you have the drained condition, calculate the penalty to your Fortitude saves and your Hit Point reduction as though the condition value were 1 lower." Drained takes its whole value on the sheet', `Svetocher: ${LINEAGE}`] }))(
     replaced(['diplomacy'], { text: 'If you would automatically be trained in it, you instead become trained in a skill of your choice.' })),
   // Undead Slayer: "equal to the number of weapon damage dice for the Strike", double against a vampire. Both are circumstance bonuses, so the higher counts.
   { entry_id: '64e8c871-1fdf-4336-b92c-d6201a7ef6f0', effects: [[1, 'undead creatures'], [2, 'undead creatures with the vampire trait']].map(([by, against]) => ({ target: 'strikes.*.*.damage.0.flat', where: { main: true }, compute: PER_DIE, args: { by }, bonus_type: 'circumstance', against })) },
@@ -236,7 +238,7 @@ export default [
 
   // Dragonblood, pp. 45-47. The exemplar is the heritage's choice; what it gives a feat is there.
   // Breath of the Dragon.
-  { entry_id: DRAGONBLOOD.BREATH, not_encoded: ["Breath of the Dragon: it needs a draconic exemplar, which you choose on your heritage. The sheet doesn't ask for it, and doesn't work out the damage by level"] },
+  { entry_id: DRAGONBLOOD.BREATH, not_encoded: ["Breath of the Dragon: it needs a draconic exemplar, which you choose on your heritage. The sheet doesn't ask for it, and doesn't work out the damage by level or the DC, the higher of your class DC and spell DC"] },
   // Draconic Aspect, and Deadly Aspect, which gives its attack deadly d8: each attack has a version with it.
   { entry_id: 'a6c64551-5239-42ce-9497-21b786c6db15', nodes: Object.fromEntries(ASPECTS.flatMap(([id]) => ['draconic', 'deadly'].map((v) => [`feat.{app}.${v}_${id}`, { base: 0 }]))),
     choices: [{ id: 'attack', level: 1, text: 'You gain your choice of one of the following unarmed attacks.', options: ASPECTS.map(([id, name]) => ({ id, name,
@@ -255,11 +257,14 @@ export default [
   lore('38928cce-69d2-4c21-bfae-3431207479a0', ['diplomacy', 'intimidation'], 'dragon_lore', 'Dragon Lore'),
   // The four lineages.
   lineage('arcane', 'arcana', { grants: [{ id: 'arcane-sense', level: 1, feat_kind: 'skill', ref: { name: 'Arcane Sense', entry_id: '373aef72-ada1-4d49-9d9f-1f1b2b497e35', game_id: 'eec99f2d8b4c118a788b6387061e7144', version: '1.0', book: 'Player Core', page: 252 } }] }),
-  lineage('divine', 'religion', { effects: [circumstance('perception', 1, { situation: 'for initiative' })] }),
+  lineage('divine', 'religion', { effects: [circumstance('perception', 1, { situation: 'for initiative' })],
+    lines: ["Divine Dragonblood: its +1 also counts when you roll a skill for initiative, such as Stealth; it's shown on Perception only"] }),
   lineage('occult', 'occultism', { grants: [{ id: 'oddity-identification', level: 1, feat_kind: 'skill', ref: { name: 'Oddity Identification', entry_id: '64c5a043-0839-4b53-9d32-9af5af07ccc2', game_id: '716b99aecb69307498ed085ffd195bff', version: '1.0', book: 'Player Core', page: 259 } }] }),
   lineage('primal', 'nature', { effects: [says('primal_dragonblood', 'Primal Dragonblood', 'You can use Nature to Sense Direction and Subsist in the wilds.')] }),
   // Scaly Hide: "The item bonus to AC from these scales is cumulative with" the item bonuses you can have in no armor, so it has no type here.
   { entry_id: '556ac79e-cd5f-446f-91d1-02ad83c1468e', effects: [...[1, 5].map((level) => ({ target: 'ac', compute: UNLESS_NODE, args: { node: 'armor.suit', value: 1 }, level })), { target: 'ac', compute: DEX_LOST, args: { cap: 3, suit: false } },
+    // Mountain Stance's +4 is an item bonus too, and the higher counts, with the stance's own cap: in it, all of this comes off.
+    ...[...[1, 5].map((level) => ({ compute: UNLESS_NODE, args: { node: 'armor.suit', value: -1 }, level })), { compute: DEX_LOST, args: { cap: 3, suit: false, back: true } }].map((e) => ({ target: 'ac', ...e, situation: 'in Mountain Stance', if_on: [MOUNTAIN_STANCE] })),
     says('scaly_hide', 'Scaly Hide', "The item bonus to AC from these scales is cumulative with armor potency runes on your explorer's clothing, the mystic armor spell, or bands of force.")],
     not_encoded: [`Scaly Hide: ${AT_FIRST}`] },
   // Traditional Resistances.
