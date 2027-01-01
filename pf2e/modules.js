@@ -148,17 +148,21 @@ const dexLost = ({ graph }) => -Math.max(0, Math.min(graph.resolve('attributes.d
 // Half a node, rounded down (fc82.98.3: Rage's damage with an agile weapon).
 const half = ({ graph, args }) => Math.floor(graph.resolve(args.node) / 2);
 
+// A Bomber's splash damage (Player Core 2 p. 61): "equal to your Intelligence modifier (minimum 1) instead of the normal amount".
+const splashInstead = ({ graph, args }) => (graph.resolve('alchemy.splash') > 0 ? Math.max(1, graph.resolve('attributes.int')) - graph.resolve(args.normal) : 0);
+
 export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': drainedHp, 'cmp:19c6dca4defd': proficiency, 'cmp:ace8ac63bcab': boosted,
   'cmp:524521368d66': halfLevelMin1, 'cmp:82c58646b5cb': strikeRank, 'cmp:d83fea3f596e': strikeProficiency, 'cmp:1f4dc005fb0e': finesse,
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
   'cmp:86ceefc8fb85': weaponSpecialization,
   'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed,
-  'cmp:447aa816e94c': whenNode, 'cmp:e59d9f47ca56': whenRanked, 'cmp:98740d49e2f6': armorCheck,
+  'cmp:3569ab09f1df': splashInstead, 'cmp:447aa816e94c': whenNode, 'cmp:e59d9f47ca56': whenRanked, 'cmp:98740d49e2f6': armorCheck,
   'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
   'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
   'cmp:3aaf6e0c0773': focusPoints, 'cmp:a7c4ca998d78': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:f35739898e75': dexLost, 'cmp:eb6870c366c5': half };
+export const SPLASH_INSTEAD = 'cmp:3569ab09f1df';
 export const HALF = 'cmp:eb6870c366c5';
 export const UNLESS_NODE = 'cmp:1eeeddf87235';
 export const DEX_LOST = 'cmp:f35739898e75';

@@ -1975,6 +1975,108 @@
           },
           "additionalProperties": false
         },
+        "alchemy": {
+          "description": "The character's alchemy (fc82.98.5; Player Core 2 pp. 58-59). Absent for a character with no alchemical formula, no versatile vials and no items each day. The host keeps the vials left (never above max) and the items used, by the row's ref (entry_id and variant; the name for a homemade item); daily preparations clear both, and a row whose default grade a new level changes loses its count. A Strike with the Infused trait uses up the prepared row of its name, a Versatile Vial's uses a vial or a quick vial, which costs none, and any other bomb's is gear.",
+          "type": "object",
+          "required": [
+            "formulas"
+          ],
+          "properties": {
+            "formulas": {
+              "description": "Every alchemical formula known, by level and name. One covers every grade of its item; level is the lowest grade's.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "level"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ref": {
+                    "$ref": "#/$defs/record_ref"
+                  },
+                  "aonid": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "items_per_day": {
+              "description": "How many items the character creates each day, over every source of them. Each source's own limit is on its own choice. Absent when there are none.",
+              "type": "integer"
+            },
+            "prepared": {
+              "description": "The day's items, each at its grade. A bomb's Strike is with the other Strikes, once however many there are. Absent when none is picked.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "level",
+                  "count",
+                  "ref"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "aonid": {
+                    "type": "integer"
+                  },
+                  "ref": {
+                    "description": "The item, with the variant it is at, also when the pick named none.",
+                    "$ref": "#/$defs/record_ref"
+                  },
+                  "count": {
+                    "description": "How many there are to use. Not the number of picks: some feats make a batch with each, so the counts need not add up to items_per_day.",
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "vials": {
+              "description": "Versatile vials: the most you can have, and how many 10 minutes of exploration regain (0 where print gives no way to).",
+              "type": "object",
+              "required": [
+                "max",
+                "regained"
+              ],
+              "properties": {
+                "max": {
+                  "type": "integer"
+                },
+                "regained": {
+                  "type": "integer"
+                }
+              },
+              "additionalProperties": false
+            },
+            "save_dc": {
+              "description": "Your class DC, which an infused item that allows a save can use in place of its own (Powerful Alchemy). A choice, so the item's own DC still stands.",
+              "type": "integer"
+            },
+            "mutagen_temp_hp": {
+              "description": "The temporary Hit Points a Mutagenist gains on using a mutagen.",
+              "type": "integer"
+            }
+          },
+          "additionalProperties": false
+        },
         "companions": {
           "description": "The character's animal companions (fc82.56; Player Core p. 206), each a creature with its own numbers; only one is allowed unless something says otherwise. Absent when there is none, or its type isn't picked yet.",
           "type": "array",

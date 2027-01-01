@@ -811,6 +811,13 @@ So both fit the 250 ms budget, though a busy machine measured 150 spells at up t
   - Draconic exemplars and elemental influences are tables in print; each row is an option with its own spells.
   - Blood magic is text. A bonus it gives you is also a switch, by its printed name (`with Scaly Hide`).
   - "bloodline that grants arcane spells" is a prerequisite that reads that tradition.
+- **The Alchemist, its formula book and its day** (fc82.98.5; Player Core 2 pp. 56-62):
+  - Alchemical formulas are on the list `formulas`, as snares are. An item's entry has its name, not its grade's: one formula covers every grade. Colorful Coating and Sprite Apple print types that each do something else, so each type is a formula of its own (`OWN_FORMULAS` in `pf2e/records.js`).
+  - **`entry_only: true` on a choice**: the pick only puts its record's entry on the list `adds` names. Nothing else of the record applies, so a bomb's formula gives no Strike.
+  - **`default_variant: 'highest'` on a choice**: a pick that names no `variant` takes the highest of the record's `grades` the level allows. That graded record is a fetch of its own, so it can be in `missing` after a first build.
+  - A daily item is a pick of the item itself (`prepares: { alchemy: true }`), with `variant` for its grade, and must be in the book. A bomb brings its Strike that way; the same bomb twice is one Strike with the Infused trait, which a bought one lacks, and `character.alchemy.prepared` has the count. A host keys used items by the row's `ref`: its `entry_id` and `variant`.
+  - The versatile vial is our own record (`weapon/versatile_vial.js`): no published item has it, only a sidebar in the class. The Toxicologist's is a second record, of poison, and `alchemy.acid_vial` turns the class's off.
+  - A bomb's Strike has a node `.splash`, its normal splash damage. From 5th level a Bomber has a switch that puts their Intelligence modifier (at least 1) in its place.
 - **Snares** (fc82.65, 521-Architect's `companions-snares-archetypes.md` §1; Player Core 2 pp. 216, 234, 297, Core Rulebook pp. 172, 266, 589):
   - `formulas` is a root list of every formula known. A published snare picked as a record puts itself there (`adds: 'formulas'`), with the id `item_<name>`, so both editions are one formula and a grade (`variant` on the pick) is one of its own.
   - A feat that prepares snares has a `daily` choice, `prepared`, from that list (`prepares: { snares: true }`), counted by `feat.{app}.prepared`. Two such feats each have their own. Ubiquitous Snares doubles only Snare Specialist's and Plentiful Snares only Snarecrafter Dedication's, by a node each.

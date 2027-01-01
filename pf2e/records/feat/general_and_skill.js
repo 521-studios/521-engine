@@ -1,6 +1,7 @@
 // General and skill feats, levels 1 to 5 (Player Core pp. 252-265, fc82.39), and the legacy Assurance that legacy
 // backgrounds give. Each was read in full; those that need nothing on the sheet are in review/no_rules.js.
 // A passive bonus in some situation is a switch, off until play() turns it on. Rules that grow go to 20th level.
+import { FORMULAS } from '../../alchemy.js';
 import { BY_RANK, UNTRAINED_IMPROVISATION } from '../../modules.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES, UNCOMMON_LANGUAGES } from '../../rules.js';
 
@@ -34,7 +35,7 @@ export default [
     not_encoded: ["Adopted Ancestry: a feat that needs a physical feature you lack isn't checked; the GM decides"] },
   // Alchemical Crafting, p. 252.
   { entry_id: '29922731-ff7e-4c83-9d7d-b728b0930133',
-    not_encoded: ['Alchemical Crafting: "you immediately add the formulas for four common 1st-level alchemical items to your formula book." No formula book on the sheet'] },
+    choices: [FORMULAS('formulas', 4, 'Four common 1st-level alchemical items.')] },
   // Ancestral Paragon, p. 252.
   { entry_id: '95d2b332-98a0-4c52-a2fb-1aca0cfbf2ba',
     choices: [{ id: 'ancestry-feat', level: 1, feat_kind: 'ancestry', text: 'You gain a 1st-level ancestry feat.',
