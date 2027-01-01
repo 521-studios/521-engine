@@ -8,8 +8,9 @@ const SKILL = { id: 'skill', level: 1, from: { list: 'skills' }, new: 'skill', t
 // A spell for the day that isn't in the repertoire.
 const today = (id, from) => ({ id, level: 1, optional: true, daily: true, pool: 'feat.{app}.daily', adds: { list: LEARNED, rank: 'own', unranked: 'cantrip' },
   from: { type: 'spell', level: { max: { node: 'feat.{app}.top_rank' } }, ...from } });
-const slot = (name, spells) => ({ effects: [says(name.toLowerCase().replace(' ', '_'), name, `You gain an additional spell slot of your highest rank, which you can use only to cast ${spells}. You can cast either of these spells using that spell slot, even if they aren't in your spell repertoire.`)],
-  not_encoded: [`${name}: its additional slot isn't counted in the sheet's spell slots`] });
+// An additional slot, on the sheet under the feat's name.
+const slot = (name, spells, holds) => ({ nodes: { 'spellcasting.sorcerer.extra_slots': { list: true } },
+  effects: [{ target: 'spellcasting.sorcerer.extra_slots', op: 'add', entry: { id: name.toLowerCase().replace(' ', '_'), name, slots: 1, spells: holds.map(([spell, aonid, entry_id]) => ({ name: spell, aonid, entry_id })) } }, says(name.toLowerCase().replace(' ', '_'), name, `You gain an additional spell slot of your highest rank, which you can use only to cast ${spells}. You can cast either of these spells using that spell slot, even if they aren't in your spell repertoire.`)] });
 
 export default [
   // Propelling Sorcery
@@ -22,8 +23,8 @@ export default [
       today('evolution-spell', { not_traits: ['cantrip', 'focus'], not_on_list: { list: LEARNED, off: "already in your repertoire: choose it as the day's signature spell" }, on_list: { list: BOOK, off: "not a spell you've added with Learn a Spell" } })],
     not_encoded: ['Arcane Evolution: "you temporarily add it to your repertoire at the spell rank of your choice". The sheet uses the spell\'s own rank'] },
   // Divine Evolution, Primal Evolution
-  { entry_id: 'c1c32c5b-d01b-4731-a09f-a041542edf7e', ...slot('Divine Evolution', 'your choice of heal or harm') },
-  { entry_id: '92244542-5816-46c0-9818-8e18966ad486', ...slot('Primal Evolution', 'summon animal or summon plant or fungus') },
+  { entry_id: 'c1c32c5b-d01b-4731-a09f-a041542edf7e', ...slot('Divine Evolution', 'your choice of heal or harm', [['heal', 1554, '5ec21688-672b-4547-a1ab-2eb3f366d3f7'], ['harm', 1552, 'ecc373a5-64e8-4da3-88f4-497fe3827835']]) },
+  { entry_id: '92244542-5816-46c0-9818-8e18966ad486', ...slot('Primal Evolution', 'summon animal or summon plant or fungus', [['summon animal', 1694, '6a9f7fca-1c0f-497e-bfae-4b6002f17b69'], ['summon plant or fungus', 1705, 'f49b3aa5-b82c-4fa4-849d-2514cf356337']]) },
   // Occult Evolution
   { entry_id: 'b1fc140f-5890-4cec-9350-0dffde78bb57', ...TOP,
     choices: [SKILL, today('evolution-spell', { traits: ['mental', 'occult'], not_traits: ['focus'], access: ['uncommon', 'rare', 'unique'], not_on_list: { list: LEARNED, off: 'already in your repertoire' } })],

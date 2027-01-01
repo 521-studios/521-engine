@@ -167,6 +167,26 @@ test('the feats: evolutions need their tradition, and what each gives', () => {
   assert.deepEqual(lines(sorcerer({ level: 2, more: [[`${id(2)}/sorcerer-feat-2`, FEATS.anoint_ally]] })), []);
 });
 
+test('Divine and Primal Evolution: a slot of their own at the highest rank below 10th', () => {
+  const evolve = (feat, line, level) => sorcerer({ level, line, more: [[`${id(2)}/sorcerer-feat-4`, FEATS[feat]]] });
+  const casts = (r) => r.doc().json.character.spellcasting[0];
+  for (const [feat, line, name, spells] of [['divine_evolution', LINES.angelic, 'Divine Evolution', ['heal', 'harm']], ['primal_evolution', LINES.fey, 'Primal Evolution', ['summon animal', 'summon plant or fungus']]]) {
+    for (const [level, rank] of [[4, 2], [5, 3], [18, 9], [20, 9]]) {
+      const r = evolve(feat, line, level);
+      const doc = r.doc();
+      assert.deepEqual(validate(schema.$defs.pf2e_character_section, doc.json.character, schema), []);
+      const [extra] = casts(r).extra_slots;
+      assert.deepEqual([extra.name, extra.slots, extra.rank, extra.spells.map((s) => s.name)], [name, 1, rank, spells], `${level}`);
+      assert.deepEqual(casts(r).slots, casts(sorcerer({ level, line })).slots, "not in the class's slots");
+      const block = blocks(r).find((b) => b.name === name);
+      assert.deepEqual(block.spells.spell_list.map((l) => [l.level, l.spells.map((s) => `${s.name}${s.count_text ? ` ${s.count_text}` : ''}`)]), [[rank, [...spells].sort().map((s, i) => (i ? `${s} 1 slot` : s))]]);
+      assert.equal(r.applications.find((a) => a.path === doc.paths['/character/spellcasting/0/extra_slots/0'].app).record.name, name);
+    }
+  }
+  assert.ok(!('extra_slots' in casts(sorcerer({ level: 4 }))));
+  assert.deepEqual(lines(evolve('divine_evolution', LINES.angelic, 4)), []);
+});
+
 test('an older bloodline is read too, and says what it can\'t', () => {
   const rules = printedRules(GENIE);
   assert.ok(rules.not_encoded.includes('Genie: its 2nd spell: "variable". Not on the sheet'));

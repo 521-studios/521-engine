@@ -811,6 +811,7 @@ So both fit the 250 ms budget, though a busy machine measured 150 spells at up t
   - Draconic exemplars and elemental influences are tables in print; each row is an option with its own spells.
   - Blood magic is text. A bonus it gives you is also a switch, by its printed name (`with Scaly Hide`).
   - "bloodline that grants arcane spells" is a prerequisite that reads that tradition.
+  - **Extra slots** (fc82.107, 521-Architect's design): a feat that gives a slot for named spells only (Divine and Primal Evolution) puts `{ id, name, slots, spells: [{ name, aonid, entry_id }] }` on the list `spellcasting.<class>.extra_slots`. The document has it as `character.spellcasting[].extra_slots`, with its `rank`, and as a spell block under the feat's name. It's never in `slots`. The rank is the highest below 10th, since every class prints that 10th-rank slots can't be used "with abilities that give you more spell slots". What gave it is in the document's `paths`.
 - **The Alchemist, its formula book and its day** (fc82.98.5; Player Core 2 pp. 56-62):
   - Alchemical formulas are on the list `formulas`, as snares are. An item's entry has its name, not its grade's: one formula covers every grade. Colorful Coating and Sprite Apple print types that each do something else, so each type is a formula of its own (`OWN_FORMULAS` in `pf2e/records.js`).
   - **`entry_only: true` on a choice**: the pick only puts its record's entry on the list `adds` names. Nothing else of the record applies, so a bomb's formula gives no Strike.
