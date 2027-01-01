@@ -301,4 +301,13 @@ export default [
   { entry_id: '6c67f71c-b4fa-42ff-9053-d302f5a63f80', name: 'Flying Kick' },
   { entry_id: '4eefe9e6-193f-4b08-945b-6c27d7bfd5c3', name: 'Stand Still' },
   { entry_id: 'd73c2bbd-a9b7-4ec8-8a14-f661ff8706ec', name: 'Stunning Blows' },
+  // Barbarian feats, levels 1 to 4 (Player Core 2 pp. 77-78): each is an action or reaction of its own.
+  { entry_id: '0a765f67-d106-4362-8e73-ae1094ba3f18', name: 'Bashing Charge' },
+  { entry_id: '617dfd9d-0aa6-45b0-a772-c10bc7657383', name: 'Furious Finish' },
+  { entry_id: 'bcb0ed27-9463-4eb2-944a-5e857787ede3', name: 'Moment of Clarity' },
+  { entry_id: '32c50b42-a18b-49f6-888d-263a42ca57d6', name: 'No Escape' },
+  { entry_id: 'e37cb8b6-560b-4f17-8efc-f65c27301edd', name: 'Scars of Steel' },
+  { entry_id: '50085ea9-4cc8-41ce-889e-b0b1d5e54f27', name: 'Shake It Off' },
+  { entry_id: '5565f20a-4c19-4469-adc4-36f339b9f9bb', name: 'Spiritual Guides' },
+  { entry_id: '96f45748-5d4d-4ee8-8f1f-e9c0e6f793b8', name: 'Wounded Rage' },
 ];

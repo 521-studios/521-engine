@@ -2,6 +2,7 @@
 // weapon shape, as the animal attacks are, but beside the Fist: they don't replace it, except Iron Fists', which is the Fist changed.
 // The group's critical specialization effect, as the published Fist prints it.
 import { BY_RANK } from '../../modules.js';
+import { RAGING } from '../../rules.js';
 
 const BRAWLING = { name: 'Brawling', type: 'weapon_group', text: 'The target must succeed at a Fortitude save against your class DC or be slowed 1 until the end of your next turn.' };
 const unarmed = (id, name, page, die, type, traits, { mode = {}, effects, book = 'Player Core' } = {}) => ({
@@ -24,6 +25,22 @@ const heritage = (name, page) => unarmed(`pf2e:heritage-attack:${name.toLowerCas
 const feat = (id, ...more) => unarmed(`pf2e:feat-attack:${id}`, ...more);
 // A Monk stance's (Player Core 2 p. 117's table, each in the brawling group), on the sheet always: you can Strike with it only in its stance.
 const stance = (id, name, page, die, type, traits, more = {}) => unarmed(`pf2e:stance-attack:${id}`, name, page, die, type, [...traits, 'Unarmed'], { ...more, book: 'Player Core 2' });
+
+// The Barbarian's animal instinct (Player Core 2 p. 74's table, each in the brawling group), on the sheet always: you have them only while raging.
+// "Increase the damage die size ... by one step, and increase the additional damage from Rage from 2 to 5", then 12 (7th and 15th); half of each if agile.
+const animal = (id, name, die, type, ...traits) => {
+  const extra = traits.includes('Agile') ? [1, 4] : [3, 7]; // 1, 2, 6 or 2, 5, 12 with Rage's own
+  return unarmed(`pf2e:instinct-attack:${id}`, name, 74, die, type, [...traits, 'Unarmed'], { book: 'Player Core 2', effects: [
+    { target: 'strikes.{app}.melee.damage.0.die', value: 2, bonus_type: 'die_step', level: 7 },
+    ...[7, 15].map((level, i) => ({ target: 'strikes.{app}.melee.damage.0.flat', value: extra[i], level, situation: RAGING }))] });
+};
+
+// Oversized Throw's object (p. 78).
+const thrown = unarmed('pf2e:feat-attack:oversized_throw', 'Oversized Throw', 78, 10, 'bludgeoning', [], { book: 'Player Core 2',
+  mode: { subtype: 'ranged', weapon_type: 'Ranged', range: { range: 20, subtype: 'range', text: '20 ft.', type: 'stat_block_section', unit: 'feet' }, traits: [{ name: 'Thrown', type: 'trait' }], weapon_group: undefined },
+  // "2d10 if you have weapon specialization in simple weapons, or 3d10 if you have greater weapon specialization".
+  effects: [{ target: 'strikes.{app}.ranged.damage.0.count', from: 'weapon_specialization' }] });
+thrown.json.stat_block.statistics.category = 'Simple';
 
 export default [
   // Razortooth Goblin's and Cactus Leshy's: "1d6 piercing damage ... in the brawling group and ... the finesse and unarmed traits".
@@ -52,4 +69,15 @@ export default [
   stance('cobra_fang', 'Cobra Fang', 121, 4, 'piercing', ['Agile', { name: 'Deadly', value: 'd10' }, 'Finesse', 'Venomous'], {
     mode: { damage: [{ damage_type: 'piercing', dice_count: 1, die_size: 4, formula: '1d4', subtype: 'attack_damage', type: 'stat_block_section' }, { damage_type: 'poison', formula: '1', persistent: true, subtype: 'attack_damage', type: 'stat_block_section' }] },
     effects: [{ target: 'strikes.{app}.melee.damage.1.flat', compute: BY_RANK, args: { rank: 'strikes.{app}.melee.damage.0.count', by: [0, 0, 0, 1, 1] } }] }),
+  animal('fist', 'Fist', 10, 'bludgeoning', 'Grapple'),
+  animal('jaws', 'Jaws', 10, 'piercing'),
+  animal('claw', 'Claw', 6, 'slashing', 'Agile'),
+  animal('horn', 'Horn', 10, 'piercing', 'Shove'),
+  animal('antler', 'Antler', 10, 'piercing', 'Grapple'),
+  animal('frog_jaws', 'Jaws', 10, 'bludgeoning'),
+  animal('tongue', 'Tongue', 4, 'bludgeoning', 'Agile'),
+  animal('shark_jaws', 'Jaws', 10, 'piercing', 'Grapple'),
+  animal('fangs', 'Fangs', 10, 'piercing', 'Grapple'),
+  animal('wolf_jaws', 'Jaws', 10, 'piercing', 'Trip'),
+  thrown,
 ];

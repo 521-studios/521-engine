@@ -21,7 +21,7 @@ export default [
   feature('powerful-fist', 'Powerful Fist', { effects: [{ target: 'strikes.*.*.damage.0.die', value: 2, bonus_type: 'die_step', where: { weapon: 'fist', category: 'unarmed' } },
     text('powerful_fist', 'Powerful Fist', { text: "You don't take the normal –2 circumstance penalty when making a lethal attack with your fist or any other unarmed attacks." })] }),
   feature('incredible-movement', 'Incredible Movement', { effects: [[1, 10], [7, 15], [11, 20], [15, 25], [19, 30]].map(([level, value]) => ({ target: 'speed', compute: UNLESS_NODE, args: { node: 'armor.suit', value }, bonus_type: 'status', level })) }),
-  feature('mystic-strikes', 'Mystic Strikes', { effects: [text('mystic_strikes', 'Mystic Strikes', { text: 'Your unarmed attacks become magical, allowing them to get past resistances to non-magical attacks.' })] }),
+  feature('mystic-strikes', 'Mystic Strikes', { effects: [text('mystic_strikes', 'Mystic Strikes', { text: 'Your unarmed attacks become magical, allowing them to get past resistances to non-magical attacks. However, you still need an item such as handwraps of mighty blows to gain an item bonus to attack rolls or increase your attacks’ weapon damage dice.' })] }),
   feature('expert-strikes', 'Expert Strikes', { nodes: STRIKES, effects: [...strikes(2), { target: 'monk.critical', value: 1 },
     { target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', where: { category: 'unarmed', group: 'brawling' } }] }),
   feature('perception-expertise', 'Perception Expertise', { effects: ranks(2, 'perception') }),

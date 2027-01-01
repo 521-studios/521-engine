@@ -625,7 +625,7 @@ test('armor specialization: from Armor Expertise (11th), Full Plate gives slashi
 // damage component, for where. Fire Poi (Pathfinder #151) prints two damage components.
 const FIRE_POI_JSON = read('./fixtures/character/published/weapons/pathfinder_151_the_show_must_go_on/fire_poi.json');
 const FIRE_POI = { ...mergeOverlay(FIRE_POI_JSON, { id: 'pf2e:weapon:fire-poi', type: 'weapon', strikes: { melee: { mode: 'melee' } } }), source: { game_id: FIRE_POI_JSON['game-id'] } };
-const POI_DATA = { group: 'flail', weapon: 'fire_poi', category: 'advanced', traits: ['agile', 'backswing', 'finesse', 'twin'], kind: 'melee' };
+const POI_DATA = { group: 'flail', weapon: 'fire_poi', category: 'advanced', traits: ['agile', 'backswing', 'finesse', 'twin'], agile: true, kind: 'melee' };
 // pfsrd2's attack_damage (creature.schema.json, additionalProperties false; PFSRD2-Parser bf16497).
 const ATTACK_DAMAGE = ['damage_type', 'damage_word', 'effect', 'formula', 'joiner', 'level_scaling', 'links', 'notes', 'persistent', 'splash', 'subtype', 'type'];
 
@@ -639,7 +639,7 @@ test('a Strike from print carries its data on attack, map2, map3 and every damag
   const odd = { name: 'Odd Knife', stat_block: { traits: [{ name: 'Rare' }, { name: 'Deadly d8' }], statistics: { category: 'Simple' },
     offense: { weapon_modes: [{ subtype: 'melee', traits: [{ name: 'Thrown 20 ft.' }, { name: 'Deadly', value: 'd8' }], weapon_group: { name: 'Knife' }, damage: [{ damage_type: 'piercing', dice_count: 1, die_size: 4, formula: '1d4' }] }] } } };
   assert.deepEqual(strikeRules(odd, { thrown: { mode: 'melee', kind: 'ranged' } }).nodes['strikes.{app}.thrown.attack'].data,
-    { group: 'knife', weapon: 'odd_knife', category: 'simple', traits: ['deadly', 'thrown'], kind: 'ranged', attribute: 'dex' });
+    { group: 'knife', weapon: 'odd_knife', category: 'simple', traits: ['deadly', 'thrown'], agile: false, kind: 'ranged', attribute: 'dex' });
 });
 
 test('a bonus by where on Strike data: damage.0 takes a damage bonus once; an attack bonus lands once and flows into map2 and map3', () => {

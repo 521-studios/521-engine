@@ -119,7 +119,7 @@ const item = (key, aonid, obj, stat_block) => ({ name: REFS[key].name, 'entry-id
 const SCALE_MAIL_JSON = JSON.parse(readFileSync(new URL('./published/armor/player_core/scale_mail.json', import.meta.url), 'utf8'));
 const SCALE_MAIL = { ...mergeOverlay(SCALE_MAIL_JSON, null), source: REFS.scale_mail };
 // The Strike's data (fc82.19), for where.
-const SWORD_DATA = { group: 'sword', weapon: 'longsword', category: 'martial', traits: ['versatile'], kind: 'melee' };
+const SWORD_DATA = { group: 'sword', weapon: 'longsword', category: 'martial', traits: ['versatile'], agile: false, kind: 'melee' };
 const LONGSWORD = {
   ...plain('longsword', 'weapon'),
   json: item('longsword', 386, 'Weapons', {

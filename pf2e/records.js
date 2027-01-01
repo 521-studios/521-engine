@@ -2,7 +2,7 @@
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
 import { NO_RULES, OVERLAYS } from './records/index.js';
-import { ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
+import { INSTINCT_TEXT_ONLY, ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
 import { CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
 import { HUNTED_PREY, OFF_GUARD, defaultStrikes, strikeRules } from './strikes.js';
 import { itemRunes } from './apply.js';
@@ -477,8 +477,25 @@ function causeRules(published) {
   }
   return { nodes: {}, effects, choices: [], not_encoded };
 }
+// A Barbarian's instinct (fc82.98.3, Player Core 2 pp. 74-77): the text of each of its parts, the later ones from 7th and 9th level. Its numbers, and
+// what its table gives to choose from, are its overlay's (subclass/barbarian.js); one with none says so.
+const INSTINCT_LEVELS = { 'Specialization Ability': 7, Specialization: 7, 'Raging Resistance': 9 };
+function instinctRules(published) {
+  const s = published?.subclass;
+  if (s?.class !== 'Barbarian' || s.kind !== 'Instinct' || typeof published.name !== 'string') return undefined;
+  const [effects, not_encoded] = [[], [INSTINCT_TEXT_ONLY(published.name)]];
+  if (published.edition === 'legacy') not_encoded.push(`${published.name.replace(/ Instinct$/, '')}: it's from before the remaster`);
+  for (const x of list(s.sections)) {
+    const text = typeof x?.text === 'string' ? x.text.replace(/\s+/g, ' ').replace(/\*([^*]+)\*/g, '$1').trim() : '';
+    if (!text || typeof x.name !== 'string' || text.startsWith('|')) continue;
+    const name = x.name.replace(/^Instinct Ability\s*[-—]\s*| \(Instinct Ability\)$/, '');
+    const level = x.level ?? INSTINCT_LEVELS[name];
+    effects.push({ target: 'abilities.automatic', op: 'add', ...(level > 1 ? { level } : {}), entry: { id: `instinct_${entryId(name)}`, name: name === 'Anathema' || level > 1 ? `${name} (${published.name})` : name, text } });
+  }
+  return { nodes: {}, effects, choices: [], not_encoded };
+}
 // A subclass whose rules are read from print.
-const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published);
+const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published);
 
 // A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
 // anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored), and its granted spells,
