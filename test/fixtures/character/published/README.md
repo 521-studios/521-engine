@@ -52,3 +52,5 @@ Also (fc82.66), from pfsrd2-data at b68f585c0d: three class archetypes (Vindicat
 Also (fc82.66), from pfsrd2-data at b68f585c0d: the Flexible Spellcaster in archetypes/secrets_of_magic/, its dedication in feats/secrets_of_magic/, and both editions of the nine feats it can't take in feats/.
 
 Also (fc82.66), from pfsrd2-data at b68f585c0d: the Wellspring Mage in archetypes/secrets_of_magic/, and its dedication and Wellspring Control in feats/secrets_of_magic/.
+
+Also (fc82.101), from pfsrd2-data at 8dd4865ea9: seven items with item bonuses (Obsidian Goggles, Maestro's Instrument, Mage's Hat, Bracelet of Dashing, Arboreal Boots, Aeon Stone, Artisan's Toolkit) in equipment/.

@@ -1017,6 +1017,23 @@ test('unread equipment says so (fc82.100): a level, magic or an item bonus; plai
   assert.deepEqual(lines(boots, 'equipment', { effects: [{ target: 'speed', value: 5, bonus_type: 'item' }] }), [], 'an overlay reads it');
 });
 
+test('an overlay\'s versions (fc82.101): the one named, or the item\'s own name; else it asks; one without a row is quoted whole', () => {
+  const ring = (...names) => ({ name: 'Ring', type: 'equipment', 'entry-id': 'made-ring', stat_block: { subtype: 'equipment', level: 3, text: 'A ring.', traits: [{ name: 'Invested' }],
+    statistics: { abilities: [{ name: 'Activate', activation_name: 'Hum', frequency: 'once per day', effect: 'It hums.' }] }, variants: names.map((name, i) => ({ name, level: 3 + 6 * i, text: `${name} text.` })) } });
+  const versions = { Ring: { effects: [{ target: 'perception', value: 1, bonus_type: 'item' }], lines: [] }, 'Ring (Greater)': { effects: [{ target: 'perception', value: 2, bonus_type: 'item' }], lines: ['It glows.'] } };
+  const got = (item, variant) => { const r = mergeOverlay(item, { id: 'made', entry_id: 'made-ring', versions }, { variant }); return [r.effects.map((e) => e.value), (r.not_encoded ?? []).filter((l) => !l.includes('invest 10 items')), 'versions' in r]; };
+  const BASE = ', as Ring has it; where this version says otherwise, it counts';
+  const hum = (n, base = '') => `${n}: Activate Hum (once per day)${base}: "It hums." Not on the sheet`;
+  const both = ring('Ring', 'Ring (Greater)', 'Ring (Major)');
+  assert.deepEqual(got(both), [[1], [hum('Ring')], false]);
+  assert.deepEqual(got(both, 'Ring (Greater)'), [[2], ['Ring (Greater): "It glows." Not on the sheet', hum('Ring (Greater)', BASE)], false]);
+  assert.deepEqual(got(both, 'Ring (Major)'), [[], ['Ring (Major): "A ring." Not on the sheet', 'Ring (Major): "Ring (Major) text." Not on the sheet', hum('Ring (Major)', BASE)], false]);
+  assert.deepEqual(got(both, 'Ring (greater)'), [[], ['Ring: it prints no version "Ring (greater)" (Ring, Ring (Greater), Ring (Major)). Nothing of it is on the sheet'], false], 'a misspelled version');
+  assert.deepEqual([undefined, 'Ring (Greater)'].map((variant) => mergeOverlay(both, null, { variant }).level), [3, 9], 'a version has its own level');
+  assert.deepEqual(got(ring('Ring (Greater)', 'Ring (Major)')), [[], ['Choose a version (Ring (Greater), Ring (Major)): nothing of it is on the sheet until one is named'], false]);
+  assert.deepEqual(got(ring()), [[1], [hum('Ring')], false], 'no versions printed');
+});
+
 test('repeatable comes from print, with its limit where print gives one (185 of 7,838 feats)', () => {
   const rep = (text) => mergeOverlay({ name: 'F', type: 'feat', feat: { name: 'F', text } }, { id: 'x' }).repeatable ?? false;
   assert.equal(rep('Special You can select this feat more than once. Each time, choose a different skill.'), true);
