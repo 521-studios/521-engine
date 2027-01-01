@@ -9,13 +9,16 @@ import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
 import { characterDocument } from '../pf2e/character.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES, UNCOMMON_LANGUAGES } from '../pf2e/rules.js';
 import { degreeOf } from '../pf2e/degrees.js';
-import feats from '../pf2e/records/feat/ancestry_player_core_2.js';
+import { OVERLAYS } from '../pf2e/records/index.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const HERITAGES = {
   catfolk: 'clawed hunting jungle liminal nine_lives sharp-eared winter',
   kobold: 'cavernstalker dragonscaled elementheart spellhorn strongjaw tunnelflood venomtail',
 };
+// The feats with something on the sheet, by the start of each one's entry id.
+const feats = `d6fad003 7059767e cd0e4b8f 87f67c8f 734776f0 41f87345 dcbcb79f
+  d101830f c126c789 31ff2e16 aa15bdb4`.split(/\s+/).map((x) => OVERLAYS.find((o) => o.entry_id?.startsWith(x)));
 const ANCESTRIES = Object.fromEntries(Object.keys(HERITAGES).map((a) => [a, read(`ancestries/player_core_2/${a}`)]));
 const OWN = Object.fromEntries(Object.entries(HERITAGES).flatMap(([a, names]) => names.split(' ').map((n) => [n, [a, read(`heritages/player_core_2/${n}_${a}`)]])));
 const published = new Map([read('weapons/player_core/fist'), read('spells/player_core/detect_magic'), read('spells/player_core/shield'), ...Object.values(ANCESTRIES), ...Object.values(OWN).map(([, p]) => p)].map((p) => [p['entry-id'], p]));

@@ -1,8 +1,9 @@
 // The ancestry feats of Player Core 2's ancestries, levels 1 to 5: Catfolk and Kobold (pp. 10, 22, fc82.114). Each was read in full, and
 // compared with Archives of Nethys on 2027-01-01; those that need nothing on the sheet are in review/no_rules.js, and the Kobold's snare feats in snares.js.
+import { ANCESTRY_RULES } from '../../ancestries.js';
 import { familiarity } from '../../rules.js';
-import { attack, better, circumstance, lore, replaced, SAVES, says } from './ancestry.js';
 
+const { SAVES, better, circumstance, lore, replaced, says } = ANCESTRY_RULES;
 const HOBNOBBER = { name: 'Hobnobber', entry_id: '1463f1a7-56f2-4ff0-bb67-4d16919bd477', game_id: 'cf6ef4e11e7cbf966a9a73bc6654ad63', version: '1.0', book: 'Player Core', page: 256 };
 
 export default [
@@ -10,7 +11,7 @@ export default [
   lore('d6fad003-b853-4b39-8395-090197558e89', ['acrobatics', 'survival'], 'catfolk_lore', 'Catfolk Lore'),
   familiarity('7059767e-6d30-498b-a9a4-bc2bfad139ed', 'Catfolk Weapon Familiarity', 'catfolk', ['kama', 'kukri', 'scimitar', 'sickle']),
   // Saber Teeth.
-  { entry_id: 'cd0e4b8f-f6a5-40dc-94a5-73bcefe248f7', grants: [attack('saber_teeth')] },
+  { entry_id: 'cd0e4b8f-f6a5-40dc-94a5-73bcefe248f7', grants: [{ id: 'saber-teeth', level: 1, ref: { id: 'pf2e:feat-attack:saber_teeth' } }] },
   // Well-Met Traveler.
   { entry_id: '87f67c8f-24a1-4b34-9d8f-7819418daf03', ...replaced(['diplomacy'], { text: 'If you would automatically become trained in Diplomacy (from your background or class, for example), you instead become trained in a skill of your choice.' }), grants: [{ id: 'hobnobber', level: 1, feat_kind: 'bonus', ref: HOBNOBBER }] },
   // Climbing Claws.
