@@ -17,7 +17,8 @@ const F = Object.fromEntries('warpriests_armor versatile_performance multifariou
 // No rules yet, so what they give isn't on the sheet.
 const [BARBARIAN, CHAMPION, MONK] = ['barbarian', 'champion', 'monk'].map((n) => read(`classes/player_core_2/${n}`));
 const [CATFOLK_LORE, ADRENALINE_RUSH] = [read('feats/player_core_2/catfolk_lore'), read('feats/player_core_2/adrenaline_rush')];
-const published = new Map([BARBARIAN, CHAMPION, MONK, CATFOLK_LORE, ADRENALINE_RUSH, BARD, CLERIC, FIGHTER, WIZARD, ENIGMA, POLYMATH, CLOISTERED, WARPRIEST, OLD_ENIGMA, read('weapons/player_core/fist'), ...Object.values(F)].map((p) => [p['entry-id'], p]));
+const UNREAD = { ...CHAMPION, 'entry-id': '00000000-0000-4000-8000-0000000c4a3b' }; // a class whose deity trains a skill, with no rules of ours
+const published = new Map([BARBARIAN, CHAMPION, UNREAD, MONK, CATFOLK_LORE, ADRENALINE_RUSH, BARD, CLERIC, FIGHTER, WIZARD, ENIGMA, POLYMATH, CLOISTERED, WARPRIEST, OLD_ENIGMA, read('weapons/player_core/fist'), ...Object.values(F)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -174,7 +175,8 @@ test('a rank that a feat or class with no rules yet may give is unread; one it o
 test('a class with no rules yet: a rank its features give, by the level it gives it, is never marked', () => {
   const at = (cls, level, needs) => checks(character(cls, { level: 19, picks: [[general(level), feat('X', needs)]] })).map((x) => x.length).join('');
   assert.deepEqual([at(BARBARIAN, 19, 'master in Fortitude saves'), at(BARBARIAN, 7, 'master in Fortitude saves'), at(BARBARIAN, 3, 'master in Fortitude saves')], ['01', '01', '10'], 'Juggernaut is 7th');
-  assert.deepEqual([at(BARBARIAN, 19, 'expert in martial weapons'), at(CHAMPION, 19, 'master in medium armor'), at(CHAMPION, 19, 'trained in *Crafting*')], ['01', '01', '01']);
+  assert.deepEqual([at(BARBARIAN, 19, 'expert in martial weapons'), at(UNREAD, 19, 'master in medium armor'), at(UNREAD, 19, 'trained in *Crafting*')], ['01', '01', '01']);
+  assert.deepEqual([at(CHAMPION, 19, 'master in medium armor'), at(CHAMPION, 19, 'expert in *Crafting*')], ['00', '10'], 'the Champion has its rules (fc82.98.1)');
   for (const save of ['Fortitude', 'Reflex', 'Will']) assert.equal(at(MONK, 19, `legendary in ${save} saves`), '01', `${save}: "the chosen saving throw"`);
   assert.equal(at(MONK, 19, 'expert in heavy armor'), '10');
 });
