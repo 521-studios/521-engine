@@ -16,12 +16,15 @@ export default [
   { entry_id: '87f67c8f-24a1-4b34-9d8f-7819418daf03', ...replaced(['diplomacy'], { text: 'If you would automatically become trained in Diplomacy (from your background or class, for example), you instead become trained in a skill of your choice.' }), grants: [{ id: 'hobnobber', level: 1, feat_kind: 'bonus', ref: HOBNOBBER }] },
   // Climbing Claws.
   { entry_id: '734776f0-e055-4513-a826-c2742372eaba', effects: [{ target: 'speed.climb', value: 10, bonus_type: 'speed' }] },
+  // Graceful Guidance.
+  { entry_id: 'd5704218-28f0-4736-baa9-b105459b63a7', effects: [says('graceful_guidance', 'Graceful Guidance', "You can use the Aid reaction to grant a bonus to an ally's Reflex save. As usual for Aid, you need to prepare by using an action on your turn to encourage the ally.")] },
   // Pride Hunter.
   { entry_id: '41f87345-a6e5-4636-b30f-a768a6c33797', effects: [says('pride_hunter', 'Pride Hunter', 'You can use lesser cover from your allies to Hide.')] },
   // Well-Groomed.
   { entry_id: 'dcbcb79f-324e-4f6d-ba6b-9912ab6d16ac', effects: [...SAVES.map((s) => circumstance(`saves.${s}`, 2, { against: 'diseases' })),
     ...better(SAVES, 'well-groomed', 'If you roll a success on a saving throw against a disease, you get a critical success instead.', { against: 'diseases' }),
-    says('well_groomed', 'Well-Groomed', 'If you roll a success on a saving throw against a disease, you get a critical success instead. If you have a different ability that would improve the save in this way (such as the battle hardened fighter class feature), if you roll a critical failure on the save you get a failure instead.')] },
+    says('well_groomed', 'Well-Groomed', 'If you roll a success on a saving throw against a disease, you get a critical success instead. If you have a different ability that would improve the save in this way (such as the battle hardened fighter class feature), if you roll a critical failure on the save you get a failure instead.')],
+    not_encoded: ['Well-Groomed: "if you roll a critical failure on the save you get a failure instead" isn\'t applied when you have another such ability'] },
 
   // Kobold, p. 22.
   // Dragon's Presence.

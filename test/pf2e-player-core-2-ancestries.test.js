@@ -17,7 +17,7 @@ const HERITAGES = {
   kobold: 'cavernstalker dragonscaled elementheart spellhorn strongjaw tunnelflood venomtail',
 };
 // The feats with something on the sheet, by the start of each one's entry id.
-const feats = `d6fad003 7059767e cd0e4b8f 87f67c8f 734776f0 41f87345 dcbcb79f
+const feats = `d6fad003 7059767e cd0e4b8f 87f67c8f 734776f0 d5704218 41f87345 dcbcb79f
   d101830f c126c789 31ff2e16 aa15bdb4`.split(/\s+/).map((x) => OVERLAYS.find((o) => o.entry_id?.startsWith(x)));
 const ANCESTRIES = Object.fromEntries(Object.keys(HERITAGES).map((a) => [a, read(`ancestries/player_core_2/${a}`)]));
 const OWN = Object.fromEntries(Object.entries(HERITAGES).flatMap(([a, names]) => names.split(' ').map((n) => [n, [a, read(`heritages/player_core_2/${n}_${a}`)]])));
@@ -125,6 +125,7 @@ test('the Lore feats and Well-Met Traveler', () => {
 test('Climbing Claws, Well-Groomed and Dragon\'s Presence', () => {
   assert.equal(on('catfolk', 5, { feat: '7347' }).n('speed.climb'), 10);
   const groomed = on('catfolk', 5, { feat: 'dcbc' });
+  assert.ok(groomed.not_encoded.some((x) => x.app === FEAT && x.rules.some((t) => /isn't applied/.test(t))), 'its critical failure clause');
   const presence = on('dragonscaled', 1, { feat: 'd101' });
   for (const s of SAVES) {
     assert.equal(groomed.when({ against: 'diseases' }, `saves.${s}`), 2, s);
