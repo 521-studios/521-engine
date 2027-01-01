@@ -62,6 +62,8 @@ const inline = (r) => r !== null && typeof r === 'object' && 'json' in r && r.la
 // It's there only for the archetype, so it ends with it.
 const without = (record, w) => (w === undefined ? record : { ...record, ends_with_parent: true, effects: (record.effects ?? []).filter((e) => !w.effects.some((t) => (t.endsWith('.*') ? e.target.startsWith(t.slice(0, -1)) : t === e.target || t === `${e.target}:${e.entry?.id}`))),
   choices: (record.choices ?? []).filter((c) => !w.choices.includes(c.id)), ...(record.not_encoded ? { not_encoded: record.not_encoded.filter((l) => !l.includes(w.lines)) } : {}) });
+// entry_only: true on a choice (fc82.98.5): the pick only puts its record's entry on the list adds names. Knowing a bomb's formula isn't having the bomb.
+const entryOnly = ({ nodes: _n, damage: _d, effects: _e, choices: _c, grants: _g, strikes: _s, companion: _p, not_encoded: _l, ...record }) => record;
 const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s.params.record : undefined);
 // Each mark's kind (fc82.19, 521-Architect): rule, a departure from the book a GM may approve (red until then); ask, a
 // pick that needs the GM's say on access; fault, something wrong with the records or the build; info, nothing broken.
@@ -312,10 +314,14 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
     }
     if (!('value' in pick)) {
       if (composed(pick)) return wait(s, 'a composed item goes in an equip step'), false;
-      const record = fetch(pick);
+      let ref = pick;
+      let record = fetch(ref);
+      // default_variant: 'highest' (fc82.98.5): a pick that names no variant takes the highest grade the level allows, a fetch of its own.
+      const grade = record && choice.default_variant === 'highest' && pick.variant === undefined ? (record.grades ?? []).filter((g) => g.level <= level).at(-1) : undefined;
+      if (grade) record = fetch(ref = { ...pick, variant: grade.name });
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
       if (!userOk(s, record, pick)) return false;
-      return addApp(s.id, without(record, choice.without), at, undefined, { how: 'picked', ref: pick, slot, via: choice, parent: path, why: whyOf(s) }) || capped();
+      return addApp(s.id, choice.entry_only ? entryOnly(record) : without(record, choice.without), at, undefined, { how: 'picked', ref, slot, via: choice, parent: path, why: whyOf(s) }) || capped();
     }
     if (typeof pick.value !== 'string' || !NAME.test(pick.value)) return wait(s, 'not a valid name'), false;
     // An entry a pick adds takes the list's printed name, or its option's, if it has one (fc82.1).

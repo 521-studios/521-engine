@@ -2,7 +2,7 @@
 // attack attribute (Player Core p. 282: Dexterity for a ranged Strike, a thrown one included; finesse's better of
 // Strength and Dexterity in melee), Strength to damage in melee, for thrown, and half for propulsive (p. 283), volley's
 // -2 as a switch, and proficiency in its category or its group, whichever is better. Each application is its own Strike: {app} in every node (doc 14 §1). The character document places it.
-import { FINESSE, FINESSE_DAMAGE, PROPULSIVE, SMALL_DIE, SNEAK_ATTACK, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION, WHEN_RANKED } from './modules.js';
+import { FINESSE, FINESSE_DAMAGE, PROPULSIVE, SMALL_DIE, SNEAK_ATTACK, SPLASH_INSTEAD, STRIKE_PROFICIENCY, STRIKE_RANK, WEAPON_SPECIALIZATION, WHEN_RANKED } from './modules.js';
 import { RARITIES, baseRune, itemRunes, ownDamage, propertyRuneEntries, runeEntries, strikeKind } from './apply.js';
 import { CHARACTER_RUNE_DAMAGE } from './rules.js';
 
@@ -53,6 +53,7 @@ export function defaultStrikes(json) {
 // A Strike's mode: by its id when the mode has one (a shield's, fc82.36: the Razor Disc has two ranged modes), else by subtype.
 export const strikeMode = (json, s) => (json?.stat_block?.offense?.weapon_modes ?? []).find((m) => (m?.id ?? m?.subtype) === s?.mode);
 
+const INT_SPLASH = 'splash damage equal to your Intelligence modifier';
 // strikes: the Strikes built, those whose mode prints usable damage; a host lists only these.
 export function strikeRules(json, strikes) {
   const sb = json?.stat_block;
@@ -156,6 +157,12 @@ export function strikeRules(json, strikes) {
     const fire = [...components.entries()].filter(([, c]) => c.type === 'fire' && !c.splash);
     for (const [i, c] of fire) if (c.persistent) burn(i, 1);
     if (mode.attack_only && fire.length) burn((fire.find(([, c]) => !c.persistent) ?? fire[0])[0], Math.max(1, Math.floor((mode.item_level ?? 0) / 4)));
+    // A Bomber's Intelligence in place of a bomb's splash (fc82.98.5): .splash is the normal amount.
+    const splashed = mode.attack_only ? components.findIndex((c) => c.splash && !c.count) : -1;
+    if (splashed >= 0) {
+      out.nodes[`${n}.splash`] = { base: components[splashed].flat, data };
+      out.effects.push({ target: `${n}.damage.${splashed}.flat`, compute: SPLASH_INSTEAD, args: { normal: `${n}.splash` }, situation: INT_SPLASH });
+    }
     out.damage[`${n}.damage`] = { components };
     out.effects.push(
       finesse ? { target: `${n}.attack`, compute: FINESSE, bonus_type: 'ability' } : { target: `${n}.attack`, from: `attributes.${attackAttr}`, bonus_type: 'ability' },

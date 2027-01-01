@@ -10,6 +10,7 @@ import { FOCUS_BLOCKS, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS, TRADITIONS } from 
 import { familiarSection } from './familiar.js';
 import { companionSection } from './companion.js';
 import { snaresSection } from './snares.js';
+import { alchemySection } from './alchemy.js';
 import { condition, conditionInfo } from './conditions.js';
 import { MODULES } from './modules.js';
 import { Registry } from '../src/registry.js';
@@ -313,6 +314,8 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   for (const kind of ['familiar', 'pet']) { const x = familiarSection(creature, kind); if (x) character[kind] = x; }
   const snares = snaresSection({ result, value, crossed: crossedOut, learnedRef, adderOf, skipped, place, cmp });
   if (snares) character.snares = snares;
+  const alchemy = alchemySection({ result, value, applications, crossed: crossedOut, learnedRef, refOf, skipped, place, cmp });
+  if (alchemy) character.alchemy = alchemy;
   const companions = companionSection(result, writeCompanion, place, skipped);
   if (companions) character.companions = companions;
   const featApps = feats.map((f) => f.path);
@@ -364,7 +367,13 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   }
   // "Double your weapons' range increments": an unarmed attack isn't a weapon.
   const far = (item, mode) => value('weapons.far_shot') > 0 && String(mode.category ?? item.stat_block?.statistics?.category).toLowerCase() !== 'unarmed';
+  const prepared = new Set(); // two of one bomb for the day are one Strike; character.alchemy has the count
   for (const a of applications.filter((x) => x.record.strikes).sort(byPath)) {
+    if (a.via?.prepares?.alchemy) {
+      const key = JSON.stringify([a.record.id, a.record.json?.name]);
+      if (a.ended || crossedOut.has(a.path) || prepared.has(key)) continue;
+      prepared.add(key);
+    }
     // A grant shown only while a node is above 0 and nothing else applies its record (the root's Fist, which an
     // animal attack replaces, or a picked Fist repeats).
     if (typeof a.via?.shown_while === 'string' && (hidden(a) || applications.some((b, i) => b !== a && b.record.id === a.record.id && !hidden(b) && (typeof b.via?.shown_while !== 'string' || i < applications.indexOf(a))))) continue;
@@ -425,7 +434,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
               ...Object.fromEntries(Object.entries(rest).filter(([k]) => !STRIKE_DATA.includes(k) && k !== 'rune')), ...(notes.length ? { notes: notes.join(', ') } : {}), formula, damage_type: type });
           }),
           // Reload from 1 (fc82.32, yf4yg): strikeTraits writes it, with its unit.
-          traits: strikeTraits(item, mode, at, { far: far(item, mode) }),
+          traits: [...strikeTraits(item, mode, at, { far: far(item, mode) }), ...(a.via?.prepares?.alchemy ? [{ name: 'Infused' }] : [])],
         }),
       }));
       place(where, { app: a.path });
@@ -670,11 +679,13 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // untrained one shows; a Lore when it's trained (a Lore's node exists only then: a line on another is a bad_reference).
   // By name; a Lore by its label (doc 14 §2), else its id in title case. character.proficiencies.skills stays trained-only.
   const listedSkills = [...new Set([...Object.keys(SKILL_ATTRIBUTES), ...Object.keys(proficiencies.skills)])];
+  // A Chirurgeon "can use" their Crafting modifier in place of Medicine's (Player Core 2 p. 61): the better one.
+  const instead = (s) => (s === 'medicine' && value('alchemy.crafting_for_medicine') > 0 && value('skills.crafting') > value('skills.medicine') ? 'crafting' : s);
   sb.statistics.skills = listedSkills.map((s) => {
     const label = graph.explain(`rank.skills.${s}`).data?.label;
     const lines = situations(`skills.${s}`);
-    return [s, section('skill', { name: label && label !== s ? label : title(s), value: value(`skills.${s}`), ...(lines.length ? { modifiers: lines.map((x) => note(x)) } : {}) })];
-  }).sort(([, a], [, b]) => cmp(a.name, b.name)).map(([s, skill], i) => (place(`/stat_block/statistics/skills/${i}/value`, { node: `skills.${s}` }), skill));
+    return [s, section('skill', { name: label && label !== s ? label : title(s), value: value(`skills.${instead(s)}`), ...(lines.length ? { modifiers: lines.map((x) => note(x)) } : {}) })];
+  }).sort(([, a], [, b]) => cmp(a.name, b.name)).map(([s, skill], i) => (place(`/stat_block/statistics/skills/${i}/value`, { node: `skills.${instead(s)}` }), skill));
 
   // paths: every number a node writes, by its pointer; the rest by the application it came from.
   for (const n of has) {

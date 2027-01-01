@@ -2,7 +2,7 @@
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
 import { NO_RULES, OVERLAYS } from './records/index.js';
-import { INSTINCT_TEXT_ONLY, ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
+import { FIELD_TEXT_ONLY, INSTINCT_TEXT_ONLY, ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
 import { CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
 import { HUNTED_PREY, OFF_GUARD, defaultStrikes, strikeRules } from './strikes.js';
 import { itemRunes } from './apply.js';
@@ -494,6 +494,21 @@ function instinctRules(published) {
   }
   return { nodes: {}, effects, choices: [], not_encoded };
 }
+// An Alchemist's research field (fc82.98.5, Player Core 2 pp. 61-62): the text of each of its parts, the later ones from 5th, 11th and 13th level.
+// Its formulas and numbers are its overlay's (subclass/alchemist.js); one with none says so.
+const FIELD_LEVELS = { 'Field Discovery': 5, 'Advanced Vials': 11, 'Greater Field Discovery': 13 };
+function fieldRules(published) {
+  const s = published?.subclass;
+  if (s?.class !== 'Alchemist' || s.kind !== 'Research Field' || typeof published.name !== 'string') return undefined;
+  const effects = [];
+  for (const x of list(s.sections)) {
+    const text = typeof x?.text === 'string' ? x.text.replace(/\s+/g, ' ').trim() : '';
+    if (!text || typeof x.name !== 'string' || x.name === 'Formulas') continue;
+    const level = FIELD_LEVELS[x.name];
+    effects.push({ target: 'abilities.automatic', op: 'add', ...(level ? { level } : {}), entry: { id: `field_${entryId(x.name)}`, name: `${x.name} (${published.name})`, text } });
+  }
+  return { nodes: {}, effects, choices: [], not_encoded: [FIELD_TEXT_ONLY(published.name), ...(published.edition === 'legacy' ? [`${published.name}: it's from before the remaster`] : [])] };
+}
 // A subclass whose rules are read from print.
 // A Sorcerer's bloodline from print (fc82.98.4; Player Core 2 pp. 149-152): its tradition (a list, as a patron's), its skills, its sorcerous
 // gifts (a spell of each rank, as you get it), its initial bloodline spell and its blood magic. Draconic and elemental print a table of what
@@ -570,7 +585,7 @@ function bloodlineRules(published) {
   if (published.edition === 'legacy') say("it's from before the remaster; ask your GM if you can use it");
   return { nodes: {}, effects, choices, not_encoded };
 }
-const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published) ?? bloodlineRules(published);
+const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published) ?? bloodlineRules(published) ?? fieldRules(published);
 
 // A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
 // anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored), and its granted spells,
@@ -752,6 +767,8 @@ const PROFICIENCY_TARGETS = {
   'all armor': ['armor.light', 'armor.medium', 'armor.heavy'], 'light armor': ['armor.light'], 'medium armor': ['armor.medium'],
   'heavy armor': ['armor.heavy'], 'unarmored defense': ['armor.unarmored'],
   'simple weapons': ['weapons.simple'], 'martial weapons': ['weapons.martial'], 'advanced weapons': ['weapons.advanced'], 'unarmed attacks': ['weapons.unarmed'],
+  // Bombs are martial weapons (GM Core p. 244), so the rank is their group's.
+  'alchemical bombs': ['weapon_groups.bomb'],
 };
 // Every class prints it under Skill Increases: a master in a skill from 7th level, legendary from 15th (fc82.48).
 const INCREASE_LEVELS = { 3: 7, 4: 15 };
@@ -922,6 +939,9 @@ function classRules(published) {
 // The grade an equip names (fc82.34, 521-Architect): the variant's exact printed name ("Alchemist's Fire (Moderate)"),
 // passed on the ref; the gear entry and Strike take its name. An unknown one makes the step wait (waits). A bomb's grade
 // is read into a ranged weapon mode (pf2e/bombs.js); several grades and none named: no Strike, and a line to choose.
+// "Items with type entries that have widely varied functions require separate formulas" (Player Core 2 p. 58): Colorful Coating's colors and
+// Sprite Apple's. Every other alchemical item's types are grades, or amounts, of one thing.
+const OWN_FORMULAS = new Set(['8a86447e-a2ed-4255-ae74-36a0b8867cfb', '37ae218b-33c1-4ba8-97fd-3950961b93c3']);
 function graded(published, variant) {
   const names = (published?.stat_block?.variants ?? []).map((v) => v?.name).filter((x) => typeof x === 'string');
   if (variant !== undefined && !names.includes(variant)) return { json: published, waits: `${published?.name} has no grade ${JSON.stringify(variant)}` };
@@ -1010,6 +1030,7 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   const unread = overlay == null && !subclassRules(published) && ['feat', 'heritage', 'subclass', 'archetype'].includes(published?.type) && !NO_RULES.some((r) => r.entry_id === published?.['entry-id']);
   overlay ??= {};
   const grade = graded(published, variant);
+  const ungraded = published?.name;
   if (overlay.versions) overlay = itemVersion(published, overlay, variant);
   const armed = shieldAttacks(grade.json);
   const hafted = withHaft(grade.json);
@@ -1025,6 +1046,10 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(typeof published?.type === 'string' ? { type: published.type } : {}),
     ...(Number.isInteger(level) ? { level } : {}),
     ...(snare ? { entry: { id: `item_${entryId(published.name)}`, name: published.name, level, traits, aonid: published.aonid } } : {}),
+    // An alchemical item's formula (fc82.98.5): one for every grade, except where each type does something else.
+    ...(published?.type === 'equipment' && traits.includes('alchemical') ? ((name) => ({ entry: { id: `item_${entryId(name)}`, name, level, traits, aonid: published.aonid } }))(OWN_FORMULAS.has(published['entry-id']) ? variant ?? ungraded : ungraded) : {}),
+    ...(published?.type === 'equipment' && traits.includes('alchemical') && !OWN_FORMULAS.has(published['entry-id']) && list(body?.variants).length
+      ? { grades: body.variants.filter((v) => typeof v?.name === 'string' && Number.isInteger(v.level)).map(({ name, level: l }) => ({ name, level: l })).sort((a, b) => a.level - b.level) } : {}),
     ...(traits.length ? { traits } : {}),
     // A heritage's ancestry, by name (fc82.6): the remastered and legacy Elf are different records.
     ...(typeof published?.heritage?.ancestry?.name === 'string' ? { ancestry: entryId(published.heritage.ancestry.name) } : {}),

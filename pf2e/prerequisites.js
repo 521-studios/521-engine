@@ -191,7 +191,8 @@ export function withPrerequisites(result) {
       if (!x) return undefined;
       if (x.attribute) return attributeAt(x.attribute) >= x.min;
       if (x.node) {
-        const r = Math.max(rankAt(x.node), performs && SOCIAL.includes(x.skill) ? rankAt('skills.performance') : 0, survival && x.skill === 'crafting' ? rankAt('skills.survival') : 0);
+        const r = Math.max(rankAt(x.node), performs && SOCIAL.includes(x.skill) ? rankAt('skills.performance') : 0, survival && x.skill === 'crafting' ? rankAt('skills.survival') : 0,
+          x.skill === 'medicine' && graph.hasNode('alchemy.crafting_for_medicine') && graph.resolve('alchemy.crafting_for_medicine') > 0 ? rankAt('skills.crafting') : 0);
         return r >= x.rank || (maybeRank(has, at, x) ? undefined : false);
       }
       // Warden spells: a focus spell the character has as a Ranger, whatever its traits (vindicator's mark has none). One picked on
