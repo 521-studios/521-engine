@@ -275,8 +275,6 @@ export default [
   { entry_id: 'c0ab3682-054a-4df0-bdff-4544c9340aa2', name: 'Project Persona' },
   { entry_id: 'eec5a7cf-ce54-45fe-b37b-2e254e860cf4', name: 'Goblin Scuttle' },
   { entry_id: '3285dcf2-ef7e-4b0a-88b4-b9a096bb3ab9', name: 'Goblin Song' },
-  { entry_id: '73fcec9c-c591-46d6-be13-720a7934e671', name: 'Junk Tinker' },
-  { entry_id: '15312e57-be83-4dc4-b4ec-9f08a4cc163d', name: 'Very Sneaky' },
   { entry_id: '42e042c4-666e-4fc0-95b4-b2894ce77359', name: 'Kneecap' },
   { entry_id: '2edc0142-bbc0-4cdc-8733-cd94c3f740ff', name: 'Loud Singer' },
 ];

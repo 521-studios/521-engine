@@ -135,7 +135,10 @@ test('Unburdened Iron takes off armor\'s Speed penalty, and only that', () => {
 test('senses, familiars and rules with no number', () => {
   assert.ok(on('350b').doc().json.stat_block.senses.special_senses.some((s) => s.name === 'Greater Darkvision'));
   assert.ok(on('4a4f').doc().json.character.familiar, 'Animal Accomplice');
-  for (const [start, name] of [['6c2d', 'Dwarven Doughtiness'], ['1b06', 'Rock Runner'], ['350b', 'Defy the Darkness'], ['5ae5', 'Animal Elocutionist'], ['8b0e', 'Vandal']]) assert.ok(says(on(start), name), name);
+  for (const [start, name] of [['6c2d', 'Dwarven Doughtiness'], ['1b06', 'Rock Runner'], ['350b', 'Defy the Darkness'], ['5ae5', 'Animal Elocutionist'], ['8b0e', 'Vandal'], ['73fc', 'Junk Tinker'], ['1531', 'Very Sneaky']]) assert.ok(says(on(start), name), name);
+  assert.match(says(on('c971'), "Stonemason's Eye"), /mechanical traps made of stone or hidden within stone/);
+  for (const [start, name, what] of [['4e95', 'Dwarven', 'all uncommon weapons with the dwarf'], ['6789', 'Gnome', 'kukris and all uncommon weapons with the gnome'], ['19bd', 'Goblin', 'all uncommon weapons with the goblin'], ['0520', 'Elven', 'all uncommon weapons with the elf']])
+    assert.equal(says(on(start), `${name} Weapon Familiarity`), `You gain access to ${what} trait.`);
   assert.ok(on('a49c').applications.some((a) => a.path === `${id(1)}/ride`), 'Rough Rider');
 });
 

@@ -1,8 +1,7 @@
 // The ancestry feats of the Dwarf, Gnome and Goblin, levels 1 to 5 (Player Core pp. 43-57, fc82.97). The elf's and human's are in
-// fighter_human_elf.js. Each was read in full; those that need nothing on the sheet are in review/no_rules.js. Access to uncommon
-// weapons is the GM's and the shop's, not a number.
+// fighter_human_elf.js. Each was read in full; those that need nothing on the sheet are in review/no_rules.js.
 import { ALREADY_TRAINED, PER_DIE } from '../../modules.js';
-import { FAMILIAR, innateCantrip, WELLSPRING_TRADITION, WELLSPRING_GNOME } from '../../rules.js';
+import { FAMILIAR, familiarity, innateCantrip, WELLSPRING_TRADITION, WELLSPRING_GNOME } from '../../rules.js';
 
 const SAVES = ['fortitude', 'reflex', 'will'];
 const circumstance = (target, value, when) => ({ target, value, bonus_type: 'circumstance', ...when });
@@ -25,16 +24,12 @@ const replaced = (skills) => ({
 });
 const lore = (entry_id, skills, value, name) => ({ entry_id, ...replaced(skills),
   grants: [{ id: 'additional-lore', level: 1, feat_kind: 'bonus', answers: { lore: { value, name } }, ref: ADDITIONAL_LORE }] });
-// "For the purposes of proficiency, you treat any of these that are martial weapons as simple weapons …": Elven Weapon Familiarity's.
-const familiarity = (entry_id, trait, weapons = []) => ({ entry_id, effects: [{ traits: trait }, ...weapons.map((weapon) => ({ weapon }))]
-  .flatMap((where) => [{ target: 'strikes.*.*.familiar', value: 1, where }, { target: 'strikes.*.*.critical_specialization', value: 1, level: 5, where }]) });
-
 export default [
   // Dwarf, pp. 43-44.
   // Dwarven Doughtiness.
   { entry_id: '6c2de867-1a24-431c-b410-3917b0bb5d96', effects: [says('dwarven_doughtiness', 'Dwarven Doughtiness', 'At the end of your turn, reduce your frightened condition by 2 instead of 1.')] },
   lore('59c2614c-f5a1-4089-a06c-dcb2c029c19d', ['crafting', 'religion'], 'dwarf_lore', 'Dwarf Lore'),
-  familiarity('4e9577af-9ec4-4f68-b7b8-c5b16b6ce74d', 'dwarf', ['battle_axe', 'pick', 'warhammer']),
+  familiarity('4e9577af-9ec4-4f68-b7b8-c5b16b6ce74d', 'Dwarven Weapon Familiarity', 'dwarf', ['battle_axe', 'pick', 'warhammer']),
   // Mountain Strategy: +1, or "equal to the number of weapon dice" if more. Both are circumstance bonuses, so the higher counts; a blowgun has no die.
   { entry_id: 'f46e9d63-db71-461f-9baf-45b4d8298694',
     effects: [{ against: 'creatures with the giant, goblin, hryngar, or orc trait' }, { situation: 'against a creature that critically hit and damaged you in the last minute' }]
@@ -47,7 +42,7 @@ export default [
     nodes: { 'feat.{app}.replaced': { base: 0 } },
     effects: [trained('crafting'), { target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills: ['crafting'] } },
       circumstance('perception', 2, { situation: 'to notice unusual stonework' }),
-      says('stonemasons_eye', "Stonemason's Eye", "If you aren't using the Seek action or searching, the GM automatically rolls a secret check for you to notice unusual stonework anyway. This check doesn't gain your normal circumstance bonus.")],
+      says('stonemasons_eye', "Stonemason's Eye", "Your +2 circumstance bonus to notice unusual stonework applies to checks to discover mechanical traps made of stone or hidden within stone. If you aren't using the Seek action or searching, the GM automatically rolls a secret check for you to notice unusual stonework anyway. This check doesn't gain your normal circumstance bonus.")],
     choices: [{ id: 'specialty', level: 1, feat_kind: 'bonus', count: { node: 'feat.{app}.replaced' }, from: { type: 'feat', names: ['Specialty Crafting'] },
       text: "If you're already trained in Crafting, you instead gain the Specialty Crafting skill feat for stonemasonry." }] },
   // Unburdened Iron: armor's Speed penalty reads it (pf2e/armor.js).
@@ -75,7 +70,7 @@ export default [
   { entry_id: 'a8f350c1-c35e-4973-98a6-a4a62b5c6bfc', choices: [{ id: 'lore', level: 1, new: 'skill', text: 'Choose the Lore of your obsession. You can retrain Gnome Obsession to a different Lore subcategory in 1 day of downtime.', effects: [] }],
     grants: [{ id: 'additional-lore', level: 1, feat_kind: 'bonus', answers: { lore: { pick: '{app}/lore' } }, ref: ADDITIONAL_LORE },
       { id: 'assurance', level: 1, feat_kind: 'bonus', answers: { skill: { pick: '{app}/lore' } }, ref: ASSURANCE }] },
-  familiarity('678984c8-9759-4727-9b05-b10fa5f5070f', 'gnome', ['glaive', 'kukri']),
+  familiarity('678984c8-9759-4727-9b05-b10fa5f5070f', 'Gnome Weapon Familiarity', 'gnome', ['glaive', 'kukri'], 'kukris and '),
   // Illusion Sense.
   { entry_id: 'b46eabf5-2b43-472b-99ab-5b309e63c696', effects: [...['perception', 'saves.will'].map((n) => circumstance(n, 1, { against: 'illusions' })),
     says('illusion_sense', 'Illusion Sense', "When you come within 10 feet of an illusion that can be disbelieved, the GM rolls a secret check for you to disbelieve it, even if you didn't spend an action to Interact with the illusion.")] },
@@ -83,12 +78,15 @@ export default [
   // Goblin, pp. 56-57.
   // Burn It!
   { entry_id: '5cfaff08-2757-4d16-ba46-787c130dfe99', not_encoded: ['Burn It!: "Your spells and alchemical items that deal fire damage gain a status bonus to damage equal to half the spell\'s rank or one-quarter the item\'s level (minimum bonus +1). You also gain a +1 status bonus to any persistent fire damage you deal." Not on the sheet'] },
+  // Junk Tinker and Very Sneaky.
+  { entry_id: '73fcec9c-c591-46d6-be13-720a7934e671', effects: [says('junk_tinker', 'Junk Tinker', "When using the Crafting skill to Craft, you can make level 0 items, including weapons and armor, out of junk. This reduces the Price to one-quarter the usual amount but always results in a shoddy item. Shoddy items normally give a penalty, but you don't take this penalty when using shoddy items you made (nor does the worse check penalty of shoddy armor you made apply to you). You can also incorporate junk to save money while you Craft any item. This grants you a discount on the item as if you had spent 1 additional day working to reduce the cost, but the item is obviously made of junk. At the GM's discretion, this might affect the item's resale value depending on the buyer's tastes.")] },
+  { entry_id: '15312e57-be83-4dc4-b4ec-9f08a4cc163d', effects: [says('very_sneaky', 'Very Sneaky', "You can move 5 feet farther when you take the Sneak action, up to your Speed. In addition, as long as you continue to use Sneak actions and succeed at your Stealth check, you don't become observed if you don't have cover or greater cover and aren't concealed at the end of the Sneak action, as long as you have cover or greater cover or are concealed at the end of your turn.")] },
   // City Scavenger: +2 with the Irongut heritage.
   { entry_id: 'cdcf6cb6-3e3e-45fc-8516-fa55b154ae1f', effects: [...['society', 'survival'].flatMap((s) => [[1, 'if_off'], [2, 'if_on']]
     .map(([value, when]) => circumstance(`skills.${s}`, value, { situation: 'to Subsist, and to Earn Income while you Subsist in a city', [when]: ['7a03354e-0396-4df6-9c95-30b222cd0dbb'] }))),
     says('city_scavenger', 'City Scavenger', 'You can use Society or Survival when you Subsist in a settlement. When you Subsist in a city, you can Earn Income using Society or Survival at the same time, without spending any additional days of downtime.')] },
   lore('394a76fb-900a-4861-b8fc-fbe89747cad8', ['nature', 'stealth'], 'goblin_lore', 'Goblin Lore'),
-  familiarity('19bd98f9-0b34-42ba-8594-3e6eac8ced4b', 'goblin'),
+  familiarity('19bd98f9-0b34-42ba-8594-3e6eac8ced4b', 'Goblin Weapon Familiarity', 'goblin'),
   // Rough Rider.
   { entry_id: 'a49ccf14-88dc-462a-bb21-10d4d7f022dc', effects: [circumstance('skills.nature', 1, { situation: 'to Command an Animal, a goblin dog or wolf mount' })],
     grants: [{ id: 'ride', level: 1, feat_kind: 'bonus', ref: RIDE }],
