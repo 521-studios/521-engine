@@ -174,7 +174,7 @@ export default [
   // Beast Trainer.
   { entry_id: '0289c432-8bd8-4940-abf6-24b0234658ef', effects: early('nature'),
     choices: [{ id: 'feat', level: 1, feat_kind: 'bonus', from: { type: 'feat', names: ['Pet', 'Train Animal'] }, text: 'You gain your choice of the Pet general feat or the Train Animal skill feat.' }] },
-  // Hold Mark: its table, which pfsrd2-data doesn't have.
+  // Hold Mark: its table is in the published record's sections, not its text.
   { entry_id: '611b24ea-1c3b-4a20-9825-0a44239ab0b5',
     choices: [{ id: 'emblem', level: 1, text: 'Choose one of the options. You are trained in the listed skill and gain a +1 status bonus to saves against spells from the listed tradition.',
       options: [['burning_sun', 'Burning Sun', 'diplomacy', 'arcane'], ['deaths_head', "Death's Head", 'survival', 'primal'], ['defiled_corpse', 'Defiled Corpse', 'religion', 'divine'], ['empty_hand', 'Empty Hand', 'intimidation', 'occult']]
