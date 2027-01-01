@@ -55,7 +55,7 @@ export default [
   gives('864740e5-b385-46a1-be5e-a4dee5e4ab62', 'ode_to_ouroboros', 'ode to ouroboros', 1771),
   gives('62fdee85-bf5d-48e3-999b-dc54ee78a246', 'symphony_of_the_unfettered_heart', 'symphony of the unfettered heart', 1777),
   // Assured Knowledge, p. 103.
-  { entry_id: '4d9bcd88-4db8-4cf4-9378-6c741c651465', effects: [says('assured_knowledge', 'Assured Knowledge', 'Whenever you Recall Knowledge using any skill (including Bardic Lore), you can forgo rolling your check to instead receive a result of 10 + your proficiency bonus (don’t apply any other bonuses, penalties, or modifiers).')] },
+  { entry_id: '4d9bcd88-4db8-4cf4-9378-6c741c651465', effects: [says('assured_knowledge', 'Assured Knowledge', 'Whenever you Recall Knowledge using any skill (including Bardic Lore), you can forgo rolling your check to instead receive a result of 10 + your proficiency bonus (don’t apply any other bonuses, penalties, or modifiers). As long as you are an expert in a skill, you meet the prerequisites for the Automatic Knowledge skill feat for that skill, even if you don’t have the Assurance feat for that skill.')] },
   // Educate Allies, p. 103: "your personal circumstance bonus from Well-Versed also increases to +2".
   { entry_id: '219f43e4-a8d2-4684-8923-bc47f69dcda2',
     effects: ['fortitude', 'reflex', 'will'].map((s) => ({ target: `saves.${s}`, value: 2, bonus_type: 'circumstance', situation: `against ${VERSED}, after Educate Allies` })) },

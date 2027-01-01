@@ -6,6 +6,7 @@ import { Registry, build } from '../src/index.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord, spellId } from '../pf2e/records.js';
 import { characterDocument, play } from '../pf2e/character.js';
+import { withPrerequisites } from '../pf2e/prerequisites.js';
 import { validate } from './helpers/json-schema.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 
@@ -148,7 +149,7 @@ test('levels 6 to 10: each is read and in its slot with no mark, and what it say
     const r = later(k);
     assert.deepEqual([marks(r), lines(r).filter((l) => l.startsWith(f.name))], [[], []], k);
     const said = (r.doc().json.stat_block.defense.automatic_abilities ?? []).find((a) => a.name === f.name)?.text;
-    if (said) assert.ok(f.feat.text.includes(said), k);
+    if (said) assert.ok(f.feat.text.replace(/\s+/g, ' ').includes(said), k);
   }
 });
 
@@ -177,4 +178,11 @@ test('Educate Allies raises Well-Versed to +2, and Soulsight is an imprecise sen
   const [versed, taught] = [{ against: V }, { situation: `against ${V}, after Educate Allies` }];
   assert.deepEqual([gain(versed), gain(taught), gain(versed, taught)], [1, 2, 2]);
   assert.match(JSON.stringify(later('soulsight').doc().json.stat_block.senses), /Spiritsense.*60/i);
+});
+
+test('Assured Knowledge: Automatic Knowledge without Assurance has no mark, and print\'s sentence is on the sheet', () => {
+  const p = read('feats/player_core/automatic_knowledge');
+  published.set(p['entry-id'], p);
+  const knows = (...extra) => withPrerequisites(bard({ level: 6, muse: MUSES.enigma, more: [[at('skill-increase-3'), { value: 'occultism' }], ...extra, [at('skill-feat-6'), p], [`${id(5 + extra.length)}/skill`, { value: 'occultism' }]] }));
+  for (const r of [knows(), knows([at('bard-feat-6'), LATER.assured_knowledge])]) assert.deepEqual(r.marks.filter((m) => ['prerequisite', 'off_list'].includes(m.code)), []);
 });
