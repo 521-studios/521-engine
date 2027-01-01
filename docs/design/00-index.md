@@ -17,6 +17,8 @@
 13. **[Damage](13-damage.md)** — Damage as a list of components with number nodes for count, die and flat; ops, explain(), applyTo()
 14. **[Choices and Records](14-choices-and-records.md)** — Choices, grants and answers in the graph; replay that always ends; `.js` overlays built to JSON; keeping user records declarative (fc82, draft)
 
+How much of what's published the character rules read, by book and level: **[Coverage](../coverage.md)**, written by `tools/coverage.mjs`.
+
 ## Key Design Decisions
 
 - **Opt-in complexity.** Everything works at any fidelity level — flat numbers, partial decomposition, or full DAG resolution. The system never demands more structure than you want to give it.
