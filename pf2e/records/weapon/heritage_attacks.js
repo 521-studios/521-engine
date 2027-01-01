@@ -64,6 +64,9 @@ export default [
   ...[['claws', 'Claw', 6, 'slashing', ['Agile', 'Finesse', 'Unarmed', { name: 'Versatile', value: 'P' }]], ['fangs', 'Fangs', 8, 'piercing', ['Unarmed']], ['tail', 'Tail', 6, 'bludgeoning', ['Sweep', 'Unarmed']]]
     .map(([id, name, die, type, traits]) => feat(`iruxi_${id}`, name, 26, die, type, traits, { book: 'Player Core 2', effects: [
       { target: 'strikes.{app}.melee.critical_specialization', value: 1, level: 5, bonus_type: 'critical_specialization' }, ...(id === 'claws' ? ANCESTRY_RULES.inPlaceOf('ancestry.claws').effects : [])] })),
+  // The Ratfolk's jaws (p. 29), and Vicious Incisors' (p. 30).
+  unarmed('pf2e:ancestry-attack:ratfolk_jaws', 'Jaws', 29, 4, 'piercing', ['Agile', 'Finesse', 'Unarmed'], { book: 'Player Core 2' }),
+  feat('vicious_incisors', 'Jaws', 30, 6, 'piercing', ['Agile', 'Backstabber', 'Finesse', 'Unarmed'], { book: 'Player Core 2', ...ANCESTRY_RULES.inPlaceOf('ancestry.jaws') }),
   feat('saber_teeth', 'Jaws', 10, 6, 'piercing', ['Unarmed'], { book: 'Player Core 2' }),
   // Iron Fists: the Fist (p. 277) without nonlethal and with shove, in the Fist's place.
   feat('iron_fists', 'Fist', 72, 4, 'bludgeoning', ['Agile', 'Finesse', 'Shove', 'Unarmed'], { effects: [{ target: 'unarmed.fist', value: -1 }] }),

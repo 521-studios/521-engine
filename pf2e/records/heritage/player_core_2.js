@@ -1,9 +1,9 @@
-// The heritages of Player Core 2's ancestries: Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk and Tengu (pp. 9-33, fc82.114). Each was read in full, and compared with
+// The heritages of Player Core 2's ancestries: the Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk, Ratfolk, Tengu and Tripkee (pp. 9-37, fc82.114). Each was read in full, and compared with
 // Archives of Nethys on 2027-01-01.
 import { ANCESTRY_RULES } from '../../ancestries.js';
 import { innateCantrip } from '../../rules.js';
 
-const { SAVES, better, circumstance, innateSpell, replaced, resistance, saves, says, COLD, COMBAT_CLIMBER, TERRAIN_STALKER } = ANCESTRY_RULES;
+const { SAVES, afflictions, better, betterAfflictions, circumstance, DARKVISION, SCENT, innateSpell, replaced, resistance, saves, says, COLD, COMBAT_CLIMBER, TERRAIN_STALKER } = ANCESTRY_RULES;
 const attack = (id) => ({ id, ref: { id: `pf2e:heritage-attack:${id}` } });
 const DIEHARD = { name: 'Diehard', entry_id: '3885f116-af47-4f6b-b236-50ad6e8860f4', game_id: '7997399761c0c033bf148403c9380631', version: '1.0', book: 'Player Core', page: 254 };
 const GROUP_COERCION = { name: 'Group Coercion', entry_id: '1fb06cb4-0abd-4f3b-954f-98212d49969a', game_id: '2476b3636cba0229a9ea1ddbf74baa0d', version: '1.0', book: 'Player Core', page: 256 };
@@ -18,7 +18,7 @@ export default [
   { entry_id: 'c106dbf2-5c6c-4d6d-b683-63826bf78f0b', grants: [attack('catfolk_claw')] },
   // Hunting.
   { entry_id: 'd55ccf0c-7da5-4dfe-b24b-f0eb2977f5c2',
-    effects: [{ target: 'senses', op: 'add', entry: { id: 'scent', name: 'Scent', acuity: 'imprecise', range: 30 } },
+    effects: [SCENT,
       circumstance('skills.survival', 2, { situation: "to Track a creature or object you've smelled before" })],
     not_encoded: ["Hunting Catfolk: \"The GM will usually double the range if you're downwind from the creature or halve the range if you're upwind.\" The sheet shows 30 feet"] },
   // Jungle.
@@ -60,7 +60,7 @@ export default [
       circumstance('skills.deception', 1, { situation: 'to Lie when specifically claiming innocence, and for your DC against Sense Motive checks to uncover such lies' }),
       circumstance('skills.deception', 1, { situation: 'for initiative' })] }))(replaced(['deception'], { already: true, text: 'You are trained in Deception (or another skill if you were already trained in Deception).' })),
   // Cave.
-  { entry_id: 'e9d927b0-64af-45af-8072-c7f37642349a', effects: [{ target: 'senses', op: 'add', entry: { id: 'darkvision', name: 'Darkvision' } }] },
+  { entry_id: 'e9d927b0-64af-45af-8072-c7f37642349a', effects: [DARKVISION] },
   // Dog: "you can increase your Speed to 30 feet", from the Kholo's 25.
   { entry_id: '25e86c44-c5c4-47c6-9d76-6304b7c73ae3', effects: [{ target: 'speed', value: 5, situation: 'with both hands free, running on all fours' }],
     not_encoded: ['Dog Kholo: "you can increase your Speed to 30 feet" is +5 feet here, so with another increase, such as Fleet\'s, the sheet goes past 30'] },
@@ -119,6 +119,27 @@ export default [
   { entry_id: '33582d50-78b3-4b79-9ad5-f2b51b7d4dab', grants: [{ ...TERRAIN_STALKER, answers: { terrain: { value: 'underbrush', name: 'Underbrush' } } }],
     effects: [says('woodstalker_lizardfolk', 'Woodstalker Lizardfolk', "You can always use the Take Cover action when in forest or jungle terrain to gain cover, even if you're not next to an obstacle you would normally be able to Take Cover behind.")] },
 
+  // Ratfolk, p. 29.
+  // Deep.
+  { entry_id: 'dcb19601-2e22-4787-98b6-a882dee4216c', effects: [DARKVISION] },
+  // Desert: "you can increase your Speed to 30 feet", from the Ratfolk's 25.
+  { entry_id: '92db2620-dc65-4932-b4ee-d6be7d640ced', effects: [{ target: 'speed', value: 5, situation: 'with both hands free, running on all fours' }, says('desert_rat', 'Desert Rat', 'You can go 10 times longer than normal before you are affected by starvation or thirst.')],
+    not_encoded: ['Desert Rat: "you can increase your Speed to 30 feet" is +5 feet here, so with another increase, such as Fleet\'s, the sheet goes past 30', 'Desert Rat: "environmental heat effects are one step less extreme for you"', 'Desert Rat: "unless you wear protective gear or take shelter, environmental cold effects are one step more extreme for you"'] },
+  // Longsnout.
+  { entry_id: '4c5f52e5-5eca-4a89-9553-c3761218aeab', effects: [SCENT, circumstance('perception', 2, { situation: 'to Seek a creature or object within the range of your scent' })],
+    not_encoded: ["Longsnout Rat: \"The GM will usually double the range if you're downwind from the creature or halve the range if you're upwind.\" The sheet shows 30 feet"] },
+  // Sewer.
+  { entry_id: 'e893e7e6-f98d-42c2-addf-12ac6f755e5f', effects: [...afflictions(), ...betterAfflictions('sewer-rat'), says('sewer_rat', 'Sewer Rat', 'You are immune to the disease putrid plague. If you roll a success on a saving throw against a disease or poison, you get a critical success instead. If you have a different ability that would improve the save in this way (such as the battle hardened fighter class feature), if you roll a critical failure on the save you get a failure instead.')],
+    not_encoded: ['Sewer Rat: "if you roll a critical failure on the save you get a failure instead" isn\'t applied when you have another such ability'] },
+  // Shadow.
+  ((r) => ({ entry_id: '8346585f-a043-446c-bb8e-391bf0a80608', ...r, effects: [...r.effects, says('shadow_rat', 'Shadow Rat', "You can use Intimidation to Coerce animals. When you Demoralize an animal, you don't take a penalty for not sharing a language with it. Animals' attitudes toward you begin one degree worse than normal, usually starting at unfriendly instead of indifferent for domesticated animals, and hostile instead of unfriendly for wild animals.")] }))(
+    replaced(['intimidation'], { text: 'If you would automatically become trained in Intimidation (from your background or class, for example), you become trained in another skill of your choice.' })),
+  // Snow.
+  { entry_id: '16e94510-d0ad-4358-ae0c-7cda92ee9d8f', effects: [resistance('cold')], not_encoded: [COLD] },
+  // Tunnel.
+  { entry_id: 'be961b26-3adb-40e8-ae99-ec88fe22797e', grants: [{ id: 'quick-squeeze', level: 1, feat_kind: 'bonus', ref: { name: 'Quick Squeeze', entry_id: '2764ef2d-5f14-4191-a2f1-633a977b581e', game_id: '0b7af9dc12263aaff43d46812417999e', version: '1.0', book: 'Player Core', page: 260 } }],
+    effects: [says('tunnel_rat', 'Tunnel Rat', "Tight spaces not tight enough to require the Squeeze action aren't difficult terrain for you.")] },
+
   // Tengu, p. 33.
   // Dogtooth: "Your beak unarmed attack gains the deadly d8 trait."
   { entry_id: '0c75d5c6-606b-4c40-86a2-e7068a6482f2', nodes: { 'ancestry.beak': { base: 1 } }, grants: [attack('dogtooth_beak')] },
@@ -138,4 +159,17 @@ export default [
   { entry_id: '7b945b8f-df40-4345-a95c-95a76e78237b', grants: [attack('talons')] },
   // Wavediver.
   { entry_id: '9600121f-4e71-4af7-9561-46c8412ef908', effects: [{ target: 'speed.swim', value: 15, bonus_type: 'speed' }] },
+
+  // Tripkee, p. 37. Poisonhide's reaction is read from print (review/no_rules.js).
+  // Riverside.
+  { entry_id: '9c486eb1-33c4-4483-a2e4-ec7e8395d160', effects: [{ target: 'speed.swim', value: 15, bonus_type: 'speed' }] },
+  // Snaptongue.
+  { entry_id: 'da1412ba-1f55-4ba5-88cc-29d41bbc34af', effects: [says('snaptongue_tripkee', 'Snaptongue Tripkee', "You can use your tongue to deliver spells with a range of touch and perform extremely simple Interact actions, such as opening some types of unlocked doors. Your tongue can't perform actions that require fingers or significant manual dexterity, including any action that would require a check to accomplish, and you can't use it to hold items.")] },
+  // Stickytoe.
+  { entry_id: '82678dab-baf1-4a90-b395-8b93e868383e', effects: [...['fortitude', 'reflex'].map((s) => circumstance(`saves.${s}`, 2, { situation: 'for your DC against Disarm, Shove, Reposition, or Trip' })),
+    says('stickytoe_tripkee', 'Stickytoe Tripkee', 'When ascending trees, vines, and other foliage, if you roll a success on the Athletics check to Climb, you get a critical success instead.')] },
+  // Thickskin: "8 Hit Points from your ancestry instead of 6".
+  { entry_id: '65aabcb3-39a9-461c-a23a-68ddb1dab270', effects: [{ target: 'hp_max', value: 2 }, ...afflictions()] },
+  // Windweb.
+  { entry_id: 'cfeac6b2-5023-46f5-9dff-7f4cb1aadd9d', effects: [says('windweb_tripkee', 'Windweb Tripkee', 'As long as you have one hand free, you take no falling damage, regardless of the distance you fall.')] },
 ];

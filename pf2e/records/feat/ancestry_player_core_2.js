@@ -1,17 +1,19 @@
-// The ancestry feats of Player Core 2's ancestries, levels 1 to 5: Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk and Tengu (pp. 10-35, fc82.114). Each was read in full, and
+// The ancestry feats of Player Core 2's ancestries, levels 1 to 5: the Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk, Ratfolk, Tengu and
+// Tripkee (pp. 10-38, fc82.114). Each was read in full, and
 // compared with Archives of Nethys on 2027-01-01; those that need nothing on the sheet are in review/no_rules.js, and the Kobold's snare feats in snares.js.
 import { ANCESTRY_RULES } from '../../ancestries.js';
 import { ALCHEMICAL_CRAFTING, FORMULAS } from '../../alchemy.js';
 import { weaponId } from '../../strikes.js';
 import { FAMILIAR, familiarity, innateCantrip } from '../../rules.js';
 
-const { SAVES, better, circumstance, innateSpell, instead, lore, replaced, says, trained, ADDITIONAL_LORE, COMBAT_CLIMBER, TERRAIN_STALKER, KHOLO, LIZARDFOLK, IMPROVED, improves } = ANCESTRY_RULES;
+const { SAVES, afflictions, better, betterAfflictions, DARKVISION, SCENT, circumstance, innateSpell, instead, lore, replaced, says, trained, ADDITIONAL_LORE, COMBAT_CLIMBER, TERRAIN_STALKER, KHOLO, LIZARDFOLK, RATFOLK, IMPROVED, improves } = ANCESTRY_RULES;
 const HOBNOBBER = { name: 'Hobnobber', entry_id: '1463f1a7-56f2-4ff0-bb67-4d16919bd477', game_id: 'cf6ef4e11e7cbf966a9a73bc6654ad63', version: '1.0', book: 'Player Core', page: 256 };
 const ADOPTED_ANCESTRY = { name: 'Adopted Ancestry', entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d', game_id: 'c3a3b9c3f73a60b0dc7cab4bc10a55f1', version: '1.0', book: 'Player Core', page: 252 };
 const STEADY_BALANCE = { name: 'Steady Balance', entry_id: '74efa557-c617-4b86-b36c-fc2fb1d97122', game_id: '8c89b32e0d30bc63004fb74e2f95d521', version: '1.0', book: 'Player Core', page: 263 };
 const ARMAMENTS = [['claws', 'Claws'], ['fangs', 'Fangs'], ['tail', 'Tail']];
 const CLIFFSCALE = 'aab8cf5f-61a3-4aef-b9bb-3502803690ea';
 const WETLANDER = '2eb21a6e-19d2-4ebc-84ee-2ebed38668a9';
+const STICKYTOE = '82678dab-baf1-4a90-b395-8b93e868383e';
 // The sword group's martial and advanced weapons in pfsrd2-data on 2027-01-01: a simple one needs no familiarity.
 const SWORDS = ('Aldori Dueling Sword|Asp Coil|Bastard Sword|Bladesweeper|Butterfly Sword|Buugeng|Chain Sword|Dandpatta|Dogslicer|Elven Curve Blade|Explosive Dogslicer|Exquisite Sword Cane|Falcata|Falchion|Gladius|Greatsword|Gun Sword|Hook Sword|Jiu Huan Dao|Kalis|Katana|Khopesh|Liuyedao|Longsword|Machete|Nodachi|Piercing Wind|Polytool|Rapier|Rapier Pistol|Rhoka Sword|Sawtooth Saber|Scimitar|Shortsword|Sickle-Saber|Spiral Rapier|Sword Cane|Talwar|Temple Sword|Tengu Gale Blade|Triggerbrand|Umbrella Injector|Wakizashi|Wish Blade|Zulfikar').split('|');
 
@@ -44,7 +46,7 @@ export default [
     ...Array.from({ length: 19 }, (_, i) => ({ ...FORMULAS(`formula-${i + 2}`, 1, 'Each time you gain a level beyond 1st, add one common alchemical formula of that level to your formula book.'), level: i + 2 }))
       .map((c) => ({ ...c, from: { ...c.from, level: { min: c.level, max: c.level } } }))] },
   // Cantorian Reinforcement.
-  { entry_id: '95c0688e-abbb-494a-a2b9-079ef748f4b2', effects: [...['disease', 'poison'].flatMap((trait) => better(SAVES, `cantorian-reinforcement-${trait}`, 'If you roll a success on a saving throw against a disease or poison, you get a critical success instead.', { traits: [trait] })),
+  { entry_id: '95c0688e-abbb-494a-a2b9-079ef748f4b2', effects: [...betterAfflictions('cantorian-reinforcement'),
     says('cantorian_reinforcement', 'Cantorian Reinforcement', 'If you roll a success on a saving throw against a disease or poison, you get a critical success instead. If you have a different ability that would improve the save in this way (such as the battle hardened fighter class feature), if you roll a critical failure on the save you get a failure instead.')],
     not_encoded: ['Cantorian Reinforcement: "if you roll a critical failure on the save you get a failure instead" isn\'t applied when you have another such ability'] },
   lore('c3917812-1099-4011-adfe-7613c94f637d', ['athletics', 'crafting'], 'hobgoblin_lore', 'Hobgoblin Lore'),
@@ -75,11 +77,10 @@ export default [
   { entry_id: 'f73fc21b-9d8f-4660-ad27-5fb61b362636', effects: [...['perception', 'skills.*', 'strikes.*.*.attack'].map((n) => circumstance(n, 2, { situation: 'to Aid' })),
     says('pack_hunter', 'Pack Hunter', 'Your allies gain a +2 circumstance bonus to checks to Aid you.')] },
   // Sensitive Nose.
-  { entry_id: '14d0841f-0ad8-4d06-8c03-dec0fcb31d11', effects: [{ target: 'senses', op: 'add', entry: { id: 'scent', name: 'Scent', acuity: 'imprecise', range: 30 } }],
+  { entry_id: '14d0841f-0ad8-4d06-8c03-dec0fcb31d11', effects: [SCENT],
     not_encoded: ['Sensitive Nose: "You can take this feat only at 1st level, and you can\'t retrain out of this feat or into this feat." The sheet doesn\'t check it'] },
   // Affliction Resistance.
-  { entry_id: '5f81b5a1-9597-4c1f-951b-4b220cf988ca', effects: [...['diseases', 'poisons'].flatMap((against) => SAVES.map((s) => circumstance(`saves.${s}`, 1, { against }))),
-    ...['disease', 'poison'].flatMap((trait) => better(SAVES, `affliction-resistance-${trait}`, 'If you roll a success on a saving throw against a disease or poison, you get a critical success instead.', { traits: [trait] })),
+  { entry_id: '5f81b5a1-9597-4c1f-951b-4b220cf988ca', effects: [...afflictions(), ...betterAfflictions('affliction-resistance'),
     says('affliction_resistance', 'Affliction Resistance', 'If you roll a success on a saving throw against a disease or poison, you get a critical success instead. If you have a different ability that would improve the save in this way (such as the battle hardened fighter class feature), if you roll a critical failure on the save you get a failure instead.')],
     not_encoded: ['Affliction Resistance: "if you roll a critical failure on the save you get a failure instead" isn\'t applied when you have another such ability'] },
   // Distant Cackle.
@@ -141,6 +142,30 @@ export default [
   // Swift Swimmer: "If you have the wetlander lizardfolk heritage, your swim Speed instead increases to 25".
   { entry_id: 'bb9dafbc-e26b-4bc4-83c4-2674ff34a20a', effects: [[15, 'if_off'], [25, 'if_on']].map(([value, when]) => ({ target: 'speed.swim', value, bonus_type: 'speed', [when]: [WETLANDER] })) },
 
+  // Ratfolk, pp. 30-31.
+  // Cheek Pouches, Cornered Fury, Pack Rat, Ratspeak.
+  { entry_id: 'e6c11cbf-6e6f-4a1a-87f7-99e4443f87cd', effects: [says('cheek_pouches', 'Cheek Pouches', 'You can store up to four items of light Bulk or less in these cheek pouches. None of these items can have a dimension longer than 1 foot. As long as you have at least one item in your cheek pouches, your speech is noticeably difficult to understand. Placing an item in your cheek pouch or retrieving one is an Interact action. You can empty your mouth with a single action, causing everything you had stored in your cheek pouches to fall to the ground in your square.')] },
+  { entry_id: '7b00b849-d1a5-4836-82c4-14db25fb5a26', effects: [says('cornered_fury', 'Cornered Fury', 'If a foe of a larger size than you critically hits and damages you, that foe is off-guard to you for 1 round.')] },
+  { entry_id: 'c11110b5-8116-4c35-897b-3ccb0b030e3f', effects: [says('pack_rat', 'Pack Rat', "You can fit an additional 50% of the listed Bulk capacity into mundane storage containers or vehicles. For example, you can fit 6 Bulk in a backpack, or 12 Bulk in a chest. This doesn't alter the items' Bulk, nor does it change how much you can store in a magical or extradimensional storage space, such as a spacious pouch.")] },
+  { entry_id: '7fa6eca6-50be-4944-a6aa-99d5a939c345', effects: [says('ratspeak', 'Ratspeak', 'You can ask questions of, receive answers from, and use the Diplomacy skill with rodents, including beavers, mice, porcupines, rats, and squirrels, but not with other mammals, such as dogs or bats. The GM determines which animals count as rodents.')] },
+  // Lab Rat.
+  { entry_id: '1a217ea2-1cd5-4610-adcc-a68f23f0b1ed', effects: [...afflictions(), ...betterAfflictions('lab-rat', 'If you roll a success on your saving throw against a poison or disease, you get a critical success instead.')] },
+  { entry_id: '18b4dcfe-e1b7-477d-a502-fa0d331e6f55', grants: [{ id: 'familiar', level: 1, ref: FAMILIAR }], effects: [says('rat_familiar', 'Rat Familiar', 'This familiar must be a rat. It still gets the benefits of familiar abilities, but its base form remains a rat.')] },
+  // Rat Magic.
+  { entry_id: 'ff946ba2-b5a3-4f48-b0cd-06f5b7c1faaf', effects: [innateSpell('animal messenger', 'primal', 1441, '30f00c00-2226-4b9f-a9e9-a10fcee5ca4e', '8a0fe41fd5a3315a839bb9d39af04394', { rank: 2 }),
+    says('rat_magic', 'Rat Magic', 'You can cast animal messenger once per day as a primal innate spell. When you do, the animal that responds is always a rat. If there are no rats within range, the spell is lost.')] },
+  lore('b6b21d2e-b2dd-45af-b484-a68efd9828b1', ['acrobatics', 'stealth'], 'ratfolk_lore', 'Ratfolk Lore'),
+  // Tinkering Fingers.
+  ((r) => ({ entry_id: '32899a6f-de4e-41f3-9ccc-ad4840576df9', ...r, effects: [...r.effects, circumstance('skills.crafting', 1, { situation: 'to Repair an item when you have a repair toolkit' }),
+    says('tinkering_fingers', 'Tinkering Fingers', 'You can Repair an item without using a repair toolkit without taking the –2 circumstance penalty, improvising tools from whatever you have at hand.')] }))(
+    replaced(['crafting'], { already: true, text: 'If you are trained in Crafting from another source (from your background or class, for example), you instead become trained in a skill of your choice.' })),
+  // Vicious Incisors.
+  { entry_id: 'e77310ce-e7fd-4b2a-baf4-51cdbf322c23', nodes: { 'ancestry.jaws': { base: 1 }, [IMPROVED]: { base: 0 } }, effects: [improves(RATFOLK)],
+    grants: [{ id: 'vicious-incisors', level: 1, ref: { id: 'pf2e:feat-attack:vicious_incisors' }, shown_while: IMPROVED }] },
+  // Warren Navigator.
+  ((r) => ({ entry_id: 'fc4f5e77-919e-4c3e-9635-576f2806793c', ...r, effects: [...r.effects, says('warren_navigator', 'Warren Navigator', "When you Sense Direction or attempt a roll against a quandary spell, you get a result one degree of success better than you rolled. You don't take a penalty to Sense Direction when you lack a compass.")] }))(
+    replaced(['survival'], { text: 'If you would automatically become trained in Survival (from your background or class, for example), you become trained in another skill of your choice.' })),
+
   // Tengu, pp. 34-35.
   // Mariner's Fire, Storm's Lash.
   { entry_id: 'e63f7f57-209f-4420-8b6e-6d2eaa740c14', effects: [innateSpell('ignition', 'primal', 1565, 'fafb5092-a436-4579-b0c4-73c3bc8dcf37', 'd62c7d90b6cd0e973ceb7508db9582a1'),
@@ -161,4 +186,19 @@ export default [
   // Tengu Feather Fan: in print's words, with its activation.
   { entry_id: 'a8188819-2cae-4e62-b144-101e9aa2c15f', effects: [says('tengu_feather_fan', 'Tengu Feather Fan', "You gain a tengu feather fan: a magic item of light Bulk with a level equal to your level and the primal trait. You (and only you) can cast tengu magic with the Wave Fan activation. If your fan is lost or destroyed, you can create a replacement during your daily preparations; if you do so, your previous fan falls apart into mundane feathers. Your tengu feather fan contains a 1st-rank gust of wind spell. Activate—Wave Fan: one action (manipulate), once per day. You cast your choice of one spell contained in your tengu feather fan. You can instead cast a cantrip you've gained from a heritage or an ancestry feat; this doesn't use up one of the fan's daily activations. This activation takes the spell's normal number of actions. The spell's DC is your class DC or spell DC, whichever is higher.")],
     not_encoded: ["Tengu Feather Fan: the fan isn't in your gear, and its gust of wind isn't among your spells"] },
+
+  // Tripkee, p. 38.
+  // Croak Talker, Fantastic Leaps, Jungle Strider, Long Tongue, Tenacious Net.
+  { entry_id: 'c47377ff-7490-494b-a2cd-aede9f529256', effects: [says('croak_talker', 'Croak Talker', 'You can ask questions of, receive answers from, and use the Diplomacy skill with animals that are amphibians (most amphibians have the amphibious trait).')] },
+  { entry_id: 'a2bc1924-9a4e-438d-8a97-74f4d1924e48', effects: [says('fantastic_leaps', 'Fantastic Leaps', 'When Leaping, increase the maximum distance you can Leap horizontally by 10 feet, and the maximum distance you can Leap vertically by 5 feet.')] },
+  { entry_id: '8f552a40-8373-41d7-aa44-ddc08b946345', effects: [says('jungle_strider', 'Jungle Strider', "You ignore difficult terrain in forests and jungles. In addition, when you use the Acrobatics skill to Balance on narrow surfaces or uneven ground made of plant material, you aren't off-guard, and when you roll a success at one of these Acrobatics checks, you get a critical success instead.")] },
+  { entry_id: '7e94226e-f01d-4f71-93cd-dab0d5ff8ea4', effects: [says('long_tongue', 'Long Tongue', 'When you use your tongue to deliver touch-range spells or perform very simple Interact actions, you can do so at a distance that is 5 feet beyond your usual reach.')] },
+  { entry_id: 'a1dcb274-bf6d-4593-81e0-0fe61ef2aa1d', effects: [says('tenacious_net', 'Tenacious Net', 'The Athletics DC to Force Open or Escape your nets increases from 16 to 18. After a creature you grabbed with a net Escapes or Forces Open the net, stray strands of the net cling to the creature, causing them to remain off-guard until the beginning of their next turn.')] },
+  // Nocturnal Tripkee.
+  { entry_id: '2a003a67-77a3-43c2-9c88-79c9006d57e9', effects: [DARKVISION],
+    not_encoded: ['Nocturnal Tripkee: "You can take this feat only at 1st level, and you can\'t retrain out of this feat or into this feat." The sheet doesn\'t check it'] },
+  // Prodigious Climber: "If you have the stickytoe tripkee heritage, you instead gain a climb Speed of 20 feet."
+  { entry_id: '0de60ce1-4525-4c0a-a652-4ed773264a0a', effects: [[10, 'if_off'], [20, 'if_on']].map(([value, when]) => ({ target: 'speed.climb', value, bonus_type: 'speed', [when]: [STICKYTOE] })) },
+  lore('e9c54601-3eef-44e4-b64b-233e94c56c8f', ['nature', 'stealth'], 'tripkee_lore', 'Tripkee Lore', 'If you would automatically become trained in one of those skills, you instead become trained in a skill of your choice.'),
+  familiarity('5df7e171-c884-4ebc-a5ef-2b2b792e9ed4', 'Tripkee Weapon Familiarity', 'tripkee', ['blowgun', 'dart', 'hatchet', 'scythe', 'shortbow']),
 ];
