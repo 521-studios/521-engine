@@ -7,7 +7,7 @@ import { MODULES } from './modules.js';
 import { convertCreature } from './convert.js';
 import { TABLES } from './tables.js';
 import { WEAPONS } from './weapons.js';
-import { averageDamage, defaultRank, isMarked, moveAcNotes, moveKnowledgeDcs, moveKnowledgeTypes, moveLevelValues, proficiency, rate } from './level.js';
+import { averageDamage, defaultRank, isMarked, isScaled, moveAcNotes, moveKnowledgeDcs, moveKnowledgeTypes, moveLevelValues, proficiency, rate } from './level.js';
 import { isBomb } from './bombs.js';
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -849,7 +849,7 @@ const objectOr = (v) => (isObject(v) ? v : {});
 const listOr = (v) => (Array.isArray(v) ? v : []);
 
 // The numbers a level step moves, each as [pointer, table, value the column is read from]. Not one marked level_value
-// (6vuhg): moveLevelValues moves it.
+// (6vuhg) or level_scaling (srfy3): moveLevelValues moves it.
 function levelNumbers(sb) {
   const out = [];
   const add = (pointer, table, value, by = value) => { if (Number.isFinite(value) && Number.isFinite(by)) out.push([pointer, table, by]); };
@@ -885,7 +885,7 @@ function levelNumbers(sb) {
     const average = damage.filter((c) => typeof c?.formula === 'string' && !c.persistent).reduce((t, c) => t + averageDamage(c.formula), 0);
     if (main >= 0) add(`${at}/attack/damage/${main}/formula`, 'strike_damage', average);
   });
-  return out.filter(([pointer]) => !isMarked(pointer.split('/').slice(2, -1).reduce((v, k) => v[k], sb)));
+  return out.filter(([pointer]) => { const on = pointer.split('/').slice(2, -1).reduce((v, k) => v[k], sb); return !isMarked(on) && !isScaled(on); });
 }
 
 function levelStep(doc, { by, mode }) {

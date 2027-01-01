@@ -1037,7 +1037,7 @@ function checkMarks(effects, pool, sections) {
     if (eff.operation === 'add_items') {
       try { added = collectPoolItems({ ...eff, target: String(eff.target ?? '') }, pool, sections).flatMap(([, items]) => items); } catch { /* applying it says why */ }
     }
-    for (const [item] of markedItems(added)) {
+    for (const [item] of markedItems(added).filter(([x]) => isMarked(x))) {
       const own = eff.operation === 'add_item' && item === eff.item;
       const bad = badMark(item) ?? (own && (Object.hasOwn(item, 'value') || eff.value_from) ? `level_value on "${item.name ?? ''}": not with a value or value_from`
         : !own && !isNumber(item.value) ? `level_value on "${item.name ?? ''}": it has no value` : undefined);
