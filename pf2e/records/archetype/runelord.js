@@ -31,7 +31,8 @@ export default [{
   // Sin Reservoir, p. 117: "you gain one additional spell slot of any spell level up to two levels below the highest-level wizard spell you can cast. You can
   // prepare only one of your curriculum spells in this slot."
   { entry_id: '3e0d35fc-7863-4b39-b0e4-85c492590a0c', choices: [{ id: 'slot', level: 1, daily: true, optional: true, text: 'You gain one additional spell slot of any spell level up to two levels below the highest-level wizard spell you can cast.',
-    options: [1, 2, 3, 4, 5, 6, 7, 8].map((r) => ({ id: `rank_${r}`, name: `Rank ${r}`, when: { node: 'level', min: 2 * r + 3, off: 'more than two ranks below your highest' }, effects: [{ target: CURRICULUM_SLOTS(r), value: 1 }] })) }] },
+    options: [1, 2, 3, 4, 5, 6, 7, 8].map((r) => ({ id: `rank_${r}`, name: `Rank ${r}`, when: { node: 'level', min: 2 * r + 3, off: 'more than two ranks below your highest' }, effects: [{ target: CURRICULUM_SLOTS(r), value: 1 }] })) }],
+    not_encoded: ['Sin Reservoir: "During your daily preparations, you can indulge in your associated sin or meditate on its values (and risks)." It requires: "You are holding a weapon in the polearm or spear group." Not on the sheet: pick the slot only on a day you do'] },
   // Orichalcum Bond, p. 117.
-  { entry_id: '2fe86405-a8c5-47f8-bc51-3f7584a5464d', not_encoded: ['Orichalcum Bond: "When your personal rune is placed on a weapon during your daily preparations, choose a weapon property rune of up to your level that is common or you otherwise have access to. That rune is also added to the weapon until your next daily preparations." Not on the sheet: put the rune on the weapon yourself'] },
+  { entry_id: '2fe86405-a8c5-47f8-bc51-3f7584a5464d', not_encoded: ['Orichalcum Bond: "When your personal rune is placed on a weapon during your daily preparations, choose a weapon property rune of up to your level that is common or you otherwise have access to. That rune is also added to the weapon until your next daily preparations. This rune counts against your weapon’s limit as normal." Not on the sheet: put the rune on the weapon yourself'] },
 ];
