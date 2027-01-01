@@ -14,7 +14,11 @@
 package main
 
 import (
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -234,6 +238,52 @@ func runParity(root, bundle string) (int, []string) {
 	return int(r[0].(int64)), fails
 }
 
+// The engine's recorded results (test/template-results.test.js), from the same helper, with Go's sha256 and gunzip.
+func runResults(root, bundle string) (int, []string) {
+	dir := filepath.Join(root, "test", "fixtures", "template-results")
+	helper, err := os.ReadFile(filepath.Join(root, "test", "helpers", "template-results.js"))
+	if err != nil {
+		panic(err)
+	}
+	f, err := os.Open(filepath.Join(dir, "corpus.ndjson.gz"))
+	if err != nil {
+		panic(err)
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		panic(err)
+	}
+	corpus, err := io.ReadAll(z)
+	if err != nil {
+		panic(err)
+	}
+	vm := goja.New()
+	vm.Set("__read", reader(vm, dir))
+	vm.Set("__corpus", string(corpus))
+	vm.Set("__hash", func(s string) string {
+		h := sha256.Sum256([]byte(s))
+		return hex.EncodeToString(h[:8])
+	})
+	v, err := vm.RunScript("results", "'use strict';\n"+bundle+module(string(helper))+`
+(() => {
+  const index = JSON.parse(__read('index.json')), recorded = JSON.parse(__read('results.json'));
+  const { results, idle } = templateResults({ corpus: __corpus, index, apply: applyTemplateResult, hash: __hash });
+  const fails = [...new Set([...Object.keys(recorded), ...Object.keys(results)])].filter((k) => recorded[k] !== results[k]);
+  const quiet = JSON.stringify(idle) === JSON.stringify(Object.keys(index.unchanged)) ? [] : ['options that change nothing: ' + idle.join('; ')];
+  return [Object.keys(results).length, [...fails, ...quiet]];
+})()`)
+	if err != nil {
+		return 0, []string{fmt.Sprintf("results: %v", err)}
+	}
+	r := v.Export().([]interface{})
+	var fails []string
+	for _, f := range r[1].([]interface{}) {
+		fails = append(fails, f.(string))
+	}
+	return int(r[0].(int64)), fails
+}
+
 // bench/character.js on the bundled engine, as one script that defines Bench ({ run }).
 func benchScript(root string) string {
 	b, err := os.ReadFile(filepath.Join(root, "bench", "character.js"))
@@ -308,6 +358,21 @@ func main() {
 	for _, f := range testFiles {
 		b, _ := os.ReadFile(f)
 		name := filepath.Base(f)
+		if name == "template-results.test.js" { // the same results, with the hashing and unzipping done here
+			n, fails := runResults(root, bundle)
+			for i, f := range fails {
+				if i < 20 {
+					fmt.Printf("FAIL %s: %s\n", name, f)
+				}
+			}
+			if n == 0 || len(fails) > 0 {
+				failed++
+			} else {
+				passed++
+			}
+			fmt.Printf("%s: %d recorded results, %d differ\n", name, n, len(fails))
+			continue
+		}
 		src := string(b)
 		prelude := ""
 		if nodeImport.Match(b) && !fixtureTests[name] {

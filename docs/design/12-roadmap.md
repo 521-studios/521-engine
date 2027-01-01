@@ -196,6 +196,15 @@ The reference implementation in pure JS. Zero dependencies.
 - `record --golden --template <path>...` records Go's result as fixtures: the data-api's 25 golden cases, and each template on the sweep's five creatures. The fixtures keep the creatures and templates at their pfsrd2-data paths and Go's result as ops from the base creature, with the data-api commit (`go_commit`). If `service/internal/template` has changed since that commit, `check` warns and `record` refuses unless given `--repin`, which re-records every pair: the oracle is frozen, so a change must be noticed, not quietly re-recorded.
 - `known.json` lists, by template, diffs that are Go bugs (bead brnt lists the ones the data-api sweep found): a path, optionally a creature, and the reason. Entries are added as the slices find them.
 
+### Recorded results (qn7m4)
+
+`test/fixtures/template-results` has a hash of the engine's own result (creature, patches and warnings) for every template and family file on six creatures with nothing chosen, and for each printed option once, on the first of ten creatures where it does something. Node (`test/template-results.test.js`) and goja (`goja/main.go`) check the same hashes. An apply that changes nothing, offers no choice and gives no warning isn't listed, so one that starts or stops shows as well: 522 of the 695 files have no rules the engine reads. An option that changes nothing fails unless `index.json` gives a reason.
+
+- A rule change: `node tools/template-results.mjs diff` shows what it changes, by field and kind, with counts and a few whole values. Put that in the PR, then `record`.
+- The data is pinned (`data_commit`). `corpus` refreshes it, in a PR of its own.
+- A hash can't tell that a rule is right. A new or changed rule needs at least one result worked by hand from the book, with its page, in a test.
+- Not covered: a choice print leaves open, with no options to list (which Strike becomes the ghostly hand), since the caller writes its effects. Spell swaps, a chosen skill and another deity have one answer each, in `index.json`.
+
 ### Tests first (`test/templates.test.js`)
 
 **Use converted creature fixtures + the actual pfsrd2-data-api template output as expected values.**
