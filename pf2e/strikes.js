@@ -69,7 +69,8 @@ export function strikeRules(json, strikes) {
     const n = `strikes.{app}.${name}`;
     // A group's rank covers its simple and martial weapons and unarmed attacks; its advanced weapons have their own
     // (fighter weapon mastery: "to expert with the advanced weapons in that group", Player Core p. 139).
-    const ranksAs = (c) => [`rank.weapons.${c}`, `rank.${c === 'advanced' ? 'weapon_groups_advanced' : 'weapon_groups'}.${id(mode.weapon_group?.name)}`];
+    // One with no group (a leshy's seedpod) has its category's alone.
+    const ranksAs = (c) => [`rank.weapons.${c}`, ...(mode.weapon_group?.name ? [`rank.${c === 'advanced' ? 'weapon_groups_advanced' : 'weapon_groups'}.${id(mode.weapon_group.name)}`] : [])];
     // .rank is the Strike's rank; .familiar, above 0, makes it count as the next simpler category (fc82.39).
     const simpler = { martial: 'simple', advanced: 'martial' }[category];
     const rank = `${n}.rank`;

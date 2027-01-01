@@ -171,3 +171,116 @@ test('a source with no page: on a trait, an ancestry, a feat or a homemade recor
   assert.deepEqual([step.doc.sources, step.doc.stat_block.creature_type.traits, step.doc.stat_block.defense.automatic_abilities], [ours, [trait], [ability]]);
   clean(step.doc);
 });
+
+// The halfling's to the Nephilim's (fc82.97, second batch).
+const strikesOf = (r) => r.doc().json.stat_block.offense.offensive_actions.filter((a) => a.offensive_action_type === 'attack').map((a) => a.attack);
+
+test('the other Lore feats, and skills that give another only when already trained', () => {
+  for (const [start, skills, lore] of [['511f', ['acrobatics', 'stealth'], 'halfling_lore'], ['f988', ['nature', 'stealth'], 'leshy_lore'], ['73e0', ['athletics', 'survival'], 'orc_lore'], ['d565', ['deception', 'occultism'], 'hag_lore'],
+    ['2e57', ['nature'], 'nature'], ['ace3', ['society'], 'society'], ['7db3', ['deception'], 'legal_lore'], ['152a', ['athletics'], 'athletics'], ['1bf1', ['performance'], 'performance']]) {
+    const r = on(start);
+    assert.deepEqual([...skills, lore].map((s) => r.n(`rank.skills.${s}`) > 0), [...skills, lore].map(() => true), start);
+    // The Fighter's own: Stealth from its heritage and Athletics from its class, never the class's free picks (Acrobatics, Survival).
+    const had = skills.filter((x) => ['stealth', 'athletics'].includes(x)).length;
+    assert.deepEqual([r.n(`feat.${id(1)}.replaced`), r.open.includes(`${id(1)}/skill`)], [had, had > 0], start);
+  }
+  // "If you were already trained" counts a free pick too: Hellspawn does, Hag Lore ("would automatically become trained") doesn't. And its
+  // Legal Lore is new to a Guard who chose Warfare Lore.
+  const swap = { [`${F1.steps[4].id}/skills`]: ['acrobatics', 'deception'], [`${F1.steps[3].id}/lore`]: ['legal_lore', 'warfare_lore'] };
+  const before = F1.steps;
+  F1.steps = before.map((s) => { const [from, to] = swap[s.params.slot] ?? []; return s.params.pick?.value === from && from ? { ...s, params: { ...s.params, pick: { value: to } } } : s; });
+  try {
+    assert.deepEqual(['7db3', 'd565'].map((x) => on(x).n(`feat.${id(1)}.replaced`)), [1, 0]);
+    assert.deepEqual([on('7db3').n('rank.skills.legal_lore'), on('6c2d').graph.names().includes('rank.skills.legal_lore')], [1, false]);
+  } finally { F1.steps = before; }
+  // Nephilim Lore: Intimidation is the Fighter's already, so that pick gives another skill and Diplomacy doesn't.
+  const lore = (s) => on('c758', 1, [['trained', s]]);
+  assert.deepEqual(['diplomacy', 'intimidation'].map((s) => [lore(s).n(`rank.skills.${s}`), lore(s).n('rank.skills.religion'), lore(s).n(`feat.${id(1)}.replaced`)]), [[1, 1, 0], [1, 1, 1]]);
+  // Beast Trainer and Hold Mark have no such rule: what they train is trained before the class.
+  assert.deepEqual([on('0289').n('rank.skills.nature'), on('0289').n('skills.before_class.nature')], [1, 1]);
+  for (const [emblem, skill, tradition] of [['burning_sun', 'diplomacy', 'arcane'], ['deaths_head', 'survival', 'primal'], ['defiled_corpse', 'religion', 'divine'], ['empty_hand', 'intimidation', 'occult']]) {
+    const r = on('611b', 1, [['emblem', emblem]]);
+    assert.deepEqual([r.n(`rank.skills.${skill}`), r.n(`skills.before_class.${skill}`), r.when({ against: `${tradition} spells` }, 'saves.will')], [1, 1, 1], emblem);
+  }
+});
+
+test('unarmed attacks: dice, type, traits, and the Fist that Iron Fists changes', () => {
+  const extra = (start, picks = []) => strikesOf(on(start, 1, picks)).filter((a) => !['fist', 'longsword'].includes(a.weapon)).map((a) => [a.weapon, a.attack_type, a.damage[0].formula, a.damage[0].damage_type, (a.traits ?? []).map((t) => [t.name, t.value].filter(Boolean).join(' ').toLowerCase()).sort()]);
+  assert.deepEqual(extra('1e2c'), [['tusks', 'melee', '1d6+4', 'piercing', ['finesse', 'unarmed']]]);
+  assert.deepEqual(extra('e89f'), [['claw', 'melee', '1d4+4', 'slashing', ['agile', 'finesse', 'unarmed']]]);
+  assert.deepEqual(extra('babf'), [['claw', 'melee', '1d6+4', 'slashing', ['grapple', 'unarmed']]]);
+  const [pod] = extra('3c17');
+  assert.deepEqual(pod.slice(0, 4), ['seedpod', 'ranged', '1d4', 'bludgeoning'], 'no Strength on a ranged attack');
+  assert.ok(pod[4].some((t) => /30/.test(t)), 'its range increment');
+  for (const [pick, die, type, traits] of [['claw', 4, 'slashing', ['agile', 'finesse', 'unarmed', 'versatile p']], ['hoof', 6, 'bludgeoning', ['finesse', 'unarmed']], ['jaws', 6, 'piercing', ['finesse', 'unarmed']], ['tail', 4, 'bludgeoning', ['agile', 'finesse', 'unarmed']]])
+    assert.deepEqual(extra('c76e', [['attack', pick]]), [[pick, 'melee', `1d${die}+4`, type, traits]], pick);
+  assert.deepEqual(extra('c76e'), [], 'none until one is chosen');
+  const fists = (start) => strikesOf(on(start)).filter((a) => a.weapon === 'fist').map((a) => a.traits.map((t) => t.name.toLowerCase()).sort());
+  assert.deepEqual(fists('2f42'), [['agile', 'finesse', 'shove', 'unarmed']]);
+  assert.ok(fists('6c2d')[0].includes('nonlethal') && !fists('6c2d')[0].includes('shove'));
+});
+
+test('weapon dice: Titan Slinger on a sling only, Grasping Reach on a melee weapon only', () => {
+  const die = (start, s, { group, name = 'made' } = {}, weapon = ARMS[1]) => {
+    const p = JSON.parse(JSON.stringify(weapon));
+    Object.assign(p, { name, 'entry-id': `made-die-${name}`, 'game-id': `made-die-${name}` });
+    if (group) p.stat_block.offense.weapon_modes[0].weapon_group.name = group;
+    published.set(p['entry-id'], p);
+    const r = on(start, 1, [], [equip(p)]);
+    return r.when(s, r.graph.names().find((n) => n.startsWith(`strikes.${id(40)}.`) && n.endsWith('.damage.0.die')));
+  };
+  const large = { against: 'Large or larger creatures' };
+  assert.deepEqual([die('59a6', large, { group: 'Sling', name: 'sling' }), die('59a6', large)], [2, 0]);
+  const grasp = { situation: 'in an extended two-handed grasp, a two-handed weapon without reach that deals at least 1d6' };
+  assert.deepEqual([die('430f', grasp, { name: 'blade' }, ARMS[0]), die('430f', grasp)], [-2, 0]);
+});
+
+test('saves, skills and Speed of the second batch', () => {
+  const at = (start, s, ...nodes) => { const r = on(start); return nodes.map((n) => r.when(s, n)); };
+  const saves = ['saves.fortitude', 'saves.reflex', 'saves.will'];
+  for (const start of ['5d52', 'eae9']) assert.deepEqual(at(start, { against: 'emotion effects' }, ...saves), [1, 1, 1], start);
+  assert.deepEqual(at('dd2c', { against: 'mental effects' }, ...saves), [0, 0, 1], 'Called');
+  assert.deepEqual(at('6542', { against: 'sleep effects, and effects that cause or alter dreams' }, ...saves), [2, 2, 2], 'Dream May');
+  for (const [start, name] of [['f0bb', 'Leshy'], ['db74', 'Orc']]) assert.deepEqual(at(start, { situation: `with ${name} Superstition, against a spell or magical effect` }, ...saves), [1, 1, 1], name);
+  const fist = on('ea5b').graph.names().find((n) => /^strikes\..*\.attack$/.test(n));
+  assert.deepEqual(at('ea5b', { situation: 'to Escape' }, 'skills.acrobatics', 'skills.athletics', fist, 'skills.stealth'), [1, 1, 1, 0], 'Musetouched');
+  assert.deepEqual(at('71a6', { situation: 'for initiative' }, 'skills.deception'), [1], 'Harmlessly Cute');
+  assert.deepEqual(at('7e00', { situation: 'to Craft holy water using your blood as one of the ingredients' }, 'skills.crafting'), [4]);
+  // Anchoring Roots: +2, and +4 with the Root Leshy heritage given too.
+  const anchored = { situation: 'while anchored, for your DC against Reposition, Shove, or Trip' };
+  assert.deepEqual([on('d6ed'), on(['d6ed', '7548'])].map((r) => ['saves.fortitude', 'saves.reflex', 'saves.will'].map((n) => r.when(anchored, n))), [[2, 2, 0], [4, 4, 0]]);
+  // Nimble Hooves with Nimble Elf is 5 feet, not 10; with Fleet, a general feat, it is 10.
+  const bare = on('6c2d').n('speed');
+  assert.deepEqual([['0121'], ['b046'], ['0121', 'b046'], ['0121', '594b']].map((s) => on(s).n('speed') - bare), [5, 5, 5, 10]);
+  for (const t of ['acid', 'cold', 'electricity', 'fire', 'sonic']) assert.equal(on('7439', 5, [['damage', t]]).n(`resistances.${t}`), 5, t);
+});
+
+test('innate spells once a day, darkvision, languages and the feats given', () => {
+  assert.deepEqual(innate(on('22ff', 5)), [['Arcane', [[undefined, 1, [['charm', 1463]]]]]]);
+  for (const [name, aonid] of [['bless', 1451], ['bane', 1447]]) assert.deepEqual(innate(on('16ff', 5, [['spell', name]])), [['Divine', [[undefined, 1, [[name, aonid]]]]]]);
+  for (const start of ['4743', '48c3', '27c1']) assert.ok(on(start).held.senses.some((e) => e.id === 'darkvision'), start);
+  assert.ok(on('ace3').held.languages.some((e) => e.id === 'empyrean') && on('ace3').open.includes(`${id(1)}/multilingual/languages`), 'Angelkin');
+  for (const [start, grant] of [['71a6', 'shameless-request'], ['d6ed', 'steady-balance'], ['28d8', 'charming-liar'], ['19d4', 'diehard'], ['7db3', 'lie-to-me'], ['1bf1', 'impressive-performance'], ['c758', 'additional-lore'], ['9fb4', 'adopted-ancestry']])
+    assert.ok(on(start).applications.some((a) => a.path === `${id(1)}/${grant}`), start);
+});
+
+test('picked feats and heritages: each takes what print offers and marks the rest', () => {
+  const made_ = (name, type, traits, extra = {}) => {
+    const p = { name, type, 'entry-id': `made-pick-${name}`, 'game-id': `made-pick-${name}`, [type]: { level: 1, text: '', traits: traits.map((t) => ({ name: t })), ...extra } };
+    published.set(p['entry-id'], p);
+    return p;
+  };
+  const ok = (start, slot, p, level, more) => !on(start, level, [[slot, p]], more).marks.some((m) => m.code === 'not_offered' || m.slot === `${id(1)}/${slot}` && m.kind !== 'info');
+  const general = (name) => made_(name, 'feat', ['General', 'Skill']);
+  assert.deepEqual([ok('0289', 'feat', general('Train Animal')), ok('0289', 'feat', general('Fleet'))], [true, false], 'Beast Trainer');
+  assert.deepEqual([ok('152a', 'feat', general('Quick Jump')), ok('152a', 'feat', general('Cat Fall'))], [true, false], 'Pitborn');
+  const elf = made_('Cavern Elf', 'heritage', [], { ancestry: { name: 'Elf' } });
+  const dwarf = made_('Forge Dwarf', 'heritage', [], { ancestry: { name: 'Dwarf' } });
+  assert.deepEqual([ok('8c77', 'elf-heritage', elf), ok('8c77', 'elf-heritage', dwarf)], [true, false], 'Elf Atavism');
+  assert.deepEqual([ok('ac30', 'lineage-feat', made_('Lin', 'feat', ['Nephilim', 'Lineage']), 5), ok('ac30', 'lineage-feat', made_('Hag', 'feat', ['Changeling', 'Lineage']), 5)], [true, false], 'Scion of Many Planes');
+  // Cultural Adaptability: the adopted ancestry's feats, not your own ancestry's.
+  const adopted = [{ kind: 'choice', id: id(30), v: 1, params: { slot: `${id(1)}/adopted-ancestry/ancestry`, pick: { value: 'gnome' } } }];
+  const own = F1.steps.length && on('6c2d').held['ancestry.feat_traits'][0].id;
+  assert.notEqual(own, 'gnome');
+  assert.deepEqual([ok('9fb4', 'ancestry-feat', made_('G', 'feat', ['Gnome']), 5, adopted), ok('9fb4', 'ancestry-feat', made_('O', 'feat', [own]), 5, adopted)], [true, false]);
+});
