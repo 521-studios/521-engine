@@ -37,9 +37,9 @@ export const switchKey = (k) => {
 };
 // A keyed line's or component's switch as parts() and switches() give it: { against } or { situation }, as written.
 const keyFields = (m) => (m.against === undefined ? {} : m.situation ? { situation: m.against } : { against: m.against });
-// Whether a line or appended component counts: it has no key, or its key is on.
 // An append's where, against the damage's first printed component's data.
 const appendsTo = (where, { components: [first] }) => !where || Object.entries(where).every(([k, v]) => first?.[k] === v || (Array.isArray(first?.[k]) && first[k].includes(v)));
+// Whether a line or appended component counts: it has no key, or its key is on.
 const counts = (m, memo) => m.against === undefined || !!memo.on?.has(keyOf(m));
 const RANK_OPS = ['rank', 'increase'];
 const LEGENDARY = 4;

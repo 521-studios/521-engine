@@ -33,5 +33,5 @@ export default [
   { entry_id: 'a65f2886-a5a7-4dc2-b42b-2ecfa5737a2c', grants: [{ id: 'oversized-throw', level: 1, ref: { id: 'pf2e:feat-attack:oversized_throw' } }] },
   // Raging Athlete
   { entry_id: '20b57c61-d16f-4f43-854a-258a5f511be5', effects: [...['climb', 'swim'].map((s) => ({ target: `speed.${s}`, from: 'speed', bonus_type: 'speed', situation: RAGING })),
-    says('Raging Athlete', 'While you are raging, the DC of High Jumps and Long Jumps decreases by 10. Your distance for a vertical Leap increases to 5 feet vertically, and your distance for a horizontal Leap increases to 15 feet if your Speed is at least 15 feet, and to 20 feet if your Speed is at least 30 feet.')] },
+    says('Raging Athlete', 'While you are raging, the DC of High Jumps and Long Jumps decreases by 10, and you increase your distance on a successful Long Jump by 10 feet. Your distance for a vertical Leap increases to 5 feet vertically, and your distance for a horizontal Leap increases to 15 feet if your Speed is at least 15 feet, and to 20 feet if your Speed is at least 30 feet.')] },
 ];
