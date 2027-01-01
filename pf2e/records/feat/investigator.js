@@ -1,6 +1,6 @@
 // Investigator feats, levels 1 to 10 (Player Core 2 pp. 106-110). Each was read in full; Exploit Blunder and Person of Interest, a reaction and an action of
 // their own, are in review/no_rules.js, and Trap Finder, the Rogue's too, is in feat/rogue.js.
-import { investigation, orCase } from '../../investigator.js';
+import { CASE, investigation, orCase } from '../../investigator.js';
 import { BY_RANK, INT_INSTEAD } from '../../modules.js';
 
 const says = (name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id: name.toLowerCase().replace(/[’']/g, '').replaceAll(' ', '_'), name, text } });
@@ -54,6 +54,8 @@ export default [
   { entry_id: 'cd9bb1e3-2d34-421f-876f-013dea5d9358', effects: [...['ac', 'saves.fortitude', 'saves.reflex', 'saves.will'].map((target) => ({ target, value: 1, bonus_type: 'circumstance', situation: FOE })),
     says('Defensive Stratagem', 'When you use Devise a Stratagem, you can choose a defensive stratagem instead of an attack or skill stratagem after you roll a d20. You can\'t attempt to Strike the target until the start of your next turn. You gain a +1 circumstance bonus to all your defenses against effects caused by the target until the start of your next turn.')] },
   text('76f77d1b-672b-4dc8-9c96-6556ba64b219', 'Whodunnit?', 'When you Pursue a Lead and learn there\'s a larger mystery, you can ask two questions related to your investigation when you open it. The GM must answer truthfully with “yes” or “no,” though if the answer would be misleading or have no practical application to your investigation, the GM can answer “immaterial.” You can\'t use Whodunnit? more than once for the same lead, even across different days.'),
+  // Just One More Thing, p. 110: "double your investigation bonus", on the checks it can reroll (Demoralize, Coerce, Feint, Lie, Request, Gather Information, Make an Impression).
+  { entry_id: '4037c42a-831b-41a0-90d1-5d92b2f79e7d', effects: ['deception', 'diplomacy', 'intimidation'].flatMap((s) => [[2, 1], [4, 9]].map(([value, level]) => ({ target: `skills.${s}`, value, level, bonus_type: 'circumstance', situation: `to reroll a check with Just One More Thing, ${CASE}` }))) },
   // Ongoing Strategy, p. 110: as many as strategic strike's dice, 3 at 10th level, on the Strikes strategic strike can be on.
   { entry_id: 'dc3e205f-a33b-4c85-beed-d9b038a2a397', effects: [
     ...['usual', 'club'].map((stratagem) => ({ target: 'strikes.*.*.damage', op: 'append', id: `ongoing_${stratagem}`, value: { count: 0, die: 0, flat: 1, type: 'precision', ongoing: true }, where: { stratagem }, situation: PLAIN, ...(stratagem === 'club' ? { if_on: ['31b7af2a-80ae-4064-beeb-6950fd60bf01'] } : {}) })),

@@ -16,7 +16,7 @@ const INVESTIGATOR = read('classes/player_core_2/investigator');
 const all = (dir, names) => Object.fromEntries(names.split(' ').map((n) => [n, read(`${dir}/${n}`)]));
 const METHODS = { ...all('subclasses/player_core_2', 'alchemical_sciences empiricism forensic_medicine interrogation'), esoterica: read('subclasses/divine_mysteries/esoterica'), old: read('subclasses/advanced_players_guide/empiricism') };
 const FEATS = all('feats/player_core_2', 'alchemical_discoveries athletic_strategist certain_strategem detectives_readiness eliminate_red_herrings exploit_blunder flexible_studies forensic_acumen known_weaknesses lie_detector ongoing_investigation person_of_interest scalpels_point shared_stratagem solid_lead strategic_assessment takedown_expert thats_odd trap_finder underworld_investigator');
-const LATER = all('feats/player_core_2', 'predictive_purchase thorough_research clue_them_all_in defensive_stratagem whodunnit ongoing_strategy');
+const LATER = all('feats/player_core_2', 'predictive_purchase thorough_research clue_them_all_in defensive_stratagem whodunnit ongoing_strategy just_one_more_thing');
 const PRESCIENT = all('feats/player_core', 'prescient_planner prescient_consumable');
 const SKILL = all('feats/player_core', 'battle_medicine no_cause_for_alarm cat_fall assurance additional_lore intimidating_glare untrained_improvisation alchemical_crafting');
 const ARMS = all('weapons/player_core', 'fist sap rapier mace greatclub staff dagger longsword shortbow javelin');
@@ -188,7 +188,7 @@ test('levels 6 to 10: each is read and in its slot with no mark, and what it say
     const r = investigator({ level: 10, more: [[at(`investigator-feat-${f.feat.level}`), refOf(f)]] });
     assert.deepEqual([wrong(r), unread(r)], [[], []], k);
     const said = texts(r)[f.name];
-    assert.equal(said === undefined, k === 'ongoing_strategy', k);
+    assert.equal(said === undefined, ['ongoing_strategy', 'just_one_more_thing'].includes(k), k);
     for (const s of (said ?? '').split(/(?<=\.) /).filter(Boolean)) assert.ok(plain(f.feat.text).includes(plain(s)), `${k}: ${s}`);
   }
   const bought = investigator({ level: 10, feats: [LATER.predictive_purchase] }).doc().json.character.feats.map((x) => x.feat.name);
@@ -210,4 +210,11 @@ test('Ongoing Strategy: a flat number of precision damage, as many as strategic 
   const clubs = investigator({ level: 10, equip, feats: [LATER.ongoing_strategy, FEATS.takedown_expert] });
   assert.match(strikes(clubs, plain)['mace melee'], /3 precision$/);
   assert.doesNotMatch(Object.values(strikes(clubs)).join(), /precision/);
+});
+
+test('Just One More Thing: twice the investigation bonus on the reroll, not on top of it', () => {
+  const r = investigator({ level: 10, feats: [LATER.just_one_more_thing] });
+  const reroll = `to reroll a check with Just One More Thing, ${CASE}`;
+  const gains = (x) => [[CASE], [reroll], [CASE, reroll]].map((s) => r.n(x, ...s) - r.n(x));
+  assert.deepEqual(['deception', 'diplomacy', 'intimidation', 'society'].map((s) => gains(`skills.${s}`)), [[2, 4, 4], [2, 4, 4], [2, 4, 4], [2, 0, 2]]);
 });

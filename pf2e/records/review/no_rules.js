@@ -167,7 +167,6 @@ export default [
   // Investigator feats, levels 6 to 10 (Player Core 2 pp. 109-110, fc82.99): actions of their own; and Prescient Consumable (Player Core p. 260), which Predictive Purchase gives.
   { entry_id: 'bfe652fa-9e90-48ef-afc0-0309261473bb', name: 'Prescient Consumable' },
   { entry_id: '202a1bcb-6eb0-4bac-9f8d-1704c2d5ba9e', name: 'Connect the Dots' },
-  { entry_id: '4037c42a-831b-41a0-90d1-5d92b2f79e7d', name: 'Just One More Thing' },
   { entry_id: '3ea70adf-8dc7-40d4-9f20-89986b8e2923', name: 'Suspect of Opportunity' },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
