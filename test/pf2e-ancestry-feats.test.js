@@ -8,6 +8,8 @@ import { characterDocument } from '../pf2e/character.js';
 import { MODULES } from '../pf2e/modules.js';
 import { mergeOverlay, overlayFor, ownRecord } from '../pf2e/records.js';
 import { OVERLAYS } from '../pf2e/records/index.js';
+import { checkUserRecord } from '../src/user.js';
+import { applyStep } from '../pf2e/apply.js';
 import ancestryFeats from '../pf2e/records/feat/ancestry.js';
 import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 import { RECORDS } from './fixtures/character/pf2e-records.js';
@@ -135,4 +137,33 @@ test('senses, familiars and rules with no number', () => {
   assert.ok(on('4a4f').doc().json.character.familiar, 'Animal Accomplice');
   for (const [start, name] of [['6c2d', 'Dwarven Doughtiness'], ['1b06', 'Rock Runner'], ['350b', 'Defy the Darkness'], ['5ae5', 'Animal Elocutionist'], ['8b0e', 'Vandal']]) assert.ok(says(on(start), name), name);
   assert.ok(on('a49c').applications.some((a) => a.path === `${id(1)}/ride`), 'Rough Rider');
+});
+
+// Our own text has a source with no page and no errata, "Masterwork Tools", and no book record (i7w5e).
+test('a source with no page: on a trait, an ancestry, a feat or a homemade record, nothing fails or prints "undefined"', () => {
+  const ours = [{ name: 'Masterwork Tools', type: 'source' }];
+  const clean = (x) => assert.doesNotMatch(JSON.stringify(x), /undefined|pg\. ?"|"page":null/);
+  const trait = { name: 'Magical Tradition', type: 'trait', sources: ours };
+  const feat = { name: 'Ours', type: 'feat', 'entry-id': 'made-ours', 'game-id': 'made-ours', sources: ours, feat: { level: 1, text: 'You glow.', traits: [{ name: 'General' }, trait] } };
+  const record = mergeOverlay(feat, null);
+  assert.deepEqual([record.json.sources, record.not_encoded], [ours, ["Ours: its rules aren't read yet"]], 'as any other unread feat');
+  published.set('made-ours', feat);
+  const r = on('6c2d', 1, [], [{ kind: 'give', id: id(2), v: 1, params: { record: refOf(feat), level: 1 } }]);
+  assert.ok(r.applications.some((a) => a.path === id(2)));
+  assert.deepEqual(r.marks.filter((m) => m.kind === 'fault'), []);
+  clean(r.doc().json);
+  // As the ancestry's and the heritage's source it goes on the document once, as it is.
+  const swapped = (ref) => { const x = recordFor(ref); return ['ancestry', 'heritage'].includes(x?.json?.type ?? x?.type) || x?.json?.ancestry ? { ...x, json: { ...x.json, sources: ours } } : x; };
+  const doc = characterDocument(build(known.get('pf2e:rules:character'), F1.steps, swapped, { registry: REGISTRY, lists: LISTS }), { name: 'X' }).json;
+  assert.deepEqual(doc.stat_block.sources.filter((s) => s.name === 'Masterwork Tools'), ours);
+  clean(doc);
+  // A homemade record with it is accepted.
+  assert.deepEqual(checkUserRecord({ id: 'mine', name: 'Mine', type: 'feat', level: 1, json: { name: 'Mine', sources: ours } }).errors, []);
+  // On a creature: a trait and an ability with it survive an equip and a level step.
+  const ability = { name: 'Glow', type: 'stat_block_section', subtype: 'ability', text: 'It glows.', sources: ours, traits: [trait] };
+  const creature = { name: 'Made', sources: ours, stat_block: { creature_type: { level: 1, traits: [trait] }, statistics: { str: 2, dex: 1, con: 1, int: 0, wis: 0, cha: 0 }, defense: { ac: { value: 16 }, automatic_abilities: [ability] }, gear: [], offense: { offensive_actions: [] } } };
+  const step = applyStep(creature, { kind: 'equip', id: 'a1', v: 1, params: { item: { name: 'Leather', aonid: 4, 'game-obj': 'Armor', sources: ours, stat_block: { defense: { ac_bonus: { bonus_value: 1 }, dex_cap: { bonus_cap: 4 } } } } } });
+  assert.equal(step.status, 'applied', step.reason);
+  assert.deepEqual([step.doc.sources, step.doc.stat_block.creature_type.traits, step.doc.stat_block.defense.automatic_abilities], [ours, [trait], [ability]]);
+  clean(step.doc);
 });

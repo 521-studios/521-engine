@@ -12,7 +12,8 @@ const ONE_TWO = [1, 1, 1, 2, 2];
 const SAVES = ['fortitude', 'reflex', 'will'];
 // "Choose a skill you're trained in": the pick has no number of its own on the sheet. "Each time, choose a different
 // skill": one distinct group for both editions.
-const assurance = (entry_id) => ({ entry_id, choices: [{ id: 'skill', level: 1, from: { list: 'skills' }, made: 'skill', when: { node: 'rank.skills.{pick}', min: 1 }, distinct: 'assurance', text: "Choose a skill you're trained in." }] });
+const assurance = (entry_id) => ({ entry_id, choices: [{ id: 'skill', level: 1, from: { list: 'skills' }, made: 'skill', when: { node: 'rank.skills.{pick}', min: 1 }, distinct: 'assurance', text: "Choose a skill you're trained in." }],
+  not_encoded: ['Assurance: "You can forgo rolling a skill check for that skill to instead receive a result of 10 + your proficiency bonus (do not apply any other bonuses, penalties, or modifiers)." Not on the sheet'] });
 
 export default [
   // Additional Lore, p. 252. "At 3rd, 7th, and 15th levels, you gain an additional skill increase you can apply only to the chosen Lore subcategory."
