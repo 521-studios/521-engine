@@ -946,6 +946,8 @@ function applyOperation(statBlock, rv, eff) {
   if (!op) throw new Error(`template operation ${eff.operation} is not supported yet`);
   // A flat check's DC is fixed, not one of the creature's (1exr); its text stays with it.
   if (rv.key === 'dc' && rv.parent?.save_type === 'Flat Check') return;
+  // A damage entry a rune added names it (rune): striking replaces the number of the weapon's own dice, not of these (1n3n5).
+  if (eff.operation === 'replace' && typeof rv.parent?.rune === 'string') return;
   op(statBlock, rv, eff);
 }
 const ACCUMULATING = new Set(['add_item', 'remove_item', 'add_modifier', 'fill']);

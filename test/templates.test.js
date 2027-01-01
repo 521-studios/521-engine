@@ -1335,3 +1335,14 @@ test('an AC note that gives the whole AC moves with it, and a bonus or a page nu
   assert.deepEqual(names(applyTemplate(elite.creature, WEAK)), notes, 'Weak takes the 2 back');
   assert.deepEqual(names(applyStep(doc, { id: '01', v: 1, on: true, kind: 'bonus', params: { target: '/stat_block/defense/ac/value', amount: 2, on: 'value' } }).doc), up, 'as a change by hand does');
 });
+
+test("a replace leaves a rune's damage alone: Flaming and Striking in either order (qn7m4)", () => {
+  const sword = { name: 'Longsword', stat_block: { offense: { weapon_modes: [{ weapon_type: 'Melee', damage: [{ damage_type: 'slashing', dice_count: 1, die_size: 8, formula: '1d8' }] }] } } };
+  const DAMAGE = '$.offense.weapon_modes[*].damage';
+  const rune = (...effects) => ({ name: 'Rune', monster_template: { changes: [{ change_category: 'rune', effects }] } });
+  const flaming = rune({ operation: 'add_item', target: DAMAGE, item: { damage_type: 'fire', formula: '1d6', dice_count: 1, die_size: 6, rune: 'flaming' } });
+  const striking = (value) => rune({ operation: 'replace', target: `${DAMAGE}[*].dice_count`, value });
+  const dice = (...runes) => runes.reduce((doc, r) => applyTemplate(doc, r), sword).stat_block.offense.weapon_modes[0].damage.map((d) => `${d.dice_count}d${d.die_size} ${d.damage_type}`);
+  for (const runes of [[striking(2), flaming], [flaming, striking(2)]]) assert.deepEqual(dice(...runes), ['2d8 slashing', '1d6 fire']);
+  assert.deepEqual(dice(striking(2), flaming, striking(3)), ['3d8 slashing', '1d6 fire']);
+});
