@@ -1,0 +1,209 @@
+{
+ "data_commit": "dfda0d56a3560e2f8233d0c88ad21b414b2f98e2",
+ "creatures": [
+  "npcs/npc_core/noble.json",
+  "npcs/gamemastery_guide/noble.json",
+  "monsters/monster_core/wolf.json",
+  "monsters/bestiary/adult_red_dragon.json",
+  "monsters/monster_core/ghost_commoner.json",
+  "monsters/bestiary/skeleton_guard.json"
+ ],
+ "more_creatures": [
+  "monsters/battlecry/apprentice_magician_clique.json",
+  "monsters/draconic_codex/adamantine_archdragon.json",
+  "monsters/draconic_codex/conspirator_archdragon.json",
+  "monsters/draconic_codex/cinder_archdragon.json"
+ ],
+ "spells": [
+  "spells/player_core_2/gale_blast.json",
+  "spells/player_core_2/scatter_scree.json",
+  "spells/player_core/ignition.json",
+  "spells/rage_of_elements/needle_darts.json",
+  "spells/player_core_2/spout.json",
+  "spells/rage_of_elements/timber.json"
+ ],
+ "answers": [
+  {
+   "name": "frostbite becomes Gale Blast",
+   "template": "monster_templates/rage_of_elements/air.json",
+   "creature": "monsters/monster_core/lich.json",
+   "selections": [
+    {
+     "id": "c3/e0",
+     "spell_swaps": [
+      {
+       "from": "frostbite",
+       "replacement_entry_id": "dc32fe22-7c32-4ca2-a01b-6d022e996619"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "frostbite becomes Scatter Scree",
+   "template": "monster_templates/rage_of_elements/earth.json",
+   "creature": "monsters/monster_core/lich.json",
+   "selections": [
+    {
+     "id": "c4/e0",
+     "spell_swaps": [
+      {
+       "from": "frostbite",
+       "replacement_entry_id": "1f9b68e5-2540-4be4-8c99-c34fad2d3b41"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "frostbite becomes Ignition",
+   "template": "monster_templates/rage_of_elements/fire.json",
+   "creature": "monsters/monster_core/lich.json",
+   "selections": [
+    {
+     "id": "c4/e0",
+     "spell_swaps": [
+      {
+       "from": "frostbite",
+       "replacement_entry_id": "fafb5092-a436-4579-b0c4-73c3bc8dcf37"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "frostbite becomes Needle Darts",
+   "template": "monster_templates/rage_of_elements/metal.json",
+   "creature": "monsters/monster_core/lich.json",
+   "selections": [
+    {
+     "id": "c5/e0",
+     "spell_swaps": [
+      {
+       "from": "frostbite",
+       "replacement_entry_id": "60c02837-47a1-4c19-adcf-e3821bc60b27"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "frostbite becomes Spout",
+   "template": "monster_templates/rage_of_elements/water.json",
+   "creature": "monsters/monster_core/lich.json",
+   "selections": [
+    {
+     "id": "c5/e0",
+     "spell_swaps": [
+      {
+       "from": "frostbite",
+       "replacement_entry_id": "6c7e1f25-bf00-4286-9070-6300d71734fe"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "frostbite becomes Timber",
+   "template": "monster_templates/rage_of_elements/wood.json",
+   "creature": "monsters/monster_core/lich.json",
+   "selections": [
+    {
+     "id": "c4/e0",
+     "spell_swaps": [
+      {
+       "from": "frostbite",
+       "replacement_entry_id": "c8843714-7232-498f-b32a-ddbf595ddf1a"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the official bully, with Legal Lore",
+   "template": "monster_templates/npc_core/corrupt.json",
+   "creature": "npcs/npc_core/noble.json",
+   "selections": [
+    {
+     "id": "c2/e0",
+     "skill": "Legal Lore"
+    }
+   ]
+  },
+  {
+   "name": "Another deity, Iomedae",
+   "template": "monster_families/bestiary_3/divine_warden.json",
+   "creature": "monsters/bestiary/iron_golem.json",
+   "selections": [
+    {
+     "id": "c8/e0",
+     "option_indices": [
+      1
+     ],
+     "record": {
+      "entry_id": "3891d44f-9bed-4961-be69-4806881d99ae",
+      "game_id": "5785cd4d6b24098375dde6b533da86ec",
+      "version": "1.0",
+      "name": "Iomedae (The Inheritor)"
+     },
+     "answers": {
+      "domains": [
+       {
+        "entry_id": "ad4a93f0-72fa-4062-9431-126808c5853c",
+        "game_id": "5ab131eee9e2f58e18a8c96f6ad829f7",
+        "version": "1.0",
+        "name": "Might"
+       },
+       {
+        "entry_id": "903692bb-93ca-4fd8-a003-569bbcfd4179",
+        "game_id": "55d2f945d19792664d33b6e129df806c",
+        "version": "1.0",
+        "name": "Zeal"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Another deity, Iomedae",
+   "template": "monster_families/monster_core_2/divine_warden.json",
+   "creature": "monsters/bestiary/iron_golem.json",
+   "selections": [
+    {
+     "id": "c7/e0",
+     "option_indices": [
+      1
+     ],
+     "record": {
+      "entry_id": "129591e6-6db8-410e-bedb-b4052fefced0",
+      "game_id": "3326c3992906c320dbecae9e5efd0060",
+      "version": "1.0",
+      "name": "Iomedae (The Inheritor)"
+     },
+     "answers": {
+      "domains": [
+       {
+        "entry_id": "e29b48dc-b7d8-46f1-b3b5-80a2bf1c51cc",
+        "game_id": "afe324a4e448d66222555772bfa74e33",
+        "version": "1.0",
+        "name": "Might"
+       },
+       {
+        "entry_id": "0061cd71-9f93-4848-9f07-b77d93ea4205",
+        "game_id": "f6f8d062b8e2c6dd78dae8282c8d605a",
+        "version": "1.0",
+        "name": "Zeal"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "unchanged": {
+  "monster_templates/book_of_the_dead/vampire.json c4/e5 option 0 (except cold iron)": "bd_521Studios-rqxu: the data adds the exception to the resistance itself, not to its list, so it lands nowhere",
+  "monster_templates/book_of_the_dead/vampire.json c4/e5 option 1 (except silver)": "bd_521Studios-rqxu: the data adds the exception to the resistance itself, not to its list, so it lands nowhere",
+  "monster_templates/book_of_the_dead/vampire.json c4/e5 option 2 (except wood)": "bd_521Studios-rqxu: the data adds the exception to the resistance itself, not to its list, so it lands nowhere"
+ }
+}
