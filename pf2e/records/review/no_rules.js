@@ -266,4 +266,17 @@ export default [
   // The Wellspring Mage's (Secrets of Magic p. 249):
   { entry_id: '5a6662d6-3ac3-4263-a3b4-a97b14d2235f', name: 'Urgent Upwelling' },
   { entry_id: 'adc696b3-bd3c-4004-b567-31e4c0c6571e', name: 'Interfering Surge' },
+  // Dwarf, gnome and goblin feats, levels 1 to 5 (Player Core pp. 44-57, fc82.97). What each does is inside its own action, reaction or
+  // activity, or is a number of something that isn't on the sheet: another creature's Speed, an object's Hardness, a Focus Point spent.
+  { entry_id: '0438acbf-fdb5-467d-8d98-1fc4c5164958', name: 'Boulder Roll' },
+  { entry_id: '8352e69d-eae9-41ff-b1cd-19ab17b019b8', name: 'Dwarven Reinforcement' },
+  { entry_id: 'c873e4f0-efb7-4c01-94ec-c4253d939add', name: 'Razzle-Dazzle' },
+  { entry_id: '4dd6a942-1abc-4997-b0b1-a66f22df169e', name: 'Energized Font' },
+  { entry_id: 'c0ab3682-054a-4df0-bdff-4544c9340aa2', name: 'Project Persona' },
+  { entry_id: 'eec5a7cf-ce54-45fe-b37b-2e254e860cf4', name: 'Goblin Scuttle' },
+  { entry_id: '3285dcf2-ef7e-4b0a-88b4-b9a096bb3ab9', name: 'Goblin Song' },
+  { entry_id: '73fcec9c-c591-46d6-be13-720a7934e671', name: 'Junk Tinker' },
+  { entry_id: '15312e57-be83-4dc4-b4ec-9f08a4cc163d', name: 'Very Sneaky' },
+  { entry_id: '42e042c4-666e-4fc0-95b4-b2894ce77359', name: 'Kneecap' },
+  { entry_id: '2edc0142-bbc0-4cdc-8733-cd94c3f740ff', name: 'Loud Singer' },
 ];

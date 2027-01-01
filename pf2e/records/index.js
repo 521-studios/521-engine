@@ -73,6 +73,7 @@ import toughness from './feat/toughness.js';
 import naturalAmbition from './feat/natural_ambition.js';
 import generalAndSkill from './feat/general_and_skill.js';
 import fighterHumanElf from './feat/fighter_human_elf.js';
+import ancestryFeats from './feat/ancestry.js';
 import rogueFeats from './feat/rogue.js';
 import wizardFeats from './feat/wizard.js';
 import bardFeats from './feat/bard.js';
@@ -80,6 +81,6 @@ import noRules from './review/no_rules.js';
 
 export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir, ...playerCoreHeritages, ...playerCoreAncestries, ...heritageAttacks, ...witchsArmaments,
   climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, fistLegacy, ...shieldBash, ...animalAttacks, ...swimmingAnimalForms, ...companionAdvancements, ...animalCompanions,
-  ...barding, fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, wizard, ...wizardFeatures, ...wizardSubclasses, bard, ...bardFeatures, ...muses, cleric, ...clericFeatures, ...doctrines, ...clericFeats, witch, ...witchFeatures, ...witchFeats, druid, ...druidFeatures, ...druidFeats, ranger, ...rangerFeatures, ...edges, ...vindicator, ...avenger, warriorOfLegend, ...seneschal, ...battleHarbinger, ...warMage, ...runelord, ...elementalist, ...flexibleSpellcaster, ...wellspringMage, ...elementalSchools, ...rangerFeats, ...snareFeats, ...companion, ...familiar, ...familiarAbilities, ...specificFamiliars, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...rogueFeats, ...bardFeats, ...wizardFeats];
+  ...barding, fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, wizard, ...wizardFeatures, ...wizardSubclasses, bard, ...bardFeatures, ...muses, cleric, ...clericFeatures, ...doctrines, ...clericFeats, witch, ...witchFeatures, ...witchFeats, druid, ...druidFeatures, ...druidFeats, ranger, ...rangerFeatures, ...edges, ...vindicator, ...avenger, warriorOfLegend, ...seneschal, ...battleHarbinger, ...warMage, ...runelord, ...elementalist, ...flexibleSpellcaster, ...wellspringMage, ...elementalSchools, ...rangerFeats, ...snareFeats, ...companion, ...familiar, ...familiarAbilities, ...specificFamiliars, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...ancestryFeats, ...rogueFeats, ...bardFeats, ...wizardFeats];
 // Published feats, heritages and subclasses reviewed as needing nothing on the sheet (fc82.39).
 export const NO_RULES = noRules;

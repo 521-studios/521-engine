@@ -1,7 +1,7 @@
 // Fighter, human and elf feats, levels 1 to 5 (Player Core pp. 48, 63-64, 140-144, fc82.39 PR 3). Each was read in
 // full; those that need nothing on the sheet are in review/no_rules.js.
 import { ALREADY_TRAINED } from '../../modules.js';
-import { RECALL_KNOWLEDGE } from '../../rules.js';
+import { innateCantrip, RECALL_KNOWLEDGE } from '../../rules.js';
 
 const INNATE_WAIT = 'waits for class spellcasting, so the spell you choose isn\'t on the sheet';
 const SAVES = ['fortitude', 'reflex', 'will'];
@@ -93,7 +93,7 @@ export default [
   // Nimble Elf, p. 48.
   { entry_id: 'b0466059-56f3-4448-9179-c495c729585b', effects: [{ target: 'speed', value: 5 }] },
   // Otherworldly Magic, p. 48, Adapted Cantrip, p. 63, and Adaptive Adept, p. 64.
-  { entry_id: '6b462f1f-b874-49f2-bfa3-c66fc95356bb', not_encoded: [`Otherworldly Magic: an arcane cantrip of your choice as an innate spell ${INNATE_WAIT}`] },
+  { entry_id: '6b462f1f-b874-49f2-bfa3-c66fc95356bb', choices: [innateCantrip('arcane', 'Choose one cantrip from the arcane spell list. You can cast this cantrip as an arcane innate spell at will.')] },
   { entry_id: '53c928c0-045d-443d-968e-a68d6c63aa10', not_encoded: [`Adapted Cantrip: a cantrip from another tradition ${INNATE_WAIT}`] },
   { entry_id: 'f7c7acc5-c141-4cf5-a979-d310a2634fa8', not_encoded: [`Adaptive Adept: a cantrip or 1st-rank spell from another tradition ${INNATE_WAIT}`] },
   // Point Blank Stance, p. 140.

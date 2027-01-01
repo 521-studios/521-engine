@@ -3,6 +3,9 @@ import { ARMOR_CHECK, ARMOR_SPEED, DEX_CAP, PROFICIENCY, WHEN_NODE } from './mod
 import { ARMOR_RESISTANCE_RUNES, RESISTANCES, SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
 import { baseRune, itemRunes, propertyRuneEntries } from './apply.js';
 
+// Unburdened Iron (Player Core p. 44): "Ignore the reduction to your Speed from any armor you wear."
+const UNBURDENED_IRON = '671f060c-db67-4c54-822f-06bcd0581302';
+
 const CATEGORIES = ['unarmored', 'light', 'medium', 'heavy', 'barding']; // barding: a companion's (pf2e/barding.js)
 const SPEED_NODES = () => ['speed', ...SPEEDS.map((t) => `speed.${t}`)];
 const RARITIES = ['common', 'uncommon', 'rare', 'unique'];
@@ -86,7 +89,7 @@ export function armorRules(published) {
     // No printed Strength value is never met: left out, not Infinity, which JSON would turn into null.
     const strength = sb.statistics?.strength_requirement?.remastered_value;
     const args = Number.isFinite(strength) ? { penalty, strength } : { penalty };
-    for (const s of SPEED_NODES()) out.effects.push({ target: s, compute: ARMOR_SPEED, args });
+    for (const s of SPEED_NODES()) out.effects.push({ target: s, compute: ARMOR_SPEED, args, if_off: [UNBURDENED_IRON] });
   }
   const traits = (sb.traits ?? []).map((t) => String(t?.name ?? '').toLowerCase()).filter((t) => t && !RARITIES.includes(t));
   // Hindering: "a -5 penalty to all your Speeds (to a minimum of a 5-foot Speed). This is separate from and in addition

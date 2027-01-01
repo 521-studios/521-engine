@@ -2,7 +2,7 @@
 // (Player Core pp. 43-83, fc82.40). Each was read in full. The six ancestries' own numbers come from print. A rule that
 // changes no number is an automatic ability named for its heritage, as print gives it no name (doc 14 §11, fc82.14).
 import { HALF_LEVEL_MIN_1 } from '../../modules.js';
-import { COMMON_LANGUAGES, UNCOMMON_LANGUAGES } from '../../rules.js';
+import { COMMON_LANGUAGES, innateCantrip, UNCOMMON_LANGUAGES } from '../../rules.js';
 
 const SAVES = ['fortitude', 'reflex', 'will'];
 const add = (target, id, name, extra = {}) => ({ target, op: 'add', entry: { id, name }, ...extra });
@@ -20,6 +20,7 @@ const better = (save, id, text, more) => ({ target: `degrees.saves.${save}`, op:
 const trained = (skill) => [{ target: `rank.skills.${skill}`, op: 'rank', value: 1 }, { target: `skills.before_class.${skill}`, op: 'rank', value: 1 }];
 const feat = (id, name, entry_id, game_id, page, kind, more = {}) => ({ id, level: 1, feat_kind: kind, ref: { name, entry_id, game_id, version: '1.0', book: 'Player Core', page }, ...more });
 const attack = (id) => ({ id, ref: { id: `pf2e:heritage-attack:${id}` } });
+const WELLSPRING = 'heritage.wellspring_gnome.tradition';
 const HEAT = 'You treat environmental heat effects as if they were one step less extreme (incredible heat becomes extreme, extreme heat becomes severe, and so on).';
 const COLD = 'You treat environmental cold effects as if they were one step less extreme (incredible cold becomes extreme, extreme cold becomes severe, and so on).';
 // Rock Dwarf and Root Leshy print the same +2 on two DCs and on saves; each DC is 10 + its save.
@@ -49,7 +50,7 @@ export default [
   { entry_id: '80e8ab13-3762-4c31-9133-2630a7154adf', effects: [circumstance('skills.stealth', 2, { situation: 'after shifting your coloration to match your surroundings' })] },
   // Fey-touched. It keeps the gnome and humanoid traits.
   { entry_id: '17eca4ab-5c39-48d7-af15-2bfc3c79edc7', effects: [add('traits', 'fey', 'Fey')],
-    not_encoded: ["Fey-touched Gnome: a primal cantrip of your choice as an innate spell, which you can change once per day, waits for class spellcasting, so it isn't on the sheet"] },
+    choices: [innateCantrip('primal', 'Choose one cantrip from the primal spell list. You can cast this spell as a primal innate spell at will. You can change this cantrip to a different one from the same list once per day by meditating for 10 minutes.')] },
   // Sensate.
   { entry_id: '02cef1f5-0ee6-4ea1-83cd-95b7f1818ef3',
     effects: [{ target: 'senses', op: 'add', entry: { id: 'scent', name: 'Scent', acuity: 'imprecise', range: 30 } },
@@ -59,8 +60,10 @@ export default [
   { entry_id: '03ad7986-64c3-40ba-9067-ba7f456700f3', effects: [DARKVISION] },
   // Wellspring.
   { entry_id: '978d0095-81ab-4641-bec1-ea6ccbf470f8',
-    not_encoded: ["Wellspring Gnome: an arcane, divine or occult cantrip of your choice as an innate spell waits for class spellcasting, so it isn't on the sheet",
-      'Wellspring Gnome: "Whenever you gain a primal innate spell from a gnome ancestry feat, change its tradition from primal to your chosen tradition." Not on the sheet'] },
+    nodes: { [WELLSPRING]: { list: true } },
+    choices: [{ id: 'tradition', level: 1, options: ['arcane', 'divine', 'occult'], text: 'Choose arcane, divine, or occult.', effects: [{ target: WELLSPRING, op: 'add', entry: { id: '{pick}' } }] },
+      innateCantrip({ list: WELLSPRING }, "You gain one cantrip from that magical tradition's spell list. You can cast this spell as an innate spell at will, as a spell of your chosen tradition.")],
+    not_encoded: ['Wellspring Gnome: "Whenever you gain a primal innate spell from a gnome ancestry feat, change its tradition from primal to your chosen tradition." Not on the sheet'] },
 
   // Goblin, p. 55.
   // Charhide.
