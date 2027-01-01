@@ -7,7 +7,8 @@ const field = (entry_id, name, text, traits, rest = {}) => ({ entry_id, encodes:
 
 export default [
   // "splash damage equal to your Intelligence modifier (minimum 1) instead of the normal amount", on any bomb with the splash trait.
-  field('4e22b5a4-453e-4a35-b939-0956e872ceb6', 'Bomber', 'Two common 1st-level alchemical bombs.', ['bomb'], { effects: [{ target: 'alchemy.splash', value: 1, level: 5 }] }),
+  field('4e22b5a4-453e-4a35-b939-0956e872ceb6', 'Bomber', 'Two common 1st-level alchemical bombs.', ['bomb'], {
+    grants: ['cold', 'electricity', 'fire'].map((type) => ({ id: `versatile-vial-${type}`, level: 1, shown_while: 'alchemy.bomber_vials', ref: { id: `pf2e:alchemy:versatile-vial-${type}` } })), effects: [{ target: 'alchemy.bomber_vials', value: 1 }, { target: 'alchemy.splash', value: 1, level: 5 }] }),
   field('914a6a2e-4ebf-426a-bdb7-5f8127c5c997', 'Chirurgeon', 'Two common 1st-level alchemical elixirs with the healing trait.', ['elixir', 'healing'], { effects: [{ target: 'alchemy.crafting_for_medicine', value: 1 }] }),
   field('7bcf7f09-50f5-4c1c-870d-3ba42764b61c', 'Mutagenist', 'Two common 1st-level alchemical mutagens.', ['mutagen'], { nodes: { 'alchemy.int_floor': { base: 0, data: { min: 0 } } }, effects: [{ target: 'alchemy.int_floor', from: 'attributes.int' },
     { target: 'alchemy.mutagen_hp', from: 'alchemy.int_floor' }, { target: 'alchemy.mutagen_hp', compute: HALF, args: { node: 'level' } }] }),

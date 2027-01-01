@@ -17,7 +17,8 @@ export function familiarSection({ result, graph, value, live, picked, spellcasti
   // A pet "uses 3 + your level", whatever you cast with.
   const { attribute } = kind === 'pet' ? {} : spellcasting.find((c) => c.class === giver?.record.name) ?? spellcasting[0] ?? {};
   const casting = attribute ? value(`attributes.${attribute}`) : 0;
-  const keen = level + Math.max(3, casting);
+  // Alchemical Familiar: your Intelligence modifier for these three, the Skilled ability's skills aside.
+  const keen = level + Math.max(3, casting, value(`${kind}.intelligence`) > 0 ? value('attributes.int') : 0);
   // "Equal to yours before applying circumstance or status bonuses or penalties": by type, a switched-on one's too.
   const yours = (n) => graph.explain(n).modifiers.filter((m) => m.kept !== false && ['circumstance', 'status'].includes(m.bonus_type)).reduce((v, m) => v - m.value, value(n));
 

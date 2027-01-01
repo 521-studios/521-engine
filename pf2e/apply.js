@@ -401,7 +401,7 @@ const weaponGear = (g) => !g.links?.length || g.links.some((l) => l?.['game-obj'
 // (pf2e/character.js), so a character's Strike and a Monster Lab creature's read the same.
 // Reload (yf4yg, 521-Architect), after Range as print writes it: the number for 'action' or no unit, else the value and
 // unit ('1 minute', a Backpack Ballista's). A character's from 1 (#151); a creature's from 0 (zero), as most printed bows have it.
-export function strikeTraits(item, mode, kind, { zero = false, far = false } = {}) {
+export function strikeTraits(item, mode, kind, { zero = false, far = false, range = mode.range?.range } = {}) {
   // A printed Strike never lists its weapon's rarity (none of the 9,140 in pfsrd2-data does).
   const traits = mode.own_traits ? [] : copy(item.stat_block.traits ?? []).filter((t) => !RARITIES.includes(lower(t?.name)));
   for (const t of Array.isArray(mode.traits) ? mode.traits : []) if (!traits.some((x) => lower(x?.name) === lower(t?.name))) traits.push(copy(t));
@@ -417,7 +417,7 @@ export function strikeTraits(item, mode, kind, { zero = false, far = false } = {
   for (const t of traits) if (typeof t?.value === 'string') t.value = t.value.replace(/\b(\d+) ft\./g, '$1 feet');
   // far: Far Shot's doubled range increment (fc82.64), Range's or Thrown's own distance.
   if (far) for (const t of traits) if (lower(t?.name) === 'thrown' && typeof t.value === 'string') t.value = t.value.replace(/\d+/, (n) => String(2 * n));
-  if (kind === 'ranged' && Number.isFinite(mode.range?.range)) traits.push({ name: 'Range', value: `increment ${mode.range.range * (far ? 2 : 1)} feet` });
+  if (kind === 'ranged' && Number.isFinite(range)) traits.push({ name: 'Range', value: `increment ${range * (far ? 2 : 1)} feet` });
   const r = mode.reload;
   if (kind === 'ranged' && Number.isInteger(r?.value) && r.value >= (zero ? 0 : 1)) {
     traits.push({ name: 'Reload', value: r.unit === undefined || r.unit === null || r.unit === 'action' ? String(r.value) : `${r.value} ${r.unit}` });

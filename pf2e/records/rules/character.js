@@ -38,19 +38,19 @@ export default {
     'weapon_specialization': RANK,
     // Above 0, your level is your proficiency bonus with a weapon you're untrained in (Martial Experience, fc82.39).
     'weapons.untrained_level': { base: 0 },
-    // Above 0: Haft Striker Stance lists a two-handed weapon's haft, and Far Shot doubles weapons' range increments (fc82.64).
+    // Above 0: Haft Striker Stance lists a two-handed weapon's haft, Far Shot doubles weapons' range increments (fc82.64), and Far Lobber makes a bomb's 30 feet.
     // Snares (fc82.65): formulas is every formula known, snares or not; snares.access the traits of uncommon snares a feat gives
     // access to; dc_min the least save DC of a snare you set; survival above 0, Survival can stand for Crafting. The rest are switches a feat sets.
     formulas: { list: true }, 'snares.access': { list: true }, 'snares.crafting': { base: 0 }, 'snares.dc_min': { base: 0 }, 'snares.vicious': { base: 0 }, 'snares.survival': { base: 0 }, 'snares.ubiquitous': { base: 0 }, 'snares.plentiful': { base: 0 },
     // Alchemy (fc82.98.5): the day's items, the most vials and how many 10 minutes regain, your class DC once infused items can use it. The rest are a research field's.
-    ...Object.fromEntries(['items', 'vials', 'vials_regained', 'save_dc', 'mutagen_hp', 'crafting_for_medicine', 'splash', 'poison_vial'].map((n) => [`alchemy.${n}`, { base: 0 }])), 'alchemy.acid_vial': { base: 1 },
+    ...Object.fromEntries(['items', 'vials', 'vials_regained', 'save_dc', 'mutagen_hp', 'crafting_for_medicine', 'splash', 'poison_vial', 'bomber_vials'].map((n) => [`alchemy.${n}`, { base: 0 }])), 'alchemy.acid_vial': { base: 1 },
     // The Druid orders you're a member of: an animal companion's access reads it for anyone.
     'druid.orders': { list: true },
     // Above 0 for a Ranger, for a rule that only a Ranger uses.
     'class.ranger': { base: 0 },
     // Above 0 for a tradition a class of yours casts (Adapted Cantrip's "other than your own").
     ...Object.fromEntries(TRADITIONS.map((t) => [`tradition.${t}`, { base: 0 }])),
-    'stance.haft_striker': { base: 0 }, 'weapons.far_shot': { base: 0 },
+    'stance.haft_striker': { base: 0 }, 'weapons.far_shot': { base: 0 }, 'weapons.far_lobber': { base: 0 },
     // The rank in your deity's favored weapon, which the deity's own line gives its Strikes (records.js deityRules, fc82.54), and
     // 1 for the skill your deity trains, which each class with a deity counts as its own.
     'rank.weapons.favored': RANK,

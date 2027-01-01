@@ -66,3 +66,5 @@ Also (fc82.98.3), from pfsrd2-data at c2eb25020a: Player Core 2's six instincts 
 Also (fc82.98.4), from pfsrd2-data at c2eb25020a: the Sorcerer in classes/player_core_2/, its ten bloodlines in subclasses/player_core_2/, Battlecry!'s Aesir, the Advanced Player's Guide's Genie and the Core Rulebook's Imperial bloodlines in subclasses/, and seven of its feats in feats/player_core_2/.
 
 Also (fc82.98.5), from pfsrd2-data at c2eb25020a: the Alchemist in classes/player_core_2/, its four research fields in subclasses/player_core_2/, Alchemical Crafting in feats/player_core/, and five alchemical items in equipment/ (Arsenic, Elixir of Life, Cognitive Mutagen, Acid Flask, Colorful Coating).
+
+Also (fc82.98.5 PR 2), from pfsrd2-data at c2eb25020a: six of the Alchemist's feats up to 4th level in feats/player_core_2/, and Burn It! in feats/player_core/.

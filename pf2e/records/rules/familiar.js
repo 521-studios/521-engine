@@ -13,7 +13,7 @@ const familiar = {
     // Abilities it always has, beside the picks (a patron's).
     'familiar.fixed': { list: true },
     ...Object.fromEntries(['traits', 'senses', 'languages', 'skills', 'resistances', 'immunities', 'weaknesses', 'specific'].map((l) => [`familiar.${l}`, { list: true }])),
-    'familiar.hp_per_level': { base: 5 }, 'familiar.extra_hp': { base: 0 }, 'familiar.low_ac': { base: 0 }, 'familiar.all_languages': { base: 0 }, 'familiar.resistance_types': { base: 2 }, 'familiar.greater_resistance': { base: 0 }, 'familiar.major_resistance': { base: 0 }, 'familiar.trait_changes': { base: 0 }, 'familiar.amphibious': { base: 0 }, 'familiar.aquatic': { base: 0 },
+    'familiar.hp_per_level': { base: 5 }, 'familiar.extra_hp': { base: 0 }, 'familiar.intelligence': { base: 0 }, 'familiar.low_ac': { base: 0 }, 'familiar.all_languages': { base: 0 }, 'familiar.resistance_types': { base: 2 }, 'familiar.greater_resistance': { base: 0 }, 'familiar.major_resistance': { base: 0 }, 'familiar.trait_changes': { base: 0 }, 'familiar.amphibious': { base: 0 }, 'familiar.aquatic': { base: 0 },
     'familiar.speed.land': { base: 25 }, ...Object.fromEntries(['swim', 'climb', 'fly', 'burrow'].map((s) => [`familiar.speed.${s}`, { base: 0 }])),
   },
   effects: [{ target: 'familiar.abilities_per_day', from: 'familiar.abilities', bonus_type: 'familiar_abilities' }, add('traits', 'minion', 'Minion'), add('traits', 'animal', 'Animal'), add('senses', 'low_light_vision', 'Low-Light Vision'),

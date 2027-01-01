@@ -1,4 +1,4 @@
-// The Alchemist: its features, research fields, formula book, daily items and versatile vials (Player Core 2 pp. 56-62, fc82.98.5), on the
+// The Alchemist: its features, research fields, formula book, daily items and versatile vials and its feats of levels 1 to 4 (Player Core 2 pp. 56-65, fc82.98.5), on the
 // real root from copies of the published records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +16,9 @@ const schema = JSON.parse(readFileSync(new URL('../schemas/lab-record-0.1.schema
 const ALCHEMIST = read('classes/player_core_2/alchemist');
 const FIELDS = Object.fromEntries(['bomber', 'chirurgeon', 'mutagenist', 'toxicologist'].map((n) => [n, read(`subclasses/player_core_2/${n}`)]));
 const [FIRE, ELIXIR, MUTAGEN, ACID, ARSENIC, COATING] = ['gm_core/alchemists_fire', 'player_core_2/elixir_of_life', 'player_core_2/cognitive_mutagen', 'player_core_2/acid_flask', 'gm_core/arsenic', 'treasure_vault_remastered/colorful_coating'].map((p) => read(`equipment/${p}`));
-const published = new Map([ALCHEMIST, read('weapons/player_core/fist'), read('feats/player_core/alchemical_crafting'), ...Object.values(FIELDS), FIRE, ELIXIR, MUTAGEN, ACID, ARSENIC, COATING].map((p) => [p['entry-id'], p]));
+const FEATS = Object.fromEntries('alchemical_familiar efficient_alchemy far_lobber healing_bomb smoke_bomb soothing_vials'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
+const BURN = read('feats/player_core/burn_it'); // a goblin's, picked here in an alchemist slot, which only marks it
+const published = new Map([ALCHEMIST, BURN, ...Object.values(FEATS), read('weapons/player_core/fist'), read('feats/player_core/alchemical_crafting'), ...Object.values(FIELDS), FIRE, ELIXIR, MUTAGEN, ACID, ARSENIC, COATING].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -51,14 +53,14 @@ test('the class: every named feature at its printed level, and its ranks', () =>
 test('an empty book still has a working sheet: the day\'s items, the vials and the vial\'s Strike at its type', () => {
   const r = alchemist();
   assert.deepEqual([wrong(r), alchemy(r)], [[], { formulas: [], items_per_day: 5, vials: { max: 3, regained: 2 } }]);
-  assert.deepEqual([1, 4, 12, 18].map((level) => strikes(alchemist({ level }))), [['versatile vial 3 1d6 acid, 1 acid'], ['versatile vial 7 2d6 acid, 2 acid'], ['versatile vial 18 3d6 acid, 3 acid'], ['versatile vial 27 4d6+3 acid, 4 acid']]);
+  assert.deepEqual([1, 4, 12, 18].map((level) => strikes(alchemist({ level, field: 'mutagenist' }))), [['versatile vial 3 1d6 acid, 1 acid'], ['versatile vial 7 2d6 acid, 2 acid'], ['versatile vial 18 3d6 acid, 3 acid'], ['versatile vial 27 4d6+3 acid, 4 acid']]);
   assert.deepEqual([alchemy(alchemist({ level: 9 })).vials.regained, alchemy(alchemist({ level: 4 })).save_dc, alchemy(alchemist({ level: 5 })).save_dc], [3, undefined, 18]);
 });
 
 test('the formula book: a formula is only the entry, one covers every grade, and the slots open by level', () => {
   const r = alchemist({ book: [ARSENIC, FIRE] });
   assert.deepEqual([wrong(r), alchemy(r).formulas.map((f) => [f.name, f.level])], [[], [["Alchemist's Fire", 1], ['Arsenic', 1]]]);
-  assert.deepEqual(strikes(r), ['versatile vial 3 1d6 acid, 1 acid'], 'knowing the bomb is not having it');
+  assert.deepEqual(strikes(r).filter((s) => !s.startsWith('versatile')), [], 'knowing the bomb is not having it');
   assert.deepEqual(r.not_encoded.flatMap((x) => x.rules), []);
   assert.deepEqual(wrong(alchemist({ book: [FIRE, FIRE] })).map((m) => m.split(':')[0]), ['repeated']);
   const mild = { ...FIRE, name: 'Mild', 'entry-id': '00000000-0000-4000-8000-000000000001', stat_block: { ...FIRE.stat_block, level: 0, variants: [] } };
@@ -78,8 +80,11 @@ test("the day's items: from the book, at the grade named or the highest you can 
   assert.deepEqual(strikes(r).filter((s) => s.startsWith('alch')), ["alchemist's fire (lesser) 5 1d8 fire, 1 fire, 1 fire", "alchemist's fire (moderate) 6 2d8 fire, 2 fire, 2 fire"]);
   assert.deepEqual([1, 3, 11].map((level) => alchemy(alchemist({ level, book: [FIRE], day: [FIRE] })).prepared[0].name), [LESSER, MODERATE, "Alchemist's Fire (Greater)"]);
   assert.deepEqual(alchemy(alchemist({ level: 3, book: [FIRE], day: [FIRE] })).prepared[0].ref, refOf(FIRE, MODERATE), 'the grade it took');
+  const bought = [1, 2].map((i) => ({ kind: 'equip', id: id(94 + i), v: 1, params: { item: refOf(FIRE, [LESSER, MODERATE][i - 1]) } }));
   const infused = (x) => x.doc().json.stat_block.offense.offensive_actions.filter((a) => a.attack?.traits.some((t) => t.name === 'Infused')).map((a) => a.attack.weapon);
-  assert.deepEqual(infused(r).sort(), ["alchemist's fire (lesser)", "alchemist's fire (moderate)", 'versatile vial'], 'a bought bomb is not infused');
+  assert.deepEqual(infused(r).filter((s) => s.startsWith('alch')).sort(), ["alchemist's fire (lesser)", "alchemist's fire (moderate)"]);
+  const shelf = alchemist({ level: 3, field: 'mutagenist', book: [FIRE], day: [[FIRE, LESSER]], steps: bought.slice(0, 1) });
+  assert.deepEqual([wrong(shelf), strikes(shelf).filter((s) => s.startsWith('alch')).length, infused(shelf).filter((s) => s.startsWith('alch')).length], [[], 2, 1], 'a bought bomb is not infused');
   assert.deepEqual(wrong(alchemist({ day: [FIRE] })), ['off_list: not in your formula book']);
   assert.match(wrong(alchemist({ book: [FIRE], day: [[FIRE, MODERATE]] })).join(), /^off_list: level 3 is outside/);
   assert.deepEqual(wrong(alchemist({ book: [FIRE], day: Array(6).fill(FIRE) })), ['over_count: ']);
@@ -106,4 +111,38 @@ test('the research fields', () => {
     assert.deepEqual([wrong(r), r.not_encoded.flatMap((x) => x.rules)], [[], []], field);
     assert.equal(r.doc().json.stat_block.defense.automatic_abilities.filter((a) => a.name.endsWith(`(${FIELDS[field].name})`)).length, 5, field);
   }
+});
+
+test("a Bomber's vial deals cold, electricity or fire instead: a Strike for each, and Burn It! on the fire one by its level", () => {
+  assert.deepEqual(strikes(alchemist({ level: 4 })), ['acid', 'cold', 'electricity', 'fire'].map((t) => `versatile vial${t === 'acid' ? '' : ` (${t})`} 7 2d6 ${t}, 2 ${t}`));
+  assert.deepEqual(strikes(alchemist({ level: 4, steps: [{ kind: 'cross', id: id(91), v: 1, params: { on: { app: id(3) } } }] })), ['versatile vial 7 2d6 acid, 2 acid'], 'the field crossed out');
+  assert.deepEqual([1, 4, 12, 18].map((level) => strikes(alchemist({ level, more: [[at('alchemist-feat-1'), refOf(BURN)]] })).map((s) => /\dd6(\+\d+)?/.exec(s)[1] ?? '')), [['', '', '', '+1'], ['', '', '', '+1'], ['', '', '', '+3'], ['+3', '+3', '+3', '+7']]);
+});
+
+test('the day\'s items show with no book and no vials', () => {
+  const r = withPrerequisites(build(ROOT, [{ kind: 'choice', id: id(1), v: 1, params: { slot: 'root/level', pick: { number: 1 } } },
+    { kind: 'give', id: id(2), v: 1, params: { record: { json: { name: 'Herbs', type: 'feat', effects: [{ target: 'alchemy.items', value: 4 }] } } } }], recordFor, { registry: REGISTRY, lists: LISTS }));
+  assert.deepEqual(characterDocument(r, { name: 'X' }).json.character.alchemy, { formulas: [], items_per_day: 4 });
+});
+
+test('the feats', () => {
+  const take = (feat, rest = {}, slot = 'alchemist-feat-1') => alchemist({ ...rest, more: [[at(slot), refOf(FEATS[feat])], ...(rest.more ?? [])] });
+  const abilities = (r) => r.doc().json.stat_block.defense.automatic_abilities.map((a) => a.name);
+  // Efficient Alchemy: "6 + your Intelligence modifier".
+  const efficient = take('efficient_alchemy', { level: 4 }, 'alchemist-feat-4');
+  assert.deepEqual([wrong(efficient), alchemy(efficient).items_per_day, efficient.n('attributes.int')], [[], 7, 1]);
+  // Far Lobber: 30 feet for any bomb, a vial too, and only a bomb.
+  const range = (r) => r.doc().json.stat_block.offense.offensive_actions.filter((a) => a.attack).map((a) => a.attack.traits.find((t) => t.name === 'Range')?.value);
+  const far = { level: 1, field: 'mutagenist', book: [FIRE], day: [FIRE] };
+  assert.deepEqual([range(alchemist(far)).sort(), range(take('far_lobber', far)).sort()], [[20, 20], [30, 30]].map((xs) => [...xs.map((x) => `increment ${x} feet`), undefined]));
+  // Alchemical Familiar: a construct without tough, which takes none of the day's abilities, and Intelligence for three modifiers.
+  const r = take('alchemical_familiar', { level: 1, steps: [{ kind: 'give', id: id(93), v: 1, params: { record: { json: { name: 'Bright', type: 'feat', effects: [{ target: 'attributes.int', value: 4, bonus_type: 'untyped' }] } } } }] });
+  const { familiar } = r.doc().json.character;
+  assert.deepEqual([wrong(r).filter((m) => m !== 'homemade: '), familiar.abilities_per_day, familiar.traits.map((t) => t.name), familiar.abilities.find((a) => a.name === 'Construct')?.kind], [[], 2, ['Construct', 'Minion'], 'fixed']);
+  assert.deepEqual([familiar.senses.perception.value, ...familiar.skills.map((s) => s.value)], [6, 6, 6]);
+  assert.equal(take('alchemical_familiar').doc().json.character.familiar.senses.perception.value, 4, 'never less than 3 + your level');
+  // The rule additives share comes once.
+  const two = take('smoke_bomb', { level: 4, more: [[at('alchemist-feat-4'), refOf(FEATS.healing_bomb)]] }, 'alchemist-feat-2');
+  assert.deepEqual([wrong(two), ['Additive', 'Smoke Bomb', 'Healing Bomb'].map((n) => abilities(two).filter((x) => x === n).length)], [[], [1, 1, 1]]);
+  assert.deepEqual(['chirurgeon', 'bomber'].map((field) => wrong(take('soothing_vials', { field })).length), [0, 1], 'needs the chirurgeon research field');
 });

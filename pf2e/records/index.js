@@ -62,6 +62,7 @@ import sorcererFeats from './feat/sorcerer.js';
 import alchemist from './class/alchemist.js';
 import alchemistFeatures from './class_feature/alchemist.js';
 import fields from './subclass/alchemist.js';
+import alchemistFeats from './feat/alchemist.js';
 import vials from './weapon/versatile_vial.js';
 import druid from './class/druid.js';
 import druidFeatures from './class_feature/druid.js';
@@ -100,6 +101,6 @@ import noRules from './review/no_rules.js';
 
 export const OVERLAYS = [character, skilledHuman, versatileHuman, ancientElf, arcticElf, cavernElf, seerElf, whisperElf, woodlandElf, aiuvarin, dhampir, ...playerCoreHeritages, ...playerCoreAncestries, ...heritageAttacks, ...witchsArmaments,
   climbingAnimal, flyingAnimal, runningAnimal, swimmingAnimal, awakenedAnimal, fist, fistLegacy, ...shieldBash, ...animalAttacks, ...swimmingAnimalForms, ...companionAdvancements, ...animalCompanions,
-  ...barding, ...itemBonuses, alchemist, ...alchemistFeatures, ...fields, ...vials, fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, wizard, ...wizardFeatures, ...wizardSubclasses, bard, ...bardFeatures, ...muses, cleric, ...clericFeatures, ...doctrines, champion, ...championFeatures, ...causes, ...championFeats, monk, ...monkFeatures, ...monkFeats, barbarian, sorcerer, ...sorcererFeatures, ...sorcererFeats, ...barbarianFeatures, ...instincts, ...barbarianFeats, ...clericFeats, witch, ...witchFeatures, ...witchFeats, druid, ...druidFeatures, ...druidFeats, ranger, ...rangerFeatures, ...edges, ...vindicator, ...avenger, warriorOfLegend, ...seneschal, ...battleHarbinger, ...warMage, ...runelord, ...elementalist, ...flexibleSpellcaster, ...wellspringMage, ...elementalSchools, ...rangerFeats, ...snareFeats, ...companion, ...familiar, ...familiarAbilities, ...specificFamiliars, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...ancestryFeats, ...rogueFeats, ...bardFeats, ...wizardFeats];
+  ...barding, ...itemBonuses, alchemist, ...alchemistFeatures, ...fields, ...alchemistFeats, ...vials, fighter, ...fighterFeatures, rogue, ...rogueFeatures, ...rackets, wizard, ...wizardFeatures, ...wizardSubclasses, bard, ...bardFeatures, ...muses, cleric, ...clericFeatures, ...doctrines, champion, ...championFeatures, ...causes, ...championFeats, monk, ...monkFeatures, ...monkFeats, barbarian, sorcerer, ...sorcererFeatures, ...sorcererFeats, ...barbarianFeatures, ...instincts, ...barbarianFeats, ...clericFeats, witch, ...witchFeatures, ...witchFeats, druid, ...druidFeatures, ...druidFeats, ranger, ...rangerFeatures, ...edges, ...vindicator, ...avenger, warriorOfLegend, ...seneschal, ...battleHarbinger, ...warMage, ...runelord, ...elementalist, ...flexibleSpellcaster, ...wellspringMage, ...elementalSchools, ...rangerFeats, ...snareFeats, ...companion, ...familiar, ...familiarAbilities, ...specificFamiliars, toughness, naturalAmbition, ...generalAndSkill, ...fighterHumanElf, ...ancestryFeats, ...rogueFeats, ...bardFeats, ...wizardFeats];
 // Published feats, heritages and subclasses reviewed as needing nothing on the sheet (fc82.39).
 export const NO_RULES = noRules;
