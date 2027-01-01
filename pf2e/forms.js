@@ -1,8 +1,9 @@
 // Battle forms (fc82.62; 521-Architect's active-effects.md §5 and §6): what a form replaces on the sheet while it's active, as lines for the graph's copy in play().
 // "the special statistics can be adjusted only by circumstance bonuses, status bonuses, and penalties" (the polymorph trait, Player Core p. 301): each number is a
 // set with form, which lets through only those (src/dag.js). penalties: the sources whose untyped penalties count, the conditions and effects active now; the build's own
-// (armor's check penalty and Speed reduction, which every form ignores) don't.
+// (armor's Speed reduction, which every form ignores) don't.
 import { SKILL_ATTRIBUTES, SPEEDS } from './rules.js';
+import { ARMOR_CHECK } from './modules.js';
 import { strikeRules } from './strikes.js';
 
 const LOW_LIGHT = { id: 'low_light_vision', name: 'Low-Light Vision' };
@@ -56,7 +57,7 @@ export const shapesOf = (form, rank) => form.from.flatMap((t) => Object.entries(
   .map(([id, s]) => ({ id, name: s.name, ...(s.book ? { book: s.book } : {}), table: t })));
 
 // What the form picked puts on this sheet: { duration, once, text, effects, nodes, strikes, form }. penalties: see above.
-export function battleForm(spec, { rank, pick, control, graph, penalties }) {
+export function battleForm(spec, { rank, pick, control, graph, penalties, strikers }) {
   const table = FORMS[pick.table];
   const s = table.shapes[pick.id];
   const n = Object.assign({}, ...Object.keys(table.at).map(Number).filter((r) => r <= rank).sort((a, b) => a - b).map((r) => table.at[r]));
@@ -64,8 +65,10 @@ export function battleForm(spec, { rank, pick, control, graph, penalties }) {
   const speeds = { land: 0, ...Object.fromEntries(SPEEDS.map((x) => [x, 0])), ...s.speeds };
   const has = (x) => graph.hasNode(x);
   const skill = ([k, v], own) => (Object.hasOwn(SKILL_ATTRIBUTES, k) ? [set(`skills.${k}`, v, own ? { own: true } : {})] : []);
+  // "Ignore your armor's check penalty": what it takes off each skill comes back, on the ones a form doesn't name and on your own where that's compared.
+  const checks = graph.names().filter((x) => x.startsWith('skills.')).map((x) => ({ target: x, value: -(graph.explain(x).modifiers ?? []).filter((m) => m.kept && m.module === ARMOR_CHECK).reduce((sum, m) => sum + m.value, 0) })).filter((e) => e.value > 0);
   // Your own unarmed attacks, for "If your unarmed attack bonus is higher, you can use it instead."
-  const unarmed = graph.names().filter((x) => /^strikes\..*\.attack$/.test(x) && graph.explain(x).data?.category === 'unarmed');
+  const unarmed = graph.names().filter((x) => /^strikes\..*\.attack$/.test(x) && strikers.some((p) => x.startsWith(`strikes.${p}.`)) && graph.explain(x).data?.category === 'unarmed');
   const strikes = s.strikes.map((a) => {
     const reach = Math.max(n.reach, a.reach ?? 0);
     const damage = a.damage.split(' plus ').map((d) => { const [, count, die, type] = /^(\d+)d(\d+) (\w+)$/.exec(d); return { count: count * n.dice, die: Number(die), type }; });
@@ -83,7 +86,7 @@ export function battleForm(spec, { rank, pick, control, graph, penalties }) {
     duration: control ? 'up to 1 hour' : table.duration, ...(n.temp_hp ? { once: { temp_hp: n.temp_hp } } : {}),
     text: [...table.text, ...(s.text ? [s.text] : []), ...(n.size !== 'Tiny' && n.size !== 'Medium' ? ['You must have space to expand into.'] : [])],
     nodes: Object.fromEntries(Object.keys(table.weaknesses ?? {}).filter((w) => !has(`weaknesses.${w}`)).map((w) => [`weaknesses.${w}`, { base: 0 }])),
-    effects: [set('ac', n.ac + graph.resolve('level')),
+    effects: [...checks, set('ac', n.ac + graph.resolve('level')),
       ...Object.entries(speeds).map(([k, v]) => [k === 'land' ? 'speed' : `speed.${k}`, v]).filter(([k]) => has(k)).map(([k, v]) => set(k, v, v ? {} : { none: true })), // "You lose your Speeds and gain those of the battle form."
       ...Object.entries(n.or ?? {}).flatMap((x) => skill(x, true)), ...Object.entries(n.set ?? {}).flatMap((x) => skill(x, false)),
       ...Object.entries(table.weaknesses ?? {}).map(([w, value]) => ({ target: `weaknesses.${w}`, value, bonus_type: 'resistance' }))],

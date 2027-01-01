@@ -271,7 +271,7 @@ export class DAG {
   // situation: a label like against, for a place or a moment rather than a foe ('in forests'), printed as written with no
   // "vs." (fc82.19). It works as against does, and an effect has one or the other.
   addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id, temporary, specific, includes, stands_in, swaps, form }) {
-    if (form !== undefined && !(op === 'set' && isObject(form) && Array.isArray(form.penalties))) throw new Error(`modifier ${source} on ${target}: form is for a set, with penalties`);
+    if (form !== undefined && !(op === 'set' && isObject(form) && Array.isArray(form.penalties) && (form.own === undefined || form.own === true || Array.isArray(form.own?.nodes)))) throw new Error(`modifier ${source} on ${target}: form is for a set, with penalties, and own true or { nodes }`);
     if (includes !== undefined && (typeof includes !== 'string' || op !== 'add' || (from === undefined && compute === undefined))) throw new Error(`modifier ${source} on ${target}: includes names the node an add's from or compute reads`);
     if (stands_in !== undefined || swaps !== undefined) return this.#addStandIn({ source, target, op, stands_in, swaps, level, effect, where }, [value, from, compute, bonus_type, vs, situation, entry, instead, id, temporary, specific, includes]);
     this.#changed();

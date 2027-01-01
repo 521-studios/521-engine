@@ -867,7 +867,9 @@ export function play(result, { on: given = [], off = [], conditions = [], active
   if (lines && bound) loaded.push(...curse(lines, bound.value, base.view(on))); // last, so on a tie the host's own clumsy is the one that counts
   // A condition's source -> { condition: its key }, with as: the one the curse comes through.
   const bySource = new Map(loaded.map((o) => { const [key, as] = o.id.split(':').slice(2); return [o.id, { condition: key, ...(as ? { as } : {}) }]; }));
-  const effects = activeEffects(active, recordFor, base, [...bySource.keys()]);
+  const effects = activeEffects(active, recordFor, base, { conditions: [...bySource.keys()],
+    // Whose Strikes are on the sheet: not one crossed out or ended, nor a Fist another attack replaces.
+    strikers: result.applications.filter((a) => a.record.strikes && !a.ended && !crossed.has(a.path) && !(typeof a.via?.shown_while === 'string' && !(base.hasNode(a.via.shown_while) && base.resolve(a.via.shown_while) > 0))).map((a) => a.path) });
   const { form } = effects;
   for (const { id } of effects.entries) bySource.set(activeSource(id), { active: id });
   loaded.push(...effects.loaded);
@@ -880,7 +882,7 @@ export function play(result, { on: given = [], off = [], conditions = [], active
     const mine = companions[i] ?? {};
     const sheet = play(own, { ...opts, off: mine.off, conditions: mine.conditions, active: mine.active, recordFor, on: [...(mine.on ?? []).filter((k) => !isShared(k)), ...on.filter(isShared)] });
     theirs[i] = sheet.switches;
-    return { json: sheet.drawn, paths: sheet.paths };
+    return { json: sheet.drawn, paths: sheet.paths, form: sheet.drawn.character?.form && { ...sheet.drawn.character.form, size: sheet.drawn.stat_block.creature_type.size } };
   });
   // A battle form: the Strikes on the sheet are the form's, and yours stay, switched off. Casting, speaking and hands as the polymorph trait has them.
   if (form) {

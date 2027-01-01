@@ -42,15 +42,15 @@ const traitsOf = (record) => list(record.json?.stat_block?.traits ?? record.json
 
 // "A target can't be under the effect of more than one polymorph effect at a time": each in the order they started, the newest ends the one before. With the Mutagenist's
 // greater field discovery a second mutagen joins the first, a third takes away one's benefit, and another polymorph effect both's; their drawbacks stay. The same one
-// twice counts once, the higher. Sets lost (the reason it doesn't count) or benefit.
+// twice counts once, the higher, or the newer if they're equal; two shapes of one spell aren't the same. Sets lost (the reason it doesn't count) or benefit.
 function clash(polymorph, twoMutagens) {
   let live = [];
   const end = (which) => { for (const e of live.filter((x) => !x.together && which(x))) e.lost = 'polymorph'; live = live.filter((e) => !e.lost); };
   for (const e of polymorph) {
-    const same = live.findIndex((x) => x.record === e.record);
+    const same = live.findIndex((x) => x.record === e.record && x.shape?.id === e.shape?.id);
     if (same >= 0) {
-      const [loser, winner] = e.size > live[same].size ? [live[same], e] : [e, live[same]];
-      loser.lost = 'weaker';
+      const [loser, winner] = e.size >= live[same].size ? [live[same], e] : [e, live[same]];
+      loser.lost = loser.size < winner.size ? 'weaker' : 'polymorph';
       live[same] = winner;
       continue;
     }
@@ -66,8 +66,8 @@ function clash(polymorph, twoMutagens) {
 }
 
 // { loaded: the objects to load, entries: switches.active, unused: [{ active: id, reason }] }.
-// conditions: the sources of the conditions play() loads, whose penalties count on a battle form's numbers.
-export function activeEffects(active, recordFor, graph, conditions = []) {
+// conditions: the sources of the conditions play() loads, whose penalties count on a battle form's numbers. strikers: the applications whose Strikes are on the sheet.
+export function activeEffects(active, recordFor, graph, { conditions = [], strikers = [] } = {}) {
   check(active, recordFor);
   const unused = [];
   const polymorphs = [];
@@ -99,7 +99,7 @@ export function activeEffects(active, recordFor, graph, conditions = []) {
   const penalties = [...conditions, ...live.map((e) => activeSource(e.id))];
   // One form at most: with two kept by together, the last.
   const formed = live.filter((e) => e.shape && e.benefit).sort((a, b) => order.get(a.id) - order.get(b.id)).at(-1);
-  const now = formed && battleForm(formed.block.form, { rank: formed.rank, pick: formed.shape, control: formed.control, graph, penalties });
+  const now = formed && battleForm(formed.block.form, { rank: formed.rank, pick: formed.shape, control: formed.control, graph, penalties, strikers });
   const kept = live.sort((a, b) => order.get(a.id) - order.get(b.id)).map(({ id, name, block, choices, picks, benefit }) => {
     const mine = id === formed?.id ? now : undefined;
     const parts = [...(benefit ? [block] : []), block.drawbacks, ...(mine ? [mine] : [])];

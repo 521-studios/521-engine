@@ -631,3 +631,13 @@ test('barding on a mature horse: AC, and Speed until its Strength meets heavy ba
   // 10 + Dex 3 + trained; Strength is +4.
   assert.deepEqual([at(4, light), at(4, heavy), at(8, heavy)], [[20, 40], [22, 30], [26, 30]]);
 });
+
+test('a companion in a battle form (fc82.62): its size, its numbers and what the form allows, and nothing on its owner', () => {
+  const pest = read('spells/player_core/pest_form');
+  const r = hero(1, horse);
+  const sheet = play(r, { companions: [{ active: [{ id: 'p', ref: refOf(pest) }] }], recordFor: (ref) => (ref.entry_id === pest['entry-id'] ? mergeOverlay(pest, overlayFor(ref)) : recordFor(ref)) });
+  const [c] = sheet.drawn.character.companions;
+  assert.deepEqual([c.form.name, c.stat_block.creature_type.size, c.stat_block.defense.ac.value], ['Pest', 'Tiny', 16]);
+  assert.deepEqual({ ...sheet.drawn, character: { ...sheet.drawn.character, companions: [] } }, { ...play(r).drawn, character: { ...play(r).drawn.character, companions: [] } });
+  assert.ok(!('form' in play(r).drawn.character.companions[0]));
+});

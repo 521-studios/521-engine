@@ -249,10 +249,10 @@ export function companionSection(result, write, place, skipped) {
     const pick = (slot) => pickOf(result, slot);
     const said = pick(`${base.path}/name`)?.name;
     const name = typeof said === 'string' && said.trim() ? said : c.name;
-    const { json: { stat_block }, paths } = write(own, { name }, i);
+    const { json: { stat_block }, paths, form } = write(own, { name }, i); // form: play()'s, a battle form it's in
     const chosen = pick(sizeAt)?.value;
     const grown = sizesOf(c, chosen, own.graph.resolve('companion.grows'));
-    stat_block.creature_type.size = [...new Set(grown)].join(' or ');
+    stat_block.creature_type.size = form?.size ?? [...new Set(grown)].join(' or ');
     stat_block.creature_type.rarity = list(c.traits).map((t) => t.name).find((t) => ['Uncommon', 'Rare', 'Unique'].includes(t)) ?? 'Common';
     stat_block.sources = type.record.json.sources ?? [];
     stat_block.gear = worn.map((a) => gearEntry(a.record.json));
@@ -273,7 +273,7 @@ export function companionSection(result, write, place, skipped) {
     const hp = stat_block.defense.hitpoints[0];
     const immunities = immunitiesOf(c);
     if (immunities.length) hp.immunities = immunities;
-    if (list(c.weaknesses).length) hp.weaknesses = c.weaknesses.map(({ level_value, ...w }) => ({ ...w, ...(level_value ? { value: levelValueAt(level_value, result.level) } : {}) }));
+    if (list(c.weaknesses).length) hp.weaknesses = [...list(hp.weaknesses), ...c.weaknesses.map(({ level_value, ...w }) => ({ ...w, ...(level_value ? { value: levelValueAt(level_value, result.level) } : {}) }))];
     const more = advancements.flatMap((a) => list(a.record.companion.resistances));
     if (more.length) hp.resistances = [...list(hp.resistances), ...more];
     for (const s of list(c.skills).filter((x) => list(x.modifiers).length)) {
@@ -307,6 +307,7 @@ export function companionSection(result, write, place, skipped) {
       ...(typeof c.support_benefit?.text === 'string' ? { support_benefit: atStage(c.support_benefit.text, o) } : {}),
       ...(special.length ? { special } : {}),
       ...(notes.length ? { notes } : {}),
+      ...(form ? { form: (({ size: _, ...x }) => x)(form) } : {}),
       stat_block,
     };
   });

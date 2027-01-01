@@ -326,3 +326,27 @@ test('Untamed Form: its rank is half your level, its shapes those of the two spe
   const over = inForm([into('animal_form', 'bear'), into('pest_form')]);
   assert.deepEqual([over.drawn.character.form.name, over.switches.unused], ['Pest', [{ active: 'animal_form', reason: 'polymorph' }]]);
 });
+
+test('a form ignores your armor\'s check penalty, on your own skills too', () => {
+  const plate = read('armor/player_core/full_plate');
+  published.set(plate['entry-id'], plate);
+  const worn = at(5, [{ target: 'skills.stealth', value: 15 }, { target: 'skills.acrobatics', value: 4 }], [{ kind: 'equip', id: id(9), v: 1, params: { item: refOf(plate) } }]);
+  const skills = (active) => ['acrobatics', 'stealth', 'thievery', 'athletics'].map((s) => number(inForm(active, { result: worn }), `skills.${s}`));
+  const bare = ['acrobatics', 'stealth', 'thievery', 'athletics'].map((s) => number(playing([], { result: at(5, [{ target: 'skills.stealth', value: 15 }, { target: 'skills.acrobatics', value: 4 }]) }), `skills.${s}`));
+  assert.deepEqual(skills([]), bare.map((n) => n - 3), 'without a form');
+  assert.deepEqual(skills([into('animal_form', 'bear', 2)]), [...bare.slice(0, 3), 9]);
+  assert.deepEqual(skills([into('pest_form')]), [10, 15, bare[2], -4]);
+});
+
+test('the same spell again in another shape: the newer counts', () => {
+  const again = (a, b) => { const { drawn, switches } = inForm([{ ...a, id: 'a' }, { ...b, id: 'b' }]); return [drawn.character.form.name, switches.unused]; };
+  const [bear, cat] = ['bear', 'cat'].map((s) => into('animal_form', s, 2));
+  assert.deepEqual([again(bear, cat), again(cat, bear), again({ ...bear, rank: 4 }, cat)].map(([n, [u]]) => [n, u]), [['Cat', { active: 'a', reason: 'polymorph' }], ['Bear', { active: 'a', reason: 'polymorph' }], ['Cat', { active: 'a', reason: 'polymorph' }]]);
+  assert.deepEqual(again({ ...bear, rank: 4 }, bear), ['Bear', [{ active: 'b', reason: 'weaker' }]]);
+});
+
+test('a Strike that isn\'t on your sheet isn\'t your own unarmed attack', () => {
+  // The Fist another attack replaces still has its numbers in the graph.
+  const gone = at(5, [{ target: 'unarmed.fist', value: -1 }, { target: 'strikes.*.*.attack', value: 9 }]);
+  assert.equal(formStrikes(inForm(into('animal_form', 'bear', 2), { result: gone }))[1][1], '9/4/-1');
+});
