@@ -437,8 +437,8 @@ test('armor traits: Hindering is -5 on every Speed whatever the Strength; other 
 });
 
 test('armor check penalty: on Athletics, Acrobatics, Stealth and Thievery unless you meet its Strength value; flexible, noisy and aquadynamic (fc82.16)', () => {
-  const run = (rules, str) => Object.fromEntries(rules.effects.filter((e) => e.compute === ARMOR_CHECK)
-    .map((e) => [e.target, MODULES[e.compute]({ graph: { resolve: () => str }, args: JSON.parse(JSON.stringify(e.args)) })]));
+  const run = (rules, str, quiet = 0, rank = 1) => Object.fromEntries(rules.effects.filter((e) => e.compute === ARMOR_CHECK)
+    .map((e) => [e.target, MODULES[e.compute]({ graph: { resolve: (n) => (n === 'armor.quiet' ? quiet : n.startsWith('rank.') ? rank : str) }, args: JSON.parse(JSON.stringify(e.args)) })]));
   const ATTACK = /^The check penalty doesn't apply to Athletics checks with the attack trait, such as Grapple or Trip; the Athletics number includes it$/;
   // Full Plate: -3, Strength +4. Lore and the other skills take nothing; the penalty is untyped.
   const plate = mergeOverlay(read('armor/player_core/full_plate'), null);
@@ -451,6 +451,9 @@ test('armor check penalty: on Athletics, Acrobatics, Stealth and Thievery unless
   const chain = mergeOverlay(read('armor/player_core/chain_mail'), null);
   assert.deepEqual([run(chain, 2), run(chain, 3)], [{ 'skills.stealth': -2, 'skills.thievery': -2 }, { 'skills.stealth': -2, 'skills.thievery': 0 }]);
   assert.ok(!(chain.not_encoded ?? []).some((t) => ATTACK.test(t) || /flexible|noisy/i.test(t)));
+  // Armored Stealth (Player Core 2 p. 227): 1, 2 or 3 off Stealth's penalty, to 0, in armor you're trained in; noisy is ignored instead.
+  assert.deepEqual([1, 2, 3].map((q) => run(plate, 3, q)), [-2, -1, 0].map((v) => ({ ...all(-3), 'skills.stealth': v })));
+  assert.deepEqual([run(plate, 3, 1, 0), run(chain, 2, 3), run(chain, 3, 1), run(chain, 3, 1, 0)].map((r) => r['skills.stealth']), [-3, -2, 0, -2]);
   const armor = (traits) => mergeOverlay({ name: 'X', type: 'armor', stat_block: { subtype: 'armor', traits: traits.map((name) => ({ name })),
     statistics: { category: 'Medium', strength_requirement: { remastered_value: 2 } }, defense: { check_penalty: { bonus_value: -1 } } } }, null);
   // Aquadynamic: a line that says what the numbers do.

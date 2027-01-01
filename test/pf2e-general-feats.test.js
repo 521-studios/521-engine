@@ -470,3 +470,27 @@ test('Rogue feats up to 5th: each switch on the numbers print names, and only th
   assert.ok(line('e829').includes('"When you Strike with a thrown weapon, the weapon’s range increment increases by 10 feet."'));
   assert.ok(line('9480').includes('"During your daily preparations, you can prepare a number of simple injury poisons equal to your rogue level"') && line('9480').includes('"1d4 poison damage with no saving throw"'));
 });
+
+test("Player Core 2's general and skill feats: each number on its switch", () => {
+  const ranked = (start, skills, level = 20) => on(start, level, {}, [{ kind: 'give', id: G(40), v: 1, params: { record: { json: { name: 'Mine', effects: Object.entries(skills).map(([k, value]) => ({ target: `rank.skills.${k}`, op: 'rank', value })) } } } }]);
+  const perform = (skills) => ranked('7fc4ddad', skills).when({ situation: 'to Perform' }, 'skills.acrobatics');
+  assert.deepEqual([perform({ acrobatics: 1 }), perform({ acrobatics: 1, performance: 1 })], [0, 1]);
+  assert.deepEqual([2, 3, 4].map((stealth) => ranked('2c75bdd8', { stealth }).n('armor.quiet')), [1, 2, 3]);
+  const is = (start, situation, node, value) => assert.equal(on(start, 5).when({ situation }, node), value, `${start} ${node}`);
+  is('268d0fcc', 'to Request something of or Coerce members of your own faith', 'skills.religion', 2);
+  for (const k of ['deception', 'society']) is('6f77c9ca', 'to Feint or Create a Diversion, the next time within 1 minute of counting what the target has', `skills.${k}`, 1);
+  is('6f77c9ca', 'to Decipher Writing that is primarily numerical or mathematical', 'skills.society', 2);
+  is('ff6ee386', 'to Decipher Writing that is partially glimpsed, upside down, or reversed', 'skills.society', 1);
+  is('40c5adce', 'to Follow the Expert, when your ally is an expert', 'skills.stealth', 3);
+  is('40c5adce', 'to Follow the Expert, when your ally is a master', 'skills.stealth', 4);
+  is('56f6a8c9', "on the first skill check to act on your connection's favor, after a critical success", 'skills.society', 2);
+  is('b4e4896d', 'to Treat Wounds, with Risky Surgery', 'skills.medicine', 2);
+  for (const k of ['deception', 'diplomacy', 'intimidation']) {
+    is('d4da7fe0', 'when you invoke your rumor, after a success', `skills.${k}`, 1);
+    is('d4da7fe0', 'when you invoke your rumor, after a critical success', `skills.${k}`, 2);
+  }
+  is('d4da7fe0', 'to Sow Rumors about the same subject in the same region, for 1 week after a critical failure', 'skills.deception', -4);
+  for (const k of ['fortitude', 'reflex', 'will']) is('420b9fc0', 'against the spells of a creature you Demoralized in the last 24 hours', `saves.${k}`, 1);
+  is('0ef5241b', 'to Seek, when Searching at half the usual pace', 'perception', 2);
+  is('68b8efd9', 'to Recall Knowledge about a subject you consulted your network on', 'skills.society', 1);
+});

@@ -1,4 +1,4 @@
-// General and skill feats, levels 1 to 5 (Player Core pp. 252-265, fc82.39), and the legacy Assurance that legacy
+// General and skill feats, levels 1 to 5 (Player Core pp. 252-265, fc82.39; Player Core 2 pp. 226-235), and the legacy Assurance that legacy
 // backgrounds give. Each was read in full; those that need nothing on the sheet are in review/no_rules.js.
 // A passive bonus in some situation is a switch, off until play() turns it on. Rules that grow go to 20th level.
 import { FORMULAS } from '../../alchemy.js';
@@ -169,4 +169,61 @@ export default [
     choices: [{ id: 'weapons', level: 1, options: [{ id: 'martial', effects: [rank('weapons.martial', 1), rank('weapons.martial', 2, 11)] }, { id: 'advanced_weapon', when: { node: 'rank.weapons.martial', min: 1 } }],
       text: 'You become trained in all martial weapons. If you were already trained in all martial weapons, you become trained in one advanced weapon of your choice.' }],
     not_encoded: ["Weapon Proficiency: one advanced weapon of your choice, trained and expert from 11th level, isn't read: its Strike still shows as untrained in advanced weapons"] },
+  // Player Core 2, pp. 226-235 (fc82.114), compared with Archives of Nethys on 2027-01-01. Snare Crafting is in snares.js, and Forensic Acumen in investigator.js.
+  // Acrobatic Performer, p. 226. "If you are trained in both".
+  { entry_id: '7fc4ddad-6c71-4bcc-9455-3998ae9d6aa0',
+    effects: [byRank('acrobatics', [0, 1, 1, 1, 1], 'to Perform', { node: 'rank.skills.performance', min: 1 })],
+    not_encoded: ['Acrobatic Performer: "You can roll an Acrobatics check instead of a Performance check when using the Perform action." Not on the sheet'] },
+  // Armored Stealth, p. 227. The armor's own line on Stealth reads the node (pf2e/armor.js).
+  { entry_id: '2c75bdd8-722c-4f01-b922-6d03cc59b611',
+    effects: [{ target: 'armor.quiet', compute: BY_RANK, args: { rank: 'rank.skills.stealth', by: [1, 1, 1, 2, 3] } }] },
+  // Assured Identification, p. 227.
+  { entry_id: '92097a32-3e71-40b1-af84-d719985431bb',
+    not_encoded: ['Assured Identification: "When using Arcana, Nature, Occultism, or Religion checks to Identify Magic, if you roll a critical failure, you get a failure instead." Not on the sheet'] },
+  // Exhort the Faithful, p. 230.
+  { entry_id: '268d0fcc-afbf-4a64-9917-425360726a08',
+    effects: [circumstance('skills.religion', 2, 'to Request something of or Coerce members of your own faith')],
+    not_encoded: ['Exhort the Faithful: "When you Request something of or Coerce members of your own faith, you can attempt a Religion check instead of Diplomacy or Intimidation". The +2 is on Religion', "Exhort the Faithful: \"On a critically failed attempt to make a Request, the target's attitude toward you doesn't worsen.\" Not on the sheet"] },
+  // Eye for Numbers, p. 230. The +1 is on both skills: you "can use Society instead of Deception for the check".
+  { entry_id: '6f77c9ca-060d-450c-9ca4-e1c0ca51a51e',
+    effects: [...['deception', 'society'].map((s) => circumstance(`skills.${s}`, 1, 'to Feint or Create a Diversion, the next time within 1 minute of counting what the target has')), circumstance('skills.society', 2, 'to Decipher Writing that is primarily numerical or mathematical')] },
+  // Glean Contents, p. 231.
+  { entry_id: 'ff6ee386-8b0f-4da9-a16c-a1f88facc243',
+    effects: [circumstance('skills.society', 1, 'to Decipher Writing that is partially glimpsed, upside down, or reversed')] },
+  // Keen Follower, p. 232.
+  { entry_id: '40c5adce-5106-49a5-b641-68b29816aad2',
+    effects: [[3, 'an expert'], [4, 'a master']].map(([value, one]) => circumstance('skills.*', value, `to Follow the Expert, when your ally is ${one}`)),
+    not_encoded: ["Keen Follower: \"If the ally you are following has Quiet Allies or another skill feat that allows the group to roll a single skill check for an exploration activity and use the lowest modifier, they can instead use your modifier, even if it's not the lowest.\" Not on the sheet"] },
+  // Leverage Connections, p. 232.
+  { entry_id: '56f6a8c9-510e-44ff-8d1d-7728cf84de47',
+    effects: [circumstance('skills.*', 2, "on the first skill check to act on your connection's favor, after a critical success")],
+    not_encoded: ['Leverage Connections: once per week, "you can use Society to Request a favor or aid from those people as if they were friendly to you." Not on the sheet'] },
+  // Pilgrim's Token, p. 232.
+  { entry_id: '1e69787f-4b65-43a1-a4fc-f71ed33c295e',
+    not_encoded: ["Pilgrim's Token: the wooden religious symbol isn't added to your gear", "Pilgrim's Token: \"when you tie an adversary's initiative roll, you go first.\" Not on the sheet"] },
+  // Risky Surgery, p. 233.
+  { entry_id: 'b4e4896d-f651-46f3-b6c8-2ec166df5ee8',
+    effects: [circumstance('skills.medicine', 2, 'to Treat Wounds, with Risky Surgery')],
+    not_encoded: ['Risky Surgery: "if you roll a success, you get a critical success instead." Not on the sheet'] },
+  // Robust Health, p. 233.
+  { entry_id: 'd702fcea-27d0-4fbd-a6f6-065951c4fdf8',
+    not_encoded: ['Robust Health: "You gain a circumstance bonus to the number of Hit Points you regain equal to your level from a successful attempt to Treat your Wounds or use Battle Medicine on you." Not on the sheet', 'Robust Health: "After you or an ally use Battle Medicine on you, you become temporarily immune to that Battle Medicine for only 1 hour, instead of 1 day." Not on the sheet'] },
+  // Slippery Prey, p. 234.
+  { entry_id: '7d865424-96e9-440e-bed5-00fd78ed9544',
+    not_encoded: ["Slippery Prey: \"When you attempt to Escape using Acrobatics or Athletics, you reduce the multiple attack penalty for repeated attempts to –4 and –8 if you're trained in the skill. The penalty becomes –3 and –6 if you're a master in the appropriate skill.\" Legendary, none. Not on the sheet"] },
+  // Sow Rumor, p. 234.
+  { entry_id: 'd4da7fe0-28e3-4fb9-ad82-b8dd6e911ebe',
+    effects: [...[[1, 'success'], [2, 'critical success']].flatMap(([value, degree]) => ['deception', 'diplomacy', 'intimidation'].map((s) => circumstance(`skills.${s}`, value, `when you invoke your rumor, after a ${degree}`))),
+      circumstance('skills.deception', -4, 'to Sow Rumors about the same subject in the same region, for 1 week after a critical failure')] },
+  // Terrifying Resistance, p. 234.
+  { entry_id: '420b9fc0-1f9b-4a94-95a3-652d28b37b3a',
+    effects: SAVES.map((s) => circumstance(`saves.${s}`, 1, 'against the spells of a creature you Demoralized in the last 24 hours')) },
+  // Thorough Search, p. 234.
+  { entry_id: '0ef5241b-4ccf-4efd-b596-0ee2cc59ff4c',
+    effects: [circumstance('perception', 2, 'to Seek, when Searching at half the usual pace')],
+    not_encoded: ['Thorough Search: "if you succeed, you get a critical success instead." Not on the sheet'] },
+  // Underground Network, p. 235.
+  { entry_id: '68b8efd9-2df1-47d9-b0bd-bd6d309d9c09',
+    effects: [circumstance('skills.*', 1, 'to Recall Knowledge about a subject you consulted your network on')],
+    not_encoded: ["Underground Network: the bonus is +2 if you're using Underworld Lore"] },
 ];
