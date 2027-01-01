@@ -2,7 +2,7 @@
 // the overlay's rules, the published record as json, and the effects the published record's structured fields give
 // (fc82.2), so an overlay never repeats a printed field.
 import { NO_RULES, OVERLAYS } from './records/index.js';
-import { FIELD_TEXT_ONLY, INSTINCT_TEXT_ONLY, ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
+import { FIELD_TEXT_ONLY, MYSTERY_FEAT, INSTINCT_TEXT_ONLY, ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
 import { CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
 import { HUNTED_PREY, OFF_GUARD, defaultStrikes, strikeRules } from './strikes.js';
 import { itemRunes } from './apply.js';
@@ -524,11 +524,65 @@ function methodologyRules(published) {
   }
   return { nodes: {}, effects, choices: [], not_encoded: [FIELD_TEXT_ONLY(published.name), ...(published.edition === 'legacy' ? [`${published.name}: it's from before the remaster`] : [])] };
 }
+// An Oracle's mystery from print (fc82.98.7; Player Core 2 pp. 134-137): its granted spells, initial revelation spell, domains, skill and curse. What the curse
+// does to a number is its overlay's (`cursebound`, subclass/oracle.js), and so is its oracle feat. The older ones print a benefit and a curse with stages.
+const MYSTERY_PARTS = { 'Granted Cantrip': 'Granted Spells', 'Trained Skill': 'Mystery Skill' };
+function mysteryRules(published) {
+  const s = published?.subclass;
+  if (published?.type !== 'subclass' || s?.class !== 'Oracle' || s.kind !== 'Mystery' || typeof published.name !== 'string') return undefined;
+  const { name } = published;
+  const [effects, choices, not_encoded] = [[], [], []];
+  const say = (line) => not_encoded.push(`${name}: ${line}`);
+  const clean = (x) => String(x ?? '').replace(/\*+([^*]+)\*+/g, '$1').replace(/-10- foot/g, '-10-foot').replace(/\s+/g, ' ').trim();
+  const text = (id, title, words) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name: title, text: words } });
+  const whole = (x) => [clean(x.text), ...list(x.sections).map((y) => `${clean(y.name)}: ${whole(y)}`)].filter(Boolean).join(' ');
+  for (const x of list(s.sections)) {
+    if (typeof x?.name !== 'string') continue;
+    const words = String(x.text ?? '').trim();
+    const part = MYSTERY_PARTS[x.name] ?? x.name;
+    if (part === 'Granted Spells') effects.push(...givenSpells(x, /^cantrip/.test(words) ? words : `cantrip: ${words}`, { list: 'spellcasting.oracle.learned', say, noted: (spell, note, level) => ({ ...text(`granted_${entryId(spell)}`, `Granted Spell (${spellName(spell)})`, note), level }) }));
+    else if (part === 'Revelation Spells') {
+      const first = /^initial: \*([^*]+)\*/.exec(words)?.[1];
+      const aonid = list(x.links).find((l) => l?.name === first)?.aonid;
+      if (Number.isInteger(aonid)) effects.push({ target: 'spells.focus', op: 'add', entry: { id: `oracle:${entryId(first)}`, name: first, aonid, class: 'oracle', block: 'Oracle Revelation Spells' } });
+      else say('its initial revelation spell has no link. Not on the sheet');
+    } else if (part === 'Related Domains') {
+      const names = clean(words).split(/,\s*/).map((n) => n.replace(/[^a-z ]/gi, '').trim()).filter(Boolean);
+      effects.push(...names.map((n) => ({ target: 'oracle.domains', op: 'add', entry: { id: entryId(n), name: spellName(n) } })));
+    } else if (part === 'Mystery Skill') {
+      for (const one of clean(words).replace(/\.$/, '').split(/,| and /).map((n) => n.trim())) {
+        const id = entryId(one);
+        if (Object.hasOwn(SKILL_ATTRIBUTES, id)) effects.push(rankUp(`skills.${id}`, 1), { target: `skills.class_trains.${id}`, value: 1 }, { target: `class.oracle.trains.${id}`, value: 1 });
+        else if (/^one Lore skill/i.test(one)) choices.push({ id: 'lore', level: 1, new: 'skill', text: 'One Lore skill of your choice.', effects: [rankUp('skills.{pick}', 1)] });
+        else say(`its skill: "${one}". Not on the sheet`);
+      }
+    } else if (part === 'Oracle Feat') not_encoded.push(MYSTERY_FEAT(name));
+    else if (whole(x)) {
+      effects.push(text(`mystery_${entryId(x.name)}`, /^curse/i.test(x.name) ? clean(x.name).replace(/^Curse Of/, 'Curse of') : `${clean(x.name)} (${name})`, whole(x)));
+      if (published.edition === 'legacy') say(`${clean(x.name)}: what it does to a number isn't on the sheet, only its text`);
+    }
+  }
+  if (published.edition === 'legacy') say("it's from before the remaster; ask your GM if you can use it");
+  return { nodes: {}, effects, choices, not_encoded };
+}
 // A subclass whose rules are read from print.
 // A Sorcerer's bloodline from print (fc82.98.4; Player Core 2 pp. 149-152): its tradition (a list, as a patron's), its skills, its sorcerous
 // gifts (a spell of each rank, as you get it), its initial bloodline spell and its blood magic. Draconic and elemental print a table of what
 // you choose between; what one gives is that option's. The older bloodlines print the same parts under other names.
 const GIFT = /(cantrip|\d+(?:st|nd|rd|th))\s*:?\s*(.*?)\s*(?=[,;]\s*(?:cantrip|\d+(?:st|nd|rd|th))\b|$)/gs;
+// What a list of given spells gives, on a repertoire as you get each rank. "see ... below" is a choice's; a note in parentheses is text.
+function givenSpells(x, words, { list: target, say, noted }) {
+  return [...words.matchAll(GIFT)].flatMap(([, at, what]) => {
+    const [, spell, note] = /^\*([^*]+)\*(?:\\\*)?\s*(?:\(([^)]*)\))?$/.exec(what) ?? [];
+    if (!spell) { if (!/^see .* below$/.test(what)) say(`its ${at} spell: "${what}". Not on the sheet`); return []; }
+    const aonid = list(x.links).find((l) => l?.name === spell && l['game-obj'] === 'Spells' && Number.isInteger(l.aonid))?.aonid;
+    if (!aonid) { say(`${spell} has no link. Not on the sheet`); return []; }
+    const rank = at === 'cantrip' ? 0 : parseInt(at, 10);
+    const level = Math.max(1, 2 * rank - 1);
+    return [{ target, op: 'add', level, entry: { id: `${spellId(spell)}${rank ? `_${rank}` : ''}`, name: spellName(spell), level: rank || 1, aonid, ...(rank ? {} : { traits: ['cantrip'] }) } },
+      ...(note ? [noted(spell, `${note[0].toUpperCase()}${note.slice(1)}.`, level)] : [])];
+  });
+}
 const BLOOD_BONUS = /\+(\d) status bonus to (AC|(?:(?:Fortitude|Reflex|Will) )?(?:saving throws|saves)|skill checks|[A-Z][a-z]+(?= checks|,| or ))/g;
 const BLOODLINE_PARTS = { 'Spell List': 'Tradition', 'Granted Spells': 'Sorcerous Gifts' };
 function bloodlineRules(published) {
@@ -542,17 +596,7 @@ function bloodlineRules(published) {
   const text = (id, title, words) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name: title, text: words } });
   const tradition = (t) => { const id = entryId(t); return TRADITIONS.includes(id) ? [{ target: 'spellcasting.sorcerer.tradition', op: 'add', entry: { id, name: spellName(id) } }, { target: `tradition.${id}`, value: 1 }] : []; };
   const skill = (t) => { const id = entryId(t); return Object.hasOwn(SKILL_ATTRIBUTES, id) ? [rankUp(`skills.${id}`, 1), { target: `skills.class_trains.${id}`, value: 1 }, { target: `class.sorcerer.trains.${id}`, value: 1 }] : []; };
-  // What a list of gifts gives. "see ... below" is a choice's; a note in parentheses is text.
-  const gifts = (x, words, whose) => [...words.matchAll(GIFT)].flatMap(([, at, what]) => {
-    const [, spell, note] = /^\*([^*]+)\*(?:\\\*)?\s*(?:\(([^)]*)\))?$/.exec(what) ?? [];
-    if (!spell) { if (!/^see .* below$/.test(what)) say(`its ${at} spell: "${what}". Not on the sheet`); return []; }
-    const aonid = list(x.links).find((l) => l?.name === spell && l['game-obj'] === 'Spells' && Number.isInteger(l.aonid))?.aonid;
-    if (!aonid) { say(`${spell} has no link. Not on the sheet`); return []; }
-    const rank = at === 'cantrip' ? 0 : parseInt(at, 10);
-    const level = Math.max(1, 2 * rank - 1);
-    return [{ target: 'spellcasting.sorcerer.learned', op: 'add', level, entry: { id: `${spellId(spell)}${rank ? `_${rank}` : ''}`, name: spellName(spell), level: rank || 1, aonid, ...(rank ? {} : { traits: ['cantrip'] }) } },
-      ...(note ? [{ ...text(`gift_${entryId(whose)}_${entryId(spell)}`, `Sorcerous Gift (${spellName(spell)})`, `${note[0].toUpperCase()}${note.slice(1)}.`), level }] : [])];
-  });
+  const gifts = (x, words, whose) => givenSpells(x, words, { list: 'spellcasting.sorcerer.learned', say, noted: (spell, note, level) => ({ ...text(`gift_${entryId(whose)}_${entryId(spell)}`, `Sorcerous Gift (${spellName(spell)})`, note), level }) });
   // A table's rows as options: | Name | Tradition | Bloodline Skill | Sorcerous Gifts | or | Name | Sorcerous Gifts | Blood Magic Damage |.
   const options = (x) => {
     const [head, , ...rows] = String(x.text ?? '').split('\n').filter((l) => l.trim().startsWith('|')).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
@@ -600,7 +644,7 @@ function bloodlineRules(published) {
   if (published.edition === 'legacy') say("it's from before the remaster; ask your GM if you can use it");
   return { nodes: {}, effects, choices, not_encoded };
 }
-const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published) ?? bloodlineRules(published) ?? fieldRules(published) ?? methodologyRules(published);
+const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published) ?? bloodlineRules(published) ?? fieldRules(published) ?? methodologyRules(published) ?? mysteryRules(published);
 
 // A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
 // anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored), and its granted spells,
@@ -614,6 +658,7 @@ const SMALL_DIE = new Set(['bladed_gauntlet', 'dagger', 'dart', 'fighting_fan', 
 const FISTS = [1, 356]; // the Fist's AoN ids, Core Rulebook and Player Core
 const ATONE = 'If you gain the opposing trait in some way, you lose the previous trait until you complete an atone ritual.';
 const BENEFITS = { cleric_spells: 'granted spells', divine_font: 'divine font', divine_skill: 'divine skill', domains: 'domains', favored_weapon: 'favored weapon', divine_sanctification: 'divine sanctification' };
+const ORACLE_ID = 'db0ee9fa-2bac-4072-83f5-e2d912ded957';
 const CHAMPION_ID = 'c404899a-8b83-4177-9ba8-3fa413e809d0';
 // What being holy or unholy is for a Champion, Player Core 2 p. 89.
 const SANCTIFIED_CAUSES = { holy: ['Grandeur', 'Redemption'], unholy: ['Desecration', 'Iniquity'] };
@@ -698,8 +743,9 @@ function domainRules(published) {
   const ok = typeof x?.name === 'string' && Number.isInteger(x.aonid);
   // A Vindicator's are warden spells (War of Immortals p. 64).
   const vindicator = ok ? [{ target: 'spells.focus', op: 'remove', entry: { id: `cleric:${entryId(x.name)}` } }, wardenSpell(x.name.toLowerCase(), x.aonid), ...WARDEN].map((e) => ({ ...e, if_on: [VINDICATOR_ID, RANGER_ID] })) : [];
-  const champion = ok ? [{ target: 'spells.focus', op: 'remove', entry: { id: `cleric:${entryId(x.name)}` } },
-    { target: 'spells.focus', op: 'add', entry: { id: `champion:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'champion', block: 'Champion Devotion Spells' } }].map((e) => ({ ...e, if_on: [CHAMPION_ID] })) : [];
+  const theirs = (cls, block, entry_id) => (ok ? [{ target: 'spells.focus', op: 'remove', entry: { id: `cleric:${entryId(x.name)}` } },
+    { target: 'spells.focus', op: 'add', entry: { id: `${cls}:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: cls, block } }].map((e) => ({ ...e, if_on: [entry_id] })) : []);
+  const champion = [...theirs('champion', 'Champion Devotion Spells', CHAMPION_ID), ...theirs('oracle', 'Oracle Revelation Spells', ORACLE_ID)];
   return { nodes: {}, choices: [], effects: ok ? [{ target: 'spells.focus', op: 'add', entry: { id: `cleric:${entryId(x.name)}`, name: x.name.toLowerCase(), aonid: x.aonid, class: 'cleric', block: 'Cleric Domain Spells' } }, ...champion, ...vindicator] : [],
     not_encoded: ok ? [] : [`${published.name}: it prints no domain spell with a link. Not on the sheet`] };
 }
@@ -1073,6 +1119,8 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
     ...(typeof published?.heritage?.ancestry?.name === 'string' ? { ancestry: entryId(published.heritage.ancestry.name) } : {}),
     // A domain's entry has the id its deity's list gives it, its name (fc82.54).
     ...(published?.type === 'domain' && typeof published.name === 'string' ? { entry: { id: entryId(published.name), name: published.name } } : {}),
+    // A deity's domains, for a choice's filter (fc82.98.7: one of your mystery's).
+    ...(published?.type === 'deity' ? { domains: list(published.deity?.devotee_benefits?.domains).map((d) => entryId(d?.name ?? '')) } : {}),
     // A subclass's class and kind, for a choice's filter (fc82.41): rogue, racket.
     ...(published?.type === 'subclass' ? Object.fromEntries(['class', 'kind'].filter((k) => typeof body?.[k] === 'string').map((k) => [k, entryId(body[k])])) : {}),
     // A Champion's cause that only a holy or an unholy one can have, "Grandeur (Holy)" (fc82.98.1).

@@ -18,7 +18,7 @@ const METHODS = { ...all('subclasses/player_core_2', 'alchemical_sciences empiri
 const FEATS = all('feats/player_core_2', 'alchemical_discoveries athletic_strategist certain_strategem detectives_readiness eliminate_red_herrings exploit_blunder flexible_studies forensic_acumen known_weaknesses lie_detector ongoing_investigation person_of_interest scalpels_point shared_stratagem solid_lead strategic_assessment takedown_expert thats_odd trap_finder underworld_investigator');
 const SKILL = all('feats/player_core', 'battle_medicine no_cause_for_alarm cat_fall assurance additional_lore intimidating_glare untrained_improvisation alchemical_crafting');
 const ARMS = all('weapons/player_core', 'fist sap rapier mace greatclub staff dagger longsword shortbow javelin');
-const ITEMS = { ball: read('equipment/player_core_2/smoke_ball'), elixir: read('equipment/player_core_2/elixir_of_life'), fire: read('equipment/gm_core/alchemists_fire') };
+const ITEMS = { ball: read('equipment/player_core_2/smoke_ball'), elixir: read('equipment/player_core_2/elixir_of_life'), fire: read('equipment/gm_core/alchemists_fire'), fizz: read('equipment/treasure_vault_remastered/egg_cream_fizz'), mint: read('equipment/treasure_vault_remastered/missive_mint') };
 const published = new Map([INVESTIGATOR, ...[METHODS, FEATS, SKILL, ARMS, ITEMS].flatMap(Object.values), read('weapons/player_core/club')].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
@@ -142,6 +142,10 @@ test('Alchemical Sciences: vials from Intelligence, two formulas and one each le
   assert.deepEqual(alchemy(make(1)).vials, { max: 3, regained: 0 });
   assert.deepEqual([wrong(make(1, [FORMULAS, refOf(ITEMS.ball)], [FORMULAS, refOf(ITEMS.elixir)])), alchemy(make(1, [FORMULAS, refOf(ITEMS.ball)], [FORMULAS, refOf(ITEMS.elixir)])).formulas.map((f) => f.name)], [[], ['Elixir of Life', 'Smoke Ball']]);
   assert.match(wrong(make(1, [FORMULAS, refOf(ITEMS.fire)])).join(), /^off_list/);
+  // Listed as food, an elixir by its trait; and food that isn't one (521-Architect).
+  const food = (item) => wrong(make(7, [`${id(3)}/later-formulas`, refOf(item)]));
+  assert.deepEqual(food(ITEMS.fizz), []);
+  assert.match(food(ITEMS.mint).join(), /^off_list/);
   const later = (r) => r.n(`feat.${id(3)}.formulas`);
   assert.deepEqual([1, 2, 20].map((level) => later(make(level))), [0, 1, 19]);
   // One more at each level after the one it was taken at; and a vial for each rank of Crafting past trained.

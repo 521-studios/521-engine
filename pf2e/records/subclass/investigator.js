@@ -5,7 +5,8 @@ import { FIELD_TEXT_ONLY } from '../../rules.js';
 const trains = (s) => [{ target: `rank.skills.${s}`, op: 'rank', value: 1 }, { target: `skills.class_trains.${s}`, value: 1 }, { target: `class.investigator.trains.${s}`, value: 1 }];
 const methodology = (entry_id, name, rest) => ({ entry_id, encodes: [FIELD_TEXT_ONLY(name)], ...rest });
 const feat = (id, feat_kind, name, entry_id, game_id, book, page) => ({ id, level: 1, feat_kind, ref: { name, entry_id, game_id, version: '1.0', book, page } });
-const ELIXIR_OR_TOOL = [{ kind: 'alchemical_elixirs' }, { kind: 'alchemical_tools' }];
+// An elixir has the trait (Egg Cream Fizz is listed as food) or is listed as one (Hydra Mutagen's data lacks the trait).
+const ELIXIR_OR_TOOL = [{ traits: ['elixir'] }, { kind: 'alchemical_elixirs' }, { kind: 'alchemical_tools' }];
 const narrowed = (choice, text) => ({ ...choice, text, from: { ...choice.from, any: ELIXIR_OR_TOOL } });
 
 export default [
