@@ -310,4 +310,9 @@ export default [
   { entry_id: '50085ea9-4cc8-41ce-889e-b0b1d5e54f27', name: 'Shake It Off' },
   { entry_id: '5565f20a-4c19-4469-adc4-36f339b9f9bb', name: 'Spiritual Guides' },
   { entry_id: '96f45748-5d4d-4ee8-8f1f-e9c0e6f793b8', name: 'Wounded Rage' },
+  { entry_id: '506292d6-de5c-49b8-9462-ee2bc1ad2028', name: 'Anoint Ally' },
+  { entry_id: '04c320f4-ac6c-469d-90c3-15622f905470', name: 'Bleed Out' },
+  { entry_id: '4385ae45-34fa-42e9-b18d-a257b8d17695', name: 'Blood Rising' },
+  { entry_id: '5406bb02-6823-40f7-97e2-f999169333fa', name: 'Split Shot' },
+  { entry_id: '65276899-188a-463e-9f03-86606ad7b625', name: 'Tap Into Blood' },
 ];

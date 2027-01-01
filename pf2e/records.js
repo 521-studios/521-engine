@@ -495,7 +495,82 @@ function instinctRules(published) {
   return { nodes: {}, effects, choices: [], not_encoded };
 }
 // A subclass whose rules are read from print.
-const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published);
+// A Sorcerer's bloodline from print (fc82.98.4; Player Core 2 pp. 149-152): its tradition (a list, as a patron's), its skills, its sorcerous
+// gifts (a spell of each rank, as you get it), its initial bloodline spell and its blood magic. Draconic and elemental print a table of what
+// you choose between; what one gives is that option's. The older bloodlines print the same parts under other names.
+const GIFT = /(cantrip|\d+(?:st|nd|rd|th))\s*:?\s*(.*?)\s*(?=[,;]\s*(?:cantrip|\d+(?:st|nd|rd|th))\b|$)/gs;
+const BLOOD_BONUS = /\+(\d) status bonus to (AC|(?:(?:Fortitude|Reflex|Will) )?(?:saving throws|saves)|skill checks|[A-Z][a-z]+(?= checks|,| or ))/g;
+const BLOODLINE_PARTS = { 'Spell List': 'Tradition', 'Granted Spells': 'Sorcerous Gifts' };
+function bloodlineRules(published) {
+  const s = published?.subclass;
+  if (published?.type !== 'subclass' || s?.class !== 'Sorcerer' || s.kind !== 'Bloodline') return undefined;
+  const sections = list(s.sections).filter((x) => typeof x?.name === 'string');
+  if (!sections.length) return undefined;
+  const { name } = published;
+  const [effects, choices, not_encoded, found] = [[], [], [], new Set()];
+  const say = (line) => not_encoded.push(`${name}: ${line}`);
+  const text = (id, title, words) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name: title, text: words } });
+  const tradition = (t) => { const id = entryId(t); return TRADITIONS.includes(id) ? [{ target: 'spellcasting.sorcerer.tradition', op: 'add', entry: { id, name: spellName(id) } }, { target: `tradition.${id}`, value: 1 }] : []; };
+  const skill = (t) => { const id = entryId(t); return Object.hasOwn(SKILL_ATTRIBUTES, id) ? [rankUp(`skills.${id}`, 1), { target: `skills.class_trains.${id}`, value: 1 }, { target: `class.sorcerer.trains.${id}`, value: 1 }] : []; };
+  // What a list of gifts gives. "see ... below" is a choice's; a note in parentheses is text.
+  const gifts = (x, words, whose) => [...words.matchAll(GIFT)].flatMap(([, at, what]) => {
+    const [, spell, note] = /^\*([^*]+)\*(?:\\\*)?\s*(?:\(([^)]*)\))?$/.exec(what) ?? [];
+    if (!spell) { if (!/^see .* below$/.test(what)) say(`its ${at} spell: "${what}". Not on the sheet`); return []; }
+    const aonid = list(x.links).find((l) => l?.name === spell && l['game-obj'] === 'Spells' && Number.isInteger(l.aonid))?.aonid;
+    if (!aonid) { say(`${spell} has no link. Not on the sheet`); return []; }
+    const rank = at === 'cantrip' ? 0 : parseInt(at, 10);
+    const level = Math.max(1, 2 * rank - 1);
+    return [{ target: 'spellcasting.sorcerer.learned', op: 'add', level, entry: { id: `${spellId(spell)}${rank ? `_${rank}` : ''}`, name: spellName(spell), level: rank || 1, aonid, ...(rank ? {} : { traits: ['cantrip'] }) } },
+      ...(note ? [{ ...text(`gift_${entryId(whose)}_${entryId(spell)}`, `Sorcerous Gift (${spellName(spell)})`, `${note[0].toUpperCase()}${note.slice(1)}.`), level }] : [])];
+  });
+  // A table's rows as options: | Name | Tradition | Bloodline Skill | Sorcerous Gifts | or | Name | Sorcerous Gifts | Blood Magic Damage |.
+  const options = (x) => {
+    const [head, , ...rows] = String(x.text ?? '').split('\n').filter((l) => l.trim().startsWith('|')).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+    return rows.map((cells) => {
+      const row = Object.fromEntries(head.map((h, i) => [h, cells[i]]));
+      return { id: entryId(cells[0]), name: cells[0], effects: [...(row.Tradition ? tradition(row.Tradition) : []), ...(row['Bloodline Skill'] ? skill(row['Bloodline Skill']) : []), ...gifts(x, row['Sorcerous Gifts'] ?? '', cells[0]),
+        ...(row['Blood Magic Damage'] ? [text('blood_magic_damage', 'Blood Magic Damage', `Your blood magic's damage is ${row['Blood Magic Damage']}.`)] : [])] };
+    });
+  };
+  for (const x of sections) {
+    const words = String(x.text ?? '').trim();
+    const part = BLOODLINE_PARTS[x.name] ?? x.name;
+    const magic = /^Blood Magic(?:—(.+))?$/.exec(x.name);
+    if (part === 'Tradition') { found.add('tradition'); effects.push(...tradition(words)); }
+    else if (part === 'Bloodline Skills') { found.add('skills'); effects.push(...words.split(/,| and /).flatMap(skill)); }
+    else if (part === 'Sorcerous Gifts') { found.add('spells'); effects.push(...gifts(x, words, name)); }
+    else if (part === 'Bloodline Spells') {
+      const first = /^initial: \*([^*]+)\*/.exec(words)?.[1];
+      const aonid = list(x.links).find((l) => l?.name === first)?.aonid;
+      if (Number.isInteger(aonid)) { found.add('bloodline spell'); effects.push({ target: 'spells.focus', op: 'add', entry: { id: `sorcerer:${entryId(first)}`, name: first, aonid, class: 'sorcerer', block: 'Sorcerer Bloodline Spells' } }); }
+    } else if (magic) {
+      found.add('blood magic');
+      const own = magic[1] ?? `${name} blood magic`;
+      effects.push(text(`blood_magic_${entryId(own)}`, magic[1] ? `Blood Magic (${own})` : `Blood Magic (${name})`, words));
+      // A bonus it can give you is a switch. Two (Imperious Defense) are one or the other, so each has its own.
+      const bonuses = [...words.matchAll(BLOOD_BONUS)];
+      for (const [, value, to] of bonuses) {
+        const save = /^(?:(Fortitude|Reflex|Will) )?sav/.exec(to);
+        const targets = to === 'AC' ? ['ac'] : to === 'skill checks' ? ['skills.*'] : save ? (save[1] ? [save[1]] : ['fortitude', 'reflex', 'will']).map((n) => `saves.${n.toLowerCase()}`) : Object.hasOwn(SKILL_ATTRIBUTES, entryId(to)) ? [`skills.${entryId(to)}`] : [];
+        effects.push(...targets.map((target) => ({ target, value: Number(value), bonus_type: 'status', situation: `with ${own}${bonuses.length > 1 ? `, for ${to}` : ''}` })));
+      }
+    } else if (part === 'Draconic Exemplars' || part === 'Elemental Influences') {
+      const specific = list(x.sections).find((y) => y?.name === 'Specific Draconic Exemplars');
+      const all = [x, ...(specific ? [specific] : [])].flatMap((y) => options({ ...y, links: [...list(y.links), ...list(x.links)] }));
+      choices.push({ id: part === 'Draconic Exemplars' ? 'exemplar' : 'influence', level: 1, options: all,
+        text: `${sentences(words)[0]}${specific ? ' A tradition is the usual choice. "If you want choose a specific type of dragon as your draconic exemplar instead of a category, you can work with your GM".' : ''}` });
+    } else if (words) {
+      effects.push(text(`bloodline_${entryId(x.name)}`, `${x.name} (${name})`, words));
+      if (/ Type$/.test(x.name)) say(`${x.name}: there is no choice for it on the sheet, only its text`);
+    }
+    if (!choices.length) for (const y of list(x.sections)) if (typeof y?.name === 'string') say(`${x.name}: what ${y.name} gives isn't on the sheet`);
+  }
+  const none = ['tradition', 'skills', 'spells', 'bloodline spell', 'blood magic'].filter((k) => !found.has(k));
+  if (none.length) say(`its ${none.join(', ')} can't be read. Not on the sheet`);
+  if (published.edition === 'legacy') say("it's from before the remaster; ask your GM if you can use it");
+  return { nodes: {}, effects, choices, not_encoded };
+}
+const subclassRules = (published) => schoolRules(published) ?? patronRules(published) ?? orderRules(published) ?? causeRules(published) ?? instinctRules(published) ?? bloodlineRules(published);
 
 // A deity from print (fc82.54), picked on a class's Deity feature: its sanctification, divine skill, favored weapon and
 // anathema, on nodes any class with a deity reads (deity.trains.<skill>, rank.weapons.favored), and its granted spells,

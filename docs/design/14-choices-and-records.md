@@ -805,6 +805,12 @@ So both fit the 250 ms budget, though a busy machine measured 150 spells at up t
   - Damage an instinct gives as another type (draconic rage, spirit rage) is a component of its own on each melee Strike, under its own switch. That switch also takes the plain 2 off `rage.damage`, so with both on Rage's damage counts once. It is an `append` with `where` (doc 13).
   - An instinct's text is read from print (`instinctRules`), its numbers from its overlay. One with no overlay has its text and the line that its rules aren't read yet.
   - An animal's attacks are on the sheet always, beside the Fist; Bestial Rage's text says when you have them.
+- **The Sorcerer and its bloodlines** (fc82.98.4; Player Core 2 pp. 144-154):
+  - A bloodline is read from print (`bloodlineRules`), all 25: its tradition (on the list `spellcasting.sorcerer.tradition`, as a Witch's patron's), its two skills, its sorcerous gifts, its initial bloodline spell and its blood magic. The older ones print the same parts under other names.
+  - A gift goes straight on the repertoire at its rank, from the level you can cast that rank. So the repertoire's choices are one cantrip and one spell of each rank fewer than the table's.
+  - Draconic exemplars and elemental influences are tables in print; each row is an option with its own spells.
+  - Blood magic is text. A bonus it gives you is also a switch, by its printed name (`with Scaly Hide`).
+  - "bloodline that grants arcane spells" is a prerequisite that reads that tradition.
 - **Snares** (fc82.65, 521-Architect's `companions-snares-archetypes.md` §1; Player Core 2 pp. 216, 234, 297, Core Rulebook pp. 172, 266, 589):
   - `formulas` is a root list of every formula known. A published snare picked as a record puts itself there (`adds: 'formulas'`), with the id `item_<name>`, so both editions are one formula and a grade (`variant` on the pick) is one of its own.
   - A feat that prepares snares has a `daily` choice, `prepared`, from that list (`prepares: { snares: true }`), counted by `feat.{app}.prepared`. Two such feats each have their own. Ubiquitous Snares doubles only Snare Specialist's and Plentiful Snares only Snarecrafter Dedication's, by a node each.

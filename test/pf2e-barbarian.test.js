@@ -168,6 +168,9 @@ test('feats: their switches', () => {
 test('Oversized Throw: 1d10, 2d10 with weapon specialization, 3d10 with greater', () => {
   const at = (level) => damage(barbarian({ level, feats: ['acute_vision', 'acute_scent', 'oversized_throw'] }))['oversized throw (ranged)'];
   assert.deepEqual([4, 7, 15].map(at), ['1d10+2 bludgeoning', '2d10+4 bludgeoning', '3d10+8 bludgeoning']);
+  const said = barbarian({ level: 4, feats: ['acute_vision', 'acute_scent', 'oversized_throw'] });
+  assert.match(JSON.stringify(said.doc()), /one or more hands free.*one size smaller than you.*takes the same amount of damage/);
+  assert.match(JSON.stringify(barbarian({ level: 4, feats: ['acute_vision', 'acute_scent', 'raging_athlete'] }).doc()), /successful Long Jump by 10 feet/);
 });
 
 test('Raging Intimidation gives each feat once its prerequisite is met', () => {

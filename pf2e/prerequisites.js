@@ -50,7 +50,7 @@ let named; // the class features we have records of, so one a character lacks is
 const features = () => (named ??= new Set(OVERLAYS.filter((o) => o.type === 'class_feature').map((o) => lower(o.name))));
 
 // A prerequisite's parts: { text, any, atoms }, atoms undefined for one that isn't read. An atom is { rank, node, skill? },
-// { attribute, min }, { link, name }, { focus: a class whose focus spells count } or undefined.
+// { attribute, min }, { link, name }, { focus: a class whose focus spells count }, { tradition: a bloodline's } or undefined.
 export function readPrerequisite(feat) {
   // A class archetype's name ("*Vindicator*") is linked as the feat's own archetype; the feat's text may link another thing of that name, its edge.
   const links = [...list(feat?.archetype).map((x) => x?.link).filter(Boolean), ...list(feat?.links)];
@@ -68,6 +68,9 @@ export function readPrerequisite(feat) {
       if (word) rank = RANKS[word.toLowerCase()];
       if (!word && lower(rest) === 'warden spells') return { focus: 'ranger' };
       if (!word && lower(rest) === 'qi spells') return { focus: 'monk' }; // Harmonize Self's has no link to the feat
+      const [, grants] = /^bloodline that grants (\w+) spells$/i.exec(rest) ?? [];
+      if (!word && grants) return { tradition: lower(grants) };
+      if (!word && lower(rest) === 'bloodline spell') return { focus: 'sorcerer' };
       const starred = /^\u0001(\d+)\u0001(.*)$/.exec(rest);
       if (!starred) {
         const at = ATTRIBUTE.exec(rest);
@@ -193,9 +196,11 @@ export function withPrerequisites(result) {
       }
       // Warden spells: a focus spell the character has as a Ranger, whatever its traits (vindicator's mark has none). One picked on
       // a feat that's crossed out isn't on the sheet, so it doesn't count.
+      // The bloodline's tradition; the class has no other.
+      if (x.tradition) return list(result.held?.['spellcasting.sorcerer.tradition']).some((e) => e.id === x.tradition) || (maybe(has, 'bloodline') ? undefined : false);
       if (x.focus) {
         return focused((e) => e.class === x.focus)
-          || (maybe(has, x.focus === 'monk' ? 'qi spell' : 'warden spell') ? undefined : false);
+          || (maybe(has, { monk: 'qi spell', ranger: 'warden spell', sorcerer: 'bloodline spell' }[x.focus]) ? undefined : false);
       }
       const { link, name } = x;
       const muse = link['game-obj'] === 'Muses';
