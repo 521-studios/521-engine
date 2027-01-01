@@ -25,7 +25,7 @@ export default [
     ['The boots ... allow you to ignore difficult terrain from plants and fungi.']),
   // Bracelet of Dashing, p. 286. Jangling Dash is the switch.
   item('4e62f9fe-7eb9-4f5d-b1d7-5464993d4ad3', to('skills.acrobatics'), [['Bracelet of Dashing', 1]], [],
-    { more: [{ target: 'speed', value: 10, bonus_type: 'status', situation: "for 1 minute after the Bracelet of Dashing's Jangling Dash, once per day" }] }),
+    { activations: { 'Jangling Dash': { switched: true } }, more: [{ target: 'speed', value: 10, bonus_type: 'status', situation: "for 1 minute after the Bracelet of Dashing's Jangling Dash, once per day" }] }),
   // Charlatan's Gloves, p. 286.
   item('57f606b5-8a12-4be3-aec3-27159bd2d878', to('skills.thievery'), [["Charlatan's Gloves", 1], ["Charlatan's Gloves (Greater)", 2, ["If you are also wearing a charlatan's cape, whenever you would move an object using telekinetic hand, you may instead have it disappear in a puff of smoke and reappear hovering in a space adjacent to yours. This is a teleportation effect. The item hovers until the end of your turn or until retrieved with an Interact action."]]],
     [], { more: [cantrip('occult', 'telekinetic hand', 1715, '1d3affb0-87af-4429-9db6-56c324b8917f', 'dc088490b65fad88dd78f0819eeda5f3')] }),
@@ -41,7 +41,7 @@ export default [
   item('b50fcbad-ccef-4da8-be6a-b3ad9cf15e19', to('skills.intimidation'), [['Demon Mask', 1], ['Demon Mask (Greater)', 2, ['It casts 3rd-rank fear with a DC of 29.']]]),
   // Diplomat's Badge, p. 289. The day's +2 takes the place of the +1, since the higher item bonus counts.
   item('742b9698-9420-4d58-b65c-a27cb889fe05', to('skills.diplomacy'), [["Diplomat's Badge", 1]], [],
-    { more: [{ target: 'skills.diplomacy', value: 2, bonus_type: 'item', situation: "with creatures of the group you succeeded at recalling with Diplomat's Bearing today" }] }),
+    { activations: { "Diplomat's Bearing": { switched: true } }, more: [{ target: 'skills.diplomacy', value: 2, bonus_type: 'item', situation: "with creatures of the group you succeeded at recalling with Diplomat's Bearing today" }] }),
   quoted('767bb805-01c8-4ca5-8dfd-37a6d36b162c', "Doubling Rings: the sheet doesn't copy one weapon's runes onto another. Etch them on the second weapon to see them"),
   quoted('eff5f97b-def5-4e93-9a58-4912f7d8343d', "Handwraps of Mighty Blows: the sheet doesn't give their runes to your unarmed attacks yet"),
   // Healer's Gloves, p. 290.
@@ -91,7 +91,7 @@ export default [
   item('b075ffc4-b85d-4197-89f0-2bbe96b7bc31', to('skills.religion', 'while you hold the thurible and its incense burns'), [['Thurible of Revelation (Lesser)', 1],
     ['Thurible of Revelation (Moderate)', 2, [SEE_THROUGH]],
     ['Thurible of Revelation (Greater)', 3, [SEE_THROUGH, 'The greater version shares the once-per-day enhanced revelations of the moderate version, except peering through the smoke also grants you the effects of truesight.']]],
-  [], { activations: { 'Burn Incense': { cost: 'incense worth at least 5 gp' } } }),
+  [], { activations: { 'Burn Incense': { cost: 'incense worth at least 5 gp', switched: true } } }),
   quoted('75adc39b-94e7-41fb-b3e2-e198a8b4e405'), // Staff of Healing, p. 280: its bonus is to Hit Points restored.
   quoted('9246fff1-685d-4773-bf1f-7e104105af2f', 'Magic Armor: put its runes on the armor you wear, and they count there'), // p. 229
   // Magic Weapon, pp. 240-241. The data has no text for its versions.

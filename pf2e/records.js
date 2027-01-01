@@ -847,7 +847,7 @@ const repeatable = (text) => {
 
 // The version of an item its overlay's versions gives (fc82.101, records/item/bonuses.js): the one named, or with none named the one with the
 // item's own name, or its only one. Its lines and its printed activations, the version's own too, are quoted, with activations' { name: fields }
-// for what the book prints and the data lacks; a version the overlay doesn't have is quoted whole, and a name print doesn't have says so.
+// for what the book prints and the data lacks (and switched, when its bonus is on the sheet); a version the overlay doesn't have is quoted whole, and a name print doesn't have says so.
 function itemVersion(published, { versions, activations, ...overlay }, variant) {
   const sb = published?.stat_block;
   const printed = list(sb?.variants).filter((v) => typeof v?.name === 'string');
@@ -858,7 +858,7 @@ function itemVersion(published, { versions, activations, ...overlay }, variant) 
   if (printed.length && !mine) return only(name === undefined ? `Choose a version (${names}): nothing of it is on the sheet until one is named` : `${published.name}: it prints no version "${name}" (${names}). Nothing of it is on the sheet`);
   if (!printed.length && variant !== undefined && variant !== published.name) return only(`${published.name}: it prints no version "${variant}". Nothing of it is on the sheet`);
   const print = (t) => t.replace(/(\w)- (?!(?:and|or) )(?=[a-z])/g, '$1-').replace(/\s+/g, ' ').trim(); // a hyphen the data splits at a line's end: "non- human"
-  const say = (x) => `${variant ?? published.name}: ${x} Not on the sheet`;
+  const say = (x, where = 'Not on the sheet') => `${variant ?? published.name}: ${x} ${where}`;
   const v = Object.hasOwn(versions, name ?? '') ? versions[name] : { effects: [], lines: [sb?.text, mine?.text].filter((t) => typeof t === 'string' && t.trim()).map(print) };
   const base = printed[0]?.name;
   // A better version prints only what changes, so the base's activation has the base's numbers.
@@ -868,7 +868,7 @@ function itemVersion(published, { versions, activations, ...overlay }, variant) 
     a.frequency, a.cost && `Cost ${a.cost}`, a.trigger && `Trigger ${a.trigger}`, a.requirement && `Requirements ${a.requirement}`].filter(Boolean).join('; ');
   const invested = list(sb?.traits).some((t) => t?.name === 'Invested') ? [`${variant ?? published.name}: its magic works only while it's invested, and you can invest 10 items a day. The sheet doesn't check it`] : [];
   return { ...overlay, effects: [...(overlay.effects ?? []), ...v.effects], not_encoded: [...invested, ...(overlay.not_encoded ?? []), ...v.lines.map((l) => say(`"${l}"`)),
-    ...acts.map((a) => say(`Activate${a.activation_name ? ` ${a.activation_name}` : ''}${how(a) ? ` (${how(a)})` : ''}${a.of ? `, as ${a.of} has it; where this version says otherwise, it counts` : ''}: "${print(a.effect)}"`))] };
+    ...acts.map((a) => say(`Activate${a.activation_name ? ` ${a.activation_name}` : ''}${how(a) ? ` (${how(a)})` : ''}${a.of ? `, as ${a.of} has it; where this version says otherwise, it counts` : ''}: "${print(a.effect)}"`, a.switched ? "Its bonus is a switch on the sheet, at this version's size" : undefined))] };
 }
 
 // AoN links the older Wild Empathy, a Ranger's, with Animal Empathy (Druid): two classes' feats, not one feat's versions.
