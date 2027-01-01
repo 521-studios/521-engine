@@ -3,7 +3,7 @@
 // (fc82.2), so an overlay never repeats a printed field.
 import { NO_RULES, OVERLAYS } from './records/index.js';
 import { FIELD_TEXT_ONLY, INCREASE_LEVELS, MYSTERY_FEAT, STYLE_FEAT, INSTINCT_TEXT_ONLY, ADVANCED_SCHOOL_SPELL, COMMON_LANGUAGES, SKILL_ATTRIBUTES, TRADITIONS, WARDEN, curriculumChoices, schoolSlots, wardenSpell } from './rules.js';
-import { CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
+import { BY_RANK, CLASS_HP, SKILL_SLOTS, PROFICIENCY } from './modules.js';
 import { HUNTED_PREY, OFF_GUARD, defaultStrikes, strikeRules } from './strikes.js';
 import { itemRunes } from './apply.js';
 import { bombMode, bombVariant, isBomb } from './bombs.js';
@@ -183,9 +183,9 @@ function backgroundRules(published) {
 }
 
 function shieldRules(published) {
-  // shields.bonus (Reflexive Shield): its bonus to AC while raised, and Elegant Buckler's on a buckler. ponytail: a second buckler counts Elegant Buckler's twice.
+  // shields.bonus (Reflexive Shield): its bonus to AC while raised, a buckler's with Elegant Buckler's 1 (shields.buckler, 0 or 1). Of several shields the best counts.
   const value = published.stat_block.defense?.ac_bonus?.bonus_value;
-  const effects = Number.isFinite(value) ? [{ target: 'shields.bonus', value, bonus_type: 'item' }, ...(/buckler/i.test(published.name ?? '') ? [{ target: 'shields.bonus', from: 'shields.buckler' }] : [])] : [];
+  const effects = Number.isFinite(value) ? [{ target: 'shields.bonus', bonus_type: 'item', ...(/buckler/i.test(published.name ?? '') ? { compute: BY_RANK, args: { rank: 'shields.buckler', by: [value, value + 1] } } : { value }) }] : [];
   return { nodes: {}, effects, choices: [], not_encoded: [], grants: [{ id: 'bash', ref: { ...SHIELD_BASH[published.edition === 'legacy' ? 'legacy' : 'remastered'] } }] };
 }
 

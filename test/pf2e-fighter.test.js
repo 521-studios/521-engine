@@ -71,6 +71,9 @@ test('Reflexive Shield: the shield\'s own bonus, nothing without one, and a note
   assert.deepEqual([on(SHIELD), on(BUCKLER), on(SHIELD, BUCKLER), on()].map((r) => r.when('with your shield raised', 'saves.reflex')), [2, 1, 2, 0]);
   assert.deepEqual(on(SHIELD).doc().stat_block.defense.saves.ref.modifiers.map((m) => m.name), ['+2 circumstance with your shield raised']);
   assert.equal(on().doc().stat_block.defense.saves.ref.modifiers, undefined);
+  // Elegant Buckler (Player Core 2 p. 163) makes a buckler's +1 a +2, and only a buckler's.
+  const elegant = (...gear) => fighter({ feats: ['reflexive_shield'], gear, give: [{ target: 'shields.buckler', value: 1, bonus_type: 'item' }] }).when('with your shield raised', 'saves.reflex');
+  assert.deepEqual([elegant(BUCKLER), elegant(SHIELD, BUCKLER), elegant(BUCKLER, BUCKLER), elegant(SHIELD)], [2, 2, 2, 2]);
 });
 
 test('ranged Strikes: Triple Shot -4, Incredible Aim +2, on a bow and not a sword', () => {
