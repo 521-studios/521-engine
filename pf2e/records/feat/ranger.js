@@ -1,4 +1,4 @@
-// Ranger feats, levels 1 to 4 (Player Core pp. 157-159, fc82.64), and the legacy ones with no remastered version. Each was read
+// Ranger feats, levels 1 to 10 (Player Core pp. 157-161, fc82.64, fc82.99), and the legacy ones with no remastered version. Each was read
 // in full; those that need nothing on the sheet are in review/no_rules.js. Shared ones are in feat/druid.js (Animal Companion, Companion's Cry) and
 // feat/fighter_human_elf.js (Twin Parry), and Snare Specialist's in feat/snares.js.
 import { ALREADY_TRAINED, WHEN_RANKED } from '../../modules.js';
@@ -25,6 +25,7 @@ const TERRAINS = { Aquatic: speedToo('swim'), Arctic: weather('cold', 'across ic
   Plains: 'you gain a +10-foot status bonus to your land Speed', Sky: 'you gain a +10-foot status bonus to your fly Speed, if you have one',
   Swamp: 'you can move across bogs at full Speed, even if they are deep enough to be greater difficult terrain or to normally require you to Swim', Underground: speedToo('climb') };
 
+const DEADLY_AIM = 'with Deadly Aim, against your hunted prey';
 const ACE = 'with Crossbow Ace, after you Hunt Prey or reload this crossbow';
 const freeHunt = (id, name, one, it) => says(id, name, `When you roll initiative and can see ${one}, you can Hunt Prey as a free action, designating that enemy, even if you haven't identified the ${it} yet with Recall Knowledge. This doesn't apply against such an enemy disguised as another creature, and the GM determines whether it applies against a creature disguised as ${one}.`);
 
@@ -91,4 +92,24 @@ export default [
   // Vindicator Dedication, War of Immortals p. 64.
   { entry_id: '6ad801c4-a1d4-4e48-883b-6725b4708f3f',
     not_encoded: ['Vindicator Dedication: "You can use Religion to Coerce, Gather Information, Make an Impression, or make a Request as long as you are in a town or city with a church dedicated to your deity." Not on the sheet, nor its +2 circumstance bonus'] },
+  // Levels 6 to 10 (fc82.99). Masterful Warden, p. 159, and Peerless Warden, p. 161.
+  warden('d80b4731-5a0f-4ad5-a9ec-d0cf642efa11', 'master', 3),
+  warden('ab9a990a-c0f4-40b9-819a-2abd4372ee81', 'peerless', 5),
+  // Snap Shot, p. 160.
+  { entry_id: 'e07e50c5-9acc-4324-997c-4aba577c5da1', effects: [says('snap_shot', 'Snap Shot', 'You can use a reaction that normally allows you to make a melee weapon Strike to instead make a ranged weapon Strike. You must be Striking an adjacent target. If necessary for the reaction’s trigger, you treat your ranged weapon as if it had a reach of 5 feet. If the reaction has other requirements, such as wielding a specific kind of weapon, Snap Shot doesn’t allow you to ignore them; it allows you only to replace a melee weapon Strike with a ranged weapon Strike.')] },
+  // Swift Tracker, p. 160.
+  { entry_id: '1a441040-ce85-4d54-bde7-b098cdb73632', effects: [says('swift_tracker', 'Swift Tracker', 'You can move at your full Speed while you Track. If you have master proficiency in Survival, you don’t need to attempt a new Survival check every hour while Tracking. If you have legendary proficiency in Survival, you can use another exploration activity while Tracking. If you roll Survival for initiative while tracking your hunted prey, when you start your first turn of the encounter, you can Stride toward your hunted prey as a free action.')] },
+  // Deadly Aim, p. 161: "a ranged Strike", so an unarmed one too.
+  { entry_id: '5968081d-ea93-4f68-a7a3-4ae224aa0a37', effects: [{ target: 'strikes.*.*.attack', where: { kind: 'ranged' }, value: -2, situation: DEADLY_AIM },
+    ...[[4, 1], [6, 11], [8, 15]].map(([value, level]) => circumstance('strikes.*.*.damage.0.flat', value, DEADLY_AIM, { level, where: { kind: 'ranged', main: true } }))] },
+  // Hazard Finder, p. 161.
+  { entry_id: '675c19e7-bfba-4552-af90-bf7d543d5622', effects: [circumstance('perception', 1, 'to find traps and hazards'), circumstance('ac', 1, 'against the attacks of traps and hazards'), ...SAVES.map((s) => circumstance(`saves.${s}`, 1, 'against the effects of traps and hazards')),
+    says('hazard_finder', 'Hazard Finder', 'You can find hazards that would normally require you to Search even if you aren’t Searching.')] },
+  // Terrain Master, p. 161.
+  { entry_id: 'dd52780e-c7cf-4792-90e5-185551f7b1e4', effects: [says('terrain_master', 'Terrain Master', 'You can spend 1 hour practicing in your current terrain in order to make it your favored terrain, replacing your current favored terrain temporarily. If you spend a full day out of the new favored terrain, your favored terrain reverts back to your original choice when you took the Favored Terrain feat.')],
+    not_encoded: ['Terrain Master: the sheet keeps the favored terrain you first chose, and what it gives'] },
+  // Camouflage, p. 161.
+  { entry_id: '99e72c83-a1cc-4850-96c9-93723697267d', effects: [says('camouflage', 'Camouflage', 'In natural terrain, you can Hide and Sneak even without cover or being concealed.')] },
+  // Master Monster Hunter, p. 161.
+  { entry_id: '9e9189a8-5db0-47f4-a5ab-ecb9691e27c8', effects: [says('master_monster_hunter', 'Master Monster Hunter', 'You can use Nature to Recall Knowledge to identify any creature. In addition, you gain the benefits of Monster Hunter (and Monster Warden, if you have it) on a success as well as a critical success.')] },
 ];

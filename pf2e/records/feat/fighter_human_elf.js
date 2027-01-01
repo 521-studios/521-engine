@@ -61,8 +61,8 @@ export default [
   { entry_id: '29c23219-8d47-473b-96dc-c499a03f097f',
     effects: ['perception', 'skills.*', 'strikes.*.*.attack'].map((n) => circumstance(n, 4, 'to Aid')) },
   // Double Shot, p. 143.
-  { entry_id: '98ca60cb-5302-46f9-a62e-d906bb994399',
-    effects: weapons('attack', 'ranged', { value: -2, situation: 'with Double Shot, a weapon with reload 0' }) },
+  { entry_id: '98ca60cb-5302-46f9-a62e-d906bb994399', stacking: { double_shot: 'highest' },
+    effects: weapons('attack', 'ranged', { value: -2, bonus_type: 'double_shot', situation: 'with Double Shot, a weapon with reload 0' }) },
   // Double Slice, p. 140.
   { entry_id: '1d8a0de6-51d3-4893-8060-78dd6b535f0f',
     effects: weapons('attack', 'melee', { value: -2, situation: 'for the second Strike of Double Slice, if its weapon isn\'t agile' }) },
@@ -153,8 +153,8 @@ export default [
   { entry_id: 'ef490379-87ed-4a4a-a957-89aaf1e752bd',
     effects: [{ target: 'saves.reflex', from: 'shields.bonus', bonus_type: 'circumstance', situation: 'with your shield raised' }] },
   // Triple Shot, p. 145: -4 in place of Double Shot's -2.
-  { entry_id: '3909cdda-a09f-4770-abbd-2ecb29d3ca8b',
-    effects: weapons('attack', 'ranged', { value: -4, situation: 'with Double Shot for three Strikes, in place of its -2, a weapon with reload 0' }) },
+  { entry_id: '3909cdda-a09f-4770-abbd-2ecb29d3ca8b', stacking: { double_shot: 'highest' },
+    effects: weapons('attack', 'ranged', { value: -4, bonus_type: 'double_shot', situation: 'with Double Shot for three Strikes, in place of its -2, a weapon with reload 0' }) },
   // Incredible Aim, p. 146.
   { entry_id: 'de4639ac-c89f-453b-8993-593373a78652', effects: weapons('attack', 'ranged', { value: 2, bonus_type: 'circumstance', situation: 'with Incredible Aim' }) },
   // Resounding Bravery, p. 147.

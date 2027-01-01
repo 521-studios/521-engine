@@ -190,6 +190,12 @@ export default [
   { entry_id: '4bc5a7ed-4885-4c5a-8418-17e5139fdc85', name: 'The Dead Walk' },
   { entry_id: 'ccb1ddc1-c0ce-4e03-bc82-2f5a2bc5c3a7', name: 'Trial by Skyfire' },
   { entry_id: '1f5d3e5a-aee0-4374-a855-f2b736ec66f3', name: 'Waters of Creation' },
+  // Ranger feats, levels 6 to 10 (Player Core pp. 159-161, fc82.99): inside an action of their own, or for your allies.
+  { entry_id: '74f6a252-d325-4e8f-b742-944d6fe6808c', name: 'Additional Recollection' },
+  { entry_id: '33a3098f-0809-48e2-abc8-84c5d5767640', name: 'Skirmish Strike' },
+  { entry_id: 'ee50a7f3-bbc7-4a14-91a2-8ae467ea7395', name: "Warden's Boon" },
+  { entry_id: '2c9e6d75-4319-439a-8111-4b30c2988d88', name: 'Penetrating Shot' },
+  { entry_id: '0753fdba-eccc-4c14-99ea-0a3b9d7792fe', name: "Warden's Step" },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
   // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41): inside an action, or a foe made off-guard,

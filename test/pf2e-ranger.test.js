@@ -24,10 +24,12 @@ const FEATS = Object.fromEntries(['player_core/initiate_warden', 'player_core/ad
 // The Core Rulebook's versions (fc82.71).
 const OLD = Object.fromEntries(['crossbow_ace', 'monster_hunter', 'favored_terrain', 'hunters_aim', 'monster_warden', 'wild_empathy', 'far_shot', 'favored_enemy', 'twin_parry', 'ranger_dedication', 'hunted_shot', 'twin_takedown', 'quick_draw', 'disrupt_prey', 'running_reload', 'scouts_warning'].map((n) => [`old_${n}`, read(`feats/core_rulebook/${n}`)]));
 Object.assign(FEATS, OLD, { ranger_dedication: read('feats/player_core/ranger_dedication') });
+const LATER = Object.fromEntries('masterful_warden peerless_warden snap_shot swift_tracker deadly_aim hazard_finder terrain_master camouflage master_monster_hunter'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
+Object.assign(FEATS, LATER);
 const BOWS = { ...Object.fromEntries(['crossbow', 'heavy_crossbow', 'arbalest'].map((n) => [n, read(`weapons/player_core/${n}`)])), old_hand_crossbow: read('weapons/core_rulebook/hand_crossbow') };
 Object.assign(GEAR, BOWS);
 const FIGHTER = read('classes/player_core/fighter');
-const SPELLS = Object.fromEntries(['player_core/gravity_weapon', 'player_core/animal_feature', 'player_core/heal_companion', 'advanced_players_guide/gravity_weapon', 'howl_of_the_wild/imitate_fauna', 'howl_of_the_wild/keen_smell'].map((n) => [n, read(`spells/${n}`)]));
+const SPELLS = Object.fromEntries(['player_core/gravity_weapon', 'player_core/animal_feature', 'player_core/heal_companion', 'player_core/ephemeral_tracking', 'player_core/hunters_vision', 'advanced_players_guide/gravity_weapon', 'howl_of_the_wild/imitate_fauna', 'howl_of_the_wild/keen_smell'].map((n) => [n, read(`spells/${n}`)]));
 const HUMAN = read('ancestries/player_core/human');
 const published = new Map([read('weapons/player_core/fist'), CLASS, FIGHTER, DEDICATION, HUMAN, ...[EDGES, GEAR, ARMOR, FEATS, SPELLS].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
@@ -370,4 +372,40 @@ test('Ranger Dedication: Hunt Prey and Survival, or another skill when the class
     const trained = as(CLASS, name, [choice(31, `${id(30)}/skill`, { value: 'stealth' })]);
     assert.deepEqual([trained.graph.resolve('rank.skills.stealth'), trained.marks.filter((m) => m.slot === `${id(30)}/skill`)], [1, []], name);
   }
+});
+
+// Levels 6 to 10 (fc82.99), each in its own level's slot.
+const later = (name, { level = 10, more = [], ...o } = {}) => ranger('flurry', { level, ...o, more: [choice(40, `${id(4)}/ranger-feat-${LATER[name].feat.level}`, refOf(LATER[name])), ...more] });
+const with_ = (r, situation, ...nodes) => nodes.map((n) => r.n(n, [{ situation }]) - r.n(n));
+
+test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
+  const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
+  for (const [k, f] of Object.entries(LATER)) {
+    const r = later(k);
+    const slot = `${id(4)}/ranger-feat-${f.feat.level}`;
+    assert.deepEqual([r.marks.filter((m) => m.slot === slot), r.not_encoded.flatMap((x) => x.rules).filter((l) => l.startsWith(f.name)).length], [[], k === 'terrain_master' ? 1 : 0], k);
+    for (const s of (autos(r)[f.name] ?? '').split(/(?<=\.) /).filter(Boolean)) assert.ok(plain(f.feat.text).includes(plain(s)), `${k}: ${s}`);
+    assert.equal(autos(r)[f.name] === undefined, ['masterful_warden', 'peerless_warden', 'deadly_aim'].includes(k), k);
+  }
+});
+
+test('Masterful and Peerless Warden: a spell of the tier, others ask', () => {
+  const take = (which, spell) => later(which, { more: [choice(41, `${id(40)}/spell`, refOf(SPELLS[`player_core/${spell}`]))] });
+  const asks = (r) => r.marks.filter((m) => m.slot === `${id(40)}/spell`).map((m) => m.reason);
+  const [third, fifth] = [take('masterful_warden', 'ephemeral_tracking'), take('peerless_warden', 'hunters_vision')];
+  assert.deepEqual([names(third), asks(third), block(third).focus_points], [[['ephemeral tracking', 1870]], [], 1]);
+  assert.deepEqual([names(fifth), asks(fifth), block(fifth).focus_points], [[["hunter's vision", 1872]], [], 1]);
+  assert.deepEqual([asks(take('masterful_warden', 'hunters_vision')), asks(take('peerless_warden', 'ephemeral_tracking'))], [['not one of the master warden spells, ask your GM'], ['not one of the peerless warden spells, ask your GM']]);
+});
+
+test('Deadly Aim: -2 to a ranged attack, +4 to its damage, +6 at 11th and +8 at 15th, nothing in melee', () => {
+  const aim = (level, gear, kind) => { const r = later('deadly_aim', { level, gear }); const s = r.strike(kind); return with_(r, 'with Deadly Aim, against your hunted prey', `${s}.attack`, `${s}.damage.0.flat`); };
+  assert.deepEqual([8, 10, 11, 14, 15, 20].map((l) => aim(l, 'shortbow', 'ranged')), [[-2, 4], [-2, 4], [-2, 6], [-2, 6], [-2, 8], [-2, 8]]);
+  assert.deepEqual(aim(15, 'longsword', 'melee'), [0, 0]);
+});
+
+test('Hazard Finder: +1 to each, on its own switch', () => {
+  const r = later('hazard_finder');
+  const nodes = ['perception', 'ac', 'saves.fortitude', 'saves.reflex', 'saves.will'];
+  assert.deepEqual(['to find traps and hazards', 'against the attacks of traps and hazards', 'against the effects of traps and hazards'].map((s) => with_(r, s, ...nodes)), [[1, 0, 0, 0, 0], [0, 1, 0, 0, 0], [0, 0, 1, 1, 1]]);
 });

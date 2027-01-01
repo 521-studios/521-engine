@@ -80,6 +80,12 @@ test('ranged Strikes: Triple Shot -4, Incredible Aim +2, on a bow and not a swor
   const r = fighter({ feats: ['triple_shot', 'incredible_aim'], gear: [SHORTBOW, LONGSWORD] });
   const [triple, aim] = ['with Double Shot for three Strikes, in place of its -2, a weapon with reload 0', 'with Incredible Aim'];
   assert.deepEqual([triple, aim].map((s) => [gains(r, 'shortbow', 'attack', s), gains(r, 'longsword', 'attack', s)]), [[-4, 0], [2, 0]]);
+  // With Double Shot's switch on too, still -4.
+  const both = fighter({ feats: ['double_shot', 'triple_shot'], gear: [SHORTBOW] });
+  const shot = both.graph.names().find((n) => /^strikes\..*\.ranged\.attack$/.test(n));
+  const at = (...on) => both.graph.view(on.map((situation) => ({ situation }))).resolve(shot) - both.graph.resolve(shot);
+  const double = 'with Double Shot, a weapon with reload 0';
+  assert.deepEqual([at(double), at(triple), at(double, triple)], [-2, -4, -4]);
 });
 
 test('Resounding Bravery: +1 to every save, +2 from a fear effect', () => {
