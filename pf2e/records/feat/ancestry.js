@@ -1,27 +1,20 @@
 // The ancestry feats of the Dwarf, Gnome, Goblin, Halfling, Leshy, Orc, Aiuvarin, Changeling, Dromaar and Nephilim, levels 1 to 5 (Player Core
 // pp. 43-83, fc82.97). The elf's and human's are in fighter_human_elf.js. Each was read in full; those that need nothing on the sheet are in review/no_rules.js.
+import { ANCESTRY_RULES } from '../../ancestries.js';
 import { ALREADY_TRAINED, PER_DIE } from '../../modules.js';
 import { UNBURDENED_IRON } from '../../armor.js';
 import { BURN_IT } from '../../strikes.js';
 import { FAMILIAR, familiarity, innateCantrip, WELLSPRING_TRADITION, WELLSPRING_GNOME } from '../../rules.js';
 
-const SAVES = ['fortitude', 'reflex', 'will'];
-const circumstance = (target, value, when) => ({ target, value, bonus_type: 'circumstance', ...when });
-// A benefit with no number, in print's words, among the sheet's abilities.
-const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
-const trained = (skill) => ({ target: `rank.skills.${skill}`, op: 'rank', value: 1 });
-const instead = (skills, picks) => ({ target: 'feat.{app}.replaced', compute: ALREADY_TRAINED, args: { skills, ...(picks ? { picks } : {}) } });
+const { SAVES, circumstance, says, trained, instead, better, ADDITIONAL_LORE, replaced, lore } = ANCESTRY_RULES;
 // Trained with no rule of its own for a skill you have already: before the class, if it's the 1st-level feat, so the class's rule counts it.
 const early = (skill) => [trained(skill), { target: `skills.before_class.${skill}`, op: 'rank', value: 1, taken_by: 1 }];
 const bonusFeat = (id, r, more = {}) => ({ id, level: 1, feat_kind: 'bonus', ...more, ref: r });
 const attack = (id, more = {}) => ({ id: id.replaceAll('_', '-'), level: 1, ...more, ref: { id: `pf2e:feat-attack:${id}` } });
-// "If you roll a success ..., you get a critical success instead", on each of these saves.
-const better = (saves, id, text, limit) => saves.map((s) => ({ target: `degrees.saves.${s}`, op: 'add', entry: { id, from: 'success', to: 'critical_success', ...limit, text } }));
 const DARKVISION = { target: 'senses', op: 'add', entry: { id: 'darkvision', name: 'Darkvision' } };
 const innate = (name, aonid, entry_id, game_id, tradition) => ({ target: 'spells.innate', op: 'add', entry: { id: `${tradition}:${name}`, name, tradition, rank: 1, aonid, ref: { game_id, entry_id, version: '1.0' } } });
 const ROOT_LESHY = '75485a69-139c-4a8c-912f-867170f8acd9';
 const ref = (name, entry_id, game_id, page) => ({ name, entry_id, game_id, version: '1.0', book: 'Player Core', page });
-const ADDITIONAL_LORE = ref('Additional Lore', '63c799b2-0e41-44e5-b6e1-59fcb03c5e6f', '6af843f7788d851183d91f86ac158532', 252);
 const ASSURANCE = ref('Assurance', 'a0d9e06f-9aa6-48e8-8c1e-304503884162', 'ef8c7da1f588b0d76d0816f299434f1a', 252);
 const SHAMELESS_REQUEST = ref('Shameless Request', 'b2c59ed6-4980-4296-a912-9cc85ae9bb85', '0aa4dcaf3202da46037c5bb4834e35c4', 262);
 const IMPRESSIVE_PERFORMANCE = ref('Impressive Performance', 'd35e8c02-93b8-4803-a3a5-b31531f16557', '9c05af03bc5749971c8b652c515e1e09', 256);
@@ -32,19 +25,6 @@ const LIE_TO_ME = ref('Lie to Me', '496ae2b7-edac-4ebf-bcad-521c6caee02b', 'ad18
 const STEADY_BALANCE = ref('Steady Balance', '74efa557-c617-4b86-b36c-fc2fb1d97122', '8c89b32e0d30bc63004fb74e2f95d521', 263);
 const ADOPTED_ANCESTRY = ref('Adopted Ancestry', '8c341888-6206-455c-bd9e-bc1249e2388d', 'c3a3b9c3f73a60b0dc7cab4bc10a55f1', 252);
 const RIDE = ref('Ride', '86462661-9423-4541-aeda-34e37b8ce5b7', '0c411b2d906f9494c40d07506e767b63', 261);
-
-// "You gain the trained proficiency rank in … If you would automatically become trained in one of those skills …, you instead
-// become trained in a skill of your choice": Elven Lore's rule, which takes the place of the class's (Player Core p. 92).
-// already: "if you were already trained" counts the class's free picks too, as Ranger Dedication's does.
-const replaced = (skills, { already = false, text } = {}) => ({
-  nodes: { 'feat.{app}.replaced': { base: 0 } },
-  effects: [...skills.map(trained), instead(skills, already)],
-  choices: [{ id: 'skill', level: 1, count: { node: 'feat.{app}.replaced' }, distinct: true, from: { list: 'skills' }, new: 'skill',
-    text: text ?? `If you ${already ? 'were already' : 'would automatically become'} trained in ${skills.length > 1 ? 'one of those skills' : 'that skill'} (from your background or class, for example), you instead become trained in a skill of your choice.`,
-    effects: [{ target: 'rank.skills.{pick}', op: 'rank', value: 1 }] }],
-});
-const lore = (entry_id, skills, value, name) => ({ entry_id, ...replaced(skills),
-  grants: [{ id: 'additional-lore', level: 1, feat_kind: 'bonus', answers: { lore: { value, name } }, ref: ADDITIONAL_LORE }] });
 
 const BESTIAL = [['claw', 'Claw'], ['hoof', 'Hoof'], ['jaws', 'Jaws'], ['tail', 'Tail']];
 

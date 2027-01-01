@@ -16,7 +16,7 @@ const OLD_ENIGMA = read('subclasses/core_rulebook/enigma');
 const F = Object.fromEntries('warpriests_armor versatile_performance multifarious_muse bardic_lore martial_performance song_of_strength loremasters_etude ritual_researcher call_wizardly_tools domain_initiate'.split(' ').map((n) => [n, read(`feats/player_core/${n}`)]));
 // No rules yet, so what they give isn't on the sheet.
 const [BARBARIAN, CHAMPION, MONK] = ['barbarian', 'champion', 'monk'].map((n) => read(`classes/player_core_2/${n}`));
-const [CATFOLK_LORE, ADRENALINE_RUSH] = [read('feats/player_core_2/catfolk_lore'), read('feats/player_core_2/adrenaline_rush')];
+const [CATFOLK_LORE, ADRENALINE_RUSH] = [{ ...read('feats/player_core_2/catfolk_lore'), 'entry-id': '00000000-0000-4000-8000-0000000c4a3e' }, read('feats/player_core_2/adrenaline_rush')];
 const UNREAD = { ...CHAMPION, 'entry-id': '00000000-0000-4000-8000-0000000c4a3b' }; // a class whose deity trains a skill, with no rules of ours
 const UNREAD_BARBARIAN = { ...BARBARIAN, 'entry-id': '00000000-0000-4000-8000-0000000c4a3d' };
 const UNREAD_MONK = { ...MONK, 'entry-id': '00000000-0000-4000-8000-0000000c4a3c' };

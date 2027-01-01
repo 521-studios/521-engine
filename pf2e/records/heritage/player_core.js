@@ -1,10 +1,10 @@
 // The heritages of the Dwarf, Gnome, Goblin, Halfling, Leshy and Orc, and the versatile Changeling, Nephilim and Dromaar
 // (Player Core pp. 43-83, fc82.40). Each was read in full. The six ancestries' own numbers come from print. A rule that
 // changes no number is an automatic ability named for its heritage, as print gives it no name (doc 14 §11, fc82.14).
-import { HALF_LEVEL_MIN_1 } from '../../modules.js';
+import { ANCESTRY_RULES } from '../../ancestries.js';
 import { COMMON_LANGUAGES, innateCantrip, UNCOMMON_LANGUAGES, WELLSPRING_TRADITION, WELLSPRING_GNOME } from '../../rules.js';
 
-const SAVES = ['fortitude', 'reflex', 'will'];
+const { SAVES, circumstance, resistance, saves, COLD } = ANCESTRY_RULES;
 const add = (target, id, name, extra = {}) => ({ target, op: 'add', entry: { id, name }, ...extra });
 const ability = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const DARKVISION = add('senses', 'darkvision', 'Darkvision');
@@ -12,16 +12,12 @@ const LOW_LIGHT = add('senses', 'low_light_vision', 'Low-Light Vision');
 // "low-light vision, or you gain darkvision if your ancestry already has low-light vision"
 const LOW_LIGHT_OR_DARK = { ...LOW_LIGHT, instead: { has: 'low_light_vision', in: 'ancestry.senses', entry: { id: 'darkvision', name: 'Darkvision' } } };
 const versatile = (traits) => traits.flatMap(([id, name]) => [add('traits', id, name), add('ancestry.feat_traits', id, name)]);
-const resistance = (type) => ({ target: `resistances.${type}`, compute: HALF_LEVEL_MIN_1, bonus_type: 'resistance' });
-const circumstance = (target, value, when) => ({ target, value, bonus_type: 'circumstance', ...when });
-const saves = (value, when) => SAVES.map((s) => circumstance(`saves.${s}`, value, when));
 const better = (save, id, text, more) => ({ target: `degrees.saves.${save}`, op: 'add', entry: { id, from: 'success', to: 'critical_success', ...more, text } });
 // Trained before the class, with no "already trained" rule of its own (fc82.38).
 const trained = (skill) => [{ target: `rank.skills.${skill}`, op: 'rank', value: 1 }, { target: `skills.before_class.${skill}`, op: 'rank', value: 1 }];
 const feat = (id, name, entry_id, game_id, page, kind, more = {}) => ({ id, level: 1, feat_kind: kind, ref: { name, entry_id, game_id, version: '1.0', book: 'Player Core', page }, ...more });
 const attack = (id) => ({ id, ref: { id: `pf2e:heritage-attack:${id}` } });
 const HEAT = 'You treat environmental heat effects as if they were one step less extreme (incredible heat becomes extreme, extreme heat becomes severe, and so on).';
-const COLD = 'You treat environmental cold effects as if they were one step less extreme (incredible cold becomes extreme, extreme cold becomes severe, and so on).';
 // Rock Dwarf and Root Leshy print the same +2 on two DCs and on saves; each DC is 10 + its save.
 const FIRM = [...['fortitude', 'reflex'].map((s) => circumstance(`saves.${s}`, 2, { situation: 'for your DC against Reposition, Shove, or Trip' })),
   ...saves(2, { against: 'effects that would move you or knock you prone' })];
