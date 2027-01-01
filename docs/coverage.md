@@ -8,17 +8,17 @@ Written by `tools/coverage.mjs` from pfsrd2-data 8dd4865ea9; don't edit it by ha
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All remastered books | 8 of 23 | 57 of 137 (+1) | 8 of 12 | 52 of 198 (+2) | 371 of 1512 (+26) | 43 of 1195 (+1) | 21 of 1226 (+1) |
+| All remastered books | 8 of 23 | 57 of 137 (+1) | 8 of 12 | 52 of 198 (+2) | 375 of 1512 (+22) | 43 of 1195 (+1) | 21 of 1226 (+1) |
 | All legacy books | 0 of 20 | 20 of 123 | 2 of 4 | 0 of 223 | 74 of 1609 (+7) | 12 of 1186 | 11 of 987 |
 
 What that hides, in the remastered books:
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All on the sheet | 8 | 55 | 8 | 44 | 169 | 14 | 6 |
-| Partly, with lines for the rest | 0 | 2 | 0 | 8 | 37 | 8 | 2 |
+| All on the sheet | 8 | 55 | 8 | 44 | 170 | 14 | 6 |
+| Partly, with lines for the rest | 0 | 2 | 0 | 8 | 40 | 8 | 2 |
 | Needs nothing on the sheet | 0 | 0 | 0 | 0 | 165 | 21 | 13 |
-| Only lines | 0 | 1 | 0 | 2 | 26 | 1 | 1 |
+| Only lines | 0 | 1 | 0 | 2 | 22 | 1 | 1 |
 | Not read yet | 15 | 79 | 4 | 144 | 1115 | 1151 | 1204 |
 
 ## Player Core and Player Core 2 feats
@@ -38,7 +38,7 @@ A feat of two classes counts in both.
 | Player Core 2: Oracle | 0 of 10 | 0 of 8 | 0 of 15 |
 | Player Core 2: Sorcerer | 0 of 9 | 0 of 9 | 0 of 15 |
 | Player Core 2: Swashbuckler | 0 of 23 | 0 of 16 | 0 of 16 |
-| Player Core: Ancestry, heritage and lineage | 114 of 118 (+4) | 0 of 36 | 0 of 32 |
+| Player Core: Ancestry, heritage and lineage | 118 of 118 | 0 of 36 | 0 of 32 |
 | Player Core: Archetype | 45 of 72 (+1) | 6 of 55 | 1 of 43 |
 | Player Core: Barbarian | 2 of 2 | 0 of 1 |  |
 | Player Core: Bard | 21 of 22 (+1) | 0 of 18 | 0 of 23 |
@@ -114,7 +114,7 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Pathfinder #217: Death Sails a Wine-Dark Sea |  |  |  |  | 0 of 2 | 0 of 4 |  |
 | Pathfinder #218: Titanbane |  |  |  |  | 0 of 1 | 3 of 6 | 0 of 3 |
 | Pathfinder Adventure Path #219: Lord of the Trinity Star |  |  |  |  |  |  | 0 of 51 |
-| Player Core | 8 of 8 | 35 of 36 (+1) |  | 47 of 49 (+2) | 336 of 385 (+23) | 8 of 232 | 3 of 236 |
+| Player Core | 8 of 8 | 35 of 36 (+1) |  | 47 of 49 (+2) | 340 of 385 (+19) | 8 of 232 | 3 of 236 |
 | Player Core 2 | 0 of 8 | 0 of 45 |  | 1 of 57 | 5 of 429 | 3 of 299 | 3 of 244 |
 | Prey for Death |  | 1 of 1 |  |  | 0 of 2 | 0 of 5 | 0 of 4 |
 | Rage of Elements | 0 of 1 | 0 of 8 | 1 of 1 | 0 of 2 | 3 of 70 | 8 of 57 | 2 of 45 |

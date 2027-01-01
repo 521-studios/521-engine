@@ -1,6 +1,8 @@
 // The ancestry feats of the Dwarf, Gnome, Goblin, Halfling, Leshy, Orc, Aiuvarin, Changeling, Dromaar and Nephilim, levels 1 to 5 (Player Core
 // pp. 43-83, fc82.97). The elf's and human's are in fighter_human_elf.js. Each was read in full; those that need nothing on the sheet are in review/no_rules.js.
 import { ALREADY_TRAINED, PER_DIE } from '../../modules.js';
+import { UNBURDENED_IRON } from '../../armor.js';
+import { BURN_IT } from '../../strikes.js';
 import { FAMILIAR, familiarity, innateCantrip, WELLSPRING_TRADITION, WELLSPRING_GNOME } from '../../rules.js';
 
 const SAVES = ['fortitude', 'reflex', 'will'];
@@ -68,7 +70,7 @@ export default [
     choices: [{ id: 'specialty', level: 1, feat_kind: 'bonus', count: { node: 'feat.{app}.replaced' }, from: { type: 'feat', names: ['Specialty Crafting'] },
       text: "If you're already trained in Crafting, you instead gain the Specialty Crafting skill feat for stonemasonry." }] },
   // Unburdened Iron: armor's Speed penalty reads it (pf2e/armor.js).
-  { entry_id: '671f060c-db67-4c54-822f-06bcd0581302', effects: [],
+  { entry_id: UNBURDENED_IRON, effects: [],
     not_encoded: ['Unburdened Iron: "any time you\'re taking a penalty to your Speed for some other reason (such as from the encumbered condition or from a spell), deduct 5 feet from the penalty". Only armor\'s own Speed penalty is taken off on the sheet. Hindering armor\'s –5 is separate and stays; whether this takes 5 feet off it is your GM\'s call'] },
   // Defy the Darkness.
   { entry_id: '350b80c3-e6b3-45f0-a2b7-ce004e52366a', effects: [{ target: 'senses', op: 'add', entry: { id: 'greater_darkvision', name: 'Greater Darkvision' } },
@@ -98,8 +100,8 @@ export default [
     says('illusion_sense', 'Illusion Sense', "When you come within 10 feet of an illusion that can be disbelieved, the GM rolls a secret check for you to disbelieve it, even if you didn't spend an action to Interact with the illusion.")] },
 
   // Goblin, pp. 56-57.
-  // Burn It!
-  { entry_id: '5cfaff08-2757-4d16-ba46-787c130dfe99', not_encoded: ['Burn It!: "Your spells and alchemical items that deal fire damage gain a status bonus to damage equal to half the spell\'s rank or one-quarter the item\'s level (minimum bonus +1). You also gain a +1 status bonus to any persistent fire damage you deal." Not on the sheet'] },
+  // Burn It!: a bomb's Strike, and any Strike's persistent fire damage, reads it (pf2e/strikes.js).
+  { entry_id: BURN_IT, effects: [], not_encoded: ['Burn It!: "Your spells and alchemical items that deal fire damage gain a status bonus to damage equal to half the spell\'s rank or one-quarter the item\'s level (minimum bonus +1). You also gain a +1 status bonus to any persistent fire damage you deal." Only Strikes, bombs among them, have it on the sheet'] },
   // Junk Tinker and Very Sneaky.
   { entry_id: '73fcec9c-c591-46d6-be13-720a7934e671', effects: [says('junk_tinker', 'Junk Tinker', "When using the Crafting skill to Craft, you can make level 0 items, including weapons and armor, out of junk. This reduces the Price to one-quarter the usual amount but always results in a shoddy item. Shoddy items normally give a penalty, but you don't take this penalty when using shoddy items you made (nor does the worse check penalty of shoddy armor you made apply to you). You can also incorporate junk to save money while you Craft any item. This grants you a discount on the item as if you had spent 1 additional day working to reduce the cost, but the item is obviously made of junk. At the GM's discretion, this might affect the item's resale value depending on the buyer's tastes.")] },
   { entry_id: '15312e57-be83-4dc4-b4ec-9f08a4cc163d', effects: [says('very_sneaky', 'Very Sneaky', "You can move 5 feet farther when you take the Sneak action, up to your Speed. In addition, as long as you continue to use Sneak actions and succeed at your Stealth check, you don't become observed if you don't have cover or greater cover and aren't concealed at the end of the Sneak action, as long as you have cover or greater cover or are concealed at the end of your turn.")] },

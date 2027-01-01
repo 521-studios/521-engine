@@ -6,6 +6,9 @@ import { FINESSE, FINESSE_DAMAGE, PROPULSIVE, SMALL_DIE, SNEAK_ATTACK, STRIKE_PR
 import { RARITIES, baseRune, itemRunes, ownDamage, propertyRuneEntries, runeEntries, strikeKind } from './apply.js';
 import { CHARACTER_RUNE_DAMAGE } from './rules.js';
 
+// Burn It! (Player Core p. 56): a status bonus to a bomb's fire damage of a quarter of its level, at least 1, and 1 to any persistent fire damage.
+export const BURN_IT = '5cfaff08-2757-4d16-ba46-787c130dfe99';
+
 const lower = (x) => String(x ?? '').toLowerCase();
 const id = (x) => lower(x).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 // The switch sneak attack and the critical specializations that need it share.
@@ -146,6 +149,11 @@ export function strikeRules(json, strikes) {
       out.nodes[`${n}.sneak_attack`] = { base: 0, data: { ...data, sneaks: qualifies } };
       out.effects.push({ target: `${n}.damage.${components.length}.count`, from: `${n}.sneak_attack` }, { target: `${n}.sneak_attack`, compute: SNEAK_ATTACK, args: { qualifies, die: `${n}.damage.0.die`, ...(max ? { max } : {}) } });
       components.push({ count: 0, die: 6, flat: 0, type: 'precision', against: OFF_GUARD, needs: `${n}.sneak_attack`, ...data });
+    }
+    // The item's bonus is to its damage once: the main fire damage, not the splash.
+    for (const [i, c] of components.entries()) {
+      const value = c.type !== 'fire' ? 0 : c.persistent ? 1 : mode.attack_only && c.main ? Math.max(1, Math.floor((mode.item_level ?? 0) / 4)) : 0;
+      if (value) out.effects.push({ target: `${n}.damage.${i}.flat`, value, bonus_type: 'status', if_on: [BURN_IT] });
     }
     out.damage[`${n}.damage`] = { components };
     out.effects.push(

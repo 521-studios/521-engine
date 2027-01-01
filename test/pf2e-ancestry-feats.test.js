@@ -144,6 +144,65 @@ test('senses, familiars and rules with no number', () => {
   assert.ok(on('a49c').applications.some((a) => a.path === `${id(1)}/ride`), 'Rough Rider');
 });
 
+// Adapted Cantrip's and Adaptive Adept's spell goes with the class's own (pf2e/records/feat/fighter_human_elf.js).
+test('Adapted Cantrip and Adaptive Adept: another tradition\'s spell among each casting class\'s own, and a bard\'s replaces a cantrip', () => {
+  const spell = (name, type, ...traditions) => { const p = { name, type: 'spell', 'entry-id': `made-${name}`, 'game-id': `made-${name}`, aonid: 90000 + published.size, sources: [{ name: 'Player Core', page: 1 }],
+    spell: { name, rank: 1, spell_type: type, traits: type === 'cantrip' ? [{ name: 'Cantrip' }] : [], spell_access: traditions.map((t) => ({ access_type: 'tradition', name: t })) } }; published.set(p['entry-id'], p); return p; };
+  const TWO = { arcane: 'occult', divine: 'arcane', occult: 'primal', primal: 'divine' };
+  const both = (cls, tradition, { other = TWO[tradition], cantrip, adept, patron, more = [] } = {}) => {
+    const c = read(`classes/player_core/${cls}`);
+    published.set(c['entry-id'], c);
+    if (patron) published.set(patron['entry-id'], patron);
+    const own = [spell('New Cantrip', 'cantrip', other), spell('New Spell', 'spell', other)];
+    const pick = (n, slot, p) => ({ kind: 'choice', id: id(n), v: 1, params: { slot, pick: p['entry-id'] ? refOf(p) : p } });
+    const give = (n, start) => ({ kind: 'give', id: id(n), v: 1, params: { record: { entry_id: entry(start) }, level: 1 } });
+    const r = build(known.get('pf2e:rules:character'), [pick(1, 'root/level', { number: 5 }), pick(2, 'root/class', c), ...(patron ? [pick(3, `${id(2)}/patron/patron`, patron)] : []), give(4, '53c9'), give(5, 'f7c7'),
+      pick(6, `${id(4)}/tradition`, { value: other }), pick(7, `${id(4)}/cantrip-${cls}`, cantrip ?? own[0]), pick(8, `${id(5)}/spell-${cls}`, adept ?? own[1]), ...more.map(([slot, p], i) => pick(9 + i, slot, p))], recordFor, { registry: REGISTRY, lists: LISTS });
+    return Object.assign(r, { codes: r.marks.filter((m) => m.code !== 'given').map((m) => [m.code, m.reason]), learned: (r.held[`spellcasting.${cls}.learned`] ?? []).map((e) => e.id) });
+  };
+  const SHADOW = read('subclasses/player_core/starless_shadow');
+  for (const [cls, tradition, rest] of [['bard', 'occult'], ['cleric', 'divine'], ['druid', 'primal'], ['wizard', 'arcane'], ['witch', 'occult', { patron: SHADOW }]]) {
+    const r = both(cls, tradition, rest);
+    assert.deepEqual(r.codes, [], cls);
+    assert.deepEqual(r.learned.filter((x) => /^spell_new_/.test(x)).sort(), ['spell_new_cantrip', cls === 'bard' ? 'spell_new_spell_1' : 'spell_new_spell'], cls);
+    // Only your class's choices are there.
+    assert.deepEqual(r.open.filter((x) => x.startsWith(`${id(4)}/`) || x.startsWith(`${id(5)}/`)), [], cls);
+    assert.deepEqual(both(cls, tradition, { ...rest, other: tradition }).codes, [['off_list', "your class's own tradition"]], cls);
+    const wrong = spell('Wrong', 'cantrip', tradition);
+    assert.deepEqual(both(cls, tradition, { ...rest, cantrip: wrong }).codes.map(([c]) => c), ['off_list'], `${cls}: not of the tradition chosen`);
+    const high = spell('High', 'spell', TWO[tradition]);
+    high.spell.rank = 2;
+    assert.deepEqual(both(cls, tradition, { ...rest, adept: high }).codes.map(([c]) => c), ['off_list'], `${cls}: a 2nd-rank spell`);
+    // It's prepared as any other.
+    if (cls !== 'bard') {
+      const from = r.applications.map((a) => a.record).flatMap((x) => x.choices ?? []).find((x) => x.id === 'prepare-cantrips');
+      const slot = r.applications.find((a) => a.record.choices?.includes(from));
+      const day = from.from.list ? { value: 'spell_new_cantrip' } : published.get('made-New Cantrip');
+      assert.deepEqual(both(cls, tradition, { ...rest, more: [[`${slot.path}/prepare-cantrips`, day]] }).codes, [], `${cls} prepares it`);
+    }
+  }
+  const bard = both('bard', 'occult');
+  assert.deepEqual([bard.graph.resolve('spellcasting.bard.cantrips'), bard.graph.resolve('spellcasting.bard.cantrip_picks')], [5, 4], 'five known, one of them this');
+  // A Fighter has no spells of a class: nothing to choose but the tradition.
+  const none = on(['53c9', 'f7c7']);
+  assert.deepEqual(none.open.filter((x) => x.startsWith(id(1)) || x.startsWith(id(2))), [`${id(1)}/tradition`]);
+});
+
+test('Burn It!: a bomb\'s fire damage by its level, and any persistent fire damage', () => {
+  const FIRE = read('equipment/gm_core/alchemists_fire');
+  const ACID = read('equipment/gm_core/acid_flask');
+  const flats = (start, json, variant) => {
+    known.set(json['game-id'], { ...mergeOverlay(json, null, { variant }), source: { game_id: json['game-id'] } });
+    const r = on(start, 1, [], [{ kind: 'equip', id: id(40), v: 1, params: { item: { game_id: json['game-id'] }, variant } }]);
+    assert.deepEqual(r.codes, []);
+    return r.graph.names().filter((n) => n.startsWith(`strikes.${id(40)}.`) && /damage\.\d+\.flat$/.test(n)).map(r.n);
+  };
+  const added = (json, variant) => { const [a, b] = ['5cfa', '6c2d'].map((s) => flats(s, json, variant)); return a.map((x, i) => x - b[i]).filter((x, i) => i < 3); };
+  // Main, persistent, splash: 1st, 3rd, 11th and 17th level.
+  for (const [grade, main] of [['Lesser', 1], ['Moderate', 1], ['Greater', 2], ['Major', 4]]) assert.deepEqual(added(FIRE, `Alchemist's Fire (${grade})`), [main, 1, 0], grade);
+  assert.ok(added(ACID, 'Acid Flask (Major)').every((x) => x === 0), 'acid');
+});
+
 // Our own text has a source with no page and no errata, "Masterwork Tools", and no book record (i7w5e).
 test('a source with no page: on a trait, an ancestry, a feat or a homemade record, nothing fails or prints "undefined"', () => {
   const ours = [{ name: 'Masterwork Tools', type: 'source' }];

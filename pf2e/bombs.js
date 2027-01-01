@@ -69,6 +69,7 @@ export function bombMode(json, variant) {
       weapon_group: { name: 'Bomb', text: "Increase the radius of the bomb's splash damage (if any) to 10 feet." },
       // Not modifiers: those read as a potency rune, which would name the gear '+1 …'. A bomb takes no runes.
       ...(n ? { item_bonus: n } : {}),
+      item_level: variant?.level ?? json?.stat_block?.level, // the grade's (Burn It!)
       damage,
     },
   };
