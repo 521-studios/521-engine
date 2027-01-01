@@ -70,6 +70,9 @@ test('an elixir and a spell: the numbers, what changed them, and nothing saved',
   assert.equal(change([use('heroism')], 'ac'), 0);
   assert.equal(JSON.stringify([RESULT.graph.names().map((n) => RESULT.graph.resolve(n)), characterDocument(RESULT, { name: 'X' })]), before);
   assert.ok(!('active' in playing([]).switches));
+  const flier = at(5, [{ target: 'speed', value: 25 }, { target: 'speed.fly', value: 30, bonus_type: 'speed' }]);
+  assert.deepEqual(['speed', 'speed.fly'].map((n) => change([use('cheetahs_elixir', "Cheetah's Elixir (Moderate)")], n, { result: flier })), [10, 0], '"Speed" alone is the land Speed');
+  assert.equal(playing([{ ...use('heroism'), variant: 'Other' }]).switches.active[0].name, 'Heroism');
 });
 
 test('a bonus against something is a switch, and types stack as any other', () => {
@@ -98,6 +101,8 @@ test('Speeds and resistance: given ones, a copy of the land Speed, and the choic
   }
   const two = playing([{ ...potion({ type: 'fire' }), id: 'a' }, { ...potion({ type: 'cold' }), id: 'b' }]);
   assert.deepEqual([number(two, 'resistances.fire'), number(two, 'resistances.cold'), two.switches.unused], [5, 5, []], 'two potions of two types');
+  const unpicked = playing([{ ...potion(), id: 'a' }, { ...potion(), id: 'b' }]).switches;
+  assert.deepEqual([unpicked.active.length, unpicked.unused], [2, []], 'they may be two types');
 });
 
 test('Mystic Armor: its bonus and its Dexterity cap, by rank, and none of it in armor', () => {

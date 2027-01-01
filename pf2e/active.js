@@ -40,8 +40,8 @@ export function activeEffects(active, recordFor) {
     const picks = Object.fromEntries(list(block.choices).filter((c) => c.options.includes(a.picks?.[c.id])).map((c) => [c.id, a.picks[c.id]]));
     const open = list(block.choices).filter((c) => !Object.hasOwn(picks, c.id));
     const fill = (e) => ({ ...e, target: e.target.replace(/\{(\w+)\}/g, (all, id) => picks[id] ?? all) });
-    const one = { id: a.id, name: a.variant ?? record.name, size, open, block, effects: block.effects.map(fill).filter((e) => !e.target.includes('{')) };
-    const key = JSON.stringify([record.id, picks]);
+    const one = { id: a.id, name: record.active.grades ? a.variant : record.name, size, open, block, effects: block.effects.map(fill).filter((e) => !e.target.includes('{')) };
+    const key = JSON.stringify([record.id, picks, open.length ? a.id : 0]); // not answered yet, so it may differ from another
     const had = counted.get(key);
     if (had) unused.push({ active: (had.size >= size ? one : had).id, reason: 'weaker' });
     if (!had || size > had.size) counted.set(key, one);
