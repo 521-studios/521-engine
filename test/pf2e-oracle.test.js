@@ -124,7 +124,20 @@ test("the curse through another condition: clumsy's own rules, once with a clums
   assert.equal(look(r, bound(2)).n(knife), look(r, { conditions: [clumsy(2)] }).n(knife), 'a finesse attack');
   const named = (...c) => look(r, { conditions: c }).parts('saves.reflex').filter((p) => p.value).map(({ condition, as }) => [condition, as]);
   assert.deepEqual([named(C(2)), named(clumsy(2), C(1))[0]], [[['cursebound', 'clumsy']], ['clumsy', undefined]]);
-  const cosmos = oracle({ mystery: 'cosmos', effects: [{ target: 'boosts.str', value: 3 }] });
+  // On a tie, the host's, in either order (521-Architect).
+  for (const pair of [[clumsy(2), C(2)], [C(2), clumsy(2)]]) {
+    assert.deepEqual([ac(...pair), look(r, { conditions: pair }).n(knife) - r.n(knife), look(r, { conditions: pair }).n('saves.reflex') - r.n('saves.reflex')], [-2, -2, -2]);
+    assert.deepEqual(named(...pair)[0], ['clumsy', undefined]);
+  }
+  const cosmos = oracle({ mystery: 'cosmos', level: 5, equip: [GEAR.dagger], effects: [{ target: 'boosts.str', value: 3 }] });
+  const melee = `strikes.${id(5)}.melee`;
+  const hit = (...conditions) => {
+    const { n, paths } = look(cosmos, { conditions });
+    const lost = Object.entries(paths).filter(([k]) => /damage\/0\/formula$/.test(k)).map(([, p]) => p).find((p) => p.node.startsWith(melee)).play.parts.filter((q) => q.condition);
+    return [n(`${melee}.attack`) - cosmos.n(`${melee}.attack`), lost.filter((q) => !q.dropped).reduce((s, q) => s + q.value, 0)];
+  };
+  const weak = (value) => ({ name: 'enfeebled', value });
+  assert.deepEqual([hit(C(2)), hit(weak(2)), hit(C(2), weak(1)), hit(C(2), weak(2)), hit(C(2), weak(3))], [[-2, -2], [-2, -2], [-2, -2], [-2, -2], [-3, -3]], 'enfeebled once on a finesse Strike');
   const cs = (o) => look(cosmos, o);
   assert.deepEqual([cs(bound(3)).n('skills.athletics') - cosmos.n('skills.athletics'), cs({ ...bound(3), on: [{ against: 'forced movement' }] }).n('saves.reflex') - cosmos.n('saves.reflex')], [-3, -3]);
 });
@@ -157,6 +170,11 @@ test("Divine Access: a deity with one of the mystery's domains, and only its spe
   assert.deepEqual([wrong(r), unread(r)], [[], []]);
   assert.ok(r.held['spellcasting.oracle.learned'].some((e) => e.name === 'Goblin Pox'));
   assert.deepEqual([r.n('rank.weapons.favored'), r.held['deity.font'] ?? [], Object.keys(texts(r)).includes('Anathema')], [0, [], false], 'nothing else of the deity');
+  const { character } = r.doc().json;
+  assert.ok(character.class && !character.deities, 'not a deity the character follows');
+  // Nor is its weapon the favored one, when something else gives that rank.
+  const ranked = oracle({ level: 11, more: [[at('divine-access/deity'), refOf(urgathoa)]], effects: [{ target: 'rank.weapons.favored', op: 'rank', value: 2 }] });
+  assert.ok(ranked.n('rank.weapons.favored') === 2 && !JSON.stringify(ranked.doc().json).includes('"favored_weapon":{'));
   assert.match(wrong(deity(DEITIES.abadar_master_of_the_first_vault)).join(), /^off_list: grants none of your mystery’s domains/);
   assert.match(wrong(deity(urgathoa, SPELLS.bane)).join(), /^off_list: not a spell that deity grants/);
   assert.match(wrong(deity(urgathoa, SPELLS.mask_of_terror)).join(), /^off_list: level 7/, 'once you can cast that rank');

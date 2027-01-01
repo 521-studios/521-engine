@@ -196,8 +196,10 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   for (const list of ['skills', 'weapon_groups', 'weapon_groups_advanced']) if (proficiencies[list]) proficiencies[list] = Object.fromEntries(Object.entries(proficiencies[list]).sort(([a], [b]) => cmp(a, b)));
 
   const crossedOut = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
+  // A deity the character follows: one picked only for its spells (Divine Access, fc82.98.7) isn't.
+  const followed = (a) => a.record.type === 'deity' && !a.ended && a.via?.entry_only === undefined;
   // The favored weapon (fc82.54): the rank, and the names print gives.
-  const favored = [...new Set(applications.filter((a) => a.record.type === 'deity' && !a.ended && !crossedOut.has(a.path)).flatMap((a) => a.record.json?.deity?.devotee_benefits?.favored_weapon ?? []).map((w) => w?.name).filter((n) => typeof n === 'string'))];
+  const favored = [...new Set(applications.filter((a) => followed(a) && !crossedOut.has(a.path)).flatMap((a) => a.record.json?.deity?.devotee_benefits?.favored_weapon ?? []).map((w) => w?.name).filter((n) => typeof n === 'string'))];
   if (favored.length && graph.resolve('rank.weapons.favored') > 0) proficiencies.favored_weapon = { rank: graph.resolve('rank.weapons.favored'), weapons: favored };
 
   const key = picks.filter((p) => p.slot.endsWith('/key-attribute')).sort((a, b) => cmp(a.step, b.step))[0];
@@ -234,7 +236,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   const archetype = applications.filter((a) => a.record.type === 'archetype').sort((a, b) => cmp(a.slot ?? '~', b.slot ?? '~') || cmp(a.path, b.path))[0];
   const replaced = [...new Set((result.replaced ?? []).filter((x) => x.by === archetype?.path).map((x) => x.name))];
   // The deity a class's Deity feature holds (fc82.54), written as a subclass is.
-  const deities = applications.filter((a) => a.record.type === 'deity' && !a.ended)
+  const deities = applications.filter(followed)
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), deity: refOf(a), ...picked(a), path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   // A class's learned spells (the Wizard's spellbook), cantrips first, then by rank and name. One a person's own effect adds
