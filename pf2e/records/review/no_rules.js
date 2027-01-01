@@ -218,7 +218,6 @@ export default [
   { entry_id: 'f80054f2-5e36-45c3-a139-571be1cb0e00', name: 'Bleeding Finisher' },
   { entry_id: '5fb4c4a6-e081-409d-888d-7ce471f3f8f9', name: 'Distracting Toss' },
   { entry_id: '43e4dfcc-9dda-4dee-86ea-267be175fab4', name: 'Stunning Finisher' },
-  { entry_id: 'e4074e88-9e38-4429-b4ff-4431a8c517fa', name: 'Reflexive Riposte' },
   { entry_id: 'db5ebe53-be46-4fc3-ac43-07b5b27cc55d', name: 'Stumbling Finisher' },
   { entry_id: 'a6f06891-e4c4-4801-9e5c-7f031edcce66', name: 'Switcheroo' },
   { entry_id: 'a16f86a8-a168-4ab0-b042-2d3820192e9b', name: 'Targeting Finisher' },

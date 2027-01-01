@@ -27,7 +27,7 @@ export default [
     not_encoded: ["Swaggering Initiative: its +2 also counts when you roll a skill for initiative, such as Stealth; it's shown on Perception only"] },
   // Levels 6 to 10 (fc82.99). Agile Maneuvers, p. 166: a skill's multiple attack penalty isn't a number here.
   { entry_id: '61b87145-a1c8-42fd-aa1b-1803077738ea', effects: [says('agile_maneuvers', 'Agile Maneuvers', "Your Disarm, Grapple, Reposition, Shove, and Trip actions have a lower multiple attack penalty. Even if your weapon or unarmed attack doesn't have the agile trait, the penalty is –4 if the action is your second attack on your turn, or –8 if it's your third or subsequent attack. If your weapon or unarmed attack is agile and you have panache, the penalty is reduced further, to –3 if it's the second attack on your turn or –6 if it's the third or subsequent.")] },
-  // Combination Finisher, p. 166: 1 and 2 less, agile or not, on the Strikes a finisher can be.
+  // Combination Finisher, p. 166: 1 and 2 less, agile or not. "Finishers can be used only with weapons that deal additional damage with precise strike" (p. 163).
   { entry_id: 'a458df81-eb8e-4bd6-8c79-a7df3c584d39', effects: [['map2', 1], ['map3', 2]].flatMap(([n, value]) => precise((where) => ({ target: `strikes.*.*.${n}`, where, value, bonus_type: 'multiple_attack', situation: FINISHER }))) },
   // Precise Finisher, p. 166.
   { entry_id: '34d1f18f-3031-4a39-bec9-0c38f08bac8e', effects: [says('precise_finisher', 'Precise Finisher', 'On a failure with Confident Finisher, you apply your full precise strike damage instead of half.')] },
@@ -41,4 +41,6 @@ export default [
   { entry_id: '821d4066-b464-4c58-9b4d-2b158143b3c2', effects: [says('buckler_dance', 'Buckler Dance', "While you're in this stance, you constantly have your buckler raised as if you'd used Raise a Shield, as long as you meet that action's requirements.")] },
   // Derring-do, p. 167.
   { entry_id: 'f6cfbce1-8ad9-4d30-8285-b217542c4273', effects: [says('derring_do', 'Derring-do', 'When you already have panache, you can roll twice and use the higher result on checks to which the circumstance bonus from stylish combatant applies (Tumble Through and any skill actions with the bravado trait).')] },
+  // Reflexive Riposte, p. 167.
+  { entry_id: 'e4074e88-9e38-4429-b4ff-4431a8c517fa', effects: [says('reflexive_riposte', 'Reflexive Riposte', "At the start of each of your turns when you regain your actions, you gain an additional reaction that can be used only to perform an Opportune Riposte.")] },
 ];

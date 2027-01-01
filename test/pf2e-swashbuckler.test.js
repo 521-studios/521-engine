@@ -16,7 +16,7 @@ const all = (dir, names) => Object.fromEntries(names.split(' ').map((n) => [n, r
 const CLASS = read('classes/player_core_2/swashbuckler');
 const STYLES = { ...all('subclasses/player_core_2', 'battledancer braggart fencer gymnast rascal wit'), old: read('subclasses/advanced_players_guide/wit') };
 const FEATS = all('feats/player_core_2', 'disarming_flair elegant_buckler extravagant_parry flashy_dodge flying_blade focused_fascination goading_feint one_for_all plummeting_roll youre_next after_you antagonize brandishing_draw charmed_life enjoy_the_show finishing_follow-through retreating_finisher tumble_behind_swashbuckler unbalancing_finisher dastardly_dash even_the_odds flamboyant_athlete guardians_deflection impaling_finisher leading_dance swaggering_initiative twirling_throw');
-const LATER = all('feats/player_core_2', 'agile_maneuvers combination_finisher precise_finisher dual_finisher flashy_roll vivacious_bravado buckler_dance derring-do');
+const LATER = all('feats/player_core_2', 'agile_maneuvers combination_finisher precise_finisher dual_finisher flashy_roll vivacious_bravado buckler_dance derring-do reflexive_riposte');
 const SKILL_FEATS = { ...all('feats/player_core', 'fascinating_performance cat_fall kip_up quick_jump'), ...all('feats/player_core_2', 'dirty_trick bon_mot') };
 const ATHLETE = read('feats/player_core_2/raging_athlete');
 const ITEMS = { ...all('weapons/player_core', 'fist dagger longsword dart shortbow rapier'), buckler: read('shields/player_core/buckler') };
@@ -155,7 +155,7 @@ test('levels 6 to 10: each is read and in its slot with no mark, and what it say
     const r = later(k);
     assert.deepEqual([wrong(r).filter((m) => !m.startsWith('prerequisite')), unread(r).length], [[], k === 'vivacious_bravado' ? 1 : 0], k);
     const said = texts(r)[f.name];
-    assert.equal(said !== undefined, ['agile_maneuvers', 'precise_finisher', 'buckler_dance', 'derring-do'].includes(k), k);
+    assert.equal(said !== undefined, ['agile_maneuvers', 'precise_finisher', 'buckler_dance', 'derring-do', 'reflexive_riposte'].includes(k), k);
     for (const s of (said ?? '').split(/(?<=\.) /).map((x) => x.replace(/^While you're in this stance, y/, 'Y')).filter(Boolean)) assert.ok(plain(f.feat.text).includes(plain(s)), `${k}: ${s}`);
   }
 });
