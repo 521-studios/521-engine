@@ -205,6 +205,15 @@ export default [
   { entry_id: 'fafb25e5-0514-48cc-882c-8d094d96ea76', name: 'Cringe' },
   { entry_id: '7e19c642-1aae-48bf-b261-3ee7191502e3', name: 'Grovel' },
   { entry_id: 'ed90bbe4-5b3f-4030-8453-967f0dd2e851', name: 'Scamper' },
+  // Hobgoblin, p. 14, and Tengu, p. 34: all inside the action or the reaction.
+  { entry_id: '78c0df0c-9856-4a5a-961a-551f14c97d76', name: 'Leech-Clip' },
+  { entry_id: 'e18d71e1-8ae7-456f-832a-e156394a6855', name: 'Recognize Ambush' },
+  { entry_id: 'bdec2bf6-94b3-4066-830a-92e702a1a45b', name: 'Eat Fortune' },
+  { entry_id: 'd1e6315f-fee4-42ee-b575-67038fd2fb85', name: 'Long-Nosed Form' },
+  { entry_id: '3c89d434-1e59-486e-a148-47ba6d0460b8', name: 'Magpie Snatch' },
+  { entry_id: '40880077-1160-4b42-a9e6-bbb519f1c162', name: 'One-Toed Hop' },
+  { entry_id: 'cba28371-a394-44fd-b42a-14bc4ce75f84', name: 'Soaring Flight' },
+  { entry_id: '7726ef43-fafe-4e4c-ba22-73586c30a9a9', name: 'Squawk!' },
   // Surprise Snare (Player Core 2 p. 216) and Snare Commando (Ancestry Guide p. 39): inside the action or reaction.
   { entry_id: '907f5ba2-0412-4651-8dea-715ef6b434ea', name: 'Surprise Snare' },
   { entry_id: 'ecaefc98-11b7-49e7-94e2-ec005270ae1d', name: 'Snare Commando' },

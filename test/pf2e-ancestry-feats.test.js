@@ -79,11 +79,25 @@ test('weapon familiarity: a martial weapon with the trait, and each named one, c
     return [r.n(node), r.n(node.replace(/familiar$/, 'critical_specialization'))].map((x) => x > 0);
   };
   for (const [start, trait, names] of [['4e95', 'Dwarf', ['Battle Axe', 'Pick', 'Warhammer']], ['6789', 'Gnome', ['Glaive', 'Kukri']], ['19bd', 'Goblin', []], ['2043', 'Halfling', ['Sling', 'Shortsword']], ['c51d', 'Orc', ['Falchion', 'Greataxe']],
-    ['7059', 'Catfolk', ['Kama', 'Kukri', 'Scimitar', 'Sickle']], ['31ff', 'Kobold', ['Greatpick', 'Light Pick', 'Pick']]]) {
+    ['7059', 'Catfolk', ['Kama', 'Kukri', 'Scimitar', 'Sickle']], ['31ff', 'Kobold', ['Greatpick', 'Light Pick', 'Pick']],
+    ['a735acba', 'Hobgoblin', ['Composite Longbow', 'Composite Shortbow', 'Glaive', 'Longbow', 'Longsword', 'Shortbow']], ['f12027d8', 'Tengu', ['Katana', 'Khakkara', 'Temple Sword', 'Wakizashi']]]) {
     assert.deepEqual([1, 4, 5].map((l) => strike(start, 'Thing', trait, l)), [[true, false], [true, false], [true, true]], trait);
     for (const n of names) assert.deepEqual(strike(start, n, undefined, 5), [true, true], n);
     assert.deepEqual([strike(start, 'Other', undefined, 5), strike(start, 'Other', 'Elf', 5)], [[false, false], [false, false]], trait);
   }
+});
+
+test('Tengu Weapon Familiarity: the sword practiced with today counts too, and only that one', () => {
+  const sword = (name, picks, level) => {
+    const p = { ...JSON.parse(JSON.stringify(ARMS[0])), name, 'entry-id': `made-${name}`, 'game-id': `made-${name}` };
+    published.set(p['entry-id'], p);
+    const r = on('f12027d8', level, picks, [equip(p)]);
+    const node = r.graph.names().find((n) => n.startsWith(`strikes.${id(40)}.`) && n.endsWith('.familiar'));
+    return [r.n(node), r.n(node.replace(/familiar$/, 'critical_specialization'))].map((x) => x > 0);
+  };
+  const today = [['sword', 'bastard_sword']];
+  assert.deepEqual([sword('Bastard Sword', today, 1), sword('Bastard Sword', today, 5), sword('Bastard Sword', [], 5), sword('Falchion', today, 5)], [[true, false], [true, true], [false, false], [false, false]]);
+  assert.deepEqual(on('f12027d8', 1, today).codes, []);
 });
 
 test('Gnome Obsession: the chosen Lore gets Additional Lore and Assurance', () => {
