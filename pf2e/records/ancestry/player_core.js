@@ -1,4 +1,4 @@
-// The named features of the Dwarf, Halfling and Leshy (Player Core pp. 43, 59, 67, fc82.40) and the Catfolk (Player Core 2 p. 9, fc82.114);
+// The named features of the Dwarf, Halfling and Leshy (Player Core pp. 43, 59, 67, fc82.40) and the Catfolk and Tengu (Player Core 2 pp. 9, 33, fc82.114);
 // everything else about these ancestries comes from print. Each is on the sheet with its printed text. The free clan dagger is the
 // player's to equip, so it takes runes and can be lost as any weapon can.
 const printed = (id, name) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, printed: true } });
@@ -10,4 +10,6 @@ export default [
     effects: [printed('keen_eyes', 'Keen Eyes'), { target: 'perception', value: 2, bonus_type: 'circumstance', situation: 'to Seek hidden or undetected creatures within 30 feet' }] },
   { entry_id: '13f4435f-3aa6-4bab-af49-bf14ba286da8', effects: [printed('plant_nourishment', 'Plant Nourishment')] },
   { entry_id: '04e26cdb-f779-40a1-9432-040379591a0e', effects: [printed('land_on_your_feet', 'Land on Your Feet')] },
+  // Sharp Beak. Dogtooth Tengu's own beak takes its place (heritage/player_core_2.js).
+  { entry_id: '8785b52e-c79f-450e-b0ba-d282847ddf65', nodes: { 'ancestry.beak': { base: 1 } }, grants: [{ id: 'beak', ref: { id: 'pf2e:ancestry-attack:beak' }, shown_while: 'ancestry.beak' }] },
 ];

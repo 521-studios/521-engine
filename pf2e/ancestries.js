@@ -12,6 +12,8 @@ const instead = (skills, picks) => ({ target: 'feat.{app}.replaced', compute: AL
 // "If you roll a success ..., you get a critical success instead", on each of these saves.
 const better = (saves, id, text, limit) => saves.map((s) => ({ target: `degrees.saves.${s}`, op: 'add', entry: { id, from: 'success', to: 'critical_success', ...limit, text } }));
 const COLD = 'You treat environmental cold effects as if they were one step less extreme (incredible cold becomes extreme, extreme cold becomes severe, and so on).';
+// A cantrip print names, as an innate spell at will.
+const innateSpell = (name, tradition, aonid, entry_id, game_id) => ({ target: 'spells.innate', op: 'add', entry: { id: `${tradition}:${name.replaceAll(' ', '_')}`, name, tradition, cantrip: true, aonid, ref: { game_id, entry_id, version: '1.0' } } });
 const ADDITIONAL_LORE = { name: 'Additional Lore', entry_id: '63c799b2-0e41-44e5-b6e1-59fcb03c5e6f', game_id: '6af843f7788d851183d91f86ac158532', version: '1.0', book: 'Player Core', page: 252 };
 
 // "You gain the trained proficiency rank in … If you would automatically become trained in one of those skills …, you instead
@@ -27,4 +29,4 @@ const replaced = (skills, { already = false, text } = {}) => ({
 const lore = (entry_id, skills, value, name) => ({ entry_id, ...replaced(skills),
   grants: [{ id: 'additional-lore', level: 1, feat_kind: 'bonus', answers: { lore: { value, name } }, ref: ADDITIONAL_LORE }] });
 
-export const ANCESTRY_RULES = { SAVES, circumstance, resistance, saves, says, trained, instead, better, COLD, ADDITIONAL_LORE, replaced, lore };
+export const ANCESTRY_RULES = { SAVES, circumstance, resistance, saves, says, trained, instead, better, innateSpell, COLD, ADDITIONAL_LORE, replaced, lore };

@@ -1,5 +1,5 @@
 // Player Core 2's ancestries, their heritages and their ancestry feats of levels 1 to 5 (fc82.114), built on the real root from copies of the
-// published records: Catfolk and Kobold (pp. 8-10, 20-22).
+// published records: Catfolk, Hobgoblin, Kobold and Tengu (pp. 8-10, 12-14, 20-22, 32-35).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,11 +14,15 @@ import { OVERLAYS } from '../pf2e/records/index.js';
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const HERITAGES = {
   catfolk: 'clawed hunting jungle liminal nine_lives sharp-eared winter',
+  hobgoblin: 'elfbane runtboss shortshanks smokeworker warmarch warrenbred',
   kobold: 'cavernstalker dragonscaled elementheart spellhorn strongjaw tunnelflood venomtail',
+  tengu: 'dogtooth jinxed mountainkeeper skyborn stormtossed taloned wavediver',
 };
 // The feats with something on the sheet, by the start of each one's entry id.
 const feats = `d6fad003 7059767e cd0e4b8f 87f67c8f 734776f0 d5704218 41f87345 dcbcb79f
-  d101830f c126c789 31ff2e16 aa15bdb4`.split(/\s+/).map((x) => OVERLAYS.find((o) => o.entry_id?.startsWith(x)));
+  d101830f c126c789 31ff2e16 aa15bdb4
+  ae65e398 95c0688e c3917812 a735acba 2971b737 21048913 33a69f34 3acc99f5 acf673a9 73c8e60b 08322d86
+  e63f7f57 a0c13218 ab5dd646 10d19384 f12027d8 2f890780 a8188819`.split(/\s+/).map((x) => OVERLAYS.find((o) => o.entry_id?.startsWith(x)));
 const ANCESTRIES = Object.fromEntries(Object.keys(HERITAGES).map((a) => [a, read(`ancestries/player_core_2/${a}`)]));
 const OWN = Object.fromEntries(Object.entries(HERITAGES).flatMap(([a, names]) => names.split(' ').map((n) => [n, [a, read(`heritages/player_core_2/${n}_${a}`)]])));
 const published = new Map([read('weapons/player_core/fist'), read('spells/player_core/detect_magic'), read('spells/player_core/shield'), ...Object.values(ANCESTRIES), ...Object.values(OWN).map(([, p]) => p)].map((p) => [p['entry-id'], p]));
@@ -60,7 +64,9 @@ test('the ancestries, from print', () => {
   }));
   assert.deepEqual(got, {
     catfolk: [8, 25, 'Medium', '0,1,0,0,-1,1', 1, 'low_light_vision', 'catfolk,humanoid', 'amurrun,common', 'Land on Your Feet'],
+    hobgoblin: [8, 25, 'Medium', '0,0,1,1,-1,0', 1, 'darkvision', 'hobgoblin,humanoid', 'common,goblin', ''],
     kobold: [6, 25, 'Small', '0,1,-1,0,0,1', 1, 'darkvision', 'humanoid,kobold', 'common,sakvroth', ''],
+    tengu: [6, 25, 'Medium', '0,1,0,0,0,0', 1, 'low_light_vision', 'humanoid,tengu', 'common,tengu', ''],
   });
 });
 
@@ -134,4 +140,40 @@ test('Climbing Claws, Well-Groomed and Dragon\'s Presence', () => {
     assert.deepEqual([degrees(presence, { traits: ['fear'] }), degrees(presence, {})], [['critical_success', 'critical_failure'], ['success', 'failure']], s);
   }
   assert.equal(presence.when({ situation: 'to Demoralize a foe of your level or lower' }, 'skills.intimidation'), 1);
+});
+
+test('Hobgoblin and Tengu heritages: resistances, swim, saves, reactions and the beak', () => {
+  for (const [h, type] of [['smokeworker', 'fire'], ['stormtossed', 'electricity']]) assert.deepEqual([1, 5, 20].map((l) => on(h, l).n(`resistances.${type}`)), [1, 2, 10], h);
+  assert.equal(on('wavediver').n('speed.swim'), 15);
+  const elfbane = on('elfbane');
+  assert.deepEqual(['a magical', 'an arcane'].map((x) => elfbane.when({ situation: `with Resist Elf Magic, against ${x} effect` }, 'saves.will')), [1, 2]);
+  assert.ok(elfbane.doc.json.stat_block.defense.reactive_abilities.some((a) => a.name === 'Resist Elf Magic'));
+  for (const [h, feat] of [['runtboss', 'group-coercion'], ['shortshanks', 'ride']]) assert.ok(on(h).applications.some((a) => a.path === `${HER}/${feat}`), h);
+  const BEAK = ['beak', '1d6', 'piercing', 'Finesse,Unarmed'];
+  assert.deepEqual([attacks(on('tengu')), attacks(on('dogtooth')), attacks(on('taloned'))], [[BEAK], [['beak', '1d6', 'piercing', 'Deadly,Finesse,Unarmed']], [BEAK, ['talons', '1d4', 'slashing', 'Agile,Finesse,Unarmed,Versatile']]]);
+  const jinxed = on('jinxed').held['degrees.saves.will'];
+  assert.deepEqual(['curse', 'misfortune', 'fear'].map((t) => degreeOf({ total: 12, dc: 10, die: 10, adjustments: jinxed, traits: [t] })), ['critical_success', 'critical_success', 'success']);
+  assert.deepEqual(innate(on('mountainkeeper', 3)), [['Primal', [['vitality lash', true, 2]]]]);
+});
+
+test('Hobgoblin and Tengu feats: saves, perception, innate cantrips and Runtsage', () => {
+  const cantorian = on('hobgoblin', 1, { feat: '95c0688e' });
+  assert.deepEqual(['disease', 'poison', 'fear'].map((t) => degreeOf({ total: 12, dc: 10, die: 10, adjustments: cantorian.held['degrees.saves.fortitude'], traits: [t] })), ['critical_success', 'critical_success', 'success']);
+  const stone = on('hobgoblin', 1, { feat: '3acc99f5' });
+  assert.deepEqual([...SAVES.map((s) => stone.when({ against: 'effects with the fear trait' }, `saves.${s}`)), stone.when({ situation: 'for your DC against Intimidation skill actions, such as Demoralize' }, 'saves.will')], [1, 1, 1, 2]);
+  assert.equal(on('tengu', 1, { feat: 'ab5dd646' }).when({ situation: 'to locate objects (including secret doors and hazards) you search for within 30 feet with a Seek action' }, 'perception'), 2);
+  assert.deepEqual(innate(on('tengu', 5, { feat: 'e63f7f57' })), [['Primal', [['ignition', true, 3]]]]);
+  assert.deepEqual(innate(on('tengu', 1, { feat: 'a0c13218' })), [['Primal', [['electric arc', true, 1]]]]);
+  const runtsage = on('tengu', 5, { feat: '08322d86' });
+  assert.deepEqual([runtsage.ids('ancestry.adopted'), runtsage.open.includes(`${FEAT}/ancestry-feat`), runtsage.wrong], [['goblin'], true, []]);
+});
+
+test('Alchemical Scholar: Alchemical Crafting and a formula for each level, or another Crafting feat if you have it already', () => {
+  const start = 'ae65e398';
+  const formulas = feats.find((o) => o.entry_id.startsWith(start)).choices.filter((c) => c.adds === 'formulas');
+  assert.deepEqual(formulas.map((c) => [c.level, c.count, c.from.level.min, c.from.level.max]), Array.from({ length: 20 }, (_, i) => [i + 1, 1, i + 1, i + 1]), 'one of each level');
+  const alone = on('hobgoblin', 1, { feat: start });
+  assert.deepEqual([alone.applications.some((a) => a.path === `${FEAT}/alchemical-crafting`), alone.open.includes(`${FEAT}/crafting-feat`)], [true, false]);
+  const both = on('hobgoblin', 1, { feat: start, more: [{ kind: 'give', id: id('05'), v: 1, params: { record: { entry_id: '29922731-ff7e-4c83-9d7d-b728b0930133', name: 'Alchemical Crafting' }, level: 1 } }] });
+  assert.deepEqual([both.open.includes(`${FEAT}/crafting-feat`), both.wrong], [true, []]);
 });

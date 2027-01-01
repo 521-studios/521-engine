@@ -1,11 +1,13 @@
-// The heritages of Player Core 2's ancestries: Catfolk and Kobold (pp. 9, 21, fc82.114). Each was read in full, and compared with
+// The heritages of Player Core 2's ancestries: Catfolk, Hobgoblin, Kobold and Tengu (pp. 9, 13, 21, 33, fc82.114). Each was read in full, and compared with
 // Archives of Nethys on 2027-01-01.
 import { ANCESTRY_RULES } from '../../ancestries.js';
 import { innateCantrip } from '../../rules.js';
 
-const { circumstance, resistance, saves, says, COLD } = ANCESTRY_RULES;
+const { SAVES, better, circumstance, innateSpell, resistance, saves, says, COLD } = ANCESTRY_RULES;
 const attack = (id) => ({ id, ref: { id: `pf2e:heritage-attack:${id}` } });
 const DIEHARD = { name: 'Diehard', entry_id: '3885f116-af47-4f6b-b236-50ad6e8860f4', game_id: '7997399761c0c033bf148403c9380631', version: '1.0', book: 'Player Core', page: 254 };
+const GROUP_COERCION = { name: 'Group Coercion', entry_id: '1fb06cb4-0abd-4f3b-954f-98212d49969a', game_id: '2476b3636cba0229a9ea1ddbf74baa0d', version: '1.0', book: 'Player Core', page: 256 };
+const RIDE = { name: 'Ride', entry_id: '86462661-9423-4541-aeda-34e37b8ce5b7', game_id: '0c411b2d906f9494c40d07506e767b63', version: '1.0', book: 'Player Core', page: 261 };
 
 // Elementheart's benefactors: "cold for air, electricity for earth, fire for fire, sonic for metal, acid for water, or poison for wood".
 const ELEMENTS = [['air', 'Air', 'cold'], ['earth', 'Earth', 'electricity'], ['fire', 'Fire', 'fire'], ['metal', 'Metal', 'sonic'], ['water', 'Water', 'acid'], ['wood', 'Wood', 'poison']];
@@ -23,8 +25,7 @@ export default [
   { entry_id: 'f9ea6bad-c5b0-4f95-9fe1-8717ce43df54', effects: [says('jungle_catfolk', 'Jungle Catfolk', 'You ignore difficult terrain from undergrowth, and greater difficult terrain from undergrowth is only difficult terrain for you.')] },
   // Liminal: detect magic (Player Core p. 323), as Seer Elf's, but occult.
   { entry_id: 'df085821-fc77-400e-8722-25c2c3f7e684',
-    effects: [{ target: 'spells.innate', op: 'add', entry: { id: 'occult:detect_magic', name: 'detect magic', tradition: 'occult', cantrip: true, aonid: 1485,
-      ref: { game_id: 'fffe93b42ee63fd14eb6c0a2741c77b4', entry_id: 'f99ef092-b18b-4ff5-b1d4-81971060e436', version: '1.0' } } },
+    effects: [innateSpell('detect magic', 'occult', 1485, 'f99ef092-b18b-4ff5-b1d4-81971060e436', 'fffe93b42ee63fd14eb6c0a2741c77b4'),
     circumstance('skills.occultism', 1, { situation: 'to Recall Knowledge about creatures that originated on planes other than the Universe' })] },
   // Nine Lives.
   { entry_id: '2bb3322f-803c-4bc2-9b15-89c91aa66b11',
@@ -36,6 +37,21 @@ export default [
       says('sharp_eared_catfolk', 'Sharp-Eared Catfolk', "As long as you're aware of a creature via sound, once per round, your ears can help you Point Out the creature to all allies as a free action.")] },
   // Winter.
   { entry_id: '44c8bb97-b7b3-40c3-b89a-43c6858606b6', effects: [resistance('cold')], not_encoded: [COLD] },
+
+  // Hobgoblin, p. 13.
+  // Elfbane: the reaction itself is read from print.
+  { entry_id: '5036d4ab-f653-4f31-8c0d-a064a69dc5f5', effects: [...saves(1, { situation: 'with Resist Elf Magic, against a magical effect' }), ...saves(2, { situation: 'with Resist Elf Magic, against an arcane effect' })] },
+  // Runtboss.
+  { entry_id: 'f753e1b1-1088-4419-9f64-cc1347cd708e', grants: [{ id: 'group-coercion', level: 1, feat_kind: 'skill', ref: GROUP_COERCION }],
+    effects: [says('runtboss_hobgoblin', 'Runtboss Hobgoblin', 'If you roll a success on an Intimidation check to Coerce a goblin, you get a critical success instead; if you roll a critical failure, you get a failure instead.')] },
+  // Shortshanks.
+  { entry_id: 'fcb48b48-df2c-46ed-bbc1-2ae9ab525c4d', grants: [{ id: 'ride', level: 1, feat_kind: 'general', ref: RIDE }], effects: [says('shortshanks_hobgoblin', 'Shortshanks Hobgoblin', 'You are not off-guard while you Climb.')] },
+  // Smokeworker.
+  { entry_id: '60e50df4-1a22-4c79-8112-728ce46535d8', effects: [resistance('fire'), says('smokeworker_hobgoblin', 'Smokeworker Hobgoblin', 'You automatically succeed at the DC 5 flat check to target a concealed creature if that creature is concealed only by smoke.')] },
+  // Warmarch.
+  { entry_id: '767275cb-1c4a-454a-9ccc-5f670db1eb2c', effects: [says('warmarch_hobgoblin', 'Warmarch Hobgoblin', "If you fail, but don't critically fail, to Subsist in the wilderness, you can still keep yourself fed with poor meals. When exploring, you can Hustle twice as long before you have to stop.")] },
+  // Warrenbred.
+  { entry_id: 'eaeea86d-d9d6-4bbf-8f56-744f47eb8512', effects: [says('warrenbred_hobgoblin', 'Warrenbred Hobgoblin', "While you're underground, when you target an opponent that is concealed from you or hidden from you, reduce the DC of the flat check to 3 for a concealed target or 9 for a hidden one. In addition, if you roll a success on an Acrobatics check to Squeeze, you get a critical success instead.")] },
 
   // Kobold, p. 21.
   // Cavernstalker.
@@ -58,4 +74,24 @@ export default [
   { entry_id: 'f18c3a42-6d5e-43b4-99b1-b5a7e4886d6e',
     effects: [says('tail_toxin', 'Tail Toxin', "One action (manipulate), once per day. Requirements: You are wielding a piercing or slashing weapon. You apply your tail's venom to a piercing or slashing weapon. If your next Strike with that weapon before the end of your next turn hits and deals damage, you deal persistent poison damage equal to your level to the target.")],
     not_encoded: ["Venomtail Kobold: Tail Toxin's persistent poison damage isn't on your Strikes"] },
+
+  // Tengu, p. 33.
+  // Dogtooth: "Your beak unarmed attack gains the deadly d8 trait."
+  { entry_id: '0c75d5c6-606b-4c40-86a2-e7068a6482f2', nodes: { 'ancestry.beak': { base: 1 } }, grants: [attack('dogtooth_beak')] },
+  // Jinxed.
+  { entry_id: '2ab4c73a-f074-4991-a59d-19c7dba3a0fb',
+    effects: [...['curse', 'misfortune'].flatMap((trait) => better(SAVES, `jinxed-tengu-${trait}`, 'If you succeed at a saving throw against a curse or misfortune effect, you get a critical success instead.', { traits: [trait] })),
+      says('jinxed_tengu', 'Jinxed Tengu', 'When you would gain the doomed condition, attempt a DC 17 flat check. On a success, reduce the value of the doomed condition you would gain by 1.')] },
+  // Mountainkeeper.
+  { entry_id: '31e33ddf-d590-4202-b3b3-519dc54a6d10',
+    effects: [innateSpell('vitality lash', 'primal', 1744, '12953836-9790-47a7-812a-4e207b3c5b15', '5140538c24ecd4e8f6a55d214cdc1236'),
+      says('mountainkeeper_tengu', 'Mountainkeeper Tengu', "Each time you cast a spell from a tengu heritage or ancestry feat, you can decide whether it's a divine or primal spell.")] },
+  // Skyborn.
+  { entry_id: '934926b0-830e-4c51-8b22-7f3f48eca524', effects: [says('skyborn_tengu', 'Skyborn Tengu', 'You take no damage from falling, regardless of the distance you fall.')] },
+  // Stormtossed.
+  { entry_id: 'c1d83dcf-812a-4a16-842e-92a112619f96', effects: [resistance('electricity'), says('stormtossed_tengu', 'Stormtossed Tengu', 'You automatically succeed at the flat check to target a concealed creature if that creature is concealed only by rain or fog.')] },
+  // Taloned.
+  { entry_id: '7b945b8f-df40-4345-a95c-95a76e78237b', grants: [attack('talons')] },
+  // Wavediver.
+  { entry_id: '9600121f-4e71-4af7-9561-46c8412ef908', effects: [{ target: 'speed.swim', value: 15, bonus_type: 'speed' }] },
 ];
