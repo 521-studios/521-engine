@@ -357,6 +357,7 @@ test('a Seneschal\'s later feats (War of Immortals pp. 62-63): saves in manifest
   const on = r.graph.view([{ situation: "in manifest will's area, against spells with the tradition trait you chose" }]);
   assert.deepEqual(['saves.fortitude', 'saves.reflex', 'saves.will', 'ac'].map((n) => on.resolve(n) - r.n(n)), [1, 1, 1, 0]);
   assert.ok(r.doc().json.stat_block.senses.special_senses.some((s) => s.name === 'Darkvision'));
+  assert.ok(['fortitude', 'reflex', 'will'].every((s) => on.explain(`saves.${s}`).modifiers.some((c) => c.bonus_type === 'status' && c.value === 1)), 'a status bonus');
   // message: one innate cantrip, of 10th rank at 20th level, in whichever tradition the patron has.
   const innate = (x) => blocks(x).filter((b) => b.spells.spell_type === 'Innate Spells').map(({ spells: s }) => [s.name, s.spell_tradition, s.spell_list.map((l) => [l.cantrips, l.level, l.spells.map((e) => [e.name, e.links[0].aonid])])]);
   for (const [name, patron] of Object.entries(PATRONS)) {
