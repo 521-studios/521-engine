@@ -230,6 +230,10 @@ test('Analyze Weakness: 2d6 more sneak attack, 3d6 at 11th level and 4d6 at 17th
   const more = (level, o) => { const r = later('analyze_weakness', { level, ...o }); return d6s(r, 'melee', on, W) - d6s(r, 'melee', on); };
   assert.deepEqual([6, 10, 11, 16, 17].map((l) => more(l)), [2, 2, 3, 3, 4]);
   assert.equal(d6s(later('analyze_weakness'), 'melee', W), 0, 'not off-guard');
+  // "If you would normally deal 3d6 or more": Sly Striker doesn't count these dice. Here a 14th-level character with 1d6 of sneak attack.
+  const little = { kind: 'give', id: id(41), v: 1, params: { record: { json: { name: 'Little', type: 'feat', effects: [{ target: 'sneak_attack.dice', value: -2 }] } } } };
+  const r = later('analyze_weakness', { level: 14, more: [little, choice(42, `${CLASS}/rogue-feat-8`, refOf(FEATS.sly_striker))] });
+  assert.deepEqual([d6s(r, 'melee', on), d6s(r, 'melee', on, W), d6s(r, 'melee', { against: NOT_OFF_GUARD }, W)], [1, 4, 1]);
   assert.equal(more(10, { gear: 'longsword' }), 0);
 });
 

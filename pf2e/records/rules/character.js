@@ -63,7 +63,7 @@ export default {
     // 1 for each Multilingual feat, which gives a Nomadic Halfling another language (fc82.40).
     'feats.multilingual': { base: 0 },
     // Sneak attack (the Rogue, fc82.41): its dice, and above 0 in any_weapon, any weapon within the Ruffian's die limit takes it.
-    'sneak_attack.dice': { base: 0 }, 'sneak_attack.any_weapon': { base: 0 }, 'sneak_attack.sly_striker': { base: 0 },
+    'sneak_attack.dice': { base: 0 }, 'sneak_attack.more': { base: 0 }, 'sneak_attack.any_weapon': { base: 0 }, 'sneak_attack.sly_striker': { base: 0 },
     // Above 0, a finesse melee Strike's damage can use Dexterity (Thief).
     'finesse_damage.dex': { base: 0 },
     // Critical specialization for weapons within the Ruffian's die limit; each Strike reads it with its own die.

@@ -753,7 +753,7 @@ function deityRules(published) {
     // The Avenger racket's: a critical hit's specialization while the target is off-guard, and sneak attack against your prey with one that
     // sneak attack doesn't already reach.
     effects.push(...ids.flatMap((weapon) => [{ target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', where: { weapon }, against: OFF_GUARD },
-      { target: 'strikes.*.*.sneak_attack', from: 'sneak_attack.dice', where: { weapon, sneaks: false }, against: HUNTED_PREY }].map((e) => ({ ...e, if_on: [AVENGER_RACKET] }))));
+      ...['dice', 'more'].map((n) => ({ target: 'strikes.*.*.sneak_attack', from: `sneak_attack.${n}`, where: { weapon, sneaks: false }, against: HUNTED_PREY }))].map((e) => ({ ...e, if_on: [AVENGER_RACKET] }))));
     // Whether one is simple or unarmed: the deity prints no category, so the host's weapons list gives it.
     effects.push({ target: 'favored.simple', value: 1, ...(unarmed ? {} : { if_listed: { list: 'weapons', id: ids[0], category: ['simple', 'unarmed'] } }) });
   }

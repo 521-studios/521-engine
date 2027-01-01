@@ -34,8 +34,8 @@ export default [
   // Poison Weapon, p. 171.
   { entry_id: '9480d366-4029-41c9-a04b-e2a8c2554eca',
     not_encoded: ['Poison Weapon: "During your daily preparations, you can prepare a number of simple injury poisons equal to your rogue level", and each deals "1d4 poison damage with no saving throw". Not on the sheet'] },
-  // Levels 6 to 10 (fc82.99). Analyze Weakness, p. 172: on the root's dice, so it's on each Strike that deals sneak attack damage and no other.
-  { entry_id: '997516e5-f079-46c7-88df-dc3706a422e7', effects: [[2, 1], [1, 11], [1, 17]].map(([value, level]) => ({ target: 'sneak_attack.dice', value, level, situation: 'with Analyze Weakness, the next time you deal sneak attack damage to that creature' })) },
+  // Levels 6 to 10 (fc82.99). Analyze Weakness, p. 172: beside the root's dice, so it's on each Strike that deals sneak attack damage and no other.
+  { entry_id: '997516e5-f079-46c7-88df-dc3706a422e7', effects: [[2, 1], [1, 11], [1, 17]].map(([value, level]) => ({ target: 'sneak_attack.more', value, level, situation: 'with Analyze Weakness, the next time you deal sneak attack damage to that creature' })) },
   // Far Throw, Gang Up, p. 172; Light Step, Sly Disarm, p. 173.
   { entry_id: '3d22ae8a-d0dc-424f-8b3d-da7937b80ff6', effects: [says('far_throw', 'Far Throw', 'When you Strike with a thrown weapon, you take only a –1 penalty for each additional range increment between you and the target, rather than a –2 penalty.')] },
   { entry_id: '03eb69e3-47bd-4633-a4f8-2ca77870eeec', effects: [says('gang_up', 'Gang Up', 'You can flank an enemy if it’s within reach of both of you and an ally—you and your ally don’t have to be on opposite sides. This benefits your allies as well as you, but only if they’re flanking with you, not each other. The other requirements for flanking must still be met.')] },
