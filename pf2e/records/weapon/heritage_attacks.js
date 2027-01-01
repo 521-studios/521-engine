@@ -2,6 +2,7 @@
 // weapon shape, as the animal attacks are, but beside the Fist: they don't replace it, except Iron Fists', which is the Fist changed.
 // The group's critical specialization effect, as the published Fist prints it.
 import { BY_RANK } from '../../modules.js';
+import { ANCESTRY_RULES } from '../../ancestries.js';
 import { RAGING } from '../../rules.js';
 
 const BRAWLING = { name: 'Brawling', type: 'weapon_group', text: 'The target must succeed at a Fortitude save against your class DC or be slowed 1 until the end of your next turn.' };
@@ -58,10 +59,11 @@ export default [
   // The Kholo's jaws (p. 17), and Crunch's (p. 18). The Lizardfolk's claws (p. 25), and Iruxi Armaments' three (p. 26): "At 5th level, whenever
   // you get a critical hit with one of the unarmed attacks you have gained or improved with this feat, you get its critical specialization effect."
   unarmed('pf2e:ancestry-attack:kholo_jaws', 'Jaws', 17, 6, 'piercing', ['Unarmed'], { book: 'Player Core 2' }),
-  feat('crunch', 'Jaws', 18, 8, 'piercing', ['Grapple', 'Unarmed'], { book: 'Player Core 2' }),
+  feat('crunch', 'Jaws', 18, 8, 'piercing', ['Grapple', 'Unarmed'], { book: 'Player Core 2', ...ANCESTRY_RULES.inPlaceOf('ancestry.jaws') }),
   unarmed('pf2e:ancestry-attack:lizardfolk_claw', 'Claw', 25, 4, 'slashing', ['Agile', 'Finesse', 'Unarmed'], { book: 'Player Core 2' }),
   ...[['claws', 'Claw', 6, 'slashing', ['Agile', 'Finesse', 'Unarmed', { name: 'Versatile', value: 'P' }]], ['fangs', 'Fangs', 8, 'piercing', ['Unarmed']], ['tail', 'Tail', 6, 'bludgeoning', ['Sweep', 'Unarmed']]]
-    .map(([id, name, die, type, traits]) => feat(`iruxi_${id}`, name, 26, die, type, traits, { book: 'Player Core 2', effects: [{ target: 'strikes.{app}.melee.critical_specialization', value: 1, level: 5, bonus_type: 'critical_specialization' }] })),
+    .map(([id, name, die, type, traits]) => feat(`iruxi_${id}`, name, 26, die, type, traits, { book: 'Player Core 2', effects: [
+      { target: 'strikes.{app}.melee.critical_specialization', value: 1, level: 5, bonus_type: 'critical_specialization' }, ...(id === 'claws' ? ANCESTRY_RULES.inPlaceOf('ancestry.claws').effects : [])] })),
   feat('saber_teeth', 'Jaws', 10, 6, 'piercing', ['Unarmed'], { book: 'Player Core 2' }),
   // Iron Fists: the Fist (p. 277) without nonlethal and with shove, in the Fist's place.
   feat('iron_fists', 'Fist', 72, 4, 'bludgeoning', ['Agile', 'Finesse', 'Shove', 'Unarmed'], { effects: [{ target: 'unarmed.fist', value: -1 }] }),

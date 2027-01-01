@@ -5,7 +5,7 @@ import { ALCHEMICAL_CRAFTING, FORMULAS } from '../../alchemy.js';
 import { weaponId } from '../../strikes.js';
 import { FAMILIAR, familiarity, innateCantrip } from '../../rules.js';
 
-const { SAVES, better, circumstance, innateSpell, instead, lore, replaced, says, trained, ADDITIONAL_LORE, COMBAT_CLIMBER, TERRAIN_STALKER, KHOLO, LIZARDFOLK } = ANCESTRY_RULES;
+const { SAVES, better, circumstance, innateSpell, instead, lore, replaced, says, trained, ADDITIONAL_LORE, COMBAT_CLIMBER, TERRAIN_STALKER, KHOLO, LIZARDFOLK, IMPROVED, improves } = ANCESTRY_RULES;
 const HOBNOBBER = { name: 'Hobnobber', entry_id: '1463f1a7-56f2-4ff0-bb67-4d16919bd477', game_id: 'cf6ef4e11e7cbf966a9a73bc6654ad63', version: '1.0', book: 'Player Core', page: 256 };
 const ADOPTED_ANCESTRY = { name: 'Adopted Ancestry', entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d', game_id: 'c3a3b9c3f73a60b0dc7cab4bc10a55f1', version: '1.0', book: 'Player Core', page: 252 };
 const STEADY_BALANCE = { name: 'Steady Balance', entry_id: '74efa557-c617-4b86-b36c-fc2fb1d97122', game_id: '8c89b32e0d30bc63004fb74e2f95d521', version: '1.0', book: 'Player Core', page: 263 };
@@ -63,10 +63,11 @@ export default [
     choices: [{ id: 'ancestry-feat', level: 1, feat_kind: 'ancestry', from: { type: 'feat', traits: ['goblin'], level: { max: 1 } }, text: 'You also gain one 1st-level goblin ancestry feat.' }] },
 
   // Kholo, pp. 18-19.
+  // Left-hand Blood.
+  { entry_id: 'a756d3f9-cfbc-48fa-9877-3fb2a364f149', not_encoded: ["Left-hand Blood: its 1d4 persistent poison damage isn't on your Strikes"] },
   // Crunch.
-  { entry_id: '24076ffa-c134-4856-a416-9467eccba3ca', nodes: { 'ancestry.jaws': { base: 1 }, 'feat.{app}.jaws': { base: 0 } },
-    effects: [{ target: 'ancestry.jaws', value: -1, if_on: [KHOLO] }, { target: 'feat.{app}.jaws', value: 1, if_on: [KHOLO] }],
-    grants: [{ id: 'crunch', level: 1, ref: { id: 'pf2e:feat-attack:crunch' }, shown_while: 'feat.{app}.jaws' }] },
+  { entry_id: '24076ffa-c134-4856-a416-9467eccba3ca', nodes: { 'ancestry.jaws': { base: 1 }, [IMPROVED]: { base: 0 } }, effects: [improves(KHOLO)],
+    grants: [{ id: 'crunch', level: 1, ref: { id: 'pf2e:feat-attack:crunch' }, shown_while: IMPROVED }] },
   { entry_id: 'bb96f135-99fe-4f76-9b55-01d7566e44f3', grants: [{ id: 'familiar', level: 1, ref: FAMILIAR }] },
   lore('23da1a05-ff6e-4cc7-a100-82b80de440a6', ['stealth', 'survival'], 'kholo_lore', 'Kholo Lore'),
   familiarity('c7fd759e-719b-4196-aeaa-c990eaa0fee8', 'Kholo Weapon Familiarity', 'kholo', ['flail', 'khopesh', 'mambele', 'war_flail']),
@@ -109,10 +110,15 @@ export default [
       effects: [{ target: 'bone_magic.tradition', op: 'add', entry: { id: '{pick}' } }] },
     innateCantrip({ list: 'bone_magic.lists' }, 'Choose one cantrip from either the occult spell list or the primal spell list. You can cast this cantrip as an innate spell at will.', { list: 'bone_magic.tradition' })] },
   // Iruxi Armaments: its claws improve the Lizardfolk's own.
-  { entry_id: '2859ffaf-213a-405f-86fc-212fd4cb2d44', repeatable: true, nodes: { 'ancestry.claws': { base: 1 }, ...Object.fromEntries(ARMAMENTS.map(([id]) => [`feat.{app}.${id}`, { base: 0 }])) },
+  { entry_id: '2859ffaf-213a-405f-86fc-212fd4cb2d44', repeatable: true, nodes: { 'ancestry.claws': { base: 1 }, [IMPROVED]: { base: 0 }, ...Object.fromEntries(ARMAMENTS.slice(1).map(([id]) => [`feat.{app}.${id}`, { base: 0 }])) },
     choices: [{ id: 'armament', level: 1, distinct: 'iruxi-armaments', text: 'Choose one of the following options.', options: ARMAMENTS.map(([id, name]) => ({ id, name,
-      effects: id === 'claws' ? [{ target: 'ancestry.claws', value: -1, if_on: [LIZARDFOLK] }, { target: 'feat.{app}.claws', value: 1, if_on: [LIZARDFOLK] }] : [{ target: `feat.{app}.${id}`, value: 1 }] })) }],
-    grants: ARMAMENTS.map(([id]) => ({ id, level: 1, shown_while: `feat.{app}.${id}`, ref: { id: `pf2e:feat-attack:iruxi_${id}` } })) },
+      effects: id === 'claws' ? [improves(LIZARDFOLK)] : [{ target: `feat.{app}.${id}`, value: 1 }] })) }],
+    grants: ARMAMENTS.map(([id]) => ({ id, level: 1, shown_while: id === 'claws' ? IMPROVED : `feat.{app}.${id}`, ref: { id: `pf2e:feat-attack:iruxi_${id}` } })) },
+  // Envenom Fangs.
+  { entry_id: '0eb6be87-2dea-4574-adfc-c3a8f911a93a', not_encoded: ["Envenom Fangs: its 1d6 persistent poison damage isn't on your fangs Strike"] },
+  // Shed Tail.
+  { entry_id: 'd62b35f6-4639-42d3-a069-35252acb4195', effects: [circumstance('skills.acrobatics', -2, { situation: 'to Balance, until your shed tail grows back' }),
+    says('shed_tail', 'Shed Tail', "It takes 1 day for your tail to fully grow back. Until it does, you can't use your tail unarmed attack, and you take a –2 circumstance penalty on checks to Balance.")] },
   // Lizardfolk Lore: Survival, and the one of the two you choose.
   { entry_id: '0ed89f26-1827-4d59-986e-72989826ee37', ...((r) => ({ ...r, choices: [{ id: 'trained', level: 1, text: 'You gain the trained proficiency rank in Survival and either Nature or Occultism.',
     options: ['nature', 'occultism'].map((s) => ({ id: s, effects: [trained(s), instead([s])] })) },

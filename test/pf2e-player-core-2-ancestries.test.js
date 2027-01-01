@@ -23,8 +23,8 @@ const HERITAGES = {
 // The feats with something on the sheet, by the start of each one's entry id.
 const feats = `d6fad003 7059767e cd0e4b8f 87f67c8f 734776f0 d5704218 41f87345 dcbcb79f
   d101830f c126c789 31ff2e16 aa15bdb4
-  24076ffa bb96f135 23da1a05 c7fd759e f73fc21b 14d0841f 5f81b5a1 b5eba8aa d92ad389 d6c4f720
-  0c5015d3 2859ffaf 0ed89f26 5a3f3560 bef23abd b2b52ddb b3a645c2 3d42ef91 bb9dafbc
+  24076ffa a756d3f9 bb96f135 23da1a05 c7fd759e f73fc21b 14d0841f 5f81b5a1 b5eba8aa d92ad389 d6c4f720
+  0c5015d3 2859ffaf 0eb6be87 d62b35f6 0ed89f26 5a3f3560 bef23abd b2b52ddb b3a645c2 3d42ef91 bb9dafbc
   ae65e398 95c0688e c3917812 a735acba 2971b737 21048913 33a69f34 3acc99f5 acf673a9 73c8e60b 08322d86
   e63f7f57 a0c13218 ab5dd646 10d19384 f12027d8 2f890780 a8188819`.split(/\s+/).map((x) => OVERLAYS.find((o) => o.entry_id?.startsWith(x)));
 const ANCESTRIES = Object.fromEntries(Object.keys(HERITAGES).map((a) => [a, read(`ancestries/player_core_2/${a}`)]));
@@ -197,6 +197,21 @@ test('Kholo and Lizardfolk heritages', () => {
   // Crossing out the heritage's line gives the printed size back.
   const line = overlayFor({ entry_id: OWN.ant[1]['entry-id'] }).effects.find((e) => e.target === 'size.small');
   assert.equal(on('ant', 1, { more: [{ kind: 'cross', id: id('90'), v: 1, params: { on: { app: HER, line } } }] }).doc.json.stat_block.creature_type.size, 'Medium');
+});
+
+test("crossing out a feat that improves an attack, or the attack itself, leaves one that isn't crossed out", () => {
+  const live = (who, feat, app, more = []) => {
+    const r = on(who, 5, { feat, more: [...more, { kind: 'cross', id: id('90'), v: 1, params: { on: { app } } }] });
+    return r.doc.json.stat_block.offense.offensive_actions.flatMap((a, i) => (a.attack && a.attack.weapon.toLowerCase() !== 'fist' && !r.doc.paths[`/stat_block/offense/offensive_actions/${i}`]?.crossed ? [a.attack.damage[0].formula] : []));
+  };
+  const claws = [choice('11', `${FEAT}/armament`, { value: 'claws' })];
+  assert.deepEqual([live('kholo', '24076ffa', FEAT), live('kholo', '24076ffa', `${FEAT}/crunch`)], [['1d6+1'], ['1d6+1']]);
+  // A crossed-out feat's picks still count (doc 14), so the improved claws stay until their own attack is crossed out.
+  assert.deepEqual([live('lizardfolk', '2859ffaf', FEAT, claws), live('lizardfolk', '2859ffaf', `${FEAT}/claws`, claws)], [['1d6+1'], ['1d4+1']]);
+});
+
+test('Shed Tail: a penalty to Balance until the tail grows back', () => {
+  assert.equal(on('lizardfolk', 5, { feat: 'd62b35f6' }).when({ situation: 'to Balance, until your shed tail grows back' }, 'skills.acrobatics'), -2);
 });
 
 test("Crunch and Iruxi Armaments: an improved attack takes the ancestry's place, for that ancestry only; critical specialization at 5th", () => {

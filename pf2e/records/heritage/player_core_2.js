@@ -62,7 +62,8 @@ export default [
   // Cave.
   { entry_id: 'e9d927b0-64af-45af-8072-c7f37642349a', effects: [{ target: 'senses', op: 'add', entry: { id: 'darkvision', name: 'Darkvision' } }] },
   // Dog: "you can increase your Speed to 30 feet", from the Kholo's 25.
-  { entry_id: '25e86c44-c5c4-47c6-9d76-6304b7c73ae3', effects: [{ target: 'speed', value: 5, situation: 'with both hands free, running on all fours' }] },
+  { entry_id: '25e86c44-c5c4-47c6-9d76-6304b7c73ae3', effects: [{ target: 'speed', value: 5, situation: 'with both hands free, running on all fours' }],
+    not_encoded: ['Dog Kholo: "you can increase your Speed to 30 feet" is +5 feet here, so with another increase, such as Fleet\'s, the sheet goes past 30'] },
   // Great: "10 Hit Points from your ancestry instead of 8".
   { entry_id: 'd18dcc79-b5bf-4d59-b85a-db61a5c1341f', effects: [{ target: 'hp_max', value: 2 }, circumstance('skills.athletics', 1, { situation: 'to Reposition, Shove, or Trip' })] },
   // Sweetbreath.

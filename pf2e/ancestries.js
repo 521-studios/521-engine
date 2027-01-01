@@ -1,5 +1,5 @@
 // What the heritage and ancestry feat records share (records/heritage, records/feat/ancestry*.js). One export, since every export is a global in goja.
-import { ALREADY_TRAINED, HALF_LEVEL_MIN_1 } from './modules.js';
+import { ALREADY_TRAINED, HALF_LEVEL_MIN_1, WHEN_NODE } from './modules.js';
 
 const SAVES = ['fortitude', 'reflex', 'will'];
 const circumstance = (target, value, when) => ({ target, value, bonus_type: 'circumstance', ...when });
@@ -34,5 +34,10 @@ const TERRAIN_STALKER = { id: 'terrain-stalker', level: 1, feat_kind: 'bonus', r
 // The ancestries whose own attack a feat of theirs improves, so it does nothing for someone who has the feat another way (Adopted Ancestry).
 const KHOLO = 'c981d36c-9576-4c12-824e-3553a53bdc73';
 const LIZARDFOLK = 'fd09fc29-400e-4819-b902-7eff87ace699';
+// A feat whose attack takes the place of its ancestry's own. The marker is on no {app} node, so crossing out the feat drops it; the attack's own line
+// (inPlaceOf) hides the ancestry's, so crossing out the attack gives that one back.
+const IMPROVED = 'ancestry.improved_attack';
+const improves = (ancestry) => ({ target: IMPROVED, value: 1, if_on: [ancestry] });
+const inPlaceOf = (node) => ({ effects: [{ target: node, compute: WHEN_NODE, args: { node: IMPROVED, value: -1 } }] });
 
-export const ANCESTRY_RULES = { SAVES, circumstance, resistance, saves, says, trained, instead, better, innateSpell, COLD, ADDITIONAL_LORE, replaced, lore, COMBAT_CLIMBER, TERRAIN_STALKER, KHOLO, LIZARDFOLK };
+export const ANCESTRY_RULES = { SAVES, circumstance, resistance, saves, says, trained, instead, better, innateSpell, COLD, ADDITIONAL_LORE, replaced, lore, COMBAT_CLIMBER, TERRAIN_STALKER, KHOLO, LIZARDFOLK, IMPROVED, improves, inPlaceOf };
