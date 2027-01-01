@@ -1,4 +1,4 @@
-// The Oracle: its features, repertoire, mysteries and oracular curse, and its feats of levels 1 to 4 (Player Core 2 pp. 128-140, fc82.98.7), on the
+// The Oracle: its features, repertoire, mysteries and oracular curse, and its feats of levels 1 to 10 (Player Core 2 pp. 128-141, fc82.98.7, fc82.99), on the
 // real root from copies of the published records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,12 +17,13 @@ const CLASS = read('classes/player_core_2/oracle');
 const MYSTERIES = { ...all('subclasses/player_core_2', 'ancestors battle bones cosmos flames life lore tempest'), ...all('subclasses/divine_mysteries', 'ash blight time'), old: read('subclasses/advanced_players_guide/bones') };
 const NEW = Object.keys(MYSTERIES).filter((m) => m !== 'old');
 const GIFTS = all('feats/player_core_2', 'whispers_of_weakness oracular_warning nudge_the_scales foretell_harm glean_lore divine_aegis domain_acumen meddling_futures knowledge_of_shapes thousand_visions');
+const LATER = all('feats/player_core_2', 'advanced_revelation gifted_power spiritual_sense water_walker');
 const SPELLS = all('spells/player_core', 'goblin_pox mask_of_terror guidance bane fear fireball');
 const DOMAINS = all('domains/player_core', 'death sun');
 const DEITIES = all('deities/player_core', 'urgathoa_the_pallid_princess abadar_master_of_the_first_vault');
 const ADAPTED = read('feats/player_core/adapted_cantrip');
 const GEAR = all('weapons/player_core', 'fist dagger shortbow');
-const published = new Map([CLASS, ADAPTED, ...[MYSTERIES, GIFTS, SPELLS, DOMAINS, DEITIES, GEAR].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
+const published = new Map([CLASS, ADAPTED, ...[MYSTERIES, GIFTS, LATER, SPELLS, DOMAINS, DEITIES, GEAR].flatMap(Object.values)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -233,4 +234,41 @@ test('the Ash and Time curses, number by number', () => {
   const against = (node, text) => [1, 4].map((v) => look(time, { ...bound(v), on: [{ against: text }] }).n(node) - time.n(node));
   assert.deepEqual([against('ac', 'attacks from reactions or free actions'), against('saves.will', 'effects that would make you fatigued or slowed')], [[-1, -4], [-1, -4]]);
   assert.equal(look(time, bound(4)).n('ac'), time.n('ac'));
+});
+
+// Levels 6 to 10 (fc82.99), each in its own level's slot.
+const later = (name, o = {}) => oracle({ level: 10, ...o, more: name ? [[at(`oracle-feat-${LATER[name].feat.level}`), refOf(LATER[name])]] : [] });
+
+test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
+  const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
+  for (const [k, f] of Object.entries(LATER)) {
+    const r = later(k);
+    assert.deepEqual([wrong(r), unread(r)], [[], []], k);
+    const said = texts(r)[f.name];
+    assert.equal(said === undefined, k === 'advanced_revelation', k);
+    for (const s of (said ?? '').split(/(?<=\.) /).filter(Boolean)) assert.ok(plain(`${f.feat.text} ${f.feat.special ?? ''}`).includes(plain(s)), `${k}: ${s}`);
+  }
+});
+
+test('Advanced Revelation: each mystery\'s advanced spell, and a Focus Point with it', () => {
+  for (const mystery of NEW) {
+    const printed = MYSTERIES[mystery].subclass.sections.find((s) => s.name === 'Revelation Spells');
+    const [first, next] = ['initial', 'advanced'].map((w) => new RegExp(`${w}: \\*([^*]+)\\*`).exec(printed.text)[1]);
+    const foci = (r) => [r.held['spells.focus'].map((e) => e.name).sort(), r.n('focus_points')];
+    assert.deepEqual([foci(later(null, { mystery })), foci(later('advanced_revelation', { mystery }))], [[[first], 1], [[first, next].sort(), 2]], mystery);
+    assert.equal(later('advanced_revelation', { mystery }).held['spells.focus'].find((e) => e.name === next).aonid, printed.links.find((l) => l.name === next).aonid);
+  }
+});
+
+test('Gifted Power: one more slot of the highest rank, for the mystery\'s granted spells only', () => {
+  const extra = (r) => r.doc().json.character.spellcasting[0].extra_slots;
+  for (const mystery of NEW) {
+    const printed = MYSTERIES[mystery].subclass.sections.find((s) => s.name.startsWith('Granted'));
+    const [slot, ...rest] = extra(later('gifted_power', { mystery }));
+    assert.deepEqual([slot.name, slot.slots, slot.rank, rest], ['Gifted Power', 1, 5, []], mystery);
+    const ranked = [...printed.text.matchAll(/\d(?:st|nd|rd|th):? \*([^*]+)\*/g)].map((m) => m[1]);
+    assert.deepEqual([slot.spells.map((s) => s.name), ranked.length > 0], [ranked, true], mystery);
+    assert.equal(extra(later(null, { mystery })), undefined);
+  }
+  assert.deepEqual([later('gifted_power').n('spellcasting.oracle.slots.5'), later(null).n('spellcasting.oracle.slots.5')], [4, 4], 'not in the count of the repertoire\'s picks');
 });

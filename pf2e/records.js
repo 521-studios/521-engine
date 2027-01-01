@@ -550,6 +550,8 @@ function styleRules(published) {
 // An Oracle's mystery from print (fc82.98.7; Player Core 2 pp. 134-137): its granted spells, initial revelation spell, domains, skill and curse. What the curse
 // does to a number is its overlay's (`cursebound`, subclass/oracle.js), and so is its oracle feat. The older ones print a benefit and a curse with stages.
 const MYSTERY_PARTS = { 'Granted Cantrip': 'Granted Spells', 'Trained Skill': 'Mystery Skill' };
+// Advanced Revelation and Gifted Power (Player Core 2 p. 140) read the mystery: its advanced spell, and the granted spells an extra slot can hold.
+const [ADVANCED_REVELATION, GIFTED_POWER] = ['7deedff7-523b-46fb-815e-2d6b62d67bf7', '27caa825-25b1-4e1a-b0cb-cb18816ffcbd'];
 function mysteryRules(published) {
   const s = published?.subclass;
   if (published?.type !== 'subclass' || s?.class !== 'Oracle' || s.kind !== 'Mystery' || typeof published.name !== 'string') return undefined;
@@ -563,10 +565,17 @@ function mysteryRules(published) {
     if (typeof x?.name !== 'string') continue;
     const words = String(x.text ?? '').trim();
     const part = MYSTERY_PARTS[x.name] ?? x.name;
-    if (part === 'Granted Spells') effects.push(...givenSpells(x, /^cantrip/.test(words) ? words : `cantrip: ${words}`, { list: 'spellcasting.oracle.learned', say, noted: (spell, note, level) => ({ ...text(`granted_${entryId(spell)}`, `Granted Spell (${spellName(spell)})`, note), level }) }));
+    if (part === 'Granted Spells') {
+      const given = givenSpells(x, /^cantrip/.test(words) ? words : `cantrip: ${words}`, { list: 'spellcasting.oracle.learned', say, noted: (spell, note, level) => ({ ...text(`granted_${entryId(spell)}`, `Granted Spell (${spellName(spell)})`, note), level }) });
+      const spells = given.filter((e) => e.target === 'spellcasting.oracle.learned' && !e.entry.traits).map((e) => ({ name: e.entry.name.toLowerCase(), aonid: e.entry.aonid }));
+      effects.push(...given, ...(spells.length ? [{ target: 'spellcasting.oracle.extra_slots', op: 'add', if_on: [GIFTED_POWER], entry: { id: 'gifted_power', name: 'Gifted Power', slots: 1, spells } }] : []));
+    }
     else if (part === 'Revelation Spells') {
       const first = /^initial: \*([^*]+)\*/.exec(words)?.[1];
-      const aonid = list(x.links).find((l) => l?.name === first)?.aonid;
+      const linked = (spell) => list(x.links).find((l) => l?.name === spell)?.aonid;
+      const aonid = linked(first);
+      const next = /advanced: \*([^*]+)\*/.exec(words)?.[1];
+      if (Number.isInteger(linked(next))) effects.push({ target: 'spells.focus', op: 'add', if_on: [ADVANCED_REVELATION], entry: { id: `oracle:${entryId(next)}`, name: next, aonid: linked(next), class: 'oracle', block: 'Oracle Revelation Spells' } });
       if (Number.isInteger(aonid)) effects.push({ target: 'spells.focus', op: 'add', entry: { id: `oracle:${entryId(first)}`, name: first, aonid, class: 'oracle', block: 'Oracle Revelation Spells' } });
       else say('its initial revelation spell has no link. Not on the sheet');
     } else if (part === 'Related Domains') {
@@ -586,7 +595,7 @@ function mysteryRules(published) {
     }
   }
   if (published.edition === 'legacy') say("it's from before the remaster; ask your GM if you can use it");
-  return { nodes: {}, effects, choices, not_encoded };
+  return { nodes: { 'spellcasting.oracle.extra_slots': { list: true } }, effects, choices, not_encoded };
 }
 // A subclass whose rules are read from print.
 // A Sorcerer's bloodline from print (fc82.98.4; Player Core 2 pp. 149-152): its tradition (a list, as a patron's), its skills, its sorcerous

@@ -182,6 +182,14 @@ export default [
   { entry_id: '9bf20059-a71d-458d-9074-859207c9d6bc', name: 'Knockback Strike' },
   { entry_id: '0d9f0569-ad8f-40d6-8662-57e54e5cbcbb', name: 'Sleeper Hold' },
   { entry_id: 'e14106b8-07b9-4f2f-96bc-843929d407dc', name: 'Winding Flow' },
+  // Oracle feats, levels 6 to 10 (Player Core 2 pp. 140-141, fc82.99): an action or activity of their own.
+  { entry_id: 'f8f7b9df-8e21-4c41-918e-2a87b9acd974', name: 'Debilitating Dichotomy' },
+  { entry_id: 'd12f00e2-7917-4687-a6c1-b55f0ca29a9b', name: 'Read Disaster' },
+  { entry_id: '2150d7f5-8ad6-4bce-8bce-643862d7d50c', name: 'Surging Might' },
+  { entry_id: '9850a317-a4e0-4001-988e-445f7499284b', name: 'Roll the Bones of Fate' },
+  { entry_id: '4bc5a7ed-4885-4c5a-8418-17e5139fdc85', name: 'The Dead Walk' },
+  { entry_id: 'ccb1ddc1-c0ce-4e03-bc82-2f5a2bc5c3a7', name: 'Trial by Skyfire' },
+  { entry_id: '1f5d3e5a-aee0-4374-a855-f2b736ec66f3', name: 'Waters of Creation' },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
   // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41): inside an action, or a foe made off-guard,
