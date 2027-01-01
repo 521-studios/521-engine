@@ -84,6 +84,7 @@ export function armorRules(published) {
   const item = (Number.isFinite(d.ac_bonus?.bonus_value) ? d.ac_bonus.bonus_value : 0) + potency;
   if (item !== 0) out.effects.push({ target: 'ac', value: item, bonus_type: 'item' });
   const cap = d.dex_cap?.bonus_cap;
+  out.effects.push({ target: 'armor.dex_cap', value: Number.isFinite(cap) ? cap : 99 });
   out.effects.push(Number.isFinite(cap) ? { target: 'ac', compute: DEX_CAP, args: { cap }, bonus_type: 'ability' } : { target: 'ac', from: 'attributes.dex', bonus_type: 'ability' });
   out.effects.push({ target: 'ac', compute: PROFICIENCY, args: { rank: `rank.armor.${category}` } });
   const penalty = d.speed_penalty?.bonus_value;

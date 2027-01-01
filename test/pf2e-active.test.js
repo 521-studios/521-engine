@@ -13,7 +13,8 @@ const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/publis
 const SORCERER = read('classes/player_core_2/sorcerer');
 const FIST = read('weapons/player_core/fist');
 const ITEMS = Object.fromEntries(['player_core_2/antidote', 'player_core_2/antiplague', 'player_core_2/bravos_brew', 'player_core_2/cheetahs_elixir', 'player_core_2/eagle-eye_elixir', 'player_core_2/elixir_of_life', 'player_core_2/shielding_salve', 'player_core_2/tricky_liniment',
-  'gm_core/gecko_potion', 'gm_core/potion_of_flying', 'gm_core/potion_of_resistance', 'gm_core/potion_of_swimming', 'gm_core/dragon_turtle_scale', 'player_core_2/cognitive_mutagen'].map((p) => [p.split('/')[1], read(`equipment/${p}`)]));
+  'gm_core/gecko_potion', 'gm_core/potion_of_flying', 'gm_core/potion_of_resistance', 'gm_core/potion_of_swimming', 'gm_core/dragon_turtle_scale', 'player_core_2/cognitive_mutagen', 'player_core_2/sea_touch_elixir',
+  ...['bestial', 'drakeheart', 'juggernaut', 'quicksilver', 'serene', 'silvertongue'].map((m) => `player_core_2/${m}_mutagen`)].map((p) => [p.split('/')[1], read(`equipment/${p}`)]));
 const SPELLS = Object.fromEntries(['heroism', 'bless', 'courageous_anthem', 'mystic_armor'].map((n) => [n, read(`spells/player_core/${n}`)]));
 const published = new Map([SORCERER, FIST, ...Object.values(ITEMS), ...Object.values(SPELLS)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
@@ -36,7 +37,7 @@ const change = (active, node, opts) => number(playing(active, opts), node) - num
 const text = (p) => JSON.stringify(p).replace(/<[^>]+>|\*/g, '');
 
 test('every grade, rank, number and duration is the one print has', () => {
-  const words = (b) => [...(b.effects ?? []).filter((e) => Number.isInteger(e.value)).map((e) => e.value), ...(b.effects ?? []).filter((e) => Number.isInteger(e.args?.value)).map((e) => e.args.value)];
+  const words = (b) => [...(b.effects ?? []).filter((e) => Number.isInteger(e.value) && !e.target.startsWith('rank.')).map((e) => e.value), ...(b.effects ?? []).filter((e) => Number.isInteger(e.args?.value)).map((e) => e.args.value)];
   const seen = [];
   for (const p of [...Object.values(ITEMS), ...Object.values(SPELLS)]) {
     const { active } = recordFor(refOf(p));
@@ -118,7 +119,7 @@ test('what happens once, and what counts for nothing says why', () => {
   const why = (...active) => playing(active).switches.unused;
   assert.deepEqual(why(use('antidote')), [{ active: 'antidote', reason: 'grade needed' }]);
   assert.deepEqual(why(use('antidote', 'Antidote (Huge)')), [{ active: 'antidote', reason: 'grade needed' }]);
-  assert.deepEqual(why(use('cognitive_mutagen', 'Cognitive Mutagen (Lesser)')), [{ active: 'cognitive_mutagen', reason: 'no rules yet' }]);
+  assert.deepEqual(why({ id: 'fist', ref: refOf(FIST) }), [{ active: 'fist', reason: 'no rules yet' }]);
   const twice = (a, b) => [{ ...use('heroism', a), id: 'a' }, { ...use('heroism', b), id: 'b' }];
   assert.deepEqual([why(...twice(3, 6)), why(...twice(6, 3)), why(...twice(3, 3))], [['a'], ['b'], ['b']].map(([x]) => [{ active: x, reason: 'weaker' }]));
   assert.equal(change(twice(3, 6), 'saves.will'), 2);
@@ -129,4 +130,70 @@ test('a bad list throws, and carrying a potion says it isn\'t counted', () => {
   assert.throws(() => play(RESULT, { active: [use('heroism')] }), /recordFor/);
   const carried = at(5, [], [{ kind: 'equip', id: id(9), v: 1, params: { item: { ...refOf(ITEMS.antidote), variant: 'Antidote (Lesser)' } } }]);
   assert.match(carried.not_encoded.flatMap((x) => x.rules).join(), /isn't counted until it's used/);
+});
+
+// Each mutagen's lines at 5th level, [Lesser, Moderate, Greater, Major], with the drawback in each.
+const grades = (name) => ['Lesser', 'Moderate', 'Greater', 'Major'].map((g) => use(name, `${ITEMS[name].name} (${g})`));
+const EVERYTHING = at(5, [{ target: 'attributes.dex', value: 3 }, { target: 'speed', value: 25 }, { target: 'rank.skills.deception', op: 'rank', value: 1 }]);
+const each = (name, node, opts = {}) => grades(name).map((g) => change([g], node, { result: EVERYTHING, ...opts }));
+const recall = { on: [{ situation: 'to Recall Knowledge' }] };
+
+test('each mutagen: benefit and drawback, by grade', () => {
+  for (const [name, node, want, opts] of [
+    ['bestial_mutagen', 'skills.athletics', [1, 2, 3, 4]], ['bestial_mutagen', 'saves.reflex', [-2, -2, -2, -2]], ['bestial_mutagen', 'skills.stealth', [-2, -2, -2, -2]],
+    ['cognitive_mutagen', 'skills.arcana', [1, 2, 3, 4]], ['cognitive_mutagen', 'skills.nature', [0, 0, 0, 0]], ['cognitive_mutagen', 'skills.nature', [1, 2, 3, 4], recall], ['cognitive_mutagen', 'skills.acrobatics', [-2, -2, -2, -2]],
+    ['drakeheart_mutagen', 'ac', [3, 4, 5, 6]], ['drakeheart_mutagen', 'perception', [1, 2, 3, 4]], ['drakeheart_mutagen', 'saves.will', [-1, -1, -1, -1]], ['drakeheart_mutagen', 'skills.nature', [-1, -1, -1, -1], recall],
+    ['juggernaut_mutagen', 'saves.fortitude', [1, 2, 3, 4]], ['juggernaut_mutagen', 'perception', [-2, -2, -2, -2]],
+    ['quicksilver_mutagen', 'speed', [5, 10, 15, 20]], ['quicksilver_mutagen', 'saves.reflex', [1, 2, 3, 4]], ['quicksilver_mutagen', 'saves.fortitude', [-2, -2, -2, -2]],
+    ['serene_mutagen', 'saves.will', [1, 2, 3, 4]], ['serene_mutagen', 'saves.will', [2, 3, 4, 4], { on: [{ against: 'mental effects' }] }], ['serene_mutagen', 'spellcasting.sorcerer.attack', [-1, -1, -1, -1]],
+    ['silvertongue_mutagen', 'skills.diplomacy', [1, 2, 3, 4]], ['silvertongue_mutagen', 'skills.society', [-2, -2, -2, -2]],
+  ]) assert.deepEqual(each(name, node, opts), want, `${name} ${node}`);
+  const once = (name) => grades(name).map((g) => playing([g], { result: EVERYTHING }).switches.active[0]);
+  assert.deepEqual(once('juggernaut_mutagen').map((e) => e.once.temp_hp), [5, 10, 30, 45]);
+  assert.deepEqual(once('quicksilver_mutagen').map((e) => e.once.damage), [10, 10, 10, 10], 'twice your level');
+  assert.deepEqual(once('bestial_mutagen').map((e) => e.duration), ['1 minute', '10 minutes', '1 hour', '1 hour']);
+});
+
+const strikesOf = (sheet) => sheet.drawn.stat_block.offense.offensive_actions.map(({ attack: a }) => [a.weapon, a.bonus.bonuses, a.damage.map((d) => `${d.formula} ${d.damage_type}`).join()]);
+test('Bestial Mutagen gives a claw and jaws for as long as it lasts', () => {
+  const fist = strikesOf(playing([]));
+  const now = (g) => strikesOf(playing([grades('bestial_mutagen')[g]]));
+  // 5th level, trained in unarmed attacks, Strength +0: 7 and the item bonus.
+  assert.deepEqual(now(0).slice(0, 2).concat([now(0).at(-1)]).filter(([w]) => w !== 'fist'), [['claw', [8, 4, 0], '1d4 slashing'], ['jaws', [8, 3, -2], '1d6 piercing']]);
+  assert.deepEqual([1, 2, 3].map((g) => now(g).filter(([w]) => w !== 'fist').map(([, , d]) => d)), [['2d6 slashing', '2d8 piercing'], ['3d8 slashing', '3d10 piercing'], ['4d8 slashing', '4d10 piercing']]);
+  assert.deepEqual(strikesOf(playing([])), fist);
+  assert.equal(now(0).length, fist.length + 2);
+});
+
+test('attack drawbacks, Dexterity attacks, and a skill you lose or gain', () => {
+  const fist = (...active) => strikesOf(playing(active, { result: EVERYTHING })).find(([w]) => w === 'fist');
+  const [plain, plainDamage] = [fist()[1][0], fist()[2]];
+  assert.deepEqual([fist(grades('cognitive_mutagen')[0])[1][0], fist(grades('quicksilver_mutagen')[1])[1][0]].map((n) => n - plain), [-2, 2], 'the fist is finesse, and Dexterity is the higher');
+  const strong = at(5, [{ target: 'attributes.str', value: 3 }]);
+  assert.deepEqual(strikesOf(playing([grades('quicksilver_mutagen')[1]], { result: strong })), strikesOf(playing([], { result: strong })), 'not with Strength');
+  assert.deepEqual([plainDamage, fist(grades('serene_mutagen')[0])[2]], ['1d4 bludgeoning', '1d4-1 bludgeoning']);
+  const tongue = (picks) => ({ ...grades('silvertongue_mutagen')[0], ...(picks ? { picks } : {}) });
+  const open = playing([tongue()], { result: EVERYTHING }).switches.active[0].open[0];
+  assert.ok(open.options.includes('deception') && !open.options.includes('thievery'), open.options.join());
+  assert.equal(change([tongue({ untrained: 'deception' })], 'skills.deception', { result: EVERYTHING }), 1 - 7);
+  const mind = { ...grades('cognitive_mutagen')[2], picks: { trained: 'society' } };
+  assert.equal(change([mind], 'skills.society', { result: EVERYTHING }), 3 + 7);
+});
+
+test('Drakeheart in armor: the better item bonus, and the lower Dexterity cap', () => {
+  const armor = (item, cap) => at(5, [{ target: 'attributes.dex', value: 4 }, { target: 'armor.worn', value: 1 }, { target: 'armor.suit', value: 1 }, { target: 'armor.dex_cap', value: cap }, { target: 'ac', value: item, bonus_type: 'item' }, { target: 'ac', value: Math.min(4, cap), bonus_type: 'ability' }]);
+  const [drake] = grades('drakeheart_mutagen');
+  assert.deepEqual([[4, 1], [2, 3]].map(([i, c]) => change([drake], 'ac', { result: armor(i, c) })), [0, 1]);
+});
+
+test('one polymorph effect at a time, and the Mutagenist\'s two', () => {
+  const [[b], [j], [q], sea] = [...['bestial_mutagen', 'juggernaut_mutagen', 'quicksilver_mutagen'].map(grades), use('sea_touch_elixir', 'Sea Touch Elixir (Lesser)')];
+  const two = at(13, [{ target: 'alchemy.two_mutagens', value: 1 }, { target: 'speed', value: 25 }]);
+  const state = (active, result) => { const { active: on, unused } = playing(active, result ? { result } : {}).switches; return [on.map((e) => (e.benefit === false ? `${e.id[0]}-` : e.id[0])).join(' '), unused.map((u) => `${u.active[0]} ${u.reason}`).join()]; };
+  assert.deepEqual([state([b, j]), state([b, sea]), state([use('heroism'), b])], [['j', 'b polymorph'], ['s', 'b polymorph'], ['h b', '']]);
+  assert.deepEqual(state([{ ...b, together: true }, j]), ['b j', '']);
+  assert.deepEqual([state([b, j], two), state([b, j, q], two), state([b, { ...j, benefit: false }, q], two), state([b, j, sea], two), state([b, sea], two)], [['b j', ''], ['b- j q', ''], ['b j- q', ''], ['b- j- s', ''], ['s', 'b polymorph']]);
+  const lost = playing([{ ...b, benefit: false }]);
+  assert.equal(strikesOf(lost).length, strikesOf(playing([])).length);
+  assert.deepEqual([change([{ ...b, benefit: false }], 'saves.reflex'), change([{ ...b, benefit: false }], 'skills.athletics')], [-2, 0], 'only the drawback');
 });
