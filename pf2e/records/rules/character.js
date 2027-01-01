@@ -86,6 +86,7 @@ export default {
     'armor.unarmored_bonus': { base: 0 },
     // Above 0 in light, medium or heavy armor.
     'armor.suit': { base: 0 },
+    'armor.quiet': { base: 0 }, // Armored Stealth
     // Your rank in what you wear, or in unarmored defense (Outwit, fc82.64).
     'armor.rank': { base: 0 },
     // Above 0 from 17th level: Flurry's lower penalties with a weapon you're a master in, and Outwit's +4 with a Lore you are.

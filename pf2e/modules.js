@@ -66,7 +66,12 @@ const whenNode = ({ graph, args }) => (graph.resolve(args.node) > 0 ? args.value
 
 // Armor's check penalty (Player Core p. 274): gone when you meet its Strength value, unless always is set (noisy, on
 // Stealth). With no printed Strength value it is never met.
-const armorCheck = ({ graph, args }) => (!args.always && args.strength !== undefined && graph.resolve('attributes.str') >= args.strength ? 0 : args.penalty);
+// quiet, on Stealth: the armor's rank node. Trained in it, Armored Stealth's armor.quiet (Player Core 2 p. 227) comes off the penalty, or noisy is ignored.
+const armorCheck = ({ graph, args }) => {
+  const quiet = args.quiet !== undefined && graph.resolve(args.quiet) > 0 ? graph.resolve('armor.quiet') : 0;
+  if ((!args.always || quiet > 0) && args.strength !== undefined && graph.resolve('attributes.str') >= args.strength) return 0;
+  return args.always ? args.penalty : Math.min(0, args.penalty + quiet);
+};
 
 // A grant that counts with a rank (fc82.17): value (1) while its node is set and the rank is at least min. Critical specialization
 // for the Fighter's Weapon Mastery (critical_specialization.master, min 3), and Flurry's 17th-level penalties (fc82.64).
@@ -172,7 +177,7 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:63eecabb9533': classHp, 'cmp:71c41d23f5fe': whileUnarmored,
   'cmp:86ceefc8fb85': weaponSpecialization,
   'cmp:74d8361084bb': dexCap, 'cmp:171ff5eba391': armorSpeed,
-  'cmp:3569ab09f1df': splashInstead, 'cmp:447aa816e94c': whenNode, 'cmp:e59d9f47ca56': whenRanked, 'cmp:98740d49e2f6': armorCheck,
+  'cmp:3569ab09f1df': splashInstead, 'cmp:447aa816e94c': whenNode, 'cmp:e59d9f47ca56': whenRanked, 'cmp:ccb3cb8ff29f': armorCheck,
   'cmp:d52e2cb5e2b4': finesseClumsy, 'cmp:2cc420320f42': finesseEnfeebled, 'cmp:4f4994b40d66': drainedHpCharacter, 'cmp:9b916efabf3c': propulsive,
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
@@ -202,7 +207,7 @@ export const DEX_CAP = 'cmp:74d8361084bb';
 export const ARMOR_SPEED = 'cmp:171ff5eba391';
 export const WHEN_NODE = 'cmp:447aa816e94c';
 export const WHEN_RANKED = 'cmp:e59d9f47ca56';
-export const ARMOR_CHECK = 'cmp:98740d49e2f6';
+export const ARMOR_CHECK = 'cmp:ccb3cb8ff29f';
 export const FINESSE_CLUMSY = 'cmp:d52e2cb5e2b4';
 export const FINESSE_ENFEEBLED = 'cmp:2cc420320f42';
 export const DRAINED_HP_CHARACTER = 'cmp:4f4994b40d66';

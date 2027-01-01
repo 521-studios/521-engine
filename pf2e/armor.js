@@ -120,6 +120,7 @@ export function armorRules(published) {
     for (const s of skills) {
       const args = Number.isFinite(strength) ? { penalty: check, strength } : { penalty: check };
       if (s === 'stealth' && traits.includes('noisy')) args.always = true;
+      if (s === 'stealth' && category !== 'barding') args.quiet = `rank.armor.${category}`;
       out.effects.push({ target: `skills.${s}`, compute: ARMOR_CHECK, args });
     }
     if (skills.includes('athletics')) out.not_encoded.push('The check penalty doesn\'t apply to Athletics checks with the attack trait, such as Grapple or Trip; the Athletics number includes it');
