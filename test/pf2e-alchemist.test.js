@@ -65,7 +65,14 @@ test("a day's item has its own save, its grade's where grades print it, with you
   assert.deepEqual(MILK.stat_block.variants.map((v) => day(20, [MILK, v.name]).prepared[0].save), [19, 29, 43].map((dc) => ({ dc, type: 'Fort' })));
   const homemade = { ...ARSENIC, name: 'Odd', 'entry-id': '00000000-0000-4000-8000-000000000002', stat_block: { ...ARSENIC.stat_block, affliction: { saving_throw: { dc: 'high', save_type: 'Fort' } } } };
   published.set(homemade['entry-id'], homemade);
-  assert.equal(alchemy(alchemist({ book: [homemade], day: [homemade] })).prepared[0].save, undefined);
+  const save = () => alchemy(alchemist({ book: [homemade], day: [homemade] })).prepared[0].save;
+  assert.equal(save(), undefined);
+  // Print marks three saves secret (False Hope): the GM rolls them.
+  const affliction = { saving_throw: { dc: 37, save_type: 'Fort', modifiers: [{ name: 'secret' }] } };
+  for (const variants of [[], {}, 'two', [null, 3]]) {
+    homemade.stat_block = { ...ARSENIC.stat_block, affliction, variants };
+    assert.deepEqual(save(), { dc: 37, type: 'Fort', secret: true }, JSON.stringify(variants));
+  }
 });
 
 test('the formula book: a formula is only the entry, one covers every grade, and the slots open by level', () => {

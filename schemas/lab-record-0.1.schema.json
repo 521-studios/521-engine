@@ -2041,7 +2041,7 @@
                     "$ref": "#/$defs/record_ref"
                   },
                   "save": {
-                    "description": "The item's own saving throw, where its record has one: an affliction's (a poison, a drug). Any other item that allows a save has its DC only in its text. alchemy.save_dc, when present, can be used in place of dc: the player's choice.",
+                    "description": "The item's own saving throw, where its record has one: an affliction's (a poison, a drug). Any other item that allows a save has its DC only in its text, and so has a stage with a save of its own. secret: the GM rolls it in secret. alchemy.save_dc, when present, can be used in place of dc: the player's choice.",
                     "type": "object",
                     "required": [
                       "dc",
@@ -2058,6 +2058,9 @@
                           "Ref",
                           "Will"
                         ]
+                      },
+                      "secret": {
+                        "const": true
                       }
                     },
                     "additionalProperties": false

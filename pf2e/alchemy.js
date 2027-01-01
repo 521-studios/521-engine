@@ -22,8 +22,8 @@ export const VIAL = { id: 'versatile-vial', level: 1, shown_while: 'alchemy.acid
 function ownSave({ json, name } = {}) {
   const sb = json?.stat_block;
   const grade = (Array.isArray(sb?.variants) ? sb.variants : []).find((v) => v?.name === name);
-  const { dc, save_type: type } = (grade?.affliction ?? sb?.affliction)?.saving_throw ?? {};
-  return Number.isInteger(dc) && dc > 0 && ['Fort', 'Ref', 'Will'].includes(type) ? { save: { dc, type } } : {};
+  const { dc, save_type: type, modifiers } = (grade?.affliction ?? sb?.affliction)?.saving_throw ?? {};
+  return Number.isInteger(dc) && dc > 0 && ['Fort', 'Ref', 'Will'].includes(type) ? { save: { dc, type, ...(Array.isArray(modifiers) && modifiers.some((m) => m?.name === 'secret') ? { secret: true } : {}) } } : {};
 }
 
 // The character document's character.alchemy. How many vials are left, and which items are used, is the host's to keep.
