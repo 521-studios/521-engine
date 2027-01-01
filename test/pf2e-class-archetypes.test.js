@@ -400,6 +400,10 @@ test("the Warrior of Legend's later feats: read, and Spear of Doom, Only My Doom
   const fury = has(10, ['griefs_fury', 'hero-gods_bond']);
   const attack = `strikes.${id(20)}.melee.attack`;
   assert.equal(at(fury, attack, "with Grief's Fury, against a creature that attacked or dealt damage to your partner in the last minute") - fury.n(attack), 2);
+  // Print's own words, the apostrophes aside.
+  const flat = (t) => t.replaceAll('’', "'").replace(/\s+/g, ' ');
+  assert.ok(flat(LATER['hero-gods_bond'].feat.text).includes(flat(fury.abilities.find((a) => a.name === "Hero-God's Bond").text).split('bonded partner. ')[1].split(' You can change')[0]));
+  assert.ok(fury.not_encoded.some((x) => x.rules.some((l) => /to a maximum of doomed 3/.test(l))));
   assert.deepEqual([[fury, "Hero-God's Bond"], [doom, 'Only My Doom May Claim Me']].map(([r, name]) => r.abilities.some((a) => a.name === name)), [true, true]);
 });
 
