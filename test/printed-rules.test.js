@@ -811,6 +811,23 @@ test('Seer Elf\'s detect magic: Arcane Innate Spells, a cantrip at half the leve
   assert.ok(!overlayFor({ entry_id: HERITAGES.seer_elf['entry-id'] }).not_encoded, 'nothing left as text');
 });
 
+test('innate spells above cantrips (fc82.94): by rank, highest first, then cantrips; once per day for each entry; a rank from a node; one without a rank reported', () => {
+  const add = (id, name, more) => ({ target: 'spells.innate', op: 'add', entry: { id, name, tradition: 'arcane', aonid: 1, ...more } });
+  const seer = pc(ELF, HERITAGES.seer_elf);
+  const write = (effects) => characterDocument(build(ROOT, [...seer.input, { kind: 'give', id: '01JG4ZG0000000000000000077', v: 1, params: { record: { json: { name: 'Mine', effects } } } }], recordFor, { registry: REGISTRY, lists: LISTS }), { name: 'X' });
+  const lists = (doc) => doc.json.stat_block.offense.offensive_actions.filter((a) => a.offensive_action_type === 'spells')[0].spells.spell_list.map((l) => [l.cantrips, l.level, l.level_text, l.spells.map((s) => [s.name, s.count])]);
+  const detect = ['detect magic', 1];
+  const doc = write([add('a', 'charm', { rank: 1 }), add('b', 'heal', { rank: 3 }), add('c', 'Charm', { rank: 1 }), add('d', 'charm', { rank: 3 }), add('e', 'fly', { rank: 'level' }), add('f', 'daze', { cantrip: true, rank: 2 })]);
+  assert.deepEqual(lists(doc), [[undefined, 3, '3rd', [['heal', 1], ['charm', 1]]], [undefined, 1, '1st', [['charm', 2], ['fly', 1]]], [true, 2, '(2nd)', [['daze', 1]]], [true, 1, '(1st)', [detect]]]);
+  assert.equal(doc.skipped, undefined);
+  const bad = write([{}, { rank: 0 }, { rank: 11 }, { rank: 1.5 }, { rank: 'no.such.node' }, { rank: 'spells.innate' }].map((more, i) => add(`bad${i}`, 'charm', more)));
+  assert.deepEqual([lists(bad), bad.skipped], [[[true, 1, '(1st)', [detect]]], [0, 1, 2, 3, 4, 5].map((i) => ({ list: 'spells.innate', id: `bad${i}`, why: 'no rank from 1 to 10' }))]);
+  // A cantrip whose name reads like another spell's rank and name is still its own.
+  assert.deepEqual(lists(write([add('a', 'charm', { rank: 1 }), add('b', '1 charm', { cantrip: true })])), [[undefined, 1, '1st', [['charm', 1]]], [true, 1, '(1st)', [detect, ['1 charm', 1]]]]);
+  // One cantrip twice: once, at the higher rank, whichever comes first.
+  for (const [r, want] of [[3, 3], [1, 1]]) assert.deepEqual(lists(write([add('x', 'Detect Magic', { cantrip: true, rank: r })])).map((l) => [l[1], l[3].length]), [[want, 1]]);
+});
+
 // Energy-resistant and energy-absorbing runes on armor (fc82.28, 521-Architect's design on the bead), from the staging item
 // apply with choices (published/composed).
 test('resistance runes: the chosen type at 5 or 10; unchosen adds nothing; off-book and repeated types are breaks; a different kind of rune may repeat a type', () => {

@@ -36,6 +36,13 @@ const on = (start, level, picks = {}, more = []) => {
     when: (label, x) => r.graph.view([label]).resolve(x) - r.graph.resolve(x) });
 };
 
+test('Arcane Sense (Player Core p. 252): detect magic at 1st rank, 3rd for a master in Arcana and 4th once legendary, whatever the level (fc82.94)', () => {
+  const at = (rank) => { const r = on('373a', 20, {}, rank ? [{ kind: 'give', id: G(40), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'rank.skills.arcana', op: 'rank', value: rank }] } } } }] : []);
+    assert.equal(r.n('rank.skills.arcana'), rank);
+    return characterDocument(r, { name: 'X' }).json.stat_block.offense.offensive_actions.filter((a) => a.spells).map(({ spells: s }) => [s.name, s.spell_list.map((l) => [l.cantrips, l.level, l.spells.map((e) => e.name)])]); };
+  assert.deepEqual([0, 1, 2, 3, 4].map(at), [1, 1, 1, 3, 4].map((r) => [['Arcane Innate Spells', [[true, r, ['detect magic']]]]]));
+});
+
 test('every one builds with no fault, at 1st and 20th level, and writes a document', () => {
   for (const o of [...generalAndSkill, ...fighterHumanElf, ...rogueFeats, ...wizardFeats]) for (const level of [1, 20]) {
     const r = on(o.entry_id, level);
