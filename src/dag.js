@@ -270,7 +270,8 @@ export class DAG {
   // place when list `in` has an entry with id `has` ('or darkvision if your ancestry already has low-light vision').
   // situation: a label like against, for a place or a moment rather than a foe ('in forests'), printed as written with no
   // "vs." (fc82.19). It works as against does, and an effect has one or the other.
-  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id, temporary, specific, includes, stands_in, swaps }) {
+  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id, temporary, specific, includes, stands_in, swaps, form }) {
+    if (form !== undefined && !(op === 'set' && isObject(form) && Array.isArray(form.penalties) && (form.own === undefined || form.own === true || Array.isArray(form.own?.nodes)))) throw new Error(`modifier ${source} on ${target}: form is for a set, with penalties, and own true or { nodes }`);
     if (includes !== undefined && (typeof includes !== 'string' || op !== 'add' || (from === undefined && compute === undefined))) throw new Error(`modifier ${source} on ${target}: includes names the node an add's from or compute reads`);
     if (stands_in !== undefined || swaps !== undefined) return this.#addStandIn({ source, target, op, stands_in, swaps, level, effect, where }, [value, from, compute, bonus_type, vs, situation, entry, instead, id, temporary, specific, includes]);
     this.#changed();
@@ -314,7 +315,7 @@ export class DAG {
     if (where !== undefined && !(isObject(where) && Object.values(where).every((v) => ['string', 'number', 'boolean'].includes(typeof v)))) {
       throw new Error(`modifier ${source} on ${target}: where must be an object of strings, numbers or booleans`);
     }
-    this.#push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, situation: situated, level, effect, ...(specific ? { specific: true } : {}), ...(includes !== undefined ? { includes } : {}) });
+    this.#push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, situation: situated, level, effect, ...(specific ? { specific: true } : {}), ...(includes !== undefined ? { includes } : {}), ...(form !== undefined ? { form: frozen(copy(form)) } : {}) });
   }
 
   // stands_in (fc82.113, a Chirurgeon's Crafting for Medicine): another node may take this one's place. Its lines of the types in swaps come in for this
@@ -574,7 +575,7 @@ export class DAG {
       // An append has no level: it adds a damage component, which no fold reads.
       const at = e.op === 'append' || (level === undefined && e.level === undefined) ? undefined : Math.max(level ?? 0, e.level ?? 0);
       const args = e.args === undefined ? undefined : JSON.parse(JSON.stringify(e.args), (k, v) => fill(v));
-      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, temporary: e.temporary, specific: e.specific, includes: fill(e.includes), stands_in: fill(e.stands_in), swaps: e.swaps, level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
+      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, temporary: e.temporary, specific: e.specific, includes: fill(e.includes), stands_in: fill(e.stands_in), swaps: e.swaps, form: e.form, level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
       if (e.entry !== undefined || e.instead !== undefined) Object.assign(m, { entry: e.entry, instead: e.instead && { ...e.instead, in: fill(e.instead.in) }, level: undefined });
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
@@ -754,7 +755,11 @@ export class DAG {
     // includes: '<node>' on a line that copies that node (bd_521Studios-7kjay): the lines its total already has, for #best.
     const included = new Map();
     const lineKey = (m) => JSON.stringify([m.source, m.op ?? 'add', m.bonus_type, m.against ?? null, !!m.situation, m.value]);
-    const total = (ms) => (included.size || standIns.length ? this.#best(name, node, ms, added, included, lineKey, guests) : this.#total(name, node, ms, added));
+    const plain = (ms) => (included.size || standIns.length ? this.#best(name, node, ms, added, included, lineKey, guests) : this.#total(name, node, ms, added));
+    // form (fc82.62, a battle form's number): a set that lets through only status and circumstance lines and the penalties of the sources it names, or nothing (none).
+    const forms = new Map(); // its entry -> { penalties, none?, own? }
+    const rivals = new Map(); // a node of own.nodes -> what it resolves to
+    const total = (ms) => { const f = ms.findLast((m) => forms.has(m)); return f ? this.#form(name, node, ms, added, f, forms.get(f), plain, rivals, memo) : plain(ms); };
     const all = here
       .map((m, i) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
@@ -779,6 +784,10 @@ export class DAG {
           const value = m.compute({ target: name, graph: { resolve: (n) => (reads.push(n), read(n)) }, ...(m.args ? { args: m.args } : {}) });
           if (!Number.isFinite(value)) throw new Error(`compute for ${name} from ${m.source} returned ${value}, not a finite number`);
           Object.assign(entry, { value }, m.module === undefined ? {} : { module: m.module }, m.args ? { args: { ...m.args } } : {}, { reads });
+        }
+        if (m.form !== undefined) {
+          forms.set(entry, m.form);
+          for (const n of m.form.own?.nodes ?? []) rivals.set(n, this.#explain(n, memo, [...path, name], [...via, { ...named, form: n }]));
         }
         if (m.level !== undefined) entry.level = m.level;
         if (m.temporary) entry.temporary = true;
@@ -969,6 +978,26 @@ export class DAG {
       const every = lines.map((m) => (out(m) === undefined ? modifiers[i++] : { ...m, kept: false, reason: out(m) }));
       return { modifiers: [...every, ...modifiers.slice(i)], resolved };
     }).reduce((a, b) => (b.resolved > a.resolved ? b : a));
+  }
+
+  // #total for a battle form's number. own: true, this node's own total counts if that's higher; own: { nodes, bonus? }, the highest of those nodes' does, and
+  // bonus, a line that comes with using it, is added once it's chosen. On a tie the form's is used.
+  #form(name, node, ms, added, f, { penalties, none, own }, plain, rivals, memo) {
+    const passes = (m) => m === f || (!none && m.op === undefined && (['status', 'circumstance'].includes(m.bonus_type) || (m.value < 0 && penalties.includes(m.source))));
+    const theirs = this.#total(name, node, ms.filter(passes), added);
+    const key = ms.filter((m) => !counts(m, memo)).map(keyOf)[0]; // the one switch these lines are totalled for, if any
+    const mine = own === true ? plain(ms.filter((m) => m !== f))
+      : (own?.nodes ?? []).map((n) => { const r = rivals.get(n); return r.situational?.find((s) => keyOf(s) === key) ?? r; }).reduce((a, b) => (a && a.resolved >= b.resolved ? a : b), undefined);
+    if (mine && mine.resolved > theirs.resolved) {
+      const out = { ...f, kept: false, reason: 'your own is higher' };
+      if (!own.bonus) return { modifiers: [...mine.modifiers, out], resolved: mine.resolved };
+      const lines = [...mine.modifiers.filter((m) => m.op !== 'floor' && (m.kept || / bonus: | penalty: /.test(m.reason))).map(({ kept, reason, ...m }) => m), { source: f.source, ...own.bonus }];
+      const { modifiers, resolved } = this.#total(name, node, lines, added);
+      return { modifiers: [...modifiers, out], resolved };
+    }
+    let i = 0;
+    const every = ms.map((m) => (passes(m) ? theirs.modifiers[i++] : { ...m, kept: false, reason: 'not in a battle form' }));
+    return { modifiers: [...every, ...theirs.modifiers.slice(i)], resolved: theirs.resolved };
   }
 
   // The node's value from these modifier lines: the last set, stacking, then data.min's floor. Marks each line kept or
