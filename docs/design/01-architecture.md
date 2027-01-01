@@ -47,12 +47,24 @@ The engine is pure JavaScript. Hosts provide:
 
 | Concern | Browser | Go Server | Other |
 |---------|---------|-----------|-------|
-| JS Runtime | Native | goja / v8go | Embedded interpreter |
+| JS Runtime | Native | goja | Embedded interpreter |
 | Persistence | localStorage / IndexedDB | PostgreSQL / S3 | Whatever |
 | HTTP API | N/A | Net/http or chi | Whatever |
 | Multi-instance | In-memory | In-memory per request | Whatever |
 
 The Go server doesn't reimplement the engine in Go. It embeds the JS engine and calls into it. The Go layer is thin: HTTP, persistence, auth, integration with existing pfsrd2-data-api infrastructure.
+
+### On a server
+
+Devon, 2026-12-31: no JavaScript infrastructure on servers; the engine inside Go is fine. So on a server the engine runs only in [goja](https://github.com/dop251/goja), an interpreter written in Go, never in Node. Node is for building and testing. These keep it acceptable, and a change must not break them:
+
+- **No packages.** `package.json` has no dependencies, and the engine is vendored as one file.
+- **No network, files, environment or processes.** goja has none of these, and no host may add them.
+- **JSON in, JSON out.** The engine can call only the functions its host passes in, such as `resolveSpell`, `resolveRecord` and `warn`. The host does the lookup and checks what was asked for. One that does more needs 521-architect's agreement.
+- **What people write is data, never code.** There's no `eval` or `new Function` (`no-eval.test.js`).
+- **The host sets the limits:** a new runtime for each call, a time limit, and a cap on the call stack, since goja has none of its own.
+
+The rule for every repo is in 521-architect's `docs/standards/engineering-standards.md`, "No Node or npm on servers".
 
 ## Relationship to Existing Systems
 
