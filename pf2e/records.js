@@ -846,6 +846,7 @@ const repeatable = (text) => {
 
 // AoN links the older Wild Empathy, a Ranger's, with Animal Empathy (Druid): two classes' feats, not one feat's versions.
 const TWO_FEATS = [499, 4709];
+const MAGIC = ['magical', 'alchemical', 'arcane', 'divine', 'occult', 'primal'];
 export function mergeOverlay(published, overlay, { variant } = {}) {
   if (overlay == null && published?.type === 'spell' && published.spell) return spellRecord(published);
   // A published feat or heritage with no overlay and not reviewed as needing nothing says so (fc82.39), so a sheet
@@ -931,6 +932,13 @@ export function mergeOverlay(published, overlay, { variant } = {}) {
   }
   // The Strikes built replace the listed ones: one whose mode prints no damage is never listed (review of #153).
   const { strikes: _listed, encodes: _encodes, barding: _barding, ...rest } = overlay;
+  // So does equipment with a level, a magical or alchemical trait or a printed bonus that gives nothing here (fc82.100); plain gear such as a
+  // rope doesn't. A rune or a material goes on another item; an adamantine armor equipped as an item of its own gives no AC, so it says so.
+  if (published?.type === 'equipment' && !['Runes', 'Materials'].includes(body?.item_category) && !NO_RULES.some((n) => n.entry_id === published['entry-id'])
+    && (level > 0 || traits.some((t) => MAGIC.includes(t)) || /(?:item|circumstance|status) bonus/i.test(JSON.stringify(body)))
+    && ![overlay, rules].some((o) => o.effects?.length || o.not_encoded?.length || o.choices?.length || o.grants?.length || o.strikes || o.companion) && !built) {
+    rules.not_encoded.push(`${published.name}: its rules aren't read yet`);
+  }
   return {
     ...rest, json: published,
     ...(grade.waits ? { waits: grade.waits } : {}), ...(grade.repeatable && rest.repeatable === undefined ? { repeatable: true } : {}),

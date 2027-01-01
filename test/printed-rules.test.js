@@ -995,11 +995,26 @@ test('unread feats and heritages say so; a reviewed one or one with an overlay d
   assert.deepEqual(lines(pub('heritages/player_core_2/elfbane_hobgoblin')), ["Elfbane Hobgoblin: its rules aren't read yet"]);
   assert.deepEqual(lines(pub('feats/player_core/reactive_shield')), [], 'on the needs-nothing list');
   assert.deepEqual(lines(pub('heritages/player_core/skilled_human'), overlayFor({ entry_id: pub('heritages/player_core/skilled_human')['entry-id'] })), []);
-  // Only published feats and heritages: an armor, class or user record never gets it.
+  // A plain armor is read from print, so it never gets it.
   assert.deepEqual(lines(pub('armor/player_core/chain_mail')).filter((t) => /aren't read/.test(t)), []);
   // Toughness: read in part, its recovery DC quoted.
   const tough = mergeOverlay({ name: 'Toughness', type: 'feat', 'entry-id': 'abb4f413-cb7f-44e6-ad11-5bff25f2354b', feat: { level: 1, text: 'x' } }, overlayFor({ entry_id: 'abb4f413-cb7f-44e6-ad11-5bff25f2354b' }));
   assert.deepEqual([tough.effects, tough.not_encoded], [[{ target: 'hp_max', from: 'level' }], ['Toughness: "You reduce the DC of recovery checks by 1." No recovery check DC on the sheet']]);
+});
+
+test('unread equipment says so (fc82.100): a level, magic or an item bonus; plain gear, runes and materials don\'t', () => {
+  const lines = (stat_block, type = 'equipment', overlay = null) => mergeOverlay({ name: 'Thing', type, 'entry-id': 'made-thing', stat_block: { subtype: type, text: '', traits: [], ...stat_block } }, overlay).not_encoded ?? [];
+  const said = ["Thing: its rules aren't read yet"];
+  const boots = { level: 7, item_category: 'Worn Items', traits: [{ name: 'Invested' }, { name: 'Magical' }], text: 'These boots give you a +5-foot item bonus to your Speed.' };
+  assert.deepEqual(lines(boots), said);
+  assert.deepEqual(lines({ level: 4, item_category: 'Armor' }), said, 'a specific armor');
+  assert.deepEqual(lines({ level: 0, traits: [{ name: 'Alchemical' }] }), said);
+  assert.deepEqual(lines({ level: 0, text: 'Sterling tools give a +1 item bonus.' }), said);
+  assert.deepEqual(lines({ level: 0, text: 'Earplugs give you a +1 circumstance bonus to saves against auditory effects.' }), said);
+  assert.deepEqual(lines({ level: 2, item_category: 'Armor', item_subcategory: 'Precious Material Armor' }), said, 'adamantine armor, equipped as it is');
+  assert.deepEqual(lines({ level: 0, item_category: 'Adventuring Gear', text: 'A rope.' }), []);
+  assert.deepEqual([lines({ ...boots, item_category: 'Runes' }), lines({ ...boots, item_category: 'Materials' })], [[], []], 'read on their item');
+  assert.deepEqual(lines(boots, 'equipment', { effects: [{ target: 'speed', value: 5, bonus_type: 'item' }] }), [], 'an overlay reads it');
 });
 
 test('repeatable comes from print, with its limit where print gives one (185 of 7,838 feats)', () => {
