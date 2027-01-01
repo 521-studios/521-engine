@@ -23,7 +23,7 @@ const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: [...COMMON_LANGUAGES, 'aklo', 'necril', 'wildsong'], uncommon_weapons: ['elven_curve_blade', 'sawtooth_saber'] };
 const G = (n) => `01JG4ZG00000000000000000${String(n).padStart(2, '0')}`;
-const id = (start) => { const o = OVERLAYS.find((x) => x.entry_id?.startsWith(start)); assert.ok(o, start); return o.entry_id; };
+const id = (start) => { const o = [...new Set(OVERLAYS.map((x) => x.entry_id).filter((x) => x?.startsWith(start)))]; assert.equal(o.length, 1, `${start}: ${o}`); return o[0]; };
 const record = (entry_id, name = 'F') => mergeOverlay({ name, type: 'feat', 'entry-id': entry_id, feat: { level: 1, text: '', traits: [{ name: 'General' }] } }, overlayFor({ entry_id }));
 // picks: { choice id: value or values }; more: further steps.
 const on = (start, level, picks = {}, more = []) => {
@@ -347,7 +347,7 @@ test('human and elf feats: checks in a situation, Speed, a granted feat, a feat 
   const recall = 'to Recall Knowledge after Combat Assessment critically hits';
   assert.deepEqual(['skills.arcana', 'skills.legal_lore', 'skills.medicine', 'skills.athletics'].map((n) => on('6980', 1).when({ situation: recall }, n)), [2, 2, 2, 0]);
   assert.deepEqual(['perception', 'skills.legal_lore', `strikes.${SWORD_ID}.melee.attack`, 'ac'].map((n) => on('29c2', 1).when({ situation: 'to Aid' }, n)), [4, 4, 4, 0]);
-  assert.deepEqual(['perception', 'skills.stealth'].map((n) => on('fdf9', 5).when({ situation: 'when you spend twice as much time as normal' }, n)), [2, 2]);
+  assert.deepEqual(['perception', 'skills.stealth'].map((n) => on('fdf9d', 5).when({ situation: 'when you spend twice as much time as normal' }, n)), [2, 2]);
   assert.equal(on('b046', 1).n('speed') - on('de0c', 1).n('speed'), 5);
   assert.equal(on('7330', 5).n('skills.arcana') - on('de0c', 5).n('skills.arcana'), 4, 'Untrained Improvisation');
   assert.ok(on('96a5', 1).open.includes(`${G(1)}/general-feat`));
