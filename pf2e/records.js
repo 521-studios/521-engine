@@ -1024,7 +1024,7 @@ function classRules(published) {
 // Sprite Apple's. Every other alchemical item's types are grades, or amounts, of one thing.
 const OWN_FORMULAS = new Set(['8a86447e-a2ed-4255-ae74-36a0b8867cfb', '37ae218b-33c1-4ba8-97fd-3950961b93c3']);
 function graded(published, variant) {
-  const names = (published?.stat_block?.variants ?? []).map((v) => v?.name).filter((x) => typeof x === 'string');
+  const names = list(published?.stat_block?.variants).map((v) => v?.name).filter((x) => typeof x === 'string');
   if (variant !== undefined && !names.includes(variant)) return { json: published, waits: `${published?.name} has no grade ${JSON.stringify(variant)}` };
   const named = variant !== undefined ? { ...published, name: variant } : published;
   if (!isBomb(published)) return { json: named };

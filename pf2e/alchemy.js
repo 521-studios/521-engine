@@ -18,6 +18,14 @@ export const ALCHEMICAL_CRAFTING = { id: 'alchemical-crafting', level: 1, feat_k
 // The vial as a bomb. The Toxicologist's deals poison instead, so its field grants its own and turns this one off.
 export const VIAL = { id: 'versatile-vial', level: 1, shown_while: 'alchemy.acid_vial', ref: { id: 'pf2e:alchemy:versatile-vial' } };
 
+// An item's own save, where its record has one: a poison's or drug's affliction, its grade's own if grades print it. Any other item's DC is in its text.
+function ownSave({ json, name } = {}) {
+  const sb = json?.stat_block;
+  const grade = (Array.isArray(sb?.variants) ? sb.variants : []).find((v) => v?.name === name);
+  const { dc, save_type: type, modifiers } = (grade?.affliction ?? sb?.affliction)?.saving_throw ?? {};
+  return Number.isInteger(dc) && dc > 0 && ['Fort', 'Ref', 'Will'].includes(type) ? { save: { dc, type, ...(Array.isArray(modifiers) && modifiers.some((m) => m?.name === 'secret') ? { secret: true } : {}) } } : {};
+}
+
 // The character document's character.alchemy. How many vials are left, and which items are used, is the host's to keep.
 export function alchemySection({ result, value, applications, crossed, learnedRef, refOf, skipped, place, cmp }) {
   const held = (result.held?.formulas ?? []).filter((e) => Array.isArray(e.traits) && e.traits.includes('alchemical'));
@@ -39,7 +47,7 @@ export function alchemySection({ result, value, applications, crossed, learnedRe
   return {
     formulas: known.map((e) => ({ name: e.name, level: e.level, ...learnedRef(e, 'formulas') })),
     ...(value('alchemy.items') > 0 ? { items_per_day: number('items_per_day', 'alchemy.items') } : {}),
-    ...(prepared.length ? { prepared: prepared.map((apps) => ({ name: name(apps[0]), level: apps[0].record.level, count: apps.length, ref: refOf(apps[0]), ...(Number.isInteger(apps[0].record.json?.aonid) ? { aonid: apps[0].record.json.aonid } : {}) })) } : {}),
+    ...(prepared.length ? { prepared: prepared.map((apps) => ({ name: name(apps[0]), level: apps[0].record.level, count: apps.length, ref: refOf(apps[0]), ...(Number.isInteger(apps[0].record.json?.aonid) ? { aonid: apps[0].record.json.aonid } : {}), ...ownSave({ json: apps[0].record.json, name: name(apps[0]) }) })) } : {}),
     ...(vials > 0 ? { vials: { max: number('vials/max', 'alchemy.vials'), regained: number('vials/regained', 'alchemy.vials_regained') } } : {}),
     ...(value('alchemy.save_dc') > 0 ? { save_dc: number('save_dc', 'alchemy.save_dc') } : {}),
     ...(value('alchemy.mutagen_hp') > 0 ? { mutagen_temp_hp: number('mutagen_temp_hp', 'alchemy.mutagen_hp') } : {}),
