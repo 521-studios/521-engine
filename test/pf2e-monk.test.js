@@ -12,8 +12,10 @@ import { COMMON_LANGUAGES, SKILL_ATTRIBUTES } from '../pf2e/rules.js';
 const read = (p) => JSON.parse(readFileSync(new URL(`./fixtures/character/published/${p}.json`, import.meta.url), 'utf8'));
 const MONK = read('classes/player_core_2/monk');
 const FEATS = Object.fromEntries('crane_stance dragon_stance monastic_archer_stance monastic_weaponry mountain_stance qi_spells stumbling_stance tiger_stance wolf_stance dancing_leaf elemental_fist shooting_stars_stance cobra_stance guarded_movement harmonize_self flying_kick stunning_blows'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
+const LATER = Object.fromEntries('advanced_monastic_weaponry advanced_qi_spells crane_flutter dragon_roar mountain_stronghold whirling_throw clinging_shadows_initiate wild_winds_initiate ironblood_stance tangled_forest_stance cobra_envenom prevailing_position wind_jump'.split(' ').map((n) => [n, read(`feats/player_core_2/${n}`)]));
+const [QI_BLAST, BUTTERFLY, HOOK] = ['spells/player_core_2/qi_blast', 'weapons/treasure_vault_remastered/butterfly_sword', 'weapons/treasure_vault_remastered/hook_sword'].map(read);
 const [INNER_UPHEAVAL, QI_RUSH, FIST, KAMA, LONGBOW, SHORTBOW, CLUB, LONGSWORD, CLOTHES, CHAIN, WRAPS] = ['spells/player_core_2/inner_upheaval', 'spells/player_core_2/qi_rush', 'weapons/player_core/fist', 'weapons/player_core/kama', 'weapons/player_core/longbow', 'weapons/player_core/shortbow', 'weapons/player_core/club', 'weapons/player_core/longsword', 'armor/player_core/explorers_clothing', 'armor/player_core/chain_mail', 'equipment/gm_core/handwraps_of_mighty_blows'].map(read);
-const published = new Map([MONK, INNER_UPHEAVAL, QI_RUSH, FIST, KAMA, LONGBOW, SHORTBOW, CLUB, LONGSWORD, CLOTHES, CHAIN, WRAPS, ...Object.values(FEATS)].map((p) => [p['entry-id'], p]));
+const published = new Map([MONK, QI_BLAST, BUTTERFLY, HOOK, ...Object.values(LATER), INNER_UPHEAVAL, QI_RUSH, FIST, KAMA, LONGBOW, SHORTBOW, CLUB, LONGSWORD, CLOTHES, CHAIN, WRAPS, ...Object.values(FEATS)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
 const LISTS = { skills: Object.keys(SKILL_ATTRIBUTES), languages: COMMON_LANGUAGES };
@@ -158,4 +160,59 @@ test('what has no number is said, and a reviewed feat leaves no line', () => {
   assert.match(a['Wolf Stance'], /gain the trip trait\.$/);
   assert.match(a['Elemental Fist'], /water cold/);
   assert.deepEqual(r.not_encoded.flatMap((x) => x.rules).filter((l) => /^(Wolf|Elemental|Flying)/.test(l)), []);
+});
+
+// Levels 6 to 10 (fc82.99), each in its own level's slot, which is id(7).
+const later = (name, { level = 10, more = [], ...rest } = {}) => monk({ level, ...rest, more: [[`${CLASS}/monk-feat-${LATER[name].feat.level}`, LATER[name]], ...more] });
+const change = (r, s, ...nodes) => nodes.map((n) => r.n(n, s) - r.n(n));
+
+test('levels 6 to 10: each is read and in its slot with no mark', () => {
+  for (const [k, f] of Object.entries(LATER)) {
+    const r = later(k);
+    assert.deepEqual([wrong(r), r.not_encoded.flatMap((x) => x.rules).filter((l) => l.startsWith(f.name))], [[], []], k);
+  }
+});
+
+test('levels 6 to 10: the stances\' attacks as print has them, and their switches', () => {
+  const all = (name, n) => strikes(later(name, { boosts: ['str', 'con', 'wis', 'cha'] }))[n];
+  assert.deepEqual([all('ironblood_stance', 'iron sweep'), all('tangled_forest_stance', 'lashing branch'), all('clinging_shadows_initiate', 'shadow grasp')].map((x) => x[1]), ['1d8+3 bludgeoning', '1d8+3 slashing', '1d4+3 void']);
+  const crash = later('wild_winds_initiate', { boosts: ['dex', 'str', 'con', 'wis'] }).doc().stat_block.offense.offensive_actions.find((a) => a.attack?.weapon === 'wind crash').attack;
+  assert.deepEqual([crash.attack_type, crash.traits.map((t) => t.name.toLowerCase()).filter((t) => ['agile', 'nonlethal', 'propulsive', 'unarmed'].includes(t)).length], ['ranged', 4]);
+  assert.deepEqual([8, 11, 12, 16, 20].map((level) => later('ironblood_stance', { level }).n('resistances.all', 'in Ironblood Stance')), [2, 2, 3, 4, 5]);
+  assert.equal(later('ironblood_stance').n('resistances.all'), 0);
+  assert.deepEqual(change(later('clinging_shadows_initiate'), 'to Grapple, and for the DC to Escape from you, in Clinging Shadows Stance', 'skills.athletics'), [2]);
+  assert.deepEqual(change(later('wild_winds_initiate'), 'against ranged attacks, in Wild Winds Stance', 'ac'), [2]);
+});
+
+test('Mountain Stronghold and Cobra Envenom change what their stance gives, and nothing without it', () => {
+  const dex = ['dex', 'str', 'con', 'wis'];
+  const mountain = (...feats) => later('mountain_stronghold', { boosts: dex, feats });
+  // +4, and with a Dexterity of +1 the cap of +1 takes nothing off.
+  assert.deepEqual([change(mountain('mountain_stance'), 'in Mountain Stance', 'ac'), change(mountain(), 'in Mountain Stance', 'ac'), change(mountain(), 'with Mountain Stronghold', 'ac')], [[4], [0], [2]]);
+  assert.deepEqual([change(monk({ level: 10, boosts: dex, feats: ['mountain_stance'] }), 'in Mountain Stance', 'ac')], [[3]]);
+  const cobra = (...feats) => change(later('cobra_envenom', { feats }), 'in Cobra Stance', 'saves.fortitude');
+  assert.deepEqual([cobra(['cobra_stance']), cobra()], [[2], [0]]);
+});
+
+test('levels 6 to 10: the other switches', () => {
+  const crane = later('crane_flutter', { feats: ['crane_stance'] });
+  const both = crane.graph.view([{ situation: 'in Crane Stance' }, { situation: 'with Crane Flutter, against the triggering attack' }]);
+  assert.equal(both.resolve('ac') - crane.n('ac'), 3, 'up to +3, not 4');
+  const fist = crane.graph.names().find((n) => /^strikes\..*fist.*\.damage\.0\.flat$/.test(n));
+  assert.deepEqual(change(later('dragon_roar'), 'after Dragon Roar, on your first attack that hits a frightened creature', fist), [4]);
+  const t = later('whirling_throw');
+  assert.deepEqual(['one size larger than you', 'two or more sizes larger than you', 'one size smaller than you', 'two or more sizes smaller than you'].flatMap((w) => change(t, `with Whirling Throw, on a target ${w}`, 'skills.athletics')), [-2, -4, 2, 4]);
+  const p = later('prevailing_position');
+  assert.deepEqual([change(p, 'with Prevailing Position, against the triggering attack', 'ac', 'saves.reflex'), change(p, 'with Prevailing Position, for the triggering save', 'ac', 'saves.reflex')], [[4, 0], [0, 4]]);
+});
+
+test('levels 6 to 10: qi spells, each with a Focus Point, and advanced monk weapons with the strikes', () => {
+  const focus = (r) => [r.held['spells.focus'].map((e) => [e.name.toLowerCase(), e.aonid, e.block]), r.n('focus_points'), r.n('rank.spellcasting.monk')];
+  assert.deepEqual(focus(later('wind_jump')), [[['wind jump', 2065, 'Monk Qi Spells']], 1, 2]);
+  const blast = (pick) => later('advanced_qi_spells', { more: [[`${id(7)}/spell`, pick]] });
+  assert.deepEqual([wrong(blast(QI_BLAST)), focus(blast(QI_BLAST))], [[], [[['qi blast', 2055, 'Monk Qi Spells']], 1, 2]]);
+  assert.equal(wrong(blast(INNER_UPHEAVAL)).length, 1, 'a 1st-rank one');
+  const rank = (level, weapon, more) => { const r = monk({ level, feats: ['monastic_weaponry'], more, gear: [weapon] }); return r.n(r.graph.names().find((n) => n.startsWith('strikes.') && n.endsWith('.rank') && r.graph.explain(n).data.weapon === weapon.name.toLowerCase().replace(' ', '_'))); };
+  const ADVANCED = [[`${CLASS}/monk-feat-6`, LATER.advanced_monastic_weaponry]];
+  for (const w of [BUTTERFLY, HOOK]) assert.deepEqual([6, 13].flatMap((l) => [rank(l, w, []), rank(l, w, ADVANCED)]), [0, 2, 0, 3], w.name);
 });

@@ -116,7 +116,7 @@ export const RUNE_CHOICES = {
   bane: { key: 'creature_trait', options: ['aberration', 'animal', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'monitor', 'ooze', ['fungus', 'plant']] },
 };
 export const RESISTANCES = ['acid', 'bleed', 'bludgeoning', 'cold', 'electricity', 'energy', 'fire', 'force', 'mental', 'physical', 'piercing',
-  'poison', 'precision', 'slashing', 'sonic', 'spirit', 'vitality', 'void',
+  'poison', 'precision', 'slashing', 'sonic', 'spirit', 'vitality', 'void', 'all',
   'air', 'earth', 'metal', 'water', 'wood']; // to effects with that trait: an elementalist's attunement
 
 // The elementalist's spell list (Rage of Elements p. 58, fc82.66) takes the place of its class's. A spell on the list for every elementalist has the
