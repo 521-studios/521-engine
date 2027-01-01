@@ -162,6 +162,8 @@ const untrainedNow = ({ graph, args }) => { const r = graph.resolve(args.rank); 
 // Dexterity-based attack rolls (Quicksilver Mutagen), on a finesse attack: while it uses Dexterity.
 // ponytail: compares the modifiers alone; a bonus that would make the lower Dexterity the better choice isn't weighed.
 const finesseDexOnly = ({ graph, args }) => (graph.resolve('attributes.dex') >= graph.resolve('attributes.str') ? args.value : 0);
+// A bonus to a Strike's damage by the rank you have with that Strike (Smite, Player Core 2 p. 96): by, untrained to legendary.
+const byStrikeRank = ({ graph, target, args }) => args.by[graph.resolve(target.replace(/\.damage\..*$/, '.rank'))];
 // Half a node, rounded down (fc82.98.3: Rage's damage with an agile weapon).
 const half = ({ graph, args }) => Math.floor(graph.resolve(args.node) / 2);
 
@@ -189,7 +191,7 @@ export const MODULES = { 'cmp:082031233884': conTimesLevel, 'cmp:fa8096a61188': 
   'cmp:9a9f6d7a2dbd': fromLevel, 'cmp:a83b6db429f6': skillSlots,
   'cmp:00bbace46ba6': byRank, 'cmp:5fcac980cc19': untrainedImprovisation, 'cmp:b7796dca3a43': alreadyTrained,
   'cmp:77dad2bcbd40': sneakAttack, 'cmp:fe09cd947d7c': smallDie, 'cmp:4df4d85ea58a': finesseDamage, 'cmp:379d7661e25f': finesseDamageClumsy, 'cmp:a5111249930e': finesseDamageEnfeebled,
-  'cmp:3aaf6e0c0773': focusPoints, 'cmp:c5db5baa5915': perDie, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:28c43d58157c': dexLost, 'cmp:eb6870c366c5': half,
+  'cmp:3aaf6e0c0773': focusPoints, 'cmp:c5db5baa5915': perDie, 'cmp:3eb66b34aca4': byStrikeRank, 'cmp:633e45e7d9dd': levelValue, 'cmp:1eeeddf87235': unlessNode, 'cmp:28c43d58157c': dexLost, 'cmp:eb6870c366c5': half,
   'cmp:180217c2bb06': intInstead, 'cmp:f90c991262e7': untrainedLevel, 'cmp:8e6e00337df0': untrainedNow, 'cmp:c39a06e728f6': finesseDexOnly, 'cmp:6b76a0454eb7': acBeyond };
 export const AC_BEYOND = 'cmp:6b76a0454eb7';
 export const UNTRAINED_NOW = 'cmp:8e6e00337df0';
@@ -201,6 +203,7 @@ export const HALF = 'cmp:eb6870c366c5';
 export const UNLESS_NODE = 'cmp:1eeeddf87235';
 export const DEX_LOST = 'cmp:28c43d58157c';
 export const LEVEL_VALUE = 'cmp:633e45e7d9dd';
+export const BY_STRIKE_RANK = 'cmp:3eb66b34aca4';
 export const PER_DIE = 'cmp:c5db5baa5915';
 export const HP_CON_SHARE = 'cmp:082031233884';
 export const DRAINED_HP = 'cmp:fa8096a61188';

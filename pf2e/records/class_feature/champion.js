@@ -36,7 +36,9 @@ export default [
       { id: 'touch_of_the_void', name: 'Touch of the Void', when: CAN_BE('harm', 'harm'), effects: [devotion('touch of the void', 2048)] }] }],
   }),
   feature('blessing-of-the-devoted', 'Blessing of the Devoted', {
-    choices: [{ id: 'blessing', level: 1, options: [
+    // How many: one, and Second Blessing's.
+    nodes: { 'champion.blessings': { base: 0 } }, effects: [{ target: 'champion.blessings', value: 1 }],
+    choices: [{ id: 'blessing', level: 1, count: { node: 'champion.blessings' }, distinct: true, options: [
       { id: 'armament', name: 'Blessed Armament', effects: [{ target: 'strikes.*.*.critical_specialization', value: 1, bonus_type: 'critical_specialization', situation: BLESSED },
         says('blessed_armament', 'Blessed Armament', "Select one weapon or handwraps of mighty blows. You gain that armament's critical specialization effect, and you grant the armament a property rune of your choice from the following list: fearsome, ghost touch, returning, shifting, or vitalizing. During your daily preparations, you can change the spirit to inhabit a different armament, grant a different rune, or both.")] },
       { id: 'shield', name: 'Blessed Shield', effects: [says('blessed_shield', 'Blessed Shield', "In your hands, a shield gains the minor reinforcing rune. As you go up in level, the shield gains the reinforcing rune of your level (lesser at 7th level, moderate at 10th level, greater at 13th level, major at 16th level, and supreme at 19th level). If your shield already has the appropriate reinforcing rune for your level, or if it's a sturdy shield of the same level as the appropriate reinforcing rune, the shield's Hardness instead increases by 1.")] },

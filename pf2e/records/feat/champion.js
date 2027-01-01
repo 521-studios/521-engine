@@ -1,5 +1,7 @@
-// Champion feats, levels 1 to 4 (Player Core 2 pp. 93-95). Each was read in full; those that change only what happens inside a reaction or an
+// Champion feats, levels 1 to 10 (Player Core 2 pp. 93-97). Each was read in full; those that change only what happens inside a reaction or an
 // action are in review/no_rules.js. Prerequisites are checked, never enforced (pf2e/prerequisites.js).
+import { BY_STRIKE_RANK } from '../../modules.js';
+
 const SAVES = ['fortitude', 'reflex', 'will'];
 const says = (id, name, text) => ({ target: 'abilities.automatic', op: 'add', entry: { id, name, text } });
 const ILL = 'diseases and poisons';
@@ -32,4 +34,25 @@ export default [
   { entry_id: '98e6c7c1-06f8-4fd4-80d4-e3755f468f4f',
     choices: [{ id: 'mercy', level: 1, distinct: 'mercy', options: MERCIES.map(([id, name, conditions]) => ({ id, name, effects: [says(`mercy_${id}`, name, `You can cast lay on hands targeting a living creature using 2 actions instead of 1. If you do, you can attempt to counteract one condition of your choice affecting the target: ${conditions}.`)] })) }] },
   { entry_id: 'd0364f5b-8115-4997-8efe-38f78fa872de', effects: [says('security', 'Security', "You can cast shields of the spirit using 2 actions instead of 1. If you do, you can choose one ally in your champion's aura to gain a spirit shield that accompanies it. For 1 minute, that ally gains the benefits of shields of the spirit, even while the ally isn't in your champion's aura and even if your shield isn't raised. If you create another companion shield, any previous one ends.")] },
+  // Levels 6 to 10 (fc82.99). Loyal Warhorse, p. 95, and Imposing Destrier, p. 97, as the Druid's companion feats (feat/druid.js).
+  { entry_id: '0eba0a49-a62f-4d3a-a800-5bcd58c2aced', grants: [{ id: 'mature', level: 1, ref: { id: 'pf2e:companion:mature' } }], companion: { effects: [], says: true } },
+  { entry_id: 'fdf9e1fb-edc0-49c0-8e29-602af6e4cad7', companion: { effects: [], says: true },
+    choices: [{ id: 'advancement', level: 1, from: { type: 'companion_advancement', kind: 'advanced', access: ['uncommon', 'rare'] }, text: 'The mount you gained with Faithful Steed is now a nimble or savage animal companion.' }] },
+  // Smite, p. 96: +3, +4 for a master with the Strike; +4, or +6, if one of you is holy and the other unholy. All status bonuses, so the higher counts.
+  { entry_id: '27b23c47-3c7b-4d3b-9c2f-5b4cada32839',
+    effects: [['with Smite, against its target', [3, 3, 3, 4, 4]], ['with Smite, you and its target holy and unholy', [4, 4, 4, 6, 6]]]
+      .map(([situation, by]) => ({ target: 'strikes.*.*.damage.0.flat', where: { main: true }, compute: BY_STRIKE_RANK, args: { by }, bonus_type: 'status', situation })) },
+  // Advanced Deity's Domain, p. 96: the domain's own record adds its advanced spell while this feat is there (domainRules in pf2e/records.js).
+  { entry_id: '91d00f58-58ed-44c6-9893-1a01a50dc0e9', effects: [] },
+  // Greater Cruelty, Greater Mercy, Greater Security and Heal Mount, pp. 96-97: what a devotion spell does, as Cruelty above.
+  { entry_id: '9c1b5d04-9552-4880-bb9a-4fd6f19ec537', effects: [says('greater_cruelty', 'Greater Cruelty', "When you use Cruelty, you can choose to make the target clumsy or stupefied instead, with the same condition value. Make the choice when you Cast the Spell (before you know the result of the target's save).")] },
+  { entry_id: 'eb2e8ed1-eee3-42bd-a6b7-aea34428dc14', effects: [says('greater_mercy', 'Greater Mercy', "Add the following options to the list of conditions you can counteract for any type of mercy you can grant. Mercy of the Body drained, slowed; if you're 16th level, add stunned; Mercy of Grace immobilized, restrained, slowed; if you're 12th level, add petrified; if you're 16th level, add stunned; Mercy of the Mind confused, controlled, slowed; if you're 16th level, add doomed and stunned.")] },
+  { entry_id: 'b4118331-1cb4-442a-8745-7ae19ec32a87', effects: [says('greater_security', 'Greater Security', 'While the companion shield is in effect, if your shield is raised, the ally with the companion shield gets the same bonus to AC your shield grants, and you can trigger Shield Block if that ally would meet the trigger. This uses your shield\'s statistics and applies damage to your shield.')] },
+  { entry_id: 'de59d1a8-fe45-418e-a75a-60b4753bcea6', effects: [says('heal_mount', 'Heal Mount', 'When you cast lay on hands on your mount, instead of the normal amount, the spell restores 10 Hit Points, plus 10 for each heightened rank.')] },
+  // Second Blessing, p. 97: one more pick where the first was made (class_feature/champion.js).
+  { entry_id: '285c5d95-a495-4201-a7b2-1f7f819a6dc3', nodes: { 'champion.blessings': { base: 0 } }, effects: [{ target: 'champion.blessings', value: 1 }] },
+  // Radiant Armament, p. 97.
+  { entry_id: '30fc783b-d18d-4998-8a27-e924000dcd36', effects: [says('radiant_armament', 'Radiant Armament', "When you choose the weapon for your blessed armament during your daily preparations, add the astral and brilliant property runes to the list of effects you can choose from. If you're holy, also add the holy rune, and if you're unholy, also add the unholy rune. In addition, you can change the rune you've selected for the day to a different rune from your list as a 10-minute activity that has the concentrate, divine, and exploration traits. Changing the rune doesn't restore abilities that can be used only a limited number of times, such as Holy Healing for the holy rune.")] },
+  // Spectral Advance, p. 97.
+  { entry_id: '5a71f834-63b5-4279-949d-c07b4d89e788', effects: [{ target: 'spells.focus', op: 'add', entry: { id: 'champion:spectral_advance', name: 'spectral advance', aonid: 2052, class: 'champion', block: 'Champion Devotion Spells' } }] },
 ];

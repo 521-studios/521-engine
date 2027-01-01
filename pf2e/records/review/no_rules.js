@@ -144,6 +144,9 @@ export default [
   { entry_id: 'e218de59-1d52-4b8f-ba28-0c12fff310cc', name: 'Courageous Assault' },
   { entry_id: 'adde0834-f9d7-4287-9475-d1299ec17373', name: 'Quickened Casting' },
   { entry_id: '2962e574-0c6a-4367-8cb5-92cc16568538', name: 'Unusual Composition' },
+  // Champion feats, levels 6 to 10 (Player Core 2 pp. 95-97, fc82.99): an action's larger aura, and two reactions used as one.
+  { entry_id: 'd9799423-bd2a-4b13-9c30-be52d61313ce', name: 'Expand Aura' },
+  { entry_id: 'd6871f96-b1ab-4ddc-be2a-6b8c3c453158', name: 'Shield of Reckoning' },
   // Undetected allies are hidden instead, with an easier flat check: no number a sheet has a place for.
   { entry_id: '3f34c78c-f655-43eb-a0b1-b4c263f35f95', name: 'Sense Allies' },
   // Rogue feats, levels 1 to 5 (Player Core pp. 159, 169-172, fc82.41): inside an action, or a foe made off-guard,
