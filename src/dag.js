@@ -270,8 +270,9 @@ export class DAG {
   // place when list `in` has an entry with id `has` ('or darkvision if your ancestry already has low-light vision').
   // situation: a label like against, for a place or a moment rather than a foe ('in forests'), printed as written with no
   // "vs." (fc82.19). It works as against does, and an effect has one or the other.
-  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id, temporary, specific, includes }) {
+  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id, temporary, specific, includes, stands_in, swaps }) {
     if (includes !== undefined && (typeof includes !== 'string' || op !== 'add' || (from === undefined && compute === undefined))) throw new Error(`modifier ${source} on ${target}: includes names the node an add's from or compute reads`);
+    if (stands_in !== undefined || swaps !== undefined) return this.#addStandIn({ source, target, op, stands_in, swaps, level, effect, where }, [value, from, compute, bonus_type, vs, situation, entry, instead, id, temporary, specific, includes]);
     this.#changed();
     if (situation !== undefined && vs !== undefined) throw new Error(`modifier ${source} on ${target}: against or situation, not both`);
     const against = situation ?? vs;
@@ -314,6 +315,18 @@ export class DAG {
       throw new Error(`modifier ${source} on ${target}: where must be an object of strings, numbers or booleans`);
     }
     this.#push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, situation: situated, level, effect, ...(specific ? { specific: true } : {}), ...(includes !== undefined ? { includes } : {}) });
+  }
+
+  // stands_in (fc82.113, a Chirurgeon's Crafting for Medicine): another node may take this one's place. Its lines of the types in swaps come in for this
+  // node's own of those types, and the rest of both count together, when that's the higher total (#best).
+  #addStandIn({ source, target, op, stands_in, swaps, level, effect, where }, others) {
+    const names = (v) => typeof v === 'string' && v !== '';
+    if (!names(source) || !names(target) || !names(stands_in) || op !== 'add' || !Array.isArray(swaps) || !swaps.length || !swaps.every(names) || others.some((v) => v !== undefined) || matches(target, stands_in)) {
+      throw new Error(`modifier ${source} on ${target}: stands_in takes another node's name and swaps, the bonus types that change places, and nothing else`);
+    }
+    if (this.#lists.has(target) || isRank(this.#nodes.get(target))) throw new Error(`modifier ${source} on ${target}: stands_in is for a number`);
+    this.#changed();
+    this.#push({ source, target, op, stands_in, swaps: frozen(copy(swaps)), where: copy(where), level, effect });
   }
 
   #addEntry({ source, target, op, value, from, compute, bonus_type, against, level, effect, entry, instead, where }) {
@@ -561,7 +574,7 @@ export class DAG {
       // An append has no level: it adds a damage component, which no fold reads.
       const at = e.op === 'append' || (level === undefined && e.level === undefined) ? undefined : Math.max(level ?? 0, e.level ?? 0);
       const args = e.args === undefined ? undefined : JSON.parse(JSON.stringify(e.args), (k, v) => fill(v));
-      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, temporary: e.temporary, specific: e.specific, includes: fill(e.includes), level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
+      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, temporary: e.temporary, specific: e.specific, includes: fill(e.includes), stands_in: fill(e.stands_in), swaps: e.swaps, level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
       if (e.entry !== undefined || e.instead !== undefined) Object.assign(m, { entry: e.entry, instead: e.instead && { ...e.instead, in: fill(e.instead.in) }, level: undefined });
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
@@ -729,16 +742,19 @@ export class DAG {
     // (fc82.2). A where value matches a data value equal to it, or an array that includes it (fc82.19: a Strike's traits).
     const strays = [];
     const here = [];
+    const standIns = [];
     const matches = (d, v) => d === v || (Array.isArray(d) && d.includes(v));
     for (const m of this.#targeting(name)) {
       if (m.where && !Object.entries(m.where).every(([k, v]) => matches(node.data?.[k], v))) continue;
-      if (m.entry === undefined) here.push(m);
+      if (m.stands_in !== undefined && !rank) standIns.push(m);
+      else if (m.entry === undefined && m.stands_in === undefined) here.push(m);
+      else if (m.stands_in !== undefined) strays.push({ source: m.source, stands_in: m.stands_in, kept: false, reason: `stands_in: ${name} is a rank node` });
       else strays.push({ source: m.source, entry: copy(m.entry), ...(m.target !== name ? { target: m.target } : {}), kept: false, reason: `entry: ${name} is not a list` });
     }
     // includes: '<node>' on a line that copies that node (bd_521Studios-7kjay): the lines its total already has, for #best.
     const included = new Map();
     const lineKey = (m) => JSON.stringify([m.source, m.op ?? 'add', m.bonus_type, m.against ?? null, !!m.situation, m.value]);
-    const total = (ms) => (included.size ? this.#best(name, node, ms, added, included, lineKey) : this.#total(name, node, ms, added));
+    const total = (ms) => (included.size || standIns.length ? this.#best(name, node, ms, added, included, lineKey, guests) : this.#total(name, node, ms, added));
     const all = here
       .map((m, i) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
@@ -791,6 +807,14 @@ export class DAG {
     // A rank op that reached a plain node (by wildcard, or added before the node) is listed, kept: false.
     const misplaced = all.filter((m) => RANK_OPS.includes(m.op)).map((m) => ({ ...m, kept: false, reason: `${m.op}: ${name} is not a rank node` }));
     const lines = all.filter((m) => !RANK_OPS.includes(m.op));
+    // stands_in: the other node's lines, as they'd count here. One with a switch stays there: it names that node's own use ("to Repair").
+    const guests = standIns.map(({ source, target, effect, stands_in: of, swaps }) => {
+      const named = { source, target, ...(effect !== undefined ? { effect } : {}), stands_in: of };
+      if (!this.#nodes.has(of)) throw fail('missing_node', `unknown node: ${of} (read by ${source} on ${name})`, { node: of, by: { ...named, node: name } });
+      const { modifiers: theirs = [] } = this.#explain(of, memo, [...path, name], [...via, named]);
+      return { of, source, swaps, lines: theirs.filter((m) => (m.op ?? 'add') === 'add' && Number.isFinite(m.value) && m.against === undefined)
+        .map(({ kept, reason, limited_from, includes, ...m }) => ({ ...m, value: limited_from ?? m.value, target: m.target ?? of, stands_in: of })) };
+    });
     const { modifiers, resolved } = total(lines.filter((m) => counts(m, memo)));
     modifiers.push(...misplaced, ...strays);
     const result = { node: name, base: node.base, modifiers, resolved };
@@ -928,13 +952,18 @@ export class DAG {
   // #total for a node with a copy of another on it (includes): "a climb Speed equal to half your land Speed" (521-Architect). A line that reached the copied node too,
   // stacked there or not, is in the copy, so beside it it doesn't count again. Another line of the copy's own type (a climb Speed of one's own) is the
   // alternative, with every line and no copy. The higher finished total is the value; each line left out says why.
-  #best(name, node, lines, added, included, lineKey) {
-    const copies = lines.filter((m) => m.includes !== undefined);
+  // guests (stands_in): for each node that may stand in, its lines, tried after the node's own, which win a tie. Each way of totalling is a function that
+  // says why a line is out, or nothing: a third kind is one more list of them.
+  #best(name, node, own, added, included, lineKey, guests = []) {
+    const lines = [...own, ...guests.flatMap((g) => { const had = new Set(own.map(lineKey)); return g.lines.filter((m) => g.swaps.includes(m.bonus_type) || !had.has(lineKey(m))); })];
+    const copies = own.filter((m) => m.includes !== undefined);
     const types = new Set(copies.map((m) => m.bonus_type));
     const tries = [...new Set(copies.map((m) => m.includes))].map((of) => (m) => (m.includes !== undefined ? (m.includes === of ? undefined : `the copy of ${of} is higher`)
       : included.get(of).has(lineKey(m)) ? `already in ${of}` : undefined));
-    if (!copies.length || lines.some((m) => m.includes === undefined && types.has(m.bonus_type))) tries.push((m) => (m.includes !== undefined ? `higher without the copy of ${m.includes}` : undefined));
-    return tries.map((out) => {
+    if (!copies.length || own.some((m) => m.includes === undefined && types.has(m.bonus_type))) tries.push((m) => (m.includes !== undefined ? `higher without the copy of ${m.includes}` : undefined));
+    const hosts = [(m) => (m.stands_in !== undefined ? `higher without ${m.stands_in}` : undefined),
+      ...guests.map((g) => (m) => (m.stands_in !== undefined ? (m.stands_in === g.of ? undefined : `${g.of} stands in`) : g.swaps.includes(m.bonus_type) ? `${g.of} stands in (${g.source})` : undefined))];
+    return tries.flatMap((a) => hosts.map((b) => (m) => a(m) ?? b(m))).map((out) => {
       const { modifiers, resolved } = this.#total(name, node, lines.filter((m) => out(m) === undefined), added);
       let i = 0;
       const every = lines.map((m) => (out(m) === undefined ? modifiers[i++] : { ...m, kept: false, reason: out(m) }));

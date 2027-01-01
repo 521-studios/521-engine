@@ -178,7 +178,7 @@ export default {
     ...['spells.innate_attack', 'spells.innate_dc'].flatMap((n) => [{ target: n, from: 'attributes.cha', bonus_type: 'ability' }, proficient(n, 'spells.innate_rank')]),
     ...SKILLS.flatMap((s) => [
       { target: `skills.${s}`, from: `attributes.${SKILL_ATTRIBUTES[s]}`, bonus_type: 'ability' },
-      proficient(`skills.${s}`, `rank.skills.${s}`),
+      { ...proficient(`skills.${s}`, `rank.skills.${s}`), bonus_type: 'proficiency' }, // named, so Crafting's can take its place (a Chirurgeon)
     ]),
   ],
   choices: [

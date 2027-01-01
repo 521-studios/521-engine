@@ -130,6 +130,18 @@ test('qi spells: a tradition, a spell, Wisdom, and the ranks of Monk Expertise a
   assert.deepEqual([monk({ level: 9 }).doc().character.spellcasting, block(monk({ level: 9 }))], [undefined, undefined], 'no qi spells, no numbers');
 });
 
+test('Qi Spells taken twice: a second spell and Focus Point, one tradition, no marks; the same spell twice is marked', () => {
+  const two = (spell, own = {}) => monk({ level: 2, feats: [['qi_spells', { tradition: 'occult', spell: QI_RUSH }], ['qi_spells', { spell, ...own }]] });
+  const r = two(INNER_UPHEAVAL);
+  assert.deepEqual(wrong(r), []);
+  const block = r.doc().stat_block.offense.offensive_actions.find((a) => a.name === 'Monk Qi Spells').spells;
+  assert.deepEqual([block.focus_points, block.spell_list[0].spells.map((s) => s.name).sort(), r.doc().character.spellcasting.map((s) => s.tradition)], [2, ['inner upheaval', 'qi rush'], ['occult']]);
+  assert.deepEqual(wrong(two(QI_RUSH)).map(([code]) => code), ['repeated', 'not_distinct']);
+  // Nobody has answered: both ask. Either answer will do.
+  const asks = (a, b) => monk({ level: 2, feats: [['qi_spells', { ...a, spell: QI_RUSH }], ['qi_spells', { ...b, spell: INNER_UPHEAVAL }]] }).open.filter((slot) => slot.endsWith('/tradition')).length;
+  assert.deepEqual([asks({}, {}), asks({ tradition: 'divine' }, {}), asks({}, { tradition: 'divine' })], [2, 0, 0]);
+});
+
 test('prerequisites: Shooting Stars Stance needs Monastic Weaponry, Harmonize Self Qi Spells; a focus spell or class feature you have is met, one you lack is asked', () => {
   const checks = (...feats) => { const r = withPrerequisites(monk({ level: 4, feats })); return [r.marks.filter((m) => /prereq/i.test(m.code ?? '')).length, r.prerequisites.flatMap((p) => p.unread).length]; };
   const qi = (spell) => ['qi_spells', { tradition: 'divine', spell }];
