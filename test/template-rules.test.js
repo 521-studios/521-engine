@@ -203,6 +203,32 @@ test('a level change moves each Recall Knowledge DC and keeps its rarity adjustm
   assert.deepEqual([dcs(null, 5, [20], 'replace'), dcs(5, null, [20], 'replace')], [[20], [20]]);
 });
 
+test('a DC in the words: what ends the reach of "DC" and of "flat check"', () => {
+  // TestIsDCAt, through a save whose DC goes up by 2; the text's other number is the same one
+  const text = (t) => run({ creature_type: { level: 5 }, a: [{ name: 'Test', text: t, saving_throw: [{ dc: 20 }] }] }, { operation: 'adjustment', target: '$.a[*].saving_throw[*].dc', value: 2 }).a[0].text;
+  for (const t of ['ADC 20', 'DCs 20', 'Escape DC. It pulls the target 20 feet', 'Escape DC, up to 20 feet', 'Escape DC; it pulls the target 20 feet', 'Escape DC | 20 feet', 'Escape DC\n20 feet',
+    'Flat check DC 20', 'Flat DC 20 check', 'DC 20 Flat Check', 'DC 20 secret flat check']) assert.equal(text(t), t);
+  for (const t of ['Escape DC 20', 'A flat check. Then DC 20 Will', 'a flat check; DC 20 Will', 'a flat check | DC 20 Will', 'a flat check\nDC 20 Will', 'a DC 15 secret flat check or DC 20 Will', 'a DC 15 Flat Check or DC 20 Will']) assert.equal(text(t), t.replace('20', '22'));
+});
+
+test('two new values for one number in the words: the first wins', () => {
+  // TestFirstNewValueForANumberWins
+  const up = (save, value) => ({ operation: 'adjustment', target: `$.a[*].saving_throw[?(@.save_type=='${save}')].dc`, value });
+  const a = (...effects) => run({ creature_type: { level: 5 }, a: [{ name: 'Test', text: 'DC 22', saving_throw: [{ dc: 22, save_type: 'Will' }, { dc: 22, save_type: 'Reflex' }] }] }, effects).a[0];
+  assert.deepEqual([a(up('Will', 2), up('Reflex', 8)).text, a(up('Reflex', 8), up('Will', 2)).text], ['DC 24', 'DC 30']);
+});
+
+test('a level_value mark is checked in the pool and in a section too', () => {
+  // TestBadLevelValueInAPoolOrSectionFailsTheApply
+  for (const source of ['$.monster_template.abilities', "$.monster_template.abilities[?(@.name=='x')]", "$.sections[?(@.name=='S')].abilities"]) {
+    const add = (x) => applyTemplate({ stat_block: { creature_type: { level: 7 }, defense: { automatic_abilities: [] } } },
+      { ...rules(change(addItems('$.defense.automatic_abilities', source)), { abilities: [x] }), sections: [{ name: 'S', abilities: [x] }] });
+    assert.deepEqual(names(add({ name: 'x', value: 7, level_value: { times: 1 } }).stat_block.defense.automatic_abilities), ['x']);
+    assert.throws(() => add({ name: 'x', value: 7, level_value: { times: 3 } }), /times/);
+    assert.throws(() => add({ name: 'x', level_value: { times: 1 } }), /no value/);
+  }
+});
+
 // ---- selections ----
 const select = (target, selection) => rules(change({ operation: 'select', target, selection }));
 const answer = (more) => [{ id: 'c0/e0', ...more }];
