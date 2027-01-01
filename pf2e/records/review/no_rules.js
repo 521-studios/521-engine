@@ -214,6 +214,13 @@ export default [
   { entry_id: '40880077-1160-4b42-a9e6-bbb519f1c162', name: 'One-Toed Hop' },
   { entry_id: 'cba28371-a394-44fd-b42a-14bc4ce75f84', name: 'Soaring Flight' },
   { entry_id: '7726ef43-fafe-4e4c-ba22-73586c30a9a9', name: 'Squawk!' },
+  // Kholo, p. 18, and Lizardfolk, p. 26: all inside the action or the reaction.
+  { entry_id: '17068235-858b-41b6-8f08-fe85c1b8f816', name: 'Absorb Strength' },
+  { entry_id: '4a2f080b-6f56-4baa-9e17-1bc70b0c8d3f', name: 'Ask the Bones' },
+  { entry_id: '0eb6be87-2dea-4574-adfc-c3a8f911a93a', name: 'Envenom Fangs' },
+  { entry_id: 'a756d3f9-cfbc-48fa-9877-3fb2a364f149', name: 'Left-hand Blood' },
+  { entry_id: '160cb190-cac4-478f-9d5b-f69cf45067b2', name: 'Rabid Sprint' },
+  { entry_id: 'd62b35f6-4639-42d3-a069-35252acb4195', name: 'Shed Tail' },
   // Surprise Snare (Player Core 2 p. 216) and Snare Commando (Ancestry Guide p. 39): inside the action or reaction.
   { entry_id: '907f5ba2-0412-4651-8dea-715ef6b434ea', name: 'Surprise Snare' },
   { entry_id: 'ecaefc98-11b7-49e7-94e2-ec005270ae1d', name: 'Snare Commando' },

@@ -55,6 +55,13 @@ export default [
   unarmed('pf2e:ancestry-attack:beak', 'Beak', 33, 6, 'piercing', ['Finesse', 'Unarmed'], { book: 'Player Core 2' }),
   unarmed('pf2e:heritage-attack:dogtooth_beak', 'Beak', 33, 6, 'piercing', [{ name: 'Deadly', value: 'd8' }, 'Finesse', 'Unarmed'], { book: 'Player Core 2', effects: [{ target: 'ancestry.beak', value: -1 }] }),
   unarmed('pf2e:heritage-attack:talons', 'Talons', 33, 4, 'slashing', ['Agile', 'Finesse', 'Unarmed', { name: 'Versatile', value: 'P' }], { book: 'Player Core 2' }),
+  // The Kholo's jaws (p. 17), and Crunch's (p. 18). The Lizardfolk's claws (p. 25), and Iruxi Armaments' three (p. 26): "At 5th level, whenever
+  // you get a critical hit with one of the unarmed attacks you have gained or improved with this feat, you get its critical specialization effect."
+  unarmed('pf2e:ancestry-attack:kholo_jaws', 'Jaws', 17, 6, 'piercing', ['Unarmed'], { book: 'Player Core 2' }),
+  feat('crunch', 'Jaws', 18, 8, 'piercing', ['Grapple', 'Unarmed'], { book: 'Player Core 2' }),
+  unarmed('pf2e:ancestry-attack:lizardfolk_claw', 'Claw', 25, 4, 'slashing', ['Agile', 'Finesse', 'Unarmed'], { book: 'Player Core 2' }),
+  ...[['claws', 'Claw', 6, 'slashing', ['Agile', 'Finesse', 'Unarmed', { name: 'Versatile', value: 'P' }]], ['fangs', 'Fangs', 8, 'piercing', ['Unarmed']], ['tail', 'Tail', 6, 'bludgeoning', ['Sweep', 'Unarmed']]]
+    .map(([id, name, die, type, traits]) => feat(`iruxi_${id}`, name, 26, die, type, traits, { book: 'Player Core 2', effects: [{ target: 'strikes.{app}.melee.critical_specialization', value: 1, level: 5, bonus_type: 'critical_specialization' }] })),
   feat('saber_teeth', 'Jaws', 10, 6, 'piercing', ['Unarmed'], { book: 'Player Core 2' }),
   // Iron Fists: the Fist (p. 277) without nonlethal and with shove, in the Fist's place.
   feat('iron_fists', 'Fist', 72, 4, 'bludgeoning', ['Agile', 'Finesse', 'Shove', 'Unarmed'], { effects: [{ target: 'unarmed.fist', value: -1 }] }),

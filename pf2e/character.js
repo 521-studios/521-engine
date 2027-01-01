@@ -128,7 +128,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // The application answering root/<slot>: the smallest step id if a slot was answered twice (marked by build()).
   const top = Object.fromEntries(TOP.map((t) => [t, applications.filter((a) => a.slot === `root/${t}`).sort((a, b) => cmp(a.path, b.path))[0]]));
   const ancestry = top.ancestry?.record.json?.ancestry ?? {};
-  const size = sizeOf(top.ancestry, ancestry, picks);
+  const size = graph.names().includes('size.small') && graph.resolve('size.small') > 0 ? 'Small' : sizeOf(top.ancestry, ancestry, picks); // Ant Kholo
 
   const sources = [];
   for (const t of TOP) {

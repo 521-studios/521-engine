@@ -1,14 +1,17 @@
-// The ancestry feats of Player Core 2's ancestries, levels 1 to 5: Catfolk, Hobgoblin, Kobold and Tengu (pp. 10, 14, 22, 34-35, fc82.114). Each was read in full, and
+// The ancestry feats of Player Core 2's ancestries, levels 1 to 5: Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk and Tengu (pp. 10-35, fc82.114). Each was read in full, and
 // compared with Archives of Nethys on 2027-01-01; those that need nothing on the sheet are in review/no_rules.js, and the Kobold's snare feats in snares.js.
 import { ANCESTRY_RULES } from '../../ancestries.js';
 import { ALCHEMICAL_CRAFTING, FORMULAS } from '../../alchemy.js';
 import { weaponId } from '../../strikes.js';
-import { familiarity } from '../../rules.js';
+import { FAMILIAR, familiarity, innateCantrip } from '../../rules.js';
 
-const { SAVES, better, circumstance, innateSpell, lore, replaced, says } = ANCESTRY_RULES;
+const { SAVES, better, circumstance, innateSpell, instead, lore, replaced, says, trained, ADDITIONAL_LORE, COMBAT_CLIMBER, TERRAIN_STALKER, KHOLO, LIZARDFOLK } = ANCESTRY_RULES;
 const HOBNOBBER = { name: 'Hobnobber', entry_id: '1463f1a7-56f2-4ff0-bb67-4d16919bd477', game_id: 'cf6ef4e11e7cbf966a9a73bc6654ad63', version: '1.0', book: 'Player Core', page: 256 };
 const ADOPTED_ANCESTRY = { name: 'Adopted Ancestry', entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d', game_id: 'c3a3b9c3f73a60b0dc7cab4bc10a55f1', version: '1.0', book: 'Player Core', page: 252 };
 const STEADY_BALANCE = { name: 'Steady Balance', entry_id: '74efa557-c617-4b86-b36c-fc2fb1d97122', game_id: '8c89b32e0d30bc63004fb74e2f95d521', version: '1.0', book: 'Player Core', page: 263 };
+const ARMAMENTS = [['claws', 'Claws'], ['fangs', 'Fangs'], ['tail', 'Tail']];
+const CLIFFSCALE = 'aab8cf5f-61a3-4aef-b9bb-3502803690ea';
+const WETLANDER = '2eb21a6e-19d2-4ebc-84ee-2ebed38668a9';
 // The sword group's martial and advanced weapons in pfsrd2-data on 2027-01-01: a simple one needs no familiarity.
 const SWORDS = ('Aldori Dueling Sword|Asp Coil|Bastard Sword|Bladesweeper|Butterfly Sword|Buugeng|Chain Sword|Dandpatta|Dogslicer|Elven Curve Blade|Explosive Dogslicer|Exquisite Sword Cane|Falcata|Falchion|Gladius|Greatsword|Gun Sword|Hook Sword|Jiu Huan Dao|Kalis|Katana|Khopesh|Liuyedao|Longsword|Machete|Nodachi|Piercing Wind|Polytool|Rapier|Rapier Pistol|Rhoka Sword|Sawtooth Saber|Scimitar|Shortsword|Sickle-Saber|Spiral Rapier|Sword Cane|Talwar|Temple Sword|Tengu Gale Blade|Triggerbrand|Umbrella Injector|Wakizashi|Wish Blade|Zulfikar').split('|');
 
@@ -28,7 +31,7 @@ export default [
   { entry_id: '41f87345-a6e5-4636-b30f-a768a6c33797', effects: [says('pride_hunter', 'Pride Hunter', 'You can use lesser cover from your allies to Hide.')] },
   // Well-Groomed.
   { entry_id: 'dcbcb79f-324e-4f6d-ba6b-9912ab6d16ac', effects: [...SAVES.map((s) => circumstance(`saves.${s}`, 2, { against: 'diseases' })),
-    ...better(SAVES, 'well-groomed', 'If you roll a success on a saving throw against a disease, you get a critical success instead.', { against: 'diseases' }),
+    ...better(SAVES, 'well-groomed', 'If you roll a success on a saving throw against a disease, you get a critical success instead.', { traits: ['disease'] }),
     says('well_groomed', 'Well-Groomed', 'If you roll a success on a saving throw against a disease, you get a critical success instead. If you have a different ability that would improve the save in this way (such as the battle hardened fighter class feature), if you roll a critical failure on the save you get a failure instead.')],
     not_encoded: ['Well-Groomed: "if you roll a critical failure on the save you get a failure instead" isn\'t applied when you have another such ability'] },
 
@@ -59,6 +62,34 @@ export default [
   { entry_id: '08322d86-1524-43d9-aea8-9be7b6e24590', grants: [{ id: 'adopted-ancestry', level: 1, feat_kind: 'bonus', answers: { ancestry: { value: 'goblin', name: 'Goblin' } }, ref: ADOPTED_ANCESTRY }],
     choices: [{ id: 'ancestry-feat', level: 1, feat_kind: 'ancestry', from: { type: 'feat', traits: ['goblin'], level: { max: 1 } }, text: 'You also gain one 1st-level goblin ancestry feat.' }] },
 
+  // Kholo, pp. 18-19.
+  // Crunch.
+  { entry_id: '24076ffa-c134-4856-a416-9467eccba3ca', nodes: { 'ancestry.jaws': { base: 1 }, 'feat.{app}.jaws': { base: 0 } },
+    effects: [{ target: 'ancestry.jaws', value: -1, if_on: [KHOLO] }, { target: 'feat.{app}.jaws', value: 1, if_on: [KHOLO] }],
+    grants: [{ id: 'crunch', level: 1, ref: { id: 'pf2e:feat-attack:crunch' }, shown_while: 'feat.{app}.jaws' }] },
+  { entry_id: 'bb96f135-99fe-4f76-9b55-01d7566e44f3', grants: [{ id: 'familiar', level: 1, ref: FAMILIAR }] },
+  lore('23da1a05-ff6e-4cc7-a100-82b80de440a6', ['stealth', 'survival'], 'kholo_lore', 'Kholo Lore'),
+  familiarity('c7fd759e-719b-4196-aeaa-c990eaa0fee8', 'Kholo Weapon Familiarity', 'kholo', ['flail', 'khopesh', 'mambele', 'war_flail']),
+  // Pack Hunter.
+  { entry_id: 'f73fc21b-9d8f-4660-ad27-5fb61b362636', effects: [...['perception', 'skills.*', 'strikes.*.*.attack'].map((n) => circumstance(n, 2, { situation: 'to Aid' })),
+    says('pack_hunter', 'Pack Hunter', 'Your allies gain a +2 circumstance bonus to checks to Aid you.')] },
+  // Sensitive Nose.
+  { entry_id: '14d0841f-0ad8-4d06-8c03-dec0fcb31d11', effects: [{ target: 'senses', op: 'add', entry: { id: 'scent', name: 'Scent', acuity: 'imprecise', range: 30 } }],
+    not_encoded: ['Sensitive Nose: "You can take this feat only at 1st level, and you can\'t retrain out of this feat or into this feat." The sheet doesn\'t check it'] },
+  // Affliction Resistance.
+  { entry_id: '5f81b5a1-9597-4c1f-951b-4b220cf988ca', effects: [...['diseases', 'poisons'].flatMap((against) => SAVES.map((s) => circumstance(`saves.${s}`, 1, { against }))),
+    ...['disease', 'poison'].flatMap((trait) => better(SAVES, `affliction-resistance-${trait}`, 'If you roll a success on a saving throw against a disease or poison, you get a critical success instead.', { traits: [trait] })),
+    says('affliction_resistance', 'Affliction Resistance', 'If you roll a success on a saving throw against a disease or poison, you get a critical success instead. If you have a different ability that would improve the save in this way (such as the battle hardened fighter class feature), if you roll a critical failure on the save you get a failure instead.')],
+    not_encoded: ['Affliction Resistance: "if you roll a critical failure on the save you get a failure instead" isn\'t applied when you have another such ability'] },
+  // Distant Cackle.
+  { entry_id: 'b5eba8aa-8a2e-4d02-b694-2460d6889f46', effects: [innateSpell('ventriloquism', 'occult', 1740, '0b96c3f7-1cfd-4917-b730-01b4ab2eb6e1', '797b73907c9aaa5942f24fdd9050c0e4', { rank: 1 })] },
+  // Pack Stalker.
+  { entry_id: 'd92ad389-9367-429f-a8ba-22661dfe3c69', grants: [TERRAIN_STALKER],
+    effects: [says('pack_stalker', 'Pack Stalker', 'You gain the Terrain Stalker feat and can extend its effects to a single ally so long as they remain within 10 feet of you. If you have master proficiency in Stealth, you can extend the effect to two allies. If you have legendary proficiency in Stealth, you can extend it to four allies.')] },
+  // Right-hand Blood.
+  { entry_id: 'd6c4f720-261a-4666-afca-255bb8a490da', effects: [{ target: 'skills.medicine', value: 1, bonus_type: 'item', situation: 'to Administer First Aid, Treat Disease, or Treat Wounds with blood from your right side' },
+    says('right_hand_blood', 'Right-hand Blood', "You can deal 1 slashing damage to yourself to feed someone blood from your right side and Administer First Aid or take 2d8 damage to Treat Disease or Treat Wounds; in either case, you don't need a healer's toolkit, and you gain a +1 item bonus to your check. Blood from your left side causes the check to critically fail automatically.")] },
+
   // Kobold, p. 22.
   // Dragon's Presence.
   { entry_id: 'd101830f-a224-48be-b256-a7481fd6f286', effects: [
@@ -69,6 +100,40 @@ export default [
   familiarity('31ff2e16-4859-4294-8bca-875970832200', 'Kobold Weapon Familiarity', 'kobold', ['greatpick', 'light_pick', 'pick']),
   // Winglets.
   { entry_id: 'aa15bdb4-8faa-41f6-bd83-841a34358b57', effects: [says('winglets', 'Winglets', "When Leaping horizontally, you move an additional 5 feet. This additional distance isn't cumulative with the increased Leap distance from the Powerful Leap feat. In addition, when you attempt a Long Jump, you can jump a distance up to 10 feet farther than you normally would based on the result of your Athletics check, though you still can't jump farther than your Speed. You don't automatically fail your checks to High Jump or Long Jump if you don't Stride at least 10 feet first.")] },
+
+  // Lizardfolk, pp. 26-27.
+  // Bone Magic: the cantrip comes from either list, and is cast as the tradition chosen.
+  { entry_id: '0c5015d3-6f1d-4be8-b32c-e069e95fbda2', nodes: { 'bone_magic.lists': { list: true }, 'bone_magic.tradition': { list: true } },
+    effects: ['occult', 'primal'].map((id) => ({ target: 'bone_magic.lists', op: 'add', entry: { id } })),
+    choices: [{ id: 'tradition', level: 1, options: ['occult', 'primal'], text: 'Choose when you gain this feat whether your innate spells are primal or occult; this choice applies to all innate spells you gain from lizardfolk ancestry feats that have Bone Magic as a prerequisite.',
+      effects: [{ target: 'bone_magic.tradition', op: 'add', entry: { id: '{pick}' } }] },
+    innateCantrip({ list: 'bone_magic.lists' }, 'Choose one cantrip from either the occult spell list or the primal spell list. You can cast this cantrip as an innate spell at will.', { list: 'bone_magic.tradition' })] },
+  // Iruxi Armaments: its claws improve the Lizardfolk's own.
+  { entry_id: '2859ffaf-213a-405f-86fc-212fd4cb2d44', repeatable: true, nodes: { 'ancestry.claws': { base: 1 }, ...Object.fromEntries(ARMAMENTS.map(([id]) => [`feat.{app}.${id}`, { base: 0 }])) },
+    choices: [{ id: 'armament', level: 1, distinct: 'iruxi-armaments', text: 'Choose one of the following options.', options: ARMAMENTS.map(([id, name]) => ({ id, name,
+      effects: id === 'claws' ? [{ target: 'ancestry.claws', value: -1, if_on: [LIZARDFOLK] }, { target: 'feat.{app}.claws', value: 1, if_on: [LIZARDFOLK] }] : [{ target: `feat.{app}.${id}`, value: 1 }] })) }],
+    grants: ARMAMENTS.map(([id]) => ({ id, level: 1, shown_while: `feat.{app}.${id}`, ref: { id: `pf2e:feat-attack:iruxi_${id}` } })) },
+  // Lizardfolk Lore: Survival, and the one of the two you choose.
+  { entry_id: '0ed89f26-1827-4d59-986e-72989826ee37', ...((r) => ({ ...r, choices: [{ id: 'trained', level: 1, text: 'You gain the trained proficiency rank in Survival and either Nature or Occultism.',
+    options: ['nature', 'occultism'].map((s) => ({ id: s, effects: [trained(s), instead([s])] })) },
+  { id: 'lore', level: 1, new: 'skill', text: 'You also gain the Additional Lore general feat for either Astrology Lore or Lizardfolk Lore.', options: [{ id: 'astrology_lore', name: 'Astrology Lore' }, { id: 'lizardfolk_lore', name: 'Lizardfolk Lore' }], effects: [] }, ...r.choices] }))(
+    replaced(['survival'], { text: 'If you would automatically become trained in one of those skills (from your background or class, for example), you instead become trained in a skill of your choice.' })),
+    grants: [{ id: 'additional-lore', level: 1, feat_kind: 'bonus', answers: { lore: { pick: '{app}/lore' } }, ref: ADDITIONAL_LORE }] },
+  // Marsh Runner, Reptile Speaker, Flexible Tail.
+  { entry_id: '5a3f3560-fb15-4eb6-a644-93efc2bbd162', effects: [says('marsh_runner', 'Marsh Runner', "When you use the Step action, you can ignore difficult terrain caused by flooding, swamps, or quicksand. In addition, when you use the Acrobatics skill to Balance on narrow surfaces or uneven marshy ground, you aren't off-guard, and if you roll a success on the Acrobatics check, you get a critical success instead.")] },
+  { entry_id: 'bef23abd-36ae-4472-9ef5-25baf4c026c7', effects: [says('reptile_speaker', 'Reptile Speaker', 'You can ask questions of, receive answers from, and use the Diplomacy skill with animals that are reptiles (the GM determines which animals count as reptiles).')] },
+  { entry_id: 'b2b52ddb-3419-4b12-89c5-ddc9672636e5', effects: [says('flexible_tail', 'Flexible Tail', "You can perform simple Interact actions with your tail, such as opening an unlocked door. Your tail can't perform actions that require fingers or significant manual dexterity, including any action that would require a check to accomplish, and you can't use it to hold items.")] },
+  // Parthenogenic Hatchling.
+  { entry_id: 'b3a645c2-82d9-41ad-8969-78b82fc831ea', effects: [...SAVES.map((s) => circumstance(`saves.${s}`, 1, { against: 'diseases' })),
+    ...better(SAVES, 'parthenogenic-hatchling', 'If you roll a success on a saving throw against a disease, you get a critical success instead.', { traits: ['disease'] }),
+    says('parthenogenic_hatchling', 'Parthenogenic Hatchling', 'If you roll a success on a saving throw against a disease, you get a critical success instead. If you have a different ability that would improve the save in this way (such as the battle hardened fighter class feature), if you roll a critical failure on the save you get a failure instead. You take damage only every 2 hours from thirst and every 2 days from starvation, rather than every hour and every day.')],
+    not_encoded: ['Parthenogenic Hatchling: "if you roll a critical failure on the save you get a failure instead" isn\'t applied when you have another such ability', 'Parthenogenic Hatchling: "You can select this feat only at 1st level." The sheet doesn\'t check it'] },
+  // Gecko's Grip: a climb Speed in place of both for a Cliffscale, who has them already.
+  { entry_id: '3d42ef91-a2e7-4dc4-831f-75dadead880f', nodes: { 'feat.{app}.climber': { base: 1 } }, grants: [{ ...COMBAT_CLIMBER, shown_while: 'feat.{app}.climber' }],
+    effects: [{ target: 'feat.{app}.climber', value: -1, if_on: [CLIFFSCALE] }, { target: 'speed.climb', value: 15, bonus_type: 'speed', if_on: [CLIFFSCALE] },
+      { ...says('geckos_grip', "Gecko's Grip", 'If you roll a success on an Athletics check to climb, you get a critical success instead.'), if_off: [CLIFFSCALE] }] },
+  // Swift Swimmer: "If you have the wetlander lizardfolk heritage, your swim Speed instead increases to 25".
+  { entry_id: 'bb9dafbc-e26b-4bc4-83c4-2674ff34a20a', effects: [[15, 'if_off'], [25, 'if_on']].map(([value, when]) => ({ target: 'speed.swim', value, bonus_type: 'speed', [when]: [WETLANDER] })) },
 
   // Tengu, pp. 34-35.
   // Mariner's Fire, Storm's Lash.
