@@ -822,6 +822,11 @@ test('innate spells above cantrips (fc82.94): by rank, highest first, then cantr
   assert.equal(doc.skipped, undefined);
   const bad = write([{}, { rank: 0 }, { rank: 11 }, { rank: 1.5 }, { rank: 'no.such.node' }, { rank: 'spells.innate' }].map((more, i) => add(`bad${i}`, 'charm', more)));
   assert.deepEqual([lists(bad), bad.skipped], [[[true, 1, '(1st)', [detect]]], [0, 1, 2, 3, 4, 5].map((i) => ({ list: 'spells.innate', id: `bad${i}`, why: 'no rank from 1 to 10' }))]);
+  // Uses: a number or a node, added up over two sources; only a count that is one node's has a path to it.
+  const uses = write([add('a', 'charm', { rank: 1, uses: 2 }), add('b', 'heal', { rank: 1, uses: 'level' }), add('c', 'charm', { rank: 1, uses: 'level' }), add('d', 'daze', { cantrip: true, uses: 9 }), add('e', 'haste', { rank: 3 }), ...[0, -1, 1.5, 'no.such.node'].map((n, i) => add(`u${i}`, 'fly', { rank: 1, uses: n }))]);
+  assert.deepEqual(lists(uses).map((l) => l[3]), [[['haste', 1]], [['charm', 3], ['heal', 1]], [detect, ['daze', 1]]]);
+  assert.deepEqual(uses.skipped.map((s) => [s.id, s.why]), [0, 1, 2, 3].map((i) => [`u${i}`, 'uses not 1 or more']));
+  assert.deepEqual(Object.entries(uses.paths).filter(([p]) => /spell_list/.test(p)).map(([p, x]) => [p.replace(/.*spell_list/, ''), x.node]), [['/1/spells/1/count', 'level']]);
   // A cantrip whose name reads like another spell's rank and name is still its own.
   assert.deepEqual(lists(write([add('a', 'charm', { rank: 1 }), add('b', '1 charm', { cantrip: true })])), [[undefined, 1, '1st', [['charm', 1]]], [true, 1, '(1st)', [detect, ['1 charm', 1]]]]);
   // One cantrip twice: once, at the higher rank, whichever comes first.

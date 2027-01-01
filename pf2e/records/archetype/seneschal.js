@@ -2,7 +2,7 @@
 // skill and familiar; "Instead of your patron's lesson" is the patron's hex cantrip and the spell the familiar learns.
 const ref = (name, entry_id, game_id, page, book) => ({ name, entry_id, game_id, version: '1.0', book, page });
 const [LEARNED, TRADITION] = ['spellcasting.witch.learned', 'spellcasting.witch.tradition'];
-const GLAMOUR = 'innate.patrons_glamour.rank';
+const [GLAMOUR, USES] = ['innate.patrons_glamour.rank', 'innate.patrons_glamour.uses'];
 const LESSON = { name: 'Patron’s lesson', at: 'patron/patron' };
 
 export default [
@@ -21,9 +21,9 @@ export default [
     not_encoded: ['Seneschal Witch Dedication: you "can’t choose your familiar or another creature with the minion trait as a charge". Not on the sheet',
     'Seneschal Witch Dedication: "When you cast or Sustain manifest will, as long as your charge is within 30 feet, you can choose to center the spell’s emanation on your charge instead of yourself." Not on the sheet'] },
   // Patron's Glamour, p. 62. A witch's cantrips are at half their level rounded up. Print gives no number of uses, and innate
-  // spells are "usually once per day" (Player Core p. 298).
-  { entry_id: '79aeebe2-d474-4be0-854e-1443ad7e0c82', nodes: { [GLAMOUR]: { base: 1 } },
-    effects: [{ target: 'spells.innate', op: 'add', entry: { id: 'witch:illusory_disguise', name: 'illusory disguise', tradition: { list: TRADITION }, rank: GLAMOUR, aonid: 1568,
+  // spells are "usually once per day" (Player Core p. 298); the uses are a node, so a table that rules otherwise can change them.
+  { entry_id: '79aeebe2-d474-4be0-854e-1443ad7e0c82', nodes: { [GLAMOUR]: { base: 1 }, [USES]: { base: 1 } },
+    effects: [{ target: 'spells.innate', op: 'add', entry: { id: 'witch:illusory_disguise', name: 'illusory disguise', tradition: { list: TRADITION }, rank: GLAMOUR, uses: USES, aonid: 1568,
       ref: { game_id: '0c3b5406b49762677fd83b61369d327b', entry_id: '70cf6e08-0ca0-4103-ad46-ed8433e12f9f', version: '1.0' } } },
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ target: GLAMOUR, value: n, level: 2 * n + 1, bonus_type: 'spell_rank' }))],
     not_encoded: ['Patron\'s Glamour: "you can use it only to disguise yourself as the humanoid representation of your patron. Detection spells of lower rank than this illusory disguise give your patron’s information rather than your own." Not on the sheet'] },

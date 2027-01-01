@@ -377,6 +377,11 @@ test('Patron\'s Glamour (War of Immortals p. 62): illusory disguise, once per da
   for (let level = 1; level <= 20; level++) assert.deepEqual(innate(level), [['Occult', [[undefined, Math.ceil(level / 2), [['illusory disguise', 1, 1568]]]]]], String(level));
   assert.equal(innate(4, STEWARD)[0][0], 'Primal');
   assert.deepEqual(innate(5, SHADOW, 2), innate(5), 'given twice, the rank and the spell are the same');
+  // A person's own bonus changes the uses, as it does any number.
+  const more = witch(SHADOW, { level: 4, more: [[`${CLASS}/class-archetype`, SENESCHAL]], steps: [{ kind: 'give', id: id(50), v: 1, params: { record: refOf(CHARGE[3]) } },
+    { kind: 'give', id: id(51), v: 1, params: { record: { json: { name: 'Mine', effects: [{ target: 'innate.patrons_glamour.uses', value: 2 }] } } } }] });
+  assert.deepEqual([blocks(more).find((b) => b.spells.spell_type === 'Innate Spells').spells.spell_list[0].spells[0].count, more.marks.filter((m) => m.code === 'bad_reference')], [3, []]);
+  assert.deepEqual(Object.entries(more.doc().paths).filter(([p]) => p.endsWith('/spell_list/0/spells/0/count')).map(([, x]) => x.node), ['innate.patrons_glamour.uses']);
 });
 
 test('a Seneschal\'s spell is common and of 1st rank; manifest will is a cantrip; a patron given, or a second one, has no lesson either', () => {

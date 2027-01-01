@@ -441,21 +441,21 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // action per tradition, as pfsrd2-data writes a creature's. "A cantrip is heightened to a spell rank
   // equal to half your level rounded up" (Seer Elf, Player Core p. 47), worked out here. Any other spell has a rank (fc82.94), a number or the node that
   // gives one; so may a cantrip that isn't at that automatic rank (Arcane Sense). An entry without a usable name, tradition, aonid or rank is skipped and reported.
-  // One cantrip twice in a tradition is listed once, at its higher rank. Any other spell is cast once per day for each
-  // entry ("usually once per day", Player Core p. 298), so twice at one rank is a count of 2.
+  // One cantrip twice in a tradition is listed once, at its higher rank. Any other spell is cast once per day ("usually once
+  // per day", Player Core p. 298) unless its uses say otherwise, a number or a node as rank is; twice at one rank, they add up.
   // tradition: { list } (fc82.93) is the one tradition on that list, a Witch's patron's; none or two name none, as for its own spells.
   const innate = {};
   const given = (t) => { const on = result.held?.[t?.list] ?? []; return t?.list === undefined ? t : on.length === 1 ? on[0].id : undefined; };
   const rank = Math.ceil(value('level') / 2);
-  const rankOf = (x) => (x.rank === undefined && x.cantrip === true ? rank : typeof x.rank === 'string' && has.has(x.rank) ? value(x.rank) : x.rank);
-  for (const e of (result.held?.['spells.innate'] ?? []).map((x) => ({ ...x, tradition: given(x.tradition), rank: rankOf(x) }))) {
+  const read = (x) => (typeof x === 'string' && has.has(x) ? value(x) : x);
+  for (const e of (result.held?.['spells.innate'] ?? []).map((x) => ({ ...x, tradition: given(x.tradition), rank: x.rank === undefined && x.cantrip === true ? rank : read(x.rank), count: x.uses === undefined || x.cantrip === true ? 1 : read(x.uses), node: x.cantrip === true || !has.has(x.uses) ? undefined : x.uses }))) {
     const why = typeof e.name !== 'string' || e.name.trim() === '' ? 'no name'
-      : !TRADITIONS.includes(e.tradition) ? 'no tradition' : !Number.isInteger(e.aonid) ? 'no aonid' : !(Number.isInteger(e.rank) && e.rank >= 1 && e.rank <= 10) ? 'no rank from 1 to 10' : undefined;
+      : !TRADITIONS.includes(e.tradition) ? 'no tradition' : !Number.isInteger(e.aonid) ? 'no aonid' : !(Number.isInteger(e.rank) && e.rank >= 1 && e.rank <= 10) ? 'no rank from 1 to 10' : !(Number.isInteger(e.count) && e.count >= 1) ? 'uses not 1 or more' : undefined;
     if (why) { skipped.push({ list: 'spells.innate', id: e.id, why }); continue; }
     const m = (innate[e.tradition] ??= new Map());
     const key = `${e.cantrip === true ? 'cantrip' : e.rank} ${e.name.toLowerCase()}`;
     const had = m.get(key);
-    m.set(key, !had ? { ...e, count: 1 } : e.cantrip === true ? { ...had, rank: Math.max(had.rank, e.rank) } : { ...had, count: had.count + 1 });
+    m.set(key, !had ? e : e.cantrip === true ? { ...had, rank: Math.max(had.rank, e.rank) } : { ...had, count: had.count + e.count, node: undefined }); // two sources' sum is no one node's
   }
   // Every tradition's block carries the spell attack and DC (fc82.32), as a printed creature's does.
   const dc = value('spells.innate_dc');
@@ -466,12 +466,12 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
     place(`${where}/spell_attack`, { node: 'spells.innate_attack' });
     sb.offense.offensive_actions.push(section('offensive_action', { name, offensive_action_type: 'spells', spells: section('spells', {
       name, saving_throw: section('save_dc', { dc, text: `DC ${dc}` }), spell_attack: value('spells.innate_attack'), spell_tradition: title(t), spell_type: 'Innate Spells',
-      // Ranks highest first, then the cantrips.
+      // Ranks highest first, then the cantrips. A count from a node has its path, so a host can change it as any number.
       spell_list: [false, true].flatMap((cantrips) => {
         const spells = [...innate[t].values()].filter((e) => (e.cantrip === true) === cantrips);
         return [...new Set(spells.map((e) => e.rank))].sort((a, b) => b - a).map((r) => section('spell_list', { ...(cantrips ? { cantrips } : {}), level: r, level_text: cantrips ? `(${ordinal(r)})` : ordinal(r),
           spells: spells.filter((e) => e.rank === r).map((e) => section('spell', { name: e.name, count: e.count, links: [{ alt: e.name, aonid: e.aonid, 'game-obj': 'Spells', name: e.name, type: 'link' }] })) }));
-      }),
+      }).map((l, i) => { l.spells.forEach((s, j) => { const { node } = innate[t].get(`${l.cantrips ? 'cantrip' : l.level} ${s.name.toLowerCase()}`); if (node) place(`${where}/spell_list/${i}/spells/${j}/count`, { node }); }); return l; }),
     }) }));
   }
 
