@@ -139,7 +139,7 @@ test('senses, familiars and rules with no number', () => {
   assert.ok(on('4a4f').doc().json.character.familiar, 'Animal Accomplice');
   for (const [start, name] of [['6c2d', 'Dwarven Doughtiness'], ['1b06', 'Rock Runner'], ['350b', 'Defy the Darkness'], ['5ae5', 'Animal Elocutionist'], ['8b0e', 'Vandal'], ['73fc', 'Junk Tinker'], ['1531', 'Very Sneaky']]) assert.ok(says(on(start), name), name);
   assert.match(says(on('c971'), "Stonemason's Eye"), /mechanical traps made of stone or hidden within stone/);
-  for (const [start, name, what] of [['4e95', 'Dwarven', 'all uncommon weapons with the dwarf'], ['6789', 'Gnome', 'kukris and all uncommon weapons with the gnome'], ['19bd', 'Goblin', 'all uncommon weapons with the goblin'], ['0520', 'Elven', 'all uncommon weapons with the elf']])
+  for (const [start, name, what] of [['4e95', 'Dwarven', 'all uncommon weapons with the dwarf'], ['6789', 'Gnome', 'kukris and all uncommon weapons with the gnome'], ['19bd', 'Goblin', 'all uncommon weapons with the goblin'], ['0520', 'Elven', 'all uncommon weapons with the elf'], ['2043', 'Halfling', 'all uncommon weapons with the halfling'], ['c51d', 'Orc', 'all uncommon weapons with the orc']])
     assert.equal(says(on(start), `${name} Weapon Familiarity`), `You gain access to ${what} trait.`);
   assert.ok(on('a49c').applications.some((a) => a.path === `${id(1)}/ride`), 'Rough Rider');
 });
@@ -185,6 +185,7 @@ test('Adapted Cantrip and Adaptive Adept: another tradition\'s spell among each 
   assert.deepEqual([bard.graph.resolve('spellcasting.bard.cantrips'), bard.graph.resolve('spellcasting.bard.cantrip_picks')], [5, 4], 'five known, one of them this');
   // A Fighter has no spells of a class: nothing to choose but the tradition.
   const none = on(['53c9', 'f7c7']);
+  for (const n of ['Adapted Cantrip', 'Adaptive Adept']) assert.ok(none.not_encoded.some((x) => x.rules.some((l) => l.startsWith(`${n}: only a Bard, Cleric`))), n);
   assert.deepEqual(none.open.filter((x) => x.startsWith(id(1)) || x.startsWith(id(2))), [`${id(1)}/tradition`]);
 });
 
@@ -200,6 +201,12 @@ test('Burn It!: a bomb\'s fire damage by its level, and any persistent fire dama
   const added = (json, variant) => { const [a, b] = ['5cfa', '6c2d'].map((s) => flats(s, json, variant)); return a.map((x, i) => x - b[i]).filter((x, i) => i < 3); };
   // Main, persistent, splash: 1st, 3rd, 11th and 17th level.
   for (const [grade, main] of [['Lesser', 1], ['Moderate', 1], ['Greater', 2], ['Major', 4]]) assert.deepEqual(added(FIRE, `Alchemist's Fire (${grade})`), [main, 1, 0], grade);
+  // Bottled Sunlight's fire is additional, after its positive and splash damage. A bomb with only persistent and splash fire (Tallow Bomb).
+  assert.deepEqual(added(read('equipment/book_of_the_dead/bottled_sunlight'), 'Bottled Sunlight (Major)'), [0, 0, 4]);
+  const TALLOW = JSON.parse(JSON.stringify(FIRE));
+  Object.assign(TALLOW, { name: 'Tallow', 'game-id': 'made-tallow', 'entry-id': 'made-tallow' });
+  TALLOW.stat_block.variants = [{ name: 'Tallow (Major)', level: 17, text: 'The bomb deals 4d4 persistent fire damage and 4 fire splash damage.' }];
+  assert.deepEqual(added(TALLOW, 'Tallow (Major)').slice(0, 2), [4, 0]);
   assert.ok(added(ACID, 'Acid Flask (Major)').every((x) => x === 0), 'acid');
 });
 

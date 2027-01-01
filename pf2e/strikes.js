@@ -150,11 +150,12 @@ export function strikeRules(json, strikes) {
       out.effects.push({ target: `${n}.damage.${components.length}.count`, from: `${n}.sneak_attack` }, { target: `${n}.sneak_attack`, compute: SNEAK_ATTACK, args: { qualifies, die: `${n}.damage.0.die`, ...(max ? { max } : {}) } });
       components.push({ count: 0, die: 6, flat: 0, type: 'precision', against: OFF_GUARD, needs: `${n}.sneak_attack`, ...data });
     }
-    // The item's bonus is to its damage once: the main fire damage, not the splash.
-    for (const [i, c] of components.entries()) {
-      const value = c.type !== 'fire' ? 0 : c.persistent ? 1 : mode.attack_only && c.main ? Math.max(1, Math.floor((mode.item_level ?? 0) / 4)) : 0;
-      if (value) out.effects.push({ target: `${n}.damage.${i}.flat`, value, bonus_type: 'status', if_on: [BURN_IT] });
-    }
+    // The bomb's bonus is to its damage once: its fire damage (Bottled Sunlight's is additional), persistent if that's all it has (a Tallow Bomb),
+    // never the splash. Both bonuses are status, so on one component the higher counts.
+    const burn = (i, value) => out.effects.push({ target: `${n}.damage.${i}.flat`, value, bonus_type: 'status', if_on: [BURN_IT] });
+    const fire = [...components.entries()].filter(([, c]) => c.type === 'fire' && !c.splash);
+    for (const [i, c] of fire) if (c.persistent) burn(i, 1);
+    if (mode.attack_only && fire.length) burn((fire.find(([, c]) => !c.persistent) ?? fire[0])[0], Math.max(1, Math.floor((mode.item_level ?? 0) / 4)));
     out.damage[`${n}.damage`] = { components };
     out.effects.push(
       finesse ? { target: `${n}.attack`, compute: FINESSE, bonus_type: 'ability' } : { target: `${n}.attack`, from: `attributes.${attackAttr}`, bonus_type: 'ability' },

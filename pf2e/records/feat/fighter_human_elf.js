@@ -6,6 +6,7 @@ import { familiarity, innateCantrip, RECALL_KNOWLEDGE, TRADITIONS } from '../../
 // Adapted Cantrip's and Adaptive Adept's spell goes with the class's own: one choice for each class that casts, there only for yours.
 const ADAPTED = 'feat.adapted_cantrip.tradition';
 const CASTERS = { bard: 'a31a72bd-2bec-4dde-bfff-349c08543f3e', cleric: '4edaa52d-92a0-45d9-8ad2-095324a2b43f', druid: '823fe315-d9ee-4184-9705-e940a65cbe7c', witch: '83e0336b-a7d3-4454-849c-053f085db34e', wizard: '94e5a738-8fdf-490d-9fa2-b5b381132730' };
+const ONLY_THESE = 'only a Bard, Cleric, Druid, Witch or Wizard picks the spell here. For any other class it isn\'t on the sheet';
 const CASTING = { nodes: Object.fromEntries(Object.keys(CASTERS).map((c) => [`feat.{app}.${c}`, { base: 0 }])),
   effects: Object.entries(CASTERS).map(([c, entry_id]) => ({ target: `feat.{app}.${c}`, value: 1, if_on: [entry_id] })) };
 const adapted = (id, from, text) => Object.keys(CASTERS).map((c) => ({ id: `${id}-${c}`, level: 1, count: { node: `feat.{app}.${c}` },
@@ -105,10 +106,11 @@ export default [
     effects: [...CASTING.effects, { target: 'spellcasting.bard.cantrip_picks', value: -1, if_on: [CASTERS.bard] }],
     choices: [{ id: 'tradition', level: 1, options: TRADITIONS.map((t) => ({ id: t, when: { node: `tradition.${t}`, max: 0, off: "your class's own tradition" } })),
       text: 'Choose one cantrip from a magical tradition other than your own.', effects: [{ target: ADAPTED, op: 'add', entry: { id: '{pick}' } }] },
-    ...adapted('cantrip', { traits: ['cantrip'] }, 'If you prepare spells, you can choose this spell when you prepare your cantrips, in addition to your other options. If you have a spell repertoire, replace one of your cantrips known with the chosen spell. You can cast this cantrip as a spell of your class’s tradition.')] },
+    ...adapted('cantrip', { traits: ['cantrip'] }, 'If you prepare spells, you can choose this spell when you prepare your cantrips, in addition to your other options. If you have a spell repertoire, replace one of your cantrips known with the chosen spell. You can cast this cantrip as a spell of your class’s tradition.')],
+    not_encoded: [`Adapted Cantrip: ${ONLY_THESE}`] },
   { entry_id: 'f7c7acc5-c141-4cf5-a979-d310a2634fa8', nodes: { [ADAPTED]: { list: true }, ...CASTING.nodes }, effects: CASTING.effects,
     choices: adapted('spell', { level: { max: 1 } }, 'Choose a cantrip or 1st-rank spell from the same magical tradition as your cantrip from Adapted Cantrip. You can cast this spell as a spell of your class’s magical tradition.'),
-    not_encoded: ['Adaptive Adept: "If you choose a 1st-rank spell, you don’t gain access to the heightened versions of that spell". The sheet doesn\'t stop you preparing it in a higher slot or making it a signature spell',
+    not_encoded: [`Adaptive Adept: ${ONLY_THESE}`, 'Adaptive Adept: "If you choose a 1st-rank spell, you don’t gain access to the heightened versions of that spell". The sheet doesn\'t stop you preparing it in a higher slot or making it a signature spell',
       'Adaptive Adept: a repertoire gains the spell, "just like the cantrip from Adapted Cantrip", which replaces one. Print doesn\'t say if this one does too. The sheet adds it; ask your GM'] },
   // Point Blank Stance, p. 140.
   { entry_id: '82b886b1-9232-48e8-bf5e-84b7ff8b553d',
