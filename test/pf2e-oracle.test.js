@@ -266,9 +266,12 @@ test('Gifted Power: one more slot of the highest rank, for the mystery\'s grante
     const printed = MYSTERIES[mystery].subclass.sections.find((s) => s.name.startsWith('Granted'));
     const [slot, ...rest] = extra(later('gifted_power', { mystery }));
     assert.deepEqual([slot.name, slot.slots, slot.rank, rest], ['Gifted Power', 1, 5, []], mystery);
-    const ranked = [...printed.text.matchAll(/\d(?:st|nd|rd|th):? \*([^*]+)\*/g)].map((m) => m[1]);
+    const ranked = [...printed.text.matchAll(/(\d)(?:st|nd|rd|th):? \*([^*]+)\*/g)].filter((m) => Number(m[1]) <= 5).map((m) => m[2]);
     assert.deepEqual([slot.spells.map((s) => s.name), ranked.length > 0], [ranked, true], mystery);
     assert.equal(extra(later(null, { mystery })), undefined);
   }
+  // The Blight's toxic cloud is 5th rank, so it's in the slot from 9th level.
+  const cloud = (level) => extra(oracle({ level, mystery: 'blight', more: [[at('oracle-feat-6'), refOf(LATER.gifted_power)]] }))[0].spells.some((s) => s.name === 'toxic cloud');
+  assert.deepEqual([6, 8, 9].map(cloud), [false, false, true]);
   assert.deepEqual([later('gifted_power').n('spellcasting.oracle.slots.5'), later(null).n('spellcasting.oracle.slots.5')], [4, 4], 'not in the count of the repertoire\'s picks');
 });

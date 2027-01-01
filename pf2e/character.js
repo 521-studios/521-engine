@@ -264,12 +264,12 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
     const rank = highest(slots);
     return n > 0 && rank > 0 && spells.length ? { font: { slots: n, rank, spells: spells.map((e) => e.name) } } : {};
   };
-  // Slots a feat adds at the highest rank for the spells it names (fc82.107: Divine Evolution), on the list <class>.extra_slots. Never
+  // Slots a feat adds at the highest rank for the spells it names (fc82.107: Divine Evolution), on the list <class>.extra_slots; not one whose own rank is higher. Never
   // 10th: print keeps those slots from abilities that give more.
   const named = (x) => typeof x?.name === 'string' && x.name.trim() !== '';
   const holdsSpells = (e) => named(e) && Number.isInteger(e.slots) && e.slots > 0 && Array.isArray(e.spells) && e.spells.length > 0 && e.spells.every(named);
   const extraSlots = (node, slots) => (highest(slots) === 0 ? [] : (result.held?.[`${node}.extra_slots`] ?? []).filter(holdsSpells)
-    .sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id)).map((e) => ({ ...e, rank: highest(slots) })));
+    .sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id)).map((e) => ({ ...e, rank: highest(slots), spells: e.spells.filter((s) => !(s.rank > highest(slots))) })));
   // Each spellcasting class's numbers (fc82.42), in the classes' order: what print gives, and the slots of each rank it has. Not a
   // class crossed out whole; one picked twice is listed once. A homemade record's own node can have no data.
   const casters = applications.filter((a) => a.record.type === 'class' && typeof a.record.name === 'string' && !crossedOut.has(a.path));

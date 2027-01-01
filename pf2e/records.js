@@ -567,7 +567,7 @@ function mysteryRules(published) {
     const part = MYSTERY_PARTS[x.name] ?? x.name;
     if (part === 'Granted Spells') {
       const given = givenSpells(x, /^cantrip/.test(words) ? words : `cantrip: ${words}`, { list: 'spellcasting.oracle.learned', say, noted: (spell, note, level) => ({ ...text(`granted_${entryId(spell)}`, `Granted Spell (${spellName(spell)})`, note), level }) });
-      const spells = given.filter((e) => e.target === 'spellcasting.oracle.learned' && !e.entry.traits).map((e) => ({ name: e.entry.name.toLowerCase(), aonid: e.entry.aonid }));
+      const spells = given.filter((e) => e.target === 'spellcasting.oracle.learned' && !e.entry.traits).map((e) => ({ name: e.entry.name.toLowerCase(), aonid: e.entry.aonid, rank: e.entry.level }));
       effects.push(...given, ...(spells.length ? [{ target: 'spellcasting.oracle.extra_slots', op: 'add', if_on: [GIFTED_POWER], entry: { id: 'gifted_power', name: 'Gifted Power', slots: 1, spells } }] : []));
     }
     else if (part === 'Revelation Spells') {
