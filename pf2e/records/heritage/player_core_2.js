@@ -1,9 +1,9 @@
-// The heritages of Player Core 2's ancestries: the Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk, Ratfolk, Tengu and Tripkee (pp. 9-37, fc82.114). Each was read in full, and compared with
+// The heritages of Player Core 2's ancestries: the Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk, Ratfolk, Tengu and Tripkee, and the versatile Dragonblood and Duskwalker (pp. 9-48, fc82.114). Each was read in full, and compared with
 // Archives of Nethys on 2027-01-01.
 import { ANCESTRY_RULES } from '../../ancestries.js';
 import { innateCantrip } from '../../rules.js';
 
-const { SAVES, afflictions, better, betterAfflictions, circumstance, DARKVISION, SCENT, innateSpell, replaced, resistance, saves, says, COLD, COMBAT_CLIMBER, TERRAIN_STALKER } = ANCESTRY_RULES;
+const { SAVES, afflictions, better, betterAfflictions, circumstance, DARKVISION, DRAGONBLOOD, LOW_LIGHT_OR_DARK, SCENT, innateSpell, replaced, resistance, saves, says, COLD, COMBAT_CLIMBER, TERRAIN_STALKER } = ANCESTRY_RULES;
 const attack = (id) => ({ id, ref: { id: `pf2e:heritage-attack:${id}` } });
 const DIEHARD = { name: 'Diehard', entry_id: '3885f116-af47-4f6b-b236-50ad6e8860f4', game_id: '7997399761c0c033bf148403c9380631', version: '1.0', book: 'Player Core', page: 254 };
 const GROUP_COERCION = { name: 'Group Coercion', entry_id: '1fb06cb4-0abd-4f3b-954f-98212d49969a', game_id: '2476b3636cba0229a9ea1ddbf74baa0d', version: '1.0', book: 'Player Core', page: 256 };
@@ -11,6 +11,7 @@ const RIDE = { name: 'Ride', entry_id: '86462661-9423-4541-aeda-34e37b8ce5b7', g
 
 // Elementheart's benefactors: "cold for air, electricity for earth, fire for fire, sonic for metal, acid for water, or poison for wood".
 const ELEMENTS = [['air', 'Air', 'cold'], ['earth', 'Earth', 'electricity'], ['fire', 'Fire', 'fire'], ['metal', 'Metal', 'sonic'], ['water', 'Water', 'acid'], ['wood', 'Wood', 'poison']];
+const versatile = (id, name) => ['traits', 'ancestry.feat_traits'].map((target) => ({ target, op: 'add', entry: { id, name } }));
 
 export default [
   // Catfolk, p. 9.
@@ -172,4 +173,16 @@ export default [
   { entry_id: '65aabcb3-39a9-461c-a23a-68ddb1dab270', effects: [{ target: 'hp_max', value: 2 }, ...afflictions()] },
   // Windweb.
   { entry_id: 'cfeac6b2-5023-46f5-9dff-7f4cb1aadd9d', effects: [says('windweb_tripkee', 'Windweb Tripkee', 'As long as you have one hand free, you take no falling damage, regardless of the distance you fall.')] },
+
+  // Versatile: Dragonblood, p. 44, and Duskwalker, p. 48 (Dhampir is in dhampir.js). Draconic, which print adds to the additional languages, is a common
+  // language, so every ancestry's choice has it.
+  { entry_id: 'c25cfa1e-5f99-4507-a4f2-24c45c5962d1', nodes: DRAGONBLOOD.NODES, effects: [...versatile('dragonblood', 'Dragonblood'),
+    ...better(SAVES, 'dragonblood', 'When you roll a success on a saving throw against a fear effect, you get a critical success instead.', { traits: ['fear'] })],
+    choices: [{ id: 'exemplar', level: 1, optional: true, text: 'You can choose your exemplar when you create your character, but are only required to choose one when you select a feat or other option that requires you to have one (such as Breath of the Dragon).',
+      options: DRAGONBLOOD.DRAGONS.map(([name, tradition, type, save]) => ({ id: name.toLowerCase(), name, when: { node: `dragonblood.fits.${tradition}`, min: 1, off: `your lineage isn't ${tradition}` }, effects: [
+        says('draconic_exemplar', `Draconic Exemplar (${name})`, `Its tradition is ${tradition}, and its dragon breath is a cone of ${type} damage with a ${save} save.`),
+        { ...says('breath_of_the_dragon', 'Breath of the Dragon', `Yours is a 15-foot cone of ${type} damage with a basic ${save} save, and has the ${type} trait if there is one.`), if_on: [DRAGONBLOOD.BREATH] },
+        { ...(type === 'bludgeoning' ? { target: 'dragonblood.other_resistance', value: 1 } : resistance(type)), if_on: [DRAGONBLOOD.RESISTANCE] }] })) }],
+    not_encoded: ['Dragonblood: "If you choose a dragon from a different source, work with your GM to determine if you have access to it." Only the eight in Player Core 2\'s table are offered'] },
+  { entry_id: '827e72ed-4bac-4fb5-bf4d-22280f7fdd97', effects: [...versatile('duskwalker', 'Duskwalker'), LOW_LIGHT_OR_DARK, says('duskwalker', 'Duskwalker', 'Neither your body nor your spirit can ever become undead.')] },
 ];

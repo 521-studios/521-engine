@@ -1,18 +1,27 @@
 // The ancestry feats of Player Core 2's ancestries, levels 1 to 5: the Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk, Ratfolk, Tengu and
-// Tripkee (pp. 10-38, fc82.114). Each was read in full, and
+// Tripkee, and the versatile Dhampir, Dragonblood and Duskwalker (pp. 10-49, fc82.114). Each was read in full, and
 // compared with Archives of Nethys on 2027-01-01; those that need nothing on the sheet are in review/no_rules.js, and the Kobold's snare feats in snares.js.
 import { ANCESTRY_RULES } from '../../ancestries.js';
 import { ALCHEMICAL_CRAFTING, FORMULAS } from '../../alchemy.js';
+import { DEX_LOST, PER_DIE, UNLESS_NODE } from '../../modules.js';
 import { weaponId } from '../../strikes.js';
 import { FAMILIAR, familiarity, innateCantrip } from '../../rules.js';
 
-const { SAVES, afflictions, better, betterAfflictions, DARKVISION, SCENT, circumstance, innateSpell, instead, lore, replaced, says, trained, ADDITIONAL_LORE, COMBAT_CLIMBER, TERRAIN_STALKER, KHOLO, LIZARDFOLK, RATFOLK, IMPROVED, improves } = ANCESTRY_RULES;
+const { SAVES, afflictions, better, betterAfflictions, DARKVISION, DRAGONBLOOD, LOW_LIGHT_OR_DARK, SCENT, resistance, circumstance, innateSpell, instead, lore, replaced, says, trained, ADDITIONAL_LORE, COMBAT_CLIMBER, TERRAIN_STALKER, KHOLO, LIZARDFOLK, RATFOLK, IMPROVED, improves } = ANCESTRY_RULES;
 const HOBNOBBER = { name: 'Hobnobber', entry_id: '1463f1a7-56f2-4ff0-bb67-4d16919bd477', game_id: 'cf6ef4e11e7cbf966a9a73bc6654ad63', version: '1.0', book: 'Player Core', page: 256 };
 const ADOPTED_ANCESTRY = { name: 'Adopted Ancestry', entry_id: '8c341888-6206-455c-bd9e-bc1249e2388d', game_id: 'c3a3b9c3f73a60b0dc7cab4bc10a55f1', version: '1.0', book: 'Player Core', page: 252 };
 const STEADY_BALANCE = { name: 'Steady Balance', entry_id: '74efa557-c617-4b86-b36c-fc2fb1d97122', game_id: '8c89b32e0d30bc63004fb74e2f95d521', version: '1.0', book: 'Player Core', page: 263 };
 const ARMAMENTS = [['claws', 'Claws'], ['fangs', 'Fangs'], ['tail', 'Tail']];
 const CLIFFSCALE = 'aab8cf5f-61a3-4aef-b9bb-3502803690ea';
 const WETLANDER = '2eb21a6e-19d2-4ebc-84ee-2ebed38668a9';
+const AT_FIRST = "\"You can select this feat only at 1st level, and you can't retrain into or out of this feat.\" The sheet doesn't check it";
+const MOUNTAIN_STANCE = '21c7c4cc-d859-4336-a93e-6157d4d6e975';
+const LINEAGE = '"You can have only one lineage feat. You can select a lineage feat only at 1st level, and you can’t retrain into or out of these feats." The sheet doesn\'t check it';
+const ASPECTS = [['claw', 'Claw'], ['jaws', 'Jaws'], ['tail', 'Tail']];
+// A Dragonblood's lineage: trained in its skill, and an exemplar of another tradition no longer fits.
+const lineage = (tradition, skill, { effects = [], grants = [], lines = [] }) => ((r) => ({ entry_id: DRAGONBLOOD.LINEAGES[tradition], ...r, nodes: { ...r.nodes, ...DRAGONBLOOD.NODES }, grants, not_encoded: [`${tradition[0].toUpperCase()}${tradition.slice(1)} Dragonblood: ${LINEAGE}`, ...lines],
+  effects: [...r.effects, ...Object.keys(DRAGONBLOOD.LINEAGES).filter((t) => t !== tradition).map((t) => ({ target: `dragonblood.fits.${t}`, value: -1 })), ...effects] }))(
+  replaced([skill], { text: `If you would automatically become trained in ${skill[0].toUpperCase()}${skill.slice(1)} (from your background or class, for example), you instead become trained in a skill of your choice.` }));
 const STICKYTOE = '82678dab-baf1-4a90-b395-8b93e868383e';
 // The sword group's martial and advanced weapons in pfsrd2-data on 2027-01-01: a simple one needs no familiarity.
 const SWORDS = ('Aldori Dueling Sword|Asp Coil|Bastard Sword|Bladesweeper|Butterfly Sword|Buugeng|Chain Sword|Dandpatta|Dogslicer|Elven Curve Blade|Explosive Dogslicer|Exquisite Sword Cane|Falcata|Falchion|Gladius|Greatsword|Gun Sword|Hook Sword|Jiu Huan Dao|Kalis|Katana|Khopesh|Liuyedao|Longsword|Machete|Nodachi|Piercing Wind|Polytool|Rapier|Rapier Pistol|Rhoka Sword|Sawtooth Saber|Scimitar|Shortsword|Sickle-Saber|Spiral Rapier|Sword Cane|Talwar|Temple Sword|Tengu Gale Blade|Triggerbrand|Umbrella Injector|Wakizashi|Wish Blade|Zulfikar').split('|');
@@ -201,4 +210,79 @@ export default [
   { entry_id: '0de60ce1-4525-4c0a-a652-4ed773264a0a', effects: [[10, 'if_off'], [20, 'if_on']].map(([value, when]) => ({ target: 'speed.climb', value, bonus_type: 'speed', [when]: [STICKYTOE] })) },
   lore('e9c54601-3eef-44e4-b64b-233e94c56c8f', ['nature', 'stealth'], 'tripkee_lore', 'Tripkee Lore', 'If you would automatically become trained in one of those skills, you instead become trained in a skill of your choice.'),
   familiarity('5df7e171-c884-4ebc-a5ef-2b2b792e9ed4', 'Tripkee Weapon Familiarity', 'tripkee', ['blowgun', 'dart', 'hatchet', 'scythe', 'shortbow']),
+
+  // Dhampir, p. 43.
+  // Enthralling Allure: "Its spell rank is equal to half your level rounded up", 1 more at every odd level.
+  { entry_id: '0df5100a-2ad7-4b39-9616-4d5d7e396941', nodes: { 'innate.enthralling_allure': { base: 0 } },
+    effects: [...[1, 3, 5, 7, 9, 11, 13, 15, 17, 19].map((level) => ({ target: 'innate.enthralling_allure', value: 1, level })),
+      innateSpell('charm', 'divine', 1463, '28f057b5-aebf-48b6-b989-6a2be9029be9', 'da154951c0bfc5a4a5b3f289980026dd', { rank: 'innate.enthralling_allure' }),
+      says('enthralling_allure', 'Enthralling Allure', "Its spell rank is equal to half your level rounded up, but it doesn't increase its duration or number of targets at 4th and 8th rank.")] },
+  // Eyes of Night; the Duskwalker's Gravesight, p. 49.
+  ...[['0d881ec9-3400-43d6-a879-66e7ab6349ed', 'Eyes of Night'], ['d189c1ce-dda3-44c5-b044-e2f889dd6219', 'Gravesight']].map(([entry_id, name]) => ({ entry_id, effects: [DARKVISION], not_encoded: [`${name}: ${AT_FIRST}`] })),
+  { entry_id: 'e4269d0c-79aa-425b-bd51-20dba5e19599', grants: [{ id: 'fangs', level: 1, ref: { id: 'pf2e:feat-attack:dhampir_fangs' } }] },
+  // Necromantic Physiology.
+  { entry_id: '23e66f4e-47d8-46b1-a409-381c56a8d2d6', effects: [...SAVES.map((s) => circumstance(`saves.${s}`, 2, { against: 'diseases' })),
+    ...better(SAVES, 'necromantic-physiology', 'If you roll a success on a saving throw against a disease, you get a critical success instead.', { traits: ['disease'] })],
+    not_encoded: ["Necromantic Physiology: \"if you roll a critical failure on the save you get a failure instead\" isn't applied when you have another such ability"] },
+  // Straveika.
+  { entry_id: '68bdc810-165a-4ed9-87a9-f580e5576065', effects: [circumstance('perception', 1, { situation: 'to Sense Motive, and for your DC against attempts to Lie to you' })], not_encoded: [`Straveika: ${LINEAGE}`] },
+  // Svetocher.
+  ((r) => ({ entry_id: '25b5c184-2512-43ac-b99e-82f739c6ad12', ...r, not_encoded: ['Svetocher: "When you have the drained condition, calculate the penalty to your Fortitude saves and your Hit Point reduction as though the condition value were 1 lower." Drained takes its whole value on the sheet', `Svetocher: ${LINEAGE}`] }))(
+    replaced(['diplomacy'], { text: 'If you would automatically be trained in it, you instead become trained in a skill of your choice.' })),
+  // Undead Slayer: "equal to the number of weapon damage dice for the Strike", double against a vampire. Both are circumstance bonuses, so the higher counts.
+  { entry_id: '64e8c871-1fdf-4336-b92c-d6201a7ef6f0', effects: [[1, 'undead creatures'], [2, 'undead creatures with the vampire trait']].map(([by, against]) => ({ target: 'strikes.*.*.damage.0.flat', where: { main: true }, compute: PER_DIE, args: { by }, bonus_type: 'circumstance', against })) },
+  lore('1d9db11f-6e17-43d5-958d-8a47547c2b66', ['religion', 'society'], 'vampire_lore', 'Vampire Lore'),
+  // Voice of the Night.
+  { entry_id: 'f916aa53-1823-49bc-9e57-1d4534a9c1c1', effects: [circumstance('skills.diplomacy', 1, { situation: 'to Make an Impression on bats, rats, and wolves' }),
+    says('voice_of_the_night', 'Voice of the Night', 'You can ask questions of, receive answers from, and use the Diplomacy skill with bats, rats, and wolves.')] },
+
+  // Dragonblood, pp. 45-47. The exemplar is the heritage's choice; what it gives a feat is there.
+  // Breath of the Dragon.
+  { entry_id: DRAGONBLOOD.BREATH, not_encoded: ["Breath of the Dragon: it needs a draconic exemplar, which you choose on your heritage. The sheet doesn't ask for it, and doesn't work out the damage by level or the DC, the higher of your class DC and spell DC"] },
+  // Draconic Aspect, and Deadly Aspect, which gives its attack deadly d8: each attack has a version with it.
+  { entry_id: 'a6c64551-5239-42ce-9497-21b786c6db15', nodes: Object.fromEntries(ASPECTS.flatMap(([id]) => ['draconic', 'deadly'].map((v) => [`feat.{app}.${v}_${id}`, { base: 0 }]))),
+    choices: [{ id: 'attack', level: 1, text: 'You gain your choice of one of the following unarmed attacks.', options: ASPECTS.map(([id, name]) => ({ id, name,
+      effects: [['draconic', 'if_off'], ['deadly', 'if_on']].map(([v, when]) => ({ target: `feat.{app}.${v}_${id}`, value: 1, [when]: [DRAGONBLOOD.DEADLY] })) })) }],
+    grants: ASPECTS.flatMap(([id]) => ['draconic', 'deadly'].map((v) => ({ id: `${v}-${id}`, level: 1, shown_while: `feat.{app}.${v}_${id}`, ref: { id: `pf2e:feat-attack:${v}_${id}` } }))),
+    not_encoded: ["Draconic Aspect: \"You can select this feat only at 1st level, and you can't retrain into or out of this feat, nor can you change the type of attack you gained.\" The sheet doesn't check it"] },
+  { entry_id: DRAGONBLOOD.DEADLY, effects: [says('deadly_aspect', 'Deadly Aspect', 'The unarmed attack you gained from Draconic Aspect gains the deadly d8 trait.')] },
+  // Draconic Resistance.
+  { entry_id: DRAGONBLOOD.RESISTANCE, nodes: DRAGONBLOOD.NODES, effects: [says('draconic_resistance', 'Draconic Resistance', 'Double this resistance against damage of that type dealt to you by dragons.')],
+    choices: [{ id: 'damage', level: 1, count: { node: 'dragonblood.other_resistance' }, options: ['bludgeoning', 'acid', 'cold', 'fire', 'electricity', 'sonic'], effects: [resistance('{pick}')], // "can": its own type may be kept
+      text: 'If your draconic exemplar is associated with bludgeoning, piercing, or slashing damage, instead of gaining resistance to that type you can choose acid, cold, fire, electricity, or sonic.' }],
+    not_encoded: ["Draconic Resistance: it needs a draconic exemplar, which you choose on your heritage. The sheet doesn't ask for it"] },
+  { entry_id: '4f7be117-3efe-4e25-a763-2cb42a57f9f1', effects: [SCENT],
+    not_encoded: ["Draconic Scent: \"At their discretion, the GM might double this range if you're downwind from the creature or halve this range if you're upwind.\" The sheet shows 30 feet"] },
+  { entry_id: 'bb64ca9c-5eeb-4703-a01c-867ab018c177', effects: [LOW_LIGHT_OR_DARK] },
+  lore('38928cce-69d2-4c21-bfae-3431207479a0', ['diplomacy', 'intimidation'], 'dragon_lore', 'Dragon Lore'),
+  // The four lineages.
+  lineage('arcane', 'arcana', { grants: [{ id: 'arcane-sense', level: 1, feat_kind: 'skill', ref: { name: 'Arcane Sense', entry_id: '373aef72-ada1-4d49-9d9f-1f1b2b497e35', game_id: 'eec99f2d8b4c118a788b6387061e7144', version: '1.0', book: 'Player Core', page: 252 } }] }),
+  lineage('divine', 'religion', { effects: [circumstance('perception', 1, { situation: 'for initiative' })],
+    lines: ["Divine Dragonblood: its +1 also counts when you roll a skill for initiative, such as Stealth; it's shown on Perception only"] }),
+  lineage('occult', 'occultism', { grants: [{ id: 'oddity-identification', level: 1, feat_kind: 'skill', ref: { name: 'Oddity Identification', entry_id: '64c5a043-0839-4b53-9d32-9af5af07ccc2', game_id: '716b99aecb69307498ed085ffd195bff', version: '1.0', book: 'Player Core', page: 259 } }] }),
+  lineage('primal', 'nature', { effects: [says('primal_dragonblood', 'Primal Dragonblood', 'You can use Nature to Sense Direction and Subsist in the wilds.')] }),
+  // Scaly Hide: "The item bonus to AC from these scales is cumulative with" the item bonuses you can have in no armor, so it has no type here.
+  { entry_id: '556ac79e-cd5f-446f-91d1-02ad83c1468e', effects: [...[1, 5].map((level) => ({ target: 'ac', compute: UNLESS_NODE, args: { node: 'armor.suit', value: 1 }, level })), { target: 'ac', compute: DEX_LOST, args: { cap: 3, suit: false } },
+    // Mountain Stance's +4 is an item bonus too, and the higher counts, with the stance's own cap: in it, all of this comes off.
+    ...[...[1, 5].map((level) => ({ compute: UNLESS_NODE, args: { node: 'armor.suit', value: -1 }, level })), { compute: DEX_LOST, args: { cap: 3, suit: false, back: true } }].map((e) => ({ target: 'ac', ...e, situation: 'in Mountain Stance', if_on: [MOUNTAIN_STANCE] })),
+    says('scaly_hide', 'Scaly Hide', "The item bonus to AC from these scales is cumulative with armor potency runes on your explorer's clothing, the mystic armor spell, or bands of force.")],
+    not_encoded: [`Scaly Hide: ${AT_FIRST}`] },
+  // Traditional Resistances.
+  { entry_id: '1578024c-dcdb-4114-ba91-ef7b414aae63', effects: Object.entries(DRAGONBLOOD.LINEAGES).flatMap(([tradition, feat]) => [[1, `${tradition} spells and other ${tradition} magical effects`], [2, `${tradition} sleep and paralysis effects`]]
+    .flatMap(([value, against]) => ['ac', ...SAVES.map((s) => `saves.${s}`)].map((target) => ({ target, value, bonus_type: 'status', against, if_on: [feat] })))) },
+
+  // Duskwalker, pp. 48-49.
+  // Chance Death and Deliberate Death: reactions, read from print.
+  ...[['be0dcd40-595b-4fef-9712-0cc47fc0c660', 'Chance Death'], ['dd9f067f-cd89-407a-b5aa-1bd5b37f98f5', 'Deliberate Death']].map(([entry_id, name]) => ({ entry_id, not_encoded: [`${name}: ${AT_FIRST}`] })),
+  lore('0550e5e2-6546-4701-af02-b373b30d1480', ['medicine', 'religion'], 'boneyard_lore', 'Boneyard Lore'),
+  familiarity('29fcd3e3-d7a4-47d8-898b-be5cb5ff40a7', 'Duskwalker Weapon Familiarity', undefined, ['bo_staff', 'longbow', 'composite_longbow', 'scythe', 'staff']),
+  // Ghost Hunter.
+  { entry_id: '78dfac19-3f6a-4ad0-b231-e867186ecfd1', effects: [says('ghost_hunter', 'Ghost Hunter', 'Your weapon and unarmed Strikes against incorporeal creatures become magical. If they are already magical, they instead gain the effects of a ghost touch property rune.')] },
+  // Lifesense.
+  { entry_id: 'bb4bdb52-3b75-414d-8b54-c3cf6bc5d9df', effects: [{ target: 'senses', op: 'add', entry: { id: 'lifesense', name: 'Lifesense', acuity: 'imprecise', range: 10 } }] },
+  // Spirit Soother.
+  { entry_id: '8ddf92df-963f-49df-b1d8-0990d6d5a7a7', effects: [circumstance('skills.*', 1, { situation: 'to disable haunts' }),
+    says('spirit_soother', 'Spirit Soother', "Even if you aren't Searching, you can attempt a check to find haunts that normally require you to be Searching. You still need to meet any other requirements to find the haunt.")] },
+  // Ward Against Corruption.
+  { entry_id: '872670e4-13a8-4c60-833c-f09ffbaf82d2', effects: [[1, 'death effects'], [1, 'diseases'], [1, 'effects from undead or sahkils'], [2, "an undead or sahkil's death effect or disease"]].flatMap(([value, against]) => SAVES.map((s) => circumstance(`saves.${s}`, value, { against }))) },
 ];
