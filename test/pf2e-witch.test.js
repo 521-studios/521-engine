@@ -370,6 +370,15 @@ test('a Seneschal\'s later feats (War of Immortals pp. 62-63): saves in manifest
   }
 });
 
+test('Patron\'s Glamour (War of Immortals p. 62): illusory disguise, once per day, in the patron\'s tradition at the rank of a witch\'s cantrips (fc82.94)', () => {
+  const innate = (level, patron = SHADOW, n = 1) => blocks(witch(patron, { level, more: [[`${CLASS}/class-archetype`, SENESCHAL]],
+    steps: Array.from({ length: n }, (_, i) => ({ kind: 'give', id: id(50 + i), v: 1, params: { record: refOf(CHARGE[3]) } })) }))
+    .filter((b) => b.spells.spell_type === 'Innate Spells').map(({ spells: s }) => [s.spell_tradition, s.spell_list.map((l) => [l.cantrips, l.level, l.spells.map((e) => [e.name, e.count, e.links[0].aonid])])]);
+  for (let level = 1; level <= 20; level++) assert.deepEqual(innate(level), [['Occult', [[undefined, Math.ceil(level / 2), [['illusory disguise', 1, 1568]]]]]], String(level));
+  assert.equal(innate(4, STEWARD)[0][0], 'Primal');
+  assert.deepEqual(innate(5, SHADOW, 2), innate(5), 'given twice, the rank and the spell are the same');
+});
+
 test('a Seneschal\'s spell is common and of 1st rank; manifest will is a cantrip; a patron given, or a second one, has no lesson either', () => {
   const ARCH = id(4);
   const seneschal = (more = [], steps = []) => witch(SHADOW, { more: [[`${CLASS}/class-archetype`, SENESCHAL], ...more], steps });

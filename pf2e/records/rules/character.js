@@ -82,8 +82,8 @@ export default {
     'armor.rank': { base: 0 },
     // Above 0 from 17th level: Flurry's lower penalties with a weapon you're a master in, and Outwit's +4 with a Lore you are.
     'flurry.master': { base: 0 }, 'outwit.master': { base: 0 },
-    // Innate spells (fc82.10): plain data, { id: '<tradition>:<spell>', name, tradition, cantrip, aonid, ref }, written by
-    // character.js as '<Tradition> Innate Spells'.
+    // Innate spells (fc82.10): plain data, { id: '<tradition>:<spell>', name, tradition, cantrip, rank, aonid, ref }, written by
+    // character.js as '<Tradition> Innate Spells'. rank is a number or a number node's name; a cantrip without one is automatic.
     'spells.innate': { list: true },
     // Focus spells (fc82.42): plain data, { id: '<class>:<spell>', name, aonid, class, block, cantrip? }, written by character.js under block's
     // name. The focus pool is one point for each focus spell known that costs one, at most 3 (Player Core p. 298), worked

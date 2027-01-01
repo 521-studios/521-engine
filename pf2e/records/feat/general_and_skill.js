@@ -37,9 +37,11 @@ export default [
   { entry_id: '95d2b332-98a0-4c52-a2fb-1aca0cfbf2ba',
     choices: [{ id: 'ancestry-feat', level: 1, feat_kind: 'ancestry', text: 'You gain a 1st-level ancestry feat.',
       from: { type: 'feat', any_trait: { list: 'ancestry.feat_traits', empty: 'choose an ancestry first' }, level: { max: 1 } } }] },
-  // Arcane Sense, p. 252. The innate block writes a cantrip at its automatic rank, which isn't this feat's.
-  { entry_id: '373aef72-ada1-4d49-9d9f-1f1b2b497e35',
-    not_encoded: ['Arcane Sense: "You can cast 1st-rank detect magic at will as an arcane innate spell. If you’re a master in Arcana, the spell is heightened to 3rd rank; if you’re legendary, it is heightened to 4th rank." Not among the innate spells on the sheet'] },
+  // Arcane Sense, p. 252: "1st-rank detect magic at will ... If you’re a master in Arcana, the spell is heightened to 3rd rank; if you’re legendary, it is heightened to 4th rank."
+  { entry_id: '373aef72-ada1-4d49-9d9f-1f1b2b497e35', nodes: { 'innate.arcane_sense.rank': { base: 0 } },
+    effects: [{ target: 'spells.innate', op: 'add', entry: { id: 'arcane_sense:detect_magic', name: 'detect magic', tradition: 'arcane', cantrip: true, rank: 'innate.arcane_sense.rank', aonid: 1485,
+      ref: { game_id: 'fffe93b42ee63fd14eb6c0a2741c77b4', entry_id: 'f99ef092-b18b-4ff5-b1d4-81971060e436', version: '1.0' } } },
+    { target: 'innate.arcane_sense.rank', compute: BY_RANK, args: { rank: 'rank.skills.arcana', by: [1, 1, 1, 3, 4] }, bonus_type: 'spell_rank' }] },
   // Armor Proficiency, p. 252. Print gives the next type you lack; the player names it, and a type out of turn is marked.
   { entry_id: '6897ee66-cc90-44b2-8c76-d52f971a898b',
     choices: [{ id: 'armor', level: 1, options: ['light', { id: 'medium', when: { node: 'rank.armor.light', min: 1 } }, { id: 'heavy', when: { node: 'rank.armor.medium', min: 1 } }],
