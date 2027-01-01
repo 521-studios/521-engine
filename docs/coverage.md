@@ -8,18 +8,18 @@ Written by `tools/coverage.mjs` from pfsrd2-data 8dd4865ea9; don't edit it by ha
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All remastered books | 16 of 23 | 106 of 137 (+1) | 8 of 12 | 108 of 198 (+2) | 675 of 1512 (+30) | 43 of 1195 (+1) | 21 of 1226 (+1) |
+| All remastered books | 16 of 23 | 106 of 137 (+1) | 8 of 12 | 108 of 198 (+2) | 675 of 1512 (+30) | 77 of 1195 (+2) | 21 of 1226 (+1) |
 | All legacy books | 0 of 20 | 58 of 123 | 2 of 4 | 0 of 223 | 83 of 1609 (+7) | 12 of 1186 | 11 of 987 |
 
 What that hides, in the remastered books:
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All on the sheet | 16 | 98 | 8 | 88 | 315 | 14 | 6 |
-| Partly, with lines for the rest | 0 | 8 | 0 | 19 | 89 | 8 | 2 |
-| Needs nothing on the sheet | 0 | 0 | 0 | 1 | 271 | 21 | 13 |
-| Only lines | 0 | 1 | 0 | 2 | 30 | 1 | 1 |
-| Not read yet | 7 | 30 | 4 | 88 | 807 | 1151 | 1204 |
+| All on the sheet | 16 | 98 | 8 | 88 | 317 | 24 | 6 |
+| Partly, with lines for the rest | 0 | 8 | 0 | 19 | 87 | 9 | 2 |
+| Needs nothing on the sheet | 0 | 0 | 0 | 1 | 271 | 44 | 13 |
+| Only lines | 0 | 1 | 0 | 2 | 30 | 2 | 1 |
+| Not read yet | 7 | 30 | 4 | 88 | 807 | 1116 | 1204 |
 
 ## Player Core and Player Core 2 feats
 
@@ -39,12 +39,12 @@ A feat of two classes counts in both.
 | Player Core 2: Sorcerer | 9 of 9 | 0 of 9 | 0 of 15 |
 | Player Core 2: Swashbuckler | 23 of 23 | 0 of 16 | 0 of 16 |
 | Player Core: Ancestry, heritage and lineage | 118 of 118 | 0 of 36 | 0 of 32 |
-| Player Core: Archetype | 45 of 72 (+1) | 6 of 55 | 1 of 43 |
-| Player Core: Barbarian | 2 of 2 | 0 of 1 |  |
+| Player Core: Archetype | 45 of 72 (+1) | 20 of 55 (+1) | 1 of 43 |
+| Player Core: Barbarian | 2 of 2 | 1 of 1 |  |
 | Player Core: Bard | 21 of 22 (+1) | 0 of 18 | 0 of 23 |
 | Player Core: Cleric | 19 of 20 (+1) | 0 of 18 | 0 of 21 |
 | Player Core: Druid | 14 of 17 (+3) | 1 of 19 | 1 of 20 |
-| Player Core: Fighter | 13 of 13 | 0 of 20 | 0 of 16 |
+| Player Core: Fighter | 13 of 13 | 20 of 20 | 0 of 16 |
 | Player Core: General and skill | 84 of 91 (+7) | 0 of 20 | 0 of 15 |
 | Player Core: Investigator |  |  | 0 of 1 |
 | Player Core: Monk |  |  | 0 of 1 |
@@ -61,13 +61,13 @@ Basic weapons, armor and shields have records of their own, which are read from 
 
 |  | Read |
 |---|---|
-| Total | 85 of 868 (+18) |
+| Total | 85 of 868 (+32) |
 | Worn Items | 22 of 263 (+1) |
-| Alchemical Items | 53 of 163 |
+| Alchemical Items | 53 of 163 (+12) |
 | Held Items | 3 of 88 |
 | Adventuring Gear | 5 of 70 (+12) |
 | Artifacts | 0 of 67 (+2) |
-| Consumables | 0 of 49 |
+| Consumables | 0 of 49 (+2) |
 | Armor | 1 of 28 (+1) |
 | Weapons | 0 of 28 (+1) |
 | Tattoos | 0 of 21 |
@@ -114,7 +114,7 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Pathfinder #217: Death Sails a Wine-Dark Sea |  |  |  |  | 0 of 2 | 0 of 4 |  |
 | Pathfinder #218: Titanbane |  |  |  |  | 0 of 1 | 3 of 6 | 0 of 3 |
 | Pathfinder Adventure Path #219: Lord of the Trinity Star |  |  |  |  |  |  | 0 of 51 |
-| Player Core | 8 of 8 | 35 of 36 (+1) |  | 47 of 49 (+2) | 341 of 385 (+18) | 8 of 232 | 3 of 236 |
+| Player Core | 8 of 8 | 35 of 36 (+1) |  | 47 of 49 (+2) | 341 of 385 (+18) | 42 of 232 (+1) | 3 of 236 |
 | Player Core 2 | 8 of 8 | 45 of 45 |  | 57 of 57 | 304 of 429 (+9) | 3 of 299 | 3 of 244 |
 | Prey for Death |  | 1 of 1 |  |  | 0 of 2 | 0 of 5 | 0 of 4 |
 | Rage of Elements | 0 of 1 | 0 of 8 | 1 of 1 | 0 of 2 | 3 of 70 | 8 of 57 | 2 of 45 |

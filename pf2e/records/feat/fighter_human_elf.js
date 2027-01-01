@@ -1,7 +1,7 @@
-// Fighter, human and elf feats, levels 1 to 5 (Player Core pp. 48, 63-64, 140-144, fc82.39 PR 3). Each was read in
+// Fighter feats, levels 1 to 10, and human and elf feats, levels 1 to 5 (Player Core pp. 48, 63-64, 140-148, fc82.39 PR 3, fc82.99). Each was read in
 // full; those that need nothing on the sheet are in review/no_rules.js.
-import { ALREADY_TRAINED } from '../../modules.js';
-import { familiarity, innateCantrip, RECALL_KNOWLEDGE, TRADITIONS } from '../../rules.js';
+import { ALREADY_TRAINED, BY_RANK, PER_DIE } from '../../modules.js';
+import { familiarity, innateCantrip, RECALL_KNOWLEDGE, TRADITIONS, WEAPON_GROUPS } from '../../rules.js';
 
 // Adapted Cantrip's and Adaptive Adept's spell goes with the class's own: one choice for each class that casts, there only for yours.
 const ADAPTED = 'feat.adapted_cantrip.tradition';
@@ -137,4 +137,38 @@ export default [
   { entry_id: '693e4020-b37b-4d94-a5cc-027ccd8cd3a4',
     choices: [{ id: 'weapon', level: 1, from: { list: 'uncommon_weapons' }, effects: [{ target: 'strikes.*.*.familiar', value: 1, where: { weapon: '{pick}' } }] }],
     not_encoded: ['Unconventional Weaponry: the weapon must have a trait corresponding to an ancestry or be common in another culture, and an advanced one needs you to be trained in all martial weapons. The list offers every uncommon weapon'] },
+  // Fighter feats, levels 6 to 10 (fc82.99). Advanced Weapon Training, p. 144: "as if they were martial weapons of their weapon group".
+  { entry_id: '582ed722-e9e6-4946-a135-11e716c77541',
+    choices: [{ id: 'group', level: 1, options: WEAPON_GROUPS, text: 'Choose a weapon group. You gain proficiency with all advanced weapons in that group as if they were martial weapons of their weapon group.',
+      effects: [{ target: 'strikes.*.*.familiar', value: 1, where: { category: 'advanced', group: '{pick}' } }] }] },
+  // Advantageous Assault, p. 144. Both are circumstance bonuses, so with both switches on the higher counts.
+  { entry_id: 'bfac5704-8d8b-4773-89b3-9bd9c1c4eb7c',
+    effects: [[0, 'with Advantageous Assault'], [2, 'with Advantageous Assault, the weapon in two hands']].map(([plus, situation]) => ({ target: 'strikes.*.*.damage.0.flat', where: { main: true }, compute: PER_DIE, args: { by: 1, plus }, bonus_type: 'circumstance', situation })) },
+  // Disarming Stance, p. 145, and Disarming Twist, p. 147, whose bonus is there only with the stance.
+  { entry_id: '67e2e1bd-a473-4423-950a-be1caef69a61',
+    effects: [circumstance('skills.athletics', 1, 'to Disarm, in Disarming Stance'), circumstance('saves.reflex', 2, 'for your DC against Disarm, in Disarming Stance')] },
+  { entry_id: 'd0c745c3-ceed-4678-b73c-4023a82c6ae8',
+    effects: weapons('attack', 'melee', { value: 1, bonus_type: 'circumstance', if_on: ['67e2e1bd-a473-4423-950a-be1caef69a61'], situation: 'with Disarming Twist, in Disarming Stance, a one-handed weapon' }) },
+  // Reflexive Shield, p. 145: "you gain your shield's circumstance bonus to Reflex saves". Its special is when Shield Block can be used.
+  { entry_id: 'ef490379-87ed-4a4a-a957-89aaf1e752bd',
+    effects: [{ target: 'saves.reflex', from: 'shields.bonus', bonus_type: 'circumstance', situation: 'with your shield raised' }] },
+  // Triple Shot, p. 145: -4 in place of Double Shot's -2.
+  { entry_id: '3909cdda-a09f-4770-abbd-2ecb29d3ca8b',
+    effects: weapons('attack', 'ranged', { value: -4, situation: 'with Double Shot for three Strikes, in place of its -2, a weapon with reload 0' }) },
+  // Incredible Aim, p. 146.
+  { entry_id: 'de4639ac-c89f-453b-8993-593373a78652', effects: weapons('attack', 'ranged', { value: 2, bonus_type: 'circumstance', situation: 'with Incredible Aim' }) },
+  // Resounding Bravery, p. 147.
+  { entry_id: '72675540-044c-4d26-9e8d-d73ac14d312b',
+    effects: [[1, 'with Resounding Bravery'], [2, 'with Resounding Bravery, from a fear effect']].flatMap(([value, situation]) => SAVES.map((s) => ({ target: `saves.${s}`, value, bonus_type: 'status', situation }))),
+    not_encoded: ['Resounding Bravery: "a number of temporary Hit Points equal to half your level for 1 minute", doubled from a fear effect. Not on the sheet'] },
+  // Agile Grace, p. 147: -3 and -6 in place of -4 and -8. multiple_attack: with Flurry, the lower penalty counts.
+  { entry_id: '4b15739e-2d99-4323-b054-664b191be0be',
+    effects: [['map2', 1], ['map3', 2]].map(([n, value]) => ({ target: `strikes.*.*.${n}`, where: { agile: true }, value, bonus_type: 'multiple_attack' })) },
+  // Cut from the Air, p. 147.
+  { entry_id: '3ba70bc8-fa0a-45cd-bb98-b39c9ebf3f41', effects: [circumstance('ac', 4, 'against a physical ranged Strike, with Cut from the Air')] },
+  // Fearsome Brute, p. 147: double the frightened value, triple for a master in Intimidation. A switch for each value, of which the highest on counts.
+  { entry_id: '6e2bdae4-5b6b-4efc-8330-3c32d582ac80',
+    effects: [1, 2, 3, 4].map((v) => ({ target: 'strikes.*.*.damage.0.flat', where: { main: true }, compute: BY_RANK, args: { rank: 'rank.skills.intimidation', by: [2, 2, 2, 3, 3].map((n) => n * v) }, bonus_type: 'circumstance', situation: `against a creature that's frightened ${v}` })) },
+  // Mirror Shield, p. 148.
+  { entry_id: '970e2e8e-4796-4a6a-b36a-341453939579', effects: [], not_encoded: ['Mirror Shield: "Make a ranged attack against the attacker using your highest proficiency with a ranged weapon", or a spell attack roll. That ranged attack\'s bonus isn\'t on the sheet'] },
 ];
