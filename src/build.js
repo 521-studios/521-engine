@@ -63,7 +63,8 @@ const inline = (r) => r !== null && typeof r === 'object' && 'json' in r && r.la
 const without = (record, w) => (w === undefined ? record : { ...record, ends_with_parent: true, effects: (record.effects ?? []).filter((e) => !w.effects.some((t) => (t.endsWith('.*') ? e.target.startsWith(t.slice(0, -1)) : t === e.target || t === `${e.target}:${e.entry?.id}`))),
   choices: (record.choices ?? []).filter((c) => !w.choices.includes(c.id)), ...(record.not_encoded ? { not_encoded: record.not_encoded.filter((l) => !l.includes(w.lines)) } : {}) });
 // entry_only: true on a choice (fc82.98.5): the pick only puts its record's entry on the list adds names. Knowing a bomb's formula isn't having the bomb.
-const entryOnly = ({ nodes: _n, damage: _d, effects: _e, choices: _c, grants: _g, strikes: _s, companion: _p, not_encoded: _l, ...record }) => record;
+// A list of targets keeps the effects on those too, and the record ends with the one whose choice it is (fc82.98.7: a deity's spells and nothing else of it).
+const entryOnly = ({ nodes: _n, damage: _d, effects: _e, choices: _c, grants: _g, strikes: _s, companion: _p, not_encoded: _l, ...record }, keep) => (Array.isArray(keep) ? { ...record, ends_with_parent: true, effects: (_e ?? []).filter((e) => keep.includes(e.target)) } : record);
 const givenRef = (s) => (isRef(s.params?.record) && !inline(s.params.record) ? s.params.record : undefined);
 // Each mark's kind (fc82.19, 521-Architect): rule, a departure from the book a GM may approve (red until then); ask, a
 // pick that needs the GM's say on access; fault, something wrong with the records or the build; info, nothing broken.
@@ -321,7 +322,7 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
       if (grade) record = fetch(ref = { ...pick, variant: grade.name });
       if (!record) return wait(s, record === null ? 'no such record' : 'not fetched'), false;
       if (!userOk(s, record, pick)) return false;
-      return addApp(s.id, choice.entry_only ? entryOnly(record) : without(record, choice.without), at, undefined, { how: 'picked', ref, slot, via: choice, parent: path, why: whyOf(s) }) || capped();
+      return addApp(s.id, choice.entry_only ? entryOnly(record, choice.entry_only) : without(record, choice.without), at, undefined, { how: 'picked', ref, slot, via: choice, parent: path, why: whyOf(s) }) || capped();
     }
     if (typeof pick.value !== 'string' || !NAME.test(pick.value)) return wait(s, 'not a valid name'), false;
     // An entry a pick adds takes the list's printed name, or its option's, if it has one (fc82.1).
@@ -1084,7 +1085,9 @@ export function build(root, steps, loadRecord, { registry, lists = {}, userCap =
         if (ids === undefined) { read({ slot }, want?.list); continue; }
         // empty: what to say while the list is empty, in the system's words.
         if (!ids.length) return { reason: typeof want.empty === 'string' ? want.empty : `${want.list} is empty` };
-        if (!ids.some((t) => traits.includes(t))) return { reason: `has no trait of ${want.list}` };
+        // of: another list of ids on the record in place of its traits; off: the mark's words (fc82.98.7: a deity with one of your mystery's domains).
+        const mine = typeof want.of === 'string' ? [record[want.of] ?? []].flat() : traits;
+        if (!ids.some((t) => mine.includes(t))) return { reason: typeof want.off === 'string' ? want.off : `has no trait of ${want.list}` };
       } else if (k === 'no_trait') {
         // { list, off? }: none of the record's traits is an entry of the list (fc82.66: an element outside your philosophy).
         const held = graph.lists().includes(want?.list) ? graph.explain(want.list).resolved.map((e) => e.id) : read({ slot }, want?.list) ?? [];

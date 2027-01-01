@@ -5,9 +5,9 @@ import { familiarity, innateCantrip, RECALL_KNOWLEDGE, TRADITIONS } from '../../
 
 // Adapted Cantrip's and Adaptive Adept's spell goes with the class's own: one choice for each class that casts, there only for yours.
 const ADAPTED = 'feat.adapted_cantrip.tradition';
-const CASTERS = { bard: 'a31a72bd-2bec-4dde-bfff-349c08543f3e', cleric: '4edaa52d-92a0-45d9-8ad2-095324a2b43f', druid: '823fe315-d9ee-4184-9705-e940a65cbe7c', sorcerer: '86c6b11b-b63c-4795-bac1-477a220d8b29', witch: '83e0336b-a7d3-4454-849c-053f085db34e', wizard: '94e5a738-8fdf-490d-9fa2-b5b381132730' };
-const SPONTANEOUS = ['bard', 'sorcerer'];
-const ONLY_THESE = 'only a Bard, Cleric, Druid, Sorcerer, Witch or Wizard picks the spell here. For any other class it isn\'t on the sheet';
+const CASTERS = { bard: 'a31a72bd-2bec-4dde-bfff-349c08543f3e', cleric: '4edaa52d-92a0-45d9-8ad2-095324a2b43f', druid: '823fe315-d9ee-4184-9705-e940a65cbe7c', oracle: 'db0ee9fa-2bac-4072-83f5-e2d912ded957', sorcerer: '86c6b11b-b63c-4795-bac1-477a220d8b29', witch: '83e0336b-a7d3-4454-849c-053f085db34e', wizard: '94e5a738-8fdf-490d-9fa2-b5b381132730' };
+const SPONTANEOUS = ['bard', 'oracle', 'sorcerer'];
+const ONLY_THESE = 'only a Bard, Cleric, Druid, Oracle, Sorcerer, Witch or Wizard picks the spell here. For any other class it isn\'t on the sheet';
 const CASTING = { nodes: Object.fromEntries(Object.keys(CASTERS).map((c) => [`feat.{app}.${c}`, { base: 0 }])),
   effects: Object.entries(CASTERS).map(([c, entry_id]) => ({ target: `feat.{app}.${c}`, value: 1, if_on: [entry_id] })) };
 const adapted = (id, from, text) => Object.keys(CASTERS).map((c) => ({ id: `${id}-${c}`, level: 1, count: { node: `feat.{app}.${c}` },

@@ -8,18 +8,18 @@ Written by `tools/coverage.mjs` from pfsrd2-data 8dd4865ea9; don't edit it by ha
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All remastered books | 14 of 23 | 89 of 137 (+1) | 8 of 12 | 52 of 198 (+2) | 479 of 1512 (+21) | 43 of 1195 (+1) | 21 of 1226 (+1) |
-| All legacy books | 0 of 20 | 43 of 123 | 2 of 4 | 0 of 223 | 83 of 1609 (+7) | 12 of 1186 | 11 of 987 |
+| All remastered books | 15 of 23 | 100 of 137 (+1) | 8 of 12 | 52 of 198 (+2) | 489 of 1512 (+21) | 43 of 1195 (+1) | 21 of 1226 (+1) |
+| All legacy books | 0 of 20 | 53 of 123 | 2 of 4 | 0 of 223 | 83 of 1609 (+7) | 12 of 1186 | 11 of 987 |
 
 What that hides, in the remastered books:
 
 |  | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
-| All on the sheet | 14 | 81 | 8 | 44 | 220 | 14 | 6 |
+| All on the sheet | 15 | 92 | 8 | 44 | 225 | 14 | 6 |
 | Partly, with lines for the rest | 0 | 8 | 0 | 8 | 61 | 8 | 2 |
-| Needs nothing on the sheet | 0 | 0 | 0 | 0 | 198 | 21 | 13 |
+| Needs nothing on the sheet | 0 | 0 | 0 | 0 | 203 | 21 | 13 |
 | Only lines | 0 | 1 | 0 | 2 | 21 | 1 | 1 |
-| Not read yet | 9 | 47 | 4 | 144 | 1012 | 1151 | 1204 |
+| Not read yet | 8 | 36 | 4 | 144 | 1002 | 1151 | 1204 |
 
 ## Player Core and Player Core 2 feats
 
@@ -35,7 +35,7 @@ A feat of two classes counts in both.
 | Player Core 2: General and skill | 2 of 40 | 0 of 14 | 0 of 5 |
 | Player Core 2: Investigator | 17 of 17 | 0 of 8 | 0 of 14 |
 | Player Core 2: Monk | 12 of 12 | 0 of 17 | 0 of 26 |
-| Player Core 2: Oracle | 0 of 10 | 0 of 8 | 0 of 15 |
+| Player Core 2: Oracle | 10 of 10 | 0 of 8 | 0 of 15 |
 | Player Core 2: Sorcerer | 9 of 9 | 0 of 9 | 0 of 15 |
 | Player Core 2: Swashbuckler | 0 of 23 | 0 of 16 | 0 of 16 |
 | Player Core: Ancestry, heritage and lineage | 118 of 118 | 0 of 36 | 0 of 32 |
@@ -95,7 +95,7 @@ Basic weapons, armor and shields have records of their own, which are read from 
 |---|---|---|---|---|---|---|---|
 | Battlecry! | 0 of 2 | 1 of 3 | 1 of 2 | 0 of 5 | 4 of 84 (+1) | 5 of 81 | 1 of 72 |
 | Claws of the Tyrant |  |  |  |  |  |  | 0 of 19 |
-| Divine Mysteries |  | 6 of 10 | 1 of 2 |  | 3 of 19 | 4 of 20 | 5 of 52 |
+| Divine Mysteries |  | 9 of 10 | 1 of 2 |  | 3 of 19 | 4 of 20 | 5 of 52 |
 | Draconic Codex |  |  |  | 0 of 5 | 0 of 32 | 0 of 20 | 0 of 14 |
 | Foolish Housekeeping and Other Articles |  |  |  |  | 0 of 2 | 0 of 4 | 0 of 2 |
 | Gatewalkers (Hardcover) |  |  |  |  | 0 of 6 | 0 of 15 | 0 of 6 |
@@ -115,7 +115,7 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Pathfinder #218: Titanbane |  |  |  |  | 0 of 1 | 3 of 6 | 0 of 3 |
 | Pathfinder Adventure Path #219: Lord of the Trinity Star |  |  |  |  |  |  | 0 of 51 |
 | Player Core | 8 of 8 | 35 of 36 (+1) |  | 47 of 49 (+2) | 341 of 385 (+18) | 8 of 232 | 3 of 236 |
-| Player Core 2 | 6 of 8 | 31 of 45 |  | 1 of 57 | 108 of 429 | 3 of 299 | 3 of 244 |
+| Player Core 2 | 7 of 8 | 39 of 45 |  | 1 of 57 | 118 of 429 | 3 of 299 | 3 of 244 |
 | Prey for Death |  | 1 of 1 |  |  | 0 of 2 | 0 of 5 | 0 of 4 |
 | Rage of Elements | 0 of 1 | 0 of 8 | 1 of 1 | 0 of 2 | 3 of 70 | 8 of 57 | 2 of 45 |
 | Rival Academies |  | 4 of 5 | 1 of 1 |  | 2 of 23 (+1) | 4 of 29 | 0 of 14 (+1) |
@@ -130,12 +130,12 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Book | Classes | Subclasses | Class archetypes | Heritages | Feats 1-5 | Feats 6-10 | Feats 11-20 |
 |---|---|---|---|---|---|---|---|
 | Absalom, City of Lost Omens |  |  |  | 0 of 5 | 1 of 9 | 0 of 3 | 0 of 1 |
-| Advanced Player's Guide | 0 of 4 | 14 of 37 |  | 0 of 30 | 25 of 389 (+4) | 2 of 286 | 2 of 216 |
+| Advanced Player's Guide | 0 of 4 | 22 of 37 |  | 0 of 30 | 25 of 389 (+4) | 2 of 286 | 2 of 216 |
 | Ancestry Guide |  |  |  | 0 of 63 | 0 of 203 | 1 of 76 | 1 of 95 |
 | Book of the Dead |  | 0 of 1 |  | 0 of 4 | 0 of 39 | 0 of 48 | 0 of 27 |
 | Character Guide |  |  |  | 0 of 24 | 0 of 101 | 0 of 72 | 0 of 31 |
 | Core Rulebook | 0 of 12 | 20 of 49 |  | 0 of 29 | 39 of 340 (+1) | 5 of 209 | 4 of 245 |
-| Dark Archive | 0 of 2 | 1 of 12 |  | 0 of 1 | 4 of 76 | 0 of 79 | 0 of 65 |
+| Dark Archive | 0 of 2 | 2 of 12 |  | 0 of 1 | 4 of 76 | 0 of 79 | 0 of 65 |
 | Firebrands |  |  |  |  | 0 of 14 | 0 of 14 | 0 of 4 |
 | Fists of the Ruby Phoenix Hardcover |  |  |  |  |  | 0 of 2 | 0 of 4 |
 | Gamemastery Guide |  |  |  |  | 0 of 2 |  |  |
@@ -178,7 +178,7 @@ Basic weapons, armor and shields have records of their own, which are read from 
 | Pathfinder #180: The Smoking Gun |  |  |  |  | 0 of 3 | 0 of 3 | 0 of 5 |
 | Pathfinder #181: Zombie Feast |  |  |  |  | 0 of 3 | 0 of 1 | 0 of 1 |
 | Pathfinder #184: The Ghouls Hunger |  |  |  |  |  | 0 of 1 | 0 of 7 |
-| Pathfinder #185: A Taste of Ashes |  | 0 of 1 |  |  |  |  |  |
+| Pathfinder #185: A Taste of Ashes |  | 1 of 1 |  |  |  |  |  |
 | Pathfinder #187: The Seventh Arch |  |  |  |  | 0 of 3 | 0 of 5 | 0 of 4 |
 | Pathfinder #188: They Watched the Stars |  |  |  |  | 0 of 1 | 0 of 5 | 0 of 2 |
 | Pathfinder #189: Dreamers of the Nameless Spires |  |  |  |  | 0 of 2 | 0 of 5 |  |

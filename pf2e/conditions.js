@@ -24,14 +24,14 @@ const ON = { clumsy: ['dex'], enfeebled: ['str'], stupefied: ['int', 'wis', 'cha
 const FINESSE_ATTACK = { target: 'strikes.*.*.attack', where: { traits: 'finesse', kind: 'melee' } };
 // Its main damage, Strength or (Thief) the better of the two.
 const FINESSE_DAMAGE = { target: 'strikes.*.*.damage.*.flat', where: { attribute: 'finesse' } };
-const STACKING = { condition_value: 'highest', finesse_clumsy: 'highest' };
+const STACKING = { condition_value: 'highest', finesse_clumsy: 'highest', finesse_enfeebled: 'highest' };
 function characterLines(key, v) {
   const clumsy = key === 'encumbered' ? 'clumsy' : key;
   return [
     ...(['clumsy', 'enfeebled', 'frightened', 'sickened', 'stupefied'].includes(clumsy) ? [{ target: `condition_value.${clumsy}`, value: v, bonus_type: 'condition_value' }] : []),
     ...(ON[key] ?? []).map((a) => ({ target: 'class_dc', compute: WHEN_NODE, args: { node: `key_attribute.${a}`, value: -v }, bonus_type: 'status' })),
     ...(clumsy === 'clumsy' ? [{ ...FINESSE_ATTACK, compute: FINESSE_CLUMSY, args: { value: v }, bonus_type: 'finesse_clumsy' }, { ...FINESSE_DAMAGE, compute: FINESSE_DAMAGE_CLUMSY, args: { value: v }, bonus_type: 'finesse_clumsy' }] : []),
-    ...(key === 'enfeebled' ? [{ ...FINESSE_ATTACK, compute: FINESSE_ENFEEBLED, args: { value: v } }, { ...FINESSE_DAMAGE, compute: FINESSE_DAMAGE_ENFEEBLED, args: { value: v } }] : []),
+    ...(key === 'enfeebled' ? [{ ...FINESSE_ATTACK, compute: FINESSE_ENFEEBLED, args: { value: v }, bonus_type: 'finesse_enfeebled' }, { ...FINESSE_DAMAGE, compute: FINESSE_DAMAGE_ENFEEBLED, args: { value: v }, bonus_type: 'finesse_enfeebled' }] : []),
     ...(key === 'drained' ? [{ target: 'hp_max', compute: DRAINED_HP_CHARACTER, args: { value: v } }] : []),
   ];
 }
@@ -195,9 +195,30 @@ export function condition(name, value, options = {}, { nodes = 'creature' } = {}
   return obj;
 }
 
+// An Oracle's curse at a cursebound value (fc82.98.7, 521-Architect; Player Core 2 pp. 132-137), as the conditions play() loads on a character: only
+// play() has the mystery, whose record holds the lines (`cursebound`, records/subclass/oracle.js). A line's number is times × the value, or the
+// last tier reached, at: [[from, flat, per level]], since a later tier replaces an earlier one. as: another condition at that value, under a source of its
+// own, so it and the same one the host passed count once, the higher. suppress: that resistance counts for nothing.
+export const CURSEBOUND = 'cursebound';
+export function curse(lines, value, graph) {
+  if (!Number.isInteger(value) || value < 0) throw new Error(`Cursebound needs a whole number value of 0 or more, got ${value}`);
+  const level = graph.resolve('level');
+  const amount = ({ times, at = [] }) => { const [, flat, per = 0] = at.findLast(([from]) => from <= value) ?? [0, 0]; return times !== undefined ? times * value : flat + per * level; };
+  const own = { id: idOf(CURSEBOUND), name: `Cursebound ${value}`, type: 'condition', effects: [] };
+  const others = [];
+  for (const { as, suppress, times, at, ...line } of value ? lines : []) {
+    const n = amount({ times, at });
+    if (as) { if (n) others.push({ ...condition(as, n, {}, { nodes: 'character' }), id: `${idOf(CURSEBOUND)}:${as}` }); }
+    else if (suppress) { const had = graph.resolve(line.target); if (had) own.effects.push({ target: line.target, value: -had }); }
+    else if (n) own.effects.push({ ...line, value: n });
+  }
+  return [own, ...others];
+}
+
 // A condition's key (an alias's too) and whether it has a value; an unknown name throws.
 export function conditionInfo(name) {
   const key = keyOf(name);
+  if (key === CURSEBOUND) return { key, valued: true }; // never in VALUED_CONDITIONS: only an Oracle has it
   if (!VALUED[key] && !BINARY[key]) throw new Error(`unknown condition: ${key}`);
   return { key, valued: !!VALUED[key] };
 }

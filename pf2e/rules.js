@@ -237,4 +237,5 @@ export const RAGING = 'while raging';
 export const RAGE_NODES = { 'rage.damage': { base: 0 }, 'rage.damage_agile': { base: 0 }, 'rage.thrown': { base: 0 } };
 // The line an instinct has until an overlay gives its numbers (subclass/barbarian.js), which encodes it.
 export const INSTINCT_TEXT_ONLY = (name) => `${name.replace(/ Instinct$/, '')}: only its text is on the sheet, its rules aren't read yet`;
+export const MYSTERY_FEAT = (name) => `${name}: its oracle feat isn't on the sheet`;
 export const FIELD_TEXT_ONLY = (name) => `${name}: only its text is on the sheet, its rules aren't read yet`;

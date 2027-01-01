@@ -328,6 +328,12 @@ export default [
   { entry_id: 'df7e954a-7e1f-40a8-9f11-1b6bf6be08e3', name: 'Healing Bomb' },
   // The older Efficient Alchemy (Core Rulebook p. 77): only downtime's batches, and it "does not change" advanced alchemy.
   { entry_id: '9d07d14b-b365-42a3-a9e2-ebcc8177fbfd', name: 'Efficient Alchemy (Alchemist)' },
+  // Oracle feats, levels 1 to 4 (Player Core 2 pp. 138-140): each is an action or reaction of its own.
+  { entry_id: '5bdf4af7-2125-40ce-bbd3-591eb094cac2', name: 'Foretell Harm' },
+  { entry_id: '7b65c574-22c8-4669-9146-a70df776b6fc', name: 'Glean Lore' },
+  { entry_id: 'b2e7df22-f7ff-4487-9fa0-41820b9e40a9', name: 'Oracular Warning' },
+  { entry_id: '67366d78-119f-44a7-b846-8950226be3d9', name: 'Knowledge of Shapes' },
+  { entry_id: '4ebbdd92-43f3-4d69-81cf-3144c5b3a548', name: 'Thousand Visions' },
   // Investigator feats, levels 1 to 4 (Player Core 2 p. 107): each is an action or reaction of its own.
   { entry_id: '809fe3ca-b627-42e2-84bf-fce2f00bd588', name: 'Exploit Blunder' },
   { entry_id: '0c1832ad-b904-4c45-957b-b13d6654a150', name: 'Person of Interest' },

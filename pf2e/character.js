@@ -12,7 +12,7 @@ import { familiarSection } from './familiar.js';
 import { companionSection } from './companion.js';
 import { snaresSection } from './snares.js';
 import { alchemySection } from './alchemy.js';
-import { condition, conditionInfo } from './conditions.js';
+import { CURSEBOUND, condition, conditionInfo, curse } from './conditions.js';
 import { MODULES } from './modules.js';
 import { Registry } from '../src/registry.js';
 
@@ -196,8 +196,10 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   for (const list of ['skills', 'weapon_groups', 'weapon_groups_advanced']) if (proficiencies[list]) proficiencies[list] = Object.fromEntries(Object.entries(proficiencies[list]).sort(([a], [b]) => cmp(a, b)));
 
   const crossedOut = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
+  // A deity the character follows: one picked only for its spells (Divine Access, fc82.98.7) isn't.
+  const followed = (a) => a.record.type === 'deity' && !a.ended && a.via?.entry_only === undefined;
   // The favored weapon (fc82.54): the rank, and the names print gives.
-  const favored = [...new Set(applications.filter((a) => a.record.type === 'deity' && !a.ended && !crossedOut.has(a.path)).flatMap((a) => a.record.json?.deity?.devotee_benefits?.favored_weapon ?? []).map((w) => w?.name).filter((n) => typeof n === 'string'))];
+  const favored = [...new Set(applications.filter((a) => followed(a) && !crossedOut.has(a.path)).flatMap((a) => a.record.json?.deity?.devotee_benefits?.favored_weapon ?? []).map((w) => w?.name).filter((n) => typeof n === 'string'))];
   if (favored.length && graph.resolve('rank.weapons.favored') > 0) proficiencies.favored_weapon = { rank: graph.resolve('rank.weapons.favored'), weapons: favored };
 
   const key = picks.filter((p) => p.slot.endsWith('/key-attribute')).sort((a, b) => cmp(a.step, b.step))[0];
@@ -234,7 +236,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   const archetype = applications.filter((a) => a.record.type === 'archetype').sort((a, b) => cmp(a.slot ?? '~', b.slot ?? '~') || cmp(a.path, b.path))[0];
   const replaced = [...new Set((result.replaced ?? []).filter((x) => x.by === archetype?.path).map((x) => x.name))];
   // The deity a class's Deity feature holds (fc82.54), written as a subclass is.
-  const deities = applications.filter((a) => a.record.type === 'deity' && !a.ended)
+  const deities = applications.filter(followed)
     .map((a) => ({ level: a.level, ...(a.slot !== undefined ? { slot: a.slot } : {}), deity: refOf(a), ...picked(a), path: a.path }))
     .sort((a, b) => a.level - b.level || cmp(a.slot ?? '', b.slot ?? '') || cmp(a.path, b.path));
   // A class's learned spells (the Wizard's spellbook), cantrips first, then by rank and name. One a person's own effect adds
@@ -326,13 +328,15 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   const sb = doc.stat_block;
   for (const m of sb.offense.speed.movement) m.name = `${m.value} feet`;
   // Other Speeds and resistances (fc82.6), as pfsrd2-data writes a monster's: "climb 20 feet"; cold 1 under hitpoints.
-  for (const s of SPEEDS) if (value(`speed.${s}`) > 0) sb.offense.speed.movement.push(section('speed', { movement_type: s, name: `${s} ${value(`speed.${s}`)} feet`, value: value(`speed.${s}`) }));
+  // A status, circumstance or item bonus adds to a Speed the character has; it doesn't make one (Meddling Futures, fc82.98.7), nor does the floor under a penalty.
+  const hasSpeed = (n) => graph.explain(n).modifiers.some((m) => m.kept && m.op !== 'floor' && m.value > 0 && !['status', 'circumstance', 'item'].includes(m.bonus_type));
+  for (const s of SPEEDS) if (value(`speed.${s}`) > 0 && hasSpeed(`speed.${s}`)) sb.offense.speed.movement.push(section('speed', { movement_type: s, name: `${s} ${value(`speed.${s}`)} feet`, value: value(`speed.${s}`) }));
   // No land Speed (an aquatic animal's) is no walk entry, as pfsrd2-data writes a swimming monster's.
   if (sb.offense.speed.movement.length > 1 && sb.offense.speed.movement[0].value <= 0) sb.offense.speed.movement.shift();
   const resistances = RESISTANCES.filter((r) => value(`resistances.${r}`) > 0).map((r) => section('resistance', { name: r, value: value(`resistances.${r}`) }));
   if (resistances.length) sb.defense.hitpoints[0].resistances = resistances;
-  // The Warrior of Legend's cursed weakness (fc82.66), the one record that declares any.
-  const weaknesses = RESISTANCES.filter((r) => graph.hasNode(`weaknesses.${r}`) && value(`weaknesses.${r}`) > 0).map((r) => section('weakness', { name: r, value: value(`weaknesses.${r}`) }));
+  // The Warrior of Legend's cursed weakness (fc82.66), and an Oracle's curse's (fc82.98.7; to spells, the Battle mystery's).
+  const weaknesses = [...RESISTANCES, 'spells'].filter((r) => graph.hasNode(`weaknesses.${r}`) && value(`weaknesses.${r}`) > 0).map((r) => section('weakness', { name: r, value: value(`weaknesses.${r}`) }));
   if (weaknesses.length) sb.defense.hitpoints[0].weaknesses = weaknesses;
   // Chain and wood armor specialization (fc82.18, Core Rulebook p. 275, Treasure Vault p. 9): an ability with its number,
   // named for the armor when an armor's line counts in the node, and for the effect when only a given bonus does.
@@ -816,6 +820,7 @@ export function play(result, { on: given = [], off = [], conditions = [], compan
   }
   if (!Array.isArray(companions) || !companions.every((c) => c !== null && typeof c === 'object' && !Array.isArray(c) && ['on', 'off', 'conditions'].every((k) => c[k] === undefined || Array.isArray(c[k])))) throw new Error('play takes companions: [{ on, off, conditions }]');
   const loaded = [];
+  let bound;
   const listed = new Set();
   for (const { name: cname, value, ...options } of conditions) {
     // Once each: a creature has one value of a condition (off-guard to different creatures is one each).
@@ -823,14 +828,21 @@ export function play(result, { on: given = [], off = [], conditions = [], compan
     const once = `${key}\u0000${options.against ?? ''}`;
     if (listed.has(once)) throw new Error(`${key} is listed twice${options.against !== undefined ? ` against ${options.against}` : ''}`);
     listed.add(once);
-    loaded.push(condition(cname, value, options, { nodes: 'character' }));
+    if (key === CURSEBOUND) bound = { value };
+    else loaded.push(condition(cname, value, options, { nodes: 'character' }));
   }
-  const bySource = new Map(loaded.map((o) => [o.id, o.id.slice(o.id.lastIndexOf(':') + 1)]));
+  // The oracular curse (fc82.98.7, 521-Architect): the mystery's lines, while it and the curse are on the character. On any other, cursebound is unused.
+  const crossed = new Set((result.crossed ?? []).filter((c) => c.line === undefined).map((c) => c.app));
+  const max = result.graph.hasNode('cursebound.max') ? result.graph.resolve('cursebound.max') : 0;
+  const lines = max > 0 ? result.applications.find((a) => Array.isArray(a.record.cursebound) && !a.ended && !crossed.has(a.path))?.record.cursebound : undefined;
   // Only a switch's key is read, so a host can pass back switches.situations entries ({ against, on, sources }) as they
   // are (review of #134). Anything else still fails view()'s check.
   const on = given.map((k) => (k !== null && typeof k === 'object' && !Array.isArray(k) && ('against' in k) !== ('situation' in k)
     ? ('against' in k ? { against: k.against } : { situation: k.situation }) : k));
   const base = result.graph;
+  if (lines && bound) loaded.push(...curse(lines, bound.value, base.view(on))); // last, so on a tie the host's own clumsy is the one that counts
+  // A condition's source -> { condition: its key }, with as: the one the curse comes through.
+  const bySource = new Map(loaded.map((o) => { const [key, as] = o.id.split(':').slice(2); return [o.id, { condition: key, ...(as ? { as } : {}) }]; }));
   const now = loaded.length ? base.copy() : base;
   for (const o of loaded) now.load(o, CONDITION_MODULES());
   const view = now.view(on);
@@ -844,7 +856,7 @@ export function play(result, { on: given = [], off = [], conditions = [], compan
   const offTypes = new Set(off);
   // A condition's line worth 0 (a finesse attack's that the other attribute escapes) isn't a reason.
   const keyed = (x) => x.against !== undefined || x.situation !== undefined || (bySource.has(x.source) && x.value !== 0);
-  const line = ({ source, value, against, situation }) => ({ source, value, ...(bySource.has(source) ? { condition: bySource.get(source) } : {}),
+  const line = ({ source, value, against, situation }) => ({ source, value, ...bySource.get(source),
     ...(against !== undefined ? { against } : situation !== undefined ? { situation } : {}) });
   for (const { pointer, c } of components) {
     if (offTypes.has(c.type)) paths[pointer].off = { type: c.type };
@@ -881,9 +893,9 @@ export function play(result, { on: given = [], off = [], conditions = [], compan
   // Each once: by switch, then by type.
   const unusedKeys = new Map();
   for (const k of on) if (!offered.has(switchKey(k)) && !unusedKeys.has(switchKey(k))) unusedKeys.set(switchKey(k), k);
-  const unused = [...unusedKeys.values(), ...new Set(off.filter((t) => !types.includes(t)))].map((x) => (typeof x === 'string' ? { type: x } : { ...x }))
+  const unused = [...unusedKeys.values(), ...(bound && !lines ? [{ condition: CURSEBOUND }] : []), ...new Set(off.filter((t) => !types.includes(t)))].map((x) => (typeof x === 'string' ? { type: x } : { ...x }))
     .sort((a, b) => cmp(JSON.stringify(a), JSON.stringify(b)));
-  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused,
+  return { drawn, paths, switches: { situations, damage_types: types.map((type) => ({ type, on: !offTypes.has(type) })), unused, ...(lines ? { cursebound: { max, value: bound?.value ?? 0 } } : {}),
     ...(theirs.length ? { companions: theirs.map((s) => ({ ...s, situations: s.situations.filter((k) => !isShared(k)), unused: s.unused.filter((k) => !isShared(k)) })) } : {}) } };
 }
 
