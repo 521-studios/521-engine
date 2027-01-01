@@ -23,7 +23,7 @@ const traitId = (name) => id(String(name ?? '').replace(/\s+(\d|d\d).*$/i, ''));
 // The keys of a Strike's data (fc82.19), on its attack, map2 and map3 nodes and its damage components, for where:
 // { target: 'strikes.*.*.attack', where: { group: 'sword' } }; a trait matches when traits includes it, and agile is true or false, since where can't say "not agile". main: true is on the main damage component only (never persistent or splash), and printed_die its die before any rule changes it; rage is on Rage's own damage of another type (subclass/barbarian.js). The character
 // document leaves them out of attack_damage.
-export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'agile', 'kind', 'attribute', 'main', 'printed_die', 'rage', 'stratagem', 'strategic'];
+export const STRIKE_DATA = ['group', 'weapon', 'category', 'traits', 'agile', 'kind', 'attribute', 'main', 'printed_die', 'rage', 'stratagem', 'strategic', 'precise', 'precise_strike'];
 
 // A printed damage entry as a component's dice: '1d6' is { count: 1, die: 6 }; a flat '1' (Blowgun, Dart Umbrella) is
 // { count: 0, die: 0, flat: 1 }. One with no formula or type ('varies', the Alchemical Bomb) is none.
@@ -90,6 +90,9 @@ export function strikeRules(json, strikes) {
     const stratagem = agile || traits.includes('finesse') || (data.kind === 'ranged' && mode.subtype === 'ranged' && category !== 'unarmed') || data.weapon === 'sap' ? 'usual'
       : data.group === 'club' && category !== 'unarmed' && /^1/.test(String(mode.hands ?? sb.statistics?.hands ?? '')) ? 'club' : undefined;
     if (stratagem) data.stratagem = stratagem;
+    // Precise strike (fc82.98.8, Player Core 2 p. 160): "an agile or finesse melee weapon or agile or finesse unarmed attack"; 'thrown', more with Flying Blade: a thrown weapon that's one.
+    const reached = data.kind === 'melee' ? 'melee' : data.traits.includes('thrown') && category !== 'unarmed' ? 'thrown' : undefined;
+    if (reached && (agile || traits.includes('finesse'))) data.precise = reached;
     Object.assign(out.nodes, { [`${n}.familiar`]: { base: 0, data }, [rank]: { base: 0, data }, [`${n}.critical_specialization`]: { base: 0, data: { ...data, ...(text ? { text } : {}) } } });
     // data.attribute (fc82.29): the attack's, Dexterity if ranged (kind before finesse: a thrown finesse dagger is Dex),
     // else Strength, unless finesse picks the better (conditions.js's own lines then); the main damage component's,
@@ -181,6 +184,8 @@ export function strikeRules(json, strikes) {
       ...(strDamage === 'propulsive' ? [{ target: `${n}.damage.0.flat`, compute: PROPULSIVE, bonus_type: 'ability' }] : []),
       ...(main ? [{ target: `${n}.damage.0.flat`, compute: WEAPON_SPECIALIZATION, args: { rank } }] : []),
       { target: `${n}.critical_specialization`, compute: WHEN_RANKED, args: { rank, min: 3, node: 'critical_specialization.master' } },
+      // The Swashbuckler's Weapon Expertise: "all weapons for which you have expert proficiency".
+      ...(category !== 'unarmed' ? [{ target: `${n}.critical_specialization`, compute: WHEN_RANKED, args: { rank, min: 2, node: 'critical_specialization.expert_weapons' } }] : []),
       ...(max && typed.length ? [{ target: `${n}.critical_specialization`, compute: SMALL_DIE, args: { node: 'critical_specialization.small_die', die: `${n}.damage.0.die`, max }, bonus_type: 'critical_specialization', against: OFF_GUARD }] : []),
       ...(potency > 0 ? [{ target: `${n}.attack`, value: potency, bonus_type: 'item' }] : []),
       ...(feet ? [{ target: `${n}.attack`, value: -2, situation: `target within ${feet} feet` }] : []),

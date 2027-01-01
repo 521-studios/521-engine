@@ -270,7 +270,8 @@ export class DAG {
   // place when list `in` has an entry with id `has` ('or darkvision if your ancestry already has low-light vision').
   // situation: a label like against, for a place or a moment rather than a foe ('in forests'), printed as written with no
   // "vs." (fc82.19). It works as against does, and an effect has one or the other.
-  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id, temporary, specific }) {
+  addModifier({ source, target, op = 'add', value, from, compute, module, args, bonus_type, where, against: vs, situation, level, effect, entry, instead, id, temporary, specific, includes }) {
+    if (includes !== undefined && (typeof includes !== 'string' || op !== 'add' || (from === undefined && compute === undefined))) throw new Error(`modifier ${source} on ${target}: includes names the node an add's from or compute reads`);
     this.#changed();
     if (situation !== undefined && vs !== undefined) throw new Error(`modifier ${source} on ${target}: against or situation, not both`);
     const against = situation ?? vs;
@@ -312,7 +313,7 @@ export class DAG {
     if (where !== undefined && !(isObject(where) && Object.values(where).every((v) => ['string', 'number', 'boolean'].includes(typeof v)))) {
       throw new Error(`modifier ${source} on ${target}: where must be an object of strings, numbers or booleans`);
     }
-    this.#push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, situation: situated, level, effect, ...(specific ? { specific: true } : {}) });
+    this.#push({ source, target, op, value, from, compute, module, args: args && frozen(copy(args)), bonus_type, where: copy(where), against, situation: situated, level, effect, ...(specific ? { specific: true } : {}), ...(includes !== undefined ? { includes } : {}) });
   }
 
   #addEntry({ source, target, op, value, from, compute, bonus_type, against, level, effect, entry, instead, where }) {
@@ -560,7 +561,7 @@ export class DAG {
       // An append has no level: it adds a damage component, which no fold reads.
       const at = e.op === 'append' || (level === undefined && e.level === undefined) ? undefined : Math.max(level ?? 0, e.level ?? 0);
       const args = e.args === undefined ? undefined : JSON.parse(JSON.stringify(e.args), (k, v) => fill(v));
-      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, temporary: e.temporary, specific: e.specific, level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
+      const m = { source, target: fill(e.target), op: e.op, value: e.value, from: fill(e.from), args, bonus_type: e.bonus_type, where: e.where, against: e.against, situation: e.situation, temporary: e.temporary, specific: e.specific, includes: fill(e.includes), level: at, effect: e.op === 'append' ? undefined : i, ...(e.op === 'append' && e.id !== undefined ? { id: e.id } : {}) };
       if (e.entry !== undefined || e.instead !== undefined) Object.assign(m, { entry: e.entry, instead: e.instead && { ...e.instead, in: fill(e.instead.in) }, level: undefined });
       if (e.compute !== undefined) {
         if (!registry) throw new Error(`${obj.id}: compute needs a registry`);
@@ -734,6 +735,10 @@ export class DAG {
       if (m.entry === undefined) here.push(m);
       else strays.push({ source: m.source, entry: copy(m.entry), ...(m.target !== name ? { target: m.target } : {}), kept: false, reason: `entry: ${name} is not a list` });
     }
+    // includes: '<node>' on a line that copies that node (bd_521Studios-7kjay): the lines its total already has, for #best.
+    const included = new Map();
+    const lineKey = (m) => JSON.stringify([m.source, m.op ?? 'add', m.bonus_type, m.against ?? null, !!m.situation, m.value]);
+    const total = (ms) => (included.size ? this.#best(name, node, ms, added, included, lineKey) : this.#total(name, node, ms, added));
     const all = here
       .map((m, i) => {
         const entry = { source: m.source, bonus_type: m.bonus_type ?? 'untyped' };
@@ -766,6 +771,11 @@ export class DAG {
         if (m.against !== undefined) entry.against = m.against;
         if (m.situation) entry.situation = true;
         if (m.specific) entry.specific = true;
+        if (m.includes !== undefined) {
+          entry.includes = m.includes;
+          const { modifiers = [] } = this.#explain(m.includes, memo, [...path, name], [...via, { ...named, includes: m.includes }]);
+          included.set(m.includes, new Set(modifiers.map(lineKey)));
+        }
         return entry;
       })
       // Canonical order: explain() output, stacking ties and fractional sums don't depend on insertion order.
@@ -781,7 +791,7 @@ export class DAG {
     // A rank op that reached a plain node (by wildcard, or added before the node) is listed, kept: false.
     const misplaced = all.filter((m) => RANK_OPS.includes(m.op)).map((m) => ({ ...m, kept: false, reason: `${m.op}: ${name} is not a rank node` }));
     const lines = all.filter((m) => !RANK_OPS.includes(m.op));
-    const { modifiers, resolved } = this.#total(name, node, lines.filter((m) => counts(m, memo)), added);
+    const { modifiers, resolved } = total(lines.filter((m) => counts(m, memo)));
     modifiers.push(...misplaced, ...strays);
     const result = { node: name, base: node.base, modifiers, resolved };
     if (node.pointer !== undefined) result.pointer = node.pointer;
@@ -806,7 +816,7 @@ export class DAG {
     const keys = [...groups.keys()].sort();
     if (keys.length) result.situational = keys.map((k) => {
       const { against, situation } = lines[groups.get(k)[0]];
-      return { against, ...(situation ? { situation: true } : {}), ...this.#total(name, node, merged(groups.get(k)), added) };
+      return { against, ...(situation ? { situation: true } : {}), ...total(merged(groups.get(k))) };
     });
     memo.set(name, result);
     return result;
@@ -913,6 +923,23 @@ export class DAG {
     const hits = [...(wild.get(`${n.length}:${n[0]}`) ?? []), ...(n[0] === '' || n[0] === '*' ? [] : wild.get(`${n.length}:*`) ?? [])].filter(fits).map(([i]) => i);
     const at = exact.get(name) ?? [];
     return (hits.length ? [...at, ...hits].sort((a, b) => a - b) : at).map((i) => this.#modifiers[i]).filter((m) => !m.dropped);
+  }
+
+  // #total for a node with a copy of another on it (includes): "a climb Speed equal to half your land Speed" (521-Architect). A line that reached the copied node too,
+  // stacked there or not, is in the copy, so beside it it doesn't count again. Another line of the copy's own type (a climb Speed of one's own) is the
+  // alternative, with every line and no copy. The higher finished total is the value; each line left out says why.
+  #best(name, node, lines, added, included, lineKey) {
+    const copies = lines.filter((m) => m.includes !== undefined);
+    const types = new Set(copies.map((m) => m.bonus_type));
+    const tries = [...new Set(copies.map((m) => m.includes))].map((of) => (m) => (m.includes !== undefined ? (m.includes === of ? undefined : `the copy of ${of} is higher`)
+      : included.get(of).has(lineKey(m)) ? `already in ${of}` : undefined));
+    if (!copies.length || lines.some((m) => m.includes === undefined && types.has(m.bonus_type))) tries.push((m) => (m.includes !== undefined ? `higher without the copy of ${m.includes}` : undefined));
+    return tries.map((out) => {
+      const { modifiers, resolved } = this.#total(name, node, lines.filter((m) => out(m) === undefined), added);
+      let i = 0;
+      const every = lines.map((m) => (out(m) === undefined ? modifiers[i++] : { ...m, kept: false, reason: out(m) }));
+      return { modifiers: [...every, ...modifiers.slice(i)], resolved };
+    }).reduce((a, b) => (b.resolved > a.resolved ? b : a));
   }
 
   // The node's value from these modifier lines: the last set, stacking, then data.min's floor. Marks each line kept or

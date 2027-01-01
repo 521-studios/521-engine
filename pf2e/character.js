@@ -669,7 +669,7 @@ function write(result, { name, license } = {}, graph, drawn, writeCompanion = ch
   // A shield adds AC only while raised: an AC note, as on a creature (the first shield equipped).
   const shield = equipped.find((a) => gearKind(a.record.json) === 'shield');
   const bonus = shield?.record.json.stat_block.defense?.ac_bonus?.bonus_value;
-  const ac = [...situations('ac').map((x) => note(x)), ...(Number.isFinite(bonus) ? [raisedNote(sb.defense.ac.value + bonus)] : [])];
+  const ac = [...situations('ac').map((x) => note(x)), ...(Number.isFinite(bonus) ? [raisedNote(sb.defense.ac.value + bonus + (/buckler/i.test(shield.record.json.name ?? '') ? value('shields.buckler') : 0))] : [])];
   if (ac.length) sb.defense.ac.modifiers = ac;
   const perception = situations('perception');
   if (perception.length) sb.senses.perception.modifiers = perception.map((x) => note(x));

@@ -140,3 +140,21 @@ test('one source with several types and values: explain() is the same whatever o
   };
   assert.deepEqual(build(mods), build([...mods].reverse()));
 });
+
+test('includes: a copy of another node does not count again what reached that node (bd_521Studios-7kjay)', () => {
+  const g = new DAG();
+  for (const type of ['status', 'speed']) g.registerStackingRule(type, 'highest');
+  for (const n of ['land', 'climb']) g.addNode(n, { base: 0 });
+  const add = (source, target, value, bonus_type, rest = {}) => g.addModifier({ source, target, value, bonus_type, ...rest });
+  add('ancestry', 'land', 25);
+  for (const n of ['land', 'climb']) { add('haste', n, 20, 'status'); add('load', n, -10); add('boots', n, 5, 'status'); }
+  g.addModifier({ source: 'feat', target: 'climb', from: 'land', includes: 'land', bonus_type: 'speed' });
+  assert.equal(g.resolve('climb'), 35);
+  const why = (n) => Object.fromEntries(g.explain(n).modifiers.filter((m) => !m.kept).map((m) => [m.source, m.reason]));
+  assert.deepEqual(why('climb'), { boots: 'already in land', haste: 'already in land', load: 'already in land' }, 'boots was stacked away on land, and is in it all the same');
+  // A better one of its own type, with every line.
+  add('claws', 'climb', 30, 'speed');
+  assert.equal(g.resolve('climb'), 40);
+  assert.equal(why('climb').feat, 'higher without the copy of land');
+  for (const bad of [{ value: 1 }, { from: 'land', op: 'set' }]) assert.throws(() => g.addModifier({ source: 'x', target: 'climb', includes: 'land', ...bad }), /includes names the node/);
+});
