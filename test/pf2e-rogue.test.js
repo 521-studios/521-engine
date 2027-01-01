@@ -210,7 +210,7 @@ test('skill increases: master before 7th level is marked (Player Core, Skill Inc
 // Feats of levels 6 to 10 (Player Core pp. 172-175, fc82.99), each in its own level's slot, or given outright.
 const later = (name, { level = 10, racket = 'thief', gear = 'dagger', more = [], ...o } = {}) => rogue(racket, { level, gear, ...o, more: [choice(40, `${CLASS}/rogue-feat-${FEATS[name].feat.level}`, refOf(FEATS[name])), ...more] });
 const damage = (r, kind, ...on) => r.graph.view(on).explain(`${r.strike(kind)}.damage`).formula;
-const precise = (r, kind, ...on) => [...damage(r, kind, ...on).matchAll(/(\d+)d6 precision/g)].map((m) => Number(m[1])).reduce((a, b) => a + b, 0);
+const d6s = (r, kind, ...on) => [...damage(r, kind, ...on).matchAll(/(\d+)d6 precision/g)].map((m) => Number(m[1])).reduce((a, b) => a + b, 0);
 
 test('levels 6 to 10: each is read and in its slot with no mark, and what it says is print\'s', () => {
   const plain = (x) => x.replace(/[*\u2019]/g, (c) => (c === '*' ? '' : "'")).replace(/\s+/g, ' ');
@@ -227,14 +227,14 @@ test('levels 6 to 10: each is read and in its slot with no mark, and what it say
 
 test('Analyze Weakness: 2d6 more sneak attack, 3d6 at 11th level and 4d6 at 17th, only when there is sneak attack', () => {
   const W = { situation: 'with Analyze Weakness, the next time you deal sneak attack damage to that creature' };
-  const more = (level, o) => { const r = later('analyze_weakness', { level, ...o }); return precise(r, 'melee', on, W) - precise(r, 'melee', on); };
+  const more = (level, o) => { const r = later('analyze_weakness', { level, ...o }); return d6s(r, 'melee', on, W) - d6s(r, 'melee', on); };
   assert.deepEqual([6, 10, 11, 16, 17].map((l) => more(l)), [2, 2, 3, 3, 4]);
-  assert.equal(precise(later('analyze_weakness'), 'melee', W), 0, 'not off-guard');
+  assert.equal(d6s(later('analyze_weakness'), 'melee', W), 0, 'not off-guard');
   assert.equal(more(10, { gear: 'longsword' }), 0);
 });
 
 test('Sly Striker: 1d6 if the target isn\'t off-guard, 2d6 at 14th level, on what sneak attack works with', () => {
-  const sly = (level, o, kind = 'melee') => { const r = later('sly_striker', { level, ...o }); return [precise(r, kind), precise(r, kind, { against: NOT_OFF_GUARD }), precise(r, kind, on)]; };
+  const sly = (level, o, kind = 'melee') => { const r = later('sly_striker', { level, ...o }); return [d6s(r, kind), d6s(r, kind, { against: NOT_OFF_GUARD }), d6s(r, kind, on)]; };
   assert.deepEqual([8, 13, 14, 20].map((l) => sly(l)), [[0, 1, 2], [0, 1, 3], [0, 2, 3], [0, 2, 4]]);
   assert.deepEqual([sly(10, { gear: 'longsword' }), sly(10, { gear: 'shortbow' }, 'ranged')], [[0, 0, 0], [0, 1, 2]]);
   // The Ruffian's: a simple weapon up to d8, and a martial one up to d6.
@@ -246,7 +246,7 @@ test('Sly Striker: 1d6 if the target isn\'t off-guard, 2d6 at 14th level, on wha
 test('Precise Debilitations, Bullseye and Nimble Roll', () => {
   const r = later('precise_debilitations', { gear: 'longsword' });
   const target = { situation: 'against a target with the 2d6 debilitation of Precise Debilitations' };
-  assert.deepEqual([precise(r, 'melee'), precise(r, 'melee', target)], [0, 2], 'any attack of yours');
+  assert.deepEqual([d6s(r, 'melee'), d6s(r, 'melee', target)], [0, 2], 'any attack of yours');
   const B = { situation: 'with Bullseye, on your next Strike with a thrown weapon' };
   const aim = (gear, kind) => { const x = later('bullseye', { gear }); return x.graph.view([B]).resolve(`${x.strike(kind)}.attack`) - x.graph.resolve(`${x.strike(kind)}.attack`); };
   assert.deepEqual([aim('dagger', 'thrown'), aim('dagger', 'melee'), aim('shortbow', 'ranged')], [1, 0, 0]);

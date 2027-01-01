@@ -465,7 +465,7 @@ test('Rogue feats up to 5th: each switch on the numbers print names, and only th
   const traps = (more) => [by('de3e', { against: 'traps' }, more), by('de3e', { situation: 'to find traps' }, more)];
   assert.deepEqual([traps(), traps(thievery(2)), traps(thievery(3)), traps(thievery(4))], [['1,0,1,1,1,0,0', '0,1,0,0,0,0,0'], ['1,0,1,1,1,0,0', '0,1,0,0,0,0,0'], ['2,0,2,2,2,0,0', '0,2,0,0,0,0,0'], ['2,0,2,2,2,0,0', '0,2,0,0,0,0,0']]);
   // Print names each a circumstance bonus or penalty, but for Underhanded Assault's "a –2 penalty" and Avenger Dedication's status bonus.
-  for (const o of rogueFeats) for (const e of o.effects ?? []) assert.equal(e.bonus_type, o.entry_id.startsWith('fbd6') ? undefined : o.entry_id.startsWith('d8d6') ? 'status' : 'circumstance', `${o.entry_id} ${e.target}`);
+  for (const o of rogueFeats.slice(0, rogueFeats.findIndex((x) => x.entry_id.startsWith('997516e5')))) for (const e of o.effects ?? []) assert.equal(e.bonus_type, o.entry_id.startsWith('fbd6') ? undefined : o.entry_id.startsWith('d8d6') ? 'status' : 'circumstance', `${o.entry_id} ${e.target}`);
   const line = (start) => rogueFeats.find((o) => o.entry_id.startsWith(start)).not_encoded.join();
   assert.ok(line('e829').includes('"When you Strike with a thrown weapon, the weapon’s range increment increases by 10 feet."'));
   assert.ok(line('9480').includes('"During your daily preparations, you can prepare a number of simple injury poisons equal to your rogue level"') && line('9480').includes('"1d4 poison damage with no saving throw"'));

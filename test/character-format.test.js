@@ -80,7 +80,7 @@ for (const [L, file] of Object.entries(EXAMPLES)) {
     }
     // A damage node has no pointer (doc 14 §1), so a Strike the writer misses would be silent: count them.
     const { dag, doc } = replay(file);
-    const damage = new Set(dag.names().filter((n) => n.startsWith('strikes.')).map((n) => n.replace(/\.damage\..*$/, '')).filter((n) => !n.match(/\.(attack|map2|map3|rank|familiar|sneak_attack|critical_specialization)$/)));
+    const damage = new Set(dag.names().filter((n) => n.startsWith('strikes.')).map((n) => n.replace(/\.damage\..*$/, '')).filter((n) => !n.match(/\.(attack|map2|map3|rank|familiar|sneak_attack|sly_striker|critical_specialization)$/)));
     assert.equal(doc.stat_block.offense.offensive_actions.length, damage.size);
   });
 }
@@ -634,7 +634,8 @@ test('a Strike from print carries its data on attack, map2, map3 and every damag
   assert.deepEqual(['attack', 'map2', 'map3'].map((k) => rules.nodes[`strikes.{app}.melee.${k}`].data), [POI_DATA, POI_DATA, POI_DATA]);
   assert.deepEqual(rules.damage['strikes.{app}.melee.damage'].components, [
     { count: 1, die: 4, flat: 0, type: 'bludgeoning', ...POI_DATA, main: true, printed_die: 4, attribute: 'finesse' }, { count: 1, die: 4, flat: 0, type: 'fire', ...POI_DATA },
-    { count: 0, die: 6, flat: 0, type: 'precision', against: 'off-guard creatures', needs: 'strikes.{app}.melee.sneak_attack', ...POI_DATA }]);
+    { count: 0, die: 6, flat: 0, type: 'precision', against: 'off-guard creatures', needs: 'strikes.{app}.melee.sneak_attack', ...POI_DATA },
+    { count: 0, die: 6, flat: 0, type: 'precision', against: "creatures that aren't off-guard", needs: 'strikes.{app}.melee.sly_striker', ...POI_DATA }]);
   // 'Deadly d8' is deadly, 'Thrown 20 ft.' thrown; a Strike the overlay uses as ranged is ranged, and attacks with Dex (fc82.32).
   const odd = { name: 'Odd Knife', stat_block: { traits: [{ name: 'Rare' }, { name: 'Deadly d8' }], statistics: { category: 'Simple' },
     offense: { weapon_modes: [{ subtype: 'melee', traits: [{ name: 'Thrown 20 ft.' }, { name: 'Deadly', value: 'd8' }], weapon_group: { name: 'Knife' }, damage: [{ damage_type: 'piercing', dice_count: 1, die_size: 4, formula: '1d4' }] }] } } };
@@ -1026,7 +1027,7 @@ test('two appends: a homemade sword with 1d6 fire and 1d6 cold builds with both;
   // Crossing out the cold append orphans only its own line: no bad_reference, fire stays.
   const x = giveBuild([give(G(1), { json: { name: 'Frostfire', effects: [fire, cold, line] } }), cross(G(2), { app: G(1), line: cold })]);
   assert.deepEqual(x.marks.map((m) => m.code).sort(), ['crossed_out', 'homemade']);
-  assert.deepEqual(x.graph.explain(d).components.slice(1).map((c) => c.type), ['precision', 'fire']);
+  assert.deepEqual(x.graph.explain(d).components.slice(1).map((c) => c.type), ['precision', 'precision', 'fire']);
   // Without distinct ids the record waits with the reason.
   const w = giveBuild([give(G(1), { json: { name: 'Twice', effects: [fire, { ...fire, value: { count: 1, die: 6, type: 'cold' } }] } })]);
   assert.equal(w.steps.find((s) => s.id === G(1)).reason, 'not a valid user record: effects/1: two appends need distinct ids');
@@ -1307,7 +1308,7 @@ test('enfeebled lowers only a Strike\'s main damage component: a property rune\'
   g.load({ id: 'root', stacking: { status: 'highest' }, nodes: { 'strikes.x.melee.damage.0.flat': { base: 0, data: { attribute: 'str' } }, 'strikes.x.melee.damage.1.flat': { base: 0, data: {} } } }, reg);
   g.load(condition('enfeebled', 2, {}, { nodes: 'character' }), reg);
   assert.deepEqual([g.resolve('strikes.x.melee.damage.0.flat'), g.resolve('strikes.x.melee.damage.1.flat')], [-2, 0]);
-  assert.deepEqual(rules.damage['strikes.{app}.melee.damage'].components.map((c) => c.attribute), ['str', undefined]);
+  assert.deepEqual(rules.damage['strikes.{app}.melee.damage'].components.map((c) => c.attribute), ['str', undefined, undefined]);
 });
 
 // Reactions from print (fc82.31, 521-Architect): a feat printed as a Reaction (or a triggered Free Action) linked, and
