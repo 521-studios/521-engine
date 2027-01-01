@@ -218,6 +218,14 @@ export default [
   { entry_id: '17068235-858b-41b6-8f08-fe85c1b8f816', name: 'Absorb Strength' },
   { entry_id: '4a2f080b-6f56-4baa-9e17-1bc70b0c8d3f', name: 'Ask the Bones' },
   { entry_id: '160cb190-cac4-478f-9d5b-f69cf45067b2', name: 'Rabid Sprint' },
+  // Ratfolk, pp. 30-31, and Tripkee, p. 38: all inside the action or the reaction. Poisonhide Tripkee (p. 37) gives only its reaction, read from print.
+  { entry_id: '8a5261ca-efdd-4fa4-bd93-42132e29477e', name: 'Quick Stow' },
+  { entry_id: '47b83925-dbc5-4c94-96cb-7802862f92ba', name: 'Ratfolk Roll' },
+  { entry_id: '9157b2e6-f08b-4152-87c9-bd7eab4c2450', name: "Hunter's Defense" },
+  { entry_id: '340c2f04-fc40-49df-9754-7b6c899a62f9', name: 'Terrifying Croak' },
+  { entry_id: '3685fcfa-c397-46b5-9170-eec96ae543dc', name: 'Tripkee Glide' },
+  { entry_id: 'bfe899b1-3733-4205-9dae-21a935ad4311', name: 'Vomit Stomach' },
+  { entry_id: '78e67362-1fa5-406f-9150-b99f203332bd', name: 'Poisonhide Tripkee' },
   // Surprise Snare (Player Core 2 p. 216) and Snare Commando (Ancestry Guide p. 39): inside the action or reaction.
   { entry_id: '907f5ba2-0412-4651-8dea-715ef6b434ea', name: 'Surprise Snare' },
   { entry_id: 'ecaefc98-11b7-49e7-94e2-ec005270ae1d', name: 'Snare Commando' },

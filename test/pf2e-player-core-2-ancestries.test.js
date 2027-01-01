@@ -1,5 +1,6 @@
 // Player Core 2's ancestries, their heritages and their ancestry feats of levels 1 to 5 (fc82.114), built on the real root from copies of the
-// published records: Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk and Tengu (pp. 8-35).
+// published records: the Catfolk, Hobgoblin, Kholo, Kobold, Lizardfolk, Ratfolk, Tengu
+// and Tripkee (pp. 8-38).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,17 +19,21 @@ const HERITAGES = {
   kholo: 'ant cave dog great sweetbreath winter witch',
   kobold: 'cavernstalker dragonscaled elementheart spellhorn strongjaw tunnelflood venomtail',
   lizardfolk: 'cliffscale cloudleaper frilled sandstrider unseen wetlander woodstalker',
+  ratfolk: 'deep desert longsnout sewer shadow snow tunnel',
   tengu: 'dogtooth jinxed mountainkeeper skyborn stormtossed taloned wavediver',
+  tripkee: 'poisonhide riverside snaptongue stickytoe thickskin windweb',
 };
 // The feats with something on the sheet, by the start of each one's entry id.
 const feats = `d6fad003 7059767e cd0e4b8f 87f67c8f 734776f0 d5704218 41f87345 dcbcb79f
   d101830f c126c789 31ff2e16 aa15bdb4
   24076ffa a756d3f9 bb96f135 23da1a05 c7fd759e f73fc21b 14d0841f 5f81b5a1 b5eba8aa d92ad389 d6c4f720
   0c5015d3 2859ffaf 0eb6be87 d62b35f6 0ed89f26 5a3f3560 bef23abd b2b52ddb b3a645c2 3d42ef91 bb9dafbc
+  e6c11cbf 7b00b849 c11110b5 7fa6eca6 1a217ea2 18b4dcfe ff946ba2 b6b21d2e 32899a6f e77310ce fc4f5e77
+  c47377ff a2bc1924 8f552a40 7e94226e a1dcb274 2a003a67 0de60ce1 e9c54601 5df7e171
   ae65e398 95c0688e c3917812 a735acba 2971b737 21048913 33a69f34 3acc99f5 acf673a9 73c8e60b 08322d86
   e63f7f57 a0c13218 ab5dd646 10d19384 f12027d8 2f890780 a8188819`.split(/\s+/).map((x) => OVERLAYS.find((o) => o.entry_id?.startsWith(x)));
 const ANCESTRIES = Object.fromEntries(Object.keys(HERITAGES).map((a) => [a, read(`ancestries/player_core_2/${a}`)]));
-const OWN = Object.fromEntries(Object.entries(HERITAGES).flatMap(([a, names]) => names.split(' ').map((n) => [n === 'winter' ? `${n}_${a}` : n, [a, read(`heritages/player_core_2/${n}_${a}`)]])));
+const OWN = Object.fromEntries(Object.entries(HERITAGES).flatMap(([a, names]) => names.split(' ').map((n) => [n === 'winter' ? `${n}_${a}` : n, [a, read(`heritages/player_core_2/${n}_${a === 'ratfolk' ? 'rat' : a}`)]])));
 const published = new Map([read('weapons/player_core/fist'), read('spells/player_core/detect_magic'), read('spells/player_core/shield'), ...Object.values(ANCESTRIES), ...Object.values(OWN).map(([, p]) => p)].map((p) => [p['entry-id'], p]));
 const REGISTRY = new Registry();
 for (const [hash, fn] of Object.entries(MODULES)) REGISTRY.addModule(hash, fn);
@@ -72,7 +77,9 @@ test('the ancestries, from print', () => {
     kholo: [8, 25, 'Medium', '1,0,0,1,-1,0', 1, 'low_light_vision', 'humanoid,kholo', 'common,kholo', ''],
     kobold: [6, 25, 'Small', '0,1,-1,0,0,1', 1, 'darkvision', 'humanoid,kobold', 'common,sakvroth', ''],
     lizardfolk: [8, 25, 'Medium', '1,0,0,-1,1,0', 1, '', 'humanoid,lizardfolk', 'common,iruxi', ''],
+    ratfolk: [6, 25, 'Small', '-1,1,0,1,0,0', 1, 'low_light_vision', 'humanoid,ratfolk', 'common,ysoki', ''],
     tengu: [6, 25, 'Medium', '0,1,0,0,0,0', 1, 'low_light_vision', 'humanoid,tengu', 'common,tengu', ''],
+    tripkee: [6, 25, 'Small', '-1,1,0,0,1,0', 1, 'low_light_vision', 'humanoid,tripkee', 'common,tripkee', ''],
   });
 });
 
@@ -85,7 +92,7 @@ test('every heritage builds with no mark at 1st and 20th level and is read, and 
       assert.deepEqual([r.marks, r.doc.skipped], [[], undefined], h);
       assert.ok(!r.not_encoded.some((x) => x.app === HER && x.rules.some((t) => /aren't read yet/.test(t))), h);
     }
-    const o = overlayFor({ entry_id: p['entry-id'] });
+    const o = overlayFor({ entry_id: p['entry-id'] }) ?? {}; // none for one that needs nothing
     const text = flat(strings(p.heritage).join(' '));
     for (const q of [...(o.effects ?? []).map((e) => e.entry?.text), ...(o.not_encoded ?? []).map((t) => /"([^"]+)"/.exec(t)?.[1])].filter(Boolean)) {
       for (const s of flat(q).split(/(?<=[.:]) /)) if (!/^(one action|requirements)/.test(s)) assert.ok(text.includes(s.replace(/^\S+ /, '').replace(/\.$/, '')), `${h}: ${s}`);
@@ -204,6 +211,7 @@ test("crossing out a feat that improves an attack, or the attack itself, leaves 
     const r = on(who, 5, { feat, more: [...more, { kind: 'cross', id: id('90'), v: 1, params: { on: { app } } }] });
     return r.doc.json.stat_block.offense.offensive_actions.flatMap((a, i) => (a.attack && a.attack.weapon.toLowerCase() !== 'fist' && !r.doc.paths[`/stat_block/offense/offensive_actions/${i}`]?.crossed ? [a.attack.damage[0].formula] : []));
   };
+  assert.deepEqual([live('ratfolk', 'e77310ce', FEAT), live('ratfolk', 'e77310ce', `${FEAT}/vicious-incisors`)], [['1d4-1'], ['1d4-1']]);
   const claws = [choice('11', `${FEAT}/armament`, { value: 'claws' })];
   assert.deepEqual([live('kholo', '24076ffa', FEAT), live('kholo', '24076ffa', `${FEAT}/crunch`)], [['1d6+1'], ['1d6+1']]);
   // A crossed-out feat's picks still count (doc 14), so the improved claws stay until their own attack is crossed out.
@@ -246,4 +254,37 @@ test('Kholo and Lizardfolk feats', () => {
   const detect = refOf([...published.values()].find((p) => p.name.toLowerCase() === 'detect magic'));
   const bone = on('lizardfolk', 1, { feat: '0c5015d3', more: [choice('11', `${FEAT}/tradition`, { value: 'primal' }), choice('12', `${FEAT}/cantrip`, detect)] });
   assert.deepEqual([innate(bone), bone.wrong], [[['Primal', [['detect magic', true, 1]]]], []]);
+});
+
+test('Ratfolk and Tripkee heritages', () => {
+  assert.deepEqual([on('thickskin').n('hp_max'), on('riverside').n('speed.swim'), on('deep').ids('senses').includes('darkvision')], [8, 15, true]);
+  assert.deepEqual([1, 5, 20].map((l) => on('snow', l).n('resistances.cold')), [1, 2, 10]);
+  assert.equal(on('desert').when({ situation: 'with both hands free, running on all fours' }, 'speed'), 5);
+  const nose = on('longsnout');
+  assert.deepEqual([nose.held.senses.find((e) => e.id === 'scent').range, nose.when({ situation: 'to Seek a creature or object within the range of your scent' }, 'perception')], [30, 2]);
+  for (const h of ['sewer', 'thickskin']) assert.deepEqual(['diseases', 'poisons'].map((against) => on(h).when({ against }, 'saves.fortitude')), [1, 1], h);
+  assert.deepEqual(['disease', 'poison', 'fear'].map((t) => degreeOf({ total: 12, dc: 10, die: 10, adjustments: on('sewer').held['degrees.saves.fortitude'], traits: [t] })), ['critical_success', 'critical_success', 'success']);
+  assert.deepEqual([on('shadow').n('rank.skills.intimidation'), on('shadow').wrong], [1, []]);
+  assert.ok(on('tunnel').applications.some((a) => a.path === `${HER}/quick-squeeze`));
+  assert.deepEqual(['fortitude', 'reflex', 'will'].map((s) => on('stickytoe').when({ situation: 'for your DC against Disarm, Shove, Reposition, or Trip' }, `saves.${s}`)), [2, 2, 0]);
+  assert.equal(on('tripkee').when({ situation: 'to Climb' }, 'skills.athletics'), 2, 'Natural Climber');
+  assert.ok(on('poisonhide').doc.json.stat_block.defense.reactive_abilities.some((a) => a.name === 'Toxic Skin'));
+});
+
+test('Ratfolk and Tripkee feats', () => {
+  const jaws = (who, feat) => attacks(on(who, 1, { feat }));
+  assert.deepEqual([jaws('ratfolk'), jaws('ratfolk', 'e77310ce'), jaws('tripkee', 'e77310ce')],
+    [[['jaws', '1d4-1', 'piercing', 'Agile,Finesse,Unarmed']], [['jaws', '1d6-1', 'piercing', 'Agile,Backstabber,Finesse,Unarmed']], []]);
+  const lab = on('ratfolk', 5, { feat: '1a217ea2' });
+  assert.deepEqual([lab.when({ against: 'poisons' }, 'saves.will'), degreeOf({ total: 12, dc: 10, die: 10, adjustments: lab.held['degrees.saves.will'], traits: ['poison'] })], [1, 'critical_success']);
+  // Two such sources on one save: +1, not +2.
+  assert.equal(on('sewer', 5, { feat: '1a217ea2' }).when({ against: 'poisons' }, 'saves.will'), 1);
+  assert.deepEqual(innate(on('ratfolk', 5, { feat: 'ff946ba2' })), [['Primal', [['animal messenger', undefined, 2]]]]);
+  const tinker = on('ratfolk', 1, { feat: '32899a6f' });
+  assert.deepEqual([tinker.n('rank.skills.crafting'), tinker.when({ situation: 'to Repair an item when you have a repair toolkit' }, 'skills.crafting'), tinker.wrong], [1, 1, []]);
+  assert.equal(on('ratfolk', 1, { feat: 'fc4f5e77' }).n('rank.skills.survival'), 1);
+  assert.ok(on('ratfolk', 1, { feat: '18b4dcfe' }).applications.some((a) => a.path === `${FEAT}/familiar`));
+  const climb = (h) => on(h, 5, { feat: '0de60ce1' }).n('speed.climb');
+  assert.deepEqual([climb('windweb'), climb('stickytoe')], [10, 20]);
+  assert.ok(on('tripkee', 1, { feat: '2a003a67' }).ids('senses').includes('darkvision'));
 });
