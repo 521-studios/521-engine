@@ -1,6 +1,6 @@
 # Choices and Records
 
-Status: **DRAFT** (521-engine, 2026-12-26), for 521-architect's review. No engine code is scheduled. Devon (2026-12-26, via the PM): write this doc, then the character schema and a hand-made fighter, which are `schemas/lab-record-0.1.schema.json` and `test/character-format.test.js` (#86). 521-architect's review of #86 (2026-12-27) added `{pick}` in `from` and an effect's own `level` (§2, §3), and expansions (§2). Written against labs.md as merged in 521-architect #95 (7c65baf), plus #96.
+Status: **BUILT** in `src/build.js` and `pf2e/`; the [lane document](../LANE.md) says what is merged. First written as a draft (521-engine, 2026-12-26). Devon (2026-12-26, via the PM): write this doc, then the character schema and a hand-made fighter, which are `schemas/lab-record-0.1.schema.json` and `test/character-format.test.js` (#86). 521-architect's review of #86 (2026-12-27) added `{pick}` in `from` and an effect's own `level` (§2, §3), and expansions (§2). Written against labs.md as merged in 521-architect #95 (7c65baf), plus #96.
 
 This is how the engine carries out the Labs model in 521-architect's `docs/architecture/labs.md` (`fc82`). That doc owns the product model, the published file format and what users see. Where the two disagree, labs.md wins and this doc is fixed. It covers what labs.md §11 leaves to the engine:
 

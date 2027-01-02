@@ -1,5 +1,7 @@
 # 521-Engine Design Documents
 
+Working on a ticket here? Start with the **[lane document](../LANE.md)**: how to test, how a change reaches the apps, standing decisions, traps.
+
 ## Documents
 
 1. **[Architecture Overview](01-architecture.md)** — Layers, principles, host model, relationship to existing systems
@@ -15,7 +17,7 @@
 11. **[Open Questions](11-open-questions.md)** — Cross-instance dependencies, damage formulas, duration tracking, action economy, resource tracking, performance
 12. **[Roadmap](12-roadmap.md)** — Phased implementation plan, focused on Let's Roll encounter management first
 13. **[Damage](13-damage.md)** — Damage as a list of components with number nodes for count, die and flat; ops, explain(), applyTo()
-14. **[Choices and Records](14-choices-and-records.md)** — Choices, grants and answers in the graph; replay that always ends; `.js` overlays built to JSON; keeping user records declarative (fc82, draft)
+14. **[Choices and Records](14-choices-and-records.md)** — Choices, grants and answers in the graph; replay that always ends; `.js` overlays built to JSON; keeping user records declarative (fc82, built)
 
 How much of what's published the character rules read, by book and level: **[Coverage](../coverage.md)**, written by `tools/coverage.mjs`.
 
