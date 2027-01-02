@@ -81,6 +81,8 @@ pfsrd2-data-api (Go) ◄──── 521-engine (JS, embedded in Go)
 lets-roll (Rails+React) ── 521-engine (JS, in browser)
 ```
 
+This was the plan. Today the browser copy runs in Monster Lab and Encounter Builder, and Let's Roll runs no engine code ([lane document](../LANE.md)).
+
 The existing pfsrd2-data provides the raw game content. The engine consumes that content by wrapping it in game objects that add resolution logic. The API can serve both raw data (current behavior) and resolved state (new capability).
 
 ## What the Engine Does NOT Do

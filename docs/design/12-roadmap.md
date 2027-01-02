@@ -23,6 +23,8 @@ node --test test/dag.test.js      # run one file
 
 The immediate use case is **Let's Roll encounter management** — applying conditions, spell effects, and templates to creatures during play. Character creation and MonsterLab are future consumers of the same engine but are not driving the initial implementation.
 
+**Since then (2027-01-02):** that was the starting scope. Monster Lab, Encounter Builder and pfsrd2-data-api run the engine today, Let's Roll doesn't, and the rules for a character creator are largely built. The [lane document](../LANE.md) has the current state.
+
 ## Phase 1: Core Engine
 
 The reference implementation in pure JS. Zero dependencies.
